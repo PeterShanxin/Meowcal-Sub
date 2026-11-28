@@ -105,6 +105,21 @@ impl History {
         self.frames.back_mut()
     }
 
+    fn attach_image(&mut self, token: PipelineToken, png: &[u8]) {
+        let mut image = None;
+        // A frame can be pinned before the background write completes, even if
+        // its live entry has since been evicted. Never admit a new frame here.
+        for frame in self
+            .frames
+            .iter_mut()
+            .chain(self.fault.iter_mut())
+            .chain(self.completed.iter_mut())
+            .filter(|frame| frame.token == token)
+        {
+            frame.image = Some(Arc::clone(image.get_or_insert_with(|| Arc::from(png))));
+        }
+    }
+
     fn select(&self, fault: Option<&str>) -> Option<Frame> {
         if let Some(code) = fault {
             if let Some(frame) = self
@@ -283,9 +298,7 @@ pub(crate) fn overlay_received(token: PipelineToken) {
 pub(crate) fn screenshot(token: PipelineToken, png: &[u8]) {
     // 16 frames at most, plus pinned previews. Large captures stay local on disk.
     if png.len() <= 2 * 1024 * 1024 && crate::logging_settings::verbose() {
-        if let Some(frame) = lock_or_recover(&HISTORY).frame(token) {
-            frame.image = Some(Arc::from(png));
-        }
+        lock_or_recover(&HISTORY).attach_image(token, png);
     }
 }
 
@@ -309,40 +322,5 @@ pub(crate) fn translated_text(token: PipelineToken, source: &str, translated: &s
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn frames_never_mix_across_sessions_and_errors_are_pinned() {
-        let mut history = History::default();
-        let a = PipelineToken {
-            session_id: 3,
-            capture_id: 10,
-        };
-        let frame = history.frame(a).unwrap();
-        frame.observe(Stage {
-            stage: "ocr",
-            status: "failed",
-            elapsed_ms: Some(33),
-            code: Some("OCR_FAILED"),
-        });
-        history.fault = Some(frame.clone());
-        for capture_id in 11..60 {
-            history
-                .frame(PipelineToken {
-                    session_id: 3,
-                    capture_id,
-                })
-                .unwrap();
-        }
-        assert_eq!(history.select(Some("OCR_FAILED")).unwrap().token, a);
-        assert!(history.select(Some("CAPTURE_FAILED")).is_none());
-        history
-            .frame(PipelineToken {
-                session_id: 4,
-                capture_id: 1,
-            })
-            .unwrap();
-        assert!(history.frame(a).is_none());
-        assert!(history.select(Some("OCR_FAILED")).is_none());
-    }
-}
+#[path = "trace_tests.rs"]
+mod tests;
