@@ -81,7 +81,7 @@ for m,ss in by.items():
     d['cueCount']=len(d['cues'])
   total={k:sum(d[k] for d in ss.values()) for k in ['hitCount','cleanHitCount','cueCount','dirty','dirtyWithCaption','dirtyWithoutCaption','blankAny','legitFrames','fullCaptionFrames','negativeFrames']}
   delay=[x['foundAt'] for d in ss.values() for x in d['cues'].values() if x['foundAt'] is not None]
-  total.update(firstDelayP50=statistics.median(delay),firstDelayP95=pct(delay,.95))
+  total.update(firstDelayP50=statistics.median(delay) if delay else None,firstDelayP95=pct(delay,.95))
   print(m,total)
   for sid,d in ss.items():
     print(' ',sid,'cue',d['hitCount'],d['cueCount'],'noise frames',d['dirty'], 'no sub',d['dirtyWithoutCaption'],'with sub',d['dirtyWithCaption'],'misses',{i:q['seen'] for i,q in d['cues'].items() if q['foundAt'] is None},'noise',d['sceneStrings'])
