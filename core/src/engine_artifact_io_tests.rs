@@ -374,7 +374,7 @@ async fn transient_failure_cannot_retry_indefinitely() {
             "HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0",
             ""
         );
-        DOWNLOAD_ATTEMPTS
+        3
     ]);
     let error = download_file(&|_| {}, &url, &file, Some(8), "Model")
         .await
