@@ -312,6 +312,9 @@ Shared contracts have one owner before parallel decomposition begins:
   outside `src/`, so it keeps passing unchanged while implementations move
   between modules. `get_system_info` is deliberately snake_case there; the rest
   of the surface is camelCase.
+- Engine artifact transfer: `core/src/engine_artifact_io/download.rs` owns
+  HTTP retry and resume. The parent module owns artifact verification and archive
+  extraction.
 - Engine install state: `core/src/engine_install_transaction.rs` owns the versioned
   active/last-known-good record, candidate promotion, interrupted-install
   recovery, and rollback. `core/src/engine_preflight.rs` owns Windows, RAM, and storage

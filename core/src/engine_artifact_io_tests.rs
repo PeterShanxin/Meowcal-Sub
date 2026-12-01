@@ -1,8 +1,10 @@
+use super::download::{download_client, download_with_client};
 use super::*;
 use crate::engine_manifest::EngineManifest;
 use sha2::{Digest, Sha256};
 use std::io::Write;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::fs;
 use zip::write::SimpleFileOptions;
 
 #[tokio::test]
