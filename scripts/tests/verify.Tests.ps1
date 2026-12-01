@@ -218,7 +218,7 @@ exit /b 0
         "run maintainability",
         "run test:frontend",
         "run test:browser",
-        "run audit:check"
+        "audit --audit-level=high"
     ) $frontend.NpmCommands "Frontend stage"
 
     $all = Invoke-VerifyUnderTest -Stage All
@@ -245,7 +245,7 @@ exit /b 0
         "run maintainability",
         "run test:frontend",
         "run test:browser",
-        "run audit:check"
+        "audit --audit-level=high"
     ) $all.NpmCommands "All stage npm"
 
     # A named target is how one machine covers both shipped architectures. These
@@ -308,6 +308,10 @@ exit /b 0
         "run format:check",
         "run lint"
     ) $npmFailure.NpmCommands "Npm failure short-circuit"
+
+    $auditFailure = Invoke-VerifyUnderTest -Stage Frontend -NpmFailOn "audit --audit-level=high"
+    Assert-Equal 29 $auditFailure.ExitCode "Audit failure propagation."
+    Assert-Equal "audit --audit-level=high" $auditFailure.NpmCommands[-1] "Audit failure stops the gate."
 
     $versionFailure = Invoke-VerifyUnderTest -Stage Frontend -NpmFailOn "run version:check"
     Assert-Equal 29 $versionFailure.ExitCode "Version failure propagation."
