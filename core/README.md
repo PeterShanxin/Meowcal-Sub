@@ -70,6 +70,11 @@ OCR pixels are packed BGRA8, `stride = width * 4`; alpha is ignored. Dimensions
 must fit the Core limit of 4096 per axis and 64 MiB of pixels, and Windows OCR's
 native limit when that engine reads them. This API does not threshold pixels;
 PP-OCRv6 resizes internally and reports boxes in the frame's own pixels. All
+Unreleased: Engine and model transfers use an inactivity timeout instead of a
+per-transfer deadline. Core retains partial files and retries temporary failures
+up to twice. It checks the returned byte range before appending and verifies the
+finished artifact against the shipped size and SHA-256 before installation.
+
 JSON headers and responses are limited to 256 KiB. OCR timeouts are 1–30000 ms.
 
 `engine` is `windows` (the default when absent) or `ppOcrV6`. A Core that can

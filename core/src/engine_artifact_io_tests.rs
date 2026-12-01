@@ -229,3 +229,156 @@ fn fixture_path(label: &str, extension: &str) -> std::path::PathBuf {
         std::process::id()
     ))
 }
+
+fn local_download_server(
+    responses: Vec<(&'static str, &'static str, &'static str)>,
+) -> (String, std::thread::JoinHandle<()>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/asset", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        for (requested_range, headers, body) in responses {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                let mut byte = [0];
+                std::io::Read::read_exact(&mut stream, &mut byte).unwrap();
+                request.extend(byte);
+            }
+            let request = String::from_utf8(request).unwrap().to_ascii_lowercase();
+            let range = request
+                .lines()
+                .find_map(|line| line.strip_prefix("range: "));
+            assert_eq!(range.unwrap_or(""), requested_range);
+            write!(stream, "{headers}\r\nconnection: close\r\n\r\n{body}").unwrap();
+        }
+    });
+    (url, server)
+}
+
+#[tokio::test]
+async fn interrupted_download_resumes_without_fetching_completed_bytes() {
+    let root = fixture_path("download-resume", "dir");
+    fs::create_dir_all(&root).await.unwrap();
+    let file = root.join("asset.bin");
+    let (url, server) = local_download_server(vec![
+        ("", "HTTP/1.1 200 OK\r\ncontent-length: 8", "abcd"),
+        (
+            "bytes=4-",
+            "HTTP/1.1 206 Partial Content\r\ncontent-length: 4\r\ncontent-range: bytes 4-7/8",
+            "efgh",
+        ),
+    ]);
+    download_file(&|_| {}, &url, &file, Some(8), "Model")
+        .await
+        .unwrap();
+    server.join().unwrap();
+    assert_eq!(fs::read(&file).await.unwrap(), b"abcdefgh");
+    assert!(!file.with_extension("download.part").exists());
+    fs::remove_dir_all(root).await.unwrap();
+}
+
+#[tokio::test]
+async fn steady_download_can_take_longer_than_the_idle_timeout() {
+    let root = fixture_path("download-slow", "dir");
+    fs::create_dir_all(&root).await.unwrap();
+    let file = root.join("asset.bin");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/asset", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        stream.set_nodelay(true).unwrap();
+        let mut request = Vec::new();
+        while !request.ends_with(b"\r\n\r\n") {
+            let mut byte = [0];
+            std::io::Read::read_exact(&mut stream, &mut byte).unwrap();
+            request.extend(byte);
+        }
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 6\r\nconnection: close\r\n\r\n")
+            .unwrap();
+        for (index, byte) in b"abcdef".iter().enumerate() {
+            if index > 0 {
+                std::thread::sleep(Duration::from_millis(120));
+            }
+            stream.write_all(&[*byte]).unwrap();
+        }
+    });
+    let client = download_client(Duration::from_secs(2), Duration::from_millis(450)).unwrap();
+    download_with_client(&client, &|_| {}, &url, &file, Some(6), "Model")
+        .await
+        .unwrap();
+    server.join().unwrap();
+    assert_eq!(fs::read(&file).await.unwrap(), b"abcdef");
+    fs::remove_dir_all(root).await.unwrap();
+}
+
+#[tokio::test]
+async fn wrong_resume_offset_does_not_modify_the_partial_file() {
+    let root = fixture_path("download-offset", "dir");
+    fs::create_dir_all(&root).await.unwrap();
+    let file = root.join("asset.bin");
+    let part = file.with_extension("download.part");
+    fs::write(&part, b"abcd").await.unwrap();
+    let (url, server) = local_download_server(vec![(
+        "bytes=4-",
+        "HTTP/1.1 206 Partial Content\r\ncontent-length: 4\r\ncontent-range: bytes 5-8/9",
+        "fghi",
+    )]);
+    let error = download_file(&|_| {}, &url, &file, Some(8), "Model")
+        .await
+        .unwrap_err();
+    server.join().unwrap();
+    assert!(error.starts_with("ENGINE_DOWNLOAD_RANGE:"));
+    assert_eq!(fs::read(&part).await.unwrap(), b"abcd");
+    assert!(!file.exists());
+    fs::remove_dir_all(root).await.unwrap();
+}
+
+#[tokio::test]
+async fn server_ignoring_range_replaces_rather_than_appends() {
+    let root = fixture_path("download-no-range", "dir");
+    fs::create_dir_all(&root).await.unwrap();
+    let file = root.join("asset.bin");
+    fs::write(file.with_extension("download.part"), b"old!")
+        .await
+        .unwrap();
+    let (url, server) = local_download_server(vec![(
+        "bytes=4-",
+        "HTTP/1.1 200 OK\r\ncontent-length: 8",
+        "abcdefgh",
+    )]);
+    download_file(&|_| {}, &url, &file, Some(8), "Model")
+        .await
+        .unwrap();
+    server.join().unwrap();
+    assert_eq!(fs::read(&file).await.unwrap(), b"abcdefgh");
+    fs::remove_dir_all(root).await.unwrap();
+}
+
+#[tokio::test]
+async fn transient_failure_cannot_retry_indefinitely() {
+    let root = fixture_path("download-retry-limit", "dir");
+    fs::create_dir_all(&root).await.unwrap();
+    let file = root.join("asset.bin");
+    let (url, server) = local_download_server(vec![
+        (
+            "",
+            "HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0",
+            ""
+        );
+        DOWNLOAD_ATTEMPTS
+    ]);
+    let error = download_file(&|_| {}, &url, &file, Some(8), "Model")
+        .await
+        .unwrap_err();
+    server.join().unwrap();
+    assert!(error.starts_with("ENGINE_DOWNLOAD_HTTP:"));
+    assert!(!file.exists());
+    fs::remove_dir_all(root).await.unwrap();
+}
