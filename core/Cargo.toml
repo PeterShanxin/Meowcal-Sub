@@ -21,7 +21,7 @@ ppocr = ["dep:rten", "dep:rten-tensor"]
 [dependencies]
 fs2 = "0.4"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "stream"] }
-rten = { version = "0.27", optional = true, default-features = false, features = ["onnx_format"] }
+rten = { version = "0.28", optional = true, default-features = false, features = ["onnx_format"] }
 rten-tensor = { version = "0.27", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
