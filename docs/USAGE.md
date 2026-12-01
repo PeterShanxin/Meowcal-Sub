@@ -304,6 +304,8 @@ Review the basic diagnostics and select any additional evidence you want the
 maintainers to see. A selected screenshot or subtitle can reveal what you watched.
 Logging Off still allows a written report. Opening the form does not change your log level.
 
+**Unreleased:** Enter a title and description, then choose **Review issue**. The preview separates content anyone can read on GitHub from selected diagnostics only maintainers can open. App version and the Windows label are public only if you opt in. Choose **Post issue** to publish. Earlier feedback stays private.
+
 Choose **Send** to encrypt and submit the description, diagnostics, and selected
 materials. The public GitHub issue shows the type, version, and report number.
 Only the team maintaining the app can see your report and attachments.

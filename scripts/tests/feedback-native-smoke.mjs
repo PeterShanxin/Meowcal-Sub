@@ -153,12 +153,13 @@ async function captureViews(page, configFile) {
   await entry.click();
   const dialog = page.getByRole("dialog", { name: "反馈" });
   await dialog.getByLabel("反馈类型").selectOption("suggestion");
-  await dialog.getByRole("textbox").fill("希望可以调整字幕的停留时间。");
-  await expect(dialog.getByRole("button", { name: "发送", exact: true })).toBeEnabled();
-  const diagnostics = dialog.locator(".feedback-diagnostics");
-  if ((await diagnostics.getAttribute("open")) === null)
-    await diagnostics.locator("summary").click();
-  await expect(dialog.getByText(version, { exact: true })).toBeVisible();
+  await dialog.getByLabel("问题标题").fill("调整字幕停留时间");
+  await dialog.getByRole("textbox", { name: "描述" }).fill("希望可以调整字幕的停留时间。");
+  await dialog.getByRole("checkbox", { name: "公开应用版本和操作系统" }).check();
+  await dialog.getByRole("button", { name: "预览 Issue" }).click();
+  await expect(dialog.getByRole("heading", { name: "在 GitHub 公开" })).toBeVisible();
+  await expect(dialog.getByText(new RegExp(version.replaceAll(".", "\\.")))).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "发布 Issue" })).toBeEnabled();
   await screenshot("03-feedback.png");
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
 
@@ -172,8 +173,8 @@ async function captureViews(page, configFile) {
     await screenshot("04-error-entry.png");
     await reportError.click();
     await expect(dialog.getByLabel("反馈类型")).toHaveValue("error");
-    await expect(dialog.getByText("APP_ERROR", { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "发送", exact: true })).toBeEnabled();
+    await expect(dialog.getByLabel("问题标题")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "预览 Issue", exact: true })).toBeEnabled();
     await screenshot("05-error-report.png");
     await dialog.getByRole("button", { name: "关闭", exact: true }).click();
   } finally {

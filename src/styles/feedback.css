@@ -91,10 +91,8 @@
   font-size: var(--type-caption);
   font-weight: 400;
 }
+.feedback-title,
 .feedback-fields textarea {
-  resize: vertical;
-  min-height: 56px;
-  max-height: 13em;
   padding: 8px 12px;
   color: var(--text-1);
   background: var(--surface);
@@ -103,8 +101,57 @@
   font: inherit;
   font-size: var(--type-body);
 }
+.feedback-fields textarea {
+  resize: vertical;
+  min-height: 56px;
+  max-height: 13em;
+}
 .feedback-fields textarea::placeholder {
   color: var(--text-3);
+}
+.feedback-basic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding-inline: 12px;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.feedback-basic input {
+  accent-color: var(--accent);
+}
+.feedback-review-panel {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: #0002;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.feedback-review-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--type-body);
+}
+.feedback-review-panel h3 .icon {
+  width: 15px;
+  height: 15px;
+}
+.feedback-review-panel p {
+  margin: 0;
+}
+.feedback-review-panel ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.feedback-public-description {
+  white-space: pre-wrap;
 }
 .feedback-attachments {
   border: 1px solid var(--line);

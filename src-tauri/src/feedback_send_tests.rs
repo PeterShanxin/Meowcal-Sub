@@ -21,7 +21,7 @@ fn destination_is_a_build_owned_https_origin() {
             .unwrap()
             .endpoint
             .path(),
-        "/v1/reports"
+        "/v2/reports"
     );
 }
 
@@ -39,7 +39,7 @@ async fn only_ciphertext_crosses_the_receiver_boundary() {
     )
     .unwrap();
     let app = Router::new().route(
-        "/v1/reports",
+        "/v2/reports",
         post(move |headers: HeaderMap, body: Bytes| async move {
             assert_eq!(headers["x-report-id"], id.to_string());
             assert_eq!(headers["x-report-type"], "translation");
@@ -70,7 +70,7 @@ async fn only_ciphertext_crosses_the_receiver_boundary() {
         }),
     );
     let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}/v1/reports", socket.local_addr().unwrap())
+    let url = format!("http://{}/v2/reports", socket.local_addr().unwrap())
         .parse()
         .unwrap();
     let server = tokio::spawn(async move { axum::serve(socket, app).await.unwrap() });
@@ -97,4 +97,22 @@ fn size_and_archive_names_are_bounded_before_upload() {
         seal(&recipient, "x", vec![("large".into(), vec![0; MAX_BYTES])]).unwrap_err(),
         LARGE
     );
+}
+
+#[test]
+fn public_frame_keeps_metadata_and_ciphertext_separate() {
+    let metadata = PublicMetadata {
+        title: "A title",
+        description: "Public text",
+        basic: true,
+    };
+    let ciphertext = b"fixture ciphertext";
+    let payload = frame(&metadata, ciphertext.to_vec()).unwrap();
+    let length = u32::from_be_bytes(payload[..4].try_into().unwrap()) as usize;
+    let header: serde_json::Value = serde_json::from_slice(&payload[4..4 + length]).unwrap();
+    assert_eq!(
+        header,
+        serde_json::json!({"title":"A title","description":"Public text","basic":true})
+    );
+    assert_eq!(&payload[4 + length..], ciphertext);
 }

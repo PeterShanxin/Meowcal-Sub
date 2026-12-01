@@ -54,7 +54,7 @@ async function start(page: Page) {
   }, preview);
 }
 
-test("feedback keeps optional material private and retries one immutable request", async ({
+test("feedback previews public text, keeps evidence private and retries one immutable request", async ({
   page,
 }) => {
   await start(page);
@@ -62,19 +62,29 @@ test("feedback keeps optional material private and retries one immutable request
   const entry = page.getByRole("button", { name: "Feedback", exact: true });
   await entry.click();
   const dialog = page.getByRole("dialog", { name: "Feedback" });
-  await expect(dialog.locator("footer p")).toHaveText(/attachments\.\nWe automatically delete/, {
-    useInnerText: true,
-  });
+  await expect(dialog.locator("footer p")).toContainText("will be public on GitHub");
   await dialog.getByLabel("Feedback type").selectOption("translation");
-  await dialog.getByRole("textbox").fill("A fixture translation reverses the meaning.");
+  await dialog.getByLabel("Issue title").fill("Incorrect wording");
+  await dialog.getByLabel("Description").fill("A fixture translation reverses the meaning.");
+  await dialog.getByRole("checkbox", { name: /Include public app version/ }).check();
   await expect(dialog.getByText("Fixture line", { exact: false })).toHaveCount(0);
-  const materials = dialog.getByRole("switch", { name: "Attach troubleshooting materials" });
+  const materials = dialog.getByRole("switch", {
+    name: "Attach encrypted troubleshooting materials",
+  });
   await expect(materials).not.toBeChecked();
   await materials.check();
   await expect(dialog.locator("pre").first()).toHaveText("Fixture line\n示例译文");
   await dialog.getByRole("checkbox", { name: "Source and translation" }).check();
   await expect(dialog.getByRole("checkbox", { name: "Session log path" })).not.toBeChecked();
-  const send = dialog.getByRole("button", { name: "Send", exact: true });
+  await dialog.getByRole("button", { name: "Review issue" }).click();
+  const publicPreview = dialog.getByRole("region", { name: "Public on GitHub" });
+  await expect(publicPreview).toContainText("A fixture translation reverses the meaning.");
+  await expect(publicPreview).toContainText("0.10.0");
+  await expect(publicPreview).not.toContainText("Fixture line");
+  await expect(
+    dialog.getByRole("region", { name: "Encrypted for maintainers only" }),
+  ).toContainText("Source and translation");
+  const send = dialog.getByRole("button", { name: "Post issue", exact: true });
   await send.click();
   await expect(dialog.getByRole("alert")).toBeVisible();
   await send.click();
@@ -90,6 +100,7 @@ test("feedback keeps optional material private and retries one immutable request
   expect(requests[1]).toEqual(requests[0]);
   expect(requests[0]).toMatchObject({
     materialIds: ["words"],
+    publicReport: { title: "Incorrect wording", basic: true },
     snapshotId: "local-snapshot",
     type: "translation",
   });
@@ -98,9 +109,7 @@ test("feedback keeps optional material private and retries one immutable request
   await expect(entry).toBeFocused();
 });
 
-test("a capture error opens its prepared draft and can be sent without a description", async ({
-  page,
-}) => {
+test("a capture error opens a prepared draft and still needs public text", async ({ page }) => {
   await start(page);
   await page.evaluate(() =>
     window.TauriBridge.event.emit("capture-status", {
@@ -118,10 +127,13 @@ test("a capture error opens its prepared draft and can be sent without a descrip
   );
   expect(previews).toEqual([{ faultCode: "CAPTURE_FAILED", faultToken: "17/5" }]);
   await expect(dialog.getByLabel("Feedback type")).toHaveValue("error");
-  await expect(dialog.getByRole("textbox")).not.toHaveAttribute("required", "");
-  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dialog.getByLabel("Description")).toHaveAttribute("required", "");
+  await dialog.getByLabel("Issue title").fill("Capture failure");
+  await dialog.getByLabel("Description").fill("The screen capture stopped.");
+  await dialog.getByRole("button", { name: "Review issue" }).click();
+  await dialog.getByRole("button", { name: "Post issue" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
-  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  await dialog.getByRole("button", { name: "Post issue" }).click();
   await expect(dialog.getByText("Feedback sent", { exact: true })).toBeVisible();
 });
 
@@ -133,12 +145,15 @@ test("turning attachments off removes every selection from the sent draft", asyn
   await expect(
     dialog.getByText(/To include the captured region and recognized text/),
   ).toBeVisible();
-  await dialog.getByRole("textbox").fill("Fixture");
+  await dialog.getByLabel("Issue title").fill("Test issue");
+  await dialog.getByLabel("Description").fill("Fixture");
   const toggle = dialog.getByRole("switch");
   await toggle.check();
   await dialog.getByRole("checkbox", { name: "Session log path" }).check();
   await toggle.uncheck();
-  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  await dialog.getByRole("button", { name: "Review issue" }).click();
+  await expect(dialog.getByText("No private attachments selected.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Post issue" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
   const requests = await page.evaluate(
     () =>
@@ -154,9 +169,10 @@ test("an invalid description from a closed draft does not block reporting an err
   await page.getByRole("button", { name: "Feedback", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Feedback type").selectOption("other");
-  await dialog.getByRole("textbox").fill("   ");
-  await dialog.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(dialog.getByRole("textbox")).toBeFocused();
+  await dialog.getByLabel("Issue title").fill("A test");
+  await dialog.getByLabel("Description").fill("   ");
+  await dialog.getByRole("button", { name: "Review issue" }).click();
+  await expect(dialog.getByLabel("Description")).toBeFocused();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await page.evaluate(() =>
     window.TauriBridge.event.emit("capture-status", {
@@ -165,6 +181,9 @@ test("an invalid description from a closed draft does not block reporting an err
     }),
   );
   await page.getByRole("button", { name: "Report error" }).click();
-  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  await dialog.getByLabel("Issue title").fill("New title");
+  await dialog.getByLabel("Description").fill("A new description.");
+  await dialog.getByRole("button", { name: "Review issue" }).click();
+  await dialog.getByRole("button", { name: "Post issue" }).click();
   await expect(dialog.getByRole("alert")).toContainText("The service did not confirm delivery");
 });

@@ -303,5 +303,18 @@
   "Too many reports were sent recently. Please try again later.": "反馈发送过于频繁，请稍后再试。",
   "The service did not confirm delivery. Check your connection and send again.": "尚未收到回执。请检查网络后重新发送。",
   "Describe what happened before sending.": "请先填写描述再发送。",
-  "Feedback could not be sent. Your draft is still here.": "反馈发送失败。草稿已保留，可以重新发送。"
+  "Feedback could not be sent. Your draft is still here.": "反馈发送失败。草稿已保留，可以重新发送。",
+  "Issue title": "问题标题",
+  "Add a title before continuing.": "请先填写标题。",
+  "Include public app version and operating system": "公开应用版本和操作系统",
+  "Attach encrypted troubleshooting materials": "附加加密排查资料",
+  "Your title and description will be public on GitHub. Review them before posting.": "标题和描述将在 GitHub 公开。发布前请先确认。",
+  "Post issue": "发布 Issue",
+  "Review issue": "预览 Issue",
+  "Public on GitHub": "在 GitHub 公开",
+  "Anyone can read this. Remove personal details before posting.": "任何人都可以查看，发布前请移除个人信息。",
+  "Encrypted for maintainers only": "已加密，仅维护者可查看",
+  "Selected files and session diagnostics are encrypted and stored privately. GitHub links to maintainer access.": "所选文件和会话诊断会加密并私下存储。GitHub 仅提供维护者入口。",
+  "No private attachments selected.": "未选择私密附件。",
+  "App version: {version} · Windows": "应用版本：{version} · Windows"
 }
