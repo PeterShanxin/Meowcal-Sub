@@ -197,6 +197,9 @@ is restricted to category, product version, and report identifier. The receiver
 deletes the encrypted archive when its linked issue has been closed for 30 days. See
 [ADR-0008](adr/0008-encrypted-feedback.md) for the reader and transport boundaries.
 
+Unreleased: [ADR-0009](adr/0009-public-feedback-preview.md) separates explicit
+public report text from optional encrypted evidence. Legacy intake stays private.
+
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.
