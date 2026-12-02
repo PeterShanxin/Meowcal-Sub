@@ -38,6 +38,7 @@
         'start_translation',
         'stop_translation',
         'exit_translation',
+        'get_subtitle_plate',
         'record_update_check',
         'record_automatic_update_check',
         'check_store_update',
@@ -141,6 +142,9 @@
      * Invoke a command via HTTP API (browser mode)
      */
     async function httpInvoke(command, args = {}) {
+        if (command === 'save_settings' && args.overlayEdit) {
+            throw new Error('Subtitle overlay edits require the Windows app.');
+        }
         const mapping = COMMAND_TO_ENDPOINT[command];
 
         if (!mapping) {

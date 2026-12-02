@@ -54,7 +54,20 @@ export interface OcrConfig {
   engine: OcrEngine;
 }
 
+export interface CaptureMonitor {
+  deviceId: string;
+  bounds: CaptureRegion;
+  scaleFactor: number;
+}
+
+export interface PlatePreferences {
+  pin: { x: number; y: number; monitor: CaptureMonitor } | null;
+  buttonResetTips: number;
+  doubleClickLearned: boolean;
+}
+
 export interface OverlayConfig {
+  subtitlePlate: PlatePreferences;
   fontSize: number;
   fontFamily: string;
   textColor: string;

@@ -14,6 +14,7 @@
     "src/scripts/overlay-clip-payload.js",
     "src/scripts/overlay-diagnostics.js",
     "src/scripts/overlay-geometry.js",
+    "src/scripts/subtitle-pin.ts",
     "src/scripts/overlay-hit-bounds.js",
     "src/scripts/overlay-liveness.js",
     "src/scripts/overlay-settings-menu.js",
@@ -66,13 +67,13 @@
   ],
   "legacyFileMaxLines": {
     "src-tauri/src/capture/graphics_capture.rs": 469,
-    "src-tauri/src/commands.rs": 865,
-    "src-tauri/src/config.rs": 471,
+    "src-tauri/src/commands.rs": 853,
+    "src-tauri/src/config.rs": 426,
     "src-tauri/src/llm/context.rs": 620,
     "src-tauri/src/llm/foundry_local.rs": 1557,
     "src-tauri/src/llm/manager.rs": 699,
     "src-tauri/src/llm/prompt_router.rs": 471,
-    "src/scripts/overlay.js": 1012,
+    "src/scripts/overlay.js": 990,
     "src/scripts/selector.js": 604
   }
 }

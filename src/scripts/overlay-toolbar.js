@@ -1,5 +1,12 @@
 import { t, subscribeLocale } from "../i18n/index";
 
+function controlsActive(frame) {
+  return (
+    frame.classList.contains("visible") &&
+    !["hidden", "faded", "exiting"].some((state) => frame.classList.contains(state))
+  );
+}
+
 function setupOverlayToolbar({ frame, onInteraction, onGeometryChange }) {
   const toolbar = document.getElementById("overlay-toolbar");
   const exitButton = document.getElementById("exit-translation-button");
@@ -11,10 +18,7 @@ function setupOverlayToolbar({ frame, onInteraction, onGeometryChange }) {
   let exitErrorKey = null;
 
   const sync = () => {
-    const inactive =
-      !frame.classList.contains("visible") ||
-      ["hidden", "faded", "exiting"].some((state) => frame.classList.contains(state));
-    if (inactive) {
+    if (!controlsActive(frame)) {
       toolbar.hidden = true;
       error.hidden = true;
       measuredSize = undefined;
@@ -100,4 +104,4 @@ function setupOverlayToolbar({ frame, onInteraction, onGeometryChange }) {
   sync();
 }
 
-window.OverlayToolbar = { setupOverlayToolbar };
+window.OverlayToolbar = { setupOverlayToolbar, controlsActive };

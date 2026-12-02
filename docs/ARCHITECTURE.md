@@ -268,6 +268,8 @@ identifiers and storage locations remain independent of the display name.
 | Main/setup UI              | Lit components and TypeScript controllers                                                                                                                                                                             | One reactive snapshot drives Home/setup/settings presentation; bridge adapters stay thin                                                                                                     |
 | Overlay/selector geometry  | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle placement, clip rounding), `selector-geometry.js` (selection rectangle, dim segments, persisted payload) | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                       |
 | Overlay presentation state | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                             | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                               |
+| Subtitle plate | `scripts/subtitle-pin.ts`, `scripts/subtitle-plate.ts` | Monitor-local placement, no-overlap fallback, pointer interaction and reset tips |
+| Overlay capture policy | `overlay/window_capture.rs`, `overlay/settings.rs` | Window-lifetime Win32 display affinity and the read-only result returned with plate settings |
 | Overlay/selector UI        | `overlay.js`, `selector.js`                                                                                                                                                                                           | Adapters only: DOM, Tauri IPC, and interaction state on top of the geometry and state owners                                                                                                 |
 
 ## Shared contracts
@@ -421,6 +423,26 @@ Shared contracts have one owner before parallel decomposition begins:
   stops at application exit.
   `ui/display-controller.ts` refreshes display context after debounced Home moves
   and handles display-loss notices without probing the translation engine.
+- Subtitle position: `overlay.subtitlePlate` contains `pin` (null or logical
+  `x`, `y` and a `CaptureMonitor`), `buttonResetTips` (0–2) and
+  `doubleClickLearned`. `overlay/settings.rs` restores pins through
+  `CaptureMonitor::is_present` against the selected screen. Old settings
+  default to automatic placement and two available tips. Overlay edits use
+  field-scoped `save_settings` writes under the live config lock. Full settings
+  saves preserve the live plate preferences. The overlay reads its bound monitor
+  and validated preferences together with `get_subtitle_plate`. Home reads the
+  persisted `lastCaptureMonitor` through `get_settings`.
+- Tauri builds the hidden overlay window before its app setup callback runs on
+  the window thread. Setup sets `WDA_EXCLUDEFROMCAPTURE` once on that HWND,
+  before its first show. Windows excludes the entire overlay, including the
+  subtitle plate, frame and toolbar, from supported screenshots, recordings and
+  streams for the window's lifetime.
+- `get_subtitle_plate` returns the read-only `captureExcluded` result alongside
+  the monitor and preferences. If Windows rejects the call, setup logs the
+  error. The plate stays outside the crop for that app run. During capture-frame
+  edits it clears both the preview and the last committed crop, using
+  device-pixel rounding and one pixel of clearance. If no space fits, the
+  plate stays hidden until space becomes available.
 - Overlay liveness: `overlay-ready` and `overlay-heartbeat` are emitted by the
   overlay frontend and owned by `overlay/liveness.rs`, which distinguishes a
   live native window from a renderer still consuming events. A stale renderer

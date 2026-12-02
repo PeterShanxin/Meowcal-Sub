@@ -1,5 +1,6 @@
 pub use crate::capture_region::CaptureRegion;
 pub use crate::engine_config::ManagedLocalRuntimeConfig;
+pub use crate::overlay::settings::OverlayConfig;
 use crate::translation_eligibility::Eligibility;
 use serde::{Deserialize, Serialize};
 
@@ -48,37 +49,6 @@ pub struct AppConfig {
 
     /// Settings on disk this struct does not model, carried through rather than
     /// dropped on save (#64).
-    #[serde(flatten, default)]
-    pub unmodelled: serde_json::Map<String, serde_json::Value>,
-}
-
-/// Configuration for the subtitle overlay appearance
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct OverlayConfig {
-    /// Font size for the translated text (in pixels)
-    pub font_size: u32,
-
-    /// Font family (e.g., "Segoe UI", "Arial", "Microsoft YaHei")
-    pub font_family: String,
-
-    /// Text color as CSS color (e.g., "#FFFFFF", "white", "rgb(255,255,255)")
-    pub text_color: String,
-
-    /// Background color as CSS color with alpha (e.g., "rgba(0,0,0,0.7)")
-    pub background_color: String,
-
-    /// How much to offset the overlay below the capture region (in pixels)
-    pub offset_y: i32,
-
-    /// Maximum width of the overlay (in pixels, 0 = match capture region)
-    pub max_width: u32,
-
-    /// Whether to show the diagnostics overlay (debug info panel)
-    pub show_diagnostics: bool,
-
-    /// As `AppConfig::unmodelled`. `lightBackground` is written and read back by
-    /// the overlay but modelled nowhere, so the toggle never survived a restart.
     #[serde(flatten, default)]
     pub unmodelled: serde_json::Map<String, serde_json::Value>,
 }
@@ -388,21 +358,6 @@ impl Default for AppConfig {
             last_capture_monitor: None,
             window_preferences: WindowPreferences::default(),
             minimize_to_tray: true,
-            unmodelled: serde_json::Map::new(),
-        }
-    }
-}
-
-impl Default for OverlayConfig {
-    fn default() -> Self {
-        Self {
-            font_size: 28,
-            font_family: "Segoe UI".to_string(),
-            text_color: "#FFFFFF".to_string(), // White text
-            background_color: "rgba(0, 0, 0, 0.75)".to_string(), // Semi-transparent black
-            offset_y: 10,                      // 10px below capture region
-            max_width: 0,                      // Match capture region width
-            show_diagnostics: false,           // Off by default
             unmodelled: serde_json::Map::new(),
         }
     }

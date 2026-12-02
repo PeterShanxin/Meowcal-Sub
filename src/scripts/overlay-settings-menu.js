@@ -109,14 +109,16 @@
         syncFontSize(fontSizeSlider, fontSizeDisplay, value);
         onFontSize(value);
       });
-      fontSizeSlider.addEventListener("change", () => onCommit());
+      fontSizeSlider.addEventListener("change", () =>
+        onCommit({ kind: "fontSize", value: Number(fontSizeSlider.value) }),
+      );
     }
 
     for (const input of plateInputs) {
       input.addEventListener("change", () => {
         if (!input.checked) return;
         onLight(input.value === "light");
-        onCommit();
+        onCommit({ kind: "lightBackground", value: input.value === "light" });
       });
     }
 

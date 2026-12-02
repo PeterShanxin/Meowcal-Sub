@@ -1,76 +1,5 @@
-import { expect, test as base } from "@playwright/test";
-
-const test = base.extend({
-  page: async ({ page }, use) => {
-    const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.addInitScript(() => {
-      window.overlayErrors = [];
-      window.addEventListener("error", (event) => window.overlayErrors.push(event.message));
-    });
-    await use(page);
-    expect(errors).toEqual([]);
-    expect(await page.evaluate(() => window.overlayErrors)).toEqual([]);
-  },
-});
-
-// Native IPC is the test boundary. These checks exercise the real overlay DOM,
-// styling and clip payloads, but do not establish Windows window behaviour.
-async function openOverlay(
-  page,
-  region = { x: 100, y: 180, width: 350, height: 100 },
-  uiLanguage = "en",
-) {
-  await page.addInitScript(
-    ({ captureRegion, uiLanguage }) => {
-      const listeners = new Map();
-      window.overlayTest = {
-        region: captureRegion,
-        calls: [],
-        exitFailure: null,
-        pendingExit: null,
-        cursor: { x: captureRegion.x * devicePixelRatio, y: captureRegion.y * devicePixelRatio },
-        emit(name, payload) {
-          for (const listener of listeners.get(name) ?? []) listener({ payload });
-        },
-      };
-      window.__TAURI__ = {
-        core: {
-          async invoke(command, args) {
-            window.overlayTest.calls.push({ command, args });
-            if (command === "get_capture_region") return window.overlayTest.region;
-            if (command === "get_settings") return { overlay: {}, uiLanguage };
-            if (command === "exit_translation") {
-              if (window.overlayTest.exitFailure) throw new Error(window.overlayTest.exitFailure);
-              await new Promise((resolve) => (window.overlayTest.pendingExit = resolve));
-            }
-          },
-        },
-        event: {
-          async listen(name, callback) {
-            if (!listeners.has(name)) listeners.set(name, []);
-            listeners.get(name).push(callback);
-            return () => {};
-          },
-          async emit() {},
-        },
-        webview: { getCurrentWebview: () => ({ setBackgroundColor: async () => {} }) },
-        window: {
-          getCurrentWindow: () => ({
-            scaleFactor: async () => devicePixelRatio,
-            innerPosition: async () => ({ x: 0, y: 0 }),
-          }),
-          cursorPosition: async () => window.overlayTest.cursor,
-        },
-      };
-    },
-    { captureRegion: region, uiLanguage },
-  );
-  await page.goto("/overlay.html");
-  await expect.poll(() => page.locator("#capture-frame").getAttribute("style")).toContain("width");
-  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
-  await page.locator("#capture-frame").hover({ position: { x: 20, y: 10 } });
-}
+import { expect } from "@playwright/test";
+import { openOverlay, test } from "./overlay-fixture.mjs";
 
 test("exit is keyboard accessible, ignores repeat activation and resets for the next session", async ({
   page,
@@ -416,6 +345,11 @@ test("normal subtitle gaps and transient diagnostics leave the movie quiet", asy
       timestamp: Date.now(),
     });
     window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 7, state: "waiting" });
+  });
+  await expect(page.locator("#plate-placeholder")).toBeVisible();
+  await page.evaluate(() => {
+    window.overlayTest.cursor = { x: 900, y: 600 };
+    document.getElementById("capture-frame").classList.add("faded");
   });
   await expect(subtitles).toHaveClass(/hidden/);
   await expect(subtitles).toHaveCSS("opacity", "0");
