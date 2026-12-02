@@ -32,7 +32,6 @@ if ($MyInvocation.InvocationName -eq ".") { return }
 $lockPath = Join-Path $repositoryRoot "config\meowcal-core.lock.json"
 $plan = Resolve-BrowserBackendPlan -LockPath $lockPath -CoreSourceCandidate:$CoreSourceCandidate
 
-& (Join-Path $PSScriptRoot "prepare-validation-resources.ps1")
 if ($plan.CorePreparation -eq "build-source-candidate") {
     Write-Host "Using source-built Core candidate for the browser backend." -ForegroundColor Yellow
     & (Join-Path $PSScriptRoot "prepare-core-resource.ps1") -Configuration Release | Out-Null

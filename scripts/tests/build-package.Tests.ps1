@@ -73,10 +73,6 @@ try {
 param($Architecture)
 if ($global:meowcalPackageTestState.Failure -eq 'fetch') { throw 'Fixture fetch failed.' }
 '@ | Set-Content "$fixture/scripts/fetch-meowcal-core.ps1"
-    @'
-param($Architecture)
-$global:LASTEXITCODE = 0
-'@ | Set-Content "$fixture/scripts/build-overlayhost.ps1"
     Copy-Item "$repositoryRoot/scripts/package-build.psm1" "$fixture/scripts/"
     Copy-Item "$repositoryRoot/scripts/build-portable.ps1" "$fixture/scripts/"
     @'
@@ -99,8 +95,11 @@ Export-ModuleMember -Function Copy-PortableCrt, Get-AppLocalCrt
     @'
 param($Directory)
 foreach ($name in @('Meowcal Sub.exe', 'vcruntime140.dll', 'resources/core/vcruntime140.dll',
-    'resources/core/meowcal-core.exe', 'README.txt', 'LICENSE')) {
+    'resources/core/meowcal-core.exe', 'resources/core/meowcal-core.json', 'resources/core/LICENSE', 'README.txt', 'LICENSE')) {
     if (!(Test-Path -LiteralPath (Join-Path $Directory $name) -PathType Leaf)) { throw "Fixture ZIP lacks $name." }
+}
+foreach ($name in @('resources/OverlayHost.exe', 'resources/OverlayHost.dll', 'resources/resources.pri', 'resources/core/scratch.txt')) {
+    if (Test-Path -LiteralPath (Join-Path $Directory $name)) { throw "Fixture ZIP leaked $name." }
 }
 if ($global:meowcalPackageTestState.Failure -eq 'portable-startup') { throw 'Fixture portable startup failed.' }
 '@ | Set-Content "$fixture/scripts/test-portable-startup.ps1"
@@ -116,6 +115,9 @@ Export-ModuleMember -Function *
     }
     foreach ($file in @('meowcal-core.exe', 'meowcal-core.json', 'LICENSE')) {
         Set-Content "$fixture/src-tauri/resources/core/$file" 'fixture'
+    }
+    foreach ($file in @('OverlayHost.exe', 'OverlayHost.dll', 'resources.pri', 'core/scratch.txt')) {
+        Set-Content "$fixture/src-tauri/resources/$file" 'stale fixture'
     }
     foreach ($file in @('Square150x150Logo.png', 'Square44x44Logo.png', 'StoreLogo.png')) {
         Set-Content "$fixture/src-tauri/icons/$file" 'fixture'

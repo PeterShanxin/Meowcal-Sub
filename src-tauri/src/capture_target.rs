@@ -140,22 +140,7 @@ impl CaptureState {
         self.pending = None;
     }
 
-    pub fn confirm_native(
-        &mut self,
-        physical: CaptureRegion,
-        monitors: &[CaptureMonitor],
-    ) -> Result<CaptureSelection, TargetError> {
-        let (id, monitor) = self.pending.clone().ok_or(TargetError::ExpiredSelection)?;
-        let scale = monitor.scale_factor;
-        let region = CaptureRegion::new(
-            ((physical.x as f64 - monitor.bounds.x as f64) / scale).round() as i32,
-            ((physical.y as f64 - monitor.bounds.y as f64) / scale).round() as i32,
-            (physical.width as f64 / scale).round() as i32,
-            (physical.height as f64 / scale).round() as i32,
-        );
-        self.confirm(id, region, monitors)
-    }
-
+    #[cfg(test)]
     pub fn confirm(
         &mut self,
         selection_id: u64,

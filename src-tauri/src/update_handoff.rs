@@ -6,19 +6,8 @@
 // is not `RunEvent::Exit`: none of the cleanup wired into the normal quit path
 // runs, so the work has to happen before the handoff instead of after it.
 //
-// Three things are at stake, in order of how badly they fail:
-//
-//   1. `OverlayHost.exe` lives inside the install directory. A running copy
-//      holds its own image file open, and NSIS cannot replace a file that is
-//      open. `process_lifetime`'s job object does end it when we exit, but that
-//      is a race against an installer already retrying; stopping it first is
-//      not a race.
-//   2. The translation engine holds a multi-gigabyte model resident. It exits
-//      with us either way, but ending it here means the installer is not
-//      competing with a process still writing its own shutdown.
-//   3. Window geometry is normally persisted from `RunEvent::Exit`. Skipping it
-//      reopens the updated app in the wrong place, which reads as the update
-//      having lost the user's settings.
+// Stop the translation engine before it competes with the installer, and save
+// window geometry because the normal exit hook will not run.
 //
 // Deliberately not a no-op when translation is stopped: the overlay window and
 // the engine can both be alive without a session running.
@@ -35,9 +24,6 @@ use tracing::info;
 /// Called from the front end immediately before `downloadAndInstall`.
 ///
 /// Stop waits for capture cleanup; a bounded teardown failure prevents handoff.
-///
-/// The two child processes are different: they hold files open, so this waits
-/// for them.
 #[tauri::command]
 pub async fn prepare_for_update(state: State<'_, AppState>, app: AppHandle) -> Result<(), String> {
     info!("Preparing for an in-place update…");
@@ -53,13 +39,9 @@ pub async fn prepare_for_update(state: State<'_, AppState>, app: AppHandle) -> R
 
     // `kill` then `wait` on a child that is slow to die would otherwise park a
     // tokio worker while the front end is awaiting this command.
-    let handle = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::overlay_host_process::stop(&handle);
-        crate::hy_mt_runtime::shutdown_owned();
-    })
-    .await
-    .map_err(|error| format!("Could not stop this app's child processes: {error}"))?;
+    tauri::async_runtime::spawn_blocking(crate::hy_mt_runtime::shutdown_owned)
+        .await
+        .map_err(|error| format!("Could not stop the translation engine: {error}"))?;
 
     info!("Ready for the installer to replace this installation");
     Ok(())

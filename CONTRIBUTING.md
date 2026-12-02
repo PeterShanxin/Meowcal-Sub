@@ -40,7 +40,6 @@ They are not normative and cannot override accepted ADRs or current guidance.
 - Visual Studio with Desktop development with C++ and the Windows SDK. Build
   Tools, Community, Professional and Enterprise all work, and the installation
   does not have to be on `C:`.
-- .NET 9 SDK when building the optional WinUI `OverlayHost`.
 
 Both Windows ARM64 and x64 are in scope. `dev-tauri.cmd` discovers the installed
 Visual Studio with `vswhere` and initializes it for the architecture of the host
@@ -98,7 +97,7 @@ the default `all` run covers the complete Linux target.
 | Existing verification surface | Linux coverage | Windows authority |
 | --- | --- | --- |
 | Core crate | Locked Clippy and all-target tests; real protocol process, framing, leases, integrity and storage tests | Native OCR, GPU/model execution, job objects, Windows filesystem semantics |
-| Application library | Original source and unit tests for OCR corruption/stability/recent lines, pacing, repeat policy, eligibility, environment flags and HTTP ports via `scripts/linux-app-tests.rs` | Full Tauri library, IPC and command integration tests |
+| Application library | Original source and unit tests for OCR corruption/stability/recent lines, pacing, repeat policy, eligibility and HTTP ports via `scripts/linux-app-tests.rs` | Full Tauri library and command contract tests |
 | Tauri shell | Rust formatting only; no Linux compile claim | Compile, link, commands, WebView2, native windows and lifecycle |
 | Frontend | Formatting, lint, types, production web build, coverage-enforced unit tests | Same checks plus native WebView2 behavior |
 | Browser | Real served main/setup pages with the backend offline; navigation and failure presentation in Chromium | Existing `test:browser` runs the real browser-to-Rust bridge |
@@ -136,12 +135,12 @@ Store builds use separate identifiers; see
 - **UI iteration:** `.\dev-browser.cmd`. It proves presentation and the
   browser-to-Rust bridge only, never capture, OCR, overlay, or tray behavior.
 - **Native development with real Core:** `.\dev-tauri.cmd`. It builds Core
-  and OverlayHost for the host architecture, then starts the debug app with
+  for the host architecture, then starts the debug app with
   the `core-source-candidate` feature, so the app runs the Core built from this
   checkout. Core is built in release mode; the app's own capture,
   preprocessing, and subtitle logic are debug builds.
 - **Timing or CPU measurements:** use an optimized build with the development
-  identifier. After `.\dev-tauri.cmd` has prepared Core and OverlayHost once,
+  identifier. After `.\dev-tauri.cmd` has prepared Core once,
   run from a Visual Studio developer shell:
 
   ```powershell
@@ -171,27 +170,6 @@ Set-Location ..\meowcal-my-change
 
 Preserve unrelated and untracked files. Stage explicit paths instead of the
 entire worktree when unrelated changes are present.
-
-## Prepare a clean checkout
-
-Tauri validates declared bundle resources during Rust checks. Normal CI does
-not need the real WinUI executable, so both CI and local validation use the
-same non-destructive helper:
-
-```powershell
-.\scripts\prepare-validation-resources.ps1
-```
-
-The helper creates ignored, empty files only when the corresponding resource
-is absent. It never overwrites a real `OverlayHost` build. These placeholders
-are suitable for format, lint, and automated tests only.
-
-For Tauri development or release packaging, build the real architecture-matched
-resources first:
-
-```powershell
-.\scripts\build-overlayhost.ps1 -Architecture auto
-```
 
 ## Verification
 

@@ -264,7 +264,7 @@ describe("packaging builds both architectures natively", () => {
       "utf8",
     );
     expect(contents).toContain("actions/setup-node@");
-    expect(contents).toContain("actions/setup-dotnet@");
+    expect(contents).not.toContain("actions/setup-dotnet@");
     expect(contents).toContain("uses: ./.github/actions/windows-package-build");
     expect(setup).toContain("rustup toolchain install stable");
     expect(setup).toContain("rustup target add");
@@ -274,6 +274,32 @@ describe("packaging builds both architectures natively", () => {
   it("fails before the build when the signing key did not reach the job", () => {
     expect(contents).toContain("TAURI_SIGNING_PRIVATE_KEY is empty");
     expect(contents).toContain("if-no-files-found: error");
+  });
+});
+
+describe("Windows package resources", () => {
+  it("keeps the shipped Core and excludes the retired WinUI resources", () => {
+    const config = JSON.parse(
+      readFileSync(path.join(repositoryRoot, "src-tauri/tauri.conf.json"), "utf8"),
+    );
+    expect(config.bundle.resources.filter((resource) => resource.startsWith("resources/"))).toEqual(
+      [
+        "resources/core/meowcal-core.exe",
+        "resources/core/meowcal-core.json",
+        "resources/core/LICENSE",
+      ],
+    );
+    const portable = readFileSync(
+      path.join(repositoryRoot, ".github/actions/verify-portable/action.yml"),
+      "utf8",
+    );
+    expect(portable).not.toMatch(/setup-dotnet|build-overlayhost/i);
+    expect(portable).toContain("./scripts/build-portable.ps1");
+    const packageScript = readFileSync(
+      path.join(repositoryRoot, "scripts/build-portable.ps1"),
+      "utf8",
+    );
+    expect(packageScript).toContain("test-portable-startup.ps1");
   });
 });
 

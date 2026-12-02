@@ -132,11 +132,6 @@ jobs:
           node-version: 24
           cache: npm
 
-      - uses: actions/setup-dotnet@v5
-        with:
-          # OverlayHost targets net9.0-windows10.0.22621.0.
-          dotnet-version: 9.0.x
-
       - uses: ./.github/actions/windows-package-build
         with:
           target: ${{ steps.package.outputs.target }}

@@ -72,23 +72,6 @@ fn a_frame_smaller_than_its_declared_size_is_refused_rather_than_encoded() {
     );
 }
 
-/// The UI branches on this discriminant to tell the user which selector it
-/// got, so the wire spelling is part of the command contract.
-#[test]
-fn the_selector_mode_serializes_as_the_ui_expects() {
-    let winui = serde_json::to_value(OpenAreaSelectorResult {
-        mode: AreaSelectorMode::Winui,
-    })
-    .expect("serialize winui");
-    let legacy = serde_json::to_value(OpenAreaSelectorResult {
-        mode: AreaSelectorMode::Legacy,
-    })
-    .expect("serialize legacy");
-
-    assert_eq!(winui, serde_json::json!({ "mode": "winui" }));
-    assert_eq!(legacy, serde_json::json!({ "mode": "legacy" }));
-}
-
 #[test]
 fn the_snapshot_payload_is_camel_case() {
     let value = serde_json::to_value(SelectorSnapshot {

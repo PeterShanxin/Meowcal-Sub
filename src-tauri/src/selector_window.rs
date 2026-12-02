@@ -1,24 +1,19 @@
 //! The capture-area selector window and its desktop-snapshot background.
 //!
-//! Two selectors exist. The WinUI OverlayHost one is an opt-in experiment; the
-//! legacy webview one is the default because it has a stable background and
-//! correct DPI mapping. The background is a screenshot rather than real
+//! The background is a screenshot rather than real
 //! transparency: on some Windows/WebView2 versions a transparent webview
 //! regresses to opaque grey, which would hide the desktop the user is
 //! selecting from.
 
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::{async_runtime, AppHandle, Emitter, Manager};
 use tracing::{info, warn};
 
 use crate::capture::{self, CaptureResult};
-use crate::capture_target::{CaptureMonitor, CaptureState};
+use crate::capture_target::CaptureMonitor;
 use crate::config::CaptureRegion;
-use crate::env_flags::env_truthy;
-use crate::ipc::{IpcMessage, IpcServer};
 use crate::sync_utils::lock_or_recover;
 
 /// Where the held snapshot lives. Passing the slot rather than the whole
@@ -42,75 +37,8 @@ pub struct SelectorSnapshot {
     pub height: i32,
 }
 
-/// Result from `open` so the UI can show whether we used WinUI OverlayHost
-/// or fell back to the legacy webview selector.
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum AreaSelectorMode {
-    Winui,
-    Legacy,
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OpenAreaSelectorResult {
-    pub mode: AreaSelectorMode,
-}
-
-/// Open the area selector overlay window.
-pub async fn open(
-    app: AppHandle,
-    snapshot_slot: &SnapshotSlot,
-    capture_state: &Mutex<CaptureState>,
-) -> Result<OpenAreaSelectorResult, String> {
-    let monitor = crate::display_monitor::current(&app)?;
-    let selection_id = lock_or_recover(capture_state).begin_selection(monitor.clone());
-    // We currently prefer the "legacy" webview-based selector because it has a stable
-    // desktop-snapshot background and correct DPI mapping.
-    //
-    // WinUI selector is kept as an opt-in experiment for future work.
-    let prefer_winui = env_truthy("MEOWCAL_USE_WINUI_SELECTOR")
-        && crate::display_monitor::available(&app)?.len() == 1;
-
-    if prefer_winui {
-        info!("🎯 Opening area selector via OverlayHost (opt-in)");
-
-        if let Some(ipc_server) = app.try_state::<Arc<IpcServer>>() {
-            // On startup, the WinUI OverlayHost can take a moment to launch and connect.
-            // Wait briefly so the first click is more likely to use WinUI instead of the legacy UI.
-            const WAIT_MS: u64 = 2500;
-            const STEP_MS: u64 = 50;
-            let message = IpcMessage::new("Region.RequestOpenSelector");
-
-            let mut waited = 0u64;
-            while waited <= WAIT_MS {
-                if ipc_server.is_connected() && ipc_server.send(message.clone()).await {
-                    return Ok(OpenAreaSelectorResult {
-                        mode: AreaSelectorMode::Winui,
-                    });
-                }
-
-                tokio::time::sleep(Duration::from_millis(STEP_MS)).await;
-                waited = waited.saturating_add(STEP_MS);
-            }
-
-            warn!("⚠️ OverlayHost not connected; falling back to legacy selector");
-        } else {
-            warn!("⚠️ IPC server not initialized; falling back to legacy selector");
-        }
-    }
-
-    if let Err(error) = open_legacy(app, snapshot_slot, &monitor, selection_id).await {
-        lock_or_recover(capture_state).cancel_selection();
-        return Err(error);
-    }
-    Ok(OpenAreaSelectorResult {
-        mode: AreaSelectorMode::Legacy,
-    })
-}
-
-/// Legacy area selector (kept for fallback if WinUI3 is not available)
-pub(crate) async fn open_legacy(
+/// Open the selector for the display and selection token owned by the caller.
+pub(crate) async fn open(
     app: AppHandle,
     snapshot_slot: &SnapshotSlot,
     monitor: &CaptureMonitor,

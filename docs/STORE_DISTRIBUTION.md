@@ -15,8 +15,7 @@ Maintain Store descriptions and localized screenshots through the
 ## Build
 
 Use the repository's Windows Rust/Node prerequisites and Windows SDK MakeAppx.
-The standard Tauri capture and overlay need no .NET installation. The experimental
-WinUI OverlayHost is not included or enabled in Store builds.
+The capture and overlay windows need no .NET installation.
 
 ```powershell
 ./scripts/build-store.ps1 -Architecture arm64 `

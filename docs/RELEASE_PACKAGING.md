@@ -54,8 +54,8 @@ not match the requested one, so a wrong-image build can never reach
 
 The application package job declares its own toolchain rather than inheriting
 one from the image:
-Node from `actions/setup-node`, the .NET SDK from `actions/setup-dotnet`, and the
-Rust toolchain plus the one target it needs from `rustup`.
+Node from `actions/setup-node` and the Rust toolchain plus its target from
+`rustup`.
 `.github/actions/windows-package-build` owns Rust setup, hosted parallelism,
 and the dependency cache for both direct and Store packages. x64 uses the
 runner's processor count. Local ARM64 packaging still defaults to one compiler
@@ -83,10 +83,14 @@ interface or subtitle languages.
 With **Delete the application data** selected, the NSIS uninstaller retries
 removal of remaining roaming and local app data up to four times per folder,
 with a 250 ms pause before each retry.
-In-place updates and uninstalls with the checkbox clear keep app data.
+In-place updates and uninstalls with the checkbox clear keep app data. An in-place
+NSIS upgrade from the old WinUI bundle removes only its known helper files
+under the install directory's `resources/`; Core, its runtime libraries and
+user settings are kept. New portable ZIPs stage only the shipped Core payload,
+even from a checkout containing old WinUI outputs.
 After Tauri downloads NSIS, run `scripts/tests/nsis-data-cleanup.ps1` on
-Windows to check transient and persistent file locks, the checkbox, and update
-mode using temporary data.
+Windows to exercise both hooks with temporary files, including locked files,
+install and update modes, and the data-removal checkbox.
 
 Release and preflight also call `store-package.yml` for native x64 and ARM64
 unsigned MSIX packages. Supply `store_package_name`, `store_publisher`,

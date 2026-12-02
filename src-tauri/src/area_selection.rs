@@ -140,8 +140,7 @@ pub async fn request_area_selection(
             lock_or_recover(&state.capture).begin_selection(monitor.clone())
         })?;
         let selection_id = state.area_selection.selection_id(&request.request_id)?;
-        // The WinUI experiment does not return a correlated selection token.
-        if let Err(error) = crate::selector_window::open_legacy(
+        if let Err(error) = crate::selector_window::open(
             app.clone(),
             &state.selector_snapshot,
             &monitor,

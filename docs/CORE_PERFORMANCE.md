@@ -41,9 +41,7 @@ The explicit feature keeps this candidate comparison independent of the reviewed
 release lock used by product builds.
 Build the same example in a separate pre-Core checkout, omitting only the two
 Core registration and shutdown statements. Keep all recognition calls and
-measurement code identical, and use the same release profile. Validation-only
-Tauri resources can be prepared with `scripts/prepare-validation-resources.ps1`;
-these placeholders are not an application package.
+measurement code identical, and use the same release profile.
 
 This repository's `scripts/benchmark_core_ocr.py` drives the two Sub 1
 examples. It reads a `fixtures.json` with exactly the `latin`, `large`,

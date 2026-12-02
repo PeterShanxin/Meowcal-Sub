@@ -1,3 +1,107 @@
+; Tauri skips the previous NSIS uninstaller for in-app updates.
+; These exact resources/ filenames come from both official v0.12.2 NSIS bundles.
+; Root runtime DLLs, resources/core, and user data are not part of this migration.
+Var MeowcalReplaceLegacyOverlay
+
+!macro NSIS_HOOK_PREINSTALL
+  StrCpy $MeowcalReplaceLegacyOverlay 0
+  ${If} ${FileExists} "$INSTDIR\meowcal-sub.exe"
+  ${AndIf} ${FileExists} "$INSTDIR\resources\OverlayHost.exe"
+    StrCpy $MeowcalReplaceLegacyOverlay 1
+  ${EndIf}
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  ${If} $MeowcalReplaceLegacyOverlay = 1
+  ${AndIf} ${FileExists} "$INSTDIR\resources\OverlayHost.exe"
+    ; Do not prune from a redirected install or resource directory.
+    Push $8
+    Push $9
+    System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR") i .r8'
+    System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR\resources") i .r9'
+    IntOp $8 $8 | $9
+    IntOp $8 $8 & 0x400
+    ${If} $8 = 0
+      !insertmacro MEOWCAL_DELETE_RETIRED_WINUI_RESOURCES
+    ${EndIf}
+    Pop $9
+    Pop $8
+  ${EndIf}
+!macroend
+
+!macro MEOWCAL_DELETE_RETIRED_WINUI_RESOURCES
+  ClearErrors
+  Delete "$INSTDIR\resources\CommunityToolkit.Common.dll"
+  Delete "$INSTDIR\resources\CommunityToolkit.WinUI.Controls.Primitives.dll"
+  Delete "$INSTDIR\resources\CommunityToolkit.WinUI.Extensions.dll"
+  Delete "$INSTDIR\resources\CoreMessagingXP.dll"
+  Delete "$INSTDIR\resources\DWriteCore.dll"
+  Delete "$INSTDIR\resources\DwmSceneI.dll"
+  Delete "$INSTDIR\resources\MRM.dll"
+  Delete "$INSTDIR\resources\Microsoft.DirectManipulation.dll"
+  Delete "$INSTDIR\resources\Microsoft.Graphics.Display.dll"
+  Delete "$INSTDIR\resources\Microsoft.InputStateManager.dll"
+  Delete "$INSTDIR\resources\Microsoft.InteractiveExperiences.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Internal.FrameworkUdk.dll"
+  Delete "$INSTDIR\resources\Microsoft.UI.Composition.OSSupport.dll"
+  Delete "$INSTDIR\resources\Microsoft.UI.Input.dll"
+  Delete "$INSTDIR\resources\Microsoft.UI.Windowing.Core.dll"
+  Delete "$INSTDIR\resources\Microsoft.UI.Windowing.dll"
+  Delete "$INSTDIR\resources\Microsoft.UI.Xaml.Controls.dll"
+  Delete "$INSTDIR\resources\Microsoft.UI.Xaml.Controls.pri"
+  Delete "$INSTDIR\resources\Microsoft.UI.Xaml.Internal.dll"
+  Delete "$INSTDIR\resources\Microsoft.UI.Xaml.Phone.dll"
+  Delete "$INSTDIR\resources\Microsoft.UI.dll"
+  Delete "$INSTDIR\resources\Microsoft.UI.pri"
+  Delete "$INSTDIR\resources\Microsoft.Web.WebView2.Core.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Web.WebView2.Core.dll"
+  Delete "$INSTDIR\resources\Microsoft.WinUI.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.AppLifecycle.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.AppNotifications.Builder.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.AppNotifications.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.ApplicationModel.DynamicDependency.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.ApplicationModel.Resources.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.ApplicationModel.Resources.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.Management.Deployment.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.PushNotifications.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.SDK.NET.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.Security.AccessControl.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.Storage.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.System.Power.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.System.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.Widgets.Projection.dll"
+  Delete "$INSTDIR\resources\Microsoft.Windows.Widgets.dll"
+  Delete "$INSTDIR\resources\Microsoft.WindowsAppRuntime.Bootstrap.Net.dll"
+  Delete "$INSTDIR\resources\Microsoft.WindowsAppRuntime.Bootstrap.dll"
+  Delete "$INSTDIR\resources\Microsoft.WindowsAppRuntime.Insights.Resource.dll"
+  Delete "$INSTDIR\resources\Microsoft.WindowsAppRuntime.dll"
+  Delete "$INSTDIR\resources\Microsoft.ui.xaml.dll"
+  Delete "$INSTDIR\resources\Microsoft.ui.xaml.resources.19h1.dll"
+  Delete "$INSTDIR\resources\Microsoft.ui.xaml.resources.common.dll"
+  Delete "$INSTDIR\resources\OverlayHost.dll"
+  Delete "$INSTDIR\resources\PushNotificationsLongRunningTask.ProxyStub.dll"
+  Delete "$INSTDIR\resources\WebView2Loader.dll"
+  Delete "$INSTDIR\resources\WinRT.Runtime.dll"
+  Delete "$INSTDIR\resources\WinUIEdit.dll"
+  Delete "$INSTDIR\resources\WindowsAppRuntime.DeploymentExtensions.OneCore.dll"
+  Delete "$INSTDIR\resources\WindowsAppSdk.AppxDeploymentExtensions.Desktop-EventLog-Instrumentation.dll"
+  Delete "$INSTDIR\resources\WindowsAppSdk.AppxDeploymentExtensions.Desktop.dll"
+  Delete "$INSTDIR\resources\dcompi.dll"
+  Delete "$INSTDIR\resources\dwmcorei.dll"
+  Delete "$INSTDIR\resources\marshal.dll"
+  Delete "$INSTDIR\resources\resources.pri"
+  Delete "$INSTDIR\resources\wuceffectsi.dll"
+  ; Retain the marker if a locked file needs another update pass.
+  ${IfNot} ${Errors}
+    Delete "$INSTDIR\resources\OverlayHost.exe"
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\resources\OverlayHost.exe"
+    DetailPrint "Some retired WinUI resources could not be removed."
+  ${EndIf}
+  ClearErrors
+!macroend
+
 !macro MEOWCAL_RETRY_APP_DATA_CLEANUP dataDir
   Push $R8
   ${For} $R8 1 4
