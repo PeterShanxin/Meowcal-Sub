@@ -54,8 +54,8 @@ not match the requested one, so a wrong-image build can never reach
 
 The application package job declares its own toolchain rather than inheriting
 one from the image:
-Node from `actions/setup-node`, the .NET SDK from `actions/setup-dotnet`, and the
-Rust toolchain plus the one target it needs from `rustup`.
+Node from `actions/setup-node` and the Rust toolchain plus its target from
+`rustup`.
 `.github/actions/windows-package-build` owns Rust setup, hosted parallelism,
 and the dependency cache for both direct and Store packages. x64 uses the
 runner's processor count. Local ARM64 packaging still defaults to one compiler

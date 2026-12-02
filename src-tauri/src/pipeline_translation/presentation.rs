@@ -1,5 +1,4 @@
 use super::*;
-use crate::ipc::{IpcMessage, SubtitleUpdatePayload};
 use crate::subtitle_queue::{Display, QueueStats};
 
 impl Translator {
@@ -26,7 +25,7 @@ impl Translator {
                 break;
             }
             let now = Instant::now();
-            let ipc = {
+            {
                 let mut queue = lock_or_recover(&self.queue);
                 if !self.clock.is_session_current(self.session_id) {
                     break;
@@ -79,31 +78,6 @@ impl Translator {
                         result.update_id = self.clock.next_update();
                         let translated =
                             result.display_state == TranslationDisplayState::Translated;
-                        let clear = matches!(
-                            result.display_state,
-                            TranslationDisplayState::SourceOnly
-                                | TranslationDisplayState::Stopped
-                                | TranslationDisplayState::NoSubtitleText
-                        );
-                        let ipc = (translated || clear).then(|| {
-                            IpcMessage::with_payload(
-                                "Subtitle.Update",
-                                SubtitleUpdatePayload {
-                                    text: if clear {
-                                        String::new()
-                                    } else {
-                                        result.translated.clone()
-                                    },
-                                    source_text: if clear {
-                                        String::new()
-                                    } else {
-                                        result.original.clone()
-                                    },
-                                    timestamp: result.timestamp.to_string(),
-                                    backend_used: Some(result.backend_used.clone()),
-                                },
-                            )
-                        });
                         info!(
                             session_id = self.session_id,
                             cue_id = job.cue_id,
@@ -146,27 +120,14 @@ impl Translator {
                         if let Err(error) = outcome {
                             warn!(%error, "Failed to emit subtitle");
                         }
-                        ipc
                     }
                     Some(Display::Clear) => {
                         let mut payload = TranslationPayload::no_subtitle_text(self.session_id, 0);
                         payload.update_id = self.clock.next_update();
                         let _ = self.app.emit("translation-update", payload);
-                        Some(IpcMessage::with_payload(
-                            "Subtitle.Update",
-                            SubtitleUpdatePayload {
-                                text: String::new(),
-                                source_text: String::new(),
-                                timestamp: timestamp().to_string(),
-                                backend_used: None,
-                            },
-                        ))
                     }
-                    None => None,
+                    None => {}
                 }
-            };
-            if let Some(message) = ipc {
-                crate::overlay_ipc::send_overlay_message(&self.app, message).await;
             }
         }
     }

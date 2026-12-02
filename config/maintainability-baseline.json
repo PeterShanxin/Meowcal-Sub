@@ -66,7 +66,7 @@
   ],
   "legacyFileMaxLines": {
     "src-tauri/src/capture/graphics_capture.rs": 469,
-    "src-tauri/src/commands.rs": 865,
+    "src-tauri/src/commands.rs": 821,
     "src-tauri/src/config.rs": 471,
     "src-tauri/src/llm/context.rs": 620,
     "src-tauri/src/llm/foundry_local.rs": 1557,

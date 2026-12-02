@@ -111,9 +111,6 @@
       "icons/icon.ico"
     ],
     "resources": [
-      "resources/OverlayHost.exe",
-      "resources/*.dll",
-      "resources/*.pri",
       "resources/core/meowcal-core.exe",
       "resources/core/meowcal-core.json",
       "resources/core/LICENSE",

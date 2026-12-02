@@ -76,28 +76,6 @@ updates:
           - "minor"
           - "patch"
 
-  # WinUI 3 OverlayHost dependencies.
-  - package-ecosystem: "nuget"
-    directory: "/src-winui3/OverlayHost"
-    schedule:
-      interval: "monthly"
-      time: "09:00"
-      timezone: "Asia/Singapore"
-    open-pull-requests-limit: 10
-    allow:
-      - dependency-name: "*"
-        update-types:
-          - "version-update:semver-minor"
-          - "version-update:semver-patch"
-    groups:
-      nuget-minor-patch:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "patch"
-
   # Keep pinned third-party GitHub Actions current as workflows evolve.
   # "/" covers .github/workflows only, so composite actions are listed too -
   # the gate's third-party action lives in one of them and is pinned to a

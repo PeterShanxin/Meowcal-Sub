@@ -4,7 +4,7 @@
 //! files are retired. `init` is called once at startup; the filter and
 //! directory decisions are split from their environment lookups so they can be
 //! tested without mutating the process environment out from under parallel
-//! tests (the same pattern as `env_flags`).
+//! tests.
 
 use crate::app_profile::AppProfile;
 use std::path::PathBuf;

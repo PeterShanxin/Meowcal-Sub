@@ -14,9 +14,6 @@ runs:
       with:
         node-version: 24
         cache: npm
-    - uses: actions/setup-dotnet@v5
-      with:
-        dotnet-version: 9.0.x
     - uses: ./.github/actions/windows-package-build
       with:
         target: ${{ inputs.target }}
@@ -37,7 +34,6 @@ runs:
         npm ci --ignore-scripts
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         ./scripts/fetch-meowcal-core.ps1 -Architecture $env:ARCHITECTURE
-        ./scripts/build-overlayhost.ps1 -Architecture $env:ARCHITECTURE
         ./scripts/build-portable.ps1 -TargetTriple $env:TARGET -Architecture $env:ARCHITECTURE -CargoTargetDir $env:CARGO_TARGET_DIR
     - uses: actions/upload-artifact@v7
       with:

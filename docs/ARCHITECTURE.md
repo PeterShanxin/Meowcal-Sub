@@ -39,7 +39,7 @@ wizard UI ─────┘                                      ├─ capture
                                                       ├─ translation pipeline
                                                       ├─ Core process adapters
                                                       ├─ persisted config
-                                                      └─ native windows + IPC
+                                                      └─ native Tauri windows
 ```
 
 Browser mode is an adapter-contract test surface. It does not implement or
@@ -260,7 +260,7 @@ identifiers and storage locations remain independent of the display name.
 | Translation transport      | `core_client` and `llm/core_translation.rs` (managed HY-MT); `llm/transport_http.rs` (compatibility endpoints)                                                                                                                                                                             | Namespace discovery, endpoint URL assembly, and GET/POST dispatch with 404 fallback; no retry/context/validation policy                                                                      |
 | Engine runtime             | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/foundry_local.rs` (compatibility façade)                                                           | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                         |
 | Compatibility downloads    | `legacy_translate_locally.rs`                                                                                                                                                                                         | Kept outside normal-mode adapters; legacy/developer compatibility only                                                                                                                       |
-| Native overlay IPC         | `ipc/` (protocol, server, handler), `overlay/`, `commands.rs`                                                                                                                                                         | `ipc/protocol.rs` owns payload schema; adapters do not redefine it                                                                                                                           |
+| Overlay and selector windows | `overlay/`, `selector_window.rs`, `area_selection.rs` | Tauri owns the native windows; the frontend bridge carries selection and subtitle events. |
 | In-app update              | `update_handoff.rs`, `ui/update-controller.ts`                                                                                                                                                                        | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                         |
 | Main/setup UI              | Lit components and TypeScript controllers                                                                                                                                                                             | One reactive snapshot drives Home/setup/settings presentation; bridge adapters stay thin                                                                                                     |
 | Overlay/selector geometry  | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle placement, clip rounding), `selector-geometry.js` (selection rectangle, dim segments, persisted payload) | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                       |
@@ -303,7 +303,7 @@ Shared contracts have one owner before parallel decomposition begins:
   durable write and publication. Settings and capture updates use
   `config_save::update_live` on blocking workers; capture state is published
   before releasing that lock so a settings save reads the committed selection.
-- Commands and events: Rust payload types and `ipc/protocol.rs` are canonical.
+- Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter. A command or event
   change updates Rust, bridge mapping, browser parity or explicit limitation,
   and contract tests in the same pull request.

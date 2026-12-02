@@ -16,7 +16,6 @@
     "runners:check": "node scripts/check-workflow-runners.mjs",
     "docs:check": "node scripts/check-doc-links.mjs && node scripts/check-bilingual-docs.mjs",
     "typecheck": "tsc --noEmit",
-    "prepare:validation": "pwsh -NoProfile -File scripts/prepare-validation-resources.ps1",
     "prepare:core": "pwsh -NoProfile -File scripts/prepare-core-resource.ps1 -Configuration Release",
     "dev:backend": "pwsh -NoProfile -File scripts/start-browser-backend.ps1",
     "dev:backend:source-candidate": "pwsh -NoProfile -File scripts/start-browser-backend.ps1 -CoreSourceCandidate",

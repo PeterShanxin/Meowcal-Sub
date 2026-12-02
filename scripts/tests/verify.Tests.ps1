@@ -162,7 +162,6 @@ exit /b 0
         Core-Commands -Target $hostCoreTarget -Test
     ) + @(
         "test --locked --lib",
-        "test --locked --test integration_ipc",
         "test --locked --test command_contracts"
     )) $test.CargoCommands "Test stage"
     Assert-Lines @() $test.NpmCommands "Test stage npm"
@@ -173,7 +172,6 @@ exit /b 0
         Core-Commands -Target $hostCoreTarget -Test
     ) + @(
         "test --locked --features core-source-candidate --lib",
-        "test --locked --features core-source-candidate --test integration_ipc",
         "test --locked --features core-source-candidate --test command_contracts"
     )) $sourceCandidate.CargoCommands "Source candidate test stage"
 
@@ -191,9 +189,7 @@ exit /b 0
         throw "No Rust integration targets found; the completeness check would pass vacuously."
     }
     foreach ($target in $integrationTargets) {
-        # Matched as a whole argument. A wildcard would report a new
-        # `integration.rs` as covered by the existing `--test integration_ipc`,
-        # which is exactly the unwired target this is meant to catch.
+        # Match the complete target name so an unwired target cannot pass.
         $pattern = "(^|\s)--test\s+$([regex]::Escape($target))(\s|$)"
         $invoked = $test.CargoCommands | Where-Object { $_ -match $pattern }
         if (-not $invoked) {
@@ -229,7 +225,6 @@ exit /b 0
         "fmt --check",
         "clippy --locked -- -D warnings",
         "test --locked --lib",
-        "test --locked --test integration_ipc",
         "test --locked --test command_contracts"
     )) $all.CargoCommands "All stage cargo"
     Assert-Lines @(
@@ -266,7 +261,6 @@ exit /b 0
         Core-Commands -Target "x86_64-pc-windows-msvc" -Test
     ) + @(
         "test --locked --target x86_64-pc-windows-msvc --lib",
-        "test --locked --target x86_64-pc-windows-msvc --test integration_ipc",
         "test --locked --target x86_64-pc-windows-msvc --test command_contracts"
     )) $crossTest.CargoCommands "Cross test stage"
 
@@ -278,7 +272,6 @@ exit /b 0
         Core-Commands -Target $hostCoreTarget -Test
     ) + @(
         "test --locked --lib",
-        "test --locked --test integration_ipc",
         "test --locked --test command_contracts"
     )) $explicitHost.CargoCommands "Explicit host target"
 

@@ -33,9 +33,6 @@ pub mod display_monitor;
 pub mod display_session;
 mod pipeline_capture;
 
-/// Opt-in switches read from the environment
-pub mod env_flags;
-
 /// OCR (Optical Character Recognition) - reads text from images
 pub mod ocr;
 
@@ -64,11 +61,6 @@ pub mod llm;
 /// Overlay window management - shows floating subtitles
 pub mod overlay;
 
-/// Ownership of the WinUI OverlayHost child process
-pub mod overlay_host_process;
-
-/// Sending overlay messages to the WinUI OverlayHost
-pub mod overlay_ipc;
 pub mod pipeline_deadline;
 pub mod pipeline_pacing;
 pub mod pipeline_session;
@@ -112,8 +104,6 @@ pub mod http_port;
 pub mod http_server;
 pub mod hy_mt_installer;
 pub mod hy_mt_runtime;
-/// IPC (Inter-Process Communication) with WinUI3 OverlayHost
-pub mod ipc;
 pub mod legacy_translate_locally;
 pub mod process_lifetime;
 

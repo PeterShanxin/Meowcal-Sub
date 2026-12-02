@@ -40,7 +40,6 @@ $coreSourceCandidateArguments = if ($CoreSourceCandidate) {
 }
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
-$resourceScript = Join-Path $PSScriptRoot "prepare-validation-resources.ps1"
 $contractTest = Join-Path $PSScriptRoot "tests\verify.Tests.ps1"
 $corePackageTest = Join-Path $PSScriptRoot "tests\core-package.Tests.ps1"
 $packageBuildTest = Join-Path $PSScriptRoot "tests\build-package.Tests.ps1"
@@ -179,8 +178,6 @@ if ($env:MEOWCAL_VERIFY_CONTRACT_ACTIVE -ne "1") {
     }
 }
 
-& $resourceScript
-
 if ($Stage -in @("All", "Lint", "Test")) {
     Push-Location $coreDirectory
     try {
@@ -281,9 +278,6 @@ try {
 
     if ($Stage -in @("All", "Test")) {
         Invoke-CargoStep "Rust unit tests" (@("test", "--locked") + $targetArguments + $coreSourceCandidateArguments + @("--lib"))
-        Invoke-CargoStep "Rust IPC integration tests" (
-            @("test", "--locked") + $targetArguments + $coreSourceCandidateArguments + @("--test", "integration_ipc")
-        )
         # Outside src/ so they survive module moves unchanged: these pin the
         # command payload shapes the frontend reads, which a structural
         # refactor must not alter.

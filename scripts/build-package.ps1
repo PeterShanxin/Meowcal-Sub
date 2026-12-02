@@ -58,10 +58,6 @@ try {
     Invoke-PackageBuildStep -Name 'Fetch pinned Core' -Steps $steps -Action {
         & (Join-Path $repositoryRoot "scripts\fetch-meowcal-core.ps1") -Architecture $Architecture
     }
-    Invoke-PackageBuildStep -Name 'Build OverlayHost' -Steps $steps -Action {
-        & (Join-Path $repositoryRoot "scripts\build-overlayhost.ps1") -Architecture $Architecture
-        if ($LASTEXITCODE -ne 0) { throw "OverlayHost build failed for $Architecture." }
-    }
     Invoke-PackageBuildStep -Name 'Core consumer handshake' -Steps $steps -Action {
         $env:MEOWCAL_CORE_EXECUTABLE = Join-Path $repositoryRoot "src-tauri\resources\core\meowcal-core.exe"
         $handshakeOutput = @(cargo test `

@@ -17,35 +17,14 @@
     windows_subsystem = "windows"
 )]
 
-use std::sync::Arc;
-
 use tauri::Manager;
 use tracing::info;
 
 // Import our custom modules
 use meowcal_sub::app_state::AppState;
 use meowcal_sub::commands;
-use meowcal_sub::env_flags::env_truthy;
-use meowcal_sub::ipc::{IpcMessage, IpcServer};
 use meowcal_sub::sync_utils::lock_or_recover;
 use meowcal_sub::{http_server, legacy_translate_locally};
-
-// =============================================================================
-// OVERLAY HOST PROCESS MANAGEMENT
-// =============================================================================
-// Ownership of the child itself lives in `overlay_host_process`, because the
-// update handoff has to stop it too.
-
-/// Get the appropriate runtime identifier for the current architecture.
-/// Used to locate OverlayHost.exe in the correct architecture-specific folder.
-#[allow(dead_code)]
-fn get_runtime_id() -> &'static str {
-    if cfg!(target_arch = "aarch64") {
-        "win-arm64"
-    } else {
-        "win-x64"
-    }
-}
 
 // =============================================================================
 // MAIN FUNCTION
@@ -97,7 +76,6 @@ fn main() {
             commands::set_capture_region,
             commands::get_capture_region,
             commands::get_display_context,
-            commands::open_area_selector,
             commands::close_area_selector,
             commands::get_selector_snapshot,
             meowcal_sub::area_selection::request_area_selection,
@@ -177,39 +155,6 @@ fn main() {
                 &loaded_config.window_preferences,
             );
 
-            // --- Spawn OverlayHost.exe + start IPC server (WinUI features) ---
-            //
-            // Premium legacy selector/overlay is the default now. The WinUI OverlayHost can still be
-            // enabled for experimentation via env vars.
-            let use_winui_selector = env_truthy("MEOWCAL_USE_WINUI_SELECTOR");
-            let use_winui_overlay = env_truthy("MEOWCAL_USE_WINUI_OVERLAY");
-            let should_spawn_overlay_host = use_winui_selector || use_winui_overlay;
-
-            if should_spawn_overlay_host {
-                meowcal_sub::overlay_host_process::spawn_and_manage(app);
-
-                // --- Start IPC server ---
-                let app_handle = app.handle().clone();
-                let ipc_handler = Arc::new(move |message: IpcMessage| {
-                    meowcal_sub::ipc::handle_ipc_message(&app_handle, message);
-                });
-
-                let ipc_server = Arc::new(IpcServer::new(ipc_handler));
-                let ipc_server_clone = ipc_server.clone();
-
-                tauri::async_runtime::spawn(async move {
-                    ipc_server_clone.start().await;
-                });
-
-                // Store IPC server in app state
-                app.manage(ipc_server);
-            } else {
-                info!("Using the Tauri selector and overlay.");
-                app.manage(meowcal_sub::overlay_host_process::OverlayHostProcess::new(
-                    None,
-                ));
-            }
-
             // Create menu items and the tray icon
             meowcal_sub::tray::setup(app)?;
             meowcal_sub::ui_language::apply(app.handle(), loaded_config.ui_language);
@@ -273,7 +218,6 @@ fn main() {
                             meowcal_sub::area_selection::cancel_after_destroy(&app).await;
                         });
                     }
-                    meowcal_sub::overlay_host_process::stop(window);
                 }
                 _ => {}
             }
@@ -286,7 +230,6 @@ fn main() {
             meowcal_sub::display_session::stop_topology_watch(&app_handle.state::<AppState>());
             meowcal_sub::window_lifecycle::persist_main_geometry_from_app(app_handle);
             meowcal_sub::hy_mt_runtime::shutdown_owned();
-            meowcal_sub::overlay_host_process::stop(app_handle);
         }
     });
 }

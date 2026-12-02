@@ -27,9 +27,6 @@ D:/cargo-build/
 src-tauri/icons/icon.png.bak
 src-tauri/resources/
 
-# --- WinUI3 OverlayHost build artifacts ---
-nul
-
 # --- Node.js ---
 node_modules/
 test-results/

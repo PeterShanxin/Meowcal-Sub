@@ -30,7 +30,6 @@
     const TAURI_ONLY_COMMANDS = [
         'get_display_context',
         'get_system_ui_language',
-        'open_area_selector',
         'request_area_selection',
         'get_area_selection_request',
         'complete_area_selection',
@@ -98,7 +97,6 @@
 
         // Tauri-only (will return graceful error)
         'get_display_context': { method: 'GET', path: '/display-context' },
-        'open_area_selector': { method: 'POST', path: '/area-selector' },
         'start_translation': { method: 'POST', path: '/translation/start' },
         'stop_translation': { method: 'POST', path: '/translation/stop' },
         'exit_translation': { method: 'POST', path: '/translation/exit' },

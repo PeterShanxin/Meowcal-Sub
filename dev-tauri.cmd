@@ -4,7 +4,7 @@ setlocal
 REM =============================================================================
 REM DEV-TAURI.CMD - Tauri Development Launcher
 REM =============================================================================
-REM This script builds OverlayHost for the current architecture and then
+REM This script prepares Core for the current architecture and then
 REM starts the Tauri development server.
 REM =============================================================================
 
@@ -55,7 +55,7 @@ set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%USERPROFILE%\.cargo\bin;%PATH%"
 
 pushd "%~dp0"
 
-REM Build Core and OverlayHost for current architecture before starting Tauri.
+REM Prepare Core for current architecture before starting Tauri.
 REM Core keeps its own target directory because the development client resolves
 REM core\target\<triple>\release\meowcal-core.exe directly. Core's debug OCR
 REM path is too slow to represent the product's normal development behavior.
@@ -67,15 +67,6 @@ if %ERRORLEVEL% neq 0 (
     exit /b 1
 )
 
-echo Building OverlayHost for current architecture...
-%MEOWCAL_PS% -NoProfile -ExecutionPolicy Bypass -File scripts\build-overlayhost.ps1 -Architecture auto
-if %ERRORLEVEL% neq 0 (
-    echo ERROR: OverlayHost build failed
-    popd
-    exit /b 1
-)
-
-echo.
 echo Starting Tauri development server...
 npx tauri dev --features core-source-candidate --config src-tauri/tauri.dev.conf.json
 

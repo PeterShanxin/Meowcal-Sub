@@ -129,12 +129,6 @@ test("offline browser backend does not offer engine repair", async ({ page }) =>
 });
 
 test("browser mode reports Tauri-only capture as unavailable", async ({ request }) => {
-  const response = await request.post(`${backendOrigin}/api/area-selector`);
-
-  expect(response.status()).toBe(501);
-  await expect(response.json()).resolves.toMatchObject({
-    browserMode: true,
-  });
   const display = await request.get(`${backendOrigin}/api/display-context`);
   expect(display.status()).toBe(501);
   await expect(display.json()).resolves.toMatchObject({ browserMode: true });

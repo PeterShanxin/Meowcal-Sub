@@ -190,11 +190,6 @@ pub fn watch(
             if !invalidate(&app, &state, session_id) {
                 break;
             }
-            crate::overlay_ipc::send_overlay_message(
-                &app,
-                crate::ipc::IpcMessage::new("Overlay.Hide"),
-            )
-            .await;
             if let Err(error) = state.session_lifecycle.wait_stopped().await {
                 tracing::warn!(%error, "Display change capture cleanup failed");
             }

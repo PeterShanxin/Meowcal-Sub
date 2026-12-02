@@ -179,9 +179,8 @@ treats a missing or unexplained answer like a missing validation result.
   Existing drafts are protected and never deleted automatically. A trusted
   manual dispatch on `main` reads published Store package versions and any
   pending submission before release preparation.
-  They exclude the Tauri updater and experimental WinUI helper, query only
-  native Store package availability, and isolate default config/engine storage
-  from direct installations. Follow
+  They exclude the Tauri updater, query native Store package availability only,
+  and isolate default config/engine storage from direct installations. Follow
   [Store distribution](STORE_DISTRIBUTION.md); never publish debug/local
   identities or treat loose registration as signed install/upgrade evidence.
 
@@ -264,11 +263,10 @@ and includes the real browser-to-Rust bridge smoke.
 
 Both frontend gates run `npm audit --audit-level=high` against the full lockfile.
 
-The Test stage runs named cargo targets, not the whole suite: `--lib`,
-`--test integration_ipc`, and `--test command_contracts`. A new integration
-test target is invisible to the gate until it is added to `verify.ps1` and to
-`scripts/tests/verify.Tests.ps1`, which asserts the exact invocation list. A failed clean-checkout
-prerequisite is a repository defect, not a reason to skip verification.
+The Test stage runs named cargo targets, not the whole suite: `--lib` and
+`--test command_contracts`. Add new integration targets to both `verify.ps1` and
+`scripts/tests/verify.Tests.ps1`, which asserts the exact invocation list. A failed
+clean-checkout prerequisite is a repository defect, not a reason to skip verification.
 
 `src-tauri` links Core by path, so a change to `core/Cargo.toml` must ship with
 the matching `src-tauri/Cargo.lock`. Dependabot's `/core` pull requests update
@@ -295,10 +293,6 @@ not reproduce on that image - measured in
 [`docs/plans/2026-09-10-ci-gate-timing.md`](plans/2026-09-10-ci-gate-timing.md).
 It matters on a cache miss, which is when the gate compiles the dependency tree
 and the cold-directory default would otherwise serialize it.
-
-A fresh worktree also needs `scripts\prepare-validation-resources.ps1` before
-its first build, or the Tauri build script stops on a missing
-`resources\OverlayHost.exe`.
 
 The browser smoke allocates a free frontend and backend port for each run, so it
 coexists with whatever else is on a shared machine. Never free a port by stopping

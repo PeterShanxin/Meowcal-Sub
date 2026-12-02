@@ -1,8 +1,6 @@
 //! Runs the application's dependency-free policy tests from their production
 //! sources, without linking the Windows/Tauri composition root.
 
-#[path = "../src-tauri/src/env_flags.rs"]
-pub mod env_flags;
 #[path = "../src-tauri/src/http_port.rs"]
 pub mod http_port;
 #[path = "../src-tauri/src/ocr_corruption.rs"]

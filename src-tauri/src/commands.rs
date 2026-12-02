@@ -3,19 +3,15 @@ use crate::capture;
 use crate::config::{save_config, AppConfig, CaptureRegion};
 use crate::engine_status::{self, EngineStatusSnapshot};
 use crate::event_payloads::TranslationPayload;
-use crate::ipc::{
-    IpcMessage, OverlaySettingsData, RegionData, SetRegionPayload, SettingsSyncPayload,
-};
 use crate::llm::{
     BackendInfo, ContextCompressionScheduler, FoundryContextSummarizer, FoundryLocalBackend,
     FoundryLocalPhase, TranslationDiagnostics, TranslationManager, TranslationOutcome,
     TranslatorBackend,
 };
 use crate::overlay;
-use crate::overlay_ipc::send_overlay_message;
 use crate::pipeline_capture::{try_capture, CaptureAttemptResult, CaptureSessionState};
 use crate::pipeline_status::SessionStatus;
-use crate::selector_window::{self, OpenAreaSelectorResult, SelectorSnapshot};
+use crate::selector_window::{self, SelectorSnapshot};
 use crate::session_lifecycle::sleep_until_stopped;
 use crate::sync_utils::lock_or_recover;
 use crate::system_info::SystemInfo;
@@ -225,22 +221,6 @@ pub async fn get_display_context(
     crate::display_session::context(&app, &state)
 }
 
-/// Open the area selector overlay window
-///
-/// Called from JavaScript: `await invoke('open_area_selector');`
-#[tauri::command]
-pub async fn open_area_selector(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<OpenAreaSelectorResult, String> {
-    state.startup_gate.wait_until_ready().await?;
-    let _transition = state.session_lifecycle.control.lock().await;
-    if state.is_translation_running() {
-        return Err("Stop translation before selecting another area.".into());
-    }
-    selector_window::open(app, &state.selector_snapshot, &state.capture).await
-}
-
 /// Get the most recent selector background snapshot (if available).
 ///
 /// Called from JavaScript (selector window): `const snap = await invoke('get_selector_snapshot');`
@@ -400,25 +380,6 @@ pub async fn start_translation(app: AppHandle, state: State<'_, AppState>) -> Re
         warn!("⚠️ Failed to update overlay region: {}", e);
     }
 
-    send_overlay_message(&app, IpcMessage::new("Overlay.Show")).await;
-
-    let payload = SetRegionPayload {
-        region: RegionData::from(&region),
-    };
-    send_overlay_message(&app, IpcMessage::with_payload("Overlay.SetRegion", payload)).await;
-
-    let settings_payload = {
-        let config = lock_or_recover(&state.config);
-        SettingsSyncPayload {
-            overlay: OverlaySettingsData::from(&config.overlay),
-        }
-    };
-    send_overlay_message(
-        &app,
-        IpcMessage::with_payload("Settings.Sync", settings_payload),
-    )
-    .await;
-
     let diagnostics = state.translation_diagnostics.clone();
     let translation_manager = Arc::new(TranslationManager::new(
         translation_config,
@@ -554,9 +515,7 @@ pub async fn start_translation(app: AppHandle, state: State<'_, AppState>) -> Re
                 }
                 CaptureAttemptResult::DisplayChanged => {
                     let state = app.state::<AppState>();
-                    if crate::display_session::invalidate(&app, &state, session_id) {
-                        send_overlay_message(&app, IpcMessage::new("Overlay.Hide")).await;
-                    }
+                    crate::display_session::invalidate(&app, &state, session_id);
                     break;
                 }
             };
@@ -741,10 +700,7 @@ pub async fn stop_translation(state: State<'_, AppState>, app: AppHandle) -> Res
 
     state.session_lifecycle.wait_stopped().await?;
 
-    // Send hide message to WinUI3 OverlayHost
-    send_overlay_message(&app, IpcMessage::new("Overlay.Hide")).await;
-
-    // Fade out legacy WebView overlay before hiding the window (premium UX).
+    // Fade out the WebView overlay before hiding the window (premium UX).
     //
     // We emit the visibility event first so the frontend can animate while the window
     // is still visible. After a short delay, we hide the window for real.

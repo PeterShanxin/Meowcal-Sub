@@ -73,10 +73,6 @@ try {
 param($Architecture)
 if ($global:meowcalPackageTestState.Failure -eq 'fetch') { throw 'Fixture fetch failed.' }
 '@ | Set-Content "$fixture/scripts/fetch-meowcal-core.ps1"
-    @'
-param($Architecture)
-$global:LASTEXITCODE = 0
-'@ | Set-Content "$fixture/scripts/build-overlayhost.ps1"
     Copy-Item "$repositoryRoot/scripts/package-build.psm1" "$fixture/scripts/"
     Copy-Item "$repositoryRoot/scripts/build-portable.ps1" "$fixture/scripts/"
     @'

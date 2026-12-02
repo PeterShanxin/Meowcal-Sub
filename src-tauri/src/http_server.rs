@@ -362,7 +362,6 @@ pub fn create_router(state: HttpAppState) -> Router {
         .route("/api/ocr/languages", get(get_ocr_languages_http))
         .route("/api/ocr/install-language", post(ocr_install_not_available))
         // Tauri-only endpoints (return 501)
-        .route("/api/area-selector", post(display_not_available))
         .route("/api/display-context", get(display_not_available))
         .route("/api/translation/start", post(start_translation))
         .route("/api/translation/stop", post(stop_translation))
