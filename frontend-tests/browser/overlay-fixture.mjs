@@ -1,0 +1,96 @@
+import { expect, test as base } from "@playwright/test";
+
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.overlayErrors = [];
+      window.addEventListener("error", (event) => window.overlayErrors.push(event.message));
+    });
+    await use(page);
+    expect(errors).toEqual([]);
+    expect(await page.evaluate(() => window.overlayErrors)).toEqual([]);
+  },
+});
+
+// Native IPC is the test boundary. These checks exercise the real overlay DOM,
+// styling and clip payloads, but do not establish Windows window behaviour.
+export async function openOverlay(
+  page,
+  region = { x: 100, y: 180, width: 350, height: 100 },
+  uiLanguage = "en",
+  captureExcluded = true,
+) {
+  await page.addInitScript(
+    ({ captureRegion, uiLanguage, captureExcluded }) => {
+      const listeners = new Map();
+      const monitor = {
+        deviceId: "test",
+        bounds: { x: 0, y: 0, width: innerWidth, height: innerHeight },
+        scaleFactor: devicePixelRatio,
+      };
+      window.overlayTest = {
+        region: captureRegion,
+        calls: [],
+        exitFailure: null,
+        pendingExit: null,
+        cursor: { x: captureRegion.x * devicePixelRatio, y: captureRegion.y * devicePixelRatio },
+        emit(name, payload) {
+          for (const listener of listeners.get(name) ?? []) listener({ payload });
+        },
+      };
+      window.__TAURI__ = {
+        core: {
+          async invoke(command, args) {
+            window.overlayTest.calls.push({ command, args });
+            if (command === "get_capture_region") return window.overlayTest.region;
+            if (command === "get_subtitle_plate")
+              return {
+                monitor,
+                captureExcluded,
+                preferences: JSON.parse(localStorage.getItem("subtitlePlate") || "null"),
+              };
+            if (command === "get_settings")
+              return {
+                overlay: {
+                  subtitlePlate: JSON.parse(localStorage.getItem("subtitlePlate") || "null"),
+                },
+                uiLanguage,
+                lastCaptureMonitor: { ...monitor, deviceId: "saved-on-another-screen" },
+              };
+            if (command === "save_settings" && args.overlayEdit?.kind === "plate") {
+              localStorage.setItem("subtitlePlate", JSON.stringify(args.overlayEdit.preferences));
+            }
+            if (command === "set_capture_region") window.overlayTest.region = args;
+            if (command === "exit_translation") {
+              if (window.overlayTest.exitFailure) throw new Error(window.overlayTest.exitFailure);
+              await new Promise((resolve) => (window.overlayTest.pendingExit = resolve));
+            }
+          },
+        },
+        event: {
+          async listen(name, callback) {
+            if (!listeners.has(name)) listeners.set(name, []);
+            listeners.get(name).push(callback);
+            return () => {};
+          },
+          async emit() {},
+        },
+        webview: { getCurrentWebview: () => ({ setBackgroundColor: async () => {} }) },
+        window: {
+          getCurrentWindow: () => ({
+            scaleFactor: async () => devicePixelRatio,
+            innerPosition: async () => ({ x: 0, y: 0 }),
+          }),
+          cursorPosition: async () => window.overlayTest.cursor,
+        },
+      };
+    },
+    { captureRegion: region, uiLanguage, captureExcluded },
+  );
+  await page.goto("/overlay.html");
+  await expect.poll(() => page.locator("#capture-frame").getAttribute("style")).toContain("width");
+  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
+  await page.locator("#capture-frame").hover({ position: { x: 20, y: 10 } });
+}

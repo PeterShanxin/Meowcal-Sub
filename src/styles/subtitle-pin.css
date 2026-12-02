@@ -1,0 +1,109 @@
+.subtitle-container {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  text-align: center;
+}
+.subtitle-container[data-pinned],
+.subtitle-container[data-moving] {
+  max-height: 100vh;
+}
+.subtitle-container[data-moving] {
+  cursor: grabbing;
+}
+.subtitle-container.plate-glide {
+  transition:
+    left 180ms ease-out,
+    top 180ms ease-out;
+}
+#plate-placeholder {
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 30px;
+}
+.light #plate-placeholder {
+  color: var(--plate-light-ink);
+}
+#reset-plate {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-menu);
+  color: var(--text-1);
+}
+.subtitle-container:hover #reset-plate,
+#reset-plate:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.subtitle-container[data-pinned]:is(:hover, :has(#reset-plate:focus-visible)) {
+  padding-right: 38px;
+}
+#reset-plate:focus-visible {
+  outline: 2px solid var(--accent);
+}
+#plate-tip {
+  --tip-accent: #9db8ff;
+  position: absolute;
+  max-width: calc(100vw - 12px);
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--surface-menu);
+  color: var(--text-1);
+  font-size: 13px;
+  pointer-events: none;
+}
+#plate-tip > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  animation: tip-text 2.5s both;
+}
+#plate-tip strong {
+  font-weight: 600;
+  color: var(--tip-accent);
+}
+#plate-tip svg {
+  width: 14px;
+  height: 18px;
+  flex-shrink: 0;
+}
+#plate-tip path {
+  opacity: 0.25;
+  animation: double-click 450ms 2;
+}
+@keyframes double-click {
+  40% {
+    fill: var(--tip-accent);
+    opacity: 1;
+  }
+}
+@keyframes tip-text {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .subtitle-container.plate-glide {
+    transition: none;
+  }
+  #plate-tip path {
+    opacity: 1;
+  }
+  #plate-tip > span,
+  #plate-tip path {
+    animation: none;
+  }
+}

@@ -14,6 +14,7 @@
     "src/scripts/overlay-clip-payload.js",
     "src/scripts/overlay-diagnostics.js",
     "src/scripts/overlay-geometry.js",
+    "src/scripts/subtitle-pin.ts",
     "src/scripts/overlay-hit-bounds.js",
     "src/scripts/overlay-liveness.js",
     "src/scripts/overlay-settings-menu.js",
@@ -72,7 +73,7 @@
     "src-tauri/src/llm/foundry_local.rs": 1557,
     "src-tauri/src/llm/manager.rs": 699,
     "src-tauri/src/llm/prompt_router.rs": 471,
-    "src/scripts/overlay.js": 1012,
+    "src/scripts/overlay.js": 990,
     "src/scripts/selector.js": 604
   }
 }
