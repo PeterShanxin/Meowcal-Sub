@@ -77,6 +77,10 @@ they have faded, point at the overlay or switch to it with
 Light plate, and **Exit translation** stops and returns to Home. **Stop translation** on Home
 also ends the session.
 
+**Unreleased — adjusting the capture area.** Point near the frame to show it.
+Drag the outside edge or a corner to resize; drag just inside the outline to
+move the area. The controls fade again when you move away.
+
 **Unreleased — moving subtitles.** Drag the translated text anywhere on the capture screen,
 including over the capture area.
 Between lines, point at the capture frame and drag **Drag to move subtitles**.
