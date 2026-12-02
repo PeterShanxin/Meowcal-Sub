@@ -250,6 +250,37 @@ pending-draft safeguards.
 - Review HY-MT/runtime distribution terms, capture privacy disclosures, and
   the `runFullTrust` capability explanation for certification.
 
+## Post-release analytics
+
+Use [Partner Center](https://partner.microsoft.com/dashboard) for a Store-only
+baseline. Select **Meowcal Sub** (product `9NNK2X23VLWT`), then **Insights**.
+Start with the most recent 28 complete days for which all three reports have
+data. Record the exact dates, report time zone, time of retrieval, and latest
+available day for each report. Start with all markets, Windows device types,
+and package versions; record any filters the report applies. For a release
+comparison, record the Store package version and actual Store availability
+date separately from the GitHub release date.
+
+| Report | Record privately | How to read it |
+| --- | --- | --- |
+| [Acquisitions](https://learn.microsoft.com/en-us/windows/apps/publish/analyze-app-performance/acquisitions-report) | Daily successful installs; new installs and reinstalls separately where shown. For release checks, use the package-version filter. | Acquisitions and installs are different. Daily installs count devices within a day, not unique people across the period. |
+| [Usage](https://learn.microsoft.com/en-us/partner-center/insights/usage-report) | Daily active devices and monthly active devices where available. | Keep Microsoft's reported aggregation. Do not add daily active devices to estimate a monthly distinct count. These metrics do not reveal how many viewers used translation. |
+| [Health](https://learn.microsoft.com/en-us/partner-center/insights/msix-health-report) | Crashes and hangs, including failure hits or affected devices as labeled. Record the relevant package version and denominator if the report offers a rate. | Events and impacted devices are different. The reported rates reflect devices that share optional diagnostics, not every installation. |
+
+- Use Daily for the baseline. Microsoft's [Recent data view](https://learn.microsoft.com/en-us/windows/apps/publish/recent-data-acquisitions-reports)
+  is a separate 24- or 48-hour check for a fresh rollout. Its typical lag is
+  about three hours, and it counts devices within each hour. Do not add its
+  buckets to the daily totals or use it to represent an older rollout.
+- Write down the latest available date by report; do not assume Usage and
+  Health have the same refresh delay as Acquisitions. Record an explicit zero
+  as zero. Mark blank, suppressed, unsupported, or not-yet-available metrics
+  separately, and note why if the report says.
+- Annotate known internal Store test dates; do not subtract guessed installs
+  or identify individual users. Keep exports, screenshots, exact counts, and
+  filter snapshots in a private maintainer record. Keep the public repository
+  limited to this procedure. Do not combine Store data with GitHub downloads
+  or treat the Store baseline as total app usage.
+
 ## References
 
 - [Microsoft package requirements and signing](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)
