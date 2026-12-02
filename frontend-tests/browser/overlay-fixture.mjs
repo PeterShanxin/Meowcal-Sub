@@ -98,7 +98,8 @@ export async function openOverlay(
 // Moves the OS cursor the click-through poll reads to a CSS-pixel point.
 export async function moveCursor(page, { x, y }) {
   await page.evaluate(
-    ({ x, y }) => (window.overlayTest.cursor = { x: x * devicePixelRatio, y: y * devicePixelRatio }),
+    ({ x, y }) =>
+      (window.overlayTest.cursor = { x: x * devicePixelRatio, y: y * devicePixelRatio }),
     { x, y },
   );
 }
@@ -107,7 +108,7 @@ export async function moveCursor(page, { x, y }) {
 export function clickThrough(page) {
   return page.evaluate(
     () =>
-      window.overlayTest.calls.filter((c) => c.command === "set_overlay_click_through").at(-1)
-        ?.args.ignore,
+      window.overlayTest.calls.filter((c) => c.command === "set_overlay_click_through").at(-1)?.args
+        .ignore,
   );
 }

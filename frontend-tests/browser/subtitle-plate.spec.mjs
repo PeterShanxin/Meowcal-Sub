@@ -235,9 +235,7 @@ test("a reduced-motion reset keeps a gap visible and places its static tip above
   await expect(tip).toBeHidden();
 });
 
-test("Stop preserves the visible subtitle until the fade finishes", async ({
-  page,
-}) => {
+test("Stop preserves the visible subtitle until the fade finishes", async ({ page }) => {
   await openOverlay(page);
   const during = await page.evaluate(() => {
     window.overlayTest.emit("translation-update", {
