@@ -38,9 +38,10 @@ mod tests {
     fn only_the_main_and_overlay_windows_start_with_the_app() {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json"))
             .expect("tauri.conf.json should parse");
-        let at_launch: Vec<&str> = config["app"]["windows"]
+        let windows = config["app"]["windows"]
             .as_array()
-            .expect("tauri.conf.json should declare windows")
+            .expect("tauri.conf.json should declare windows");
+        let at_launch: Vec<&str> = windows
             .iter()
             .filter(|window| window["create"].as_bool().unwrap_or(true))
             .filter_map(|window| window["label"].as_str())
@@ -49,5 +50,11 @@ mod tests {
         // The overlay stays: its liveness recovery treats a page that has not
         // announced readiness as wedged and reloads it.
         assert_eq!(at_launch, ["main", "overlay"]);
+        // Setup applies display affinity after the configured window is built.
+        let overlay = windows
+            .iter()
+            .find(|window| window["label"] == "overlay")
+            .unwrap();
+        assert_eq!(overlay["visible"], false);
     }
 }

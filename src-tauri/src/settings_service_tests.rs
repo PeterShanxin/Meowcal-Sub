@@ -180,3 +180,27 @@ fn stale_window_settings_cannot_replace_the_live_interface_language() {
     assert_eq!(merged.ui_language, UiLanguage::SimplifiedChinese);
     assert_eq!(merged.target_language, "ja-JP");
 }
+
+#[test]
+fn stale_home_save_preserves_the_plate_and_overlay_edits_preserve_home_settings() {
+    use crate::overlay::settings::OverlayEdit;
+    let mut live = installed_engine();
+    let preferences =
+        serde_json::json!({"pin": null, "buttonResetTips": 1, "doubleClickLearned": true});
+    let monitor = selected(CaptureRegion::new(50, 50, 200, 50)).monitor;
+    let edit: OverlayEdit = serde_json::from_value(serde_json::json!({
+        "kind": "plate", "monitor": monitor, "preferences": preferences
+    }))
+    .unwrap();
+    assert!(edit.validate(None).is_err());
+    edit.validate(Some(&monitor)).unwrap();
+    live.overlay.font_size = 36;
+    edit.apply(&mut live.overlay);
+    assert_eq!(live.overlay.font_size, 36);
+    assert!(live.translation.foundry_local.managed_runtime.is_some());
+    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live);
+    assert_eq!(
+        serde_json::to_value(merged.overlay.subtitle_plate).unwrap(),
+        preferences
+    );
+}

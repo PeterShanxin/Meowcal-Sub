@@ -115,7 +115,11 @@ pub async fn save_settings(
     Json(mut settings): Json<AppConfig>,
 ) -> impl IntoResponse {
     let _save = state.settings_save.lock().await;
-    settings.ui_language = lock_or_recover(&state.config).ui_language;
+    {
+        let live = lock_or_recover(&state.config);
+        settings.ui_language = live.ui_language;
+        settings.overlay.subtitle_plate = live.overlay.subtitle_plate.clone();
+    }
     persist_settings(&state, settings).await
 }
 

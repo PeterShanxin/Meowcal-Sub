@@ -3,7 +3,7 @@
 // =============================================================================
 // This module manages the floating overlay window that displays:
 // 1. A border around the capture region
-// 2. Translated subtitles below the capture region
+// 2. The translated subtitle plate (below the capture region unless pinned)
 //
 // The overlay is a fullscreen transparent window that is click-through.
 // =============================================================================
@@ -17,7 +17,9 @@ use crate::config::CaptureRegion;
 
 pub mod commands;
 pub mod liveness;
+pub mod settings;
 pub mod window_alpha;
+pub mod window_capture;
 pub mod window_clip;
 pub mod window_focus;
 

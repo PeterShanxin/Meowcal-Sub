@@ -154,18 +154,6 @@ pub async fn get_settings(state: State<'_, AppState>) -> Result<AppConfig, Strin
     crate::settings_service::current(&state).await
 }
 
-/// Save new app settings
-///
-/// Called from JavaScript: `await invoke('save_settings', { settings: { ... } });`
-#[tauri::command]
-pub async fn save_settings(
-    settings: AppConfig,
-    state: State<'_, AppState>,
-    app: AppHandle,
-) -> Result<(), String> {
-    crate::settings_service::save(app, &state, settings).await
-}
-
 // =============================================================================
 // CAPTURE REGION COMMANDS
 // =============================================================================

@@ -93,3 +93,41 @@ fn system_info_reports_the_host_and_its_capabilities() {
     assert!(!info.phi_silica_available);
     assert_eq!(info.windows_ocr_available, cfg!(target_os = "windows"));
 }
+
+#[test]
+fn overlay_plate_settings_round_trip_and_restore_only_on_the_saved_surface() {
+    use meowcal_sub::config::AppConfig;
+    let old: AppConfig = serde_json::from_value(serde_json::json!({ "overlay": {} })).unwrap();
+    let defaults =
+        serde_json::json!({ "pin": null, "buttonResetTips": 0, "doubleClickLearned": false });
+    assert_eq!(
+        serde_json::to_value(old.overlay.subtitle_plate).unwrap(),
+        defaults
+    );
+    let value = serde_json::json!({
+        "pin": { "x": 30, "y": 42, "monitor": { "deviceId": "internal",
+            "bounds": { "x": -200, "y": 0, "width": 3000, "height": 2000 }, "scaleFactor": 1.5 } },
+        "buttonResetTips": 2, "doubleClickLearned": true
+    });
+    let config: AppConfig =
+        serde_json::from_value(serde_json::json!({"overlay":{"subtitlePlate":value}})).unwrap();
+    let prefs = config.overlay.subtitle_plate;
+    assert_eq!(serde_json::to_value(&prefs).unwrap(), value);
+    let screen = &prefs.pin.as_ref().unwrap().monitor;
+    let mut matching = prefs.clone();
+    matching.restore(Some(screen));
+    assert_eq!(matching, prefs);
+    let mut moved = screen.clone();
+    moved.bounds.x += 1;
+    let mut scaled = screen.clone();
+    scaled.scale_factor = 2.0;
+    let mut different = screen.clone();
+    different.device_id = "external".into();
+    for target in [None, Some(&moved), Some(&scaled), Some(&different)] {
+        let mut restored = prefs.clone();
+        restored.restore(target);
+        assert!(restored.pin.is_none());
+        assert!(restored.double_click_learned);
+        assert_eq!(restored.button_reset_tips, 2);
+    }
+}
