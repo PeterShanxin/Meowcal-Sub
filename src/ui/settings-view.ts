@@ -3,7 +3,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { LogLevel, OcrEngine, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import { backendUnavailablePhase } from "./home-state";
-import { deriveUpdatePresentation } from "./update-state";
+import { deriveUpdatePresentation, isUpdateAvailable } from "./update-state";
 import { renderUpdateNotes } from "./update-notes-view";
 import { renderLogging } from "./logging-view";
 import { profileOf, type Profile } from "./recognition";
@@ -110,6 +110,7 @@ function switchRow(
 function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   const engine = engineRow(snapshot);
   const update = deriveUpdatePresentation(snapshot.update, snapshot.appVersion);
+  const hasUpdate = isUpdateAvailable(snapshot.update);
   const runUpdate = update.action === "install" ? actions.onInstallUpdate : actions.onCheckUpdates;
   return html`
     <h2 class="group-label">${t("Engine and updates")}</h2>
@@ -146,10 +147,14 @@ function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions):
         snapshot.settings.autoCheckUpdates !== false,
         actions.onAutoCheckUpdates,
       )}
-      <div class="list-row">
-        <span><strong>${update.headline}</strong><small>${update.detail}</small></span>
+      <div class=${hasUpdate ? "list-row update-available-row" : "list-row"}>
+        <span
+          ><strong
+            >${update.headline}${hasUpdate ? html`<span class="update-badge" aria-hidden="true">${t("New")}</span>` : nothing}</strong
+          ><small>${update.detail}</small></span
+        >
         <button
-          class="secondary-button"
+          class=${hasUpdate ? "primary-button compact" : "secondary-button"}
           type="button"
           @click=${() => {
             if (update.action !== "none") runUpdate();

@@ -334,3 +334,15 @@ fieldset.list {
     padding-inline: 12px;
   }
 }
+
+.update-badge {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--line-control);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 10px;
+  line-height: 13px;
+  vertical-align: 1px;
+}

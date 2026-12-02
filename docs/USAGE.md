@@ -229,6 +229,7 @@ visible. Short gaps and successful retries do not show a notice.
 | The app says it is up to date | Check the installed version against the application release, not a `core-v...` runtime tag. A merged code change is not necessarily a released update. |
 
 For update checks, open **Settings → Engine and updates → Check for updates**.
+In the unreleased version, available updates show a **New** badge and a prominent action in Settings.
 Automatic checks occur at startup at most once per day. Checking does not
 itself download an application update; **Download and install** does in the
 GitHub installer edition.
