@@ -62,7 +62,9 @@ test("feedback previews public text, keeps evidence private and retries one immu
   const entry = page.getByRole("button", { name: "Feedback", exact: true });
   await entry.click();
   const dialog = page.getByRole("dialog", { name: "Feedback" });
-  await expect(dialog.locator("footer p")).toContainText("will be public on GitHub");
+  await expect(dialog.locator("footer p")).toHaveText(
+    "This feedback creates a public GitHub issue. Only maintainers can access attached diagnostics.",
+  );
   await dialog.getByLabel("Feedback type").selectOption("translation");
   await dialog.getByLabel("Issue title").fill("Incorrect wording");
   await dialog.getByLabel("Description").fill("A fixture translation reverses the meaning.");

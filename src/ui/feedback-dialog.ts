@@ -163,9 +163,6 @@ export class FeedbackDialog extends LitElement {
     return html`
       <section class="feedback-review-panel" aria-labelledby="feedback-public-preview">
         <h3 id="feedback-public-preview" tabindex="-1">${t("Public on GitHub")}</h3>
-        <p class="feedback-muted">
-          ${t("Anyone can read this. Remove personal details before posting.")}
-        </p>
         <strong>${this.issueTitle.trim()}</strong>
         <p class="feedback-public-description">${this.description.trim()}</p>
         ${this.basic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
@@ -178,10 +175,7 @@ export class FeedbackDialog extends LitElement {
           this.selected.size
             ? html`<ul>
                   ${preview.materials.filter((item) => this.selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
-                </ul>
-                <p class="feedback-muted">
-                  ${t("Selected files and session diagnostics are encrypted and stored privately. GitHub links to maintainer access.")}
-                </p>`
+                </ul>`
             : html`<p class="feedback-muted">${t("No private attachments selected.")}</p>`
         }
       </section>
@@ -346,7 +340,7 @@ export class FeedbackDialog extends LitElement {
                         </button>`
                       : html`<p>
                           ${icon("shield")}<span
-                            >${t("Your title and description will be public on GitHub. Review them before posting.")}</span
+                            >${t("This feedback creates a public GitHub issue. Only maintainers can access attached diagnostics.")}</span
                           >
                         </p>`
                   }
