@@ -40,7 +40,7 @@ body {
 
 .capture-frame {
     position: absolute;
-    border: var(--frame-border) solid rgba(232, 238, 247, 0.6);
+    border: var(--frame-border) solid rgba(232, 238, 247, 0.52);
     border-radius: var(--frame-radius);
 
     /* Enable pointer events for dragging/resizing */
@@ -90,60 +90,11 @@ body {
     pointer-events: auto;
 }
 
-/* Corner brackets mark the region without a heavier border */
-.capture-frame .corner {
-    position: absolute;
-    width: 16px;
-    height: 16px;
-    border-color: var(--accent);
-    border-style: solid;
-    border-width: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
-}
-
-.capture-frame.faded .corner {
-    opacity: 0;
-}
-
-.capture-frame .corner.top-left {
-    top: 0;
-    left: 0;
-    border-top-width: var(--frame-border);
-    border-left-width: var(--frame-border);
-    border-top-left-radius: 6px;
-}
-
-.capture-frame .corner.top-right {
-    top: 0;
-    right: 0;
-    border-top-width: var(--frame-border);
-    border-right-width: var(--frame-border);
-    border-top-right-radius: 6px;
-}
-
-.capture-frame .corner.bottom-left {
-    bottom: 0;
-    left: 0;
-    border-bottom-width: var(--frame-border);
-    border-left-width: var(--frame-border);
-    border-bottom-left-radius: 6px;
-}
-
-.capture-frame .corner.bottom-right {
-    bottom: 0;
-    right: 0;
-    border-bottom-width: var(--frame-border);
-    border-right-width: var(--frame-border);
-    border-bottom-right-radius: 6px;
-}
-
 /* =============================================================================
    RESIZE HANDLES - 8 handles for resizing the capture region
    ============================================================================= */
 
-/* The element is the 14px hit target; the visible handle is the 8px square
-   drawn inside it. */
+/* The 14px hit target is unchanged; only the active grip is painted. */
 .resize-handle {
     position: absolute;
     width: 14px;
@@ -161,15 +112,17 @@ body {
 .resize-handle::after {
     content: "";
     position: absolute;
-    inset: 3px;
+    inset: 4px;
     background: var(--accent);
-    border-radius: 2px;
+    border-radius: 50%;
+    opacity: 0;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
     transition: transform 0.15s ease;
 }
 
-.resize-handle:hover::after {
-    transform: scale(1.25);
+.resize-handle:hover::after,
+.resize-handle:active::after {
+    opacity: 1;
 }
 
 /* Show handles when hovering over the capture frame */
