@@ -23,6 +23,21 @@ pub struct FeedbackRequest {
     category: String,
     description: String,
     material_ids: Vec<String>,
+    public_report: PublicReport,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct PublicReport {
+    title: String,
+    basic: bool,
+}
+
+#[derive(Serialize)]
+struct PublicMetadata<'a> {
+    title: &'a str,
+    description: &'a str,
+    basic: bool,
 }
 
 impl FeedbackRequest {
@@ -33,6 +48,10 @@ impl FeedbackRequest {
         );
         if !known
             || self.request_id.get_version() != Some(uuid::Version::Random)
+            || self.public_report.title.trim().is_empty()
+            || self.public_report.title.chars().count() > 120
+            || self.public_report.title.chars().any(char::is_control)
+            || self.description.trim().is_empty()
             || self.description.chars().count() > 4000
             || self.material_ids.len() > 32
             || self.snapshot_id.len() > 100
@@ -68,7 +87,7 @@ impl Destination {
         {
             return Err(CONFIG.into());
         }
-        endpoint.set_path("/v1/reports");
+        endpoint.set_path("/v2/reports");
         Ok(Self {
             endpoint,
             recipient: recipient.parse().map_err(|_| CONFIG)?,
@@ -107,6 +126,18 @@ fn seal(
         return Err(LARGE.into());
     }
     Ok(payload)
+}
+
+fn frame(public: &PublicMetadata<'_>, ciphertext: Vec<u8>) -> Result<Vec<u8>, String> {
+    let metadata = serde_json::to_vec(public).map_err(|_| INVALID)?;
+    if metadata.len() > 25_000 {
+        return Err(INVALID.into());
+    }
+    let mut result = Vec::with_capacity(4 + metadata.len() + ciphertext.len());
+    result.extend_from_slice(&(metadata.len() as u32).to_be_bytes());
+    result.extend_from_slice(&metadata);
+    result.extend_from_slice(&ciphertext);
+    Ok(result)
 }
 
 async fn upload(
@@ -166,8 +197,21 @@ pub async fn feedback_send(
         option_env!("MEOWCAL_FEEDBACK_RECIPIENT").unwrap_or_default(),
     )?;
     let payload = tokio::task::spawn_blocking(move || {
-        let files = crate::feedback::selected_files(&request.snapshot_id, &request.material_ids)?;
-        seal(&destination.recipient, &request.description, files)
+        let ciphertext = if request.material_ids.is_empty() {
+            Vec::new()
+        } else {
+            let files =
+                crate::feedback::selected_files(&request.snapshot_id, &request.material_ids)?;
+            seal(&destination.recipient, "", files)?
+        };
+        frame(
+            &PublicMetadata {
+                title: request.public_report.title.trim(),
+                description: request.description.trim(),
+                basic: request.public_report.basic,
+            },
+            ciphertext,
+        )
     })
     .await
     .map_err(|_| "FEEDBACK_ENCRYPTION")??;

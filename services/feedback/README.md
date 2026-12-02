@@ -25,6 +25,19 @@ The number is the GitHub issue number. The script downloads a checksum-pinned ag
 
 By default the script writes the ZIP to `%LOCALAPPDATA%\meowcal-sub\feedback\feedback-184.zip`. Pass `-OutputDirectory` to use another private folder. Existing output is preserved. Treat the returned ZIP as user-provided data and keep its contents out of public issues, logs and pull requests.
 
+## Public reports (unreleased)
+
+New clients use `POST /v2/reports` with the same receipt headers and rate limits.
+The body is a 4-byte unsigned big-endian metadata length, UTF-8 JSON with exactly
+`title`, `description`, and boolean `basic`, then an optional age archive.
+Only explicitly reviewed text and the opt-in app version and Windows label
+enter GitHub. When there is an archive, the issue links to the existing protected
+workflow; GitHub does not host the attachment. The Worker stores only the
+ciphertext and a digest that binds retries to the approved public preview.
+Reports without an attachment create no R2 object. `/v1/reports` remains private,
+and earlier issues are unchanged. Deploy the receiver before distributing a
+client that uses `/v2/reports`.
+
 ## Delivery and recovery
 
 `POST /v1/reports` accepts binary age v1 data with a known content length, `Content-Type: application/octet-stream`, a random v4 UUID in `X-Report-Id`, a three-part release version in `X-App-Version`, and a category in `X-Report-Type`. A confirmed delivery returns `{"issueNumber":184}`. Editing a draft creates a new ID. Retrying an unchanged draft keeps its ID and first accepted ciphertext.

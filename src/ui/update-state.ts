@@ -21,6 +21,10 @@ export type UpdateStatus =
   | { kind: "installing"; version: string }
   | { kind: "error"; message: string };
 
+export function isUpdateAvailable({ kind }: UpdateStatus): boolean {
+  return kind === "available" || kind === "storeAvailable" || kind === "portableAvailable";
+}
+
 export type UpdateAction = "check" | "install" | "none";
 
 export interface UpdatePresentation {

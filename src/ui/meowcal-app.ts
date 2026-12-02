@@ -11,6 +11,7 @@ import { renderHome } from "./home-view";
 import { icon } from "./icons";
 import { profiles } from "./recognition";
 import { renderSettings } from "./settings-view";
+import { isUpdateAvailable } from "./update-state";
 import { renderAbout } from "./about-view";
 import "./meowcal-titlebar";
 import "./feedback-dialog";
@@ -289,7 +290,7 @@ export class MeowcalApp extends LitElement {
         <nav class="app-nav" aria-label=${t("Main navigation")}>
           ${this.navButton("home", t("Home"), "home")}
           ${this.navButton("appearance", t("Subtitle style"), "subtitles")}
-          ${this.navButton("settings", t("Settings"), "gear", this.snapshot.update.kind === "available" || this.snapshot.update.kind === "storeAvailable" || this.snapshot.update.kind === "portableAvailable")}
+          ${this.navButton("settings", t("Settings"), "gear", isUpdateAvailable(this.snapshot.update))}
         </nav>
 
         ${this.renderMessage()}

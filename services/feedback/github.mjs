@@ -13,7 +13,32 @@ export function validType(value) {
   return Object.hasOwn(titles, value);
 }
 
+// Keep user prose readable while disabling Markdown controls and bot mentions.
+function plainText(value) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("#", "&#35;")
+    .replaceAll("@", "&#64;")
+    .replace(/[\\`*_{}\[\]()!|~]/g, "\\$&");
+}
+
 function publicIssue(report) {
+  const issue = report.publicIssue;
+  if (issue) {
+    const sections = [plainText(issue.description)];
+    if (issue.basic) sections.push("App version: `" + report.version + "` · OS: Windows");
+    if (issue.attached) {
+      sections.push(
+        "[Encrypted diagnostics (maintainers only)](https://github.com/" +
+          REPOSITORY +
+          "/actions/workflows/open-feedback.yml)",
+      );
+    }
+    sections.push("Feedback reference: `" + report.id + "`");
+    return { title: issue.title, body: sections.join("\n\n"), labels: ["source:app"] };
+  }
   return {
     title: "App feedback · " + titles[report.type],
     body: "App version: `" + report.version + "`\n\nFeedback reference: `" + report.id + "`",

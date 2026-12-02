@@ -197,6 +197,9 @@ is restricted to category, product version, and report identifier. The receiver
 deletes the encrypted archive when its linked issue has been closed for 30 days. See
 [ADR-0008](adr/0008-encrypted-feedback.md) for the reader and transport boundaries.
 
+Unreleased: [ADR-0009](adr/0009-public-feedback-preview.md) separates explicit
+public report text from optional encrypted evidence. Legacy intake stays private.
+
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.
@@ -428,10 +431,13 @@ Shared contracts have one owner before parallel decomposition begins:
   `ui/display-controller.ts` refreshes display context after debounced Home moves
   and handles display-loss notices without probing the translation engine.
 - Subtitle position: `overlay.subtitlePlate` contains `pin` (null or logical
-  `x`, `y` and a `CaptureMonitor`), `buttonResetTips` (0–2) and
-  `doubleClickLearned`. `overlay/settings.rs` restores pins through
+  `x`, `y` and a `CaptureMonitor`). `overlay/settings.rs` restores pins through
   `CaptureMonitor::is_present` against the selected screen. Old settings
-  default to automatic placement and two available tips. Overlay edits use
+  default to automatic placement. The double-click reset tip is not persisted:
+  the overlay counts it per app run in WebView `sessionStorage`, which survives
+  the liveness recovery reload (the first two button resets, unless a
+  double-click reset happened in that run; `afterReset` in
+  `subtitle-pin.ts`). Overlay edits use
   field-scoped `save_settings` writes under the live config lock. Full settings
   saves preserve the live plate preferences. The overlay reads its bound monitor
   and validated preferences together with `get_subtitle_plate`. Home reads the
