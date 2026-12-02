@@ -148,7 +148,11 @@ function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions):
         actions.onAutoCheckUpdates,
       )}
       <div class=${hasUpdate ? "list-row update-available-row" : "list-row"}>
-        <span><strong>${update.headline}</strong><small>${update.detail}</small></span>
+        <span
+          ><strong
+            >${update.headline}${hasUpdate ? html`<span class="update-badge" aria-hidden="true">${t("New")}</span>` : nothing}</strong
+          ><small>${update.detail}</small></span
+        >
         <button
           class=${hasUpdate ? "primary-button compact" : "secondary-button"}
           type="button"
