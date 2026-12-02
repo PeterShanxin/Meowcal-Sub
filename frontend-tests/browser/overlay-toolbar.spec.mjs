@@ -158,7 +158,15 @@ test("only painted controls take the pointer, also while the style menu is open"
   const menu = page.getByRole("dialog");
   await expect(menu).toBeVisible();
   await expectAt(await center(menu), false);
-  await expectAt({ x: 275, y: 230 }, true);
+  // In a small viewport the menu can cover part of the capture area.
+  const box = await menu.boundingBox();
+  const uncovered = [
+    { x: 110, y: 190 },
+    { x: 440, y: 190 },
+    { x: 110, y: 270 },
+    { x: 440, y: 270 },
+  ].find(({ x, y }) => x < box.x || x > box.x + box.width || y < box.y || y > box.y + box.height);
+  await expectAt(uncovered, true);
   await expectAt({ x: 900, y: 600 }, true);
   await expect(menu).toBeVisible();
 });
