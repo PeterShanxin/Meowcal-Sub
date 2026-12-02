@@ -287,7 +287,7 @@ export class FeedbackDialog extends LitElement {
                                       }}
                                     />
                                     <span
-                                      >${t("Include public app version and operating system")}</span
+                                      >${t("Include app version and operating system")}</span
                                     >
                                   </label>
                                   ${

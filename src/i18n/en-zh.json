@@ -306,7 +306,7 @@
   "Feedback could not be sent. Your draft is still here.": "反馈发送失败。草稿已保留，可以重新发送。",
   "Issue title": "问题标题",
   "Add a title before continuing.": "请先填写标题。",
-  "Include public app version and operating system": "公开应用版本和操作系统",
+  "Include app version and operating system": "附上应用版本和操作系统",
   "Attach encrypted troubleshooting materials": "附加加密排查资料",
   "This feedback creates a public GitHub issue. Only maintainers can access attached diagnostics.": "发送反馈会在 GitHub 创建公开 Issue。只有维护者能查看附加的诊断资料。",
   "Post issue": "发布 Issue",

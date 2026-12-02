@@ -68,7 +68,7 @@ test("feedback previews public text, keeps evidence private and retries one immu
   await dialog.getByLabel("Feedback type").selectOption("translation");
   await dialog.getByLabel("Issue title").fill("Incorrect wording");
   await dialog.getByLabel("Description").fill("A fixture translation reverses the meaning.");
-  await dialog.getByRole("checkbox", { name: /Include public app version/ }).check();
+  await dialog.getByRole("checkbox", { name: "Include app version and operating system", exact: true }).check();
   await expect(dialog.getByText("Fixture line", { exact: false })).toHaveCount(0);
   const materials = dialog.getByRole("switch", {
     name: "Attach encrypted troubleshooting materials",

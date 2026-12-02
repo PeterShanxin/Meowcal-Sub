@@ -155,7 +155,7 @@ async function captureViews(page, configFile) {
   await dialog.getByLabel("反馈类型").selectOption("suggestion");
   await dialog.getByLabel("问题标题").fill("调整字幕停留时间");
   await dialog.getByRole("textbox", { name: "描述" }).fill("希望可以调整字幕的停留时间。");
-  await dialog.getByRole("checkbox", { name: "公开应用版本和操作系统" }).check();
+  await dialog.getByRole("checkbox", { name: "附上应用版本和操作系统" }).check();
   await dialog.getByRole("button", { name: "预览 Issue" }).click();
   await expect(dialog.getByRole("heading", { name: "在 GitHub 公开" })).toBeVisible();
   await expect(dialog.getByText(new RegExp(version.replaceAll(".", "\\.")))).toBeVisible();
