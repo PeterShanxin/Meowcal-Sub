@@ -174,8 +174,8 @@ export class FeedbackDialog extends LitElement {
         ${
           this.selected.size
             ? html`<ul>
-                  ${preview.materials.filter((item) => this.selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
-                </ul>`
+                ${preview.materials.filter((item) => this.selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
+              </ul>`
             : html`<p class="feedback-muted">${t("No private attachments selected.")}</p>`
         }
       </section>
@@ -276,7 +276,7 @@ export class FeedbackDialog extends LitElement {
                           </label>
                           ${
                             preview
-                              ? html`<section class="feedback-attachments">
+                              ? html`
                                   <label class="feedback-basic">
                                     <input
                                       type="checkbox"
@@ -286,9 +286,7 @@ export class FeedbackDialog extends LitElement {
                                         this.edited();
                                       }}
                                     />
-                                    <span
-                                      >${t("Include app version and operating system")}</span
-                                    >
+                                    <span>${t("Include app version and operating system")}</span>
                                   </label>
                                   ${
                                     preview.materials.length
@@ -312,11 +310,11 @@ export class FeedbackDialog extends LitElement {
                                               }}
                                           /></label>
                                           ${materialAdvice(preview.materials, this.type, this.logLevel)}
-                                          ${this.expanded ? html`${renderDiagnostics(preview, false, this.logLevel)}${renderMaterials(preview.materials, this.type, this.selected, (id, checked) => this.selectMaterial(id, checked))}` : nothing}
+                                          ${this.expanded ? html`<div class="feedback-material-options">${renderDiagnostics(preview, this.logLevel)}${renderMaterials(preview.materials, this.type, this.selected, (id, checked) => this.selectMaterial(id, checked))}</div>` : nothing}
                                         </div>`
                                       : materialAdvice(preview.materials, this.type, this.logLevel)
                                   }
-                                </section>`
+                                `
                               : html`<p role="status" class="feedback-muted">
                                   ${this.loading ? t("Preparing local preview…") : t("The local preview is unavailable. Reopen feedback in the Windows app.")}
                                 </p>`
@@ -349,7 +347,7 @@ export class FeedbackDialog extends LitElement {
                     type="submit"
                     ?disabled=${!preview || this.sending}
                   >
-                    ${this.sending ? icon("spinner", "spin") : nothing}${t(this.reviewing ? "Post issue" : "Review issue")}
+                    ${this.sending ? icon("spinner", "spin") : nothing}${t(this.reviewing ? "Create issue" : "Review issue")}
                   </button>
                 </div>
               </footer>

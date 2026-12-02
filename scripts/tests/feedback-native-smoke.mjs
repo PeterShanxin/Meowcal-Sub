@@ -159,7 +159,7 @@ async function captureViews(page, configFile) {
   await dialog.getByRole("button", { name: "预览 Issue" }).click();
   await expect(dialog.getByRole("heading", { name: "在 GitHub 公开" })).toBeVisible();
   await expect(dialog.getByText(new RegExp(version.replaceAll(".", "\\.")))).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "发布 Issue" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "创建 Issue" })).toBeEnabled();
   await screenshot("03-feedback.png");
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
 

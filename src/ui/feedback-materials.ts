@@ -1,7 +1,6 @@
 import { html, nothing } from "lit";
 import { t } from "../i18n";
 import type { FeedbackMaterial, FeedbackPreview, FeedbackType } from "./feedback-model";
-import { icon } from "./icons";
 
 const stages: Record<string, string> = {
   capture: "Capture",
@@ -32,12 +31,9 @@ const recommendations: Partial<Record<FeedbackType, readonly string[]>> = {
   error: ["log"],
 };
 
-export function renderDiagnostics(preview: FeedbackPreview, fault: boolean, logLevel: string) {
-  return html`<details class="feedback-diagnostics" ?open=${fault || !preview.stages.length}>
-    <summary>
-      ${icon("clock")}<span>${t("Basic diagnostics")}</span
-      ><small>${t(fault ? "At the error" : "Latest session")}</small>
-    </summary>
+export function renderDiagnostics(preview: FeedbackPreview, logLevel: string) {
+  return html`<details class="feedback-diagnostics" ?open=${!preview.stages.length}>
+    <summary>${t("Diagnostic details")}</summary>
     <dl>
       <div>
         <dt>${t("App version")}</dt>
