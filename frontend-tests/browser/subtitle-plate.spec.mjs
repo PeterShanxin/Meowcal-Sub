@@ -12,6 +12,19 @@ async function drag(page, dx = 82, dy = -48) {
   await page.mouse.up();
   await expect.poll(async () => (await readPrefs(page))?.pin).toBeTruthy();
 }
+async function buttonReset(page) {
+  await drag(page, 100, 70);
+  await page.locator("#subtitle-container").hover();
+  await page.locator("#reset-plate").click();
+  await expect.poll(async () => (await readPrefs(page)).pin).toBeNull();
+}
+// A recovery reload keeps the WebView's sessionStorage; a new app run starts without it.
+async function reopen(page, { newRun = true } = {}) {
+  if (newRun) await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await expect.poll(() => page.locator("#capture-frame").getAttribute("style")).toContain("width");
+  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
+}
 
 test("plate persists independently of capture geometry and restores after reopening", async ({
   page,
@@ -62,8 +75,20 @@ test("top-right reset offers two tips, including keyboard activation", async ({ 
       await expect(page.locator("#plate-tip")).toBeVisible();
       await expect(page.locator("#plate-tip")).toBeHidden({ timeout: 4500 });
     } else await expect(page.locator("#plate-tip")).toBeHidden();
-    expect((await readPrefs(page)).buttonResetTips).toBe(Math.min(2, n));
   }
+  // A new session in the same app run keeps the spent tips.
+  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", false));
+  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
+  await buttonReset(page);
+  await expect(page.locator("#plate-tip")).toBeHidden();
+  // So does the overlay's recovery reload.
+  await reopen(page, { newRun: false });
+  await buttonReset(page);
+  await expect(page.locator("#plate-tip")).toBeHidden();
+  // A new app run offers them again.
+  await reopen(page);
+  await buttonReset(page);
+  await expect(page.locator("#plate-tip")).toBeVisible();
 });
 
 test("double-click teaches reset and small pointer movement leaves the pin alone", async ({
@@ -79,13 +104,15 @@ test("double-click teaches reset and small pointer movement leaves the pin alone
   expect(await readPrefs(page)).toBeNull();
   await drag(page, 90, 60);
   await plate.dblclick();
-  await expect.poll(async () => (await readPrefs(page)).doubleClickLearned).toBe(true);
+  await expect.poll(async () => (await readPrefs(page)).pin).toBeNull();
   await expect(plate).toHaveCSS("top", "290px");
-  await drag(page, 100, 70);
-  await plate.hover();
-  await page.locator("#reset-plate").click();
+  await buttonReset(page);
   await expect(page.locator("#plate-tip")).toBeHidden();
-  expect((await readPrefs(page)).buttonResetTips).toBe(0);
+  // The double-click is not remembered across runs, so a user who forgot it is reminded.
+  await reopen(page);
+  await buttonReset(page);
+  await expect(page.locator("#plate-tip")).toBeVisible();
+  expect(Object.keys(await readPrefs(page))).toEqual(["pin"]);
 });
 
 test("an unprotected window keeps dragged and restored subtitles outside the crop", async ({

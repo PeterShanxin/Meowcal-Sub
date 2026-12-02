@@ -30,11 +30,19 @@ const KEY_STEPS: Record<string, Point> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
 };
-const empty = (): PlatePreferences => ({
-  pin: null,
-  buttonResetTips: 0,
-  doubleClickLearned: false,
-});
+const empty = (): PlatePreferences => ({ pin: null });
+const TIP_STATE_KEY = "meowcal.resetTip";
+function loadTipState(): { tipsShown: number; doubleClickUsed: boolean } {
+  const fresh = { tipsShown: 0, doubleClickUsed: false };
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(TIP_STATE_KEY) ?? "null");
+    return Number.isInteger(saved?.tipsShown) && typeof saved?.doubleClickUsed === "boolean"
+      ? { tipsShown: saved.tipsShown, doubleClickUsed: saved.doubleClickUsed }
+      : fresh;
+  } catch {
+    return fresh;
+  }
+}
 
 export function setupSubtitlePlate(options: Options) {
   const plate = element("subtitle-container");
@@ -44,6 +52,9 @@ export function setupSubtitlePlate(options: Options) {
   const tip = element("plate-tip");
   let captureExcluded = false;
   let preferences = empty();
+  // Counted per app run. sessionStorage survives the overlay's recovery reload
+  // (`liveness::recover_overlay`) and ends with the WebView when the app exits.
+  let { tipsShown, doubleClickUsed } = loadTipState();
   let monitor: CaptureMonitor | undefined;
   let active = false;
   let exiting = false;
@@ -138,12 +149,12 @@ export function setupSubtitlePlate(options: Options) {
 
   function reset(byButton: boolean) {
     if (!preferences.pin || !placed) return;
-    const { showTip, buttonResetTips, doubleClickLearned } = afterReset(
-      preferences.buttonResetTips,
-      preferences.doubleClickLearned,
-      byButton,
-    );
-    preferences = { pin: null, buttonResetTips, doubleClickLearned };
+    const next = afterReset(tipsShown, doubleClickUsed, byButton);
+    tipsShown = next.tipsShown;
+    doubleClickUsed = next.doubleClickUsed;
+    sessionStorage.setItem(TIP_STATE_KEY, JSON.stringify({ tipsShown, doubleClickUsed }));
+    const showTip = next.showTip;
+    preferences = { pin: null };
     endGlide();
     resetFrom = placed;
     clearTimeout(grace);

@@ -82,15 +82,14 @@ export function resetTipPlacement(plate: CaptureRegion, size: Size, viewport: Si
   );
 }
 
-export function afterReset(
-  buttonResetTips: number,
-  doubleClickLearned: boolean,
-  byButton: boolean,
-) {
-  const showTip = byButton && !doubleClickLearned && buttonResetTips < 2;
+// Counted per app run, so a user who forgot the double-click since an earlier
+// run is reminded again: the first two button resets show the tip unless the
+// user has already reset by double-click in this run.
+export function afterReset(tipsShown: number, doubleClickUsed: boolean, byButton: boolean) {
+  const showTip = byButton && !doubleClickUsed && tipsShown < 2;
   return {
     showTip,
-    buttonResetTips: buttonResetTips + Number(showTip),
-    doubleClickLearned: doubleClickLearned || !byButton,
+    tipsShown: tipsShown + Number(showTip),
+    doubleClickUsed: doubleClickUsed || !byButton,
   };
 }

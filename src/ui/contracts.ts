@@ -62,8 +62,6 @@ export interface CaptureMonitor {
 
 export interface PlatePreferences {
   pin: { x: number; y: number; monitor: CaptureMonitor } | null;
-  buttonResetTips: number;
-  doubleClickLearned: boolean;
 }
 
 export interface OverlayConfig {
