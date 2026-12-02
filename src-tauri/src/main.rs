@@ -211,13 +211,11 @@ fn main() {
                         meowcal_sub::window_lifecycle::handle_close_requested(window, api);
                     }
                 }
-                tauri::WindowEvent::Destroyed => {
-                    if window.label() == "selector" {
-                        let app = window.app_handle().clone();
-                        tauri::async_runtime::spawn(async move {
-                            meowcal_sub::area_selection::cancel_after_destroy(&app).await;
-                        });
-                    }
+                tauri::WindowEvent::Destroyed if window.label() == "selector" => {
+                    let app = window.app_handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        meowcal_sub::area_selection::cancel_after_destroy(&app).await;
+                    });
                 }
                 _ => {}
             }
