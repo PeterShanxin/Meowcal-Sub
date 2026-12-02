@@ -102,6 +102,7 @@ test("Settings formats inline emphasis in the shipped update and expands actual 
   await expect(card).not.toContainText("**Send**");
   await expect(card.locator("summary")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Download and install" })).toBeVisible();
+  await expect(page.locator(".update-available-row")).toContainText("Download and install");
 
   await announce(
     "0.11.1",
@@ -146,8 +147,11 @@ test("the Store update row checks the Store and opens its listing instead of ins
   });
 
   await expect(page.getByLabel("Automatically check for updates")).toBeChecked();
+  await expect(page.locator(".update-available-row")).toHaveCount(0);
   await page.getByRole("button", { name: "Check for updates", exact: true }).click();
   await expect(page.getByText("An update is available")).toBeVisible();
+  await expect(page.locator(".update-available-row")).toContainText("An update is available");
+  await expect(page.locator(".update-available-row")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.locator(".nav-indicator")).toBeVisible();
   await expect(page.getByRole("button", { name: "Download and install" })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("store-update-available.png") });
@@ -156,6 +160,17 @@ test("the Store update row checks the Store and opens its listing instead of ins
     "check_store_update",
     "open_store_listing",
   ]);
+  await page.evaluate(() => {
+    document.querySelector("meowcal-app").controller.publish({
+      update: { kind: "portableAvailable", version: "0.12.3" },
+    });
+  });
+  await expect(page.locator(".update-available-row")).toContainText("Download portable ZIP");
+  await page.evaluate(() => {
+    document.querySelector("meowcal-app").controller.publish({ update: { kind: "upToDate" } });
+  });
+  await expect(page.locator(".update-available-row")).toHaveCount(0);
+  await expect(page.locator(".nav-indicator")).toHaveCount(0);
 });
 
 test("the updater limits metadata checks while downloads keep their own lifetime", async ({

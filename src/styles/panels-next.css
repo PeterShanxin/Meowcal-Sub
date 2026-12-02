@@ -334,3 +334,9 @@ fieldset.list {
     padding-inline: 12px;
   }
 }
+
+.update-available-row {
+  background: var(--accent-soft);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  box-shadow: inset 3px 0 var(--accent);
+}
