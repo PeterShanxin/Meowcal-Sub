@@ -138,6 +138,7 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Core `ready` | 110 s in Core | `READY_TIMEOUT`; the app discards that Core process. |
 | Core `complete` | `timeoutMs` 1–90000 | Error reply; the app's own deadline is shorter. |
 | Update metadata check | 10 s | The check fails; download and installation have no such deadline. |
+| Core model and runtime downloads (unreleased) | 20 s to connect; 45 s without data; up to 3 attempts per artifact | A progressing transfer is not cut off after 10 minutes. Transient failures resume from the validated byte offset when the server supports it; the overall install request still has its own deadline. |
 | Healthy empty recognition | 15 s | The overlay shows **Waiting for subtitles…** until text returns. |
 | Display probe | every 250 ms | A changed or lost capture screen stops the session and hides the overlay. |
 
@@ -196,6 +197,9 @@ browser development server does not expose these commands. Public issue metadata
 is restricted to category, product version, and report identifier. The receiver
 deletes the encrypted archive when its linked issue has been closed for 30 days. See
 [ADR-0008](adr/0008-encrypted-feedback.md) for the reader and transport boundaries.
+
+Unreleased: [ADR-0009](adr/0009-public-feedback-preview.md) separates explicit
+public report text from optional encrypted evidence. Legacy intake stays private.
 
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
@@ -263,8 +267,10 @@ identifiers and storage locations remain independent of the display name.
 | Overlay and selector windows | `overlay/`, `selector_window.rs`, `area_selection.rs` | Tauri owns the native windows; the frontend bridge carries selection and subtitle events. |
 | In-app update              | `update_handoff.rs`, `ui/update-controller.ts`                                                                                                                                                                        | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                         |
 | Main/setup UI              | Lit components and TypeScript controllers                                                                                                                                                                             | One reactive snapshot drives Home/setup/settings presentation; bridge adapters stay thin                                                                                                     |
-| Overlay/selector geometry  | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle placement, clip rounding), `selector-geometry.js` (selection rectangle, dim segments, persisted payload) | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                       |
+| Overlay/selector geometry  | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle and toolbar placement), `selector-geometry.js` (selection rectangle, dim segments, persisted payload)    | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                       |
 | Overlay presentation state | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                             | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                               |
+| Subtitle plate | `scripts/subtitle-pin.ts`, `scripts/subtitle-plate.ts` | Monitor-local placement, no-overlap fallback, pointer interaction and reset tips |
+| Overlay capture policy | `overlay/window_capture.rs`, `overlay/settings.rs` | Window-lifetime Win32 display affinity and the read-only result returned with plate settings |
 | Overlay/selector UI        | `overlay.js`, `selector.js`                                                                                                                                                                                           | Adapters only: DOM, Tauri IPC, and interaction state on top of the geometry and state owners                                                                                                 |
 
 ## Shared contracts
@@ -311,6 +317,9 @@ Shared contracts have one owner before parallel decomposition begins:
   outside `src/`, so it keeps passing unchanged while implementations move
   between modules. `get_system_info` is deliberately snake_case there; the rest
   of the surface is camelCase.
+- Engine artifact transfer: `core/src/engine_artifact_io/download.rs` owns
+  HTTP retry and resume. The parent module owns artifact verification and archive
+  extraction.
 - Engine install state: `core/src/engine_install_transaction.rs` owns the versioned
   active/last-known-good record, candidate promotion, interrupted-install
   recovery, and rollback. `core/src/engine_preflight.rs` owns Windows, RAM, and storage
@@ -405,6 +414,13 @@ Shared contracts have one owner before parallel decomposition begins:
   Selector and overlay coordinates are monitor-local logical pixels. WGC crops
   monitor-local physical pixels; GDI adds the unscaled physical desktop origin.
   Overlay hit tests also add the physical origin after scaling local coordinates.
+- Overlay window: a fullscreen WebView2 window without a GDI redirection
+  surface (`noRedirectionBitmap`), so the page composites with per-pixel alpha
+  and has no window region. It is shown click-through; the overlay's cursor
+  poll turns click-through off only while the cursor is over a surface that
+  takes the pointer (frame border and handles, toolbar, subtitle plate, session
+  status, open style menu). The capture area inside the frame stays
+  click-through.
 - Display lifecycle: `display_session.rs` rejects Start after an idle move to a
   different monitor. A running session retains its selected monitor. A 250 ms
   session-scoped probe detects identity/bounds/DPI changes independently of OCR
@@ -418,12 +434,35 @@ Shared contracts have one owner before parallel decomposition begins:
   stops at application exit.
   `ui/display-controller.ts` refreshes display context after debounced Home moves
   and handles display-loss notices without probing the translation engine.
+- Subtitle position: `overlay.subtitlePlate` contains `pin` (null or logical
+  `x`, `y` and a `CaptureMonitor`). `overlay/settings.rs` restores pins through
+  `CaptureMonitor::is_present` against the selected screen. Old settings
+  default to automatic placement. The double-click reset tip is not persisted:
+  the overlay counts it per app run in WebView `sessionStorage`, which survives
+  the liveness recovery reload (the first two button resets, unless a
+  double-click reset happened in that run; `afterReset` in
+  `subtitle-pin.ts`). Overlay edits use
+  field-scoped `save_settings` writes under the live config lock. Full settings
+  saves preserve the live plate preferences. The overlay reads its bound monitor
+  and validated preferences together with `get_subtitle_plate`. Home reads the
+  persisted `lastCaptureMonitor` through `get_settings`.
+- Tauri builds the hidden overlay window before its app setup callback runs on
+  the window thread. Setup sets `WDA_EXCLUDEFROMCAPTURE` once on that HWND,
+  before its first show. Windows excludes the entire overlay, including the
+  subtitle plate, frame and toolbar, from supported screenshots, recordings and
+  streams for the window's lifetime.
+- `get_subtitle_plate` returns the read-only `captureExcluded` result alongside
+  the monitor and preferences. If Windows rejects the call, setup logs the
+  error. The plate stays outside the crop for that app run. During capture-frame
+  edits it clears both the preview and the last committed crop, using
+  device-pixel rounding and one pixel of clearance. If no space fits, the
+  plate stays hidden until space becomes available.
 - Overlay liveness: `overlay-ready` and `overlay-heartbeat` are emitted by the
   overlay frontend and owned by `overlay/liveness.rs`, which distinguishes a
   live native window from a renderer still consuming events. A stale renderer
-  is recovered exactly once per show (stale-clip reset + one WebView reload,
-  bounded wait); a native clip reset to an empty safe region always precedes a
-  show so an old subtitle clip cannot hide a new session.
+  is recovered exactly once per show (one WebView reload, bounded wait); the
+  window is made click-through before every show, so a wedged renderer cannot
+  take the viewer's clicks.
 - OCR language tags: `ocr::language` owns Windows alias normalization at the
   WinRT boundary; UI availability matching and migrated config values therefore
   share the same `zh-CN`/`zh-Hans-*` compatibility contract.

@@ -48,7 +48,7 @@ body {
     cursor: move;
 
     /* A dark inner hairline keeps the ice line visible over bright video. No
-       outer glow: the Win32 window region clips it, and it reads as noise. */
+       outer glow: it reads as noise. */
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
 
     /* Smooth transitions for position/size changes and fade */
@@ -67,7 +67,7 @@ body {
     border-color: rgba(232, 238, 247, 0.9);
 }
 
-/* Startup/teardown animations (keeps window region stable during fades) */
+/* Startup/teardown animations */
 .capture-frame.entering {
     opacity: 0;
     pointer-events: none;
@@ -142,8 +142,8 @@ body {
    RESIZE HANDLES - 8 handles for resizing the capture region
    ============================================================================= */
 
-/* The element is the 14px hit target the native clip adds back into the window
-   region; the visible handle is the 8px square drawn inside it. */
+/* The element is the 14px hit target; the visible handle is the 8px square
+   drawn inside it. */
 .resize-handle {
     position: absolute;
     width: 14px;
@@ -181,8 +181,8 @@ body {
 
 /* Position each handle centred on the frame edge it resizes, so the eight dots
    read as the boundary of the captured region instead of a larger ring around
-   it. Overlapping the inner click-through hole is safe: the native clip ORs each
-   handle rect back into the window region after the hole is punched. */
+   it. Overlapping the capture area is safe: click-through hit-testing treats
+   each handle as its own surface. */
 .resize-handle[data-position="nw"] {
     top: -7px;
     left: -7px;
@@ -263,9 +263,6 @@ body {
     position: absolute;
     padding: 8px 20px 10px;
 
-    /* Opaque on purpose: WebView2 transparency does not hold here (a clipped but
-       unpainted area renders white), so alpha on the outermost surface composites
-       to flat grey. Children may still use alpha - they blend against this plate. */
     background: var(--plate-dark);
     border-radius: var(--radius-lg);
     border: 1px solid rgba(255, 255, 255, 0.09);
@@ -289,7 +286,7 @@ body {
     pointer-events: none;
 }
 
-/* The opaque plate carries the contrast, so the text needs no shadow. */
+/* The plate carries the contrast, so the text needs no shadow. */
 .subtitle-text {
     color: #ffffff;
     font-size: 28px;

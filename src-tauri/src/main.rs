@@ -70,7 +70,7 @@ fn main() {
             meowcal_sub::feedback::feedback_overlay_received,
             meowcal_sub::feedback_send::feedback_send,
             commands::get_settings,
-            commands::save_settings,
+            meowcal_sub::settings_service::save_settings,
             meowcal_sub::ui_language::get_system_ui_language,
             meowcal_sub::ui_language::set_ui_language,
             commands::set_capture_region,
@@ -102,7 +102,7 @@ fn main() {
             // Overlay commands
             meowcal_sub::overlay::commands::exit_translation,
             meowcal_sub::overlay::commands::set_overlay_click_through,
-            meowcal_sub::overlay::commands::set_overlay_window_clip,
+            meowcal_sub::overlay::settings::get_subtitle_plate,
             // Engine setup wizard commands
             commands::open_engine_wizard,
             meowcal_sub::wizard_window::wizard_existing_engine,
@@ -127,6 +127,7 @@ fn main() {
         .on_page_load(meowcal_sub::window_lifecycle::handle_page_load)
         // Set up the system tray icon
         .setup(move |app| {
+            meowcal_sub::overlay::window_capture::configure(app.handle());
             info!("Setting up system tray...");
 
             // Register the shared Core before reading migration settings or starting it.

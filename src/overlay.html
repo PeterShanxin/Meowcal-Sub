@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="styles/overlay.css">
     <link rel="stylesheet" href="styles/overlay-settings.css">
     <link rel="stylesheet" href="styles/overlay-theme.css">
+    <link rel="stylesheet" href="styles/subtitle-pin.css">
     <link rel="stylesheet" href="styles/overlay-session-status.css">
 </head>
 <body>
@@ -56,8 +57,18 @@
     </div>
 
     <!-- Subtitle display area -->
-    <div id="subtitle-container" class="subtitle-container hidden">
+    <div id="subtitle-container" class="subtitle-container hidden" role="group" data-i18n-aria-label="overlay.movePlate" aria-label="Subtitles. Use the arrow keys to move them; hold Shift for larger steps.">
         <div id="subtitle-text" class="subtitle-text"></div>
+        <span id="plate-placeholder" data-i18n="overlay.dragPlate" hidden>Drag to move subtitles</span>
+        <button id="reset-plate" type="button" data-i18n-title="overlay.resetPlate" data-i18n-aria-label="overlay.resetPlate" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></svg>
+        </button>
+    </div>
+    <div id="plate-tip" hidden>
+        <span><strong data-i18n="overlay.tip">Tip:</strong>
+            <svg viewBox="0 0 16 22" aria-hidden="true"><rect x="2" y="1" width="12" height="20" rx="6" fill="none" stroke="currentColor"/><path d="M3 10V7a5 5 0 0 1 4-5v8z" fill="currentColor"/></svg>
+            <span data-i18n="overlay.doubleClickTip">Double-click the subtitles to reset</span>
+        </span>
     </div>
 
     <div id="overlay-session-status" class="overlay-session-status" role="status" aria-live="polite" hidden>

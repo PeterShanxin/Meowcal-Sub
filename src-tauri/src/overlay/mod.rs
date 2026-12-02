@@ -3,22 +3,22 @@
 // =============================================================================
 // This module manages the floating overlay window that displays:
 // 1. A border around the capture region
-// 2. Translated subtitles below the capture region
+// 2. The translated subtitle plate (below the capture region unless pinned)
 //
 // The overlay is a fullscreen transparent window that is click-through.
 // =============================================================================
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 
 use crate::capture_target::CaptureMonitor;
 use crate::config::CaptureRegion;
 
 pub mod commands;
 pub mod liveness;
-pub mod window_alpha;
-pub mod window_clip;
+pub mod settings;
+pub mod window_capture;
 pub mod window_focus;
 
 // =============================================================================
@@ -137,13 +137,9 @@ fn configure_overlay_as_chromeless_popup(
 
 /// Show the overlay window
 ///
-/// Note: Click-through is NOT enabled by default so the settings button can be clicked.
-/// The frontend will manage click-through state based on user interaction.
-///
-/// Before showing, the native window region is reset to a safe empty state so
-/// a stale subtitle clip from an earlier session cannot survive into this one,
-/// and a stale/wedged overlay renderer is recovered exactly once (bounded
-/// WebView reload). See `liveness`.
+/// The window is shown click-through, so the fullscreen surface cannot take
+/// clicks before the frontend's hit-testing owns it. A stale/wedged overlay
+/// renderer is recovered exactly once (bounded WebView reload). See `liveness`.
 pub async fn show_overlay(app: &AppHandle, monitor: &CaptureMonitor) -> Result<(), String> {
     crate::display_monitor::require_present(app, monitor)?;
     info!("🔍 Looking for overlay window...");
@@ -160,18 +156,14 @@ pub async fn show_overlay(app: &AppHandle, monitor: &CaptureMonitor) -> Result<(
         }
     };
 
-    // Clip fail-safe: never let an old subtitle clip hide the new session.
-    // Fresh frontend geometry re-owns the region as soon as it arrives.
-    if let Err(e) = window_clip::reset_overlay_window_clip(&window) {
-        warn!("⚠️ Failed to reset overlay clip before show: {}", e);
-    }
+    window
+        .set_ignore_cursor_events(true)
+        .map_err(|e| format!("Failed to make overlay click-through: {}", e))?;
 
     // Distinguish a live native window from a renderer that still consumes
     // events; recover (one reload) when the renderer looks wedged.
     liveness::recover_overlay(app).await;
 
-    // Don't set click-through here - let the frontend manage it
-    // This allows the settings button to be clickable
     if let Err(e) = window.set_decorations(false) {
         info!("⚠️ Failed to enforce overlay decorations: {}", e);
     }
@@ -194,12 +186,6 @@ pub async fn show_overlay(app: &AppHandle, monitor: &CaptureMonitor) -> Result<(
     #[cfg(windows)]
     configure_overlay_as_chromeless_popup(&window, monitor)?;
     crate::display_monitor::require_present(app, monitor)?;
-
-    // The webview cannot make itself translucent here, so the window does it.
-    // Applied after show: the style is only reliable once the frame exists.
-    if let Err(e) = window_alpha::apply(&window) {
-        tracing::warn!("Failed to apply overlay translucency: {}", e);
-    }
 
     window_focus::allow_interaction(&window, true)?;
 

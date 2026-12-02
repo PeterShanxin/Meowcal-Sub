@@ -150,18 +150,6 @@ pub async fn get_settings(state: State<'_, AppState>) -> Result<AppConfig, Strin
     crate::settings_service::current(&state).await
 }
 
-/// Save new app settings
-///
-/// Called from JavaScript: `await invoke('save_settings', { settings: { ... } });`
-#[tauri::command]
-pub async fn save_settings(
-    settings: AppConfig,
-    state: State<'_, AppState>,
-    app: AppHandle,
-) -> Result<(), String> {
-    crate::settings_service::save(app, &state, settings).await
-}
-
 // =============================================================================
 // CAPTURE REGION COMMANDS
 // =============================================================================
@@ -708,7 +696,7 @@ pub async fn stop_translation(state: State<'_, AppState>, app: AppHandle) -> Res
     tokio::time::sleep(Duration::from_millis(OVERLAY_HIDE_FADE_MS)).await;
     if let Some(window) = app.get_webview_window("overlay") {
         if let Err(e) = window.hide() {
-            warn!("⚠️ Failed to hide legacy overlay window: {}", e);
+            warn!("⚠️ Failed to hide overlay window: {}", e);
         }
     } else {
         warn!("⚠️ Overlay window not found");

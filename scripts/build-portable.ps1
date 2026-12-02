@@ -22,7 +22,13 @@ try {
     npx --no -- tauri build --target $TargetTriple --config src-tauri/tauri.portable.conf.json --features portable --no-bundle -- --locked
     if ($LASTEXITCODE -ne 0) { throw "Portable build failed for $Architecture." }
     Copy-Item -LiteralPath (Join-Path $out 'meowcal-sub.exe') -Destination (Join-Path $stage 'Meowcal Sub.exe')
-    Copy-Item -LiteralPath (Join-Path $tauri 'resources') -Destination $stage -Recurse
+    # Stage the shipped Core only. A warm checkout can still contain an old
+    # WinUI build or other disposable files under resources.
+    $coreStage = Join-Path $stage 'resources/core'
+    New-Item -ItemType Directory -Path $coreStage -Force | Out-Null
+    foreach ($file in @('meowcal-core.exe', 'meowcal-core.json', 'LICENSE')) {
+        Copy-Item -LiteralPath (Join-Path $tauri "resources/core/$file") -Destination $coreStage
+    }
     Copy-Item -LiteralPath (Join-Path $repo 'licenses') -Destination $stage -Recurse
     Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination $stage
     Copy-PortableCrt -Architecture $Architecture -Directory $stage

@@ -33,6 +33,7 @@
         "fullscreen": false,
         "transparent": true,
         "backgroundColor": [0, 0, 0, 0],
+        "noRedirectionBitmap": true,
         "decorations": false,
         "shadow": false,
         "alwaysOnTop": true,

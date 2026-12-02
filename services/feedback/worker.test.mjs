@@ -405,3 +405,76 @@ test("the signed installation credential is scoped to the target repository and 
   });
   assert.equal(token, "installation-token");
 });
+
+function submitPublic(issue, archive = "", id = requestId) {
+  const text = new TextEncoder().encode(JSON.stringify(issue));
+  const ciphertext = new TextEncoder().encode(archive);
+  const body = new Uint8Array(4 + text.length + ciphertext.length);
+  new DataView(body.buffer).setUint32(0, text.length);
+  body.set(text, 4);
+  body.set(ciphertext, 4 + text.length);
+  return new Request("https://feedback.test/v2/reports", {
+    method: "POST",
+    body,
+    headers: {
+      "X-Report-Id": id,
+      "X-Report-Type": "suggestion",
+      "X-App-Version": "0.12.2",
+      "Content-Type": "application/octet-stream",
+      "Content-Length": String(body.length),
+    },
+  });
+}
+
+test("public report and encrypted evidence stay in separate destinations", async (t) => {
+  const f = fixture(t);
+  const publicIssue = {
+    title: "Timing control",
+    description: "Add a delay slider for CJK. @fixture #12",
+    basic: true,
+  };
+  const archive = "age-encryption.org/v1\n" + privateSample.repeat(5);
+  assert.deepEqual(await (await f.doFetch(submitPublic(publicIssue, archive))).json(), {
+    issueNumber: 1,
+  });
+  assert.equal(f.issues[0].title, publicIssue.title);
+  assert.match(f.issues[0].body, /Add a delay slider for CJK\. &#64;fixture &#35;12/);
+  assert.match(f.issues[0].body, /App version: `0.12.2` · OS: Windows/);
+  assert.match(f.issues[0].body, /Encrypted diagnostics \(maintainers only\)/);
+  assert.ok(!f.issues[0].body.includes(privateSample));
+  assert.deepEqual([...f.stored.values()][0], new TextEncoder().encode(archive));
+  assert.equal((await f.doFetch(submitPublic(publicIssue, archive))).status, 200);
+  assert.equal(
+    (await f.doFetch(submitPublic({ ...publicIssue, description: "Changed" }, archive))).status,
+    409,
+  );
+  assert.equal(f.issues.length, 1);
+});
+
+test("public text-only report creates no archive and opt-out omits system details", async (t) => {
+  const f = fixture(t);
+  const issue = { title: "Timing slider", description: "Add a timing slider.", basic: false };
+  const response = await f.doFetch(submitPublic(issue));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { issueNumber: 1 });
+  assert.equal(f.stored.size, 0);
+  assert.ok(!f.issues[0].body.includes("0.12.2"));
+  assert.ok(!f.issues[0].body.includes("Windows"));
+  assert.ok(!f.issues[0].body.includes("Encrypted diagnostics"));
+  assert.equal((await f.read()).status, 404);
+  assert.equal((await f.doFetch(submitPublic(issue))).status, 200);
+  assert.equal((await f.doFetch(submit({ type: "suggestion", version: "0.12.2" }))).status, 409);
+});
+
+test("public endpoint rejects whitespace, unexpected fields and unencrypted evidence", async (t) => {
+  const f = fixture(t);
+  const issue = { title: "Timing", description: "Description", basic: false };
+  assert.equal((await f.doFetch(submitPublic({ ...issue, title: "  " }))).status, 400);
+  assert.equal(
+    (await f.doFetch(submitPublic({ ...issue, fault: "does not belong in plaintext" }))).status,
+    400,
+  );
+  assert.equal((await f.doFetch(submitPublic(issue, privateSample.repeat(5)))).status, 400);
+  assert.deepEqual(f.issues, []);
+  assert.equal(f.stored.size, 0);
+});

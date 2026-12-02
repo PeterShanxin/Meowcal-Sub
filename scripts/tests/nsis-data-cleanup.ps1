@@ -37,6 +37,18 @@ Section
     StrCpy $UpdateMode 1
   ${EndIf}
 
+  ${GetOptions} $R0 "/POSTINSTALL" $R1
+  ${IfNot} ${Errors}
+    StrCpy $INSTDIR "$EXEDIR\installed"
+    !insertmacro NSIS_HOOK_PREINSTALL
+    ; Model the point at which Tauri has copied the new executable.
+    FileOpen $R2 "$INSTDIR\meowcal-sub.exe" w
+    FileWrite $R2 "new main"
+    FileClose $R2
+    !insertmacro NSIS_HOOK_POSTINSTALL
+    Goto probe_done
+  ${EndIf}
+
   ; Match the stock Tauri uninstaller's first cleanup pass.
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
@@ -44,10 +56,79 @@ Section
     RmDir /r "$EXEDIR\local\${BUNDLEID}"
   ${EndIf}
   !insertmacro NSIS_HOOK_POSTUNINSTALL
+  probe_done:
 SectionEnd
 '@
     & $MakeNsis /V2 (Join-Path $root 'probe.nsi')
     if ($LASTEXITCODE -ne 0) { throw "NSIS compilation failed ($LASTEXITCODE)." }
+
+    # Verify old helper resources are pruned only in an update with an old install.
+    $migrationFiles = @([regex]::Matches((Get-Content -LiteralPath $Hooks -Raw),
+        '(?m)^\s*Delete "\$INSTDIR\\resources\\([^"\\]+)"\s*$') |
+        ForEach-Object { $_.Groups[1].Value })
+    foreach ($name in @('OverlayHost.exe', 'OverlayHost.dll', 'Microsoft.UI.pri', 'resources.pri')) {
+        if ($name -notin $migrationFiles) { throw "The expected legacy payload is missing from the migration: $name." }
+    }
+    $preserved = @('installed/WebView2Loader.dll', 'installed/resources/unrelated.dll',
+        'installed/resources/core/meowcal-core.exe', 'installed/resources/core/vcruntime140.dll',
+        'roaming/com.meowcal.sub/config.json', 'local/Meowcal/Core/sub1/model.gguf')
+    foreach ($scenario in @('in-place-update', 'manual-overwrite', 'first-install', 'without-marker', 'redirected-resources', 'retry-locked-helper')) {
+        $fixture = Join-Path $root $scenario
+        $resources = Join-Path $fixture 'installed/resources'
+        if ($scenario -eq 'redirected-resources') {
+            $outside = Join-Path $fixture 'unrelated-directory'
+            $null = New-Item -ItemType Directory -Path (Join-Path $fixture 'installed'), $outside -Force
+            $null = New-Item -ItemType Junction -Path $resources -Target $outside
+        } else {
+            $null = New-Item -ItemType Directory -Path $resources -Force
+        }
+        Copy-Item (Join-Path $root 'probe.exe') $fixture
+        if ($scenario -ne 'first-install') {
+            Set-Content -LiteralPath (Join-Path $fixture 'installed/meowcal-sub.exe') -Value 'old main'
+        }
+        foreach ($file in $migrationFiles) {
+            if ($scenario -ne 'without-marker' -or $file -ne 'OverlayHost.exe') {
+                Set-Content -LiteralPath (Join-Path $resources $file) -Value "legacy: $file"
+            }
+        }
+        foreach ($file in $preserved) {
+            $path = Join-Path $fixture $file
+            $null = New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force
+            Set-Content -LiteralPath $path -Value "keep: $file"
+        }
+        $arguments = @('/POSTINSTALL')
+        if ($scenario -in @('in-place-update', 'without-marker', 'redirected-resources', 'retry-locked-helper')) { $arguments += '/UPDATE' }
+        $locked = $null
+        try {
+            if ($scenario -eq 'retry-locked-helper') {
+                $locked = [IO.File]::Open((Join-Path $resources 'OverlayHost.dll'), 'Open', 'Read', 'Read')
+            }
+            $process = Start-Process -FilePath (Join-Path $fixture 'probe.exe') -ArgumentList $arguments -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "NSIS failed ($($process.ExitCode)) in $scenario." }
+            if ($locked) {
+                if (!(Test-Path -LiteralPath (Join-Path $resources 'OverlayHost.exe'))) { throw 'A locked helper must retain the migration marker.' }
+                $locked.Dispose()
+                $locked = $null
+                $process = Start-Process -FilePath (Join-Path $fixture 'probe.exe') -ArgumentList $arguments -Wait -PassThru
+                if ($process.ExitCode -ne 0) { throw "NSIS retry failed ($($process.ExitCode))." }
+            }
+        } finally {
+            if ($locked) { $locked.Dispose() }
+        }
+        foreach ($file in $migrationFiles) {
+            $expected = $scenario -in @('first-install', 'without-marker', 'redirected-resources') -and
+                !($scenario -eq 'without-marker' -and $file -eq 'OverlayHost.exe')
+            if ((Test-Path -LiteralPath (Join-Path $resources $file)) -ne $expected) {
+                throw "Unexpected legacy resource state for $file in $scenario."
+            }
+        }
+        foreach ($file in $preserved) {
+            if ((Get-Content -LiteralPath (Join-Path $fixture $file)) -cne "keep: $file") {
+                throw "The migration changed $file in $scenario."
+            }
+        }
+        Write-Output "PASS $scenario"
+    }
 
     foreach ($scenario in @('transient-roaming', 'transient-local', 'keep', 'update', 'locked')) {
         $fixture = Join-Path $root $scenario

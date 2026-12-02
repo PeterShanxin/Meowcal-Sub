@@ -1,6 +1,6 @@
 /* global module */
 
-// Pure geometry for the legacy capture selector.
+// Pure geometry for the capture selector.
 //
 // The selector adapter owns DOM state, event handlers, Tauri calls, and
 // persistence. This module owns only the coordinate and rectangle decisions so

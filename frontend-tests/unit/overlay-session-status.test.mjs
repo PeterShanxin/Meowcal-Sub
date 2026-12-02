@@ -203,10 +203,9 @@ describe("overlay session status adapter", () => {
         observe() {}
       },
     );
-    const onChange = vi.fn();
     const onInteraction = vi.fn();
     let region = { x: 100, y: 180, width: 350, height: 100 };
-    const adapter = await setupSessionStatus({ onChange, onInteraction, getRegion: () => region });
+    const adapter = await setupSessionStatus({ onInteraction, getRegion: () => region });
     adapter.visibility(true);
     expect(elements["overlay-session-status-text"].textContent).toBe("Preparing translation…");
     expect(elements["overlay-session-status-action"].hidden).toBe(true);
@@ -218,17 +217,12 @@ describe("overlay session status adapter", () => {
     });
     expect(elements["overlay-session-status-text"].textContent).toBe("Translation is interrupted.");
     expect(elements["overlay-session-status-action"].hidden).toBe(false);
-    const calls = onChange.mock.calls.length;
-    listeners.get("capture-status")({ payload: { isError: true } });
-    expect(onChange).toHaveBeenCalledTimes(calls);
     listeners.get("overlay-session-status-action:click")();
     expect(elements["exit-translation-button"].click).toHaveBeenCalledOnce();
     listeners.get("overlay-session-status:mouseenter")();
     expect(onInteraction).toHaveBeenCalledOnce();
-    const beforeClear = onChange.mock.calls.length;
     listeners.get("subtitle-activity")({ payload: { state: "active" } });
     expect(elements["overlay-session-status"].hidden).toBe(true);
-    expect(onChange).toHaveBeenCalledTimes(beforeClear + 1);
     adapter.translation(payload("warming"));
     expect(elements["overlay-session-status"].hidden).toBe(false);
     expect(elements["overlay-session-status"].style.left).toBe("100px");

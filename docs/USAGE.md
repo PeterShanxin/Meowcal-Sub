@@ -77,6 +77,18 @@ they have faded, point at the overlay or switch to it with
 Light plate, and **Exit translation** stops and returns to Home. **Stop translation** on Home
 also ends the session.
 
+**Unreleased — moving subtitles.** Drag the translated text anywhere on the capture screen,
+including over the capture area.
+Between lines, point at the capture frame and drag **Drag to move subtitles**.
+With the keyboard, tab to the subtitles and use the arrow keys; hold Shift for
+larger steps. The capture area stays put. The plate keeps the capture area's width and remembers
+its position across restarts on the same screen, with the same bounds and scaling.
+To put it back, double-click the subtitles or point at the plate and click the
+reset button in its top-right corner. While translation runs, Windows hides the
+subtitles, capture frame and toolbar from supported screenshots, screen recordings
+and streams. If Windows cannot hide the overlay, the subtitles stay outside the
+capture area.
+
 Home shows readiness through the primary button: preparation disables it and
 shows a spinner; **Select subtitle area**
 opens the selector when ready. The selector offers **Confirm and start**,
@@ -229,6 +241,7 @@ visible. Short gaps and successful retries do not show a notice.
 | The app says it is up to date | Check the installed version against the application release, not a `core-v...` runtime tag. A merged code change is not necessarily a released update. |
 
 For update checks, open **Settings → Engine and updates → Check for updates**.
+In the unreleased version, available updates show a **New** badge and a prominent action in Settings.
 Automatic checks occur at startup at most once per day. Checking does not
 itself download an application update; **Download and install** does in the
 GitHub installer edition.
@@ -303,6 +316,11 @@ using **Report error**, even if a previous draft had an invalid description.
 Review the basic diagnostics and select any additional evidence you want the
 maintainers to see. A selected screenshot or subtitle can reveal what you watched.
 Logging Off still allows a written report. Opening the form does not change your log level.
+
+**Unreleased:** Enter a title and description, then choose **Review issue**. The preview separates content anyone can read on GitHub from selected diagnostics only maintainers can open. App version and the Windows label are public only if you opt in. Choose **Create issue** to publish. Earlier feedback stays private.
+
+The service deletes its copy of any encrypted diagnostic files after the issue
+has been closed for 30 days. The public issue remains visible.
 
 Choose **Send** to encrypt and submit the description, diagnostics, and selected
 materials. The public GitHub issue shows the type, version, and report number.

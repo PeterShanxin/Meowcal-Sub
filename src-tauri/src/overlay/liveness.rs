@@ -16,8 +16,8 @@
 // page runs. A renderer whose main thread stopped processing events stops
 // sending both. Rust records the last timestamps and, on the next show, runs
 // exactly one bounded recovery (a single WebView reload) when the renderer
-// looks stale. The show path resets the native clip to a safe empty region
-// first, so a stale subtitle clip cannot hide the new session.
+// looks stale. The show path makes the window click-through first, so a wedged
+// renderer cannot take the viewer's clicks.
 // =============================================================================
 
 use std::time::{Duration, Instant};
@@ -147,13 +147,12 @@ pub fn register_listeners<R: tauri::Runtime>(app: &AppHandle<R>) {
 ///    page;
 /// 3. log the outcome explicitly.
 ///
-/// The show path (`show_overlay`) has already reset the native region to a
-/// safe empty state before this runs, so no stale clip can survive into the
-/// new session while the reload happens.
+/// The show path (`show_overlay`) has already made the window click-through
+/// before this runs, so the reload cannot take the viewer's clicks.
 ///
 /// There is exactly one reload attempt per show. A timeout does not loop: the
-/// overlay is left with the safe empty clip (nothing stale is displayed) and
-/// the failure is logged; the next show may try again.
+/// overlay is left click-through and the failure is logged; the next show may
+/// try again.
 pub async fn recover_overlay(app: &AppHandle) {
     let Some(window) = app.get_webview_window(OVERLAY_WINDOW_LABEL) else {
         warn!("Overlay window not found; recovery skipped");
@@ -207,8 +206,8 @@ pub async fn recover_overlay(app: &AppHandle) {
         info!("Overlay renderer recovered after reload");
     } else {
         warn!(
-            "Overlay recovery timed out after {:?}; clip reset to a safe empty region, \
-             the overlay may stay hidden until the next start",
+            "Overlay recovery timed out after {:?}; the overlay stays click-through \
+             and may show nothing until the next start",
             READY_WAIT_TIMEOUT
         );
     }

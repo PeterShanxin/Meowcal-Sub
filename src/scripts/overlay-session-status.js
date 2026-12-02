@@ -74,7 +74,7 @@ import { t, subscribeLocale } from "../i18n/index";
     };
   }
 
-  async function setupSessionStatus({ onChange, onInteraction, getRegion }) {
+  async function setupSessionStatus({ onInteraction, getRegion }) {
     const machine = createSessionStatus();
     const element = document.getElementById("overlay-session-status");
     const text = document.getElementById("overlay-session-status-text");
@@ -83,13 +83,11 @@ import { t, subscribeLocale } from "../i18n/index";
     function position() {
       if (!machine.view()) {
         element.hidden = true;
-        onChange();
         return;
       }
       const region = getRegion();
       if (!region) {
         element.hidden = true;
-        onChange();
         return;
       }
       const reserved = [
@@ -123,7 +121,6 @@ import { t, subscribeLocale } from "../i18n/index";
         element.style.left = `${placement.left}px`;
         element.style.top = `${placement.top}px`;
       }
-      onChange();
     }
     function render() {
       const view = machine.view();

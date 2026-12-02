@@ -97,7 +97,7 @@ the default `all` run covers the complete Linux target.
 | Existing verification surface | Linux coverage | Windows authority |
 | --- | --- | --- |
 | Core crate | Locked Clippy and all-target tests; real protocol process, framing, leases, integrity and storage tests | Native OCR, GPU/model execution, job objects, Windows filesystem semantics |
-| Application library | Original source and unit tests for OCR corruption/stability/recent lines, pacing, repeat policy, eligibility, environment flags and HTTP ports via `scripts/linux-app-tests.rs` | Full Tauri library, IPC and command integration tests |
+| Application library | Original source and unit tests for OCR corruption/stability/recent lines, pacing, repeat policy, eligibility and HTTP ports via `scripts/linux-app-tests.rs` | Full Tauri library and command contract tests |
 | Tauri shell | Rust formatting only; no Linux compile claim | Compile, link, commands, WebView2, native windows and lifecycle |
 | Frontend | Formatting, lint, types, production web build, coverage-enforced unit tests | Same checks plus native WebView2 behavior |
 | Browser | Real served main/setup pages with the backend offline; navigation and failure presentation in Chromium | Existing `test:browser` runs the real browser-to-Rust bridge |

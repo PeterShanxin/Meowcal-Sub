@@ -1,10 +1,6 @@
 use crate::engine_manifest::{DownloadArtifact, InstalledExecutable};
 use crate::sha256::digest_file_hex;
-use reqwest::Client;
 use std::path::{Component, Path, PathBuf};
-use std::time::Duration;
-use tokio::fs;
-use tokio::io::AsyncWriteExt;
 
 pub async fn file_matches(
     path: &Path,
@@ -75,101 +71,8 @@ async fn verify_file(
     }
 }
 
-pub async fn download_file(
-    progress: &(dyn Fn(String) + Send + Sync),
-    url: &str,
-    target: &Path,
-    expected_size: Option<u64>,
-    label: &str,
-) -> Result<(), String> {
-    let part = target.with_extension("download.part");
-    let mut existing = fs::metadata(&part)
-        .await
-        .map(|metadata| metadata.len())
-        .unwrap_or(0);
-    if expected_size.is_some_and(|size| existing > size) {
-        fs::remove_file(&part)
-            .await
-            .map_err(|error| format!("ENGINE_PARTIAL_RESET: {error}"))?;
-        existing = 0;
-    }
-
-    let client = Client::builder()
-        .user_agent(concat!("Meowcal-Core/", env!("CARGO_PKG_VERSION")))
-        .timeout(Duration::from_secs(600))
-        .build()
-        .map_err(|error| format!("ENGINE_DOWNLOAD_CLIENT: {error}"))?;
-    let mut request = client.get(url);
-    if existing > 0 {
-        request = request.header(reqwest::header::RANGE, format!("bytes={existing}-"));
-    }
-    let mut response = request
-        .send()
-        .await
-        .map_err(|error| format!("ENGINE_DOWNLOAD_REQUEST: {label}: {error}"))?;
-    if !response.status().is_success() {
-        return Err(format!(
-            "ENGINE_DOWNLOAD_HTTP: {label}: {}",
-            response.status()
-        ));
-    }
-
-    let resumed = existing > 0 && response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
-    if !resumed {
-        existing = 0;
-    }
-    let mut file = fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .append(resumed)
-        .truncate(!resumed)
-        .open(&part)
-        .await
-        .map_err(|error| format!("ENGINE_PARTIAL_OPEN: {error}"))?;
-    let total = expected_size.or_else(|| {
-        response
-            .content_length()
-            .map(|remaining| remaining.saturating_add(existing))
-    });
-    let mut written = existing;
-    let mut last_bucket = u64::MAX;
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|error| format!("ENGINE_DOWNLOAD_STREAM: {label}: {error}"))?
-    {
-        file.write_all(&chunk)
-            .await
-            .map_err(|error| format!("ENGINE_DOWNLOAD_WRITE: {label}: {error}"))?;
-        written = written.saturating_add(chunk.len() as u64);
-        if let Some(total) = total.filter(|total| *total > 0) {
-            let percent = written.saturating_mul(100) / total;
-            if percent / 5 != last_bucket {
-                progress(format!("{label}: {}%", percent.min(100)));
-                last_bucket = percent / 5;
-            }
-        }
-    }
-    file.flush()
-        .await
-        .map_err(|error| format!("ENGINE_DOWNLOAD_FLUSH: {label}: {error}"))?;
-    drop(file);
-
-    if expected_size.is_some_and(|size| written != size) {
-        return Err(format!(
-            "ENGINE_DOWNLOAD_INCOMPLETE: {label}: expected {} bytes, received {written}",
-            expected_size.unwrap_or_default()
-        ));
-    }
-    if target.exists() {
-        fs::remove_file(target)
-            .await
-            .map_err(|error| format!("ENGINE_REPLACE_TARGET: {label}: {error}"))?;
-    }
-    fs::rename(&part, target)
-        .await
-        .map_err(|error| format!("ENGINE_DOWNLOAD_FINALIZE: {label}: {error}"))
-}
+mod download;
+pub use download::download_file;
 
 /// Unpack a downloaded archive while preserving a useful failure reason.
 pub async fn extract_zip(archive: &Path, destination: &Path) -> Result<(), String> {

@@ -44,6 +44,7 @@ export async function verifyNativeUpdateNotes(page, output, installedVersion) {
   await expect(autoCheck).not.toBeChecked();
   const check = page.getByRole("button", { name: /^(检查更新|再次检查)$/ });
   await expect(check).toBeEnabled();
+  await expect(page.locator(".update-badge")).toHaveCount(0);
   await page.evaluate(
     (announcement) => {
       if (globalThis.TauriBridge.isBrowserMode() || !globalThis.TauriBridge.updates)
@@ -54,6 +55,13 @@ export async function verifyNativeUpdateNotes(page, output, installedVersion) {
   );
   await check.click();
   await expect.poll(() => page.evaluate(() => globalThis.__updaterSmokeFixture.delivered)).toBe(1);
+  const row = page.locator(".list-row").filter({
+    has: page.getByRole("button", { name: "下载并安装", exact: true }),
+  });
+  await expect(row.locator(".update-badge")).toHaveText("新");
+  await expect(row.locator(".update-badge")).toBeVisible();
+  await expect(row.getByRole("button", { name: "下载并安装", exact: true })).toBeEnabled();
+  await row.screenshot({ path: join(output, "08-update-available.png"), animations: "disabled" });
   const card = page.getByRole("region", { name: "更新内容" });
   await expect(card.locator("strong").filter({ hasText: /^Send$/ })).toBeVisible();
   await expect(card).not.toContainText("**Send**");

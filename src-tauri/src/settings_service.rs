@@ -23,6 +23,41 @@ pub async fn current(state: &AppState) -> Result<AppConfig, String> {
     Ok(config.clone())
 }
 
+#[tauri::command]
+pub async fn save_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Option<AppConfig>,
+    overlay_edit: Option<crate::overlay::settings::OverlayEdit>,
+) -> Result<(), String> {
+    match (settings, overlay_edit) {
+        (Some(settings), None) => save(app, &state, settings).await,
+        (None, Some(edit)) => {
+            state.startup_gate.wait_until_ready().await?;
+            async_runtime::spawn_blocking(move || {
+                let state = app.state::<AppState>();
+                crate::config_save::update_live(
+                    &state.config,
+                    |config| edit.apply(&mut config.overlay),
+                    |config| {
+                        edit.validate(
+                            state
+                                .current_capture_selection()
+                                .as_ref()
+                                .map(|s| &s.monitor),
+                        )?;
+                        save_config(&app, config)
+                    },
+                )
+                .map(|_| ())
+            })
+            .await
+            .map_err(|e| e.to_string())?
+        }
+        _ => Err("Supply settings or an overlay edit".into()),
+    }
+}
+
 /// Apply submitted settings to the running app and persist them.
 pub async fn save(app: AppHandle, state: &AppState, settings: AppConfig) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
@@ -134,6 +169,7 @@ fn merge_app_owned_state(
 ) -> AppConfig {
     let mut updated = submitted;
     updated.ui_language = live.ui_language;
+    updated.overlay.subtitle_plate = live.overlay.subtitle_plate.clone();
     if let Some(value) = live.unmodelled.get(LAST_UPDATE_CHECK) {
         updated
             .unmodelled

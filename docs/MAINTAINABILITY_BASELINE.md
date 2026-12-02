@@ -95,12 +95,12 @@ decomposition-owned hotspots are:
 | File                                 | Ceiling | Reduction owner   |
 | ------------------------------------ | ------: | ----------------- |
 | `src-tauri/src/llm/foundry_local.rs` | 1,557 | #32               |
-| `src-tauri/src/commands.rs`          | 821 | #31 / #32 surface |
-| `src/scripts/overlay.js`             | 1,012 | #34               |
+| `src-tauri/src/commands.rs`          | 809 | #31 / #32 surface |
+| `src/scripts/overlay.js`             | 906 | #34               |
 | `src-tauri/src/llm/context.rs`       | 620 | #32               |
 | `src-tauri/src/llm/manager.rs`       | 699 | #32               |
 | `src/scripts/selector.js`            | 604 | #34               |
-| `src-tauri/src/config.rs`            | 471 | #31               |
+| `src-tauri/src/config.rs`            | 426 | #31               |
 
 `main.rs` left the legacy list in the #31 lifecycle wave. `http_server.rs`
 left it in the #32 engine-status wave (now under the 400-line new-file

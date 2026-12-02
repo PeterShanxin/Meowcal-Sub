@@ -1,6 +1,13 @@
 import { t, subscribeLocale } from "../i18n/index";
 
-function setupOverlayToolbar({ frame, onInteraction, onGeometryChange }) {
+function controlsActive(frame) {
+  return (
+    frame.classList.contains("visible") &&
+    !["hidden", "faded", "exiting"].some((state) => frame.classList.contains(state))
+  );
+}
+
+function setupOverlayToolbar({ frame, onInteraction }) {
   const toolbar = document.getElementById("overlay-toolbar");
   const exitButton = document.getElementById("exit-translation-button");
   const error = document.getElementById("overlay-toolbar-error");
@@ -11,10 +18,7 @@ function setupOverlayToolbar({ frame, onInteraction, onGeometryChange }) {
   let exitErrorKey = null;
 
   const sync = () => {
-    const inactive =
-      !frame.classList.contains("visible") ||
-      ["hidden", "faded", "exiting"].some((state) => frame.classList.contains(state));
-    if (inactive) {
+    if (!controlsActive(frame)) {
       toolbar.hidden = true;
       error.hidden = true;
       measuredSize = undefined;
@@ -35,7 +39,6 @@ function setupOverlayToolbar({ frame, onInteraction, onGeometryChange }) {
         toolbar.style.top = `${placement.top}px`;
       } else if (toolbar.contains(document.activeElement)) document.activeElement.blur();
     }
-    onGeometryChange();
   };
 
   toolbar.addEventListener("mousedown", (event) => event.stopPropagation());
@@ -100,4 +103,4 @@ function setupOverlayToolbar({ frame, onInteraction, onGeometryChange }) {
   sync();
 }
 
-window.OverlayToolbar = { setupOverlayToolbar };
+window.OverlayToolbar = { setupOverlayToolbar, controlsActive };

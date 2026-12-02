@@ -24,9 +24,11 @@ export class FeedbackDialog extends LitElement {
   @property({ attribute: false }) logLevel = "basic";
   @state() private type: FeedbackType | "" = "";
   @state() private description = "";
+  @state() private issueTitle = "";
+  @state() private basic = false;
+  @state() private reviewing = false;
   @state() private preview: FeedbackPreview | null = null;
   @state() private loading = false;
-  @state() private fault = false;
   @state() private expanded = false;
   @state() private selected = new Set<string>();
   @state() private sending = false;
@@ -45,9 +47,11 @@ export class FeedbackDialog extends LitElement {
 
   async open(faultCode: string | null, preview: PreviewResult): Promise<void> {
     const generation = ++this.generation;
-    this.fault = faultCode !== null;
-    this.type = faultCode?.startsWith("OCR_") ? "ocr" : this.fault ? "error" : "";
+    this.type = faultCode?.startsWith("OCR_") ? "ocr" : faultCode !== null ? "error" : "";
     this.description = "";
+    this.issueTitle = "";
+    this.basic = false;
+    this.reviewing = false;
     this.selected = new Set();
     this.expanded = false;
     this.sending = false;
@@ -74,6 +78,9 @@ export class FeedbackDialog extends LitElement {
   private clearPreview() {
     ++this.generation;
     this.description = "";
+    this.issueTitle = "";
+    this.basic = false;
+    this.reviewing = false;
     this.preview = null;
     this.selected = new Set();
     this.dispatchEvent(new Event("feedback-closed"));
@@ -95,10 +102,22 @@ export class FeedbackDialog extends LitElement {
   private async send(event: SubmitEvent) {
     event.preventDefault();
     if (!this.type || !this.preview || this.sending || this.issue) return;
-    if (!this.fault && !this.description.trim()) {
+    if (!this.reviewing && !this.issueTitle.trim()) {
+      const input = this.querySelector<HTMLInputElement>('input[name="issue-title"]')!;
+      input.setCustomValidity(t("Add a title before continuing."));
+      input.reportValidity();
+      return;
+    }
+    if (!this.reviewing && !this.description.trim()) {
       const input = this.querySelector("textarea")!;
       input.setCustomValidity(t("Describe what happened before sending."));
       input.reportValidity();
+      return;
+    }
+    if (!this.reviewing) {
+      this.reviewing = true;
+      await this.updateComplete;
+      this.querySelector<HTMLElement>("#feedback-public-preview")?.focus();
       return;
     }
     this.sending = true;
@@ -112,7 +131,8 @@ export class FeedbackDialog extends LitElement {
             requestId: this.requestId,
             snapshotId: this.preview.snapshotId,
             type: this.type,
-            description: this.description,
+            description: this.description.trim(),
+            publicReport: { title: this.issueTitle.trim(), basic: this.basic },
             materialIds: [...this.selected],
           },
         },
@@ -130,6 +150,36 @@ export class FeedbackDialog extends LitElement {
     } finally {
       this.sending = false;
     }
+  }
+
+  private async backToDraft() {
+    this.reviewing = false;
+    this.message = "";
+    await this.updateComplete;
+    this.querySelector<HTMLInputElement>('input[name="issue-title"]')?.focus();
+  }
+
+  private renderPublicPreview(preview: FeedbackPreview) {
+    return html`
+      <section class="feedback-review-panel" aria-labelledby="feedback-public-preview">
+        <h3 id="feedback-public-preview" tabindex="-1">${t("Public on GitHub")}</h3>
+        <strong>${this.issueTitle.trim()}</strong>
+        <p class="feedback-public-description">${this.description.trim()}</p>
+        ${this.basic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
+      </section>
+      <section class="feedback-review-panel" aria-labelledby="feedback-private-preview">
+        <h3 id="feedback-private-preview">
+          ${icon("shield")} ${t("Encrypted for maintainers only")}
+        </h3>
+        ${
+          this.selected.size
+            ? html`<ul>
+                ${preview.materials.filter((item) => this.selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
+              </ul>`
+            : html`<p class="feedback-muted">${t("No private attachments selected.")}</p>`
+        }
+      </section>
+    `;
   }
 
   protected render() {
@@ -171,91 +221,133 @@ export class FeedbackDialog extends LitElement {
           : html`<form @submit=${this.send}>
               <div class="feedback-scroll">
                 <fieldset class="feedback-fields" ?disabled=${this.sending}>
-                  <label class="field"
-                    ><span>${t("Feedback type")}</span
-                    ><select
-                      class="select"
-                      required
-                      .value=${this.type}
-                      @change=${(e: Event) => {
-                        this.type = (e.target as HTMLSelectElement).value as FeedbackType;
-                        this.edited();
-                      }}
-                    >
-                      <option value="" disabled ?selected=${!this.type}>
-                        ${t("Choose a type")}
-                      </option>
-                      ${Object.entries(feedbackTypes).map(([key, label]) => html`<option value=${key} ?selected=${key === this.type}>${t(label)}</option>`)}
-                    </select></label
-                  >
-                  <label class="field"
-                    ><span
-                      >${t("Description")}${this.fault ? html` <small>${t("Optional")}</small>` : nothing}</span
-                    >
-                    <textarea
-                      rows="2"
-                      maxlength="4000"
-                      ?required=${!this.fault}
-                      placeholder=${t("What happened?")}
-                      .value=${this.description}
-                      @input=${(e: Event) => {
-                        const input = e.target as HTMLTextAreaElement;
-                        input.setCustomValidity("");
-                        this.description = input.value;
-                        this.edited();
-                      }}
-                    ></textarea>
-                  </label>
                   ${
-                    preview
-                      ? html`<section class="feedback-attachments">
-                          ${renderDiagnostics(preview, this.fault, this.logLevel)}
+                    this.reviewing && preview
+                      ? this.renderPublicPreview(preview)
+                      : html`
+                          <label class="field"
+                            ><span>${t("Feedback type")}</span
+                            ><select
+                              class="select"
+                              required
+                              .value=${this.type}
+                              @change=${(e: Event) => {
+                                this.type = (e.target as HTMLSelectElement).value as FeedbackType;
+                                this.edited();
+                              }}
+                            >
+                              <option value="" disabled ?selected=${!this.type}>
+                                ${t("Choose a type")}
+                              </option>
+                              ${Object.entries(feedbackTypes).map(([key, label]) => html`<option value=${key} ?selected=${key === this.type}>${t(label)}</option>`)}
+                            </select></label
+                          >
+                          <label class="field">
+                            <span>${t("Issue title")}</span>
+                            <input
+                              class="feedback-title"
+                              name="issue-title"
+                              required
+                              maxlength="120"
+                              .value=${this.issueTitle}
+                              @input=${(e: Event) => {
+                                const input = e.target as HTMLInputElement;
+                                input.setCustomValidity("");
+                                this.issueTitle = input.value;
+                                this.edited();
+                              }}
+                            />
+                          </label>
+                          <label class="field">
+                            <span>${t("Description")}</span>
+                            <textarea
+                              rows="2"
+                              maxlength="4000"
+                              required
+                              placeholder=${t("What happened?")}
+                              .value=${this.description}
+                              @input=${(e: Event) => {
+                                const input = e.target as HTMLTextAreaElement;
+                                input.setCustomValidity("");
+                                this.description = input.value;
+                                this.edited();
+                              }}
+                            ></textarea>
+                          </label>
                           ${
-                            preview.materials.length
-                              ? html`<div class="feedback-material-picker">
-                                  <label
-                                    ><span>${t("Attach troubleshooting materials")}</span
-                                    ><input
-                                      role="switch"
+                            preview
+                              ? html`
+                                  <label class="feedback-basic">
+                                    <input
                                       type="checkbox"
-                                      class="switch"
-                                      .checked=${this.expanded}
+                                      .checked=${this.basic}
                                       @change=${(e: Event) => {
-                                        this.expanded = (e.target as HTMLInputElement).checked;
-                                        if (!this.expanded && this.selected.size) {
-                                          this.selected = new Set();
-                                          this.edited();
-                                        }
+                                        this.basic = (e.target as HTMLInputElement).checked;
+                                        this.edited();
                                       }}
-                                  /></label>
-                                  ${materialAdvice(preview.materials, this.type, this.logLevel)}
-                                  ${this.expanded ? renderMaterials(preview.materials, this.type, this.selected, (id, checked) => this.selectMaterial(id, checked)) : nothing}
-                                </div>`
-                              : materialAdvice(preview.materials, this.type, this.logLevel)
+                                    />
+                                    <span>${t("Include app version and operating system")}</span>
+                                  </label>
+                                  ${
+                                    preview.materials.length
+                                      ? html`<div class="feedback-material-picker">
+                                          <label
+                                            ><span
+                                              >${t("Attach encrypted troubleshooting materials")}</span
+                                            ><input
+                                              role="switch"
+                                              type="checkbox"
+                                              class="switch"
+                                              .checked=${this.expanded}
+                                              @change=${(e: Event) => {
+                                                this.expanded = (
+                                                  e.target as HTMLInputElement
+                                                ).checked;
+                                                if (!this.expanded && this.selected.size) {
+                                                  this.selected = new Set();
+                                                  this.edited();
+                                                }
+                                              }}
+                                          /></label>
+                                          ${materialAdvice(preview.materials, this.type, this.logLevel)}
+                                          ${this.expanded ? html`<div class="feedback-material-options">${renderDiagnostics(preview, this.logLevel)}${renderMaterials(preview.materials, this.type, this.selected, (id, checked) => this.selectMaterial(id, checked))}</div>` : nothing}
+                                        </div>`
+                                      : materialAdvice(preview.materials, this.type, this.logLevel)
+                                  }
+                                `
+                              : html`<p role="status" class="feedback-muted">
+                                  ${this.loading ? t("Preparing local preview…") : t("The local preview is unavailable. Reopen feedback in the Windows app.")}
+                                </p>`
                           }
-                        </section>`
-                      : html`<p role="status" class="feedback-muted">
-                          ${this.loading ? t("Preparing local preview…") : t("The local preview is unavailable. Reopen feedback in the Windows app.")}
-                        </p>`
+                        `
                   }
                 </fieldset>
               </div>
               <footer class="feedback-footer">
                 ${this.message ? html`<p class="feedback-error-text" role="alert">${t(this.message)}</p>` : nothing}
                 <div class="feedback-footer-row">
-                  <p>
-                    ${icon("shield")}
-                    <span>
-                      ${t("Only the team maintaining the app can see your report and attachments.")}<br />
-                      ${t("We automatically delete them 30 days after we close your feedback.")}
-                    </span>
-                  </p>
+                  ${
+                    this.reviewing
+                      ? html`<button
+                          class="secondary-button compact"
+                          type="button"
+                          ?disabled=${this.sending}
+                          @click=${this.backToDraft}
+                        >
+                          ${t("Back")}
+                        </button>`
+                      : html`<p>
+                          ${icon("shield")}<span
+                            >${t("This feedback creates a public GitHub issue. Only maintainers can access attached diagnostics.")}</span
+                          >
+                        </p>`
+                  }
                   <button
                     class="primary-button compact feedback-send"
                     type="submit"
                     ?disabled=${!preview || this.sending}
                   >
-                    ${this.sending ? icon("spinner", "spin") : nothing}${t("Send")}
+                    ${this.sending ? icon("spinner", "spin") : nothing}${t(this.reviewing ? "Create issue" : "Review issue")}
                   </button>
                 </div>
               </footer>

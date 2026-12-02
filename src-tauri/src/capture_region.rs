@@ -40,25 +40,6 @@ impl CaptureRegion {
         self.width * self.height
     }
 
-    /// Scale the region by a DPI scale factor (logical -> physical pixels)
-    pub fn scaled(&self, scale: f64) -> Self {
-        if (scale - 1.0).abs() < f64::EPSILON {
-            return *self;
-        }
-
-        let scaled_x = (self.x as f64 * scale).round() as i32;
-        let scaled_y = (self.y as f64 * scale).round() as i32;
-        let scaled_width = (self.width as f64 * scale).round().max(1.0) as i32;
-        let scaled_height = (self.height as f64 * scale).round().max(1.0) as i32;
-
-        Self {
-            x: scaled_x,
-            y: scaled_y,
-            width: scaled_width,
-            height: scaled_height,
-        }
-    }
-
     /// Returns true if this region overlaps the origin-based bounds rectangle (0..width, 0..height).
     pub fn intersects_origin_bounds(&self, bounds_width: i32, bounds_height: i32) -> bool {
         if !self.is_valid() || bounds_width <= 0 || bounds_height <= 0 {
