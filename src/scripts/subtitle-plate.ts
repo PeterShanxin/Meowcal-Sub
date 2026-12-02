@@ -31,6 +31,18 @@ const KEY_STEPS: Record<string, Point> = {
   ArrowDown: { x: 0, y: 1 },
 };
 const empty = (): PlatePreferences => ({ pin: null });
+const TIP_STATE_KEY = "meowcal.resetTip";
+function loadTipState(): { tipsShown: number; doubleClickUsed: boolean } {
+  const fresh = { tipsShown: 0, doubleClickUsed: false };
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(TIP_STATE_KEY) ?? "null");
+    return Number.isInteger(saved?.tipsShown) && typeof saved?.doubleClickUsed === "boolean"
+      ? { tipsShown: saved.tipsShown, doubleClickUsed: saved.doubleClickUsed }
+      : fresh;
+  } catch {
+    return fresh;
+  }
+}
 
 export function setupSubtitlePlate(options: Options) {
   const plate = element("subtitle-container");
@@ -40,9 +52,9 @@ export function setupSubtitlePlate(options: Options) {
   const tip = element("plate-tip");
   let captureExcluded = false;
   let preferences = empty();
-  // Live for the overlay page, which lasts for the app run; sessions do not reset them.
-  let tipsShown = 0;
-  let doubleClickUsed = false;
+  // Counted per app run. sessionStorage survives the overlay's recovery reload
+  // (`liveness::recover_overlay`) and ends with the WebView when the app exits.
+  let { tipsShown, doubleClickUsed } = loadTipState();
   let monitor: CaptureMonitor | undefined;
   let active = false;
   let exiting = false;
@@ -140,6 +152,7 @@ export function setupSubtitlePlate(options: Options) {
     const next = afterReset(tipsShown, doubleClickUsed, byButton);
     tipsShown = next.tipsShown;
     doubleClickUsed = next.doubleClickUsed;
+    sessionStorage.setItem(TIP_STATE_KEY, JSON.stringify({ tipsShown, doubleClickUsed }));
     const showTip = next.showTip;
     preferences = { pin: null };
     endGlide();

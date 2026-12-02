@@ -427,7 +427,8 @@ Shared contracts have one owner before parallel decomposition begins:
   `x`, `y` and a `CaptureMonitor`). `overlay/settings.rs` restores pins through
   `CaptureMonitor::is_present` against the selected screen. Old settings
   default to automatic placement. The double-click reset tip is not persisted:
-  the overlay page counts it per app run (the first two button resets, unless a
+  the overlay counts it per app run in WebView `sessionStorage`, which survives
+  the liveness recovery reload (the first two button resets, unless a
   double-click reset happened in that run; `afterReset` in
   `subtitle-pin.ts`). Overlay edits use
   field-scoped `save_settings` writes under the live config lock. Full settings

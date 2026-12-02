@@ -18,7 +18,9 @@ async function buttonReset(page) {
   await page.locator("#reset-plate").click();
   await expect.poll(async () => (await readPrefs(page)).pin).toBeNull();
 }
-async function reopen(page) {
+// A recovery reload keeps the WebView's sessionStorage; a new app run starts without it.
+async function reopen(page, { newRun = true } = {}) {
+  if (newRun) await page.evaluate(() => sessionStorage.clear());
   await page.reload();
   await expect.poll(() => page.locator("#capture-frame").getAttribute("style")).toContain("width");
   await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
@@ -77,6 +79,10 @@ test("top-right reset offers two tips, including keyboard activation", async ({ 
   // A new session in the same app run keeps the spent tips.
   await page.evaluate(() => window.overlayTest.emit("overlay-visibility", false));
   await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
+  await buttonReset(page);
+  await expect(page.locator("#plate-tip")).toBeHidden();
+  // So does the overlay's recovery reload.
+  await reopen(page, { newRun: false });
   await buttonReset(page);
   await expect(page.locator("#plate-tip")).toBeHidden();
   // A new app run offers them again.
