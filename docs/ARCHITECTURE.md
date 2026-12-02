@@ -138,6 +138,7 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Core `ready` | 110 s in Core | `READY_TIMEOUT`; the app discards that Core process. |
 | Core `complete` | `timeoutMs` 1–90000 | Error reply; the app's own deadline is shorter. |
 | Update metadata check | 10 s | The check fails; download and installation have no such deadline. |
+| Core model and runtime downloads (unreleased) | 20 s to connect; 45 s without data; up to 3 attempts per artifact | A progressing transfer is not cut off after 10 minutes. Transient failures resume from the validated byte offset when the server supports it; the overall install request still has its own deadline. |
 | Healthy empty recognition | 15 s | The overlay shows **Waiting for subtitles…** until text returns. |
 | Display probe | every 250 ms | A changed or lost capture screen stops the session and hides the overlay. |
 
@@ -316,6 +317,9 @@ Shared contracts have one owner before parallel decomposition begins:
   outside `src/`, so it keeps passing unchanged while implementations move
   between modules. `get_system_info` is deliberately snake_case there; the rest
   of the surface is camelCase.
+- Engine artifact transfer: `core/src/engine_artifact_io/download.rs` owns
+  HTTP retry and resume. The parent module owns artifact verification and archive
+  extraction.
 - Engine install state: `core/src/engine_install_transaction.rs` owns the versioned
   active/last-known-good record, candidate promotion, interrupted-install
   recovery, and rollback. `core/src/engine_preflight.rs` owns Windows, RAM, and storage
