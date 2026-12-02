@@ -35,18 +35,18 @@ describe("screen-local plate placement", () => {
   });
 });
 
-it("spends two button tips and remembers a double-click at any time", () => {
+it("spends two button tips per run and stops after a double-click in the same run", () => {
   expect(afterReset(0, false, true)).toEqual({
     showTip: true,
-    buttonResetTips: 1,
-    doubleClickLearned: false,
+    tipsShown: 1,
+    doubleClickUsed: false,
   });
-  expect(afterReset(1, false, true).buttonResetTips).toBe(2);
+  expect(afterReset(1, false, true).tipsShown).toBe(2);
   expect(afterReset(2, false, true).showTip).toBe(false);
   expect(afterReset(0, false, false)).toEqual({
     showTip: false,
-    buttonResetTips: 0,
-    doubleClickLearned: true,
+    tipsShown: 0,
+    doubleClickUsed: true,
   });
   expect(afterReset(0, true, true).showTip).toBe(false);
 });

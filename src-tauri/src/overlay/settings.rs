@@ -62,8 +62,6 @@ pub struct SubtitlePin {
 #[serde(default, rename_all = "camelCase")]
 pub struct PlatePreferences {
     pub pin: Option<SubtitlePin>,
-    pub button_reset_tips: u8,
-    pub double_click_learned: bool,
 }
 
 impl PlatePreferences {
@@ -99,13 +97,7 @@ impl OverlayEdit {
     pub fn apply(&self, config: &mut OverlayConfig) {
         match self {
             Self::Plate { preferences, .. } => {
-                let live = &mut config.subtitle_plate;
-                live.pin = preferences.pin.clone();
-                live.double_click_learned |= preferences.double_click_learned;
-                live.button_reset_tips = live
-                    .button_reset_tips
-                    .max(preferences.button_reset_tips)
-                    .min(2);
+                config.subtitle_plate.pin = preferences.pin.clone();
             }
             Self::FontSize { value } => config.font_size = *value,
             Self::LightBackground { value } => config.light_background = *value,

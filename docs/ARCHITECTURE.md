@@ -424,10 +424,12 @@ Shared contracts have one owner before parallel decomposition begins:
   `ui/display-controller.ts` refreshes display context after debounced Home moves
   and handles display-loss notices without probing the translation engine.
 - Subtitle position: `overlay.subtitlePlate` contains `pin` (null or logical
-  `x`, `y` and a `CaptureMonitor`), `buttonResetTips` (0–2) and
-  `doubleClickLearned`. `overlay/settings.rs` restores pins through
+  `x`, `y` and a `CaptureMonitor`). `overlay/settings.rs` restores pins through
   `CaptureMonitor::is_present` against the selected screen. Old settings
-  default to automatic placement and two available tips. Overlay edits use
+  default to automatic placement. The double-click reset tip is not persisted:
+  the overlay page counts it per app run (the first two button resets, unless a
+  double-click reset happened in that run; `afterReset` in
+  `subtitle-pin.ts`). Overlay edits use
   field-scoped `save_settings` writes under the live config lock. Full settings
   saves preserve the live plate preferences. The overlay reads its bound monitor
   and validated preferences together with `get_subtitle_plate`. Home reads the

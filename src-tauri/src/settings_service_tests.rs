@@ -185,8 +185,7 @@ fn stale_window_settings_cannot_replace_the_live_interface_language() {
 fn stale_home_save_preserves_the_plate_and_overlay_edits_preserve_home_settings() {
     use crate::overlay::settings::OverlayEdit;
     let mut live = installed_engine();
-    let preferences =
-        serde_json::json!({"pin": null, "buttonResetTips": 1, "doubleClickLearned": true});
+    let preferences = serde_json::json!({"pin": null});
     let monitor = selected(CaptureRegion::new(50, 50, 200, 50)).monitor;
     let edit: OverlayEdit = serde_json::from_value(serde_json::json!({
         "kind": "plate", "monitor": monitor, "preferences": preferences

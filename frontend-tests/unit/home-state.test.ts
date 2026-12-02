@@ -33,7 +33,7 @@ function snapshot(patch: Partial<UiSnapshot> = {}): UiSnapshot {
       targetLanguage: "en-US",
       captureIntervalMs: 500,
       overlay: {
-        subtitlePlate: { pin: null, buttonResetTips: 0, doubleClickLearned: false },
+        subtitlePlate: { pin: null },
         fontSize: 32,
         fontFamily: "Segoe UI",
         textColor: "#fff",

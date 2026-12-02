@@ -37,7 +37,7 @@ export const defaultSettings: AppSettings = {
   // Must track `default_config()` in src-tauri/src/config.rs so frontend defaults don't override backend.
   captureIntervalMs: 250,
   overlay: {
-    subtitlePlate: { pin: null, buttonResetTips: 0, doubleClickLearned: false },
+    subtitlePlate: { pin: null },
     fontSize: 28,
     fontFamily: "Segoe UI",
     textColor: "#FFFFFF",
