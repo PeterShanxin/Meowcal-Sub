@@ -35,9 +35,9 @@
   --switch-on: linear-gradient(180deg, #e8eef7, #c2cfe2);
   --switch-knob-on: #10141d;
 
-  /* Subtitle plates are opaque: WebView2 composites plate alpha to flat grey. */
-  --plate-dark: #0b0b0b;
-  --plate-light: #f5f7fa;
+  /* Subtitle plates let about a fifth of the video through; their text stays opaque. */
+  --plate-dark: rgb(11 11 11 / 0.784);
+  --plate-light: rgb(245 247 250 / 0.784);
   --plate-light-ink: #101820;
 
   --radius-sm: 6px;

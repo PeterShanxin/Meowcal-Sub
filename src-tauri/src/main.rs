@@ -125,7 +125,6 @@ fn main() {
             meowcal_sub::overlay::commands::exit_translation,
             meowcal_sub::overlay::commands::set_overlay_click_through,
             meowcal_sub::overlay::settings::get_subtitle_plate,
-            meowcal_sub::overlay::commands::set_overlay_window_clip,
             // Engine setup wizard commands
             commands::open_engine_wizard,
             meowcal_sub::wizard_window::wizard_existing_engine,

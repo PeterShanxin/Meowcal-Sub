@@ -2,8 +2,8 @@
 
 // Overlay settings popup wiring.
 //
-// The overlay window is click-through outside its clipped surfaces, so a click
-// on the desktop never reaches this document. The popup must therefore own an
+// The overlay window is click-through outside its interactive surfaces, so a
+// click on the desktop never reaches this document. The popup must therefore own an
 // explicit close affordance (close button, Escape, and the gear toggle) rather
 // than relying on an outside-click handler alone.
 //

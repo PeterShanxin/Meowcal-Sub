@@ -15,7 +15,7 @@ export const test = base.extend({
 });
 
 // Native IPC is the test boundary. These checks exercise the real overlay DOM,
-// styling and clip payloads, but do not establish Windows window behaviour.
+// styling and click-through decisions, but do not establish Windows window behaviour.
 export async function openOverlay(
   page,
   region = { x: 100, y: 180, width: 350, height: 100 },
@@ -93,4 +93,22 @@ export async function openOverlay(
   await expect.poll(() => page.locator("#capture-frame").getAttribute("style")).toContain("width");
   await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
   await page.locator("#capture-frame").hover({ position: { x: 20, y: 10 } });
+}
+
+// Moves the OS cursor the click-through poll reads to a CSS-pixel point.
+export async function moveCursor(page, { x, y }) {
+  await page.evaluate(
+    ({ x, y }) =>
+      (window.overlayTest.cursor = { x: x * devicePixelRatio, y: y * devicePixelRatio }),
+    { x, y },
+  );
+}
+
+// The latest click-through state the overlay asked the native window for.
+export function clickThrough(page) {
+  return page.evaluate(
+    () =>
+      window.overlayTest.calls.filter((c) => c.command === "set_overlay_click_through").at(-1)?.args
+        .ignore,
+  );
 }
