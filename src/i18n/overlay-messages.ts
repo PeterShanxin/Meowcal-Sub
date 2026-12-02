@@ -1,6 +1,10 @@
 export const overlayMessages = {
   "overlay.controls": { en: "Translation controls", "zh-CN": "翻译控制" },
   "overlay.dragPlate": { en: "Drag to move subtitles", "zh-CN": "拖动可移动字幕" },
+  "overlay.movePlate": {
+    en: "Subtitles. Use the arrow keys to move them; hold Shift for larger steps.",
+    "zh-CN": "字幕。用方向键移动，按住 Shift 可移动得更快。",
+  },
   "overlay.resetPlate": {
     en: "Reset subtitle position (or double-click the subtitles)",
     "zh-CN": "复位字幕位置（也可双击字幕）",

@@ -11,6 +11,11 @@
 .subtitle-container[data-moving] {
   cursor: grabbing;
 }
+/* Inset: the window region ends at the plate edge, so an outline would be cut off. */
+.subtitle-container:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #9db8ff;
+}
 .subtitle-container.plate-glide {
   transition:
     left 180ms ease-out,

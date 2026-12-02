@@ -308,7 +308,7 @@ async function initOverlay() {
         committedRegion: () => overlayState.committedRegion,
         controlsActive: () => window.OverlayToolbar.controlsActive(captureFrame),
         defaultPlacement: height => resolveSubtitlePlacement(overlayState.region, innerHeight, height, overlayState.fontSize, SUBTITLE_GAP_PX),
-        scheduleClip: scheduleWindowClipUpdate,
+        scheduleClip: () => { scheduleWindowClipUpdate(); sessionStatus?.reposition(); },
         interact: cancelClickThrough,
         invoke: window.TauriBridge.invoke,
     });

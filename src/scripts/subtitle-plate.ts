@@ -24,6 +24,12 @@ interface Options {
   invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
 }
 const element = (id: string) => document.getElementById(id)!;
+const KEY_STEPS: Record<string, Point> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
 const empty = (): PlatePreferences => ({
   pin: null,
   buttonResetTips: 0,
@@ -50,7 +56,8 @@ export function setupSubtitlePlate(options: Options) {
   let resetFrom: CaptureRegion | null = null;
   let grace = 0,
     tipTimer = 0,
-    glideTimer = 0;
+    glideTimer = 0,
+    keySaveTimer = 0;
 
   function endGlide() {
     clearTimeout(glideTimer);
@@ -113,6 +120,7 @@ export function setupSubtitlePlate(options: Options) {
     const painted = visible && !!placed;
     plate.style.visibility = !placed ? "hidden" : "";
     resetButton.hidden = !preferences.pin || !painted;
+    plate.tabIndex = painted ? 0 : -1;
     plate.classList.toggle("visible", painted);
     plate.classList.toggle("hidden", !painted);
     options.scheduleClip();
@@ -209,6 +217,31 @@ export function setupSubtitlePlate(options: Options) {
   });
   resetButton.addEventListener("click", () => reset(true));
   resetButton.addEventListener("focusin", options.interact);
+  plate.addEventListener("focus", options.interact);
+  // Arrow keys move the plate by the same clamp and placement rules as a drag;
+  // Shift takes larger steps. The pin is saved once the keys go quiet.
+  plate.addEventListener("keydown", (event) => {
+    const step = KEY_STEPS[event.key];
+    if (!step || event.target !== plate || !active || !monitor || !placed || gesture) return;
+    event.preventDefault();
+    const distance = event.shiftKey ? 40 : 8;
+    endGlide();
+    clearTimeout(tipTimer);
+    tipTimer = 0;
+    preferences.pin = {
+      monitor,
+      x: placed.x + step.x * distance,
+      y: placed.y + step.y * distance,
+    };
+    options.interact();
+    render();
+    if (placed) preferences.pin = { monitor, x: placed.x, y: placed.y };
+    clearTimeout(keySaveTimer);
+    keySaveTimer = window.setTimeout(() => {
+      keySaveTimer = 0;
+      save();
+    }, 400);
+  });
 
   new MutationObserver(render).observe(frame, { attributes: true, attributeFilter: ["class"] });
   new ResizeObserver(render).observe(plate);
@@ -226,6 +259,9 @@ export function setupSubtitlePlate(options: Options) {
       render();
     },
     closeSession(fade = false) {
+      if (keySaveTimer) save();
+      clearTimeout(keySaveTimer);
+      keySaveTimer = 0;
       ++session;
       active = false;
       captureExcluded = false;

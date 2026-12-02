@@ -80,7 +80,8 @@ also ends the session.
 **Unreleased — moving subtitles.** Drag the translated text anywhere on the capture screen,
 including over the capture area.
 Between lines, point at the capture frame and drag **Drag to move subtitles**.
-The capture area stays put. The plate keeps the capture area's width and remembers
+With the keyboard, tab to the subtitles and use the arrow keys; hold Shift for
+larger steps. The capture area stays put. The plate keeps the capture area's width and remembers
 its position across restarts on the same screen, with the same bounds and scaling.
 To put it back, double-click the subtitles or point at the plate and click the
 reset button in its top-right corner. While translation runs, Windows hides the

@@ -278,3 +278,58 @@ test("hovered corner reset leaves every subtitle glyph clear of its hit target",
   });
   expect(clearance).toBeGreaterThanOrEqual(4);
 });
+
+test("arrow keys move the focused plate with the drag rules and save one pin", async ({ page }) => {
+  await openOverlay(page);
+  const plate = page.locator("#subtitle-container");
+  await expect(plate).toHaveAttribute("aria-label", /arrow keys/);
+  const before = await plate.boundingBox();
+  await plate.focus();
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(async () => (await readPrefs(page))?.pin)
+    .toMatchObject({
+      x: before.x + 8,
+      y: before.y - 80,
+    });
+  const after = await plate.boundingBox();
+  expect(after).toMatchObject({ x: before.x + 8, y: before.y - 80 });
+  await plate.dblclick();
+  await expect.poll(async () => (await readPrefs(page)).pin).toBeNull();
+});
+
+test("a visible session notice moves out of the way of a dragged plate", async ({ page }) => {
+  await openOverlay(page);
+  const status = page.locator("#overlay-session-status");
+  // A shown line keeps the plate's size fixed, so only its position changes.
+  await page.evaluate(() => {
+    window.overlayTest.emit("translation-update", {
+      sessionId: 1,
+      captureId: 1,
+      displayState: "translated",
+      backendUsed: "local_engine",
+      timestamp: Date.now(),
+      translated: "A subtitle",
+    });
+    window.overlayTest.emit("capture-status", { isError: true });
+  });
+  await expect(status).toContainText("Translation is interrupted.");
+  const target = await status.boundingBox();
+  const rect = await page.locator("#subtitle-container").boundingBox();
+  // Checked mid-drag: on release the pinned hover padding resizes the plate,
+  // which would reposition the notice through its ResizeObserver anyway.
+  await page.mouse.move(rect.x + 42, rect.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  const overlaps = async () => {
+    const a = await status.boundingBox();
+    const b = await page.locator("#subtitle-container").boundingBox();
+    return (
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    );
+  };
+  await expect.poll(overlaps).toBe(false);
+  await page.mouse.up();
+});
