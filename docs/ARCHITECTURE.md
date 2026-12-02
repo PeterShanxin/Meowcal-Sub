@@ -263,7 +263,7 @@ identifiers and storage locations remain independent of the display name.
 | Native overlay IPC         | `ipc/` (protocol, server, handler), `overlay/`, `commands.rs`                                                                                                                                                         | `ipc/protocol.rs` owns payload schema; adapters do not redefine it                                                                                                                           |
 | In-app update              | `update_handoff.rs`, `ui/update-controller.ts`                                                                                                                                                                        | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                         |
 | Main/setup UI              | Lit components and TypeScript controllers                                                                                                                                                                             | One reactive snapshot drives Home/setup/settings presentation; bridge adapters stay thin                                                                                                     |
-| Overlay/selector geometry  | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle placement, clip rounding), `selector-geometry.js` (selection rectangle, dim segments, persisted payload) | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                       |
+| Overlay/selector geometry  | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle and toolbar placement), `selector-geometry.js` (selection rectangle, dim segments, persisted payload)    | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                       |
 | Overlay presentation state | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                             | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                               |
 | Subtitle plate | `scripts/subtitle-pin.ts`, `scripts/subtitle-plate.ts` | Monitor-local placement, no-overlap fallback, pointer interaction and reset tips |
 | Overlay capture policy | `overlay/window_capture.rs`, `overlay/settings.rs` | Window-lifetime Win32 display affinity and the read-only result returned with plate settings |
@@ -407,6 +407,13 @@ Shared contracts have one owner before parallel decomposition begins:
   Selector and overlay coordinates are monitor-local logical pixels. WGC crops
   monitor-local physical pixels; GDI adds the unscaled physical desktop origin.
   Overlay hit tests also add the physical origin after scaling local coordinates.
+- Overlay window: a fullscreen WebView2 window without a GDI redirection
+  surface (`noRedirectionBitmap`), so the page composites with per-pixel alpha
+  and has no window region. It is shown click-through; the overlay's cursor
+  poll turns click-through off only while the cursor is over a surface that
+  takes the pointer (frame border and handles, toolbar, subtitle plate, session
+  status, open style menu). The capture area inside the frame stays
+  click-through.
 - Display lifecycle: `display_session.rs` rejects Start after an idle move to a
   different monitor. A running session retains its selected monitor. A 250 ms
   session-scoped probe detects identity/bounds/DPI changes independently of OCR
@@ -443,9 +450,9 @@ Shared contracts have one owner before parallel decomposition begins:
 - Overlay liveness: `overlay-ready` and `overlay-heartbeat` are emitted by the
   overlay frontend and owned by `overlay/liveness.rs`, which distinguishes a
   live native window from a renderer still consuming events. A stale renderer
-  is recovered exactly once per show (stale-clip reset + one WebView reload,
-  bounded wait); a native clip reset to an empty safe region always precedes a
-  show so an old subtitle clip cannot hide a new session.
+  is recovered exactly once per show (one WebView reload, bounded wait); the
+  window is made click-through before every show, so a wedged renderer cannot
+  take the viewer's clicks.
 - OCR language tags: `ocr::language` owns Windows alias normalization at the
   WinRT boundary; UI availability matching and migrated config values therefore
   share the same `zh-CN`/`zh-Hans-*` compatibility contract.

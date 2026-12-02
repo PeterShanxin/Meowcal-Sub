@@ -119,9 +119,9 @@ test("fallback clears the committed crop while a capture-frame drag previews a n
   const plate = page.locator("#subtitle-container");
   await expect(plate).toHaveCSS("top", "72px");
   const frame = page.locator("#capture-frame");
-  await page.mouse.move(125, 205);
+  await page.mouse.move(125, 181);
   await page.mouse.down();
-  await page.mouse.move(125, 59);
+  await page.mouse.move(125, 35);
   await expect(frame).toHaveCSS("top", "34px");
   // Below the preview would put the wide plate back inside the committed crop.
   await expect(plate).toHaveCSS("left", "456px");
@@ -130,7 +130,7 @@ test("fallback clears the committed crop while a capture-frame drag previews a n
   await expect(plate).toHaveCSS("left", "100px");
 });
 
-test("clearing the current line during pointer capture keeps the plate in the clip", async ({
+test("clearing the current line during pointer capture keeps the plate where it was dragged", async ({
   page,
 }) => {
   await openOverlay(page);
@@ -155,15 +155,7 @@ test("clearing the current line during pointer capture keeps the plate in the cl
   await page.locator("#capture-frame").evaluate((f) => f.classList.add("faded"));
   await expect(page.locator("#subtitle-container")).toHaveClass(/visible/);
   await expect(page.locator("#plate-placeholder")).toBeVisible();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          window.overlayTest.calls.filter((c) => c.command === "set_overlay_window_clip").at(-1)
-            ?.args.subtitleBounds?.x,
-      ),
-    )
-    .toBe(150);
+  await expect(page.locator("#subtitle-container")).toHaveCSS("left", "150px");
   await page.mouse.up();
   await expect.poll(async () => (await readPrefs(page))?.pin?.x).toBe(150);
 });
@@ -206,19 +198,6 @@ test("a reduced-motion reset keeps a gap visible and places its static tip above
   await expect(tip.locator("path")).toHaveCSS("animation-name", "none");
   const rect = await tip.boundingBox();
   expect(rect.y + rect.height).toBeLessThanOrEqual(650);
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        window.overlayTest.calls
-          .filter((c) => c.command === "set_overlay_window_clip")
-          .at(-1)
-          ?.args.handleBounds?.some(
-            (r) =>
-              r.y === Math.round(document.getElementById("plate-tip").getBoundingClientRect().top),
-          ),
-      ),
-    )
-    .toBe(true);
   await page.mouse.move(880, 20);
   await page.evaluate(() => {
     window.overlayTest.cursor = { x: 880, y: 20 };
@@ -229,7 +208,7 @@ test("a reduced-motion reset keeps a gap visible and places its static tip above
   await expect(tip).toBeHidden();
 });
 
-test("Stop preserves the visible subtitle and its clip until the fade finishes", async ({
+test("Stop preserves the visible subtitle until the fade finishes", async ({
   page,
 }) => {
   await openOverlay(page);

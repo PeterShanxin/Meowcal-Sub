@@ -1,12 +1,6 @@
 /* =============================================================================
    SUBTITLE PLATE THEME
    =============================================================================
-   The plate commits to an opaque colour and lets the layered window supply the
-   translucency. It used to be painted from an rgba() overlay setting, and
-   because WebView2 transparency does not hold here that alpha composited
-   against the window's opaque white backing - which is why a plate configured
-   as 75% black arrived on screen looking washed-out white.
-
    The light scheme is a light plate with dark text. White text on a light
    scene is the case it exists for, so it never keeps white text (#75).
    ============================================================================= */

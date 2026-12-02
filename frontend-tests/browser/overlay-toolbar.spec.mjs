@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { openOverlay, test } from "./overlay-fixture.mjs";
+import { clickThrough, moveCursor, openOverlay, test } from "./overlay-fixture.mjs";
 
 test("exit is keyboard accessible, ignores repeat activation and resets for the next session", async ({
   page,
@@ -62,7 +62,7 @@ test("native close requests use the same guarded exit action", async ({ page }) 
 for (const scale of [1, 1.25, 1.5, 2]) {
   test.describe(`Overlay at ${scale}x scale`, () => {
     test.use({ deviceScaleFactor: scale });
-    test("style controls retain stable geometry, clear resize handles and belong to the native clip", async ({
+    test("style controls retain stable geometry, clear resize handles and take the pointer", async ({
       page,
     }) => {
       await openOverlay(page);
@@ -98,24 +98,16 @@ for (const scale of [1, 1.25, 1.5, 2]) {
       expect(geometry.filter).toBe("none");
       expect(geometry.buttons.every((width) => width >= 32)).toBe(true);
       expect(geometry.radius).toBe(geometry.height / 2);
-      await expect
-        .poll(() =>
-          page.evaluate(({ x, y, width, height }) => {
-            const clips = window.overlayTest.calls.filter(
-              (c) => c.command === "set_overlay_window_clip",
-            );
-            const clip = clips.at(-1)?.args;
-            return clip?.handleBounds?.some(
-              (b, index) =>
-                b.x === x &&
-                b.y === y &&
-                b.width === width &&
-                b.height === height &&
-                Math.min(clip.controlRadii?.[index], width / 2, height / 2) === height / 2,
-            );
-          }, geometry),
-        )
-        .toBe(true);
+      await moveCursor(page, {
+        x: geometry.x + geometry.width / 2,
+        y: geometry.y + geometry.height / 2,
+      });
+      await expect.poll(() => clickThrough(page)).toBe(false);
+      // The capture area inside the frame border belongs to the video once the
+      // keyboard has left the controls.
+      await style.blur();
+      await moveCursor(page, { x: 275, y: 230 });
+      await expect.poll(() => clickThrough(page)).toBe(true);
       await expect(toolbar).toBeInViewport();
       const box = await toolbar.boundingBox();
       for (const handle of await page.locator(".resize-handle").all()) {
@@ -134,6 +126,42 @@ for (const scale of [1, 1.25, 1.5, 2]) {
     });
   });
 }
+
+test("only painted controls take the pointer, also while the style menu is open", async ({
+  page,
+}) => {
+  await openOverlay(page);
+  await page.evaluate(() =>
+    window.overlayTest.emit("translation-update", {
+      sessionId: 1,
+      captureId: 1,
+      displayState: "translated",
+      translated: "A subtitle",
+      timestamp: Date.now(),
+    }),
+  );
+  const plate = page.locator("#subtitle-container");
+  await expect(plate).toBeVisible();
+  const center = async (locator) => {
+    const box = await locator.boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const expectAt = async (point, ignore) => {
+    await moveCursor(page, point);
+    await expect.poll(() => clickThrough(page)).toBe(ignore);
+  };
+  await expectAt(await center(plate), false);
+  await expectAt({ x: 101, y: 200 }, false); // frame border
+  await expectAt({ x: 275, y: 230 }, true); // capture area
+  await expectAt({ x: 900, y: 600 }, true); // elsewhere on screen
+  await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
+  const menu = page.getByRole("dialog");
+  await expect(menu).toBeVisible();
+  await expectAt(await center(menu), false);
+  await expectAt({ x: 275, y: 230 }, true);
+  await expectAt({ x: 900, y: 600 }, true);
+  await expect(menu).toBeVisible();
+});
 
 test("controls fit a small region at the screen edge and fade without leaving click targets", async ({
   page,
@@ -400,46 +428,15 @@ test("preparation and actionable failures do not move subtitle geometry", async 
   await expect(status).not.toContainText("private");
   expect(await subtitles.boundingBox()).toEqual(before);
   const box = await status.boundingBox();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        ({ x, y, width, height }) =>
-          window.overlayTest.calls
-            .filter((call) => call.command === "set_overlay_window_clip")
-            .at(-1)
-            ?.args.handleBounds?.some(
-              (bound) =>
-                bound.x === Math.round(x) &&
-                bound.y === Math.round(y) &&
-                bound.width === Math.round(width) &&
-                bound.height === Math.round(height),
-            ),
-        box,
-      ),
-    )
-    .toBe(true);
+  await moveCursor(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
   await page.clock.runFor(500);
+  expect(await clickThrough(page)).toBe(false);
   await page.evaluate(() =>
     window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 2, state: "active" }),
   );
   await expect(status).toBeHidden();
   await page.clock.runFor(400);
-  expect(
-    await page.evaluate(
-      ({ x, y, width, height }) =>
-        window.overlayTest.calls
-          .filter((call) => call.command === "set_overlay_window_clip")
-          .at(-1)
-          ?.args.handleBounds?.some(
-            (bound) =>
-              bound.x === Math.round(x) &&
-              bound.y === Math.round(y) &&
-              bound.width === Math.round(width) &&
-              bound.height === Math.round(height),
-          ),
-      box,
-    ),
-  ).toBe(false);
+  expect(await clickThrough(page)).toBe(true);
   await page.evaluate(() => {
     window.overlayTest.emit("translation-update", {
       sessionId: 1,

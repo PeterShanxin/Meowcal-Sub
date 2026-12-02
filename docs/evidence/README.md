@@ -184,8 +184,8 @@ plus Core, IPC, command, lint, build, and audit checks.
 
 The [October overlay toolbar preview](2026-10-04-overlay-toolbar-browser.png)
 shows the earlier style and exit controls in Chromium at 200% device scale.
-Browser tests for the pill toolbar check the round ends and native clip payload
-at 100%, 125%, 150%, and 200%. The small-region test also checks the exit error
+Browser tests for the pill toolbar check the round ends and that it takes the
+pointer at 100%, 125%, 150%, and 200%. The small-region test also checks the exit error
 and retry. Native WebView2 appearance and DPI still require Windows validation.
 
 The [subtitle FIFO screenshot](2026-11-09-subtitle-fifo-native.png) and the

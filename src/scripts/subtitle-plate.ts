@@ -19,7 +19,7 @@ interface Options {
   committedRegion(): CaptureRegion | null;
   controlsActive(): boolean;
   defaultPlacement(height: number): Rect;
-  scheduleClip(): void;
+  rendered(): void;
   interact(): void;
   invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
 }
@@ -123,7 +123,7 @@ export function setupSubtitlePlate(options: Options) {
     plate.tabIndex = painted ? 0 : -1;
     plate.classList.toggle("visible", painted);
     plate.classList.toggle("hidden", !painted);
-    options.scheduleClip();
+    options.rendered();
   }
 
   function save() {

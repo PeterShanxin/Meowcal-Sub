@@ -7,7 +7,7 @@ function controlsActive(frame) {
   );
 }
 
-function setupOverlayToolbar({ frame, onInteraction, onGeometryChange }) {
+function setupOverlayToolbar({ frame, onInteraction }) {
   const toolbar = document.getElementById("overlay-toolbar");
   const exitButton = document.getElementById("exit-translation-button");
   const error = document.getElementById("overlay-toolbar-error");
@@ -39,7 +39,6 @@ function setupOverlayToolbar({ frame, onInteraction, onGeometryChange }) {
         toolbar.style.top = `${placement.top}px`;
       } else if (toolbar.contains(document.activeElement)) document.activeElement.blur();
     }
-    onGeometryChange();
   };
 
   toolbar.addEventListener("mousedown", (event) => event.stopPropagation());

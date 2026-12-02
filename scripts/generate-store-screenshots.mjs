@@ -48,7 +48,6 @@ async function openApp(settings, url = "/", desktop = false, snapshot = null) {
         is_translation_running: false,
         show_main_after_setup: null,
         set_overlay_click_through: null,
-        set_overlay_window_clip: null,
       };
       const windowApi = {
         isMaximized: async () => false,

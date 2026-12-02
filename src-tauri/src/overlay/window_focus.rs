@@ -4,7 +4,7 @@
 //! show and cursor-style changes use SW_SHOW, which activates a focusable window.
 //! Keep Tao's `focusable: false` policy for those operations, then remove the
 //! native no-activate flag so an explicit click or Alt+Tab can focus the WebView.
-//! Reapply after every cursor-style change, just like the window alpha.
+//! Reapply after every cursor-style change.
 
 pub fn register_close_handler(app: &tauri::AppHandle) {
     use tauri::Emitter;

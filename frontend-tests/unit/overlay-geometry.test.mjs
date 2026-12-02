@@ -6,7 +6,6 @@ const {
   frameScaleTokens,
   resolveSubtitlePlacement,
   resolveToolbarPlacement,
-  roundedRectBounds,
   subtitleHeightEstimate,
 } = require("../../src/scripts/overlay-geometry.js");
 
@@ -81,26 +80,6 @@ describe("overlay subtitle placement", () => {
       top: 70,
       width: 300,
       height: 220,
-    });
-  });
-});
-
-describe("overlay clip bounds rounding", () => {
-  it("rounds a fractional DOM rect to the integral rectangle Win32 needs", () => {
-    expect(roundedRectBounds({ left: 10.4, top: 20.6, width: 30.5, height: 40.49 })).toEqual({
-      x: 10,
-      y: 21,
-      width: 31,
-      height: 40,
-    });
-  });
-
-  it("rounds negative offsets on a secondary monitor to the left of the primary", () => {
-    expect(roundedRectBounds({ left: -10.6, top: -4.2, width: 100, height: 50 })).toEqual({
-      x: -11,
-      y: -4,
-      width: 100,
-      height: 50,
     });
   });
 });

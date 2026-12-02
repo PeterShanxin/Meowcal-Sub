@@ -4,9 +4,8 @@
 //
 // The overlay adapter owns the DOM, Tauri IPC, and timers. This module owns the
 // arithmetic behind what the viewer actually sees - how thick the capture frame
-// border is at fractional DPI, where the subtitle plate lands relative to the
-// capture region, and what rectangle the Win32 clip is told about - so those
-// decisions can be characterized without a WebView, a monitor, or a scale
+// border is at fractional DPI, and where the subtitle plate and toolbar land
+// relative to the capture region - so those decisions can be characterized without a WebView, a monitor, or a scale
 // factor supplied by Windows.
 //
 // Shared capture-region move/resize rules live in `region-geometry.js`, which
@@ -52,18 +51,6 @@
     return { left: region.x, top, width: region.width, height };
   }
 
-  // Win32 window regions are integral, and a DOMRect is not. Round once, here,
-  // so the clip payload comparison sees a stable value instead of sub-pixel
-  // jitter that would resend an identical clip every animation frame.
-  function roundedRectBounds(rect) {
-    return {
-      x: Math.round(rect.left),
-      y: Math.round(rect.top),
-      width: Math.round(rect.width),
-      height: Math.round(rect.height),
-    };
-  }
-
   function resolveToolbarPlacement(region, viewport, size) {
     const clamp = (value, maximum) => Math.round(Math.max(8, Math.min(value, maximum - 8)));
     const left = clamp(region.x + region.width - size.width - 22, viewport.width - size.width);
@@ -95,7 +82,6 @@
     frameScaleTokens,
     resolveSubtitlePlacement,
     resolveToolbarPlacement,
-    roundedRectBounds,
     subtitleHeightEstimate,
   };
   if (typeof module === "object" && module.exports) {
