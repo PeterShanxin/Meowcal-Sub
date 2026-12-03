@@ -1,3 +1,4 @@
+import { openOverlay } from "./overlay-fixture.mjs";
 import { expect, test as base } from "@playwright/test";
 
 const test = base.extend({
@@ -48,6 +49,18 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
         async invoke(command, args) {
           const app = window.sessionTest;
           app.calls.push({ command, args });
+          if (command === "prepare_translation" && window.sendToOverlay) {
+            await window.sendToOverlay("overlay-visibility", true);
+            await window.sendToOverlay("overlay-preparing", args);
+          }
+          if (command === "cancel_translation_preparation")
+            await window.sendToOverlay?.("overlay-visibility", false);
+          if (command === "refresh_engine_status" && app.holdWarm) {
+            await new Promise((resolve, reject) => {
+              app.finishWarm = (success) =>
+                success ? resolve() : reject(new Error("Model unavailable"));
+            });
+          }
           if (command === "get_settings") return { autoCheckUpdates: false };
           if (command === "get_translation_shortcuts") return app.shortcuts;
           if (command === "set_translation_shortcuts") {
@@ -73,8 +86,15 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
               app.selection = { ...args, resolve };
             });
           if (command === "start_translation") {
+            if (app.startError) throw new Error(app.startError);
             app.running = true;
             app.sessionId += 2;
+            await window.sendToOverlay?.("overlay-session-started", {
+              requestId: args.requestId,
+              sessionId: app.sessionId,
+              sourceLanguage: "ja-JP",
+              targetLanguage: "zh-CN",
+            });
             app.emit("subtitle-activity", {
               sessionId: app.sessionId,
               captureId: 0,
@@ -98,7 +118,12 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
           listeners.get(name).push(callback);
           return () => {};
         },
-        async emit() {},
+        async emit(name, payload) {
+          if (window.sendToOverlay) await window.sendToOverlay(name, payload);
+          else if (name === "overlay-model-ready")
+            window.sessionTest.emit("overlay-start-decision", { ...payload, decision: "start" });
+          window.sessionTest.emit(name, payload);
+        },
       },
     };
   }, region);
@@ -469,13 +494,16 @@ test("native shortcut events use the pointer display and reuse only a valid save
   expect(
     await page.evaluate(() =>
       window.sessionTest.calls
-        .filter((c) => c.command === "start_translation" || c.command === "request_area_selection")
+        .filter(
+          (c) => c.command === "prepare_translation" || c.command === "request_area_selection",
+        )
         .map((c) => [c.command, c.args]),
     ),
   ).toEqual([
     [
-      "start_translation",
+      "prepare_translation",
       {
+        requestId: expect.any(String),
         shortcutMonitor: {
           deviceId: "display-a",
           bounds: { x: 0, y: 0, width: 1600, height: 900 },
@@ -530,3 +558,58 @@ test("the shortcuts can be remapped and disabled without replacing an occupied b
     page.getByRole("button", { name: "Select subtitle area", exact: true }),
   ).not.toHaveAttribute("aria-keyshortcuts", /./);
 });
+
+for (const outcome of ["cancel", "warm failure", "capture start failure", "start"]) {
+  test(
+    "a shortcut shows model preparation in the overlay and handles " + outcome,
+    async ({ page, context }) => {
+      const overlay = await context.newPage();
+      await overlay.exposeFunction("sendToHome", (name, payload) =>
+        page.evaluate(([name, payload]) => window.sessionTest.emit(name, payload), [name, payload]),
+      );
+      await openOverlay(overlay, undefined, "en", true, false);
+      await overlay.evaluate(() => window.overlayTest.emit("overlay-visibility", false));
+      await page.exposeFunction("sendToOverlay", (name, payload) =>
+        overlay.evaluate(
+          ([name, payload]) => window.overlayTest.emit(name, payload),
+          [name, payload],
+        ),
+      );
+      await openMain(page);
+      await page.evaluate((outcome) => {
+        window.sessionTest.holdWarm = true;
+        if (outcome === "capture start failure")
+          window.sessionTest.startError = "The display changed.";
+        window.sessionTest.emit("translation-shortcut-invoked", "continue");
+      }, outcome);
+      const island = overlay.locator("#translation-island");
+      await expect(island).toHaveAttribute("data-state", "preparing");
+      await expect(overlay.locator("#capture-frame")).toHaveClass(/visible/);
+      await expect
+        .poll(() => page.evaluate(() => typeof window.sessionTest.finishWarm))
+        .toBe("function");
+      if (outcome === "cancel") {
+        await island.getByRole("button", { name: "Cancel" }).click();
+        await expect(
+          page.getByRole("button", { name: "Start with saved area", exact: true }),
+        ).toBeEnabled();
+      }
+      await page.evaluate(
+        (success) => window.sessionTest.finishWarm(success),
+        outcome !== "warm failure",
+      );
+      if (outcome.includes("failure")) {
+        await expect(island.getByRole("alert")).toContainText(
+          outcome === "warm failure" ? "Model unavailable" : "The display changed.",
+        );
+        await expect(island.getByRole("button", { name: "Exit to Home" })).toBeEnabled();
+      } else if (outcome === "cancel") await expect(island).toBeHidden();
+      else await expect(island).toHaveAttribute("data-state", "waiting");
+      const calls = await page.evaluate(
+        () => window.sessionTest.calls.filter((c) => c.command === "start_translation").length,
+      );
+      expect(calls).toBe(outcome === "start" || outcome === "capture start failure" ? 1 : 0);
+      await overlay.close();
+    },
+  );
+}

@@ -19,7 +19,7 @@ function harness() {
     },
   });
   return {
-    controller: new SessionStatusController(publish, () => snapshot),
+    controller: new SessionStatusController(publish, () => snapshot, vi.fn()),
     publish,
     current: () => snapshot,
     patch: (patch: Partial<UiSnapshot>) => publish(patch),

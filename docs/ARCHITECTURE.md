@@ -117,8 +117,7 @@ Every subtitle display event is a `translation-update` carrying `sessionId`,
 `captureId`, `cueId`, and `updateId`. `pipeline_session.rs` issues session,
 capture and update IDs; the subtitle queue issues cue IDs.
 `updateId` increases for every displayed line, clear, and notice in a session.
-The overlay accepts an event only from a newer session, or from the same session
-with a higher `updateId` (`pipeline-update.js`). Notices are emitted only while
+The island accepts updates for the bound session in order of increasing `updateId` (`pipeline-update.ts`). Notices are emitted only while
 the queue is idle, so they cannot overtake or displace a queued subtitle.
 
 The target path keeps the stages explicit. Every result carries a typed state:
@@ -397,11 +396,23 @@ Shared contracts have one owner before parallel decomposition begins:
   failures interrupt an unfinished timer; an existing wait lasts until source
   text returns. `pipeline_status.rs` emits activity and terminal
   session reports; `ui/session-status-controller.ts` filters stale reports and
-  preserves actionable interruptions on Home. `overlay-session-status.js` shows
-  a neutral waiting indicator after 15 seconds of healthy empty recognition and
-  keeps it visible until source text returns. Each later gap starts a fresh
-  15-second interval. Waiting, preparation and actionable interruptions use a
-  surface outside the subtitle box. Short gaps and successful retries stay quiet.
+  preserves actionable interruptions on Home. The translation island also waits
+  for the first translated line. Later gaps use the 15-second activity threshold.
+  `translation-island.ts` owns preparation, waiting, the 2.4-second language pair,
+  controls, interruption and failure. Only translated lines from the bound session
+  contribute to the five-line median of `totalMs`.
+- Start preparation: `prepare_translation(requestId, shortcutMonitor?)` validates and
+  shows the selected surface under `SessionLifecycle.control`, then emits
+  `overlay-preparing`. Home saves settings and readies Core outside the lock. On
+  `overlay-model-ready`, the island removes Cancel and answers `overlay-start-decision`.
+  A cancel click consumes the same pending decision and Home calls
+  `cancel_translation_preparation` to fold the overlay. Core preparation can finish
+  independently. Only acceptance lets Home invoke `start_translation(requestId)`.
+  Home waits at most five seconds for the island’s decision after model preparation.
+  Start revalidates the reserved selection and emits `overlay-session-started` with
+  the pipeline session ID and configured languages before capture can publish.
+  Stop invalidates the reservation. Home sends startup errors to the island with
+  `overlay-preparation-failed`; each reply is scoped to its original request.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
   explicit selector confirmation or cancellation. It delegates display validation
   and persistence to the display-session owner. An unchanged rectangle confirms
@@ -477,12 +488,12 @@ Shared contracts have one owner before parallel decomposition begins:
 - Overlay exit: `overlay/commands.rs::exit_translation` awaits that Stop before
   `window_lifecycle.rs` restores and focuses the main window. The main controller
   consumes `translation-exited` to return to Home with a stopped session;
-  browser mode returns `501`. `overlay-toolbar.js` owns control visibility,
+  browser mode returns `501`. `overlay-island.js` owns control visibility,
   pending/error presentation, and DOM wiring over the shared geometry rules.
 - Overlay keyboard input: `overlay/window_focus.rs` keeps the overlay a native
   tool window through Tao's style updates. Windows omits it from the taskbar,
   Task View, and Alt+Tab. Tao suppresses activation during show and cursor-style
-  changes. After each operation, an explicit click can focus the toolbar
+  changes. After each operation, an explicit click can focus the island
   for keyboard input.
   Native close requests invoke the same guarded exit action, preserving the
   overlay renderer for the next session.

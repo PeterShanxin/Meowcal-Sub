@@ -12,6 +12,7 @@ export class SessionStatusController {
   constructor(
     private readonly publish: Publish,
     private readonly current: () => UiSnapshot,
+    private readonly onExit: () => void,
   ) {}
 
   reset(): void {
@@ -74,6 +75,7 @@ export class SessionStatusController {
         });
       }),
       window.TauriBridge.event.listen("translation-exited", () => {
+        this.onExit();
         const snapshot = this.current();
         const error =
           !snapshot.running && snapshot.error === this.captureError ? this.captureError : null;

@@ -53,6 +53,7 @@
     "src/ui/display-controller.ts",
     "src/scripts/translation-island.ts",
     "src/scripts/island-motion.ts",
+    "src/ui/translation-preparation.ts",
     "src/ui/session-status-controller.ts",
     "src/i18n/index.ts",
     "src/i18n/runtime.ts",
