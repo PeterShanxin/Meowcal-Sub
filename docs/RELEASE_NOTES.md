@@ -11,6 +11,10 @@ if there are no highlights. **More about this update** shows the remaining
 changes when there are any. **Full release notes ↗** opens the GitHub release.
 Keep essential upgrade instructions in the first sentence of an early bullet.
 
+## Before drafting
+
+Compare the previous **public app release tag** against the exact candidate, not just the release-preparation PR. Read the merged changes in that range and list every meaningful user-visible feature, improvement and fix. Put the strongest benefit first, group related changes, and verify names, shortcuts and behavior against the shipped code or test evidence. Check both languages and the in-app and Store previews before preparing the draft. Leave internal-only changes out unless users need to know.
+
 ## Rules the release tooling enforces
 
 - The first line is exactly `# Meowcal Sub v<version>`.
