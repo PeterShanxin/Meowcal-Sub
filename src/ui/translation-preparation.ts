@@ -2,123 +2,81 @@ import type { AppController } from "./app-controller";
 import { errorMessage } from "./error-copy";
 import type { ShortcutMonitor } from "./shortcut-controller";
 
-async function startPreparedTranslation(
-  signal: AbortSignal,
-  shortcutMonitor: ShortcutMonitor | undefined,
-  warm: () => Promise<void>,
-  starting: () => void,
-): Promise<boolean> {
-  const { invoke, event, isBrowserMode } = window.TauriBridge;
-  if (isBrowserMode()) {
-    await warm();
-    if (signal.aborted) return false;
-    starting();
-    await invoke("start_translation");
-    return true;
-  }
-
-  const requestId = crypto.randomUUID();
-  type Decision = "start" | "cancel" | "failed";
-  let decide!: (value: Decision) => void;
-  let rejectDecision!: (reason: Error) => void;
-  const decision = new Promise<Decision>((resolve, reject) => {
-    decide = resolve;
-    rejectDecision = reject;
-  });
-  let cancelled = false;
-  let timeout: number | undefined;
-  const cancel = () => {
-    cancelled = true;
-    decide("cancel");
-  };
-  const unlisten = await event.listen("overlay-start-decision", ({ payload }) => {
-    const reply = payload as { requestId: string; decision: Decision };
-    if (reply.requestId !== requestId) return;
-    if (reply.decision === "cancel") cancel();
-    else if (timeout !== undefined) decide(reply.decision);
-  });
-  signal.addEventListener("abort", cancel);
-  let failure: string | undefined;
-
-  async function reportModelResult(): Promise<Decision> {
-    try {
-      await warm();
-    } catch (error) {
-      failure = errorMessage(error);
-    }
-    if (cancelled) return "cancel";
-    // The island arbitrates a click racing either model outcome on its event loop.
-    timeout = window.setTimeout(() => {
-      const message =
-        failure ?? "Translation stopped unexpectedly. Select the subtitle area to start again.";
-      if (failure === undefined)
-        void event.emit("overlay-preparation-failed", { requestId, message }).catch(console.warn);
-      rejectDecision(new Error(message));
-    }, 5000);
-    if (failure === undefined) await event.emit("overlay-model-ready", { requestId });
-    else await event.emit("overlay-preparation-failed", { requestId, message: failure });
-    return decision;
-  }
-  try {
-    if (signal.aborted) return false;
-    await invoke("prepare_translation", { requestId, shortcutMonitor });
-    const result = cancelled ? "cancel" : await Promise.race([decision, reportModelResult()]);
-    window.clearTimeout(timeout);
-    if (result === "cancel" || cancelled) {
-      await invoke("cancel_translation_preparation", { requestId });
-      return false;
-    }
-    if (failure !== undefined) throw new Error(failure);
-    if (result !== "start") return false;
-    starting();
-    try {
-      await invoke("start_translation", { requestId });
-    } catch (error) {
-      await event.emit("overlay-preparation-failed", { requestId, message: errorMessage(error) });
-      throw error;
-    }
-    return true;
-  } finally {
-    window.clearTimeout(timeout);
-    signal.removeEventListener("abort", cancel);
-    unlisten();
-  }
+function wasCancelled(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "PREPARATION_CANCELLED"
+  );
 }
 
 export class TranslationPreparation {
-  private attempt?: AbortController;
+  // Correlates Home updates only. Rust owns the reservation even if Home reloads.
+  private request?: string;
   constructor(
     private home: Pick<AppController, "publish" | "current" | "saveSettings">,
     private ready: () => Promise<unknown>,
   ) {}
 
-  cancel() {
-    this.attempt?.abort();
+  detach() {
+    this.request = undefined;
   }
 
-  async start(monitor?: ShortcutMonitor) {
-    const attempt = new AbortController();
-    this.attempt = attempt;
+  listen() {
+    return window.TauriBridge.event.listen("translation-preparation-cancelled", ({ payload }) => {
+      if (!this.request || (payload as { requestId?: string } | null)?.requestId !== this.request)
+        return;
+      this.detach();
+      this.home.publish({ running: false, busy: "idle", error: null });
+    });
+  }
+
+  async start(shortcutMonitor?: ShortcutMonitor) {
+    const { invoke, isBrowserMode } = window.TauriBridge;
+    const native = !isBrowserMode();
+    const requestId = crypto.randomUUID();
+    this.request = requestId;
     this.home.publish({ busy: "warming", error: null, notice: null, captureWarning: null });
     try {
-      const started = await startPreparedTranslation(
-        attempt.signal,
-        monitor,
-        async () => {
-          await this.home.saveSettings(true);
-          if (!attempt.signal.aborted) await this.ready();
-        },
-        () => this.home.publish({ busy: "starting" }),
-      );
-      if (attempt.signal.aborted) return;
-      if (!started) this.home.publish({ running: false, busy: "idle" });
-      else if (this.home.current().busy === "starting")
+      if (native) await invoke("prepare_translation", { requestId, shortcutMonitor });
+      if (this.request !== requestId) return;
+      try {
+        await this.home.saveSettings(true);
+        if (this.request !== requestId) return;
+        await this.ready();
+      } catch (error) {
+        if (this.request !== requestId) return;
+        if (native) {
+          const matched = await invoke<boolean>("fail_translation_preparation", {
+            requestId,
+            message: errorMessage(error),
+          }).catch((reportError) => {
+            console.warn("Could not report preparation failure", reportError);
+            return true; // Home still reports the original model error.
+          });
+          if (!matched) {
+            if (this.request === requestId) this.home.publish({ running: false, busy: "idle" });
+            return;
+          }
+        }
+        throw error;
+      }
+      if (this.request !== requestId) return;
+      this.home.publish({ busy: "starting" });
+      if (native) await invoke("start_translation", { requestId });
+      else await invoke("start_translation");
+      if (this.request === requestId && this.home.current().busy === "starting")
         this.home.publish({ running: true, busy: "idle", notice: "Translation started" });
     } catch (error) {
-      if (!attempt.signal.aborted)
-        this.home.publish({ running: false, busy: "idle", error: errorMessage(error) });
+      if (this.request === requestId)
+        this.home.publish({
+          running: false,
+          busy: "idle",
+          error: wasCancelled(error) ? null : errorMessage(error),
+        });
     } finally {
-      if (this.attempt === attempt) this.attempt = undefined;
+      if (this.request === requestId) this.detach();
     }
   }
 }

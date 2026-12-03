@@ -657,3 +657,127 @@ test("long startup errors keep the recovery action outside a full-width crop", a
   const box = await island.boundingBox();
   expect(box.y + box.height).toBeLessThan(330);
 });
+
+test("a reloaded overlay restores the current session and displays updates without a session-started event", async ({
+  page,
+}) => {
+  await openOverlay(page);
+  await page.evaluate(() => {
+    const snapshot = {
+      event: "overlay-session-started",
+      payload: {
+        sessionId: 9,
+        requestId: "started-before-reload",
+        sourceLanguage: "ja-JP",
+        targetLanguage: "zh-CN",
+      },
+      region: window.overlayTest.region,
+    };
+    sessionStorage.setItem(
+      "overlayReplay",
+      JSON.stringify({
+        snapshot,
+        earlyLine: {
+          sessionId: 9,
+          captureId: 7,
+          displayState: "translated",
+          translated: "First after reload",
+          totalMs: 420,
+          timestamp: Date.now(),
+        },
+      }),
+    );
+  });
+  await page.reload();
+  await expect(page.locator("#subtitle-text")).toHaveText("First after reload");
+  await expect(page.locator("#subtitle-container")).toHaveClass(/visible/);
+  await expect(page.locator("#translation-island")).toContainText("Japanese");
+  await page.evaluate(() => {
+    const send = (sessionId, translated) =>
+      window.overlayTest.emit("translation-update", {
+        sessionId,
+        captureId: 8,
+        displayState: "translated",
+        translated,
+        totalMs: 280,
+        timestamp: Date.now(),
+      });
+    send(9, "Second after reload");
+    send(1, "Retired subtitle");
+  });
+  await expect(page.locator("#subtitle-text")).toHaveText("Second after reload");
+});
+
+test("the frame fades after preparation even when the crop leaves no room for an island", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 960, height: 540 });
+  await openOverlay(page, { x: 0, y: 0, width: 960, height: 540 }, "en", true, false);
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-preparing", { requestId: "full" });
+    window.overlayTest.cursor = { x: -200, y: -200 };
+    document.getElementById("capture-frame").dispatchEvent(new MouseEvent("mouseleave"));
+  });
+  await page.clock.runFor(4300);
+  const frame = page.locator("#capture-frame");
+  await expect(frame).not.toHaveClass(/faded/);
+  await page.evaluate(() => window.overlayTest.start(1, "full"));
+  await page.clock.runFor(4300);
+  await expect(frame).toHaveClass(/faded/);
+  await expect(page.locator("#translation-island")).toBeHidden();
+});
+
+test("a failure with no room for Exit folds the matching preparation", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await openOverlay(page, { x: 0, y: 0, width: 960, height: 540 }, "en", true, false);
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-preparing", { requestId: "full" });
+    window.overlayTest.emit("overlay-preparation-failed", {
+      requestId: "full",
+      message: "Model unavailable",
+    });
+  });
+  await expect(page.locator("#capture-frame")).toHaveClass(/hidden/);
+  expect(
+    await page.evaluate(() =>
+      window.overlayTest.calls.filter((c) => c.command === "dismiss_preparation_failure"),
+    ),
+  ).toEqual([{ command: "dismiss_preparation_failure", args: { requestId: "full" } }]);
+});
+
+for (const failed of [false, true]) {
+  test(
+    "reload restores a " +
+      (failed ? "dismissible failure" : "cancellable warmup with elapsed time"),
+    async ({ page }) => {
+      await openOverlay(page);
+      await page.evaluate((failed) => {
+        sessionStorage.setItem(
+          "overlayReplay",
+          JSON.stringify({
+            snapshot: {
+              region: window.overlayTest.region,
+              event: failed ? "overlay-preparation-failed" : "overlay-preparing",
+              payload: { requestId: "restored", elapsedMs: 7500, message: "Model unavailable" },
+            },
+          }),
+        );
+      }, failed);
+      await page.reload();
+      const island = page.locator("#translation-island");
+      if (failed) {
+        await expect(island.getByRole("alert")).toContainText("Model unavailable");
+        await expect(island.getByRole("button", { name: "Exit to Home" })).toBeEnabled();
+      } else {
+        await expect(island.getByRole("timer")).toHaveText(/^[78] s$/);
+        await island.getByRole("button", { name: "Cancel" }).click();
+        expect(
+          await page.evaluate(() =>
+            window.overlayTest.calls.filter((c) => c.command === "cancel_translation_preparation"),
+          ),
+        ).toEqual([{ command: "cancel_translation_preparation", args: { requestId: "restored" } }]);
+      }
+    },
+  );
+}

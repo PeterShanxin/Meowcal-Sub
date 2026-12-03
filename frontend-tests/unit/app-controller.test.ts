@@ -36,13 +36,7 @@ function createController(
         listeners.set(eventName, callback);
         return Promise.resolve(() => listeners.delete(eventName));
       }),
-      emit: async (name, payload) => {
-        await emit(name, payload);
-        if (name === "overlay-model-ready")
-          listeners.get("overlay-start-decision")?.({
-            payload: { ...(payload as object), decision: "start" },
-          });
-      },
+      emit,
     },
     updates,
   };

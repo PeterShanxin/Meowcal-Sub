@@ -2,6 +2,7 @@ import { t, subscribeLocale } from "../i18n/index";
 import { describeError } from "../ui/error-copy";
 import { languageLabel } from "../ui/languages";
 import { TranslationIsland } from "./translation-island";
+import { cancelPreparation, listenOverlaySession } from "./overlay-session";
 import { islandTiming } from "./island-motion";
 
 export function controlsActive(frame) {
@@ -143,7 +144,7 @@ export async function setupIsland({
     setText(error, exitError ? t(exitError) : "");
   }
 
-  let hitFrame;
+  let hitFrame, dismissedFailure;
   function trackMorph() {
     void refreshHitTest();
     if (resize?.playState === "running") hitFrame = requestAnimationFrame(trackMorph);
@@ -154,8 +155,7 @@ export async function setupIsland({
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;
     const changed = previous !== kind;
-    if (changed && kind === "preparing") frame.classList.remove("faded");
-    if (changed && previous === "preparing") scheduleFade();
+
     if (kind === "hidden" && !changed) return;
     const from = surface.hidden ? dot : surface.getBoundingClientRect();
     const focused = face.contains(document.activeElement) ? document.activeElement : null;
@@ -171,6 +171,12 @@ export async function setupIsland({
         resize?.cancel();
         surface.hidden = true;
         surface.dataset.state = "hidden";
+        if (getRegion() && kind === "failed" && dismissedFailure !== view.requestId) {
+          dismissedFailure = view.requestId;
+          void bridge
+            .invoke("dismiss_preparation_failure", { requestId: view.requestId })
+            .catch(console.warn);
+        }
         previous = "hidden";
         size = dot;
         return;
@@ -227,15 +233,10 @@ export async function setupIsland({
   function focusAction() {
     if (!surface.hidden) face.querySelector("button:not([hidden]):not(:disabled)")?.focus();
   }
-  async function decide(proceed, requestId) {
-    const decision = model.decide(proceed, requestId);
-    if (!decision) return;
-    render();
-    await bridge.event.emit("overlay-start-decision", decision);
-  }
   async function leave() {
     if (exiting) return;
-    if (model.view(performance.now()).kind === "preparing") return decide(false);
+    const view = model.view(performance.now());
+    if (view.kind === "preparing") return cancelPreparation(view.requestId, bridge.invoke);
     exiting = true;
     exitError = null;
     render();
@@ -250,7 +251,7 @@ export async function setupIsland({
       render();
     }
   }
-  cancel.onclick = () => decide(false);
+  cancel.onclick = leave;
   exit.onclick = home.onclick = leave;
   surface.addEventListener("mouseenter", onInteraction);
   surface.addEventListener("focusin", onInteraction);
@@ -262,14 +263,17 @@ export async function setupIsland({
   });
   const handlers = {
     "overlay-exit-requested": leave,
-    "overlay-preparing": (p) => model.prepare(p.requestId, performance.now()),
-    "overlay-model-ready": (p) => decide(true, p.requestId),
+    "overlay-preparing": (p) => {
+      model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0));
+      frame.classList.remove("faded");
+    },
     "overlay-preparation-failed": (p) => {
-      const decision = model.fail(p.requestId, p.message);
-      if (decision) return bridge.event.emit("overlay-start-decision", decision);
+      model.fail(p.requestId, p.message);
+      scheduleFade();
     },
     "overlay-session-started": (p) => {
       model.start(p);
+      scheduleFade();
       renderPlate();
     },
     "capture-status": (p) => model.capture(p.isError),
@@ -298,6 +302,18 @@ export async function setupIsland({
   const unsubscribe = subscribeLocale(render);
   window.addEventListener("pagehide", unsubscribe, { once: true });
   return {
+    connectSession({ visibility, paintLine, region }) {
+      return listenOverlaySession(bridge.event, visibility, paintLine, (snapshot) => {
+        region(snapshot.region);
+        void visibility(true).catch(console.warn);
+        const { event, payload } = snapshot;
+        if (event === "overlay-preparation-failed")
+          model.prepare(payload.requestId, performance.now());
+        handlers[event](payload);
+        if (snapshot.interrupted) model.interrupt(payload.sessionId);
+        render();
+      });
+    },
     reposition: render,
     canAdjustRegion: () => model.canAdjustRegion(),
     hit: (x, y) => !surface.hidden && surface.contains(document.elementFromPoint(x, y)),

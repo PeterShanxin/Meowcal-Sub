@@ -53,8 +53,10 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
             await window.sendToOverlay("overlay-visibility", true);
             await window.sendToOverlay("overlay-preparing", args);
           }
-          if (command === "cancel_translation_preparation")
-            await window.sendToOverlay?.("overlay-visibility", false);
+          if (command === "fail_translation_preparation") {
+            await window.sendToOverlay?.("overlay-preparation-failed", args);
+            return true;
+          }
           if (command === "refresh_engine_status" && app.holdWarm) {
             await new Promise((resolve, reject) => {
               app.finishWarm = (success) =>
@@ -86,7 +88,13 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
               app.selection = { ...args, resolve };
             });
           if (command === "start_translation") {
-            if (app.startError) throw new Error(app.startError);
+            if (app.startError) {
+              await window.sendToOverlay?.("overlay-preparation-failed", {
+                requestId: args.requestId,
+                message: app.startError,
+              });
+              throw new Error(app.startError);
+            }
             app.running = true;
             app.sessionId += 2;
             await window.sendToOverlay?.("overlay-session-started", {
@@ -120,8 +128,6 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
         },
         async emit(name, payload) {
           if (window.sendToOverlay) await window.sendToOverlay(name, payload);
-          else if (name === "overlay-model-ready")
-            window.sessionTest.emit("overlay-start-decision", { ...payload, decision: "start" });
           window.sessionTest.emit(name, payload);
         },
       },
@@ -559,22 +565,40 @@ test("the shortcuts can be remapped and disabled without replacing an occupied b
   ).not.toHaveAttribute("aria-keyshortcuts", /./);
 });
 
-for (const outcome of ["cancel", "warm failure", "capture start failure", "start"]) {
+for (const outcome of [
+  "cancel",
+  "cancel with Home unloaded",
+  "warm failure",
+  "capture start failure",
+  "start",
+]) {
   test(
     "a shortcut shows model preparation in the overlay and handles " + outcome,
     async ({ page, context }) => {
       const overlay = await context.newPage();
-      await overlay.exposeFunction("sendToHome", (name, payload) =>
-        page.evaluate(([name, payload]) => window.sessionTest.emit(name, payload), [name, payload]),
-      );
+      let reserved;
+      await overlay.exposeFunction("nativeCancel", async ({ requestId }) => {
+        if (reserved !== requestId) return false;
+        reserved = undefined;
+        await overlay.evaluate(() => window.overlayTest.emit("overlay-visibility", false));
+        if (!page.isClosed())
+          await page.evaluate(
+            (id) => window.sessionTest.emit("translation-preparation-cancelled", { requestId: id }),
+            requestId,
+          );
+        return true;
+      });
       await openOverlay(overlay, undefined, "en", true, false);
       await overlay.evaluate(() => window.overlayTest.emit("overlay-visibility", false));
-      await page.exposeFunction("sendToOverlay", (name, payload) =>
-        overlay.evaluate(
+      await page.exposeFunction("sendToOverlay", (name, payload) => {
+        if (name === "overlay-preparing") reserved = payload.requestId;
+        if (name === "overlay-session-started" || name === "overlay-preparation-failed")
+          reserved = undefined;
+        return overlay.evaluate(
           ([name, payload]) => window.overlayTest.emit(name, payload),
           [name, payload],
-        ),
-      );
+        );
+      });
       await openMain(page);
       await page.evaluate((outcome) => {
         window.sessionTest.holdWarm = true;
@@ -588,6 +612,21 @@ for (const outcome of ["cancel", "warm failure", "capture start failure", "start
       await expect
         .poll(() => page.evaluate(() => typeof window.sessionTest.finishWarm))
         .toBe("function");
+      if (outcome === "cancel with Home unloaded") {
+        await page.close();
+        await island.getByRole("button", { name: "Cancel" }).click();
+        await expect(island).toBeHidden();
+        await expect(overlay.locator("#capture-frame")).toHaveClass(/hidden/);
+        expect(reserved).toBeUndefined();
+        const reopened = await context.newPage();
+        await openMain(reopened);
+        await expect(
+          reopened.getByRole("button", { name: "Start with saved area", exact: true }),
+        ).toBeEnabled();
+        await reopened.close();
+        await overlay.close();
+        return;
+      }
       if (outcome === "cancel") {
         await island.getByRole("button", { name: "Cancel" }).click();
         await expect(

@@ -52,7 +52,7 @@ export class AppController {
   private sessionStatus = new SessionStatusController(
     (patch) => this.publish(patch),
     () => this.snapshot,
-    () => this.preparation.cancel(),
+    () => this.preparation.detach(),
   );
   private displays = new DisplayController((patch) => this.publish(patch));
   readonly shortcuts = new ShortcutController(this);
@@ -138,11 +138,16 @@ export class AppController {
         this.initialSetup.closed(event.payload);
       },
     );
-    this.unlisten.push(...sessionUnlisten, wizardUnlisten, await this.shortcuts.listen());
+    this.unlisten.push(
+      ...sessionUnlisten,
+      wizardUnlisten,
+      await this.preparation.listen(),
+      await this.shortcuts.listen(),
+    );
   }
   dispose(): void {
     this.disposed = true;
-    this.preparation.cancel();
+    this.preparation.detach();
     this.engines.dispose();
     this.displays.dispose();
     this.updates.dispose();
@@ -272,7 +277,7 @@ export class AppController {
     await this.preparation.start(shortcutMonitor);
   }
   async stop(): Promise<void> {
-    this.preparation.cancel();
+    this.preparation.detach();
     this.publish({ busy: "stopping", error: null });
     try {
       await window.TauriBridge.invoke("stop_translation");

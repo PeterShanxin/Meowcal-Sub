@@ -13,27 +13,31 @@ type Line = Position & {
   warnings?: string[];
 };
 
+export const LATENCY_WINDOW = 5;
+export function hasRecoveryFailure(line: { warnings?: string[] }) {
+  return line.warnings?.includes("local_engine: engine_recovery_failed") ?? false;
+}
+
 export class TranslationIsland {
   private visible = false;
-  private request?: string;
-  private phase: "hidden" | "preparing" | "waiting" | "failed" = "hidden";
+  private notice?:
+    | { kind: "preparing"; requestId: string; since: number }
+    | { kind: "failed"; requestId: string; message: string };
   private session?: Session;
   private latestSession = 0;
   private latestActivity = -1;
   private latestLine: PipelinePosition | null = null;
-  private preparedAt = 0;
   private firstLineAt?: number;
   private waiting = false;
   private captureFailed = false;
   private engineStopped = false;
   private interrupted = false;
   private totals: number[] = [];
-  private message = "";
 
   visibility(visible: boolean) {
     this.visible = visible;
-    this.phase = "hidden";
-    this.request = this.session = undefined;
+    this.notice = undefined;
+    this.session = undefined;
     this.firstLineAt = undefined;
     this.latestActivity = -1;
     this.latestLine = null;
@@ -43,36 +47,24 @@ export class TranslationIsland {
 
   prepare(requestId: string, now: number) {
     if (!this.visible) return;
-    this.request = requestId;
-    this.phase = "preparing";
-    this.preparedAt = now;
-  }
-
-  decide(proceed: boolean, requestId = this.request) {
-    if (!requestId || requestId !== this.request || this.phase !== "preparing") return;
-    this.phase = proceed ? "waiting" : "hidden";
-    if (!proceed) this.request = undefined;
-    return { requestId, decision: proceed ? "start" : "cancel" };
+    this.notice = { kind: "preparing", requestId, since: now };
   }
 
   fail(requestId: string, message: string) {
-    if (this.request !== requestId || this.session) return;
-    this.phase = "failed";
-    this.message = message;
-    return { requestId, decision: "failed" };
+    if (this.notice?.requestId !== requestId || this.session) return;
+    this.notice = { kind: "failed", requestId, message };
   }
 
   start(session: Session) {
     if (
       !this.visible ||
       session.sessionId <= this.latestSession ||
-      this.request !== (session.requestId ?? undefined)
+      (this.notice && this.notice.requestId !== session.requestId)
     )
       return;
     this.visibility(true);
     this.latestSession = session.sessionId;
     this.session = session;
-    this.phase = "waiting";
   }
 
   translation(line: Line, now: number) {
@@ -88,10 +80,10 @@ export class TranslationIsland {
       this.firstLineAt ??= now;
       if (typeof line.totalMs === "number" && Number.isFinite(line.totalMs) && line.totalMs >= 0) {
         this.totals.push(line.totalMs);
-        if (this.totals.length > 5) this.totals.shift();
+        if (this.totals.length > LATENCY_WINDOW) this.totals.shift();
       }
     } else if (line.displayState === "stopped") this.engineStopped = false;
-    if (line.warnings?.includes("local_engine: engine_recovery_failed")) this.engineStopped = true;
+    if (hasRecoveryFailure(line)) this.engineStopped = true;
     return true;
   }
 
@@ -121,20 +113,20 @@ export class TranslationIsland {
   }
 
   view(now: number, faded = false) {
-    if (this.phase === "preparing") {
-      const elapsed = Math.max(0, now - this.preparedAt);
+    if (this.notice?.kind === "preparing") {
+      const elapsed = Math.max(0, now - this.notice.since);
       return {
         kind: "preparing",
+        requestId: this.notice.requestId,
         seconds: elapsed >= 3000 ? Math.floor(elapsed / 1000) : undefined,
         nextTick: elapsed < 3000 ? 3000 - elapsed : 1000 - (elapsed % 1000),
       } as const;
     }
-    if (this.phase === "failed") return { kind: "failed", message: this.message } as const;
-    if (this.phase === "hidden") return { kind: "hidden" } as const;
+    if (this.notice?.kind === "failed") return this.notice;
+    if (!this.session) return { kind: "hidden" } as const;
     if (this.interrupted || this.captureFailed) return { kind: "interrupted" } as const;
     if (this.engineStopped) return { kind: "engineStopped" } as const;
-    if (this.waiting || this.firstLineAt === undefined || !this.session)
-      return { kind: "waiting" } as const;
+    if (this.waiting || this.firstLineAt === undefined) return { kind: "waiting" } as const;
     const remaining = this.firstLineAt + 2400 - now;
     if (remaining > 0)
       return {

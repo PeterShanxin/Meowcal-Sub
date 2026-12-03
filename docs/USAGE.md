@@ -207,7 +207,8 @@ Select the subtitle area to start again.** If recognition fails three times in a
 capture frame and island onto the selected screen while the model loads. After three
 seconds, **Loading the translation model…** shows elapsed time. Choose **Cancel** to
 dismiss the pending start while the engine finishes warming. If startup fails, the
-island shows the error and offers **Exit to Home**.
+island shows the error and offers **Exit to Home**. If the capture area leaves no
+room for that button, the overlay closes and the error remains on Home.
 
 The island shows **Waiting for subtitles…** until the first translation, then briefly
 shows the session’s language pair. The compact controls show the median time from

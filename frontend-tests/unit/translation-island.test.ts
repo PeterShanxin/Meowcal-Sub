@@ -22,12 +22,11 @@ function preparing() {
 }
 function started() {
   const island = preparing();
-  island.decide(true, "one");
   island.start(session);
   return island;
 }
 describe("translation island", () => {
-  it("times actual preparation and makes Cancel and model-ready mutually exclusive", () => {
+  it("shows elapsed time until Rust hides the cancelled preparation", () => {
     const island = preparing();
     expect(island.view(3099, true)).toMatchObject({
       kind: "preparing",
@@ -35,26 +34,24 @@ describe("translation island", () => {
       nextTick: 1,
     });
     expect(island.view(7399)).toMatchObject({ seconds: 7, nextTick: 701 });
-    expect(island.decide(true, "stale")).toBeUndefined();
-    expect(island.decide(false)).toEqual({ requestId: "one", decision: "cancel" });
-    expect(island.decide(true, "one")).toBeUndefined();
+    expect(island.view(7501).kind).toBe("preparing");
+    island.visibility(false);
     island.fail("one", "late");
     island.start(session);
-    expect(island.view(7500).kind).toBe("hidden");
+    expect(island.view(7502).kind).toBe("hidden");
   });
-  it("keeps a preparing or committed start failure visible until exit", () => {
-    for (const ready of [true, false]) {
-      const island = preparing();
-      if (ready) {
-        island.decide(true);
-        expect(island.decide(false)).toBeUndefined();
-      }
-      island.fail("stale", "wrong");
-      island.fail("one", "Model unavailable");
-      expect(island.view(4000, true)).toEqual({ kind: "failed", message: "Model unavailable" });
-      island.visibility(false);
-      expect(island.view(4001).kind).toBe("hidden");
-    }
+  it("shows only the matching native failure until Exit", () => {
+    const island = preparing();
+    island.fail("stale", "wrong");
+    expect(island.view(4000).kind).toBe("preparing");
+    island.fail("one", "Model unavailable");
+    expect(island.view(4000, true)).toEqual({
+      kind: "failed",
+      requestId: "one",
+      message: "Model unavailable",
+    });
+    island.visibility(false);
+    expect(island.view(4001).kind).toBe("hidden");
   });
   it("shows the pair for 2.4s once, then folds controls when the frame fades", () => {
     const island = started();

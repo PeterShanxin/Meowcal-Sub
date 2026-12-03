@@ -85,6 +85,9 @@ export async function openOverlay(
               localStorage.setItem("subtitlePlate", JSON.stringify(args.overlayEdit.preferences));
             }
             if (command === "set_capture_region") window.overlayTest.region = args;
+            if (command === "dismiss_preparation_failure")
+              window.overlayTest.emit("overlay-visibility", false);
+            if (command === "cancel_translation_preparation") return window.nativeCancel?.(args);
             if (command === "exit_translation") {
               if (window.overlayTest.exitFailure) throw new Error(window.overlayTest.exitFailure);
               await new Promise((resolve) => (window.overlayTest.pendingExit = resolve));
@@ -99,7 +102,12 @@ export async function openOverlay(
           },
           async emit(name, payload) {
             window.overlayTest.events.push({ name, payload });
-            if (name === "overlay-start-decision") await window.sendToHome?.(name, payload);
+            if (name === "overlay-ready") {
+              const replay = JSON.parse(sessionStorage.getItem("overlayReplay") || "null");
+              if (replay?.earlyLine)
+                window.overlayTest.emit("translation-update", replay.earlyLine);
+              if (replay) window.overlayTest.emit("overlay-restored", replay.snapshot);
+            }
           },
         },
         webview: { getCurrentWebview: () => ({ setBackgroundColor: async () => {} }) },

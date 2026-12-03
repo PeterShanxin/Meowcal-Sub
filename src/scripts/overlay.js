@@ -67,7 +67,7 @@ let clickThroughBusyUntil = 0;
 
 // Fade duration for "start/stop translation" show/hide transitions.
 // Keep this short to avoid delaying stop/start responsiveness.
-// IMPORTANT: Must match OVERLAY_HIDE_FADE_MS in src-tauri/src/commands.rs
+// Native OVERLAY_FOLD_GRACE in overlay/preparation.rs outlasts this fade and the island collapse.
 const OVERLAY_VISIBILITY_FADE_MS = 260;
 
 function syncFrameScaleTokens(scaleFactor) {
@@ -370,16 +370,7 @@ async function initOverlay() {
 
     try {
         const region = await window.__TAURI__.core.invoke('get_capture_region');
-        if (region && !overlayState.region) {
-            console.log('📍 Initial region:', region);
-            overlayState.committedRegion = overlayState.region = region;
-            updateCaptureFrame(captureFrame, region);
-            subtitlePlate.render();
-            if (debugRegion) {
-                debugRegion.removeAttribute('data-i18n');
-                debugRegion.textContent = t('overlay.region', region);
-            }
-        }
+        if (region && !overlayState.region) applyRegionToOverlay(region);
     } catch (e) {
         console.error('Failed to get initial region:', e);
     }
@@ -610,15 +601,15 @@ async function setupEventListeners(elements) {
         });
 
         // Translation updates
-        await window.__TAURI__.event.listen('translation-update', (event) => {
-            if (subtitleContainer.classList.contains('exiting') || !island.translation(event.payload)) return;
-            const { original, translated, timestamp, backendUsed, warnings, displayState } = event.payload;
+        const paintLine = (payload) => {
+            if (subtitleContainer.classList.contains('exiting') || !island.translation(payload)) return;
+            const { original, translated, timestamp, backendUsed, warnings, displayState } = payload;
             const presentation = getTranslationPresentation(displayState, backendUsed, warnings);
 
             const surface = resolveSubtitleSurface(presentation, translated, overlayState.currentText);
             if (surface.mode === 'text') {
                 updateSubtitleText(subtitleText, translated);
-                void window.__TAURI__.core.invoke('feedback_overlay_received', {sessionId: event.payload.sessionId, captureId: event.payload.captureId}).catch(() => {});
+                void window.__TAURI__.core.invoke('feedback_overlay_received', {sessionId: payload.sessionId, captureId: payload.captureId}).catch(() => {});
             } else if (surface.mode === 'clear') {
                 overlayState.currentText = '';
                 subtitleText.textContent = '';
@@ -634,17 +625,15 @@ async function setupEventListeners(elements) {
                 debugStatus.removeAttribute('data-i18n');
                 lastDiagnostics = {
                     state: presentation.state, backendUsed, warnings,
-                    modelMs: event.payload.modelMs, totalMs: event.payload.totalMs,
+                    modelMs: payload.modelMs, totalMs: payload.totalMs,
                     source: original, now: new Date(timestamp).toLocaleTimeString(),
                 };
                 debugStatus.textContent = buildDiagnosticsText(lastDiagnostics);
             }
-        });
+        };
 
         // Visibility changes
-        await window.__TAURI__.event.listen('overlay-visibility', async (event) => {
-            const visible = event.payload;
-            console.log('👁️ Visibility:', visible);
+        const visibility = async (visible) => {
             overlayState.isVisible = visible;
             island.visibility(visible);
 
@@ -705,7 +694,8 @@ async function setupEventListeners(elements) {
                 }, OVERLAY_VISIBILITY_FADE_MS);
                 await setOverlayClickThrough(true);
             }
-        });
+        };
+        await island.connectSession({ visibility, paintLine, region: applyRegionToOverlay });
 
         // Listen for settings updates from main UI
         await window.__TAURI__.event.listen('overlay-settings-updated', async (event) => {

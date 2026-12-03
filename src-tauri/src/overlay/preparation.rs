@@ -257,13 +257,13 @@ pub async fn cancel_translation_preparation(
         return Ok(false);
     }
     let folded = fold(&app).await;
-    let delivered = app.emit(
+    if let Err(error) = app.emit(
         "translation-preparation-cancelled",
         json!({"requestId": request_id}),
-    );
-    folded?;
-    delivered.map_err(|e| e.to_string())?;
-    Ok(true)
+    ) {
+        warn!(%error, "Could not notify Home of the cancelled preparation");
+    }
+    folded.map(|()| true)
 }
 
 #[tauri::command]

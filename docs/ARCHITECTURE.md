@@ -398,21 +398,30 @@ Shared contracts have one owner before parallel decomposition begins:
   session reports; `ui/session-status-controller.ts` filters stale reports and
   preserves actionable interruptions on Home. The translation island also waits
   for the first translated line. Later gaps use the 15-second activity threshold.
-  `translation-island.ts` owns preparation, waiting, the 2.4-second language pair,
+  `translation-island.ts` presents preparation, waiting, the 2.4-second language pair,
   controls, interruption and failure. Only translated lines from the bound session
   contribute to the five-line median of `totalMs`.
-- Start preparation: `prepare_translation(requestId, shortcutMonitor?)` validates and
-  shows the selected surface under `SessionLifecycle.control`, then emits
-  `overlay-preparing`. Home saves settings and readies Core outside the lock. On
-  `overlay-model-ready`, the island removes Cancel and answers `overlay-start-decision`.
-  A cancel click consumes the same pending decision and Home calls
-  `cancel_translation_preparation` to fold the overlay. Core preparation can finish
-  independently. Only acceptance lets Home invoke `start_translation(requestId)`.
-  Home waits at most five seconds for the island’s decision after model preparation.
-  Start revalidates the reserved selection and emits `overlay-session-started` with
-  the pipeline session ID and configured languages before capture can publish.
-  Stop invalidates the reservation. Home sends startup errors to the island with
-  `overlay-preparation-failed`; each reply is scoped to its original request.
+- Start preparation: Rust owns the request under `SessionLifecycle.control`.
+  `prepare_translation(requestId, shortcutMonitor?)` reserves the request before
+  waiting for startup settings. Only the current reservation may then show its
+  capture region and emit `overlay-preparing`. Home saves settings and warms Core
+  outside the lock. When ready, it calls `start_translation(requestId)` directly.
+  Start revalidates the display, consumes the reservation, then publishes
+  `overlay-session-started` with the session ID and actual languages before capture.
+  The island calls `cancel_translation_preparation(requestId)` directly. If Cancel
+  takes the reservation first, Rust folds the overlay and publishes
+  `translation-preparation-cancelled` for Home. Core can finish warming.
+  A lost reservation rejects Start with `{code: "PREPARATION_CANCELLED"}`.
+  A changed selection preserves its actionable error. Stop clears the reservation.
+  `fail_translation_preparation(requestId, message)` publishes
+  `overlay-preparation-failed` only while that request still owns the slot.
+  A stale renderer or a crop with no room for a recovery button folds the failure
+  overlay. The latter uses `dismiss_preparation_failure(requestId)` so an old
+  layout cannot hide a newer request. Home retains the original error.
+  After a WebView reload, `overlay-ready` requests an `overlay-restored` replay
+  of the current region and face under the same lock, including the session ID
+  and languages for a running capture. A page that already received live visibility
+  ignores the redundant replay.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
   explicit selector confirmation or cancellation. It delegates display validation
   and persistence to the display-session owner. An unchanged rectangle confirms

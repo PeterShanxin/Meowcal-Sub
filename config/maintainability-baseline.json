@@ -52,6 +52,7 @@
     "src/ui/shortcut-settings.ts",
     "src/ui/display-controller.ts",
     "src/scripts/translation-island.ts",
+    "src/scripts/overlay-session.ts",
     "src/scripts/island-motion.ts",
     "src/ui/translation-preparation.ts",
     "src/ui/session-status-controller.ts",
@@ -75,7 +76,7 @@
     "src-tauri/src/llm/foundry_local.rs": 1557,
     "src-tauri/src/llm/manager.rs": 699,
     "src-tauri/src/llm/prompt_router.rs": 471,
-    "src/scripts/overlay.js": 886,
+    "src/scripts/overlay.js": 876,
     "src/scripts/selector.js": 604
   }
 }
