@@ -181,7 +181,7 @@ specific test conditions, not a universal end-to-end subtitle latency guarantee.
 | [Evaluation](evals/README.md) | Validation layers and measurement method |
 | [Meowcal Core](core/README.md) | Core's API and storage contract |
 
-This README and the user guide cover v0.13.0. Architecture, contributor, and
+The user guide covers v0.12.1. Architecture, contributor, and
 evaluation documents follow the `main` branch.
 
 ## Help and contribute
