@@ -60,6 +60,10 @@ function npx {
 }
 
 function Write-FixtureMsix {
+    $layout = $args[[array]::IndexOf($args, '/d') + 1]
+    if (-not (Test-Path -LiteralPath (Join-Path $layout 'resources.pri') -PathType Leaf)) {
+        throw 'Store packaging must prepare visual resources before MakeAppx.'
+    }
     $packagePath = $args[[array]::IndexOf($args, '/p') + 1]
     Set-Content -LiteralPath $packagePath -Value 'fixture msix'
     $global:LASTEXITCODE = if ($global:meowcalPackageTestState.Failure -eq 'makeappx') { 31 } else { 0 }
@@ -108,6 +112,12 @@ function Assert-StoreIdentity { }
 function Get-StoreMakeAppx { 'Write-FixtureMsix' }
 function Assert-StorePeArchitecture { }
 function New-StoreManifest { '<Package />' }
+function Initialize-StoreVisualAssets($Layout, $MakeAppx) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Layout 'AppxManifest.xml') -PathType Leaf)) {
+        throw 'The Store manifest must exist before indexing visual resources.'
+    }
+    Set-Content -LiteralPath (Join-Path $Layout 'resources.pri') -Value 'fixture'
+}
 Export-ModuleMember -Function *
 '@ | Set-Content "$fixture/scripts/store-package.psm1"
     foreach ($path in @('src-tauri/resources/core', 'src-tauri/icons', 'licenses')) {
