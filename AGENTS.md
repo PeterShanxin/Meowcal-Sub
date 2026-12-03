@@ -8,4 +8,6 @@ Read it completely before making changes, then read
 ADRs under [`docs/adr/`](docs/adr/). The guide's quality bar and documentation
 maintenance rules apply to every artifact you produce here.
 
-Keep this file a pointer. Contract changes belong in the guide.
+**Releases (authorized maintainers only):** [Release guide](docs/releases/MAINTAINER_GUIDE.md).
+
+Keep this file a pointer. Put detailed guidance in the linked guides.
