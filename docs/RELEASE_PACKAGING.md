@@ -81,8 +81,9 @@ to the release asset contract below. Installer language does not set the app's
 interface or subtitle languages.
 
 With **Delete the application data** selected, the NSIS uninstaller retries
-removal of remaining roaming and local app data up to four times per folder,
-with a 250 ms pause before each retry.
+removal of remaining roaming and local app data and the default Sub 1 model
+directory up to four times per folder, with a 250 ms pause before each retry.
+Custom model locations and Sub 2's model directory are not removed.
 In-place updates and uninstalls with the checkbox clear keep app data. An in-place
 NSIS upgrade from the old WinUI bundle removes only its known helper files
 under the install directory's `resources/`; Core, its runtime libraries and
