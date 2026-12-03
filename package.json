@@ -1,6 +1,6 @@
 {
   "name": "meowcal-sub",
-  "version": "0.12.2",
+  "version": "0.13.0",
   "description": "On-device subtitle capture and translation for Windows",
   "private": true,
   "engines": {
