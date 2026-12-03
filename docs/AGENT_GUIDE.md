@@ -165,8 +165,14 @@ treats a missing or unexplained answer like a missing validation result.
 
 ## Release and update contract
 
-- Follow [Release notes](RELEASE_NOTES.md) for user-facing copy and reviewed
-  editorial corrections after publication. Preserve release tags and assets.
+- Before drafting notes or preparing an app release, read
+  [Release notes](RELEASE_NOTES.md#before-drafting). Compare the previous public
+  app tag to the exact candidate, account for every meaningful user-facing
+  change, and lead with the most noticeable improvement. Verify both languages
+  and the in-app and Store previews before running `release.yml`.
+- For wording corrections after publication, follow the
+  [editorial correction process](RELEASE_NOTES.md#editorial-corrections-after-publication).
+  Preserve the tag and published assets.
 
 - Store builds use `scripts/build-store.ps1` and the `store` Cargo feature.
   Draft release and preflight prepare both Store architectures through
