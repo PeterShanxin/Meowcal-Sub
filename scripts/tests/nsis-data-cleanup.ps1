@@ -130,23 +130,38 @@ SectionEnd
         Write-Output "PASS $scenario"
     }
 
-    foreach ($scenario in @('transient-roaming', 'transient-local', 'keep', 'update', 'locked')) {
+    foreach ($scenario in @('transient-roaming', 'transient-local', 'transient-model', 'keep', 'update', 'locked')) {
         $fixture = Join-Path $root $scenario
         $roaming = Join-Path $fixture 'roaming\com.meowcal.sub'
         $local = Join-Path $fixture 'local\com.meowcal.sub'
-        $null = New-Item -ItemType Directory -Path $roaming, $local
+        $model = Join-Path $fixture 'local/Meowcal/Core/sub1/production'
+        $shared = Join-Path $fixture 'local/Meowcal/Core/production'
+        $sub2Model = Join-Path $fixture 'local/Meowcal/Core/sub2/production'
+        $sub2Data = Join-Path $fixture 'roaming/com.meowcal.sub2'
+        $null = New-Item -ItemType Directory -Path $roaming, $local, $model, $shared, $sub2Model, $sub2Data -Force
         Copy-Item (Join-Path $root 'probe.exe') $fixture
         foreach ($path in @($roaming, $local)) {
             Set-Content -LiteralPath (Join-Path $path 'config.json') -Value 'fixture'
             Set-Content -LiteralPath (Join-Path $path 'config.bak.json') -Value 'fixture'
         }
-        $lockRoot = if ($scenario -eq 'transient-local') { $local } else { $roaming }
-        $config = Join-Path $lockRoot 'config.json'
-        $backup = Join-Path $lockRoot 'config.bak.json'
+        Set-Content -LiteralPath (Join-Path $sub2Data 'config.json') -Value 'sub2 settings'
+        foreach ($dir in @($model, $shared, $sub2Model)) {
+            Set-Content -LiteralPath (Join-Path $dir 'model.gguf') -Value 'model fixture'
+        }
+        $modelProbe = Join-Path $model 'unlocked.tmp'
+        Set-Content -LiteralPath $modelProbe -Value 'first cleanup pass probe'
+        if ($scenario -eq 'transient-model') {
+            $lockedFile = Join-Path $model 'model.gguf'
+            $probe = $modelProbe
+        } else {
+            $lockRoot = if ($scenario -eq 'transient-local') { $local } else { $roaming }
+            $lockedFile = Join-Path $lockRoot 'config.json'
+            $probe = Join-Path $lockRoot 'config.bak.json'
+        }
         $lock = $null
         try {
             if ($scenario -like 'transient-*' -or $scenario -eq 'locked') {
-                $lock = [IO.File]::Open($config, 'Open', 'Read', 'Read')
+                $lock = [IO.File]::Open($lockedFile, 'Open', 'Read', 'Read')
             }
             $start = @{ FilePath = (Join-Path $fixture 'probe.exe'); PassThru = $true }
             if ($scenario -eq 'keep') { $start.ArgumentList = '/KEEP' }
@@ -154,10 +169,10 @@ SectionEnd
             $process = Start-Process @start
             if ($scenario -like 'transient-*') {
                 $clock = [Diagnostics.Stopwatch]::StartNew()
-                while ((Test-Path -LiteralPath $backup) -and $clock.ElapsedMilliseconds -lt 5000) {
+                while ((Test-Path -LiteralPath $probe) -and $clock.ElapsedMilliseconds -lt 5000) {
                     Start-Sleep -Milliseconds 20
                 }
-                if ((Test-Path -LiteralPath $backup) -or -not (Test-Path -LiteralPath $config)) {
+                if ((Test-Path -LiteralPath $probe) -or -not (Test-Path -LiteralPath $lockedFile)) {
                     throw "The first cleanup pass did not leave only the locked file in $scenario."
                 }
                 Start-Sleep -Milliseconds 300
@@ -179,11 +194,19 @@ SectionEnd
                     }
                 }
             } elseif ($scenario -eq 'locked') {
-                if (-not (Test-Path -LiteralPath $config) -or (Test-Path -LiteralPath $local)) {
+                if (-not (Test-Path -LiteralPath $lockedFile) -or (Test-Path -LiteralPath $local)) {
                     throw 'A persistent lock should leave only the locked app-data tree.'
                 }
             } elseif ((Test-Path -LiteralPath $roaming) -or (Test-Path -LiteralPath $local)) {
                 throw "Cleanup left app data after the lock released in $scenario."
+            }
+            if ((Test-Path -LiteralPath (Join-Path $model 'model.gguf')) -ne ($scenario -in @('keep', 'update'))) {
+                throw "Unexpected default Sub 1 model state in $scenario."
+            }
+            foreach ($dir in @($shared, $sub2Model)) {
+                if ((Get-Content -LiteralPath (Join-Path $dir 'model.gguf')) -cne 'model fixture') {
+                    throw "Cleanup changed model data still used by Sub 2 in $scenario."
+                }
             }
             Write-Output "PASS $scenario"
         } finally {
