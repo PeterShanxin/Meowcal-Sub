@@ -6,6 +6,7 @@ import { backendUnavailablePhase } from "./home-state";
 import { deriveUpdatePresentation, isUpdateAvailable } from "./update-state";
 import { renderUpdateNotes } from "./update-notes-view";
 import { renderLogging } from "./logging-view";
+import { renderShortcutSettings, type ShortcutConfig } from "./shortcut-settings";
 import { profileOf, type Profile } from "./recognition";
 
 type Recognition = "fast" | "balanced" | "accurate";
@@ -14,6 +15,7 @@ interface SettingsActions {
   onUiLanguage(value: UiLanguage): void;
   onAbout(): void;
   onLogLevel(level: LogLevel): void;
+  onTranslationShortcuts(config: ShortcutConfig): void;
   onRecognition(value: Recognition): void;
   onOcrEngine(engine: OcrEngine): void;
   onProfile(profile: Profile): void;
@@ -342,6 +344,7 @@ export function renderSettings(snapshot: UiSnapshot, actions: SettingsActions): 
             )}
             ${renderProfile(snapshot, actions)}
           </div>
+          ${snapshot.shortcuts ? renderShortcutSettings(snapshot.shortcuts, snapshot.shortcutError, snapshot.shortcutSaving ?? false, actions.onTranslationShortcuts) : nothing}
           ${renderAdvanced(snapshot, actions)} ${renderEngineAndUpdates(snapshot, actions)}
           ${renderLogging(snapshot.settings.logging.level, actions.onLogLevel)}
           ${renderDeveloper(snapshot, actions)}

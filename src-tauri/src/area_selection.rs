@@ -123,6 +123,7 @@ pub async fn request_area_selection(
     state: State<'_, AppState>,
     request_id: String,
     start_translation: bool,
+    shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
 ) -> Result<SelectionOutcome, String> {
     state.startup_gate.wait_until_ready().await?;
     let receiver = {
@@ -131,7 +132,13 @@ pub async fn request_area_selection(
         if state.is_translation_running() {
             return Err("Stop translation before selecting another area.".into());
         }
-        let monitor = crate::display_monitor::current(&app)?;
+        let monitor = match shortcut_monitor {
+            Some(monitor) => {
+                crate::display_monitor::require_present(&app, &monitor)?;
+                monitor
+            }
+            None => crate::display_monitor::current(&app)?,
+        };
         let request = SelectionRequest {
             request_id,
             start_translation,

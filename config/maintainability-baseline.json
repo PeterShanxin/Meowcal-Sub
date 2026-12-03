@@ -48,6 +48,8 @@
     "scripts/store-submission.mjs",
     "scripts/workflow-runner-policy.mjs",
     "src/ui/settings-writer.ts",
+    "src/ui/shortcut-controller.ts",
+    "src/ui/shortcut-settings.ts",
     "src/ui/display-controller.ts",
     "src/scripts/overlay-session-status.js",
     "src/ui/session-status-controller.ts",
@@ -65,7 +67,7 @@
   ],
   "legacyFileMaxLines": {
     "src-tauri/src/capture/graphics_capture.rs": 469,
-    "src-tauri/src/commands.rs": 809,
+    "src-tauri/src/commands.rs": 803,
     "src-tauri/src/config.rs": 426,
     "src-tauri/src/llm/context.rs": 620,
     "src-tauri/src/llm/foundry_local.rs": 1557,

@@ -77,6 +77,12 @@ they have faded, point at the overlay or switch to it with
 Light plate, and **Exit translation** stops and returns to Home. **Stop translation** on Home
 also ends the session.
 
+In the upcoming version, while Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
+opens the selector on the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
+starts with the saved area on that screen. If there is no valid saved area,
+it opens the selector instead. Open **Settings** → **Global shortcuts** to turn
+them off or focus either field and press a new combination.
+
 **Unreleased — adjusting the capture area.** Point near the frame to show it.
 Drag the outside edge or a corner to resize; drag just inside the outline to
 move the area. The controls fade again when you move away.

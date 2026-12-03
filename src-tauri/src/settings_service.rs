@@ -170,6 +170,7 @@ fn merge_app_owned_state(
     let mut updated = submitted;
     updated.ui_language = live.ui_language;
     updated.overlay.subtitle_plate = live.overlay.subtitle_plate.clone();
+    updated.translation_shortcuts = live.translation_shortcuts.clone();
     if let Some(value) = live.unmodelled.get(LAST_UPDATE_CHECK) {
         updated
             .unmodelled

@@ -51,6 +51,7 @@ export function renderHome(
   const busy = presentation.actionIcon === "spinner";
   const locked = snapshot.settingsRead !== "ready" || (!selecting && isSessionLocked(snapshot));
   const hasSavedArea = presentation.action === "start" && snapshot.region !== null;
+  const shortcuts = snapshot.shortcuts?.active ? snapshot.shortcuts.config : null;
 
   return html`
     <main class="screen home-screen" aria-labelledby="home-title" ?inert=${selecting}>
@@ -97,12 +98,14 @@ export function renderHome(
             class="primary-button home-action"
             type="button"
             @click=${actions.onPrimary}
+            aria-keyshortcuts=${presentation.action === "start" ? (shortcuts?.selectArea.replace("Ctrl+", "Control+") ?? nothing) : nothing}
             ?disabled=${presentation.actionDisabled || (snapshot.settingsRead !== "ready" && presentation.action !== "stop")}
           >
             ${icon(presentation.actionIcon, busy ? "spin" : "")}
             <span>${presentation.actionLabel}</span>
+            ${presentation.action === "start" && shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.selectArea}</kbd>` : nothing}
           </button>
-          ${hasSavedArea ? html`<button class="primary-button home-saved-action" type="button" @click=${actions.onStartSaved} ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}>${icon("play")}<span>${t("Start with saved area")}</span></button>` : nothing}
+          ${hasSavedArea ? html`<button class="primary-button home-saved-action" type="button" @click=${actions.onStartSaved} aria-keyshortcuts=${shortcuts?.startSaved.replace("Ctrl+", "Control+") ?? nothing} ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}>${icon("play")}<span>${t("Start with saved area")}</span>${shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.startSaved}</kbd>` : nothing}</button>` : nothing}
         </div>
         ${
           presentation.supportLine || presentation.supportCode

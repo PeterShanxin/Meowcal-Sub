@@ -242,3 +242,18 @@ fn preparing_a_selection_does_not_commit_it_before_persistence_succeeds() {
         Err(TargetError::ExpiredSelection)
     );
 }
+
+#[test]
+fn selector_preselects_only_a_saved_region_on_its_pinned_display() {
+    let monitors = screens();
+    let region = CaptureRegion::new(100, 120, 600, 80);
+    let mut state = CaptureState::default();
+    state.begin_selection(monitors[1].clone());
+    state.selected = Some(CaptureSelection::new(region, monitors[0].clone()).unwrap());
+    assert_eq!(state.region_for_pending_selector(&monitors), None);
+    state.selected = Some(CaptureSelection::new(region, monitors[1].clone()).unwrap());
+    assert_eq!(state.region_for_pending_selector(&monitors), Some(region));
+    assert_eq!(state.region_for_pending_selector(&monitors[..1]), None);
+    state.cancel_selection();
+    assert_eq!(state.region_for_pending_selector(&monitors), None);
+}

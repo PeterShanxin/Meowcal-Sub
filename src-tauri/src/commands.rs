@@ -188,16 +188,15 @@ pub async fn set_capture_region(
     .await
 }
 
-/// Get the current capture region (if set)
-///
-/// Called from JavaScript: `const region = await invoke('get_capture_region');`
+/// Read the current valid selection.
 #[tauri::command]
 pub async fn get_capture_region(
     app: AppHandle,
     state: State<'_, AppState>,
+    window: tauri::WebviewWindow,
 ) -> Result<Option<CaptureRegion>, String> {
     state.startup_gate.wait_until_ready().await?;
-    Ok(crate::display_session::context(&app, &state)?.region)
+    crate::display_session::region_for_action(&app, &state, window.label() == "selector")
 }
 
 #[tauri::command]
@@ -209,30 +208,22 @@ pub async fn get_display_context(
     crate::display_session::context(&app, &state)
 }
 
-/// Get the most recent selector background snapshot (if available).
-///
-/// Called from JavaScript (selector window): `const snap = await invoke('get_selector_snapshot');`
+/// Read the most recent selector background snapshot.
 #[tauri::command]
 pub fn get_selector_snapshot(state: State<'_, AppState>) -> Option<SelectorSnapshot> {
     selector_window::snapshot(&state.selector_snapshot)
 }
 
-/// Close the area selector overlay window
-///
-/// Called from JavaScript: `await invoke('close_area_selector');`
+/// Close the selector without confirming.
 #[tauri::command]
 pub async fn close_area_selector(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     lock_or_recover(&state.capture).cancel_selection();
     selector_window::close(&app, &state.selector_snapshot)
 }
 
-// =============================================================================
-// TRANSLATION COMMANDS
-// =============================================================================
+// Translation commands
 
-/// Read the live translation flag that the main window uses to restore its controls
-/// when a webview loads during an active session.
-/// Returned from the same state that starts and stops the capture task.
+/// Read the running-session flag used by the Home controls.
 #[tauri::command]
 pub fn is_translation_running(state: State<'_, AppState>) -> bool {
     let is_running = lock_or_recover(&state.is_running);
@@ -304,10 +295,13 @@ pub async fn get_translation_diagnostics(
 }
 
 #[tauri::command]
-pub async fn start_translation(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+pub async fn start_translation(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
+) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
     let _transition = state.session_lifecycle.control.lock().await;
-    info!(">>> START_TRANSLATION COMMAND CALLED <<<");
     info!("Starting translation...");
 
     if state.is_translation_running() {
@@ -315,7 +309,7 @@ pub async fn start_translation(app: AppHandle, state: State<'_, AppState>) -> Re
     }
     state.session_lifecycle.wait_stopped().await?;
 
-    let selection = crate::display_session::for_start(&app, &state)?;
+    let selection = crate::display_session::for_start(&app, &state, shortcut_monitor)?;
     let region = selection.region;
     let scale_factor = selection.monitor.scale_factor;
 

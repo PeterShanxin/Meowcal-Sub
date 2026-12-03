@@ -2,12 +2,12 @@
 //! session does not move capture; losing the bound surface ends the session.
 
 use crate::app_state::AppState;
-use crate::capture_target::{CaptureSelection, TargetError};
+use crate::capture_target::{CaptureMonitor, CaptureSelection, TargetError};
 use crate::config::CaptureRegion;
 use crate::display_monitor;
 use crate::sync_utils::lock_or_recover;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tokio::sync::watch;
 
 #[derive(Serialize)]
@@ -57,15 +57,61 @@ pub fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext, Stri
     })
 }
 
-pub fn for_start(app: &AppHandle, state: &AppState) -> Result<CaptureSelection, String> {
+pub fn region_for_action(
+    app: &AppHandle,
+    state: &AppState,
+    from_selector: bool,
+) -> Result<Option<CaptureRegion>, String> {
+    let monitors = display_monitor::available(app)?;
+    if from_selector {
+        return Ok(lock_or_recover(&state.capture).region_for_pending_selector(&monitors));
+    }
+    let current = display_monitor::current(app)?;
+    let running = state.is_translation_running();
+    Ok(lock_or_recover(&state.capture).visible_region(&current, running, &monitors))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortcutTarget {
+    monitor: CaptureMonitor,
+    has_saved_area: bool,
+}
+
+#[tauri::command]
+pub async fn get_translation_shortcut_target(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+) -> Result<ShortcutTarget, String> {
+    if window.label() != "main" {
+        return Err("SHORTCUT_UNAVAILABLE".into());
+    }
+    state.startup_gate.wait_until_ready().await?;
+    let monitor = display_monitor::under_cursor(&app)?;
+    let has_saved_area = state.current_capture_selection().is_some_and(|selection| {
+        selection.monitor == monitor && selection.physical_local().is_ok()
+    });
+    Ok(ShortcutTarget {
+        monitor,
+        has_saved_area,
+    })
+}
+
+pub fn for_start(
+    app: &AppHandle,
+    state: &AppState,
+    shortcut_monitor: Option<CaptureMonitor>,
+) -> Result<CaptureSelection, String> {
     let selection = state
         .current_capture_selection()
         .ok_or_else(|| TargetError::SelectOnCurrentDisplay.to_string())?;
+    let monitor = match shortcut_monitor {
+        Some(monitor) => monitor,
+        None => display_monitor::current(app)?,
+    };
     selection
-        .validate_start(
-            &display_monitor::current(app)?,
-            &display_monitor::available(app)?,
-        )
+        .validate_start(&monitor, &display_monitor::available(app)?)
         .map_err(|e| e.to_string())?;
     Ok(selection)
 }

@@ -29,6 +29,8 @@
     // Commands that are not available in browser mode (require Tauri window APIs)
     const TAURI_ONLY_COMMANDS = [
         'get_display_context',
+        'get_translation_shortcuts',
+        'set_translation_shortcuts',
         'get_system_ui_language',
         'request_area_selection',
         'get_area_selection_request',
