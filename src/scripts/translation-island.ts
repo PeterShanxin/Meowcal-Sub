@@ -13,8 +13,8 @@ type Line = Position & {
   warnings?: string[];
 };
 
-export const LATENCY_WINDOW = 5;
-export function hasRecoveryFailure(line: { warnings?: string[] }) {
+const LATENCY_WINDOW = 5;
+function hasRecoveryFailure(line: { warnings?: string[] }) {
   return line.warnings?.includes("local_engine: engine_recovery_failed") ?? false;
 }
 
@@ -59,7 +59,7 @@ export class TranslationIsland {
     if (
       !this.visible ||
       session.sessionId <= this.latestSession ||
-      (this.notice && this.notice.requestId !== session.requestId)
+      (session.requestId != null && this.notice && this.notice.requestId !== session.requestId)
     )
       return;
     this.visibility(true);

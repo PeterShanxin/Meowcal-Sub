@@ -40,6 +40,14 @@ describe("translation island", () => {
     island.start(session);
     expect(island.view(7502).kind).toBe("hidden");
   });
+  it("a direct start replaces a pending notice while a stale prepared start cannot", () => {
+    const island = preparing();
+    island.start({ ...session, requestId: "stale" });
+    expect(island.view(0).kind).toBe("preparing");
+    island.start({ ...session, requestId: null });
+    expect(island.view(0).kind).toBe("waiting");
+    expect(island.translation(line(1, 500), 0)).toBe(true);
+  });
   it("shows only the matching native failure until Exit", () => {
     const island = preparing();
     island.fail("stale", "wrong");
