@@ -131,6 +131,7 @@ fn main() {
         .on_page_load(meowcal_sub::window_lifecycle::handle_page_load)
         // Set up the system tray icon
         .setup(move |app| {
+            meowcal_sub::overlay::window_focus::setup(app.handle());
             meowcal_sub::overlay::window_capture::configure(app.handle());
             info!("Setting up system tray...");
 
@@ -173,7 +174,6 @@ fn main() {
             // heartbeats; the timestamps drive bounded recovery in
             // `overlay::liveness`.
             meowcal_sub::overlay::liveness::register_listeners(app.handle());
-            meowcal_sub::overlay::window_focus::register_close_handler(app.handle());
             meowcal_sub::display_session::watch_topology(
                 app.handle().clone(),
                 &app.state::<AppState>(),

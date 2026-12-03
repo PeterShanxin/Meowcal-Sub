@@ -77,6 +77,10 @@ they have faded, point at the overlay or switch to it with
 Light plate, and **Exit translation** stops and returns to Home. **Stop translation** on Home
 also ends the session.
 
+**Unreleased — overlay in the window switcher.** The overlay no longer appears
+in the taskbar, Task View, or <kbd>Alt</kbd>+<kbd>Tab</kbd>. Point at it to show
+its controls, or click the toolbar to give it keyboard focus.
+
 In the upcoming version, while Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
 opens the selector on the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
 starts with the saved area on that screen. If there is no valid saved area,

@@ -59,7 +59,7 @@
         "visible": false,
         "focus": false,
         "focusable": false,
-        "skipTaskbar": false,
+        "skipTaskbar": true,
         "resizable": false
       },
       {
