@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="styles/overlay-settings.css">
     <link rel="stylesheet" href="styles/overlay-theme.css">
     <link rel="stylesheet" href="styles/subtitle-pin.css">
-    <link rel="stylesheet" href="styles/overlay-session-status.css">
+    <link rel="stylesheet" href="styles/overlay-island.css">
 </head>
 <body>
     <!--
@@ -34,22 +34,34 @@
         <div class="resize-handle" data-position="se"></div>
     </div>
 
-    <div id="overlay-toolbar" class="overlay-toolbar" role="group" aria-label="Translation controls" data-i18n-aria-label="overlay.controls" hidden>
-        <div class="overlay-toolbar-actions">
-            <button id="settings-button" class="overlay-tool-button" type="button" title="Subtitle style" data-i18n-title="overlay.style" aria-label="Subtitle style" data-i18n-aria-label="overlay.style" aria-expanded="false" aria-controls="settings-menu" aria-haspopup="dialog">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3"/>
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-                </svg>
-            </button>
-            <span class="overlay-toolbar-divider" aria-hidden="true"></span>
-            <button id="exit-translation-button" class="overlay-tool-button overlay-exit-button" type="button" title="Exit translation and return to Home" data-i18n-title="overlay.exitHome" aria-label="Exit translation" data-i18n-aria-label="overlay.exit">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m16 17 5-5-5-5M21 12H9M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/>
-                </svg>
-            </button>
+    <div id="translation-island" role="group" aria-label="Translation controls" data-i18n-aria-label="overlay.controls" hidden>
+        <div class="island-face">
+            <div class="island-row">
+                <svg class="island-orbit" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="6" stroke-dasharray="10 28"/></svg>
+                <span class="island-alert" aria-hidden="true">!</span>
+                <span class="island-message" role="status"></span>
+                <svg class="island-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                <span class="island-target" aria-hidden="true"></span>
+                <span class="island-time"></span>
+                <button id="island-cancel" class="overlay-tool-button" type="button" data-i18n-title="selector.cancel" data-i18n-aria-label="selector.cancel">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+                </button>
+                <button id="settings-button" class="overlay-tool-button" type="button" title="Subtitle style" data-i18n-title="overlay.style" aria-label="Subtitle style" data-i18n-aria-label="overlay.style" aria-expanded="false" aria-controls="settings-menu" aria-haspopup="dialog">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
+                </button>
+                <span class="island-divider" aria-hidden="true"></span>
+                <button id="exit-translation-button" class="overlay-tool-button overlay-exit-button" type="button" title="Exit translation and return to Home" data-i18n-title="overlay.exitHome" aria-label="Exit translation" data-i18n-aria-label="overlay.exit">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m16 17 5-5-5-5M21 12H9M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/>
+                    </svg>
+                </button>
+            </div>
+            <button id="island-home" class="island-home" type="button" data-i18n="overlay.home">Exit to Home</button>
+            <p id="island-exit-error" class="island-exit-error" role="alert" hidden></p>
         </div>
-        <p id="overlay-toolbar-error" class="overlay-toolbar-error" role="alert" hidden></p>
     </div>
 
     <!-- Subtitle display area -->
@@ -67,11 +79,6 @@
             <svg viewBox="0 0 16 22" aria-hidden="true"><rect x="2" y="1" width="12" height="20" rx="6" fill="none" stroke="currentColor"/><path d="M3 10V7a5 5 0 0 1 4-5v8z" fill="currentColor"/></svg>
             <span data-i18n="overlay.doubleClickTip">Double-click the subtitles to reset</span>
         </span>
-    </div>
-
-    <div id="overlay-session-status" class="overlay-session-status" role="status" aria-live="polite" hidden>
-        <span id="overlay-session-status-text"></span>
-        <button id="overlay-session-status-action" type="button" hidden data-i18n="overlay.home">Exit to Home</button>
     </div>
 
     <!-- Quick subtitle style popup -->

@@ -20,9 +20,12 @@ test("exit is keyboard accessible, ignores repeat activation and resets for the 
     window.overlayTest.emit("overlay-visibility", false);
     window.overlayTest.pendingExit();
   });
-  await expect(page.locator("#overlay-toolbar")).toBeHidden();
+  await expect(page.locator("#translation-island")).toBeHidden();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", true);
+    window.overlayTest.start(2);
+  });
   await page.locator("#capture-frame").hover({ position: { x: 20, y: 10 } });
   await expect(exit).toBeEnabled();
 });
@@ -66,7 +69,7 @@ for (const scale of [1, 1.25, 1.5, 2]) {
       page,
     }) => {
       await openOverlay(page);
-      const toolbar = page.locator("#overlay-toolbar");
+      const toolbar = page.locator("#translation-island");
       const style = page.getByRole("button", { name: "Subtitle style", exact: true });
       await style.click();
       await expect(style).toHaveAttribute("aria-expanded", "true");
@@ -74,6 +77,11 @@ for (const scale of [1, 1.25, 1.5, 2]) {
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(style).toBeFocused();
+      await toolbar.evaluate(async (element) => {
+        await Promise.all(
+          element.getAnimations({ subtree: true }).map((animation) => animation.finished),
+        );
+      });
       const geometry = await toolbar.evaluate((element) => {
         const rect = element.getBoundingClientRect();
         const frame = document.querySelector("#capture-frame");
@@ -89,15 +97,15 @@ for (const scale of [1, 1.25, 1.5, 2]) {
           ),
           transform: getComputedStyle(frame).transform,
           filter: getComputedStyle(frame).filter,
-          buttons: [...element.querySelectorAll("button")].map(
-            (b) => b.getBoundingClientRect().width,
-          ),
+          buttons: [
+            ...element.querySelectorAll(".island-face:not([inert]) button:not([hidden])"),
+          ].map((b) => b.getBoundingClientRect().width),
         };
       });
       expect(geometry.transform).toBe("none");
       expect(geometry.filter).toBe("none");
       expect(geometry.buttons.every((width) => width >= 32)).toBe(true);
-      expect(geometry.radius).toBe(geometry.height / 2);
+      expect(geometry.radius).toBe(Math.min(20, geometry.height / 2));
       await moveCursor(page, {
         x: geometry.x + geometry.width / 2,
         y: geometry.y + geometry.height / 2,
@@ -176,7 +184,9 @@ test("controls fit a small region at the screen edge and fade without leaving cl
 }) => {
   await page.clock.install();
   await openOverlay(page, { x: 0, y: 0, width: 50, height: 50 });
-  const toolbar = page.locator("#overlay-toolbar");
+  await page.evaluate(() => window.overlayTest.line());
+  await page.clock.runFor(2700);
+  const toolbar = page.locator("#translation-island");
   await expect(toolbar).toBeInViewport();
   expect((await toolbar.boundingBox()).x).toBeGreaterThan(57);
   await page.evaluate(() => {
@@ -196,12 +206,9 @@ test("controls fit a small region at the screen edge and fade without leaving cl
 test("wide top-edge capture keeps the toolbar entirely outside source pixels", async ({ page }) => {
   const width = page.viewportSize().width;
   await openOverlay(page, { x: 0, y: 0, width, height: 100 });
-  const toolbar = page.locator("#overlay-toolbar");
+  const toolbar = page.locator("#translation-island");
   await expect(toolbar).toBeInViewport();
   expect((await toolbar.boundingBox()).y).toBeGreaterThan(100);
-  const status = page.locator("#overlay-session-status");
-  await expect(status).toBeInViewport();
-  expect((await status.boundingBox()).y).toBeGreaterThan(100);
 });
 
 test("capture covering the viewport hides controls and recovers when space is available", async ({
@@ -209,8 +216,8 @@ test("capture covering the viewport hides controls and recovers when space is av
 }) => {
   const { width, height } = page.viewportSize();
   await openOverlay(page, { x: 0, y: 0, width, height });
-  await expect(page.locator("#overlay-toolbar")).toBeHidden();
-  await expect(page.locator("#overlay-session-status")).toBeHidden();
+  await expect(page.locator("#translation-island")).toBeHidden();
+  await expect(page.locator("#translation-island .island-face:not([inert])")).toBeHidden();
   await page.evaluate(() =>
     window.overlayTest.emit("overlay-update-region", {
       x: 100,
@@ -219,8 +226,8 @@ test("capture covering the viewport hides controls and recovers when space is av
       height: 100,
     }),
   );
-  await expect(page.locator("#overlay-toolbar")).toBeVisible();
-  await expect(page.locator("#overlay-session-status")).toBeVisible();
+  await expect(page.locator("#translation-island")).toBeVisible();
+  await expect(page.locator("#translation-island .island-face:not([inert])")).toBeVisible();
 });
 
 test("keyboard window activation reveals faded controls and preserves Tab order", async ({
@@ -228,18 +235,20 @@ test("keyboard window activation reveals faded controls and preserves Tab order"
 }) => {
   await page.clock.install();
   await openOverlay(page);
+  await page.evaluate(() => window.overlayTest.line());
+  await page.clock.runFor(2700);
   await page.evaluate(() => {
     window.overlayTest.cursor = { x: 2000, y: 2000 };
   });
   await page.mouse.move(500, 400);
   await page.clock.runFor(4700);
-  await expect(page.locator("#overlay-toolbar")).toBeHidden();
+  await expect(page.locator("#translation-island")).toBeHidden();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page.getByRole("button", { name: "Subtitle style", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Exit translation", exact: true })).toBeFocused();
   await page.clock.runFor(4700);
-  await expect(page.locator("#overlay-toolbar")).toBeVisible();
+  await expect(page.locator("#translation-island")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Exit translation", exact: true })).toBeDisabled();
 });
@@ -249,38 +258,9 @@ test("waiting persists until source subtitles return and can appear again for a 
 }) => {
   await page.clock.install();
   await openOverlay(page);
-  await page.evaluate(() => {
-    window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 1, state: "active" });
-    window.overlayTest.emit("translation-update", {
-      sessionId: 1,
-      captureId: 2,
-      displayState: "warming",
-      translated: "",
-      timestamp: Date.now(),
-    });
-  });
-  const status = page.locator("#overlay-session-status");
-  await expect(status).toContainText("Preparing translation…");
-  await page.evaluate(() =>
-    window.overlayTest.emit("translation-update", {
-      sessionId: 1,
-      captureId: 3,
-      displayState: "noSubtitleText",
-      translated: "",
-      timestamp: Date.now(),
-    }),
-  );
-  await expect(status).toBeHidden();
-  await page.evaluate(() =>
-    window.overlayTest.emit("translation-update", {
-      sessionId: 1,
-      captureId: 4,
-      displayState: "warming",
-      translated: "",
-      timestamp: Date.now(),
-    }),
-  );
-  await expect(status).toContainText("Preparing translation…");
+  await page.evaluate(() => window.overlayTest.line());
+  await page.clock.runFor(2700);
+  const status = page.locator("#translation-island .island-face:not([inert])");
   await page.evaluate(() =>
     window.overlayTest.emit("subtitle-activity", {
       sessionId: 1,
@@ -289,11 +269,11 @@ test("waiting persists until source subtitles return and can appear again for a 
     }),
   );
   await expect(status).toContainText("Waiting for subtitles…");
-  await expect(status).not.toHaveClass(/has-error/);
+  await expect(status).not.toHaveClass(/stacked/);
   await page.clock.runFor(20_000);
   await expect(status).toBeVisible();
   await page.evaluate(() => window.overlayTest.emit("capture-status", { isError: true }));
-  await expect(status).toHaveClass(/has-error/);
+  await expect(status).toHaveClass(/stacked/);
   await page.evaluate(() =>
     window.overlayTest.emit("subtitle-activity", {
       sessionId: 1,
@@ -302,7 +282,7 @@ test("waiting persists until source subtitles return and can appear again for a 
     }),
   );
   await expect(status).toContainText("Waiting for subtitles…");
-  await expect(status).not.toHaveClass(/has-error/);
+  await expect(status).not.toHaveClass(/stacked/);
   await page.evaluate(() =>
     window.overlayTest.emit("subtitle-activity", {
       sessionId: 1,
@@ -310,7 +290,7 @@ test("waiting persists until source subtitles return and can appear again for a 
       state: "active",
     }),
   );
-  await expect(status).toBeHidden();
+  await expect(status).toHaveAttribute("data-kind", "controls");
   await page.evaluate(() =>
     window.overlayTest.emit("translation-update", {
       sessionId: 1,
@@ -320,7 +300,7 @@ test("waiting persists until source subtitles return and can appear again for a 
       timestamp: Date.now(),
     }),
   );
-  await expect(status).toBeHidden();
+  await expect(status).toHaveAttribute("data-kind", "controls");
   await page.evaluate(() =>
     window.overlayTest.emit("subtitle-activity", {
       sessionId: 1,
@@ -329,7 +309,6 @@ test("waiting persists until source subtitles return and can appear again for a 
     }),
   );
   await expect(status).toContainText("Waiting for subtitles…");
-  await expect(page.locator("#subtitle-text")).toHaveText("");
 });
 
 test("normal subtitle gaps and transient diagnostics leave the movie quiet", async ({ page }) => {
@@ -347,7 +326,10 @@ test("normal subtitle gaps and transient diagnostics leave the movie quiet", asy
   );
   const subtitles = page.locator("#subtitle-container");
   await expect(subtitles).toBeVisible();
-  await expect(page.locator("#overlay-session-status")).toBeHidden();
+  await expect(page.locator("#translation-island")).not.toHaveAttribute(
+    "data-state",
+    /interrupted|engineStopped|failed|waiting/,
+  );
   const before = await subtitles.boundingBox();
   for (const [captureId, displayState, warnings] of [
     [2, "sourceUnreadable", ["garbled"]],
@@ -369,7 +351,10 @@ test("normal subtitle gaps and transient diagnostics leave the movie quiet", asy
       { captureId, displayState, warnings },
     );
     await expect(page.locator("#subtitle-text")).toHaveText("A readable subtitle");
-    await expect(page.locator("#overlay-session-status")).toBeHidden();
+    await expect(page.locator("#translation-island")).not.toHaveAttribute(
+      "data-state",
+      /interrupted|engineStopped|failed|waiting/,
+    );
     expect(await subtitles.boundingBox()).toEqual(before);
   }
   await page.evaluate(() => {
@@ -391,7 +376,9 @@ test("normal subtitle gaps and transient diagnostics leave the movie quiet", asy
   await expect(subtitles).toHaveClass(/hidden/);
   await expect(subtitles).toHaveCSS("opacity", "0");
   await expect(page.locator("#subtitle-text")).toHaveText("");
-  await expect(page.locator("#overlay-session-status")).toContainText("Waiting for subtitles…");
+  await expect(page.locator("#translation-island .island-face:not([inert])")).toContainText(
+    "Waiting for subtitles…",
+  );
   await page.evaluate(() => {
     window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 8, state: "active" });
     window.overlayTest.emit("translation-update", {
@@ -406,15 +393,21 @@ test("normal subtitle gaps and transient diagnostics leave the movie quiet", asy
   });
   await expect(page.locator("#subtitle-text")).toHaveText("A readable subtitle");
   await expect(subtitles).toBeVisible();
-  await expect(page.locator("#overlay-session-status")).toBeHidden();
+  await expect(page.locator("#translation-island")).not.toHaveAttribute(
+    "data-state",
+    /interrupted|engineStopped|failed|waiting/,
+  );
 });
 
 test("preparation and actionable failures do not move subtitle geometry", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install();
-  await openOverlay(page);
-  const status = page.locator("#overlay-session-status");
-  await expect(status).toContainText("Preparing translation…");
-  await expect(status.getByRole("button")).toBeHidden();
+  await openOverlay(page, undefined, "en", true, false);
+  await page.evaluate(() => window.overlayTest.emit("overlay-preparing", { requestId: "one" }));
+  const status = page.locator("#translation-island .island-face:not([inert])");
+  await expect(status).toContainText("Loading the translation model…");
+  await expect(status.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await page.evaluate(() => window.overlayTest.start(1, "one"));
   await page.evaluate(() =>
     window.overlayTest.emit("translation-update", {
       sessionId: 1,
@@ -443,7 +436,9 @@ test("preparation and actionable failures do not move subtitle geometry", async 
   await page.evaluate(() =>
     window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 2, state: "active" }),
   );
-  await expect(status).toBeHidden();
+  await expect(status).toHaveAttribute("data-kind", "started");
+  await page.clock.runFor(400);
+  await moveCursor(page, { x: 900, y: 600 });
   await page.clock.runFor(400);
   expect(await clickThrough(page)).toBe(true);
   await page.evaluate(() => {
@@ -464,7 +459,7 @@ test("preparation and actionable failures do not move subtitle geometry", async 
   await expect(status).toContainText("Translation engine stopped.");
   await expect(status.getByRole("button", { name: "Exit to Home" })).toBeVisible();
   await status.getByRole("button", { name: "Exit to Home" }).click();
-  await expect(page.getByRole("button", { name: "Exit translation", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Exit to Home" })).toBeDisabled();
   expect(
     await page.evaluate(
       () => window.overlayTest.calls.filter((call) => call.command === "exit_translation").length,
@@ -525,7 +520,9 @@ test("Chinese overlay switches controls and interruption copy while preserving s
 }) => {
   await openOverlay(page, undefined, "zh-CN");
   await expect(page.getByRole("button", { name: "字幕样式", exact: true })).toBeVisible();
-  await expect(page.locator("#overlay-session-status")).toContainText("正在准备翻译…");
+  await expect(page.locator("#translation-island .island-face:not([inert])")).toContainText(
+    "正在等待字幕…",
+  );
   await page.evaluate(() => {
     window.overlayTest.emit("translation-update", {
       sessionId: 1,
@@ -537,11 +534,13 @@ test("Chinese overlay switches controls and interruption copy while preserving s
     });
     window.overlayTest.emit("capture-status", { isError: true });
   });
-  await expect(page.locator("#overlay-session-status")).toContainText("翻译已中断。");
+  await expect(page.locator("#translation-island .island-face:not([inert])")).toContainText(
+    "翻译已中断。",
+  );
   const before = await page.locator("#subtitle-container").boundingBox();
   await page.evaluate(() => window.overlayTest.emit("ui-language-changed", "en"));
-  await expect(page.getByRole("button", { name: "Subtitle style", exact: true })).toBeVisible();
-  await expect(page.locator("#overlay-session-status")).toContainText(
+  await expect(page.getByRole("button", { name: "Exit to Home" })).toBeVisible();
+  await expect(page.locator("#translation-island .island-face:not([inert])")).toContainText(
     "Translation is interrupted.",
   );
   await expect(page.locator("#subtitle-text")).toHaveText(
@@ -582,4 +581,79 @@ test("the capture outline gives direct resize and keeps a separate move band", a
   await moveCursor(page, { x: 850, y: 390 });
   await page.mouse.move(850, 390);
   await expect(frame).toHaveClass(/faded/, { timeout: 6500 });
+});
+
+test("morph hit testing follows the painted island and its rounded corners", async ({ page }) => {
+  await openOverlay(page, undefined, "en", true, false);
+  const island = page.locator("#translation-island");
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-preparing", { requestId: "one" });
+    const size = document.querySelector("#translation-island").getAnimations()[0];
+    size.pause();
+    size.currentTime = 65;
+  });
+  const partial = await island.boundingBox();
+  await moveCursor(page, { x: partial.x + partial.width / 2, y: partial.y + partial.height / 2 });
+  await expect.poll(() => clickThrough(page)).toBe(false);
+  await moveCursor(page, { x: partial.x - 2, y: partial.y + partial.height / 2 });
+  await expect.poll(() => clickThrough(page)).toBe(true);
+  await moveCursor(page, { x: partial.x + 1, y: partial.y + 1 });
+  await expect.poll(() => clickThrough(page)).toBe(true);
+  await island.evaluate((el) => el.getAnimations()[0].finish());
+  const full = await island.boundingBox();
+  expect(full.width).toBeGreaterThan(partial.width);
+  expect(full.x + full.width).toBeCloseTo(partial.x + partial.width, 0);
+  await moveCursor(page, { x: partial.x - 2, y: full.y + full.height / 2 });
+  await expect.poll(() => clickThrough(page)).toBe(false);
+});
+
+test("reduced motion swaps immediately and measures elapsed time without rotating the orbit", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await openOverlay(page, undefined, "zh-CN", true, false);
+  await page.evaluate(() => window.overlayTest.emit("overlay-preparing", { requestId: "one" }));
+  const island = page.locator("#translation-island");
+  await expect(island.locator(".island-time")).toBeHidden();
+  await expect(island.locator(".island-orbit")).toHaveCSS("animation-name", "none");
+  await page.clock.runFor(3050);
+  await expect(island.locator(".island-time")).toHaveText("3 秒");
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-session-started", {
+      requestId: "one",
+      sessionId: 1,
+      sourceLanguage: "de-DE",
+      targetLanguage: "ja-JP",
+    });
+    window.overlayTest.line(1, 830);
+  });
+  await expect(island).toContainText("德语");
+  await expect(island).toContainText("日语");
+  expect(await island.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await page.clock.runFor(2400);
+  await expect(island.locator(".island-time")).toHaveText("0.8 秒");
+  await expect(island.locator(".island-time")).toHaveAttribute("aria-label", /耗时中位数/);
+});
+
+test("long startup errors keep the recovery action outside a full-width crop", async ({ page }) => {
+  await openOverlay(
+    page,
+    { x: 0, y: 330, width: page.viewportSize().width, height: 100 },
+    "en",
+    true,
+    false,
+  );
+  const details = "<unavailable> ".repeat(200);
+  await page.evaluate((message) => {
+    window.overlayTest.emit("overlay-preparing", { requestId: "failed" });
+    window.overlayTest.emit("overlay-preparation-failed", { requestId: "failed", message });
+  }, details);
+  const island = page.locator("#translation-island");
+  const alert = island.getByRole("alert");
+  await expect(alert).toHaveText(details.trim());
+  expect(await alert.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await expect(island.getByRole("button", { name: "Exit to Home" })).toBeInViewport({ ratio: 1 });
+  const box = await island.boundingBox();
+  expect(box.y + box.height).toBeLessThan(330);
 });

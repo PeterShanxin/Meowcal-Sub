@@ -1,32 +1,3 @@
-.overlay-toolbar {
-  position: fixed;
-  padding: 4px 7px;
-  color: var(--text-1);
-  background: var(--surface-menu);
-  border: 1px solid var(--line-control);
-  border-radius: 999px;
-  box-shadow: var(--inset-highlight);
-  pointer-events: auto;
-  cursor: default;
-  z-index: 100;
-}
-
-.overlay-toolbar[hidden],
-.overlay-toolbar-error[hidden] {
-  display: none;
-}
-
-.overlay-toolbar:has(.overlay-toolbar-error:not([hidden])) {
-  border-radius: var(--radius-lg);
-}
-
-.overlay-toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  justify-content: flex-end;
-}
-
 .overlay-tool-button {
   display: grid;
   place-items: center;
@@ -69,21 +40,6 @@
   display: block;
   width: 18px;
   height: 18px;
-}
-
-.overlay-toolbar-divider {
-  width: 1px;
-  height: 16px;
-  background: var(--line-control);
-}
-
-.overlay-toolbar-error {
-  max-width: 240px;
-  padding: 6px 8px;
-  color: var(--danger);
-  font-size: 12px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
 /* =============================================================================

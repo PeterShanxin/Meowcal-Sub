@@ -21,6 +21,7 @@ export async function openOverlay(
   region = { x: 100, y: 180, width: 350, height: 100 },
   uiLanguage = "en",
   captureExcluded = true,
+  startSession = true,
 ) {
   await page.addInitScript(
     ({ captureRegion, uiLanguage, captureExcluded }) => {
@@ -33,10 +34,31 @@ export async function openOverlay(
       window.overlayTest = {
         region: captureRegion,
         calls: [],
+        events: [],
+        sessionId: 0,
+        start(sessionId = this.sessionId + 1, requestId) {
+          this.emit("overlay-session-started", {
+            sessionId,
+            requestId,
+            sourceLanguage: "ja-JP",
+            targetLanguage: "zh-CN",
+          });
+        },
+        line(captureId = 1, totalMs = 800) {
+          this.emit("translation-update", {
+            sessionId: this.sessionId,
+            captureId,
+            displayState: "translated",
+            translated: "A subtitle",
+            timestamp: Date.now(),
+            totalMs,
+          });
+        },
         exitFailure: null,
         pendingExit: null,
         cursor: { x: captureRegion.x * devicePixelRatio, y: captureRegion.y * devicePixelRatio },
         emit(name, payload) {
+          if (name === "overlay-session-started") this.sessionId = payload.sessionId;
           for (const listener of listeners.get(name) ?? []) listener({ payload });
         },
       };
@@ -75,7 +97,10 @@ export async function openOverlay(
             listeners.get(name).push(callback);
             return () => {};
           },
-          async emit() {},
+          async emit(name, payload) {
+            window.overlayTest.events.push({ name, payload });
+            if (name === "overlay-start-decision") await window.sendToHome?.(name, payload);
+          },
         },
         webview: { getCurrentWebview: () => ({ setBackgroundColor: async () => {} }) },
         window: {
@@ -92,6 +117,7 @@ export async function openOverlay(
   await page.goto("/overlay.html");
   await expect.poll(() => page.locator("#capture-frame").getAttribute("style")).toContain("width");
   await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
+  if (startSession) await page.evaluate(() => window.overlayTest.start());
   await page.locator("#capture-frame").hover({ position: { x: 20, y: 10 } });
 }
 
