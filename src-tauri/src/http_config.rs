@@ -118,6 +118,7 @@ pub async fn save_settings(
     {
         let live = lock_or_recover(&state.config);
         settings.ui_language = live.ui_language;
+        settings.translation_shortcuts = live.translation_shortcuts.clone();
         settings.overlay.subtitle_plate = live.overlay.subtitle_plate.clone();
     }
     persist_settings(&state, settings).await

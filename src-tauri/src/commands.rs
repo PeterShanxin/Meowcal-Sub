@@ -193,16 +193,10 @@ pub async fn set_capture_region(
 pub async fn get_capture_region(
     app: AppHandle,
     state: State<'_, AppState>,
-    use_cursor: Option<bool>,
     window: tauri::WebviewWindow,
 ) -> Result<Option<CaptureRegion>, String> {
     state.startup_gate.wait_until_ready().await?;
-    crate::display_session::region_for_action(
-        &app,
-        &state,
-        use_cursor.unwrap_or(false),
-        window.label() == "selector",
-    )
+    crate::display_session::region_for_action(&app, &state, window.label() == "selector")
 }
 
 #[tauri::command]
@@ -304,7 +298,7 @@ pub async fn get_translation_diagnostics(
 pub async fn start_translation(
     app: AppHandle,
     state: State<'_, AppState>,
-    use_cursor: Option<bool>,
+    shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
 ) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
     let _transition = state.session_lifecycle.control.lock().await;
@@ -315,7 +309,7 @@ pub async fn start_translation(
     }
     state.session_lifecycle.wait_stopped().await?;
 
-    let selection = crate::display_session::for_start(&app, &state, use_cursor.unwrap_or(false))?;
+    let selection = crate::display_session::for_start(&app, &state, shortcut_monitor)?;
     let region = selection.region;
     let scale_factor = selection.monitor.scale_factor;
 

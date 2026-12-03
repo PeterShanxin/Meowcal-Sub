@@ -29,13 +29,32 @@ export function shortcutError(code: string): string {
 }
 
 export function shortcutFromKey(
-  event: Pick<KeyboardEvent, "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey" | "repeat">,
+  event: Pick<
+    KeyboardEvent,
+    | "code"
+    | "key"
+    | "ctrlKey"
+    | "altKey"
+    | "shiftKey"
+    | "metaKey"
+    | "repeat"
+    | "isComposing"
+    | "getModifierState"
+  >,
 ): string | null {
-  if (event.repeat || event.metaKey || (!event.ctrlKey && !event.altKey)) return null;
-  const key = /^(?:Key([A-Z])|Digit([0-9])|(F(?:[1-9]|1[01])))$/
-    .exec(event.code)
-    ?.slice(1)
-    .find(Boolean);
+  if (
+    event.repeat ||
+    event.isComposing ||
+    event.metaKey ||
+    event.getModifierState("AltGraph") ||
+    (!event.ctrlKey && !event.altKey)
+  )
+    return null;
+  // RegisterHotKey consumes logical letter VKs, not physical key positions.
+  const key =
+    event.code.startsWith("Key") && /^[A-Za-z]$/.test(event.key)
+      ? event.key.toUpperCase()
+      : /^(?:Digit([0-9])|(F(?:[1-9]|1[01])))$/.exec(event.code)?.slice(1).find(Boolean);
   if (!key || (key === "F4" && event.altKey && !event.ctrlKey && !event.shiftKey)) return null;
   return [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", key]
     .filter(Boolean)

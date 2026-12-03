@@ -171,7 +171,11 @@ fn register(hwnd: HWND, bindings: [Chord; 2]) -> Result<(), &'static str> {
     Ok(())
 }
 
-fn apply(app: &AppHandle, config: &TranslationShortcuts) -> Result<(), &'static str> {
+fn apply(
+    app: &AppHandle,
+    config: &TranslationShortcuts,
+    keep_working_pair: bool,
+) -> Result<(), &'static str> {
     let requested = requested(config)?;
     let runtime = app.state::<ShortcutRuntime>();
     let mut native = lock_or_recover(&runtime.0);
@@ -184,24 +188,38 @@ fn apply(app: &AppHandle, config: &TranslationShortcuts) -> Result<(), &'static 
     }
 
     let hwnd = hwnd(app)?;
-    let previous = native.registered.take();
-    if previous.is_some() {
-        unregister(hwnd);
-    }
-    if let Some(bindings) = requested {
-        if let Err(error) = register(hwnd, bindings) {
-            native.registered = previous.filter(|bindings| register(hwnd, *bindings).is_ok());
-            native.error = if native.registered.is_none() {
-                Some(error)
-            } else {
-                None
-            };
-            return Err(error);
+    native.replace(
+        requested,
+        keep_working_pair,
+        || unregister(hwnd),
+        |bindings| register(hwnd, bindings),
+    )
+}
+
+impl NativeStatus {
+    fn replace(
+        &mut self,
+        requested: Option<[Chord; 2]>,
+        keep_working_pair: bool,
+        unregister: impl FnOnce(),
+        register: impl Fn([Chord; 2]) -> Result<(), &'static str>,
+    ) -> Result<(), &'static str> {
+        let previous = self.registered.take();
+        if previous.is_some() {
+            unregister();
         }
+        if let Some(bindings) = requested {
+            if let Err(error) = register(bindings) {
+                self.registered =
+                    previous.filter(|bindings| keep_working_pair && register(*bindings).is_ok());
+                self.error = self.registered.is_none().then_some(error);
+                return Err(error);
+            }
+        }
+        self.registered = requested;
+        self.error = None;
+        Ok(())
     }
-    native.registered = requested;
-    native.error = None;
-    Ok(())
 }
 
 unsafe extern "system" fn on_message(
@@ -254,7 +272,7 @@ pub fn setup(app: &AppHandle, config: &TranslationShortcuts) {
             return Err("SHORTCUT_UNAVAILABLE");
         }
         lock_or_recover(&app.state::<ShortcutRuntime>().0).attached = true;
-        apply(app, config)
+        apply(app, config, false)
     };
     if let Err(error) = setup() {
         lock_or_recover(&app.state::<ShortcutRuntime>().0).error = Some(error);
@@ -291,11 +309,15 @@ pub async fn get_translation_shortcuts(
     Ok(status(&app, &state))
 }
 
-async fn apply_from_command(app: &AppHandle, config: TranslationShortcuts) -> Result<(), String> {
+async fn apply_from_command(
+    app: &AppHandle,
+    config: TranslationShortcuts,
+    keep_working_pair: bool,
+) -> Result<(), String> {
     let (send, receive) = tokio::sync::oneshot::channel();
     let handle = app.clone();
     app.run_on_main_thread(move || {
-        let _ = send.send(apply(&handle, &config));
+        let _ = send.send(apply(&handle, &config, keep_working_pair));
     })
     .map_err(|_| "SHORTCUT_UNAVAILABLE".to_string())?;
     receive
@@ -316,7 +338,7 @@ pub async fn set_translation_shortcuts(
     requested(&config).map_err(str::to_string)?;
     let _save = state.settings_save.lock().await;
     let previous = lock_or_recover(&state.config).translation_shortcuts.clone();
-    apply_from_command(&app, config.clone()).await?;
+    apply_from_command(&app, config.clone(), true).await?;
     let save_handle = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let state = save_handle.state::<AppState>();
@@ -328,7 +350,7 @@ pub async fn set_translation_shortcuts(
     })
     .await;
     if !matches!(result, Ok(Ok(_))) {
-        let _ = apply_from_command(&app, previous).await;
+        let _ = apply_from_command(&app, previous, false).await;
         return Err("SHORTCUT_SAVE_FAILED".into());
     }
     Ok(status(&app, &state))

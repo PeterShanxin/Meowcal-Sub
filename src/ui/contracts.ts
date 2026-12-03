@@ -220,3 +220,9 @@ declare global {
     };
   }
 }
+
+export interface AreaSelectionOutcome {
+  requestId: string;
+  region: CaptureRegion | null;
+  startTranslation: boolean;
+}

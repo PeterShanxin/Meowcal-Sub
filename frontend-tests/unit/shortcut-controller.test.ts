@@ -4,6 +4,11 @@ import { defaultSettings } from "../../src/ui/settings-defaults";
 import type { UiSnapshot } from "../../src/ui/contracts";
 import type { ShortcutStatus } from "../../src/ui/shortcut-settings";
 
+const monitor = {
+  deviceId: "screen-a",
+  bounds: { x: 0, y: 0, width: 1600, height: 900 },
+  scaleFactor: 1,
+};
 const keys: ShortcutStatus = {
   config: { enabled: true, selectArea: "Alt+1", startSaved: "Alt+2" },
   active: true,
@@ -18,7 +23,8 @@ function setup() {
   const start = vi.fn(async () => {});
   const invoke = vi.fn(async (command: string, _args?: unknown) => {
     if (command === "get_translation_shortcuts") return keys;
-    if (command === "get_capture_region") return region;
+    if (command === "get_translation_shortcut_target")
+      return { monitor, hasSavedArea: region !== null };
     throw "SELECT_SHORTCUT_IN_USE";
   });
   const snapshot: UiSnapshot = {
@@ -77,13 +83,13 @@ describe("global shortcut routing", () => {
     const app = setup();
     const stop = await app.controller.listen();
     app.trigger("select");
-    expect(app.start).toHaveBeenLastCalledWith(false, true);
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(false, monitor));
     app.trigger("continue");
-    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(true, true));
-    expect(app.invoke).toHaveBeenCalledWith("get_capture_region", { useCursor: true });
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(true, monitor));
+    expect(app.invoke).toHaveBeenCalledWith("get_translation_shortcut_target");
     app.noSavedArea();
     app.trigger("continue");
-    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(false, true));
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(false, monitor));
     stop();
     expect(app.stop).toHaveBeenCalledOnce();
   });
@@ -94,6 +100,9 @@ describe("global shortcut routing", () => {
     app.snapshot.screen = "settings";
     app.trigger("select");
     app.snapshot.screen = "home";
+    app.snapshot.settingsRead = "error";
+    app.trigger("select");
+    app.snapshot.settingsRead = "ready";
     app.snapshot.running = true;
     app.trigger("select");
     app.trigger("unrelated");

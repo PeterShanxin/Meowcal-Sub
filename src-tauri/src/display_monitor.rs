@@ -55,12 +55,9 @@ pub fn current(app: &AppHandle) -> Result<CaptureMonitor, String> {
 }
 
 /// Use the pointer display for actions started outside the main window.
-pub fn for_action(app: &AppHandle, use_cursor: bool) -> Result<CaptureMonitor, String> {
+pub fn under_cursor(app: &AppHandle) -> Result<CaptureMonitor, String> {
     use windows::Win32::Foundation::POINT;
     use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-    if !use_cursor {
-        return current(app);
-    }
     let mut point = POINT::default();
     // SAFETY: point points to a writable Win32 POINT.
     unsafe { GetCursorPos(&mut point) }.map_err(|e| e.to_string())?;

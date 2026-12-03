@@ -19,9 +19,7 @@ fn defaults_are_enabled_and_resolve_to_distinct_ctrl_alt_letters() {
         ]
     );
     assert!(bindings[0].matches_message(LPARAM((isize::from(b'R') << 16) | modifiers as isize)));
-    assert!(
-        !bindings[0].matches_message(LPARAM((isize::from(b'T') << 16) | modifiers as isize))
-    );
+    assert!(!bindings[0].matches_message(LPARAM((isize::from(b'T') << 16) | modifiers as isize)));
 }
 
 #[test]
@@ -80,4 +78,36 @@ fn no_bare_keys_reserved_functions_or_duplicate_bindings() {
         }),
         Err("DUPLICATE_SHORTCUT")
     );
+}
+
+#[test]
+fn failed_restore_never_reactivates_an_unsaved_pair() {
+    let persisted = requested(&TranslationShortcuts::default())
+        .unwrap()
+        .unwrap();
+    let unsaved = requested(&TranslationShortcuts {
+        select_area: "Alt+1".into(),
+        ..TranslationShortcuts::default()
+    })
+    .unwrap()
+    .unwrap();
+    let mut native = NativeStatus {
+        attached: true,
+        registered: Some(unsaved),
+        error: None,
+    };
+    let released = std::cell::Cell::new(false);
+    let result = native.replace(
+        Some(persisted),
+        false,
+        || released.set(true),
+        |attempted| {
+            assert_eq!(attempted, persisted);
+            Err("SELECT_SHORTCUT_IN_USE")
+        },
+    );
+    assert!(released.get());
+    assert_eq!(result, Err("SELECT_SHORTCUT_IN_USE"));
+    assert_eq!(native.registered, None);
+    assert_eq!(native.error, Some("SELECT_SHORTCUT_IN_USE"));
 }

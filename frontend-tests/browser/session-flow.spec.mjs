@@ -16,6 +16,12 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
     const listeners = new Map();
     window.sessionTest = {
       region: savedRegion,
+      shortcutMonitor: {
+        deviceId: "display-a",
+        bounds: { x: 0, y: 0, width: 1600, height: 900 },
+        scaleFactor: 1,
+      },
+      pointerDisplay: "display-a",
       calls: [],
       selection: null,
       running: false,
@@ -51,6 +57,12 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
           }
           if (command === "get_ocr_languages") return [];
           if (command === "get_capture_region") return app.region;
+          if (command === "get_translation_shortcut_target")
+            return {
+              monitor: { ...app.shortcutMonitor, deviceId: app.pointerDisplay },
+              hasSavedArea: !!app.region,
+            };
+          if (command === "save_settings") app.pointerDisplay = "display-b";
           if (command === "get_display_context")
             return { multipleDisplays: app.multipleDisplays ?? false, region: app.region };
           if (command === "is_translation_running") return app.running;
@@ -448,10 +460,10 @@ test("native shortcut events use the pointer display and reuse only a valid save
   await openMain(page);
   await expect(
     page.getByRole("button", { name: "Select subtitle area", exact: true }),
-  ).toHaveAttribute("aria-keyshortcuts", "Ctrl+Alt+R");
+  ).toHaveAttribute("aria-keyshortcuts", "Control+Alt+R");
   await expect(
     page.getByRole("button", { name: "Start with saved area", exact: true }),
-  ).toHaveAttribute("aria-keyshortcuts", "Ctrl+Alt+T");
+  ).toHaveAttribute("aria-keyshortcuts", "Control+Alt+T");
   await page.evaluate(() => window.sessionTest.emit("translation-shortcut-invoked", "continue"));
   await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
   expect(
@@ -460,7 +472,19 @@ test("native shortcut events use the pointer display and reuse only a valid save
         .filter((c) => c.command === "start_translation" || c.command === "request_area_selection")
         .map((c) => [c.command, c.args]),
     ),
-  ).toEqual([["start_translation", { useCursor: true }]]);
+  ).toEqual([
+    [
+      "start_translation",
+      {
+        shortcutMonitor: {
+          deviceId: "display-a",
+          bounds: { x: 0, y: 0, width: 1600, height: 900 },
+          scaleFactor: 1,
+        },
+      },
+    ],
+  ]);
+  expect(await page.evaluate(() => window.sessionTest.pointerDisplay)).toBe("display-b");
 });
 
 test("continue without a valid region opens the same explicit confirmation flow", async ({
@@ -469,9 +493,11 @@ test("continue without a valid region opens the same explicit confirmation flow"
   await openMain(page, null);
   await expect(
     page.getByRole("button", { name: "Select subtitle area", exact: true }),
-  ).toHaveAttribute("aria-keyshortcuts", "Ctrl+Alt+R");
+  ).toHaveAttribute("aria-keyshortcuts", "Control+Alt+R");
   await page.evaluate(() => window.sessionTest.emit("translation-shortcut-invoked", "continue"));
-  await expect.poll(() => page.evaluate(() => window.sessionTest.selection?.useCursor)).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => window.sessionTest.selection?.shortcutMonitor?.deviceId))
+    .toBe("display-a");
   expect(await page.evaluate(() => window.sessionTest.running)).toBe(false);
   await page.evaluate(() => window.sessionTest.confirm(null, false));
   await expect(

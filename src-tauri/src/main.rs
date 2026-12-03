@@ -71,6 +71,7 @@ fn main() {
             meowcal_sub::feedback_send::feedback_send,
             commands::get_settings,
             meowcal_sub::settings_service::save_settings,
+            meowcal_sub::display_session::get_translation_shortcut_target,
             meowcal_sub::translation_shortcuts::get_translation_shortcuts,
             meowcal_sub::translation_shortcuts::set_translation_shortcuts,
             meowcal_sub::ui_language::get_system_ui_language,

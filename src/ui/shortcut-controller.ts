@@ -3,10 +3,21 @@ import { errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import type { ShortcutConfig, ShortcutStatus } from "./shortcut-settings";
 
+export interface ShortcutMonitor {
+  deviceId: string;
+  bounds: CaptureRegion;
+  scaleFactor: number;
+}
+
+interface ShortcutTarget {
+  monitor: ShortcutMonitor;
+  hasSavedArea: boolean;
+}
+
 interface Session {
   current(): UiSnapshot;
   publish(patch: Partial<UiSnapshot>): void;
-  start(useSavedArea: boolean, useCursor: boolean): Promise<void>;
+  start(useSavedArea: boolean, shortcutMonitor: ShortcutMonitor): Promise<void>;
 }
 
 export class ShortcutController {
@@ -27,23 +38,30 @@ export class ShortcutController {
     return window.TauriBridge.invoke<ShortcutStatus>("get_translation_shortcuts").catch(() => null);
   }
 
+  private canStart(): boolean {
+    const snapshot = this.session.current();
+    const presentation = deriveHomePresentation(snapshot);
+    return (
+      Boolean(snapshot.shortcuts?.active) &&
+      !snapshot.shortcutSaving &&
+      snapshot.settingsRead === "ready" &&
+      !(snapshot.screen === "settings" && document.hasFocus()) &&
+      presentation.action === "start" &&
+      !presentation.actionDisabled
+    );
+  }
+
   private async run(action: unknown): Promise<void> {
     if (action !== "select" && action !== "continue") return;
-    const snapshot = this.session.current();
-    if (
-      !snapshot.shortcuts?.active ||
-      snapshot.shortcutSaving ||
-      (snapshot.screen === "settings" && document.hasFocus()) ||
-      deriveHomePresentation(snapshot).action !== "start"
-    )
-      return;
-    const region =
-      action === "continue"
-        ? await window.TauriBridge.invoke<CaptureRegion | null>("get_capture_region", {
-            useCursor: true,
-          }).catch(() => null)
-        : null;
-    await this.session.start(region !== null, true);
+    if (!this.canStart()) return;
+    const target = await window.TauriBridge.invoke<ShortcutTarget>(
+      "get_translation_shortcut_target",
+    ).catch((error: unknown) => {
+      this.session.publish({ error: errorMessage(error) });
+      return null;
+    });
+    if (target && this.canStart())
+      await this.session.start(action === "continue" && target.hasSavedArea, target.monitor);
   }
 
   async save(config: ShortcutConfig): Promise<void> {

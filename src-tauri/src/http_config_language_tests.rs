@@ -112,3 +112,33 @@ fn a_failed_http_language_save_preserves_the_live_preference() {
         assert_eq!(unchanged.ui_language, UiLanguage::System);
     });
 }
+
+#[test]
+fn stale_http_settings_keep_the_desktop_shortcuts() {
+    let _guard = provenance_lock();
+    remember_provenance(Provenance::Authoritative);
+    let path = temp_dir("shortcut-settings-route").join("config.json");
+    let shortcuts = crate::translation_shortcuts::TranslationShortcuts {
+        enabled: false,
+        select_area: "Alt+1".into(),
+        start_saved: "Alt+8".into(),
+    };
+    let config = AppConfig {
+        translation_shortcuts: shortcuts.clone(),
+        ..registered()
+    };
+    let server = TestServer::new(create_router(state(config, path.clone())));
+    tokio_test::block_on(async {
+        server
+            .post("/api/settings")
+            .json(&AppConfig::default())
+            .await
+            .assert_status_ok();
+        let saved: AppConfig = server.get("/api/settings").await.json();
+        assert_eq!(saved.translation_shortcuts, shortcuts);
+    });
+    let LoadOutcome::Loaded(on_disk) = read_from(&path) else {
+        panic!("saved settings");
+    };
+    assert_eq!(on_disk.translation_shortcuts, shortcuts);
+}
