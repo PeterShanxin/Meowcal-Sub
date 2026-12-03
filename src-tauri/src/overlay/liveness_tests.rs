@@ -180,3 +180,16 @@ fn mark_ready_keeps_the_latest_bootstrap() {
 
     assert_eq!(state.ready_at, Some(later(t0, Duration::from_secs(5))));
 }
+
+#[test]
+fn a_failure_can_be_presented_after_ready_or_a_recent_heartbeat() {
+    let now = start();
+    let mut state = LivenessState::default();
+    assert!(!state.can_present(now));
+    state.mark_ready(now);
+    assert!(state.can_present(now));
+    let stale = later(now, HEARTBEAT_STALE_AFTER + Duration::from_secs(1));
+    assert!(!state.can_present(stale));
+    state.mark_heartbeat(stale);
+    assert!(state.can_present(stale));
+}

@@ -38,6 +38,8 @@
         'close_area_selector',
         'prepare_translation',
         'cancel_translation_preparation',
+        'fail_translation_preparation',
+        'dismiss_preparation_failure',
         'start_translation',
         'stop_translation',
         'exit_translation',

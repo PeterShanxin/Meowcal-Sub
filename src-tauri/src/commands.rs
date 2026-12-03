@@ -291,16 +291,9 @@ pub async fn start_translation(
     state: State<'_, AppState>,
     request_id: Option<String>,
     shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
-) -> Result<(), String> {
-    state.startup_gate.wait_until_ready().await?;
+) -> Result<(), overlay::preparation::StartError> {
     let mut preparation = state.session_lifecycle.control.lock().await;
     info!("Starting translation...");
-
-    if state.is_translation_running() {
-        return Err("Translation is already running".into());
-    }
-    state.session_lifecycle.wait_stopped().await?;
-
     let selection = overlay::preparation::for_capture(
         &app,
         &state,
@@ -324,14 +317,16 @@ pub async fn start_translation(
         )
     };
 
-    app.emit(
-        "overlay-session-started",
-        serde_json::json!({
-            "sessionId": session_id, "requestId": request_id,
-            "sourceLanguage": source_language, "targetLanguage": target_language,
-        }),
-    )
-    .map_err(|error| error.to_string())?;
+    preparation.started(
+        &app,
+        &pipeline_clock,
+        overlay::preparation::StartedSession {
+            session_id,
+            request_id,
+            source_language: source_language.clone(),
+            target_language: target_language.clone(),
+        },
+    )?;
 
     *lock_or_recover(&state.is_running) = true;
     let recognition_mode = crate::ocr::RecognitionMode::from_config(&translation_config);
