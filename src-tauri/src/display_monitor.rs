@@ -54,6 +54,28 @@ pub fn current(app: &AppHandle) -> Result<CaptureMonitor, String> {
     describe(&monitor)
 }
 
+/// Use the pointer display for actions started outside the main window.
+pub fn for_action(app: &AppHandle, use_cursor: bool) -> Result<CaptureMonitor, String> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    if !use_cursor {
+        return current(app);
+    }
+    let mut point = POINT::default();
+    // SAFETY: point points to a writable Win32 POINT.
+    unsafe { GetCursorPos(&mut point) }.map_err(|e| e.to_string())?;
+    available(app)?
+        .into_iter()
+        .find(|monitor| {
+            let bounds = monitor.bounds;
+            point.x >= bounds.x
+                && point.y >= bounds.y
+                && i64::from(point.x) < i64::from(bounds.x) + i64::from(bounds.width)
+                && i64::from(point.y) < i64::from(bounds.y) + i64::from(bounds.height)
+        })
+        .ok_or_else(|| TargetError::DisplayChanged.to_string())
+}
+
 pub fn require_present(app: &AppHandle, target: &CaptureMonitor) -> Result<(), String> {
     if target.is_present(&available(app)?) {
         Ok(())

@@ -57,13 +57,32 @@ pub fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext, Stri
     })
 }
 
-pub fn for_start(app: &AppHandle, state: &AppState) -> Result<CaptureSelection, String> {
+pub fn region_for_action(
+    app: &AppHandle,
+    state: &AppState,
+    use_cursor: bool,
+    from_selector: bool,
+) -> Result<Option<CaptureRegion>, String> {
+    let monitors = display_monitor::available(app)?;
+    if from_selector {
+        return Ok(lock_or_recover(&state.capture).region_for_pending_selector(&monitors));
+    }
+    let current = display_monitor::for_action(app, use_cursor)?;
+    let running = state.is_translation_running();
+    Ok(lock_or_recover(&state.capture).visible_region(&current, running, &monitors))
+}
+
+pub fn for_start(
+    app: &AppHandle,
+    state: &AppState,
+    use_cursor: bool,
+) -> Result<CaptureSelection, String> {
     let selection = state
         .current_capture_selection()
         .ok_or_else(|| TargetError::SelectOnCurrentDisplay.to_string())?;
     selection
         .validate_start(
-            &display_monitor::current(app)?,
+            &display_monitor::for_action(app, use_cursor)?,
             &display_monitor::available(app)?,
         )
         .map_err(|e| e.to_string())?;

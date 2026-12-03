@@ -71,6 +71,8 @@ fn main() {
             meowcal_sub::feedback_send::feedback_send,
             commands::get_settings,
             meowcal_sub::settings_service::save_settings,
+            meowcal_sub::translation_shortcuts::get_translation_shortcuts,
+            meowcal_sub::translation_shortcuts::set_translation_shortcuts,
             meowcal_sub::ui_language::get_system_ui_language,
             meowcal_sub::ui_language::set_ui_language,
             commands::set_capture_region,
@@ -124,6 +126,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .manage(meowcal_sub::translation_shortcuts::ShortcutRuntime::default())
         .on_page_load(meowcal_sub::window_lifecycle::handle_page_load)
         // Set up the system tray icon
         .setup(move |app| {
@@ -159,6 +162,10 @@ fn main() {
             // Create menu items and the tray icon
             meowcal_sub::tray::setup(app)?;
             meowcal_sub::ui_language::apply(app.handle(), loaded_config.ui_language);
+            meowcal_sub::translation_shortcuts::setup(
+                app.handle(),
+                &loaded_config.translation_shortcuts,
+            );
             app.state::<AppState>().startup_gate.mark_ready();
 
             // Overlay liveness listeners: the frontend announces readiness and

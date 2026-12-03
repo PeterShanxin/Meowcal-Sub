@@ -5,6 +5,7 @@ import { applyRecognition, type RecognitionChoice } from "./recognition";
 import { pickSampleTranslation } from "./sample-translations";
 import { applyLanguageSelection } from "./languages";
 import { backendUnavailablePhase } from "./home-state";
+import { ShortcutController } from "./shortcut-controller";
 import { defaultSettings, mergeSettings, recognitionPresets } from "./settings-defaults";
 import { UpdateController } from "./update-controller";
 import { SettingsWriter } from "./settings-writer";
@@ -50,6 +51,7 @@ export class AppController {
     () => this.snapshot,
   );
   private displays = new DisplayController((patch) => this.publish(patch));
+  readonly shortcuts = new ShortcutController(this);
   private updates = new UpdateController((patch) => this.publish(patch));
   private settingsWriter = new SettingsWriter((save) =>
     this.publish(settingsSaveFeedback(this.snapshot, save)),
@@ -59,17 +61,15 @@ export class AppController {
     private readonly subscriber: (snapshot: UiSnapshot) => void,
     private readonly clock: () => number = () => Date.now(),
   ) {}
-
   current(): UiSnapshot {
     return this.snapshot;
   }
-  private publish(patch: Partial<UiSnapshot>): void {
+  publish(patch: Partial<UiSnapshot>): void {
     if (this.disposed) return;
     this.snapshot = { ...this.snapshot, ...patch };
     if (patch.notice && this.snapshot.busy === "idle") this.expireNotice(patch.notice);
     this.subscriber(this.snapshot);
   }
-
   private expireNotice(notice: string): void {
     if (this.noticeTimer !== null) window.clearTimeout(this.noticeTimer);
     this.noticeTimer = window.setTimeout(() => {
@@ -135,7 +135,7 @@ export class AppController {
         this.initialSetup.closed(event.payload);
       },
     );
-    this.unlisten.push(...sessionUnlisten, wizardUnlisten);
+    this.unlisten.push(...sessionUnlisten, wizardUnlisten, await this.shortcuts.listen());
   }
 
   dispose(): void {
@@ -185,7 +185,7 @@ export class AppController {
       void this.engines.prewarm();
   }
 
-  private async chooseRegion(startTranslation: boolean): Promise<boolean> {
+  private async chooseRegion(startTranslation: boolean, useCursor = false): Promise<boolean> {
     if (this.disposed || this.selectionRequest || this.snapshot.running) return false;
     const requestId = crypto.randomUUID();
     this.selectionRequest = requestId;
@@ -195,7 +195,11 @@ export class AppController {
         requestId: string;
         region: CaptureRegion | null;
         startTranslation: boolean;
-      }>("request_area_selection", { requestId, startTranslation });
+      }>("request_area_selection", {
+        requestId,
+        startTranslation,
+        ...(useCursor ? { useCursor } : {}),
+      });
       if (this.disposed) return false;
       if (result.requestId !== requestId)
         throw new Error("Area selection result did not match the request.");
@@ -256,16 +260,16 @@ export class AppController {
     this.publish({ region, ...display, ...patch });
     await this.engines.finishPreparation(engine);
   }
-  async start(useSavedArea = false): Promise<void> {
+  async start(useSavedArea = false, useCursor = false): Promise<void> {
     if (
       this.disposed ||
       this.snapshot.running ||
       this.snapshot.busy !== "idle" ||
       this.selectionRequest ||
-      (useSavedArea && !this.snapshot.region)
+      (useSavedArea && !useCursor && !this.snapshot.region)
     )
       return;
-    if (!useSavedArea && !(await this.chooseRegion(true))) return;
+    if (!useSavedArea && !(await this.chooseRegion(true, useCursor))) return;
     this.sessionStatus.reset();
     this.publish({ busy: "warming", error: null, notice: null, captureWarning: null });
     try {
@@ -273,7 +277,9 @@ export class AppController {
       await this.engines.ready();
       if (this.disposed) return;
       this.publish({ busy: "starting" });
-      await window.TauriBridge.invoke("start_translation");
+      await (useCursor
+        ? window.TauriBridge.invoke("start_translation", { useCursor })
+        : window.TauriBridge.invoke("start_translation"));
       if (this.current().busy !== "starting") return;
       this.publish({ running: true, busy: "idle", notice: "Translation started" });
     } catch (error) {

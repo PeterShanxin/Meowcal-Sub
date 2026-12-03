@@ -48,6 +48,8 @@
     "scripts/store-submission.mjs",
     "scripts/workflow-runner-policy.mjs",
     "src/ui/settings-writer.ts",
+    "src/ui/shortcut-controller.ts",
+    "src/ui/shortcut-settings.ts",
     "src/ui/display-controller.ts",
     "src/scripts/overlay-session-status.js",
     "src/ui/session-status-controller.ts",

@@ -67,6 +67,7 @@ pub mod pipeline_session;
 pub mod pipeline_translation;
 pub mod session_lifecycle;
 pub mod translation_eligibility;
+pub mod translation_shortcuts;
 
 /// The capture-area selector window and its desktop-snapshot background
 pub mod selector_window;

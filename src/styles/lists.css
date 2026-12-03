@@ -155,3 +155,59 @@ label.list-row {
 .error-actions .support-code {
   margin-left: auto;
 }
+
+.shortcut-input {
+  width: 9.5rem;
+  height: var(--control-sm);
+  padding: 0 8px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--inset-highlight);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.shortcut-input:disabled {
+  opacity: 0.55;
+}
+
+.shortcut-field {
+  display: grid;
+}
+
+.shortcut-field > * {
+  grid-area: 1 / 1;
+}
+
+.shortcut-hint {
+  display: none;
+  align-self: center;
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.shortcut-input:focus {
+  color: transparent;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.shortcut-input:focus + .shortcut-hint {
+  display: block;
+}
+
+.shortcut-note {
+  margin: 0;
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+}
+
+.shortcut-note[role="alert"] {
+  font-weight: 600;
+}

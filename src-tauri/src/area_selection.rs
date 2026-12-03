@@ -123,6 +123,7 @@ pub async fn request_area_selection(
     state: State<'_, AppState>,
     request_id: String,
     start_translation: bool,
+    use_cursor: Option<bool>,
 ) -> Result<SelectionOutcome, String> {
     state.startup_gate.wait_until_ready().await?;
     let receiver = {
@@ -131,7 +132,7 @@ pub async fn request_area_selection(
         if state.is_translation_running() {
             return Err("Stop translation before selecting another area.".into());
         }
-        let monitor = crate::display_monitor::current(&app)?;
+        let monitor = crate::display_monitor::for_action(&app, use_cursor.unwrap_or(false))?;
         let request = SelectionRequest {
             request_id,
             start_translation,

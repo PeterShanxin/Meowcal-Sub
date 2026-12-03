@@ -168,6 +168,14 @@ impl CaptureState {
         CaptureSelection::new(region, monitor.clone())
     }
 
+    pub fn region_for_pending_selector(
+        &self,
+        monitors: &[CaptureMonitor],
+    ) -> Option<CaptureRegion> {
+        let (_, monitor) = self.pending.as_ref()?;
+        self.visible_region(monitor, false, monitors)
+    }
+
     pub fn visible_region(
         &self,
         current: &CaptureMonitor,

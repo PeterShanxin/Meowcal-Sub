@@ -4,9 +4,7 @@ pub use crate::overlay::settings::OverlayConfig;
 use crate::translation_eligibility::Eligibility;
 use serde::{Deserialize, Serialize};
 
-/// The main configuration for the app
-///
-/// This is what gets saved/loaded from settings, and what the UI reads/writes.
+/// Persisted application settings.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 // `default` matches every other config struct here: without it one absent key -
 // what an older config looks like once a field is added - failed the whole parse,
@@ -32,6 +30,7 @@ pub struct AppConfig {
     pub overlay: OverlayConfig,
 
     pub logging: crate::logging_settings::LoggingSettings,
+    pub translation_shortcuts: crate::translation_shortcuts::TranslationShortcuts,
 
     /// Translation backend settings
     pub translation: TranslationConfig,
@@ -352,6 +351,7 @@ impl Default for AppConfig {
             capture_interval_ms: 250,             // Capture every 250ms
             overlay: OverlayConfig::default(),
             logging: Default::default(),
+            translation_shortcuts: Default::default(),
             translation: TranslationConfig::default(),
             last_capture_region: None,
             last_capture_scale_factor: None,

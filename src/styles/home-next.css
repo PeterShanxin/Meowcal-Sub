@@ -136,3 +136,12 @@
   color: var(--text-3);
   font-size: var(--type-caption);
 }
+
+.home-shortcut {
+  flex: none;
+  padding-inline: 0.25rem;
+  font: inherit;
+  font-size: 0.75em;
+  opacity: 0.78;
+  white-space: nowrap;
+}

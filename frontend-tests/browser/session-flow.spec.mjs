@@ -20,6 +20,11 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
       selection: null,
       running: false,
       failStartup: false,
+      shortcuts: {
+        config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
+        active: true,
+        error: null,
+      },
       sessionId: 0,
       emit(name, payload) {
         for (const listener of listeners.get(name) ?? []) listener({ payload });
@@ -38,6 +43,12 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
           const app = window.sessionTest;
           app.calls.push({ command, args });
           if (command === "get_settings") return { autoCheckUpdates: false };
+          if (command === "get_translation_shortcuts") return app.shortcuts;
+          if (command === "set_translation_shortcuts") {
+            if (args.config.selectArea === "Alt+8") throw "SELECT_SHORTCUT_IN_USE";
+            app.shortcuts = { config: args.config, active: args.config.enabled, error: null };
+            return app.shortcuts;
+          }
           if (command === "get_ocr_languages") return [];
           if (command === "get_capture_region") return app.region;
           if (command === "get_display_context")
@@ -429,4 +440,67 @@ test("logging is opt-in and shows the captured-content warning", async ({ page }
       ),
     )
     .toBe("off");
+});
+
+test("native shortcut events use the pointer display and reuse only a valid saved area", async ({
+  page,
+}) => {
+  await openMain(page);
+  await expect(
+    page.getByRole("button", { name: "Select subtitle area", exact: true }),
+  ).toHaveAttribute("aria-keyshortcuts", "Ctrl+Alt+R");
+  await expect(
+    page.getByRole("button", { name: "Start with saved area", exact: true }),
+  ).toHaveAttribute("aria-keyshortcuts", "Ctrl+Alt+T");
+  await page.evaluate(() => window.sessionTest.emit("translation-shortcut-invoked", "continue"));
+  await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
+  expect(
+    await page.evaluate(() =>
+      window.sessionTest.calls
+        .filter((c) => c.command === "start_translation" || c.command === "request_area_selection")
+        .map((c) => [c.command, c.args]),
+    ),
+  ).toEqual([["start_translation", { useCursor: true }]]);
+});
+
+test("continue without a valid region opens the same explicit confirmation flow", async ({
+  page,
+}) => {
+  await openMain(page, null);
+  await expect(
+    page.getByRole("button", { name: "Select subtitle area", exact: true }),
+  ).toHaveAttribute("aria-keyshortcuts", "Ctrl+Alt+R");
+  await page.evaluate(() => window.sessionTest.emit("translation-shortcut-invoked", "continue"));
+  await expect.poll(() => page.evaluate(() => window.sessionTest.selection?.useCursor)).toBe(true);
+  expect(await page.evaluate(() => window.sessionTest.running)).toBe(false);
+  await page.evaluate(() => window.sessionTest.confirm(null, false));
+  await expect(
+    page.getByRole("button", { name: "Select subtitle area", exact: true }),
+  ).toBeEnabled();
+});
+
+test("the shortcuts can be remapped and disabled without replacing an occupied binding", async ({
+  page,
+}) => {
+  await openMain(page);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "Select subtitle area", exact: true });
+  await expect(input).toHaveValue("Ctrl+Alt+R");
+  await expect(input).toHaveCSS("background-image", "none");
+  await expect(page.getByText("Press a new shortcut", { exact: true })).not.toHaveCount(0);
+  await expect(page.getByText("Press a new shortcut", { exact: true }).first()).toBeHidden();
+  await input.click();
+  await expect(page.getByText("Press a new shortcut", { exact: true }).first()).toBeVisible();
+  await input.press("Alt+8");
+  await expect(page.getByRole("alert")).toContainText("already in use");
+  await expect(input).toHaveValue("Ctrl+Alt+R");
+  await input.press("Alt+7");
+  await expect(input).toHaveValue("Alt+7");
+  await page.getByRole("heading", { name: "Global shortcuts" }).click();
+  await expect(page.getByText("Press a new shortcut", { exact: true }).first()).toBeHidden();
+  await page.getByRole("switch", { name: /Enable global shortcuts/ }).uncheck();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Select subtitle area", exact: true }),
+  ).not.toHaveAttribute("aria-keyshortcuts", /./);
 });

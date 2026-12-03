@@ -114,6 +114,7 @@ export class MeowcalApp extends LitElement {
         onUiLanguage: (value) => void this.controller.setUiLanguage(value),
         onAbout: () => (this.aboutOpen = true),
         onLogLevel: (level) => void this.controller.setLogLevel(level),
+        onTranslationShortcuts: (config) => void this.controller.shortcuts.save(config),
         onRecognition: (value) => void this.controller.setRecognitionPreset(value),
         onOcrEngine: (engine) => void this.controller.setRecognition({ engine }),
         onProfile: (profile) => void this.controller.setRecognition(profiles[profile]),

@@ -487,6 +487,13 @@ Shared contracts have one owner before parallel decomposition begins:
   switcher; clearing the native no-activate flag alone does not register it.
   Native close requests invoke the same guarded exit action, preserving the
   overlay renderer for the next session.
+- Global translation shortcuts: the Home HWND owns both registrations and
+  releases them on destruction. A failed edit restores the last registered
+  pair where possible; saving other settings cannot overwrite the pair.
+  New configurations default to Ctrl+Alt+R and Ctrl+Alt+T. Saved bindings
+  and the enable switch are preserved.
+  Shortcut events reuse the same Home selection and readiness controller but
+  resolve and validate the display under the pointer, not the Home window.
 - Subtitle evaluation: `subtitle_eval.rs` and
   `evals/subtitle-eval-v1.json` own the deterministic validator contract and
   opt-in live engine gate. Reports exclude source and translated text while
