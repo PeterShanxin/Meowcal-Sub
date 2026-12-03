@@ -4,15 +4,13 @@ use crate::sync_utils::lock_or_recover;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{
-    webview::{PageLoadEvent, PageLoadPayload},
-    AppHandle, CloseRequestApi, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime,
-    Webview, Window, WindowEvent,
+    webview::PageLoadPayload, AppHandle, CloseRequestApi, Emitter, Manager, Monitor,
+    PhysicalPosition, PhysicalSize, Runtime, Webview, Window, WindowEvent,
 };
 
 const MIN_WINDOW_WIDTH: u32 = 320;
 const MIN_WINDOW_HEIGHT: u32 = 300;
 static MAIN_GEOMETRY_READY: AtomicBool = AtomicBool::new(false);
-static MAIN_PAGE_READY: AtomicBool = AtomicBool::new(false);
 static MAIN_SHOW_SCHEDULED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -106,9 +104,8 @@ pub fn handle_geometry_event(window: &Window, event: &WindowEvent) {
 }
 
 pub fn handle_page_load(webview: &Webview, payload: &PageLoadPayload<'_>) {
-    if webview.label() == "main" && payload.event() == PageLoadEvent::Finished {
-        MAIN_PAGE_READY.store(true, Ordering::Release);
-        show_main_if_ready(webview.app_handle());
+    if webview.label() == "main" {
+        crate::window_startup::main_page_load(webview.app_handle(), payload.event());
     }
 }
 
@@ -204,7 +201,7 @@ pub fn restore_and_show_main(app: &AppHandle, preferences: &WindowPreferences) {
 }
 
 pub(crate) fn show_main_if_ready(app: &AppHandle) {
-    if crate::window_startup::ready_to_show(&MAIN_GEOMETRY_READY, &MAIN_PAGE_READY) {
+    if crate::window_startup::ready_to_show(&MAIN_GEOMETRY_READY) {
         if let Some(window) = app.get_webview_window("main") {
             if MAIN_SHOW_SCHEDULED.swap(true, Ordering::AcqRel) {
                 return;

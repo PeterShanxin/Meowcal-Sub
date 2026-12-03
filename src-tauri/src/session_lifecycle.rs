@@ -1,8 +1,10 @@
+use crate::overlay::preparation::Preparation;
+use crate::startup_gate::StartupGate;
 use crate::sync_utils::lock_or_recover;
 use std::future::Future;
 use std::sync::Mutex;
 use std::time::Duration;
-use tokio::sync::watch;
+use tokio::sync::{watch, MutexGuard};
 use tokio::task::{AbortHandle, JoinHandle};
 
 #[derive(Clone)]
@@ -14,11 +16,28 @@ struct CaptureTask {
 /// Serializes session transitions through capture cleanup and overlay hiding.
 #[derive(Default)]
 pub struct SessionLifecycle {
-    pub control: tokio::sync::Mutex<crate::overlay::preparation::Preparation>,
+    pub control: tokio::sync::Mutex<Preparation>,
     task: Mutex<Option<CaptureTask>>,
 }
 
 impl SessionLifecycle {
+    pub async fn lock_for_start(
+        &self,
+        request_id: Option<&str>,
+        gate: &StartupGate,
+    ) -> Result<MutexGuard<'_, Preparation>, String> {
+        if request_id.is_none() {
+            gate.wait_until_ready().await?;
+        }
+        Ok(self.control.lock().await)
+    }
+
+    pub async fn lock_for_stop(&self) -> MutexGuard<'_, Preparation> {
+        let mut pending = self.control.lock().await;
+        pending.clear();
+        pending
+    }
+
     pub fn monitor(&self, task: JoinHandle<()>) {
         let (finished, done) = watch::channel(false);
         *lock_or_recover(&self.task) = Some(CaptureTask {

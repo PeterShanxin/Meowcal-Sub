@@ -6,8 +6,10 @@ use crate::display_session;
 use crate::pipeline_session::PipelineClock;
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::future::Future;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tokio::sync::Mutex;
 use tracing::warn;
 
 /// Allow the 260 ms WebView frame fade and island collapse to finish before native hide.
@@ -80,13 +82,25 @@ impl Preparation {
         }
     }
 
-    fn cancel(&mut self, id: &str) -> bool {
-        if !matches!(self, Self::Opening(current) | Self::Warming {id: current, ..} if current == id)
-        {
-            return false;
+    async fn cancel(
+        &mut self,
+        id: &str,
+        dismiss: impl Future<Output = Result<(), String>>,
+    ) -> Result<bool, String> {
+        if !matches!(self, Self::Warming {id: current, ..} if current == id) {
+            return Ok(false);
         }
         self.clear();
-        true
+        dismiss.await.map(|()| true)
+    }
+
+    pub(crate) async fn home_reloaded(&mut self, fold: impl Future<Output = Result<(), String>>) {
+        if matches!(self, Self::Opening(_) | Self::Warming { .. }) {
+            self.clear();
+            if let Err(error) = fold.await {
+                warn!(%error, "Could not fold abandoned preparation");
+            }
+        }
     }
 
     fn selected(&self, id: &str) -> Result<&CaptureSelection, StartError> {
@@ -103,25 +117,25 @@ impl Preparation {
     fn consume(
         &mut self,
         id: &str,
-        live: CaptureSelection,
+        live: Option<CaptureSelection>,
+        validate: impl FnOnce(&CaptureSelection) -> Result<(), String>,
+        overlay: &impl PreparationOverlay,
     ) -> Result<CaptureSelection, StartError> {
-        if self.selected(id)? != &live {
-            return Err(TargetError::ExpiredSelection.to_string().into());
+        let selected = self.selected(id)?;
+        let result = match live {
+            Some(live) if &live == selected => validate(&live).map(|()| live),
+            _ => Err(TargetError::ExpiredSelection.to_string()),
+        };
+        match result {
+            Ok(live) => {
+                self.clear();
+                Ok(live)
+            }
+            Err(message) => {
+                self.publish_failure(overlay, id, &message);
+                Err(message.into())
+            }
         }
-        self.clear();
-        Ok(live)
-    }
-
-    fn fail(&mut self, id: &str, message: &str) -> bool {
-        let Ok(selected) = self.selected(id) else {
-            return false;
-        };
-        *self = Self::Failed {
-            id: id.to_owned(),
-            region: selected.region,
-            message: message.to_owned(),
-        };
-        true
     }
 
     fn face(&self) -> Option<(&'static str, Value)> {
@@ -139,57 +153,72 @@ impl Preparation {
         }
     }
 
-    fn publish_failure(&mut self, app: &AppHandle, id: &str, message: &str) -> bool {
-        if !self.fail(id, message) {
+    fn publish_failure(
+        &mut self,
+        overlay: &impl PreparationOverlay,
+        id: &str,
+        message: &str,
+    ) -> bool {
+        let Ok(selected) = self.selected(id) else {
             return false;
-        }
-        let state = app.state::<AppState>();
-        if !crate::sync_utils::lock_or_recover(&state.overlay_liveness).can_present(Instant::now())
-        {
-            self.hide(app);
-        } else if let Err(error) = app.emit(
-            "overlay-preparation-failed",
-            json!({"requestId":id,"message":message}),
-        ) {
-            warn!(%error, "Could not publish preparation failure");
-            self.hide(app);
+        };
+        *self = Self::Failed {
+            id: id.to_owned(),
+            region: selected.region,
+            message: message.to_owned(),
+        };
+        if !overlay.announce_failure(id, message) {
+            self.clear();
+            overlay.hide_overlay();
         }
         true
     }
 
-    fn hide(&mut self, app: &AppHandle) {
-        self.clear();
-        if let Err(error) = super::hide_overlay(app) {
-            warn!(%error, "Could not hide overlay");
-        }
-    }
-
     pub(crate) fn started(
         &mut self,
-        app: &AppHandle,
+        overlay: &impl PreparationOverlay,
         clock: &PipelineClock,
         session: StartedSession,
     ) -> Result<(), StartError> {
-        let announced = app
-            .emit("overlay-session-started", &session)
-            .map_err(|e| e.to_string());
-        self.finish_announcement(clock, session, announced)
-            .inspect_err(|_| self.hide(app))
-    }
-
-    fn finish_announcement(
-        &mut self,
-        clock: &PipelineClock,
-        session: StartedSession,
-        announced: Result<(), String>,
-    ) -> Result<(), StartError> {
-        if let Err(message) = announced {
+        if let Err(message) = overlay.announce_start(&session) {
             clock.invalidate_session();
             self.clear();
+            overlay.hide_overlay();
             return Err(message.into());
         }
         *self = Self::Running(session);
         Ok(())
+    }
+}
+
+pub(crate) trait PreparationOverlay {
+    fn announce_start(&self, session: &StartedSession) -> Result<(), String>;
+    fn announce_failure(&self, id: &str, message: &str) -> bool;
+    fn hide_overlay(&self);
+}
+
+impl PreparationOverlay for AppHandle {
+    fn announce_start(&self, session: &StartedSession) -> Result<(), String> {
+        self.emit("overlay-session-started", session)
+            .map_err(|e| e.to_string())
+    }
+
+    fn announce_failure(&self, id: &str, message: &str) -> bool {
+        let state = self.state::<AppState>();
+        crate::sync_utils::lock_or_recover(&state.overlay_liveness).can_present(Instant::now())
+            && self
+                .emit(
+                    "overlay-preparation-failed",
+                    json!({"requestId":id,"message":message}),
+                )
+                .inspect_err(|error| warn!(%error, "Could not publish preparation failure"))
+                .is_ok()
+    }
+
+    fn hide_overlay(&self) {
+        if let Err(error) = super::hide_overlay(self) {
+            warn!(%error, "Could not hide overlay");
+        }
     }
 }
 
@@ -209,41 +238,58 @@ pub async fn prepare_translation(
     request_id: String,
     shortcut_monitor: Option<CaptureMonitor>,
 ) -> Result<(), StartError> {
+    prepare(
+        &state.session_lifecycle.control,
+        &request_id,
+        || state.is_translation_running(),
+        state.startup_gate.wait_until_ready(),
+        async {
+            state.session_lifecycle.wait_stopped().await?;
+            let selected = display_session::for_start(&app, &state, shortcut_monitor)?;
+            super::show_overlay(&app, &selected).await?;
+            app.emit("overlay-preparing", json!({"requestId": request_id}))
+                .map_err(|e| e.to_string())?;
+            Ok(selected)
+        },
+        || app.hide_overlay(),
+    )
+    .await
+}
+
+async fn prepare(
+    control: &Mutex<Preparation>,
+    request_id: &str,
+    running: impl FnOnce() -> bool,
+    gate: impl Future<Output = Result<(), String>>,
+    open: impl Future<Output = Result<CaptureSelection, String>>,
+    hide: impl FnOnce(),
+) -> Result<(), StartError> {
     {
-        let mut pending = state.session_lifecycle.control.lock().await;
-        if state.is_translation_running() {
+        let mut pending = control.lock().await;
+        if running() {
             return Err("Translation is already running".to_owned().into());
         }
-        pending.reserve(&request_id);
+        pending.reserve(request_id);
     }
     // Stop and a replacement prepare may both win while settings are loading.
-    let ready = state.startup_gate.wait_until_ready().await;
-    let mut pending = state.session_lifecycle.control.lock().await;
-    pending.opening(&request_id)?;
-    let result = async {
+    let ready = gate.await;
+    let mut pending = control.lock().await;
+    pending.opening(request_id)?;
+    let selected = async {
         ready?;
-        state.session_lifecycle.wait_stopped().await?;
-        let selected = display_session::for_start(&app, &state, shortcut_monitor)?;
-        super::show_overlay(&app, &selected).await?;
-        app.emit("overlay-preparing", json!({"requestId": request_id}))
-            .map_err(|e| e.to_string())?;
-        Ok::<_, String>(selected)
+        open.await
     }
-    .await;
-    match result {
-        Ok(selected) => {
-            *pending = Preparation::Warming {
-                id: request_id,
-                selected,
-                since: Instant::now(),
-            };
-            Ok(())
-        }
-        Err(error) => {
-            pending.hide(&app);
-            Err(error.into())
-        }
-    }
+    .await
+    .inspect_err(|_| {
+        pending.clear();
+        hide();
+    })?;
+    *pending = Preparation::Warming {
+        id: request_id.to_owned(),
+        selected,
+        since: Instant::now(),
+    };
+    Ok(())
 }
 
 #[tauri::command]
@@ -253,17 +299,18 @@ pub async fn cancel_translation_preparation(
     request_id: String,
 ) -> Result<bool, String> {
     let mut pending = state.session_lifecycle.control.lock().await;
-    if !pending.cancel(&request_id) {
-        return Ok(false);
-    }
-    let folded = fold(&app).await;
-    if let Err(error) = app.emit(
-        "translation-preparation-cancelled",
-        json!({"requestId": request_id}),
-    ) {
-        warn!(%error, "Could not notify Home of the cancelled preparation");
-    }
-    folded.map(|()| true)
+    pending
+        .cancel(&request_id, async {
+            let folded = fold(&app).await;
+            if let Err(error) = app.emit(
+                "translation-preparation-cancelled",
+                json!({"requestId": request_id}),
+            ) {
+                warn!(%error, "Could not notify Home of the cancelled preparation");
+            }
+            folded
+        })
+        .await
 }
 
 #[tauri::command]
@@ -273,12 +320,8 @@ pub async fn fail_translation_preparation(
     request_id: String,
     message: String,
 ) -> Result<bool, String> {
-    Ok(state
-        .session_lifecycle
-        .control
-        .lock()
-        .await
-        .publish_failure(&app, &request_id, &message))
+    let mut pending = state.session_lifecycle.control.lock().await;
+    Ok(pending.publish_failure(&app, &request_id, &message))
 }
 
 /// Fullscreen crops can leave no legal location for a dismissible failure.
@@ -304,34 +347,30 @@ pub(crate) async fn for_capture(
     monitor: Option<CaptureMonitor>,
 ) -> Result<CaptureSelection, StartError> {
     if let Some(id) = id {
-        let selected = pending.selected(id)?;
-        let result = if state.current_capture_selection().as_ref() != Some(selected) {
-            Err(TargetError::ExpiredSelection.to_string().into())
-        } else {
-            display_session::for_start(app, state, Some(selected.monitor.clone()))
-                .map_err(StartError::from)
-                .and_then(|live| pending.consume(id, live))
-        };
-        if let Err(StartError::Message(message)) = &result {
-            pending.publish_failure(app, id, message);
-        }
-        return result;
+        return pending.consume(
+            id,
+            state.current_capture_selection(),
+            |selected| {
+                selected
+                    .validate_start(&selected.monitor, &crate::display_monitor::available(app)?)
+                    .map_err(|e| e.to_string())
+            },
+            app,
+        );
     }
-    state.startup_gate.wait_until_ready().await?;
     if state.is_translation_running() {
         return Err("Translation is already running".to_owned().into());
     }
     state.session_lifecycle.wait_stopped().await?;
     let selected = display_session::for_start(app, state, monitor)?;
-    if let Err(error) = super::show_overlay(app, &selected).await {
-        pending.hide(app);
-        return Err(error.into());
-    }
     pending.clear();
+    super::show_overlay(app, &selected)
+        .await
+        .inspect_err(|_| app.hide_overlay())?;
     Ok(selected)
 }
 
-/// Replay a single consistent view after listeners register. Live lifecycle events use the same lock.
+/// Replay the region and face under the start/stop lock. Capture status and interruption can arrive independently.
 pub(crate) async fn restore(app: AppHandle) {
     let state = app.state::<AppState>();
     let pending = state.session_lifecycle.control.lock().await;

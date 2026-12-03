@@ -413,15 +413,17 @@ Shared contracts have one owner before parallel decomposition begins:
   `translation-preparation-cancelled` for Home. Core can finish warming.
   A lost reservation rejects Start with `{code: "PREPARATION_CANCELLED"}`.
   A changed selection preserves its actionable error. Stop clears the reservation.
+  Reloading Home retires an opening or warming request and folds the overlay.
   `fail_translation_preparation(requestId, message)` publishes
   `overlay-preparation-failed` only while that request still owns the slot.
-  A stale renderer or a crop with no room for a recovery button folds the failure
-  overlay. The latter uses `dismiss_preparation_failure(requestId)` so an old
-  layout cannot hide a newer request. Home retains the original error.
-  After a WebView reload, `overlay-ready` requests an `overlay-restored` replay
+  Rust hides the native overlay immediately if the renderer is stale or failure
+  delivery fails. A crop with no room for a recovery button folds the overlay via
+  `dismiss_preparation_failure(requestId)`. Home retains the original error.
+  After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
   of the current region and face under the same lock, including the session ID
   and languages for a running capture. A page that already received live visibility
-  ignores the redundant replay.
+  ignores the redundant replay. Otherwise it paints the latest accepted early
+  update after restoring the face. Capture status and interruption arrive independently.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
   explicit selector confirmation or cancellation. It delegates display validation
   and persistence to the display-session owner. An unchanged rectangle confirms

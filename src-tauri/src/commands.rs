@@ -292,16 +292,15 @@ pub async fn start_translation(
     request_id: Option<String>,
     shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
 ) -> Result<(), overlay::preparation::StartError> {
-    let mut preparation = state.session_lifecycle.control.lock().await;
+    let id = request_id.as_deref();
+    let mut preparation = state
+        .session_lifecycle
+        .lock_for_start(id, &state.startup_gate)
+        .await?;
     info!("Starting translation...");
-    let selection = overlay::preparation::for_capture(
-        &app,
-        &state,
-        &mut preparation,
-        request_id.as_deref(),
-        shortcut_monitor,
-    )
-    .await?;
+    let selection =
+        overlay::preparation::for_capture(&app, &state, &mut preparation, id, shortcut_monitor)
+            .await?;
     let scale_factor = selection.monitor.scale_factor;
 
     let pipeline_clock = Arc::clone(&state.pipeline_clock);
@@ -653,8 +652,7 @@ pub async fn start_translation(
 /// Called from JavaScript: `await invoke('stop_translation');`
 #[tauri::command]
 pub async fn stop_translation(state: State<'_, AppState>, app: AppHandle) -> Result<(), String> {
-    let mut preparation = state.session_lifecycle.control.lock().await;
-    preparation.clear();
+    let _control = state.session_lifecycle.lock_for_stop().await;
     info!("Stopping translation...");
     let stopped_session_id = state.pipeline_clock.invalidate_session();
 
