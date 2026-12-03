@@ -14,7 +14,7 @@ struct CaptureTask {
 /// Serializes session transitions through capture cleanup and overlay hiding.
 #[derive(Default)]
 pub struct SessionLifecycle {
-    pub control: tokio::sync::Mutex<()>,
+    pub control: tokio::sync::Mutex<crate::overlay::preparation::Preparation>,
     task: Mutex<Option<CaptureTask>>,
 }
 

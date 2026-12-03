@@ -36,6 +36,8 @@
         'get_area_selection_request',
         'complete_area_selection',
         'close_area_selector',
+        'prepare_translation',
+        'cancel_translation_preparation',
         'start_translation',
         'stop_translation',
         'exit_translation',

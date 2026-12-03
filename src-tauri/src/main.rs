@@ -84,6 +84,8 @@ fn main() {
             meowcal_sub::area_selection::request_area_selection,
             meowcal_sub::area_selection::get_area_selection_request,
             meowcal_sub::area_selection::complete_area_selection,
+            meowcal_sub::overlay::preparation::prepare_translation,
+            meowcal_sub::overlay::preparation::cancel_translation_preparation,
             commands::start_translation,
             commands::stop_translation,
             commands::is_translation_running,

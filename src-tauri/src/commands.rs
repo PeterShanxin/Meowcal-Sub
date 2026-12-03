@@ -44,15 +44,6 @@ pub async fn install_ocr_language(app: AppHandle, language_tag: String) -> Resul
 }
 
 // =============================================================================
-// TIMING CONSTANTS - Translation Loop & UI
-// =============================================================================
-// These control timing behavior in the translation loop. Grouped here for
-// visibility; tune together to balance responsiveness vs. stability.
-
-/// Overlay fade-out duration - MUST match `OVERLAY_VISIBILITY_FADE_MS` in overlay.js
-const OVERLAY_HIDE_FADE_MS: u64 = 220;
-
-// =============================================================================
 // FOUNDRY LOCAL COMMANDS
 // =============================================================================
 
@@ -298,10 +289,11 @@ pub async fn get_translation_diagnostics(
 pub async fn start_translation(
     app: AppHandle,
     state: State<'_, AppState>,
+    request_id: Option<String>,
     shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
 ) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
-    let _transition = state.session_lifecycle.control.lock().await;
+    let mut preparation = state.session_lifecycle.control.lock().await;
     info!("Starting translation...");
 
     if state.is_translation_running() {
@@ -309,11 +301,16 @@ pub async fn start_translation(
     }
     state.session_lifecycle.wait_stopped().await?;
 
-    let selection = crate::display_session::for_start(&app, &state, shortcut_monitor)?;
-    let region = selection.region;
+    let selection = overlay::preparation::for_capture(
+        &app,
+        &state,
+        &mut preparation,
+        request_id.as_deref(),
+        shortcut_monitor,
+    )
+    .await?;
     let scale_factor = selection.monitor.scale_factor;
 
-    *lock_or_recover(&state.is_running) = true;
     let pipeline_clock = Arc::clone(&state.pipeline_clock);
     let session_id = pipeline_clock.begin_session();
 
@@ -327,6 +324,16 @@ pub async fn start_translation(
         )
     };
 
+    app.emit(
+        "overlay-session-started",
+        serde_json::json!({
+            "sessionId": session_id, "requestId": request_id,
+            "sourceLanguage": source_language, "targetLanguage": target_language,
+        }),
+    )
+    .map_err(|error| error.to_string())?;
+
+    *lock_or_recover(&state.is_running) = true;
     let recognition_mode = crate::ocr::RecognitionMode::from_config(&translation_config);
     let ocr_engine = crate::ocr::session_engine(translation_config.ocr.engine, &source_language);
     let strictness = translation_config.ocr.validation_strictness;
@@ -350,17 +357,6 @@ pub async fn start_translation(
         "✅ Translation started! Interval: {}ms, Target: {}, Text: {:?}",
         interval_ms, target_language, eligibility
     );
-
-    if let Err(error) = overlay::show_overlay(&app, &selection.monitor).await {
-        state.pipeline_clock.invalidate_session();
-        *lock_or_recover(&state.is_running) = false;
-        *lock_or_recover(&state.stop_signal) = None;
-        let _ = overlay::hide_overlay(&app);
-        return Err(error);
-    }
-    if let Err(e) = overlay::update_overlay_region(&app, &region) {
-        warn!("⚠️ Failed to update overlay region: {}", e);
-    }
 
     let diagnostics = state.translation_diagnostics.clone();
     let translation_manager = Arc::new(TranslationManager::new(
@@ -662,7 +658,8 @@ pub async fn start_translation(
 /// Called from JavaScript: `await invoke('stop_translation');`
 #[tauri::command]
 pub async fn stop_translation(state: State<'_, AppState>, app: AppHandle) -> Result<(), String> {
-    let _transition = state.session_lifecycle.control.lock().await;
+    let mut preparation = state.session_lifecycle.control.lock().await;
+    preparation.clear();
     info!("Stopping translation...");
     let stopped_session_id = state.pipeline_clock.invalidate_session();
 
@@ -682,18 +679,8 @@ pub async fn stop_translation(state: State<'_, AppState>, app: AppHandle) -> Res
 
     state.session_lifecycle.wait_stopped().await?;
 
-    // Fade out the WebView overlay before hiding the window (premium UX).
-    //
-    // We emit the visibility event first so the frontend can animate while the window
-    // is still visible. After a short delay, we hide the window for real.
-    let _ = app.emit("overlay-visibility", false);
-    tokio::time::sleep(Duration::from_millis(OVERLAY_HIDE_FADE_MS)).await;
-    if let Some(window) = app.get_webview_window("overlay") {
-        if let Err(e) = window.hide() {
-            warn!("⚠️ Failed to hide overlay window: {}", e);
-        }
-    } else {
-        warn!("⚠️ Overlay window not found");
+    if let Err(error) = overlay::preparation::fold(&app).await {
+        warn!("Failed to hide overlay window: {error}");
     }
     let _ = app.emit(
         "translation-update",
