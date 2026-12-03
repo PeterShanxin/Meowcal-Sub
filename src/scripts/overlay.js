@@ -198,7 +198,7 @@ function isOverInteractiveSurface(cursor, scaleFactor) {
 
     const captureFrame = document.getElementById('capture-frame');
     if (window.OverlayToolbar.controlsActive(captureFrame) && !captureFrame.classList.contains('entering')) {
-        const { outer, inner } = frameBorder(captureFrame);
+        const { outer, inner } = frameMoveBand(captureFrame);
         const border = { outer: rectToPhysicalBounds(outer, origin, scaleFactor), inner: rectToPhysicalBounds(inner, origin, scaleFactor) };
         if (isOnBorder(cursor, border)) return true;
         if ([...captureFrame.querySelectorAll('.resize-handle')].some(hits)) return true;
@@ -216,9 +216,9 @@ function isOverInteractiveSurface(cursor, scaleFactor) {
     return overlayState.settingsOpen && hits(document.getElementById('settings-menu'));
 }
 
-function frameBorder(captureFrame) {
+function frameMoveBand(captureFrame) {
     const outer = captureFrame.getBoundingClientRect();
-    const width = parseFloat(getComputedStyle(captureFrame).borderTopWidth) || 0;
+    const width = 5; // Inner move band in CSS pixels; resize lanes extend outward.
     return { outer, inner: new DOMRect(outer.left + width, outer.top + width, outer.width - 2 * width, outer.height - 2 * width) };
 }
 
@@ -513,8 +513,8 @@ function setupDragToReposition(captureFrame) {
         if (e.target.classList.contains('resize-handle') || overlayState.isResizing) return;
         if (!overlayState.region) return;
         // Between two click-through polls the window can still take a click inside
-        // the capture area; that area belongs to the video, so only the border moves.
-        if (e.target === captureFrame && !isOnBorder({ x: e.clientX, y: e.clientY }, frameBorder(captureFrame))) return;
+        // the capture area; that area belongs to the video, so only the inner edge band moves.
+        if (e.target === captureFrame && !isOnBorder({ x: e.clientX, y: e.clientY }, frameMoveBand(captureFrame))) return;
 
         e.preventDefault();
 

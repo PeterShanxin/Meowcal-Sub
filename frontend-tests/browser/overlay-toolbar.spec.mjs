@@ -548,3 +548,37 @@ test("Chinese overlay switches controls and interruption copy while preserving s
   );
   expect(await page.locator("#subtitle-container").boundingBox()).toEqual(before);
 });
+
+test("the capture outline gives direct resize and keeps a separate move band", async ({ page }) => {
+  await openOverlay(page);
+  const frame = page.locator("#capture-frame");
+  const top = frame.locator('.resize-handle[data-position="n"]');
+  // An off-center edge is actionable, not just the old centered handle.
+  await moveCursor(page, { x: 203, y: 177 });
+  await page.mouse.move(203, 177);
+  await expect.poll(() => clickThrough(page)).toBe(false);
+  await expect(top).toHaveCSS("cursor", "ns-resize");
+  await expect(frame).toHaveCSS("border-top-color", "rgba(232, 238, 247, 0.87)");
+  await expect(frame).toHaveCSS("border-left-color", "rgba(232, 238, 247, 0.52)");
+  await page.mouse.down();
+  await page.mouse.move(203, 149);
+  expect((await frame.boundingBox()).y).toBe(152);
+  expect((await frame.boundingBox()).height).toBe(128);
+  await page.mouse.up();
+  await expect.poll(async () => (await frame.boundingBox()).y).toBe(152);
+
+  await moveCursor(page, { x: 104, y: 205 });
+  await page.mouse.move(104, 205);
+  await expect.poll(() => clickThrough(page)).toBe(false);
+  await page.mouse.down();
+  await page.mouse.move(124, 217);
+  expect((await frame.boundingBox()).x).toBe(120);
+  expect((await frame.boundingBox()).width).toBe(350);
+  await page.mouse.up();
+
+  await moveCursor(page, { x: 280, y: 220 });
+  await expect.poll(() => clickThrough(page)).toBe(true);
+  await moveCursor(page, { x: 850, y: 390 });
+  await page.mouse.move(850, 390);
+  await expect(frame).toHaveClass(/faded/, { timeout: 6500 });
+});
