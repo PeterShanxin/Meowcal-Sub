@@ -121,6 +121,7 @@ Var MeowcalReplaceLegacyOverlay
   ${AndIf} $UpdateMode <> 1
     SetShellVarContext current
     RmDir /r "$LOCALAPPDATA\Meowcal\Core\sub1\production"
+    !insertmacro MEOWCAL_RETRY_APP_DATA_CLEANUP "$LOCALAPPDATA\Meowcal\Core\sub1\production"
     RmDir "$LOCALAPPDATA\Meowcal\Core\sub1"
     ; Core releases before the per-app level stored every app's engine here.
     ; Meowcal Sub 2 may still run from it, so keep it once that app has run.
