@@ -38,17 +38,9 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 **[从 Microsoft Store 安装](https://apps.microsoft.com/detail/9NNK2X23VLWT)**，支持 x64 和 ARM64，由商店提供更新。也可选择下方的 GitHub 安装包。
 
-**Windows 11 公开测试版 · v0.12.1** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.12.1)。
+**Windows 11 公开测试版** · [下载最新版](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest)
 
-| 你的电脑 | 安装包 |
-| --- | --- |
-| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.12.1/Meowcal.Sub_0.12.1_x64-setup.exe)** |
-| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.12.1/Meowcal.Sub_0.12.1_arm64-setup.exe)** |
-
-便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.12.1/Meowcal.Sub_0.12.1_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.12.1/Meowcal.Sub_0.12.1_arm64-portable.zip).
-
-MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
-更新版本请看[最新应用发布页](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest)。
+Intel / AMD 电脑选 `x64`，骁龙等 Windows on ARM 电脑选 `arm64`。发布页提供 `.exe`、MSI、便携 ZIP 和 `SHA256SUMS.txt`。
 使用安装版不需要自行安装 Rust、Node.js 或 Meowcal Core。
 
 **引擎要求：** Windows 报告的系统内存至少 **8 GiB**，

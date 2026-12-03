@@ -39,17 +39,9 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 **[Install from Microsoft Store](https://apps.microsoft.com/detail/9NNK2X23VLWT)** for x64 or ARM64 and get updates through the Store. For standalone GitHub installers, choose your PC below.
 
-**Windows 11 public beta · v0.12.1** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.12.1).
+**Windows 11 public beta** · [Download the latest release](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest)
 
-| Your PC | Installer |
-| --- | --- |
-| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.12.1/Meowcal.Sub_0.12.1_x64-setup.exe)** |
-| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.12.1/Meowcal.Sub_0.12.1_arm64-setup.exe)** |
-
-Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.12.1/Meowcal.Sub_0.12.1_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.12.1/Meowcal.Sub_0.12.1_arm64-portable.zip).
-
-MSI installers and `SHA256SUMS.txt` are on the release page. For newer versions,
-use [the latest application release](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest).
+Choose `x64` for Intel or AMD PCs, or `arm64` for Snapdragon and other Windows on ARM PCs. The release page includes `.exe` and MSI installers, portable ZIPs, and `SHA256SUMS.txt`.
 You do not need to install Rust, Node.js, or Meowcal Core separately to use the app.
 
 **Engine requirements:** at least **8 GiB of system RAM reported by Windows**
