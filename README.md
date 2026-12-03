@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 **[Install from Microsoft Store](https://apps.microsoft.com/detail/9NNK2X23VLWT)** for x64 or ARM64 and get updates through the Store. For standalone GitHub installers, choose your PC below.
 
-**Windows 11 public beta · v0.12.1** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.12.1).
+**Windows 11 public beta · v0.13.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.13.0).
 
 | Your PC | Installer |
 | --- | --- |
@@ -181,7 +181,7 @@ specific test conditions, not a universal end-to-end subtitle latency guarantee.
 | [Evaluation](evals/README.md) | Validation layers and measurement method |
 | [Meowcal Core](core/README.md) | Core's API and storage contract |
 
-This README and the user guide cover v0.12.1. Architecture, contributor, and
+This README and the user guide cover v0.13.0. Architecture, contributor, and
 evaluation documents follow the `main` branch.
 
 ## Help and contribute
