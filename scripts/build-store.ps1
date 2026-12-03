@@ -75,19 +75,17 @@ try {
         Assert-StorePeArchitecture (Join-Path $coreDirectory 'meowcal-core.exe') $Architecture
 
         $layout = Join-Path $OutputDirectory 'layout'
-        New-Item -ItemType Directory -Path "$layout\Assets", "$layout\resources\core" -Force | Out-Null
+        New-Item -ItemType Directory -Path "$layout\resources\core" -Force | Out-Null
         Copy-Item -LiteralPath $mainExecutable -Destination "$layout\meowcal-sub.exe"
         foreach ($file in @('meowcal-core.exe', 'meowcal-core.json', 'LICENSE')) {
             Copy-Item -LiteralPath (Join-Path $coreDirectory $file) -Destination "$layout\resources\core\$file"
         }
         foreach ($file in @('LICENSE', 'LICENSE-NOTICE.md')) { Copy-Item -LiteralPath $file -Destination $layout }
         Copy-Item -LiteralPath 'licenses' -Destination "$layout\licenses" -Recurse
-        foreach ($file in @('Square150x150Logo.png', 'Square44x44Logo.png', 'StoreLogo.png')) {
-            Copy-Item -LiteralPath "src-tauri\icons\$file" -Destination "$layout\Assets\$file"
-        }
         $displayName = if ($Configuration -eq 'Debug') { 'Meowcal Sub - Store Dev' } else { 'Meowcal Sub' }
         $manifest = New-StoreManifest $PackageName $Publisher $PublisherDisplayName $PackageVersion $Architecture $displayName
         [IO.File]::WriteAllText("$layout\AppxManifest.xml", $manifest, [Text.UTF8Encoding]::new($false))
+        Initialize-StoreVisualAssets -Layout $layout -MakeAppx $makeAppx
         $package = Join-Path $OutputDirectory "MeowcalSub-$PackageVersion-$Architecture-$Configuration.msix"
         & $makeAppx pack /d $layout /p $package /o
         if ($LASTEXITCODE -ne 0) { throw 'MakeAppx validation or packaging failed.' }

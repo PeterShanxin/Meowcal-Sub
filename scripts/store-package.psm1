@@ -86,4 +86,63 @@ function Get-StoreMakeAppx {
     return $tool
 }
 
-Export-ModuleMember -Function Assert-StoreIdentity, Assert-StorePeArchitecture, New-StoreManifest, Get-StoreMakeAppx
+function Initialize-StoreVisualAssets {
+    param([Parameter(Mandatory)][string]$Layout, [Parameter(Mandatory)][string]$MakeAppx)
+
+    $icons = Join-Path $PSScriptRoot '..\src-tauri\icons'
+    $assets = Join-Path $Layout 'Assets'
+    New-Item -ItemType Directory -Path $assets -Force | Out-Null
+    foreach ($file in @('Square150x150Logo.png', 'Square44x44Logo.png', 'StoreLogo.png')) {
+        Copy-Item -LiteralPath (Join-Path $icons $file) -Destination $assets
+    }
+
+    # Windows adds a backplate when it cannot find a target-size unplated icon.
+    # This mark has enough contrast on both themes without flattening its alpha.
+    Add-Type -AssemblyName System.Drawing
+    $sourcePath = Join-Path $icons '128x128@2x.png'
+    $source = [Drawing.Bitmap]::new($sourcePath)
+    try {
+        foreach ($size in @(16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256)) {
+            $stem = "Square44x44Logo.targetsize-$size"
+            $target = Join-Path $assets "$stem.png"
+            if ($size -eq $source.Width) {
+                Copy-Item -LiteralPath $sourcePath -Destination $target
+            } else {
+                $icon = [Drawing.Bitmap]::new($size, $size, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+                try {
+                    $graphics = [Drawing.Graphics]::FromImage($icon)
+                    try {
+                        $graphics.CompositingMode = [Drawing.Drawing2D.CompositingMode]::SourceCopy
+                        $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                        $graphics.DrawImage($source, 0, 0, $size, $size)
+                    } finally { $graphics.Dispose() }
+                    $icon.Save($target, [Drawing.Imaging.ImageFormat]::Png)
+                } finally { $icon.Dispose() }
+            }
+            foreach ($variant in @('unplated', 'lightunplated')) {
+                Copy-Item -LiteralPath $target -Destination (Join-Path $assets "$($stem)_altform-$variant.png")
+            }
+        }
+    } finally { $source.Dispose() }
+
+    $sdkBin = Split-Path $MakeAppx
+    $makePri = Join-Path $sdkBin 'MakePri.exe'
+    if (-not (Test-Path -LiteralPath $makePri -PathType Leaf)) {
+        # Older ARM64 SDKs expose MakePRI only in the x64 tools folder.
+        $makePri = Join-Path (Split-Path $sdkBin) 'x64\MakePri.exe'
+    }
+    if (-not (Test-Path -LiteralPath $makePri -PathType Leaf)) { throw 'Windows SDK MakePri.exe is required.' }
+
+    # Keep the generated index configuration outside the packaged layout.
+    $config = Join-Path (Split-Path $Layout) ('store-pri-' + [guid]::NewGuid().ToString('N') + '.xml')
+    try {
+        & $makePri createconfig /cf $config /dq en-US | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'MakePRI configuration failed.' }
+        & $makePri new /pr $Layout /cf $config /of (Join-Path $Layout 'resources.pri') /o | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'MakePRI resource indexing failed.' }
+    } finally {
+        if (Test-Path -LiteralPath $config) { Remove-Item -LiteralPath $config }
+    }
+}
+
+Export-ModuleMember -Function Assert-StoreIdentity, Assert-StorePeArchitecture, New-StoreManifest, Get-StoreMakeAppx, Initialize-StoreVisualAssets

@@ -14,7 +14,8 @@ Maintain Store descriptions and localized screenshots through the
 
 ## Build
 
-Use the repository's Windows Rust/Node prerequisites and Windows SDK MakeAppx.
+Use the repository's Windows Rust/Node prerequisites and Windows SDK MakeAppx and
+MakePRI.
 The capture and overlay windows need no .NET installation.
 
 ```powershell
@@ -220,8 +221,10 @@ clearance or apply the model's restrictions to the application's AGPL source.
 The desktop icon and MSIX logos share the canonical
 [`assets/logo.svg`](assets/logo.svg) artwork. `build-store.ps1` copies
 `src-tauri/icons/StoreLogo.png` (50×50), `Square44x44Logo.png` (44×44) and
-`Square150x150Logo.png` (150×150) into the package. Regeneration instructions
-live in [`src-tauri/icons/README.md`](../src-tauri/icons/README.md).
+`Square150x150Logo.png` (150×150) into the package. It also generates the Store
+shell's target-size icons from the same artwork, with unplated variants for
+light and dark Windows themes, and indexes those variants in `resources.pri`.
+Regeneration instructions live in [`src-tauri/icons/README.md`](../src-tauri/icons/README.md).
 
 The opt-in Store release workflow stages
 [`assets/store-listing-logo-300.png`](assets/store-listing-logo-300.png) as the
