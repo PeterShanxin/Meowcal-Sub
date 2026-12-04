@@ -496,7 +496,10 @@ test("native shortcut events use the pointer display and reuse only a valid save
     page.getByRole("button", { name: "Start with saved area", exact: true }),
   ).toHaveAttribute("aria-keyshortcuts", "Control+Alt+T");
   await page.evaluate(() => window.sessionTest.emit("translation-shortcut-invoked", "continue"));
-  await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
+  const stop = page.getByRole("button", { name: "Stop translation", exact: true });
+  await expect(stop).toBeEnabled();
+  await expect(stop).toHaveAttribute("aria-keyshortcuts", "Control+Alt+T");
+  await expect(stop.locator("kbd")).toHaveText("Ctrl+Alt+T");
   expect(
     await page.evaluate(() =>
       window.sessionTest.calls
