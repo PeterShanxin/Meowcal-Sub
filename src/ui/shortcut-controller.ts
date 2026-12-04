@@ -1,4 +1,4 @@
-import type { CaptureRegion, UiSnapshot } from "./contracts";
+import type { CaptureRegion, PrimaryAction, UiSnapshot } from "./contracts";
 import { errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import type { ShortcutConfig, ShortcutStatus } from "./shortcut-settings";
@@ -18,6 +18,7 @@ interface Session {
   current(): UiSnapshot;
   publish(patch: Partial<UiSnapshot>): void;
   start(useSavedArea: boolean, shortcutMonitor: ShortcutMonitor): Promise<void>;
+  stop(): Promise<void>;
 }
 
 export class ShortcutController {
@@ -38,29 +39,30 @@ export class ShortcutController {
     return window.TauriBridge.invoke<ShortcutStatus>("get_translation_shortcuts").catch(() => null);
   }
 
-  private canStart(): boolean {
+  private availableAction(): PrimaryAction | null {
     const snapshot = this.session.current();
     const presentation = deriveHomePresentation(snapshot);
-    return (
+    const ready =
       Boolean(snapshot.shortcuts?.active) &&
       !snapshot.shortcutSaving &&
       snapshot.settingsRead === "ready" &&
       !(snapshot.screen === "settings" && document.hasFocus()) &&
-      presentation.action === "start" &&
-      !presentation.actionDisabled
-    );
+      !presentation.actionDisabled;
+    return ready ? presentation.action : null;
   }
 
   private async run(action: unknown): Promise<void> {
     if (action !== "select" && action !== "continue") return;
-    if (!this.canStart()) return;
+    const available = this.availableAction();
+    if (action === "continue" && available === "stop") return this.session.stop();
+    if (available !== "start") return;
     const target = await window.TauriBridge.invoke<ShortcutTarget>(
       "get_translation_shortcut_target",
     ).catch((error: unknown) => {
       this.session.publish({ error: errorMessage(error) });
       return null;
     });
-    if (target && this.canStart())
+    if (target && this.availableAction() === "start")
       await this.session.start(action === "continue" && target.hasSavedArea, target.monitor);
   }
 

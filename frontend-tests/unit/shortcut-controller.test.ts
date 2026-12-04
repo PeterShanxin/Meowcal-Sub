@@ -21,6 +21,7 @@ function setup() {
   let handler: (event: { payload: string }) => void = () => {};
   const stop = vi.fn();
   const start = vi.fn(async () => {});
+  const stopSession = vi.fn(async () => {});
   const invoke = vi.fn(async (command: string, _args?: unknown) => {
     if (command === "get_translation_shortcuts") return keys;
     if (command === "get_translation_shortcut_target")
@@ -62,11 +63,13 @@ function setup() {
     current: () => snapshot,
     publish: (patch) => Object.assign(snapshot, patch),
     start,
+    stop: stopSession,
   });
   return {
     controller,
     snapshot,
     start,
+    stopSession,
     stop,
     invoke,
     trigger: (action: string) => handler({ payload: action }),
@@ -107,6 +110,20 @@ describe("global shortcut routing", () => {
     app.trigger("select");
     app.trigger("unrelated");
     expect(app.start).not.toHaveBeenCalled();
+  });
+
+  it("stops a running session from the saved-area shortcut only", async () => {
+    const app = setup();
+    await app.controller.listen();
+    app.snapshot.running = true;
+    app.trigger("select");
+    app.trigger("continue");
+    await vi.waitFor(() => expect(app.stopSession).toHaveBeenCalledOnce());
+    app.snapshot.busy = "stopping";
+    app.trigger("continue");
+    expect(app.stopSession).toHaveBeenCalledOnce();
+    expect(app.start).not.toHaveBeenCalled();
+    expect(app.invoke).not.toHaveBeenCalledWith("get_translation_shortcut_target");
   });
 
   it("restores the UI to the active bindings after a conflict", async () => {

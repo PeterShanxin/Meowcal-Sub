@@ -494,6 +494,8 @@ Shared contracts have one owner before parallel decomposition begins:
   and the enable switch are preserved.
   Shortcut events reuse the same Home selection and readiness controller but
   resolve and validate the display under the pointer, not the Home window.
+  While a session runs, the saved-area shortcut invokes Home's stop action and
+  is ignored while stopping; the select shortcut does nothing.
 - Subtitle evaluation: `subtitle_eval.rs` and
   `evals/subtitle-eval-v1.json` own the deterministic validator contract and
   opt-in live engine gate. Reports exclude source and translated text while
