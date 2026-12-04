@@ -91,6 +91,7 @@ starts with the saved area on that screen. If there is no valid saved area,
 it opens the selector instead. Open **Settings** → **Global shortcuts** to turn
 them off or focus either field and press a new combination.
 **Unreleased:** while translation is running, the saved-area shortcut stops it.
+Home shows the active shortcut on **Stop translation**.
 
 **Unreleased — adjusting the capture area.** Point near the frame to show it.
 Drag the outside edge or a corner to resize; drag just inside the outline to
