@@ -17,6 +17,12 @@ overlay and video against `scenario.json`; the SRT is ground truth, not input to
 the translation app. Record late, omitted, duplicate and out-of-order
 translations, and separate visible translation from source-only notices.
 
+## Private acceptance case
+
+See the [episode 2 OCR confidence replay](ocr-confidence-private-episode-2.md)
+for a scored, real-media regression case. Its evidence is not distributed with
+the authored fixtures.
+
 ## Coverage matrix
 
 Test each shipped setting and the combinations most likely to change the
