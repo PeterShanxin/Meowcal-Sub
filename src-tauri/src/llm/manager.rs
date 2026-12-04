@@ -20,9 +20,6 @@ use tokio::time::{timeout, Duration};
 use tracing::{debug, info, warn};
 
 const DEFAULT_BACKEND_TIMEOUT_MS: u64 = 2500;
-/// No-context ceiling exceeds the measured warm-model p99 (2291ms).
-/// It leaves room for two attempts and fallback within the pipeline deadline.
-const UNCONTEXTED_ATTEMPT_TIMEOUT_MS: u64 = DEFAULT_BACKEND_TIMEOUT_MS;
 
 use crate::pipeline_deadline::backend_budget;
 
@@ -333,23 +330,23 @@ impl TranslationManager {
             let started = Instant::now();
             let timeout_ms = self.timeout_ms_for_backend(id);
             let total_timeout = Duration::from_millis(timeout_ms).min(backend_budget());
-            let max_attempts = match id {
-                BackendId::FoundryLocal => 1 + FOUNDRY_TRANSIENT_MAX_RETRIES,
-                _ => 1,
-            };
-            let attempt_policy = AttemptPolicy {
-                max_attempts,
-                retry_delay_ms: FOUNDRY_TRANSIENT_RETRY_DELAY_MS,
-                contexted_attempt_cap_ms: DEFAULT_BACKEND_TIMEOUT_MS,
-                uncontexted_attempt_cap_ms: UNCONTEXTED_ATTEMPT_TIMEOUT_MS,
-                prompt_max_context_chars: self.config.prompt_max_context_chars,
-                prompt_max_source_chars: self.config.prompt_max_source_chars,
-                eligibility: self.config.eligibility(),
-            };
-
-            // Foundry Local supports context and can degrade it on slow/timeout paths
-            // to keep subtitle output responsive.
-            if id == BackendId::FoundryLocal && Self::backend_supports_context(id) {
+            if id == BackendId::FoundryLocal {
+                // Core drains an active request after its caller times out. On CPU,
+                // give generation the remaining budget before abandoning its answer.
+                let cap_ms = if super::core_translation::runs_on_cpu(&self.config.foundry_local) {
+                    timeout_ms
+                } else {
+                    DEFAULT_BACKEND_TIMEOUT_MS
+                };
+                let attempt_policy = AttemptPolicy {
+                    max_attempts: 1 + FOUNDRY_TRANSIENT_MAX_RETRIES,
+                    retry_delay_ms: FOUNDRY_TRANSIENT_RETRY_DELAY_MS,
+                    contexted_attempt_cap_ms: cap_ms,
+                    uncontexted_attempt_cap_ms: cap_ms,
+                    prompt_max_context_chars: self.config.prompt_max_context_chars,
+                    prompt_max_source_chars: self.config.prompt_max_source_chars,
+                    eligibility: self.config.eligibility(),
+                };
                 if let Some(outcome) = self
                     .try_foundry_with_context(
                         backend,
@@ -617,10 +614,6 @@ impl TranslationManager {
             BackendId::Mock => self.backend_timeout_ms,
         };
         timeout_ms.clamp(1, 120_000)
-    }
-
-    fn backend_supports_context(id: BackendId) -> bool {
-        matches!(id, BackendId::FoundryLocal)
     }
 
     /// Attempt translation with Foundry Local, degrading context tier on slow responses/timeouts.

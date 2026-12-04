@@ -45,6 +45,9 @@ use thiserror::Error;
 /// Errors that can occur during translation
 #[derive(Error, Debug, Clone)]
 pub enum LlmError {
+    #[error("Translation timed out")]
+    CueTimeout,
+
     #[error("Translation failed: {0}")]
     TranslationError(String),
 
@@ -63,6 +66,7 @@ impl LlmError {
     pub fn code(&self) -> &'static str {
         match self {
             LlmError::TranslationError(_) | LlmError::RejectedOutput(_) => "translation_error",
+            LlmError::CueTimeout => "timeout",
             LlmError::ModelNotAvailable(_) => "model_not_available",
             LlmError::ApiError(_) => "api_error",
         }
@@ -302,6 +306,12 @@ impl TranslationDiagnosticsState {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct TranslationAttemptOptions {
+    pub prompt: PromptRouterOptions,
+    pub deadline: std::time::Instant,
+}
+
 /// Translation backend interface
 #[async_trait]
 pub trait TranslatorBackend: Send + Sync {
@@ -351,7 +361,7 @@ pub trait TranslatorBackend: Send + Sync {
         source_language: &str,
         target_language: &str,
         context: Option<&str>,
-        options: Option<PromptRouterOptions>,
+        options: Option<TranslationAttemptOptions>,
     ) -> Result<String, LlmError> {
         let _ = options;
         self.translate_with_context(text, source_language, target_language, context)

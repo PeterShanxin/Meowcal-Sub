@@ -74,7 +74,7 @@
     "src-tauri/src/config.rs": 426,
     "src-tauri/src/llm/context.rs": 620,
     "src-tauri/src/llm/foundry_local.rs": 1557,
-    "src-tauri/src/llm/manager.rs": 699,
+    "src-tauri/src/llm/manager.rs": 692,
     "src-tauri/src/llm/prompt_router.rs": 471,
     "src/scripts/overlay.js": 875,
     "src/scripts/selector.js": 604

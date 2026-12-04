@@ -130,7 +130,7 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 
 | Operation | Budget | On expiry or failure |
 | --- | --- | --- |
-| One subtitle translation (`pipeline_deadline.rs`) | 5 s; backends get 4.6 s so the fallback can return | The cue reports engine slow, the line on screen stays, and the cue may retry while its source is visible. The abandoned Core request drains under Core's own deadline. |
+| One subtitle translation (`pipeline_deadline.rs`) | 5 s per cue. The managed CPU engine can spend the entire remaining 4.6 s backend budget on one attempt, with or without context. Other local-engine attempts are capped at 2.5 s. | A completed transient failure can retry within the same budget. On timeout, the cue reports engine slow, the line on screen stays, and the cue may retry while its source is visible. Managed CPU requests pass the remaining cue budget to Core’s inference HTTP request so the next cue can use the same engine after a timeout. |
 | OCR frame (`ocrRecognizeBgra`) | 30 s in Core; the app waits 2 s longer | `OCR_TIMEOUT` ends that OCR process; the next frame starts a new one. The third consecutive recognition failure emits an error `capture-status`, and the overlay shows **Translation is interrupted.** |
 | `ocrInitialize`, `ocrLanguages` | 5 s | Error to the caller; the session does not start OCR. |
 | Inference recovery (`recoverInference`, `ready` retry) | 120 s, serialized | New and queued translations are skipped while it runs; failure starts the 30/60/120/300 s retry schedule. |

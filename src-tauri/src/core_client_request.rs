@@ -95,7 +95,7 @@ pub(super) fn poll_status(
 fn call_locked<T: DeserializeOwned>(
     guard: &mut Option<Transport>,
     kill_slot: &OnceLock<Mutex<Option<Arc<KillSwitch>>>>,
-    params: Request,
+    mut params: Request,
     options: CallOptions<'_>,
 ) -> Result<T, String> {
     let CallOptions {
@@ -162,6 +162,9 @@ fn call_locked<T: DeserializeOwned>(
             progress(message);
         }
     };
+    // Charge time spent waiting for the shared Core slot to the same cue.
+    params.apply_cue_deadline(Instant::now())?;
+    let cue_deadline = params.cue_deadline;
     let response = process.request(
         method,
         params,
@@ -171,6 +174,11 @@ fn call_locked<T: DeserializeOwned>(
     );
     let mut value = match response {
         Ok(value) => value,
+        // Released Core reports a loopback HTTP timeout as TRANSPORT_ERROR.
+        // Keep a healthy engine ready when its requested cue deadline elapsed.
+        Err(Failure::Remote { code, .. }) if cue_timeout(&code, cue_deadline, Instant::now()) => {
+            return Err(super::CUE_TIMEOUT.to_owned());
+        }
         Err(Failure::Remote { code, message }) if !fatal_remote(&code) => {
             if std::ptr::eq(kill_slot, &super::TRANSLATION_KILL)
                 && matches!(code.as_str(), "NOT_READY" | "TRANSPORT_ERROR")
@@ -209,6 +217,10 @@ fn call_locked<T: DeserializeOwned>(
     }
 }
 
+fn cue_timeout(code: &str, deadline: Option<Instant>, now: Instant) -> bool {
+    code == "TRANSPORT_ERROR" && deadline.is_some_and(|end| now >= end)
+}
+
 pub(super) fn acquire_slot<'a>(
     mutex: &'a Mutex<Option<Transport>>,
     deadline: Instant,
@@ -231,5 +243,31 @@ pub(super) fn acquire_slot<'a>(
                 std::thread::sleep(Duration::from_millis(10));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod cue_deadline_tests {
+    use super::*;
+
+    #[test]
+    fn queued_completion_charges_wait_and_preserves_early_engine_faults() {
+        let now = Instant::now();
+        let deadline = now + Duration::from_millis(4600);
+        let mut request = Request {
+            cue_deadline: Some(deadline),
+            ..json!({"timeoutMs": 30000}).into()
+        };
+        let after_wait = now + Duration::from_millis(700);
+        request.apply_cue_deadline(after_wait).unwrap();
+        assert_eq!(request.params["timeoutMs"], 3900);
+        assert!(!cue_timeout("TRANSPORT_ERROR", Some(deadline), after_wait));
+        assert!(cue_timeout("TRANSPORT_ERROR", Some(deadline), deadline));
+        assert!(!cue_timeout("NOT_READY", Some(deadline), deadline));
+        assert!(!cue_timeout("TRANSPORT_ERROR", None, deadline));
+        assert_eq!(
+            request.apply_cue_deadline(deadline).unwrap_err(),
+            super::super::CUE_TIMEOUT
+        );
     }
 }

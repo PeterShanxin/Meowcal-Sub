@@ -1275,7 +1275,7 @@ impl FoundryLocalBackend {
         };
 
         let completion = if managed {
-            core_translation::complete(&request, self.config.timeout_ms as u64).await?
+            core_translation::complete(&request, self.config.timeout_ms as u64, None).await?
         } else {
             let response = self
                 .post_with_namespace_fallback(
@@ -1419,7 +1419,7 @@ impl TranslatorBackend for FoundryLocalBackend {
         source_language: &str,
         target_language: &str,
         context: Option<&str>,
-        options: Option<PromptRouterOptions>,
+        options: Option<super::TranslationAttemptOptions>,
     ) -> Result<String, LlmError> {
         if text.trim().is_empty() {
             return Ok(String::new());
@@ -1446,7 +1446,7 @@ impl TranslatorBackend for FoundryLocalBackend {
             )
         })?;
 
-        let prompt_options = options.unwrap_or(PromptRouterOptions {
+        let prompt_options = options.map(|o| o.prompt).unwrap_or(PromptRouterOptions {
             enable_context: context.is_some(),
             retry_wrong_language: false,
             max_context_chars: 600,
@@ -1497,10 +1497,10 @@ impl TranslatorBackend for FoundryLocalBackend {
         let completion = if managed {
             core_translation::complete_translation(
                 &request,
-                self.config.timeout_ms as u64,
+                &self.config,
+                options.map(|o| o.deadline),
                 text,
-                source_language,
-                target_language,
+                (source_language, target_language),
                 prompt_options.max_source_chars,
                 built.used_context,
             )

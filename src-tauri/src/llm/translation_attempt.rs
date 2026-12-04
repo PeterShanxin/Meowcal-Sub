@@ -130,12 +130,7 @@ impl TranslationAttemptRunner {
                 };
             }
 
-            // Every attempt is bounded. With context the cap is tight, since a
-            // slow answer has somewhere to go: drop a tier and ask again.
-            // Without context there was no cap at all historically, so an
-            // attempt ran to the full 30s total - and because the capture loop
-            // awaits translation inline, one 27.6s stall left the pipeline
-            // blind for its duration. The caps themselves are policy knobs.
+            // A retry or context downgrade shares the original cue's budget.
             let attempt_cap = if context_used {
                 self.policy.contexted_attempt_cap_ms
             } else {
@@ -150,11 +145,14 @@ impl TranslationAttemptRunner {
                     source_language,
                     target_language,
                     context_prompt,
-                    Some(PromptRouterOptions {
-                        enable_context: context_used,
-                        retry_wrong_language: retried_language,
-                        max_context_chars: self.policy.prompt_max_context_chars,
-                        max_source_chars: self.policy.prompt_max_source_chars,
+                    Some(super::TranslationAttemptOptions {
+                        prompt: PromptRouterOptions {
+                            enable_context: context_used,
+                            retry_wrong_language: retried_language,
+                            max_context_chars: self.policy.prompt_max_context_chars,
+                            max_source_chars: self.policy.prompt_max_source_chars,
+                        },
+                        deadline: started + total_timeout,
                     }),
                 ),
             )
@@ -233,39 +231,7 @@ impl TranslationAttemptRunner {
                         error: LlmError::RejectedOutput(rejected),
                     };
                 }
-                Ok(Err(err)) => {
-                    let should_retry =
-                        attempt < max_attempts && crate::llm::transport_errors::is_transient(&err);
-                    lock_or_recover(&self.diagnostics).record_error(
-                        id,
-                        err.code(),
-                        Some(latency_ms),
-                    );
-                    warn!(
-                        backend_id = id.as_str(),
-                        ready_state = ?ready_state,
-                        latency_ms,
-                        error_code = err.code(),
-                        attempt,
-                        max_attempts,
-                        "Translation backend failed: {}",
-                        err
-                    );
-
-                    if should_retry {
-                        let delay = Duration::from_millis(
-                            self.policy.retry_delay_ms.saturating_mul(attempt as u64),
-                        );
-                        let remaining = total_timeout.saturating_sub(started.elapsed());
-                        if remaining > delay {
-                            tokio::time::sleep(delay).await;
-                            continue;
-                        }
-                    }
-
-                    return AttemptOutcome::Failed(err);
-                }
-                Err(_) => {
+                Err(_) | Ok(Err(LlmError::CueTimeout)) => {
                     lock_or_recover(&self.diagnostics).record_error(
                         id,
                         "timeout",
@@ -297,6 +263,38 @@ impl TranslationAttemptRunner {
                     return AttemptOutcome::TimedOut {
                         total_exhausted: false,
                     };
+                }
+                Ok(Err(err)) => {
+                    let should_retry =
+                        attempt < max_attempts && crate::llm::transport_errors::is_transient(&err);
+                    lock_or_recover(&self.diagnostics).record_error(
+                        id,
+                        err.code(),
+                        Some(latency_ms),
+                    );
+                    warn!(
+                        backend_id = id.as_str(),
+                        ready_state = ?ready_state,
+                        latency_ms,
+                        error_code = err.code(),
+                        attempt,
+                        max_attempts,
+                        "Translation backend failed: {}",
+                        err
+                    );
+
+                    if should_retry {
+                        let delay = Duration::from_millis(
+                            self.policy.retry_delay_ms.saturating_mul(attempt as u64),
+                        );
+                        let remaining = total_timeout.saturating_sub(started.elapsed());
+                        if remaining > delay {
+                            tokio::time::sleep(delay).await;
+                            continue;
+                        }
+                    }
+
+                    return AttemptOutcome::Failed(err);
                 }
             }
         }

@@ -1,9 +1,38 @@
 use serde::de::DeserializeOwned;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use super::{Request, Transport};
+use super::{recovering, recovery_failed, Request, Transport, TRANSLATION};
+use serde_json::{json, Value};
+
+pub(crate) const CUE_TIMEOUT: &str = "CORE_CUE_TIMEOUT";
+
+pub(crate) async fn complete_with_deadline(
+    request: Value,
+    timeout_ms: u64,
+    deadline: Option<Instant>,
+) -> Result<Value, String> {
+    if recovering() {
+        return Err("CORE_INFERENCE_RECOVERING: Translation engine is recovering".into());
+    }
+    if recovery_failed() {
+        return Err("CORE_INFERENCE_FAILED: Retry the engine explicitly".into());
+    }
+    let timeout_ms = timeout_ms.clamp(1, 90_000);
+    call_async(
+        &TRANSLATION,
+        "complete",
+        Request {
+            cue_deadline: deadline,
+            ..json!({"request":request,"timeoutMs":timeout_ms}).into()
+        },
+        Duration::from_millis(timeout_ms + 2_000),
+        None,
+        true,
+    )
+    .await
+}
 
 pub(super) fn call_async<T: DeserializeOwned + Send + 'static>(
     slot: &'static OnceLock<Mutex<Option<Transport>>>,

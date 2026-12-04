@@ -1,6 +1,14 @@
 use super::chat_wire::{ChatCompletionRequest, ChatCompletionResponse};
 use super::{LlmError, ReadyState};
 
+pub(super) fn runs_on_cpu(config: &crate::config::FoundryLocalConfig) -> bool {
+    config.managed_runtime.is_some()
+        && (config.cpu_only
+            || crate::core_client::cached_status().is_some_and(|status| {
+                status.ready && status.acceleration.as_deref() == Some("cpu")
+            }))
+}
+
 pub(super) fn is_available() -> bool {
     crate::core_client::cached_status()
         .map(|status| status.installed)
@@ -58,11 +66,15 @@ pub(super) async fn is_ready() -> Result<bool, LlmError> {
 pub(super) async fn complete(
     request: &ChatCompletionRequest,
     timeout_ms: u64,
+    deadline: Option<std::time::Instant>,
 ) -> Result<ChatCompletionResponse, LlmError> {
     let request = serde_json::to_value(request)
         .map_err(|error| LlmError::ApiError(format!("Invalid Core request: {error}")))?;
-    let response = match crate::core_client::complete(request, timeout_ms).await {
+    let response = match crate::core_client::complete_with_deadline(request, timeout_ms, deadline)
+        .await
+    {
         Ok(response) => response,
+        Err(error) if error == crate::core_client::CUE_TIMEOUT => return Err(LlmError::CueTimeout),
         Err(error) => {
             if super::transport_errors::is_transient(&LlmError::ApiError(error.clone())) {
                 crate::core_client::recover_transport();
@@ -76,10 +88,10 @@ pub(super) async fn complete(
 
 pub(super) async fn complete_translation(
     request: &ChatCompletionRequest,
-    timeout_ms: u64,
+    config: &crate::config::FoundryLocalConfig,
+    deadline: Option<std::time::Instant>,
     text: &str,
-    source_language: &str,
-    target_language: &str,
+    languages: (&str, &str),
     max_source_chars: usize,
     used_context: bool,
 ) -> Result<ChatCompletionResponse, LlmError> {
@@ -87,7 +99,13 @@ pub(super) async fn complete_translation(
         &super::prompt_router::clean_source_text(text),
         max_source_chars,
     );
-    let response = complete(request, timeout_ms).await?;
+    let (source_language, target_language) = languages;
+    let response = complete(
+        request,
+        config.timeout_ms as u64,
+        deadline.filter(|_| runs_on_cpu(config)),
+    )
+    .await?;
     validate_completion(
         response,
         request.max_tokens,

@@ -78,6 +78,7 @@ pub struct OcrRecognizeResult {
 pub(super) struct Request {
     pub params: serde_json::Value,
     pub payload: Vec<u8>,
+    pub cue_deadline: Option<std::time::Instant>,
 }
 
 impl From<serde_json::Value> for Request {
@@ -85,11 +86,27 @@ impl From<serde_json::Value> for Request {
         Self {
             params,
             payload: Vec::new(),
+            cue_deadline: None,
         }
     }
 }
 
 impl Request {
+    pub(super) fn apply_cue_deadline(&mut self, now: std::time::Instant) -> Result<(), String> {
+        if let Some(deadline) = self.cue_deadline {
+            let remaining = deadline.saturating_duration_since(now);
+            if remaining.is_zero() {
+                return Err(super::CUE_TIMEOUT.to_owned());
+            }
+            let remaining_ms = remaining.as_micros().div_ceil(1000).max(1) as u64;
+            let configured = self.params["timeoutMs"]
+                .as_u64()
+                .expect("completion timeout");
+            self.params["timeoutMs"] = configured.min(remaining_ms).into();
+        }
+        Ok(())
+    }
+
     pub(super) fn ocr(params: OcrRecognizeParams, payload: Vec<u8>) -> Result<Self, String> {
         let expected = (params.stride as usize).checked_mul(params.height as usize);
         if params.width == 0
@@ -106,6 +123,7 @@ impl Request {
         Ok(Self {
             params: serde_json::json!(params),
             payload,
+            cue_deadline: None,
         })
     }
 }

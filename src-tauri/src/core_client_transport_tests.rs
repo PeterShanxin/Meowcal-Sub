@@ -34,6 +34,7 @@ fn deadline_unblocks_a_writer_when_core_does_not_read() -> Result<(), String> {
             super::super::Request {
                 params: json!({}),
                 payload: vec![0; 2 * 1024 * 1024],
+                cue_deadline: None,
             },
             Duration::from_millis(150),
             None,

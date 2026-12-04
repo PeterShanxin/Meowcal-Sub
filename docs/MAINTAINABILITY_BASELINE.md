@@ -98,7 +98,7 @@ decomposition-owned hotspots are:
 | `src-tauri/src/commands.rs`          | 783 | #31 / #32 surface |
 | `src/scripts/overlay.js`             | 876 | #34               |
 | `src-tauri/src/llm/context.rs`       | 620 | #32               |
-| `src-tauri/src/llm/manager.rs`       | 699 | #32               |
+| `src-tauri/src/llm/manager.rs`       | 692 | #32               |
 | `src/scripts/selector.js`            | 604 | #34               |
 | `src-tauri/src/config.rs`            | 426 | #31               |
 

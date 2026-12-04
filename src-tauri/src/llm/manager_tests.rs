@@ -352,7 +352,7 @@ async fn context_tier_degrades_on_slow_success() {
 }
 
 #[test]
-fn the_whole_fallback_chain_fits_inside_the_pipeline_deadline() {
+fn the_non_cpu_retry_chain_fits_inside_the_pipeline_deadline() {
     // Walk the arithmetic the retry loop actually performs. Asserting only that
     // the attempt cap is smaller than the deadline was not enough: at 4000ms
     // against a 5000ms deadline the first attempt fit, the retry started, and
@@ -365,7 +365,7 @@ fn the_whole_fallback_chain_fits_inside_the_pipeline_deadline() {
         "the budget must leave room for the passthrough"
     );
 
-    let cap = Duration::from_millis(UNCONTEXTED_ATTEMPT_TIMEOUT_MS);
+    let cap = Duration::from_millis(DEFAULT_BACKEND_TIMEOUT_MS);
     let retry_delay = Duration::from_millis(FOUNDRY_TRANSIENT_RETRY_DELAY_MS);
     let mut elapsed = Duration::ZERO;
     let mut attempts = 0;
@@ -391,3 +391,6 @@ fn the_whole_fallback_chain_fits_inside_the_pipeline_deadline() {
         "the engine gave up at {elapsed:?}, at or past the {deadline:?} deadline,          so the passthrough never runs"
     );
 }
+
+#[path = "managed_cpu_tests.rs"]
+mod managed_cpu_tests;
