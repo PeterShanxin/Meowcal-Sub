@@ -307,6 +307,15 @@ Any user-visible behavior change resets the relevant manual gate. Record:
 - expected and observed result;
 - logs, screenshots, or timings when relevant.
 
+For native overlay or hit-test changes, play the same subtitled scene in a
+hardware-accelerated browser on the same display before and after the change.
+Test both a windowed and a fullscreen player. Move the pointer from the picture
+onto the OCR frame, subtitle plate, and toolbar, then back. Check the moving
+picture itself: neither a black video under visible controls nor a grey screen
+is a pass. Verify resize, subtitle drag, toolbar clicks and click-through away
+from those surfaces. Name the player, display and build. A translated line in
+the log or a screenshot that excludes the overlay cannot prove this gate.
+
 Do not close a `gate:manual-validation` issue from unit tests alone.
 
 ## Reporting issues

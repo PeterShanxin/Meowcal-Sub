@@ -4,7 +4,8 @@
 //! show and cursor-style changes use SW_SHOW, which activates a focusable window.
 //! Keep Tao's `focusable: false` policy for those operations, then remove the
 //! native no-activate flag so an explicit click can focus the WebView. Keep the
-//! tool-window style through Tao's updates to exclude it from the shell switcher.
+//! tool-window style through Tao's updates. Chromium also excludes tool windows
+//! when deciding whether a monitor-sized window occludes the video behind it.
 
 #[cfg(windows)]
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -165,7 +166,18 @@ mod tests {
             let after_rewrite = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             allow_hwnd_interaction(hwnd);
             let after = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            // Tao drops both bits on entry to the frame, plate or toolbar.
+            // A click-through-only test would miss an occluder during hover.
+            let pointer_bits = (WS_EX_TRANSPARENT | WS_EX_LAYERED).0;
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (tao_style.0 & !pointer_bits) as isize);
+            let hover = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, tao_style.0 as isize);
+            let leave = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             DestroyWindow(hwnd).unwrap();
+            assert_ne!(hover & WS_EX_TOOLWINDOW.0, 0);
+            assert_ne!(hover & WS_EX_NOREDIRECTIONBITMAP.0, 0);
+            assert_eq!(hover & (WS_EX_APPWINDOW.0 | pointer_bits), 0);
+            assert_eq!(leave, after_rewrite);
             installed.unwrap();
             assert_eq!(after_rewrite, before_rewrite);
             assert_ne!(after_rewrite & WS_EX_NOACTIVATE.0 as isize, 0);

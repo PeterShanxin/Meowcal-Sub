@@ -57,4 +57,21 @@ mod tests {
             .unwrap();
         assert_eq!(overlay["visible"], false);
     }
+
+    #[test]
+    fn the_overlay_is_created_without_a_redirection_bitmap() {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json"))
+            .expect("tauri.conf.json should parse");
+        let overlay = config["app"]["windows"]
+            .as_array()
+            .expect("tauri.conf.json should declare windows")
+            .iter()
+            .find(|window| window["label"] == "overlay")
+            .expect("tauri.conf.json should declare the overlay");
+
+        // The extended style is fixed at window creation. Without it, tao makes
+        // the transparent window see-through with blur-behind and the GDI
+        // redirection surface stays opaque white behind the page.
+        assert_eq!(overlay["noRedirectionBitmap"], true);
+    }
 }
