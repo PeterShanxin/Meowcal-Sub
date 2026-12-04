@@ -10,6 +10,7 @@ export class SettingsWriter {
   private revision = 0;
   private deferredSettings = false;
   private settings?: Pending<AppSettings>;
+  private editedPair?: Pick<AppSettings, "sourceLanguage" | "targetLanguage">;
   private language?: Pending<UiLanguage>;
 
   constructor(private readonly publish: (state: SettingsSaveState) => void) {}
@@ -20,11 +21,19 @@ export class SettingsWriter {
     this.publish({ kind: "saving" });
   }
 
-  save(settings: AppSettings): Promise<void> {
+  save(settings: AppSettings, preserveLanguages = true): Promise<void> {
     this.deferredSettings = false;
+    if (!preserveLanguages) {
+      const { sourceLanguage, targetLanguage } = settings;
+      this.editedPair = { sourceLanguage, targetLanguage };
+    }
     this.settings = { value: structuredClone(settings), saved: false };
     return this.enqueue(this.settings);
   }
+
+  discardPairEdit = (): void => {
+    this.editedPair = undefined;
+  };
 
   saveLanguage(language: UiLanguage): Promise<void> {
     this.language = { value: language, saved: false };
@@ -43,7 +52,15 @@ export class SettingsWriter {
       try {
         if (settings && !settings.saved) {
           active = settings;
-          await window.TauriBridge.invoke("save_settings", { settings: settings.value });
+          const edit = this.editedPair;
+          const editsPair =
+            edit?.sourceLanguage === settings.value.sourceLanguage &&
+            edit.targetLanguage === settings.value.targetLanguage;
+          await window.TauriBridge.invoke("save_settings", {
+            settings: settings.value,
+            preserveLanguages: !editsPair,
+          });
+          if (editsPair && edit === this.editedPair) this.editedPair = undefined;
           settings.saved = true;
         }
         if (language && !language.saved) {

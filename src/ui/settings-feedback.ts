@@ -17,7 +17,14 @@ export function settingsAfterRefresh(
     return {};
   const settings = mergeSettings(stored);
   if (current.settingsRead === "error") return { settings, settingsRead: "ready" };
-  return { settings: { ...current.settings, overlay: settings.overlay } };
+  return {
+    settings: {
+      ...current.settings,
+      sourceLanguage: settings.sourceLanguage,
+      targetLanguage: settings.targetLanguage,
+      overlay: settings.overlay,
+    },
+  };
 }
 
 export function settingsSaveFeedback(

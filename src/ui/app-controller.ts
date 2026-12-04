@@ -88,6 +88,8 @@ export class AppController {
   async initialize(): Promise<void> {
     this.publish({ busy: "loading", error: null });
     const browserMode = window.TauriBridge.isBrowserMode();
+    const pair = await this.sessionStatus.listenPair(this.settingsWriter.discardPairEdit);
+    this.unlisten.push(pair.unlisten);
     const [settings, languages, engine, region, running] = await Promise.all([
       this.safeInvoke<Partial<AppSettings> | null>("get_settings", null),
       this.safeInvoke<string[]>("get_ocr_languages", []),
@@ -100,13 +102,13 @@ export class AppController {
     const merged = mergeSettings(settings);
     this.publish({
       settingsRead: settings === null ? "error" : "ready",
-      settings: merged,
       ocrLanguages: new Set(languages),
       region: browserMode ? (region ?? merged.lastCaptureRegion ?? null) : region,
       running,
       busy: "idle",
       ...(await this.updates.initialState()),
       ...(await this.displays.read()),
+      settings: { ...merged, ...pair.latest() },
     });
     this.hideDiagnosticsOutsideDeveloperMode();
     await this.setupEvents();
@@ -174,9 +176,10 @@ export class AppController {
     await this.settingsWriter.saveLanguage(value).catch(() => {});
   }
   async setLanguage(kind: "source" | "target", value: string): Promise<void> {
+    if (this.snapshot.running || this.snapshot.settingsRead === "error") return;
     const settings = applyLanguageSelection(structuredClone(this.snapshot.settings), kind, value);
     this.publish({ settings, notice: null });
-    await this.saveSettings(true).catch(() => {});
+    await this.settingsWriter.save(settings, false).catch(() => {});
   }
   async selectRegion(): Promise<void> {
     if (this.snapshot.busy !== "idle") return;

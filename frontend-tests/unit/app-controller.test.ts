@@ -71,6 +71,33 @@ describe("AppController settings persistence", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps the committed island pair in Home and in the next unrelated save", async () => {
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    const { controller, listeners } = createController(invoke);
+    await controller.initialize();
+    invoke.mockRejectedValueOnce(new Error("Fixture settings lock"));
+    await controller.setLanguage("target", "es-ES");
+    expect(controller.current().settingsSave.kind).toBe("error");
+    const change = listeners.get("session-languages-changed")!;
+    change({ payload: { sessionId: 3, sourceLanguage: "fr-FR", targetLanguage: "de-DE" } });
+    change({ payload: { sessionId: 2, sourceLanguage: "en-US", targetLanguage: "ja-JP" } });
+    await controller.saveSettings();
+    expect(invoke).toHaveBeenLastCalledWith(
+      "save_settings",
+      expect.objectContaining({ preserveLanguages: true }),
+    );
+    await controller.updatePreference("autoCheckUpdates", false);
+    expect(controller.current().settings).toMatchObject({
+      sourceLanguage: "fr-FR",
+      targetLanguage: "de-DE",
+    });
+    expect(invoke).toHaveBeenLastCalledWith("save_settings", {
+      preserveLanguages: true,
+      settings: controller.current().settings,
+    });
+    controller.dispose();
+  });
+
   it("persists logging choices without changing other settings", async () => {
     const invoke = vi.fn().mockResolvedValue(undefined);
     const { controller } = createController(invoke);
@@ -79,6 +106,7 @@ describe("AppController settings persistence", () => {
       await controller.setLogLevel(level);
       expect(controller.current().settings).toEqual({ ...original, logging: { level } });
       expect(invoke).toHaveBeenLastCalledWith("save_settings", {
+        preserveLanguages: true,
         settings: { ...original, logging: { level } },
       });
     }
@@ -163,6 +191,7 @@ describe("AppController settings persistence", () => {
 
     expect(snapshots.at(-1)?.settings.translation.localEngine.cpuOnly).toBe(true);
     expect(invoke).toHaveBeenCalledWith("save_settings", {
+      preserveLanguages: true,
       settings: expect.objectContaining({
         translation: expect.objectContaining({
           localEngine: expect.objectContaining({ cpuOnly: true }),
@@ -181,6 +210,7 @@ describe("AppController settings persistence", () => {
 
     expect(snapshots.at(-1)?.settings.translation.translateAllOcrText).toBe(true);
     expect(invoke).toHaveBeenCalledWith("save_settings", {
+      preserveLanguages: true,
       settings: expect.objectContaining({
         translation: expect.objectContaining({ translateAllOcrText: true }),
       }),
@@ -1159,6 +1189,7 @@ describe("AppController automatic update checks", () => {
     const ocr = snapshots.at(-1)?.settings.translation.ocr;
     expect(ocr).toMatchObject({ engine: "windows", enableMultiPass: true });
     expect(invoke).toHaveBeenLastCalledWith("save_settings", {
+      preserveLanguages: true,
       settings: expect.objectContaining({
         translation: expect.objectContaining({
           ocr: expect.objectContaining({ engine: "windows" }),
@@ -1175,6 +1206,7 @@ describe("AppController automatic update checks", () => {
 
     expect(snapshots.at(-1)?.settings.autoCheckUpdates).toBe(false);
     expect(invoke).toHaveBeenCalledWith("save_settings", {
+      preserveLanguages: true,
       settings: expect.objectContaining({
         autoCheckUpdates: false,
       }),
