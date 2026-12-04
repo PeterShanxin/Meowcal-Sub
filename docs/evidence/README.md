@@ -33,6 +33,10 @@ without the private material.
 
 ## Recorded evidence
 
+[ARM64 CPU cancellation and the following subtitle](2026-12-04-arm64-cpu-cancellation.md)
+measures cancellation during prompt processing and the first translation after
+a real CPU timeout.
+
 `2026-07-31-arm64-subtitle-eval.json` was generated with:
 
 ```powershell
