@@ -114,6 +114,16 @@ impl AppState {
             .map_or(1.0, |selection| selection.monitor.scale_factor)
     }
 
+    /// Caller holds lifecycle.control until cleanup and any replacement launch finish.
+    pub(crate) async fn stop_capture(&self) -> Result<u64, String> {
+        if let Some(sender) = lock_or_recover(&self.stop_signal).take() {
+            let _ = sender.send(true);
+        }
+        let stopped = self.pipeline_clock.invalidate_session();
+        self.session_lifecycle.wait_stopped().await?;
+        Ok(stopped)
+    }
+
     /// Whether the translation loop is running.
     pub fn is_translation_running(&self) -> bool {
         *lock_or_recover(&self.is_running)

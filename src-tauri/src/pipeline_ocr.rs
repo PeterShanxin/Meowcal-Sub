@@ -27,7 +27,12 @@ pub(crate) fn log_rejection(
 ///
 /// When Windows OCR has no recognizer for `source_language`, this falls back
 /// to the user-profile languages.
-pub(crate) fn open(app: &AppHandle, engine: Engine, source_language: &str) -> Option<CoreOcr> {
+pub(crate) fn open(
+    app: &AppHandle,
+    engine: Engine,
+    source_language: &str,
+    session_id: u64,
+) -> Option<CoreOcr> {
     if engine == Engine::PpOcrV6 {
         return match CoreOcr::pp_ocr() {
             Ok(ocr) => {
@@ -39,6 +44,7 @@ pub(crate) fn open(app: &AppHandle, engine: Engine, source_language: &str) -> Op
                 let _ = app.emit(
                     "capture-status",
                     CaptureStatusPayload {
+                        session_id,
                         using_fallback: false,
                         message: format!(
                             "Text recognition could not start: {e}. \
@@ -66,6 +72,7 @@ pub(crate) fn open(app: &AppHandle, engine: Engine, source_language: &str) -> Op
             let _ = app.emit(
                 "capture-status",
                 CaptureStatusPayload {
+                    session_id,
                     using_fallback: true,
                     message: format!(
                         "OCR language '{}' is not installed. Using system default. \

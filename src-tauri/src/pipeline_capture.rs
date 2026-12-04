@@ -133,6 +133,7 @@ fn capture_checked(
             if using_fallback && !state.fallback_notified {
                 state.fallback_notified = true;
                 let status = CaptureStatusPayload {
+                    session_id: token.session_id,
                     using_fallback: true,
                     message: "Using GDI fallback - video content may not capture correctly"
                         .to_string(),
@@ -155,6 +156,7 @@ fn capture_checked(
             );
             warn!("⚠️ Capture failed: {}", e);
             let status = CaptureStatusPayload {
+                session_id: token.session_id,
                 using_fallback: false,
                 message: format!("Capture failed: {}", e),
                 is_error: true,

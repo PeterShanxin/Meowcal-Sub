@@ -68,6 +68,7 @@ impl SessionStatus {
     pub(crate) fn recognition_failed(&mut self, token: PipelineToken) {
         if self.activity.recognition_failed() {
             let _ = self.app.emit("capture-status", CaptureStatusPayload {
+                session_id: token.session_id,
                 using_fallback: false,
                 message: "Text recognition is not responding. Return to Home and restart translation.".to_string(),
                 is_error: true,

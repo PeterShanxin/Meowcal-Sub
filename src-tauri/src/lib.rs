@@ -27,11 +27,13 @@ pub mod ui_language;
 
 /// Screen capture functionality - takes screenshots of selected areas
 pub mod capture;
+mod capture_loop;
 pub mod capture_region;
 pub mod capture_target;
 pub mod display_monitor;
 pub mod display_session;
 mod pipeline_capture;
+pub mod session_languages;
 
 /// OCR (Optical Character Recognition) - reads text from images
 pub mod ocr;

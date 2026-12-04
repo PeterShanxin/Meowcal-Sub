@@ -28,10 +28,13 @@ pub async fn save_settings(
     app: AppHandle,
     state: State<'_, AppState>,
     settings: Option<AppConfig>,
+    preserve_languages: Option<bool>,
     overlay_edit: Option<crate::overlay::settings::OverlayEdit>,
 ) -> Result<(), String> {
     match (settings, overlay_edit) {
-        (Some(settings), None) => save(app, &state, settings).await,
+        (Some(settings), None) => {
+            save(app, &state, settings, preserve_languages.unwrap_or(false)).await
+        }
         (None, Some(edit)) => {
             state.startup_gate.wait_until_ready().await?;
             async_runtime::spawn_blocking(move || {
@@ -59,7 +62,12 @@ pub async fn save_settings(
 }
 
 /// Apply submitted settings to the running app and persist them.
-pub async fn save(app: AppHandle, state: &AppState, settings: AppConfig) -> Result<(), String> {
+pub async fn save(
+    app: AppHandle,
+    state: &AppState,
+    settings: AppConfig,
+    preserve_languages: bool,
+) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
     let _save = state.settings_save.lock().await;
     info!("Saving settings...");
@@ -83,7 +91,13 @@ pub async fn save(app: AppHandle, state: &AppState, settings: AppConfig) -> Resu
             |config| {
                 let selection = state.current_capture_selection();
                 let preferences = main_window_present.then(|| config.window_preferences.clone());
-                *config = merge_app_owned_state(settings, selection.as_ref(), preferences, config);
+                *config = merge_app_owned_state(
+                    settings,
+                    selection.as_ref(),
+                    preferences,
+                    config,
+                    preserve_languages || state.is_translation_running(),
+                );
             },
             |config| save_config(&app_handle, config),
         )
@@ -166,8 +180,13 @@ fn merge_app_owned_state(
     selection: Option<&CaptureSelection>,
     window_preferences: Option<WindowPreferences>,
     live: &AppConfig,
+    preserve_languages: bool,
 ) -> AppConfig {
     let mut updated = submitted;
+    if preserve_languages {
+        updated.source_language.clone_from(&live.source_language);
+        updated.target_language.clone_from(&live.target_language);
+    }
     updated.ui_language = live.ui_language;
     updated.overlay.subtitle_plate = live.overlay.subtitle_plate.clone();
     updated.translation_shortcuts = live.translation_shortcuts.clone();
