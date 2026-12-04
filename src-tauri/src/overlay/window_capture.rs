@@ -40,7 +40,9 @@ impl OverlayCapture {
             Err(error) if excluded => Err(format!(
                 "Could not exclude the overlay from capture: {error}"
             )),
-            Err(error) => Err(format!("Could not show the overlay in screen capture: {error}")),
+            Err(error) => Err(format!(
+                "Could not show the overlay in screen capture: {error}"
+            )),
         }
     }
 }
