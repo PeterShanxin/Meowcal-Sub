@@ -38,6 +38,9 @@ pub fn setup(app: &tauri::AppHandle) {
 
     let target = window.clone();
     window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Focused(false)) {
+            let _ = target.emit_to("overlay", "overlay-focus-lost", ());
+        }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             // Alt+F4 must stop the session through the toolbar rather than
             // destroy the reusable renderer while capture continues.

@@ -130,6 +130,7 @@ impl TranslationPayload {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CaptureStatusPayload {
+    pub session_id: u64,
     pub using_fallback: bool,
     pub message: String,
     pub is_error: bool,

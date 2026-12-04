@@ -39,6 +39,9 @@
             <div class="island-row">
                 <svg class="island-orbit" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="6" stroke-dasharray="10 28"/></svg>
                 <span class="island-alert" aria-hidden="true">!</span>
+                <button id="island-pair" class="island-pair" type="button" aria-haspopup="dialog" aria-controls="island-picker" data-i18n-title="overlay.changeLanguages" hidden>
+                    <span></span><svg class="island-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span></span>
+                </button>
                 <span class="island-message" role="status"></span>
                 <svg class="island-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
                 <span class="island-target" aria-hidden="true"></span>
@@ -58,6 +61,22 @@
                         <path d="m16 17 5-5-5-5M21 12H9M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/>
                     </svg>
                 </button>
+            </div>
+            <div id="island-picker" class="island-picker" role="dialog" data-i18n-aria-label="overlay.languages" hidden>
+                <div class="picker-head">
+                    <strong data-i18n="overlay.languages">Translation languages</strong>
+                    <button id="island-picker-close" class="overlay-tool-button" type="button" data-i18n-aria-label="overlay.closePicker">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+                    </button>
+                </div>
+                <div class="picker-columns">
+                    <div role="radiogroup" aria-labelledby="island-from"><span id="island-from" data-i18n="overlay.from">From</span></div>
+                    <button id="island-swap" class="overlay-tool-button picker-swap" type="button" data-i18n-aria-label="overlay.swap" data-i18n-title="overlay.swap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h13m-4-4 4 4-4 4M17 17H4m4-4-4 4 4 4"/></svg>
+                    </button>
+                    <div role="radiogroup" aria-labelledby="island-to"><span id="island-to" data-i18n="overlay.to">To</span></div>
+                </div>
+                <p class="picker-pack-hint" data-i18n="overlay.packHint" hidden></p>
             </div>
             <button id="island-home" class="island-home" type="button" data-i18n="overlay.home">Exit to Home</button>
             <p id="island-exit-error" class="island-exit-error" role="alert" hidden></p>

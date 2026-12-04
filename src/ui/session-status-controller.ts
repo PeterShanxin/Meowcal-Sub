@@ -1,3 +1,4 @@
+import type { LanguagePair } from "./languages";
 import type { UiSnapshot } from "./contracts";
 
 type Publish = (patch: Partial<UiSnapshot>) => void;
@@ -15,6 +16,27 @@ export class SessionStatusController {
     private readonly onExit: () => void,
   ) {}
 
+  /** Subscribe before Home reads settings so a change during initialization wins. */
+  async listenPair(onCommit: () => void) {
+    let latest: LanguagePair | undefined;
+    let session = 0;
+    const unlisten = await window.TauriBridge.event.listen(
+      "session-languages-changed",
+      ({ payload }) => {
+        const { sessionId, sourceLanguage, targetLanguage } = payload as LanguagePair & {
+          sessionId: number;
+        };
+        if (sessionId <= session) return;
+        session = sessionId;
+        latest = { sourceLanguage, targetLanguage };
+        onCommit();
+        this.retiredSession = Math.max(this.retiredSession, sessionId - 1);
+        this.publish({ settings: { ...this.current().settings, ...latest } });
+      },
+    );
+    return { unlisten, latest: () => latest };
+  }
+
   reset(): void {
     this.retiredSession = Math.max(this.retiredSession, this.latest.sessionId);
     this.captureError = null;
@@ -27,11 +49,13 @@ export class SessionStatusController {
       }),
       window.TauriBridge.event.listen("capture-status", ({ payload }) => {
         const status = payload as {
+          sessionId?: number;
           isError?: boolean;
           message?: string;
           faultCode?: string;
           feedbackToken?: string;
         } | null;
+        if (status?.sessionId !== undefined && status.sessionId <= this.retiredSession) return;
         if (status?.isError) {
           this.captureError = status.message ?? "Screen capture failed";
           const faultCode = [

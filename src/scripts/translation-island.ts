@@ -1,9 +1,12 @@
+import type { OcrEngine } from "../ui/contracts";
+import type { LanguagePair } from "../ui/languages";
 import { position, shouldAccept, type PipelinePosition } from "./pipeline-update";
-type Session = {
+export type Session = {
   sessionId: number;
   sourceLanguage: string;
   targetLanguage: string;
   requestId?: string | null;
+  ocrEngine: OcrEngine;
 };
 type Position = { sessionId: number; captureId: number };
 type Line = Position & {
@@ -35,8 +38,104 @@ export class TranslationIsland {
   private engineStopped = false;
   private interrupted = false;
   private totals: number[] = [];
+  private picker = false;
+  private pickerFaded = false;
+  private changed = false;
+  private pending?: LanguagePair;
+  private editGeneration = 0;
+  private applying = false;
+  changeError: unknown = null;
+
+  openPicker(now: number) {
+    if (!["controls", "waiting"].includes(this.view(now).kind)) return;
+    this.picker = true;
+    this.changeError = "";
+  }
+
+  closePicker() {
+    this.picker = false;
+  }
+
+  frameFade(faded: boolean) {
+    if (!faded) this.pickerFaded = false;
+    else if (this.picker) {
+      this.pickerFaded = true;
+      this.closePicker();
+    }
+  }
+
+  takeFlash() {
+    const flash = this.changed;
+    this.changed = false;
+    return flash;
+  }
+
+  pair() {
+    if (this.pending) return this.pending;
+    if (!this.session) return undefined;
+    const { sourceLanguage, targetLanguage } = this.session;
+    return { sourceLanguage, targetLanguage };
+  }
+
+  replace(session: Session) {
+    if (!this.session || session.sessionId <= this.latestSession || this.interrupted) return false;
+    this.latestSession = session.sessionId;
+    this.session = session;
+    this.latestActivity = -1;
+    this.latestLine = null;
+    this.totals = [];
+    // A switch from the waiting face still needs its first new subtitle.
+    this.hasLine = this.hasLine && !this.waiting;
+    this.waiting = this.captureFailed = this.engineStopped = false;
+    this.changed = true;
+    return true;
+  }
+
+  async choose(
+    pair: LanguagePair,
+    apply: (id: number, pair: LanguagePair) => Promise<Session>,
+    onCommit: (session: Session) => void,
+    render: () => void,
+  ) {
+    if (!this.session || !this.picker || this.interrupted) return;
+    this.pending = pair;
+    this.changeError = "";
+    render();
+    if (this.applying) return;
+    const generation = this.editGeneration;
+    this.applying = true;
+    try {
+      while (this.pending && generation === this.editGeneration && !this.interrupted) {
+        const next: LanguagePair = this.pending;
+        if (
+          next.sourceLanguage !== this.session.sourceLanguage ||
+          next.targetLanguage !== this.session.targetLanguage
+        ) {
+          try {
+            const result = await apply(this.session.sessionId, next);
+            if (generation !== this.editGeneration) return;
+            onCommit(result);
+          } catch (error) {
+            if (generation !== this.editGeneration) return;
+            if (next === this.pending || this.interrupted)
+              this.changeError = error instanceof Error ? error.message : error;
+          }
+        }
+        if (next === this.pending || this.interrupted) this.pending = undefined;
+      }
+    } finally {
+      if (generation === this.editGeneration) {
+        this.applying = false;
+        render();
+      }
+    }
+  }
 
   visibility(visible: boolean) {
+    ++this.editGeneration;
+    this.pickerFaded = this.picker = this.applying = this.changed = false;
+    this.pending = undefined;
+    this.changeError = "";
     this.visible = visible;
     this.notice = undefined;
     this.session = undefined;
@@ -73,6 +172,10 @@ export class TranslationIsland {
   translation(line: Line) {
     if (
       !this.session ||
+      this.interrupted ||
+      (this.pending &&
+        (this.pending.sourceLanguage !== this.session.sourceLanguage ||
+          this.pending.targetLanguage !== this.session.targetLanguage)) ||
       line.sessionId !== this.session.sessionId ||
       !shouldAccept(this.latestLine, line)
     )
@@ -108,11 +211,14 @@ export class TranslationIsland {
     return Boolean(this.session) && !this.interrupted;
   }
 
-  capture(isError: boolean) {
-    if (this.session && isError) this.captureFailed = true;
+  capture(isError: boolean, sessionId = this.session?.sessionId) {
+    if (this.session?.sessionId === sessionId && isError) this.captureFailed = true;
   }
   interrupt(sessionId: number) {
-    if (this.session?.sessionId === sessionId) this.interrupted = true;
+    if (this.session?.sessionId !== sessionId) return false;
+    this.interrupted = true;
+    this.closePicker();
+    return true;
   }
 
   view(now: number, faded = false) {
@@ -137,13 +243,26 @@ export class TranslationIsland {
         target: this.session.targetLanguage,
         nextTick: remaining,
       } as const;
-    if (this.waiting || !this.hasLine) return { kind: "waiting" } as const;
+    if (this.picker && !faded)
+      return { kind: "picker", ocrEngine: this.session.ocrEngine } as const;
+    if (faded && this.pickerFaded) return { kind: "hidden" } as const;
+    if (this.waiting || !this.hasLine)
+      return {
+        kind: "waiting",
+        source: this.session.sourceLanguage,
+        target: this.session.targetLanguage,
+      } as const;
     if (faded) return { kind: "hidden" } as const;
     const sorted = [...this.totals].sort((a, b) => a - b);
     const mid = sorted.length / 2;
     const median = sorted.length
       ? (sorted[Math.ceil(mid) - 1] + sorted[Math.floor(mid)]) / 2
       : undefined;
-    return { kind: "controls", latency: median } as const;
+    return {
+      kind: "controls",
+      source: this.session.sourceLanguage,
+      target: this.session.targetLanguage,
+      latency: median,
+    } as const;
   }
 }

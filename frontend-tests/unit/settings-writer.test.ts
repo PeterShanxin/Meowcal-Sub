@@ -40,6 +40,20 @@ describe("SettingsWriter", () => {
     acceptSavedUiLanguage("en");
     expect(getLocale()).toBe("en");
   });
+  it("retries an unsaved Home language choice on the next edit, then preserves the saved pair", async () => {
+    const invoke = vi.fn().mockRejectedValueOnce(new Error("locked")).mockResolvedValue(undefined);
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const writer = new SettingsWriter(() => {});
+    const edited = { ...defaultSettings, sourceLanguage: "fr-FR", targetLanguage: "de-DE" };
+    await expect(writer.save(edited, false)).rejects.toThrow("locked");
+    await writer.save({ ...edited, autoCheckUpdates: false });
+    await writer.save(edited);
+    expect(invoke.mock.calls.map(([, args]) => args.preserveLanguages)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
   it("does not replay a stale subtitle pair when only the UI language changes", async () => {
     const live = { ...structuredClone(defaultSettings), uiLanguage: "en" };
     const invoke = vi.fn(async (command: string, args: Record<string, unknown>) => {

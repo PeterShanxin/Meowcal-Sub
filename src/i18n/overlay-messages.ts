@@ -1,5 +1,51 @@
 export const overlayMessages = {
+  SESSION_CHANGED: {
+    en: "The translation session changed. Reopen the language picker.",
+    "zh-CN": "翻译会话已更改，请重新打开语言选择器。",
+  },
+  INVALID_LANGUAGE_PAIR: {
+    en: "Choose two different supported languages.",
+    "zh-CN": "请选择两种不同的受支持语言。",
+  },
+  OCR_UNAVAILABLE: {
+    en: "Recognition could not open for this source language. Check recognition settings and installed languages in Home.",
+    "zh-CN": "无法启动该源语言的文字识别。请在首页检查识别设置和已安装的语言包。",
+  },
+  DISPLAY_UNAVAILABLE: {
+    en: "The capture display or area is unavailable. Select the subtitle area again.",
+    "zh-CN": "捕获显示器或选区不可用，请重新选择字幕区域。",
+  },
+  CAPTURE_STOP_FAILED: {
+    en: "Capture is still stopping. Return to Home and retry Stop.",
+    "zh-CN": "捕获仍在停止中，请返回首页并重试停止操作。",
+  },
+  LANGUAGE_SAVE_FAILED: {
+    en: "The new language pair could not be saved. Return to Home and try again.",
+    "zh-CN": "无法保存新的语言对，请返回首页重试。",
+  },
+  LANGUAGE_NOTIFY_FAILED: {
+    en: "The language pair was saved, but translation could not restart. Start translation from Home.",
+    "zh-CN": "语言对已保存，但翻译未能重新启动，请从首页开始翻译。",
+  },
+  "Translation has started. Stop translation and retry the language change.": {
+    en: "Translation has started. Stop translation and retry the language change.",
+    "zh-CN": "翻译已开始，请先停止翻译，再重试保存语言更改。",
+  },
   "overlay.controls": { en: "Translation controls", "zh-CN": "翻译控制" },
+  "overlay.languages": { en: "Translation languages", "zh-CN": "翻译语言" },
+  "overlay.changeLanguages": { en: "Change translation languages", "zh-CN": "更换翻译语言" },
+  "overlay.closePicker": { en: "Close", "zh-CN": "关闭" },
+  "overlay.swap": { en: "Swap", "zh-CN": "互换" },
+  "overlay.from": { en: "From", "zh-CN": "源语言" },
+  "overlay.to": { en: "To", "zh-CN": "目标语言" },
+  "overlay.packHint": {
+    en: "Unavailable source languages need a Windows OCR language pack. Install it from Home.",
+    "zh-CN": "不可选的源语言需要 Windows OCR 语言包。可在首页安装。",
+  },
+  "overlay.changeFailed": {
+    en: "Couldn’t switch languages. {reason}",
+    "zh-CN": "无法切换语言。{reason}",
+  },
   "overlay.dragPlate": { en: "Tip: Drag to move subtitles", "zh-CN": "小提示：拖动可移动字幕" },
   "overlay.movePlate": {
     en: "Subtitles. Use the arrow keys to move them; hold Shift for larger steps.",

@@ -1,29 +1,21 @@
 use crate::app_state::AppState;
-use crate::capture;
 use crate::config::{save_config, AppConfig, CaptureRegion};
 use crate::engine_status::{self, EngineStatusSnapshot};
 use crate::event_payloads::TranslationPayload;
 use crate::llm::{
-    BackendInfo, ContextCompressionScheduler, FoundryContextSummarizer, FoundryLocalBackend,
-    FoundryLocalPhase, TranslationDiagnostics, TranslationManager, TranslationOutcome,
-    TranslatorBackend,
+    BackendInfo, FoundryLocalBackend, FoundryLocalPhase, TranslationDiagnostics,
+    TranslationManager, TranslationOutcome, TranslatorBackend,
 };
 use crate::overlay;
-use crate::pipeline_capture::{try_capture, CaptureAttemptResult, CaptureSessionState};
-use crate::pipeline_status::SessionStatus;
 use crate::selector_window::{self, SelectorSnapshot};
-use crate::session_lifecycle::sleep_until_stopped;
 use crate::sync_utils::lock_or_recover;
 use crate::system_info::SystemInfo;
 use crate::wizard_contracts::WizardTranslationTest;
 use crate::{hy_mt_installer, hy_mt_runtime};
 use serde::Serialize;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tauri::{async_runtime, AppHandle, Emitter, Manager, State};
-use tokio::sync::watch;
-use tracing::{debug, info, warn};
+use std::time::{Duration, Instant};
+use tauri::{async_runtime, AppHandle, Emitter, State};
+use tracing::{info, warn};
 
 #[tauri::command]
 pub fn get_system_info() -> SystemInfo {
@@ -187,7 +179,7 @@ pub async fn get_capture_region(
     window: tauri::WebviewWindow,
 ) -> Result<Option<CaptureRegion>, String> {
     state.startup_gate.wait_until_ready().await?;
-    crate::display_session::region_for_action(&app, &state, window.label() == "selector")
+    crate::display_session::region_for_action(&app, &state, window.label() == "selector").await
 }
 
 #[tauri::command]
@@ -196,7 +188,7 @@ pub async fn get_display_context(
     state: State<'_, AppState>,
 ) -> Result<crate::display_session::DisplayContext, String> {
     state.startup_gate.wait_until_ready().await?;
-    crate::display_session::context(&app, &state)
+    crate::display_session::context(&app, &state).await
 }
 
 /// Read the most recent selector background snapshot.
@@ -216,9 +208,8 @@ pub async fn close_area_selector(app: AppHandle, state: State<'_, AppState>) -> 
 
 /// Read the running-session flag used by the Home controls.
 #[tauri::command]
-pub fn is_translation_running(state: State<'_, AppState>) -> bool {
-    let is_running = lock_or_recover(&state.is_running);
-    *is_running
+pub async fn is_translation_running(state: State<'_, AppState>) -> Result<bool, String> {
+    Ok(state.settled_running().await)
 }
 
 /// List translation backends and their readiness
@@ -301,349 +292,14 @@ pub async fn start_translation(
     let selection =
         overlay::preparation::for_capture(&app, &state, &mut preparation, id, shortcut_monitor)
             .await?;
-    let scale_factor = selection.monitor.scale_factor;
-
-    let pipeline_clock = Arc::clone(&state.pipeline_clock);
-    let session_id = pipeline_clock.begin_session();
-
-    let (interval_ms, source_language, target_language, translation_config) = {
-        let config = lock_or_recover(&state.config);
-        (
-            config.capture_interval_ms,
-            config.source_language.clone(),
-            config.target_language.clone(),
-            config.translation.clone(),
-        )
-    };
-
+    let config = lock_or_recover(&state.config).clone();
+    let session_id = state.pipeline_clock.begin_session();
     preparation.started(
         &app,
-        &pipeline_clock,
-        overlay::preparation::StartedSession {
-            session_id,
-            request_id,
-            source_language: source_language.clone(),
-            target_language: target_language.clone(),
-        },
+        &state.pipeline_clock,
+        crate::active_session::ActiveSession::new(session_id, request_id, config.clone()),
     )?;
-
-    *lock_or_recover(&state.is_running) = true;
-    let recognition_mode = crate::ocr::RecognitionMode::from_config(&translation_config);
-    let ocr_engine = crate::ocr::session_engine(translation_config.ocr.engine, &source_language);
-    let strictness = translation_config.ocr.validation_strictness;
-    let min_chars = strictness.min_significant_chars();
-    let eligibility = translation_config.eligibility();
-    debug!(?translation_config.ocr, min_significant_chars = min_chars, "OCR settings");
-
-    // Pace capture independently of inference.
-    let mut pacer = crate::pipeline_pacing::Pacer::new(interval_ms);
-
-    let translation_config_for_summary = translation_config.clone();
-
-    let (stop_tx, mut stop_rx) = watch::channel(false);
-
-    {
-        let mut stop_signal = lock_or_recover(&state.stop_signal);
-        *stop_signal = Some(stop_tx);
-    }
-
-    info!(
-        "✅ Translation started! Interval: {}ms, Target: {}, Text: {:?}",
-        interval_ms, target_language, eligibility
-    );
-
-    let diagnostics = state.translation_diagnostics.clone();
-    let translation_manager = Arc::new(TranslationManager::new(
-        translation_config,
-        app.clone(),
-        diagnostics,
-    ));
-    let context_generation = Arc::new(AtomicU64::new(0));
-    let summarizer_config = translation_config_for_summary.clone();
-    let context_compression = Arc::new(ContextCompressionScheduler::new(
-        Arc::clone(&translation_manager),
-        move || Arc::new(FoundryContextSummarizer::new(summarizer_config.clone())),
-        Arc::clone(&context_generation),
-        translation_config_for_summary.context_summary_cooldown_ms as u64,
-    ));
-
-    let app_for_region = app.clone();
-    drop(crate::display_session::watch(
-        app.clone(),
-        selection.clone(),
-        session_id,
-        stop_rx.clone(),
-    ));
-
-    let translation_handle = tokio::spawn(async move {
-        let mut activity =
-            SessionStatus::new(app.clone(), session_id, stop_rx.clone(), pacer.period());
-
-        info!("Translation loop started");
-        info!("Initializing OCR engine (language={})", source_language);
-
-        #[cfg(target_os = "windows")]
-        {
-            use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
-            if let Err(e) = unsafe { RoInitialize(RO_INIT_MULTITHREADED) } {
-                warn!("⚠️ Failed to initialize WinRT on worker thread: {}", e);
-            }
-        }
-
-        let Some(ocr) = crate::pipeline_ocr::open(&app, ocr_engine, &source_language) else {
-            return;
-        };
-        let ocr = ocr.for_capture_scale(scale_factor);
-
-        let translator = crate::pipeline_translation::Translator::new(
-            app.clone(),
-            Arc::clone(&translation_manager),
-            Arc::clone(&pipeline_clock),
-            session_id,
-            source_language.clone(),
-            target_language.clone(),
-            pacer.period(),
-        );
-        let translation_workers = translator.start(stop_rx.clone());
-        let mut last_capture_region: Option<CaptureRegion> = None;
-        let mut notices = crate::pipeline_notices::Notices::new();
-
-        let use_persistent = match capture::init_capture_session(&selection.monitor) {
-            Ok(_) => {
-                info!("✅ Persistent capture session initialized");
-                true
-            }
-            Err(e) => {
-                warn!(
-                    "⚠️ Failed to init persistent session, will use per-frame capture: {}",
-                    e
-                );
-                false
-            }
-        };
-        let mut capture_state = CaptureSessionState::new(use_persistent);
-        // A region taller than one subtitle also holds scene text, credits and
-        // static overlays. See `ocr::BandFilter`.
-        let mut band_filter = crate::ocr::BandFilter::new(interval_ms.into());
-
-        loop {
-            if *stop_rx.borrow() {
-                info!("🛑 Stop signal received, exiting loop");
-                break;
-            }
-
-            if stop_rx.has_changed().unwrap_or(false) {
-                let _ = stop_rx.borrow_and_update();
-                if *stop_rx.borrow() {
-                    info!("🛑 Stop signal received, exiting loop");
-                    break;
-                }
-            }
-
-            let current_capture_region = {
-                let state = app_for_region.state::<AppState>();
-                match state
-                    .current_capture_selection()
-                    .filter(|s| s.monitor == selection.monitor)
-                    .and_then(|s| s.physical_local().ok())
-                {
-                    Some(region) => region,
-                    None => break,
-                }
-            };
-
-            if last_capture_region
-                .map(|prev| prev != current_capture_region)
-                .unwrap_or(false)
-            {
-                debug!("Capture region changed, resetting subtitle context");
-                translation_manager.reset_context();
-                activity.interrupt();
-                translator.reset();
-                // Keep this monotonic: resetting to 0 can allow old summarization tasks to
-                // accidentally validate again once the counter reaches the same value.
-                context_generation.fetch_add(1, Ordering::SeqCst);
-            }
-            last_capture_region = Some(current_capture_region);
-
-            debug!("📸 Capturing region: {:?}", current_capture_region);
-            let frame_started = Instant::now();
-            let token = pipeline_clock.next_capture(session_id);
-            let region_generation = pipeline_clock.translation_generation();
-            let capture_started = Instant::now();
-            let captured_at = std::time::SystemTime::now();
-            let capture_result = match try_capture(
-                token,
-                &current_capture_region,
-                &selection.monitor,
-                &mut capture_state,
-                &app,
-            ) {
-                CaptureAttemptResult::Success(result) => result,
-                CaptureAttemptResult::RetryAfterDelay => {
-                    activity.interrupt();
-                    sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                    continue;
-                }
-                CaptureAttemptResult::DisplayChanged => {
-                    let state = app.state::<AppState>();
-                    crate::display_session::invalidate(&app, &state, session_id);
-                    break;
-                }
-            };
-            let capture_ms = capture_started.elapsed().as_millis() as u64;
-
-            if *stop_rx.borrow() {
-                info!("🛑 Stop signal received, aborting current frame");
-                break;
-            }
-            if !pipeline_clock.is_current(token) {
-                info!(
-                    session_id,
-                    capture_id = token.capture_id,
-                    "Stale capture, before OCR"
-                );
-                continue;
-            }
-
-            let ocr_started = Instant::now();
-            let frame_data = &capture_result.data;
-            let (frame_width, frame_height) = (capture_result.width, capture_result.height);
-            let Some(ocr_result) = crate::session_lifecycle::until_stopped(
-                crate::diagnostic_artifacts::capture(
-                    session_id,
-                    token.capture_id,
-                    &capture_result,
-                    recognition_mode.recognize(&ocr, frame_data, frame_width, frame_height),
-                ),
-                &mut stop_rx,
-            )
-            .await
-            else {
-                break;
-            };
-            let ocr_result = match ocr_result {
-                Ok(result) => result,
-                Err((error, what)) => {
-                    warn!("⚠️ {}: {}", what, error);
-                    activity.recognition_failed(token);
-                    sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                    continue;
-                }
-            };
-            let ocr_ms = ocr_started.elapsed().as_millis() as u64;
-            let sample_ms = pacer.observed_interval(frame_started).as_millis() as u64;
-            let previous_period = pacer.period();
-            pacer.observe_work(frame_started.elapsed());
-            if pacer.period() != previous_period {
-                debug!(
-                    session_id,
-                    period_ms = pacer.period().as_millis() as u64,
-                    capture_ms,
-                    ocr_ms,
-                    "pipeline_sampling_calibrated"
-                );
-            }
-
-            if *stop_rx.borrow() || !pipeline_clock.is_current(token) {
-                info!(
-                    session_id,
-                    capture_id = token.capture_id,
-                    "Stale capture, after OCR"
-                );
-                if *stop_rx.borrow() {
-                    break;
-                }
-                continue;
-            }
-            activity.observe(token, !ocr_result.is_empty());
-            let observed_text = ocr_result.text.trim().to_string();
-            let ocr_result =
-                band_filter.apply_captured(ocr_result, eligibility, frame_started, captured_at);
-            let current_text = if ocr_result.is_empty() {
-                observed_text
-            } else {
-                ocr_result.text.trim().to_string()
-            };
-            let rejection = crate::ocr_gate::classify(&current_text, min_chars, eligibility);
-            let admitted = translator.observe(
-                crate::pipeline_translation::Frame {
-                    token,
-                    region_generation,
-                    text: current_text.clone(),
-                    context_prompt: translation_manager.get_context_prompt(),
-                    started: frame_started,
-                    capture_ms,
-                    ocr_ms,
-                    sample_ms,
-                },
-                !ocr_result.is_empty() && rejection.is_none(),
-            );
-
-            if ocr_result.is_empty() {
-                debug!(
-                    session_id,
-                    capture_id = token.capture_id,
-                    reason = band_filter.skip_reason(),
-                    "Subtitle band skipped"
-                );
-                let held = band_filter.held_lines();
-                let busy = translator.is_busy();
-                if let Some(quiet) = notices.quiet_region(session_id, token.capture_id, held, busy)
-                {
-                    translator.emit_if_idle(quiet);
-                }
-
-                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                continue;
-            }
-
-            notices.saw_text();
-
-            if let Some(rejection) = rejection {
-                crate::pipeline_ocr::log_rejection(token, rejection, &current_text, min_chars);
-                let busy = translator.is_busy();
-                if let Some(notice) =
-                    notices.unreadable_source(session_id, token.capture_id, rejection, busy)
-                {
-                    translator.emit_if_idle(notice);
-                }
-                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                continue;
-            }
-
-            translation_manager.record_ocr_line(&current_text);
-            if !admitted {
-                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                continue;
-            }
-            notices.translated();
-            context_generation.fetch_add(1, Ordering::SeqCst);
-            info!("📝 OCR detected ({} chars)", current_text.chars().count());
-            // Check if context needs compression (async, don't block).
-            // Scheduling, cooldown, stability delay, retries, and
-            // restore/cap semantics live in `ContextCompressionScheduler`.
-            let now_ms = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as u64;
-            context_compression.schedule_if_needed(now_ms, stop_rx.clone());
-
-            sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-        }
-
-        translation_workers.stop().await;
-        if pipeline_clock.is_session_current(session_id) {
-            let stopped_token = pipeline_clock.next_capture(session_id);
-            let mut stopped = TranslationPayload::stopped(session_id, stopped_token.capture_id);
-            stopped.update_id = pipeline_clock.next_update();
-            let _ = app.emit("translation-update", stopped);
-        }
-
-        info!("Translation loop ended");
-    });
-
-    state.session_lifecycle.monitor(translation_handle);
+    crate::capture_loop::launch(app, &state, selection, session_id, config, None);
     Ok(())
 }
 
@@ -654,23 +310,7 @@ pub async fn start_translation(
 pub async fn stop_translation(state: State<'_, AppState>, app: AppHandle) -> Result<(), String> {
     let _control = state.session_lifecycle.lock_for_stop().await;
     info!("Stopping translation...");
-    let stopped_session_id = state.pipeline_clock.invalidate_session();
-
-    // Send the stop signal
-    {
-        let stop_signal = lock_or_recover(&state.stop_signal);
-        if let Some(ref sender) = *stop_signal {
-            let _ = sender.send(true);
-            info!("Stop signal sent");
-        }
-    }
-
-    {
-        let mut stop_signal = lock_or_recover(&state.stop_signal);
-        *stop_signal = None;
-    }
-
-    state.session_lifecycle.wait_stopped().await?;
+    let stopped_session_id = state.stop_capture().await?;
 
     if let Err(error) = overlay::preparation::fold(&app).await {
         warn!("Failed to hide overlay window: {error}");

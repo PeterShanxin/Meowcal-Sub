@@ -15,7 +15,7 @@ fn background_update_clock_leaves_engine_preferences_and_newer_settings_intact()
     // clear the app-owned clock.
     let mut stale = AppConfig::default();
     set_last_update_check(&mut stale, 100);
-    let merged = merge_app_owned_state(stale, None, None, &live);
+    let merged = merge_app_owned_state(stale, None, None, &live, false);
     assert_eq!(merged.unmodelled[LAST_UPDATE_CHECK], 12345);
 }
 
@@ -78,6 +78,7 @@ fn the_live_region_monitor_and_scale_replace_whatever_was_submitted() {
         Some(&selected(region)),
         None,
         &AppConfig::default(),
+        false,
     );
 
     assert_eq!(merged.last_capture_region, Some(region));
@@ -93,7 +94,7 @@ fn no_selected_region_clears_the_stored_one() {
         ..AppConfig::default()
     };
 
-    let merged = merge_app_owned_state(submitted, None, None, &AppConfig::default());
+    let merged = merge_app_owned_state(submitted, None, None, &AppConfig::default(), false);
 
     assert_eq!(merged.last_capture_region, None);
     assert_eq!(merged.last_capture_monitor, None);
@@ -112,6 +113,7 @@ fn measured_window_geometry_replaces_the_submitted_geometry() {
         None,
         Some(preferences(1280)),
         &AppConfig::default(),
+        false,
     );
 
     assert_eq!(merged.window_preferences.width, Some(1280));
@@ -126,7 +128,7 @@ fn geometry_is_left_alone_when_there_is_no_window_to_measure() {
         ..AppConfig::default()
     };
 
-    let merged = merge_app_owned_state(submitted, None, None, &AppConfig::default());
+    let merged = merge_app_owned_state(submitted, None, None, &AppConfig::default(), false);
 
     assert_eq!(merged.window_preferences.width, Some(100));
 }
@@ -137,7 +139,7 @@ fn geometry_is_left_alone_when_there_is_no_window_to_measure() {
 fn an_installed_engine_survives_settings_that_do_not_mention_it() {
     let live = installed_engine();
 
-    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live);
+    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live, false);
 
     assert_eq!(
         merged.translation.foundry_local.model,
@@ -158,7 +160,7 @@ fn user_editable_settings_still_come_from_the_submitted_config() {
         ..AppConfig::default()
     };
 
-    let merged = merge_app_owned_state(submitted, None, None, &installed_engine());
+    let merged = merge_app_owned_state(submitted, None, None, &installed_engine(), false);
 
     assert_eq!(merged.target_language, "ja-JP");
     assert_eq!(merged.capture_interval_ms, 1234);
@@ -176,7 +178,7 @@ fn stale_window_settings_cannot_replace_the_live_interface_language() {
         target_language: "ja-JP".into(),
         ..AppConfig::default()
     };
-    let merged = merge_app_owned_state(submitted, None, None, &live);
+    let merged = merge_app_owned_state(submitted, None, None, &live, false);
     assert_eq!(merged.ui_language, UiLanguage::SimplifiedChinese);
     assert_eq!(merged.target_language, "ja-JP");
 }
@@ -197,9 +199,41 @@ fn stale_home_save_preserves_the_plate_and_overlay_edits_preserve_home_settings(
     edit.apply(&mut live.overlay);
     assert_eq!(live.overlay.font_size, 36);
     assert!(live.translation.foundry_local.managed_runtime.is_some());
-    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live);
+    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live, false);
     assert_eq!(
         serde_json::to_value(merged.overlay.subtitle_plate).unwrap(),
         preferences
     );
+}
+
+#[test]
+fn an_unrelated_home_save_cannot_revert_a_pair_written_by_the_island() {
+    let live = AppConfig {
+        source_language: "ja-JP".into(),
+        target_language: "de-DE".into(),
+        ..AppConfig::default()
+    };
+    let stale = AppConfig {
+        source_language: "fr-FR".into(),
+        target_language: "en-US".into(),
+        capture_interval_ms: 350,
+        ..AppConfig::default()
+    };
+    let merged = merge_app_owned_state(stale, None, None, &live, true);
+    assert_eq!(merged.source_language, live.source_language);
+    assert_eq!(merged.target_language, live.target_language);
+    assert_eq!(merged.capture_interval_ms, 350);
+}
+
+#[test]
+fn an_explicit_home_edit_racing_start_must_write_its_pair_or_report_failure() {
+    let live = AppConfig::default();
+    let submitted = AppConfig {
+        source_language: "fr-FR".into(),
+        ..live.clone()
+    };
+    assert!(home_pair_policy(&submitted, &live, true, Some(false)).is_err());
+    assert!(!home_pair_policy(&submitted, &live, false, Some(false)).unwrap());
+    assert!(home_pair_policy(&submitted, &live, true, Some(true)).unwrap());
+    assert!(!home_pair_policy(&live, &live, true, Some(false)).unwrap());
 }

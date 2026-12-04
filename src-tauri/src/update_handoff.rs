@@ -15,7 +15,6 @@
 
 use crate::app_state::AppState;
 use crate::commands::stop_translation;
-use crate::sync_utils::lock_or_recover;
 use tauri::{AppHandle, State};
 use tracing::info;
 
@@ -28,10 +27,7 @@ use tracing::info;
 pub async fn prepare_for_update(state: State<'_, AppState>, app: AppHandle) -> Result<(), String> {
     info!("Preparing for an in-place update…");
 
-    // Scoped so the guard is dropped before the await: a `MutexGuard` held
-    // across one makes this future non-Send and the command will not compile.
-    let running = { *lock_or_recover(&state.is_running) };
-    if running {
+    if state.settled_running().await {
         stop_translation(state, app.clone()).await?;
     }
 

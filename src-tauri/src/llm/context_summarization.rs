@@ -21,6 +21,7 @@
 use super::TranslationManager;
 use crate::config::{FoundryLocalConfig, TranslationConfig};
 use crate::llm::{FoundryLocalBackend, LlmError, TranslatorBackend};
+use crate::session_lifecycle::{sleep_until_stopped, until_stopped};
 use async_trait::async_trait;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -122,7 +123,7 @@ impl Drop for CompressionFlagGuard {
 
 /// Owns the context compression state machine for one translation session.
 ///
-/// `commands.rs` keeps the shared generation counter (it is bumped on region
+/// `capture_loop.rs` keeps the shared generation counter (it is bumped on region
 /// changes and after every translator claim, on the loop's side of the
 /// handover) and supplies `now_ms`; this owner keeps the cooldown clock, the
 /// in-flight lifecycle, the stability delay, and the drain/retry/restore
@@ -158,7 +159,7 @@ impl ContextCompressionScheduler {
     /// A run is scheduled only when compression is needed, the cooldown has
     /// passed (or is zero), and no run is in flight. The work itself happens
     /// on a spawned task so the capture loop never waits on the backend.
-    pub(crate) fn schedule_if_needed(&self, now_ms: u64, stop_rx: watch::Receiver<bool>) {
+    pub(crate) fn schedule_if_needed(&self, now_ms: u64, mut stop_rx: watch::Receiver<bool>) {
         if !self.manager.needs_context_compression() {
             return;
         }
@@ -185,7 +186,7 @@ impl ContextCompressionScheduler {
         tokio::spawn(async move {
             let _reset = CompressionFlagGuard::new(in_flight);
 
-            tokio::time::sleep(Duration::from_millis(STABILITY_DELAY_MS)).await;
+            sleep_until_stopped(Duration::from_millis(STABILITY_DELAY_MS), &mut stop_rx).await;
 
             if *stop_rx.borrow() {
                 return;
@@ -217,7 +218,12 @@ impl ContextCompressionScheduler {
                     return;
                 }
 
-                match summarizer.summarize(&history_lines).await {
+                let Some(result) =
+                    until_stopped(summarizer.summarize(&history_lines), &mut stop_rx).await
+                else {
+                    return;
+                };
+                match result {
                     Ok(summary) if !summary.trim().is_empty() => {
                         manager.update_context_memory(summary);
                         return;
@@ -244,7 +250,7 @@ impl ContextCompressionScheduler {
                     return;
                 }
 
-                tokio::time::sleep(Duration::from_millis(RETRY_DELAY_MS)).await;
+                sleep_until_stopped(Duration::from_millis(RETRY_DELAY_MS), &mut stop_rx).await;
             }
         });
     }
@@ -257,3 +263,7 @@ mod fixtures;
 #[cfg(test)]
 #[path = "context_summarization_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "context_summarization_stop_tests.rs"]
+mod stop_tests;

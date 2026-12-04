@@ -71,13 +71,15 @@ impl Overlay {
     }
 }
 
-fn session(session_id: u64, request_id: Option<&str>) -> StartedSession {
-    StartedSession {
+fn session(session_id: u64, request_id: Option<&str>) -> ActiveSession {
+    ActiveSession::new(
         session_id,
-        request_id: request_id.map(str::to_owned),
-        source_language: "ja-JP".into(),
-        target_language: "zh-CN".into(),
-    }
+        request_id.map(str::to_owned),
+        crate::config::AppConfig {
+            source_language: "ja-JP".into(),
+            ..Default::default()
+        },
+    )
 }
 
 #[test]
@@ -203,7 +205,7 @@ async fn start_then_cancel_keeps_the_announced_session() {
         pending.face().unwrap(),
         (
             "overlay-session-started",
-            json!({"sessionId":id,"requestId":"B","sourceLanguage":"ja-JP","targetLanguage":"zh-CN"})
+            json!({"sessionId":id,"requestId":"B","sourceLanguage":"ja-JP","targetLanguage":"zh-CN","ocrEngine":"ppOcrV6"})
         )
     );
     assert_eq!(

@@ -149,7 +149,13 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
     };
   }
 
-  if (!recognitionReady(snapshot.settings, snapshot.ocrLanguages)) {
+  if (
+    !recognitionReady(
+      snapshot.settings.sourceLanguage,
+      snapshot.settings.translation.ocr.engine,
+      snapshot.ocrLanguages,
+    )
+  ) {
     return {
       state: "notReady",
       statusLabel: t("Almost ready"),

@@ -41,6 +41,7 @@
         'fail_translation_preparation',
         'dismiss_preparation_failure',
         'start_translation',
+        'change_translation_languages',
         'stop_translation',
         'exit_translation',
         'get_subtitle_plate',

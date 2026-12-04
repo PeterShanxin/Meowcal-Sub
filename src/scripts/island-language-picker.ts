@@ -1,0 +1,160 @@
+import { t } from "../i18n";
+import { languages, languageLabel, type LanguagePair } from "../ui/languages";
+import { recognitionReady } from "../ui/recognition";
+import type { Session, TranslationIsland } from "./translation-island";
+
+type Side = keyof LanguagePair;
+const swap = (pair: LanguagePair) => ({
+  sourceLanguage: pair.targetLanguage,
+  targetLanguage: pair.sourceLanguage,
+});
+
+function selected(pair: LanguagePair, side: Side, code: string): LanguagePair {
+  const other = side === "sourceLanguage" ? "targetLanguage" : "sourceLanguage";
+  return code === pair[other] ? swap(pair) : { ...pair, [side]: code };
+}
+
+export function setupLanguagePicker(
+  face: HTMLElement,
+  model: TranslationIsland,
+  render: () => void,
+  commit: (session: Session) => void,
+) {
+  const find = <T extends HTMLElement>(selector: string) => face.querySelector<T>(selector)!;
+  const pairButton = find<HTMLButtonElement>("#island-pair");
+  const picker = find("#island-picker");
+  const swapButton = find<HTMLButtonElement>("#island-swap");
+  const hint = find(".picker-pack-hint");
+  const choices: { input: HTMLInputElement; text: HTMLElement; side: Side }[] = [];
+  let available: Set<string> | undefined;
+  let opening = 0;
+
+  // The plate clears when the replacement session commits or the old one is interrupted; a
+  // rejected preflight leaves the old session and its current line in place.
+  const choose = (next: LanguagePair) => {
+    void model.choose(
+      next,
+      (sessionId, pair) =>
+        window.TauriBridge.invoke<Session>("change_translation_languages", { sessionId, ...pair }),
+      commit,
+      render,
+    );
+  };
+
+  for (const [index, group] of picker
+    .querySelectorAll<HTMLElement>('[role="radiogroup"]')
+    .entries()) {
+    group.onkeydown = (event) => {
+      const current = event.target;
+      if (!(current instanceof HTMLInputElement)) return;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        current.click();
+        return;
+      }
+      const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
+      if (!forward && event.key !== "ArrowUp" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      const enabled = [...group.querySelectorAll<HTMLInputElement>("input:enabled")];
+      const next =
+        (enabled.indexOf(current) + (forward ? 1 : -1) + enabled.length) % enabled.length;
+      enabled[next]?.focus();
+    };
+    const side = index === 0 ? "sourceLanguage" : "targetLanguage";
+    for (const { value } of languages) {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = side;
+      input.value = value;
+      const text = document.createElement("span");
+      const check = document.createElement("span");
+      check.className = "picker-check";
+      check.setAttribute("aria-hidden", "true");
+      check.textContent = "✓";
+      label.append(input, text, check);
+      group.append(label);
+      choices.push({ input, text, side });
+      input.onchange = () => {
+        const pair = model.pair();
+        if (pair) choose(selected(pair, side, value));
+      };
+    }
+  }
+  swapButton.onclick = () => {
+    const pair = model.pair();
+    if (pair) choose(swap(pair));
+  };
+  pairButton.onclick = async () => {
+    model.openPicker(performance.now());
+    const current = ++opening;
+    available = undefined;
+    render();
+    picker.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
+    try {
+      const packs = await window.TauriBridge.invoke<string[]>("get_ocr_languages");
+      if (current === opening && Array.isArray(packs)) {
+        available = new Set(packs);
+        render();
+      }
+    } catch {
+      // The native change still checks the exact recognizer before retiring capture.
+    }
+  };
+
+  function close(restoreFocus: boolean) {
+    if (picker.hidden) return;
+    ++opening;
+    model.closePicker();
+    render();
+    if (restoreFocus && !pairButton.hidden) pairButton.focus({ preventScroll: true });
+  }
+  find("#island-picker-close").onclick = () => close(true);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !picker.hidden) {
+      event.preventDefault();
+      close(true);
+    }
+  });
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!face.parentElement?.contains(event.target as Node)) close(false);
+    },
+    true,
+  );
+  window.addEventListener("blur", () => close(false));
+  pairButton.onanimationend = () => pairButton.classList.remove("flash");
+
+  return function paint(view: ReturnType<TranslationIsland["view"]>) {
+    const kind = view.kind;
+    pairButton.hidden = kind !== "controls" && kind !== "waiting";
+    picker.hidden = kind !== "picker";
+    pairButton.setAttribute("aria-expanded", String(!picker.hidden));
+    if (pairButton.hidden) pairButton.classList.remove("flash");
+    if (view.kind === "controls" || view.kind === "waiting") {
+      const source = languageLabel(view.source),
+        target = languageLabel(view.target);
+      pairButton.firstElementChild!.textContent = source;
+      pairButton.lastElementChild!.textContent = target;
+      pairButton.setAttribute("aria-label", t("overlay.languagePair", { source, target }));
+      if (model.takeFlash() && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+        pairButton.classList.add("flash");
+      return;
+    }
+    const pair = model.pair();
+    if (view.kind !== "picker" || !pair) return;
+    const ready = (sourceLanguage: string) =>
+      !available || recognitionReady(sourceLanguage, view.ocrEngine, available);
+    let missing = false;
+    for (const { input, text, side } of choices) {
+      input.checked = input.value === pair[side];
+      input.disabled = !input.checked && !ready(selected(pair, side, input.value).sourceLanguage);
+      missing ||= input.disabled;
+      text.textContent = languageLabel(input.value);
+      input.parentElement!.title = input.disabled ? t("overlay.packHint") : "";
+    }
+    hint.hidden = !missing;
+    swapButton.disabled = !ready(pair.targetLanguage);
+  };
+}
