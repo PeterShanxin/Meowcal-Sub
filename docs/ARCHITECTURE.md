@@ -79,7 +79,7 @@ capture -> OCR in Core -> band/text eligibility -> stable cue FIFO
         -> serial translation/validation -> readable FIFO presentation -> overlay
 ```
 
-`commands.rs` coordinates capture and recognition. `subtitle_queue.rs` and its
+`capture_loop.rs` coordinates capture and recognition. `subtitle_queue.rs` and its
 observation module own stable cue identity, pending work, the active source and
 display lifetime. `pipeline_translation.rs` runs one inference worker while
 `pipeline_translation/presentation.rs` presents completed cues in FIFO order.
@@ -103,7 +103,7 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    `start_translation` begins the session. When an area is available for the
    current display, **Start with saved area** skips the selector; the backend
    still validates the saved display and region before starting capture.
-2. **Capture loop.** `commands.rs` shows the overlay, opens the session's OCR
+2. **Capture loop.** After the overlay opens, `capture_loop.rs` starts the session's OCR
    engine in Core's OCR process, starts the translation workers, then repeats:
    capture, OCR, band filter, eligibility gate, and `Translator::observe`.
 3. **Translation.** One inference worker takes the oldest queued cue that has
@@ -424,6 +424,16 @@ Shared contracts have one owner before parallel decomposition begins:
   and languages for a running capture. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
+- Running language changes: the compact pair opens the island picker. It keeps
+  the latest desired pair while one IPC change is pending. Under
+  `SessionLifecycle.control`, `change_translation_languages` checks the caller's
+  session ID and opens the exact recognizer before stopping capture. After the
+  old task exits, it persists both languages under the config lock and announces
+  `session-languages-changed` before starting a fresh capture loop on the same
+  monitor. The new ID, translator, queue and context retire earlier lines. Core
+  keeps the model loaded. The overlay clears the plate and latency samples;
+  Home updates both selects and preserves the live pair on unrelated saves.
+  Picker dismissal uses overlay pointer-down, focus loss, Escape or frame fade.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
   explicit selector confirmation or cancellation. It delegates display validation
   and persistence to the display-session owner. An unchanged rectangle confirms

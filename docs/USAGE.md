@@ -217,8 +217,12 @@ island shows the error and offers **Exit to Home**. If the capture area leaves n
 room for that button, the overlay closes and the error remains on Home.
 
 When translation starts, the island briefly shows the session’s language pair, then
-**Waiting for subtitles…** until the first translation. The compact controls show the median time from
-capture to translation for the last five translated lines. Move the pointer near
+**Waiting for subtitles…** until the first translation. The compact controls show the language pair beside the median time for the last five translated lines.
+Click the pair to open **Translation languages**. Choose **From** or **To** to apply a
+change immediately. Choose **Swap**, or select the language on the other side, to
+reverse the pair. Home remembers the new pair. A missing Windows OCR language pack
+makes that source unavailable. Close the picker with **Close**, Esc, or a click that
+moves focus outside the island. Moving the pointer away lets the picker fade. Move the pointer near
 the area to bring faded controls back. Waiting and interruption messages stay visible.
 
 The current release shows these messages.
