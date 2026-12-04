@@ -89,6 +89,7 @@ test("an idle picker folds with the frame and returns to compact controls", asyn
   await page.clock.runFor(700);
   await expect(pair).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.locator("#translation-island")).toHaveAttribute("data-state", "waiting");
 });
 
 test("Chinese picker reports a failed change and honors reduced motion on close", async ({
@@ -101,11 +102,11 @@ test("Chinese picker reports a failed change and honors reduced motion on close"
   await page.evaluate(
     () =>
       (window.nativeLanguageChange = async () => {
-        throw new Error("Fixture OCR unavailable");
+        throw { code: "OCR_UNAVAILABLE", detail: "Fixture OCR unavailable" };
       }),
   );
   await page.getByRole("button", { name: "互换" }).click();
-  await expect(page.getByRole("alert")).toContainText("Fixture OCR unavailable");
+  await expect(page.getByRole("alert")).toContainText("无法启动该源语言的文字识别");
   await expect(
     page.getByRole("radiogroup", { name: "源语言" }).getByRole("radio", { name: "日语" }),
   ).toBeChecked();
@@ -150,4 +151,65 @@ test("rapid picks keep the final intent while a previous change is pending", asy
   await expect(page.locator("#subtitle-text")).toBeEmpty();
   await page.evaluate(() => window.overlayTest.emit("overlay-focus-lost"));
   await expect(pair).toHaveAccessibleName("Spanish to Japanese");
+});
+
+test("arrow navigation crosses the opposite language without applying a pick", async ({ page }) => {
+  const pair = await controls(page);
+  await pair.click();
+  const from = page.getByRole("radiogroup", { name: "From" });
+  const radio = (name) => from.getByRole("radio", { name, exact: true });
+  const calls = () =>
+    page.evaluate(
+      () =>
+        window.overlayTest.calls.filter((call) => call.command === "change_translation_languages")
+          .length,
+    );
+  await radio("Japanese").focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(radio("Chinese (Simplified)")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(radio("German")).toBeFocused();
+  expect(await calls()).toBe(0);
+  await expect(radio("Japanese")).toBeChecked();
+  await page.keyboard.press("Enter");
+  await expect(radio("German")).toBeChecked();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect(radio("Chinese (Simplified)")).toBeChecked();
+  expect(await calls()).toBe(2);
+});
+
+test("the waiting face offers the pair before its status and reopens before any line", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openOverlay(page, { x: 220, y: 400, width: 490, height: 90 });
+  await page.evaluate(() => window.overlayTest.start(2, undefined, "windows"));
+  await page.clock.runFor(3100);
+  const pair = page.locator("#island-pair");
+  const waiting = page.getByRole("status").filter({ hasText: "Waiting for subtitles" });
+  await expect(waiting).toBeVisible();
+  await expect(pair).toBeVisible();
+  const gap = await pair.evaluate((button) => {
+    const status = button.closest(".island-row").querySelector('[role="status"]');
+    return status.getBoundingClientRect().left - button.getBoundingClientRect().right;
+  });
+  expect(gap).toBeGreaterThanOrEqual(0);
+  await pair.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  // Home now prefers PP-OCRv6, but this session started with Windows OCR.
+  await expect(
+    page.getByRole("radiogroup", { name: "From" }).getByRole("radio", { name: "German" }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(waiting).toBeVisible();
+  await expect(pair).toBeFocused();
+  await pair.click();
+  await page.getByRole("button", { name: "Swap" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(pair).toHaveAccessibleName("Chinese (Simplified) to Japanese");
+  await expect(waiting).toBeVisible();
+  await page.evaluate(() => window.overlayTest.line(1, 600));
+  await expect(page.locator("#translation-island")).toHaveAttribute("data-state", "controls");
 });

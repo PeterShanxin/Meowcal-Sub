@@ -32,9 +32,7 @@ pub async fn save_settings(
     overlay_edit: Option<crate::overlay::settings::OverlayEdit>,
 ) -> Result<(), String> {
     match (settings, overlay_edit) {
-        (Some(settings), None) => {
-            save(app, &state, settings, preserve_languages.unwrap_or(false)).await
-        }
+        (Some(settings), None) => save(app, &state, settings, preserve_languages).await,
         (None, Some(edit)) => {
             state.startup_gate.wait_until_ready().await?;
             async_runtime::spawn_blocking(move || {
@@ -66,10 +64,22 @@ pub async fn save(
     app: AppHandle,
     state: &AppState,
     settings: AppConfig,
-    preserve_languages: bool,
+    preserve_languages: Option<bool>,
 ) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
+    // An explicit Home language edit and Start must agree on which pair was saved.
+    let _control = if preserve_languages == Some(false) {
+        Some(state.session_lifecycle.control.lock().await)
+    } else {
+        None
+    };
     let _save = state.settings_save.lock().await;
+    let preserve_languages = home_pair_policy(
+        &settings,
+        &lock_or_recover(&state.config),
+        state.is_translation_running(),
+        preserve_languages,
+    )?;
     info!("Saving settings...");
 
     // Through the same path the window events use, rather than reading the
@@ -96,7 +106,7 @@ pub async fn save(
                     selection.as_ref(),
                     preferences,
                     config,
-                    preserve_languages || state.is_translation_running(),
+                    preserve_languages,
                 );
             },
             |config| save_config(&app_handle, config),
@@ -169,6 +179,24 @@ fn set_last_update_check(config: &mut AppConfig, completed_at_ms: u64) {
     config
         .unmodelled
         .insert(LAST_UPDATE_CHECK.into(), completed_at_ms.into());
+}
+
+fn home_pair_policy(
+    submitted: &AppConfig,
+    live: &AppConfig,
+    running: bool,
+    preserve: Option<bool>,
+) -> Result<bool, String> {
+    if preserve == Some(false)
+        && running
+        && (submitted.source_language != live.source_language
+            || submitted.target_language != live.target_language)
+    {
+        return Err(
+            "Translation has started. Stop translation and retry the language change.".into(),
+        );
+    }
+    Ok(preserve.unwrap_or(running))
 }
 
 /// Fold app-owned state back into the settings the UI submitted.

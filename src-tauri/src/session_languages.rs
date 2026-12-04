@@ -1,31 +1,49 @@
 //! Replace a capture pipeline on its selected monitor while Core keeps the model loaded.
+use crate::active_session::{ActiveSession, StartedSession};
 use crate::app_state::AppState;
 use crate::config::{save_config, AppConfig};
 use crate::config_save::update_live;
 use crate::ocr::{session_engine, CoreOcr};
-use crate::overlay::preparation::{Preparation, StartedSession};
-use crate::sync_utils::lock_or_recover;
+use crate::overlay::preparation::Preparation;
 use meowcal_core::ocr::Engine;
+use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-fn running(pending: &Preparation, state: &AppState, id: u64) -> Result<StartedSession, String> {
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(tag = "code", content = "detail", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum LanguageChangeError {
+    SessionChanged,
+    InvalidLanguagePair,
+    OcrUnavailable(String),
+    DisplayUnavailable(String),
+    CaptureStopFailed(String),
+    LanguageSaveFailed(String),
+    LanguageNotifyFailed(String),
+}
+use LanguageChangeError::*;
+
+fn running<'a>(
+    pending: &'a Preparation,
+    state: &AppState,
+    id: u64,
+) -> Result<&'a ActiveSession, LanguageChangeError> {
     match pending {
         Preparation::Running(session)
             if session.session_id == id
                 && state.pipeline_clock.is_session_current(id)
                 && state.is_translation_running() =>
         {
-            Ok(session.clone())
+            Ok(session)
         }
-        _ => Err("SESSION_CHANGED".into()),
+        _ => Err(SessionChanged),
     }
 }
 
-fn validate(source: &str, target: &str) -> Result<(), String> {
+fn validate(source: &str, target: &str) -> Result<(), LanguageChangeError> {
     let offered = |language| crate::ocr_language_packs::capability_tag(language).is_ok();
     if source == target || !offered(source) || !offered(target) {
-        return Err("Unsupported translation language pair".into());
+        return Err(InvalidLanguagePair);
     }
     Ok(())
 }
@@ -35,7 +53,7 @@ fn persist_pair(
     source: String,
     target: String,
     persist: impl FnOnce(&AppConfig) -> Result<(), String>,
-) -> Result<AppConfig, String> {
+) -> Result<(), String> {
     update_live(
         config,
         |next| {
@@ -44,6 +62,7 @@ fn persist_pair(
         },
         persist,
     )
+    .map(|_| ())
 }
 
 #[tauri::command]
@@ -53,18 +72,17 @@ pub async fn change_translation_languages(
     session_id: u64,
     source_language: String,
     target_language: String,
-) -> Result<StartedSession, String> {
+) -> Result<StartedSession, LanguageChangeError> {
     validate(&source_language, &target_language)?;
     let mut pending = state.session_lifecycle.control.lock().await;
     let old = running(&pending, &state, session_id)?;
-    if old.source_language == source_language && old.target_language == target_language {
-        return Ok(old);
+    let previous = old.info();
+    if previous.source_language == source_language && previous.target_language == target_language {
+        return Ok(previous);
     }
     let _save = state.settings_save.lock().await;
-    let engine = session_engine(
-        lock_or_recover(&state.config).translation.ocr.engine,
-        &source_language,
-    );
+    let config = old.with_languages(source_language.clone(), target_language.clone());
+    let engine = session_engine(config.translation.ocr.engine, &source_language);
     let source = source_language.clone();
     // Each recognition request carries its own language. Opening this client does
     // not change the language used by the still-running capture loop.
@@ -73,41 +91,42 @@ pub async fn change_translation_languages(
         Engine::Windows => CoreOcr::with_language(&source),
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| OcrUnavailable(e.to_string()))?
+    .map_err(|e| OcrUnavailable(e.to_string()))?;
     running(&pending, &state, session_id)?;
-    let selection = state.current_capture_selection().ok_or("SESSION_CHANGED")?;
+    let selection = state.current_capture_selection().ok_or(SessionChanged)?;
     selection
         .validate_start(
             &selection.monitor,
-            &crate::display_monitor::available(&app)?,
+            &crate::display_monitor::available(&app).map_err(DisplayUnavailable)?,
         )
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| DisplayUnavailable(e.to_string()))?;
 
     let result = async {
-        state.stop_capture().await?;
+        state.stop_capture().await.map_err(CaptureStopFailed)?;
         // A capture-time topology check may have retired the selection during teardown.
         if state.current_capture_selection().as_ref() != Some(&selection) {
-            return Err("SESSION_CHANGED".into());
+            return Err(SessionChanged);
         }
         let saving = app.clone();
-        let config = tauri::async_runtime::spawn_blocking(move || {
+        tauri::async_runtime::spawn_blocking(move || {
             let state = saving.state::<AppState>();
             persist_pair(&state.config, source_language, target_language, |next| {
                 save_config(&saving, next)
             })
         })
         .await
-        .map_err(|e| e.to_string())??;
-        let session = StartedSession {
-            session_id: state.pipeline_clock.begin_session(),
-            source_language: config.source_language.clone(),
-            target_language: config.target_language.clone(),
-            request_id: old.request_id,
-        };
+        .map_err(|e| LanguageSaveFailed(e.to_string()))?
+        .map_err(LanguageSaveFailed)?;
+        let active = ActiveSession::new(
+            state.pipeline_clock.begin_session(),
+            previous.request_id,
+            config.clone(),
+        );
+        let session = active.info();
         app.emit("session-languages-changed", &session)
-            .map_err(|e| e.to_string())?;
-        *pending = Preparation::Running(session.clone());
+            .map_err(|e| LanguageNotifyFailed(e.to_string()))?;
+        *pending = Preparation::Running(active);
         crate::capture_loop::launch(
             app.clone(),
             &state,
@@ -132,17 +151,13 @@ pub async fn change_translation_languages(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync_utils::lock_or_recover;
 
     #[tokio::test]
     async fn picks_bind_to_the_running_generation_and_wait_for_its_cleanup() {
         let state = AppState::default();
         let first = state.pipeline_clock.begin_session();
-        let pending = Preparation::Running(StartedSession {
-            session_id: first,
-            request_id: None,
-            source_language: "ja-JP".into(),
-            target_language: "en-US".into(),
-        });
+        let pending = Preparation::Running(ActiveSession::new(first, None, AppConfig::default()));
         *lock_or_recover(&state.is_running) = true;
         assert!(running(&pending, &state, first).is_ok());
         assert!(running(&Preparation::Idle, &state, first).is_err());
@@ -205,6 +220,62 @@ mod tests {
         assert_eq!(
             reloaded.translation.foundry_local.model.as_deref(),
             Some("fixture")
+        );
+    }
+
+    #[test]
+    fn later_home_settings_stay_on_disk_and_out_of_the_replacement_capture() {
+        let mut start = AppConfig::default();
+        start.translation.ocr.engine = Engine::Windows;
+        let active = ActiveSession::new(9, None, start.clone());
+        let mut home = start.clone();
+        home.capture_interval_ms += 100;
+        home.translation.ocr.engine = Engine::PpOcrV6;
+        home.translation.enable_context_aware = !start.translation.enable_context_aware;
+        home.translation.translate_all_ocr_text = !start.translation.translate_all_ocr_text;
+        let live = Mutex::new(home.clone());
+        let source = "fr-FR".to_string();
+        let target = "de-DE".to_string();
+        let replacement = active.with_languages(source.clone(), target.clone());
+        persist_pair(&live, source.clone(), target.clone(), |_| Ok(())).unwrap();
+        for config in [&mut home, &mut start] {
+            config.source_language.clone_from(&source);
+            config.target_language.clone_from(&target);
+        }
+        assert_eq!(
+            serde_json::to_value(&*lock_or_recover(&live)).unwrap(),
+            serde_json::to_value(home).unwrap()
+        );
+        assert_eq!(
+            serde_json::to_value(&replacement).unwrap(),
+            serde_json::to_value(start).unwrap()
+        );
+        let payload =
+            serde_json::to_value(ActiveSession::new(10, None, replacement).info()).unwrap();
+        assert_eq!(payload["ocrEngine"], "windows");
+        assert!(payload.get("translation").is_none());
+    }
+
+    #[test]
+    fn change_errors_publish_stable_codes_and_optional_detail() {
+        use serde_json::json;
+        for (error, code) in [
+            (SessionChanged, "SESSION_CHANGED"),
+            (InvalidLanguagePair, "INVALID_LANGUAGE_PAIR"),
+            (OcrUnavailable("pack".into()), "OCR_UNAVAILABLE"),
+            (DisplayUnavailable("display".into()), "DISPLAY_UNAVAILABLE"),
+            (CaptureStopFailed("stop".into()), "CAPTURE_STOP_FAILED"),
+            (LanguageSaveFailed("disk".into()), "LANGUAGE_SAVE_FAILED"),
+            (
+                LanguageNotifyFailed("window".into()),
+                "LANGUAGE_NOTIFY_FAILED",
+            ),
+        ] {
+            assert_eq!(serde_json::to_value(error).unwrap()["code"], code);
+        }
+        assert_eq!(
+            serde_json::to_value(OcrUnavailable("pack".into())).unwrap(),
+            json!({"code":"OCR_UNAVAILABLE","detail":"pack"})
         );
     }
 

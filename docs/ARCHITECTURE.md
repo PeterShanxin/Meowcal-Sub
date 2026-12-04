@@ -424,13 +424,16 @@ Shared contracts have one owner before parallel decomposition begins:
   and languages for a running capture. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
-- Running language changes: the compact pair opens the island picker. It keeps
+- Running language changes: the compact and waiting faces open the island picker. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's
   session ID and opens the exact recognizer before stopping capture. After the
   old task exits, it persists both languages under the config lock and announces
   `session-languages-changed` before starting a fresh capture loop on the same
-  monitor. The new ID, translator, queue and context retire earlier lines. Core
+  monitor. The replacement uses the settings captured at Start, changing only
+  its language pair. The picker uses that snapshot’s OCR engine to check language packs.
+  Update handoff and display queries wait for the lifecycle transition to finish.
+  The new ID, translator, queue and context retire earlier lines. Core
   keeps the model loaded. The overlay clears the plate and latency samples;
   Home updates both selects and preserves the live pair on unrelated saves.
   Picker dismissal uses overlay pointer-down, focus loss, Escape or frame fade.

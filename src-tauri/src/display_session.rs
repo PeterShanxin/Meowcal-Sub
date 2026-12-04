@@ -46,10 +46,10 @@ pub fn stop_topology_watch(state: &AppState) {
     }
 }
 
-pub fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext, String> {
+pub async fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext, String> {
     let monitors = display_monitor::available(app)?;
     let current = display_monitor::current(app)?;
-    let running = state.is_translation_running();
+    let running = state.settled_running().await;
     let region = lock_or_recover(&state.capture).visible_region(&current, running, &monitors);
     Ok(DisplayContext {
         multiple_displays: monitors.len() > 1,
@@ -57,7 +57,7 @@ pub fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext, Stri
     })
 }
 
-pub fn region_for_action(
+pub async fn region_for_action(
     app: &AppHandle,
     state: &AppState,
     from_selector: bool,
@@ -67,7 +67,7 @@ pub fn region_for_action(
         return Ok(lock_or_recover(&state.capture).region_for_pending_selector(&monitors));
     }
     let current = display_monitor::current(app)?;
-    let running = state.is_translation_running();
+    let running = state.settled_running().await;
     Ok(lock_or_recover(&state.capture).visible_region(&current, running, &monitors))
 }
 

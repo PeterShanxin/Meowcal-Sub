@@ -38,7 +38,16 @@ export function describeCaptureWarning(message: string): string {
   );
 }
 
-export function describeError(message: string): MessagePresentation {
+export function describeError(error: unknown): MessagePresentation {
+  if (
+    error &&
+    typeof error === "object" &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    Object.hasOwn(messages, error.code)
+  )
+    return { text: t(error.code), action: null };
+  const message = errorMessage(error);
   const known = knownErrors.find(([pattern]) => pattern.test(message));
   return known
     ? {

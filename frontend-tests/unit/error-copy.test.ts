@@ -18,6 +18,29 @@ describe("main window error copy", () => {
       "Text recognition could not start. Try the Compatibility profile in Settings. Technical details: OCR_PIPE_FAILED: C:/Users/小明",
     );
   });
+  it("explains each language change code in both locales without exposing the code", () => {
+    for (const [code, englishReason, chineseReason] of [
+      ["SESSION_CHANGED", /session changed/i, /会话已更改/],
+      ["INVALID_LANGUAGE_PAIR", /two different supported languages/i, /两种不同/],
+      ["OCR_UNAVAILABLE", /recognition could not open/i, /无法启动.*文字识别/],
+      ["DISPLAY_UNAVAILABLE", /capture display or area/i, /显示器或选区不可用/],
+      ["CAPTURE_STOP_FAILED", /capture is still stopping/i, /捕获仍在停止/],
+      ["LANGUAGE_SAVE_FAILED", /could not be saved/i, /无法保存/],
+      ["LANGUAGE_NOTIFY_FAILED", /could not restart/i, /未能重新启动/],
+    ] as const) {
+      setUiLanguage("en");
+      expect(describeError({ code }).text).toMatch(englishReason);
+      expect(describeError({ code }).text).not.toContain(code);
+      setUiLanguage("zh-CN");
+      expect(describeError({ code }).text).toMatch(chineseReason);
+      expect(describeError({ code }).text).not.toContain(code);
+    }
+    setUiLanguage("en");
+    expect(describeError("SESSION_CHANGED").text).toBe(
+      describeError({ code: "SESSION_CHANGED" }).text,
+    );
+  });
+
   it("offers area selection when start fails because no area is selected", () => {
     expect(describeError("No capture region set. Please select an area first.")).toEqual({
       text: "Select the subtitle area before starting.",

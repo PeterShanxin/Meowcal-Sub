@@ -126,3 +126,63 @@ async fn loaded_config_waits_for_startup_and_returns_the_loaded_settings() {
 
     assert_eq!(early.await.unwrap().unwrap().capture_interval_ms, 1234);
 }
+
+#[tokio::test]
+async fn stop_invalidates_the_session_before_waking_workers() {
+    use std::future::Future;
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    };
+    use std::task::{Context, Wake, Waker};
+
+    struct StopObserver {
+        clock: Arc<crate::pipeline_session::PipelineClock>,
+        session: u64,
+        retired_on_wake: AtomicBool,
+    }
+    impl Wake for StopObserver {
+        fn wake(self: Arc<Self>) {
+            self.retired_on_wake.store(
+                !self.clock.is_session_current(self.session),
+                Ordering::SeqCst,
+            );
+        }
+    }
+    let state = AppState::default();
+    let observer = Arc::new(StopObserver {
+        session: state.pipeline_clock.begin_session(),
+        clock: state.pipeline_clock.clone(),
+        retired_on_wake: AtomicBool::new(false),
+    });
+    let waker = Waker::from(observer.clone());
+    let (tx, mut rx) = tokio::sync::watch::channel(false);
+    let mut changed = Box::pin(rx.changed());
+    assert!(changed
+        .as_mut()
+        .poll(&mut Context::from_waker(&waker))
+        .is_pending());
+    *lock_or_recover(&state.stop_signal) = Some(tx);
+    state.stop_capture().await.unwrap();
+    assert!(observer.retired_on_wake.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn running_queries_wait_for_a_replacement_to_launch_or_fail() {
+    use std::future::Future;
+    use std::task::{Context, Waker};
+
+    let state = AppState::default();
+    for replacement_started in [true, false] {
+        let transition = state.session_lifecycle.control.lock().await;
+        *lock_or_recover(&state.is_running) = false;
+        let mut query = Box::pin(state.settled_running());
+        assert!(query
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+            .is_pending());
+        *lock_or_recover(&state.is_running) = replacement_started;
+        drop(transition);
+        assert_eq!(query.await, replacement_started);
+    }
+}

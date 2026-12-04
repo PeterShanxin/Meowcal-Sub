@@ -116,12 +116,18 @@ impl AppState {
 
     /// Caller holds lifecycle.control until cleanup and any replacement launch finish.
     pub(crate) async fn stop_capture(&self) -> Result<u64, String> {
+        let stopped = self.pipeline_clock.invalidate_session();
         if let Some(sender) = lock_or_recover(&self.stop_signal).take() {
             let _ = sender.send(true);
         }
-        let stopped = self.pipeline_clock.invalidate_session();
         self.session_lifecycle.wait_stopped().await?;
         Ok(stopped)
+    }
+
+    /// Query from outside a transition, after the old task or its replacement settles.
+    pub(crate) async fn settled_running(&self) -> bool {
+        let _control = self.session_lifecycle.control.lock().await;
+        self.is_translation_running()
     }
 
     /// Whether the translation loop is running.

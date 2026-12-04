@@ -28,7 +28,7 @@
 .island-face[inert] {
   pointer-events: none;
 }
-.island-face[data-kind="controls"] {
+.island-face:is([data-kind="controls"], [data-kind="waiting"]) {
   padding: 5px 7px;
 }
 .island-row {
@@ -36,7 +36,7 @@
   align-items: center;
   gap: 6px;
 }
-.island-face[data-kind="controls"] .island-row {
+.island-face:is([data-kind="controls"], [data-kind="waiting"]) .island-row {
   gap: 3px;
 }
 .island-divider {

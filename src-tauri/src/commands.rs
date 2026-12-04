@@ -179,7 +179,7 @@ pub async fn get_capture_region(
     window: tauri::WebviewWindow,
 ) -> Result<Option<CaptureRegion>, String> {
     state.startup_gate.wait_until_ready().await?;
-    crate::display_session::region_for_action(&app, &state, window.label() == "selector")
+    crate::display_session::region_for_action(&app, &state, window.label() == "selector").await
 }
 
 #[tauri::command]
@@ -188,7 +188,7 @@ pub async fn get_display_context(
     state: State<'_, AppState>,
 ) -> Result<crate::display_session::DisplayContext, String> {
     state.startup_gate.wait_until_ready().await?;
-    crate::display_session::context(&app, &state)
+    crate::display_session::context(&app, &state).await
 }
 
 /// Read the most recent selector background snapshot.
@@ -209,8 +209,7 @@ pub async fn close_area_selector(app: AppHandle, state: State<'_, AppState>) -> 
 /// Read the running-session flag used by the Home controls.
 #[tauri::command]
 pub async fn is_translation_running(state: State<'_, AppState>) -> Result<bool, String> {
-    let _control = state.session_lifecycle.control.lock().await;
-    Ok(state.is_translation_running())
+    Ok(state.settled_running().await)
 }
 
 /// List translation backends and their readiness
@@ -298,12 +297,7 @@ pub async fn start_translation(
     preparation.started(
         &app,
         &state.pipeline_clock,
-        overlay::preparation::StartedSession {
-            session_id,
-            request_id,
-            source_language: config.source_language.clone(),
-            target_language: config.target_language.clone(),
-        },
+        crate::active_session::ActiveSession::new(session_id, request_id, config.clone()),
     )?;
     crate::capture_loop::launch(app, &state, selection, session_id, config, None);
     Ok(())

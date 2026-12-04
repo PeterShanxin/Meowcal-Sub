@@ -1,4 +1,5 @@
 //! Start, Cancel, failure and Stop commit under SessionLifecycle.control.
+use crate::active_session::{ActiveSession, StartedSession};
 use crate::app_state::AppState;
 use crate::capture_target::{CaptureMonitor, CaptureSelection, TargetError};
 use crate::config::CaptureRegion;
@@ -39,15 +40,6 @@ fn cancelled() -> StartError {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StartedSession {
-    pub session_id: u64,
-    pub request_id: Option<String>,
-    pub source_language: String,
-    pub target_language: String,
-}
-
 #[derive(Default)]
 pub enum Preparation {
     #[default]
@@ -63,7 +55,7 @@ pub enum Preparation {
         region: CaptureRegion,
         message: String,
     },
-    Running(StartedSession),
+    Running(ActiveSession),
 }
 impl Preparation {
     pub fn clear(&mut self) {
@@ -148,7 +140,7 @@ impl Preparation {
                 "overlay-preparation-failed",
                 json!({"requestId": id, "message": message}),
             )),
-            Self::Running(session) => Some(("overlay-session-started", json!(session))),
+            Self::Running(session) => Some(("overlay-session-started", json!(session.info()))),
             _ => None,
         }
     }
@@ -178,9 +170,9 @@ impl Preparation {
         &mut self,
         overlay: &impl PreparationOverlay,
         clock: &PipelineClock,
-        session: StartedSession,
+        session: ActiveSession,
     ) -> Result<(), StartError> {
-        if let Err(message) = overlay.announce_start(&session) {
+        if let Err(message) = overlay.announce_start(&session.info()) {
             clock.invalidate_session();
             self.clear();
             overlay.hide_overlay();

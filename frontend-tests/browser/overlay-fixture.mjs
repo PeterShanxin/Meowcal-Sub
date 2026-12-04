@@ -36,10 +36,11 @@ export async function openOverlay(
         calls: [],
         events: [],
         sessionId: 0,
-        start(sessionId = this.sessionId + 1, requestId) {
+        start(sessionId = this.sessionId + 1, requestId, ocrEngine = "ppOcrV6") {
           this.emit("overlay-session-started", {
             sessionId,
             requestId,
+            ocrEngine,
             sourceLanguage: "ja-JP",
             targetLanguage: "zh-CN",
           });
@@ -58,7 +59,10 @@ export async function openOverlay(
         pendingExit: null,
         cursor: { x: captureRegion.x * devicePixelRatio, y: captureRegion.y * devicePixelRatio },
         emit(name, payload) {
-          if (name === "overlay-session-started") this.sessionId = payload.sessionId;
+          if (name === "overlay-session-started") {
+            this.sessionId = payload.sessionId;
+            this.ocrEngine = payload.ocrEngine;
+          }
           for (const listener of listeners.get(name) ?? []) listener({ payload });
         },
       };
@@ -77,7 +81,11 @@ export async function openOverlay(
               if (window.nativeLanguageChange) await window.nativeLanguageChange(args);
               if (args.sessionId !== window.overlayTest.sessionId)
                 throw new Error("SESSION_CHANGED");
-              const session = { ...args, sessionId: ++window.overlayTest.sessionId };
+              const session = {
+                ...args,
+                ocrEngine: window.overlayTest.ocrEngine,
+                sessionId: ++window.overlayTest.sessionId,
+              };
               window.overlayTest.emit("session-languages-changed", session);
               return session;
             }

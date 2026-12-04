@@ -224,3 +224,16 @@ fn an_unrelated_home_save_cannot_revert_a_pair_written_by_the_island() {
     assert_eq!(merged.target_language, live.target_language);
     assert_eq!(merged.capture_interval_ms, 350);
 }
+
+#[test]
+fn an_explicit_home_edit_racing_start_must_write_its_pair_or_report_failure() {
+    let live = AppConfig::default();
+    let submitted = AppConfig {
+        source_language: "fr-FR".into(),
+        ..live.clone()
+    };
+    assert!(home_pair_policy(&submitted, &live, true, Some(false)).is_err());
+    assert!(!home_pair_policy(&submitted, &live, false, Some(false)).unwrap());
+    assert!(home_pair_policy(&submitted, &live, true, Some(true)).unwrap());
+    assert!(!home_pair_policy(&live, &live, true, Some(false)).unwrap());
+}

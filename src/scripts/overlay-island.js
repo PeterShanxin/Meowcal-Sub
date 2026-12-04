@@ -110,7 +110,7 @@ export async function setupIsland({
     find(".island-row").hidden = kind === "picker";
     face.classList.toggle("stacked", stacked);
     find(".island-orbit").style.display = kind === "preparing" ? "" : "none";
-    find(".island-arrow").style.display = kind === "started" ? "" : "none";
+    find(".island-row > .island-arrow").style.display = kind === "started" ? "" : "none";
     find(".island-alert").hidden = !stacked;
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
     cancel.hidden = kind !== "preparing";
@@ -168,7 +168,7 @@ export async function setupIsland({
   function render() {
     clearTimeout(timer);
     const faded = frame.classList.contains("faded");
-    if (faded) model.closePicker();
+    model.frameFade(faded);
     const view = model.view(performance.now(), faded);
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;

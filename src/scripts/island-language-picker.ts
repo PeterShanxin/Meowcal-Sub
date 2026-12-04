@@ -1,7 +1,6 @@
 import { t } from "../i18n";
 import { languages, languageLabel, type LanguagePair } from "../ui/languages";
 import { recognitionReady } from "../ui/recognition";
-import type { AppSettings } from "../ui/contracts";
 import type { Session, TranslationIsland } from "./translation-island";
 
 type Side = keyof LanguagePair;
@@ -28,7 +27,7 @@ export function setupLanguagePicker(
   const swapButton = find<HTMLButtonElement>("#island-swap");
   const hint = find(".picker-pack-hint");
   const choices: { input: HTMLInputElement; text: HTMLElement; side: Side }[] = [];
-  let available: { settings: AppSettings; packs: Set<string> } | undefined;
+  let available: Set<string> | undefined;
   let opening = 0;
 
   const choose = (next: LanguagePair) => {
@@ -42,7 +41,25 @@ export function setupLanguagePicker(
     );
   };
 
-  for (const [index, group] of picker.querySelectorAll('[role="radiogroup"]').entries()) {
+  for (const [index, group] of picker
+    .querySelectorAll<HTMLElement>('[role="radiogroup"]')
+    .entries()) {
+    group.onkeydown = (event) => {
+      const current = event.target;
+      if (!(current instanceof HTMLInputElement)) return;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        current.click();
+        return;
+      }
+      const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
+      if (!forward && event.key !== "ArrowUp" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      const enabled = [...group.querySelectorAll<HTMLInputElement>("input:enabled")];
+      const next =
+        (enabled.indexOf(current) + (forward ? 1 : -1) + enabled.length) % enabled.length;
+      enabled[next]?.focus();
+    };
     const side = index === 0 ? "sourceLanguage" : "targetLanguage";
     for (const { value } of languages) {
       const label = document.createElement("label");
@@ -75,12 +92,9 @@ export function setupLanguagePicker(
     render();
     picker.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
     try {
-      const [settings, packs] = await Promise.all([
-        window.TauriBridge.invoke<AppSettings>("get_settings"),
-        window.TauriBridge.invoke<string[]>("get_ocr_languages"),
-      ]);
-      if (current === opening && settings?.translation?.ocr && Array.isArray(packs)) {
-        available = { settings, packs: new Set(packs) };
+      const packs = await window.TauriBridge.invoke<string[]>("get_ocr_languages");
+      if (current === opening && Array.isArray(packs)) {
+        available = new Set(packs);
         render();
       }
     } catch {
@@ -114,11 +128,11 @@ export function setupLanguagePicker(
 
   return function paint(view: ReturnType<TranslationIsland["view"]>) {
     const kind = view.kind;
-    pairButton.hidden = kind !== "controls";
+    pairButton.hidden = kind !== "controls" && kind !== "waiting";
     picker.hidden = kind !== "picker";
     pairButton.setAttribute("aria-expanded", String(!picker.hidden));
     if (pairButton.hidden) pairButton.classList.remove("flash");
-    if (view.kind === "controls") {
+    if (view.kind === "controls" || view.kind === "waiting") {
       const source = languageLabel(view.source),
         target = languageLabel(view.target);
       pairButton.firstElementChild!.textContent = source;
@@ -129,9 +143,9 @@ export function setupLanguagePicker(
       return;
     }
     const pair = model.pair();
-    if (picker.hidden || !pair) return;
+    if (view.kind !== "picker" || !pair) return;
     const ready = (sourceLanguage: string) =>
-      !available || recognitionReady({ ...available.settings, sourceLanguage }, available.packs);
+      !available || recognitionReady(sourceLanguage, view.ocrEngine, available);
     let missing = false;
     for (const { input, text, side } of choices) {
       input.checked = input.value === pair[side];

@@ -11,6 +11,7 @@
 // These are the main parts of our app, organized by functionality:
 
 /// Shared application state that persists across Tauri commands
+pub mod active_session;
 pub mod app_state;
 pub mod area_selection;
 

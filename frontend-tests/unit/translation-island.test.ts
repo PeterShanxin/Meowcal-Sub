@@ -6,6 +6,7 @@ const session = {
   sourceLanguage: "ja-JP",
   targetLanguage: "zh-CN",
   requestId: "one",
+  ocrEngine: "ppOcrV6" as const,
 };
 const line = (captureId: number, totalMs: number, sessionId = 1) => ({
   captureId,
@@ -105,7 +106,7 @@ describe("translation island", () => {
         async (id, pair) => {
           calls.push(id);
           await waiting;
-          return { ...pair, sessionId: id + 1 };
+          return { ...session, ...pair, sessionId: id + 1 };
         },
         (session) => island.replace(session),
         () => {},
@@ -145,7 +146,7 @@ describe("translation island", () => {
     expect(island.pair()?.sourceLanguage).toBe("ja-JP");
     const choose = island.choose(
       pair,
-      async () => ({ ...pair, sessionId: 9 }),
+      async () => ({ ...session, ...pair, sessionId: 9 }),
       () => {
         throw Error("late commit");
       },
@@ -156,6 +157,17 @@ describe("translation island", () => {
     expect(island.view(0).kind).toBe("hidden");
     expect(island.takeFlash()).toBe(false);
   });
+  it("keeps waiting activity that arrived while the picker was open", () => {
+    const island = started();
+    island.translation(line(1, 100));
+    island.openPicker(0);
+    island.activity({ sessionId: 1, captureId: 2, state: "waiting" });
+    island.closePicker();
+    expect(island.view(0).kind).toBe("waiting");
+    island.activity({ sessionId: 1, captureId: 3, state: "active" });
+    expect(island.view(0).kind).toBe("controls");
+  });
+
   it("uses only the latest five translated lines and retires old session ids", () => {
     const island = started();
     [50, 100, 800, 500, 900, 1000].forEach((ms, i) => island.translation(line(i, ms)));
@@ -169,7 +181,7 @@ describe("translation island", () => {
     expect(island.translation(line(200, 20))).toBe(false);
     island.interrupt(1);
     island.activity({ sessionId: 1, captureId: 500, state: "active" });
-    expect(island.view(4001)).toEqual({ kind: "waiting" });
+    expect(island.view(4001)).toMatchObject({ kind: "waiting", source: "ja-JP", target: "zh-CN" });
     island.translation(line(0, 1500, 2));
     expect(island.view(4002)).toMatchObject({ kind: "controls", latency: 1500 });
   });
