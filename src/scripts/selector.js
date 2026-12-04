@@ -114,7 +114,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.warn('Could not set window focus:', e);
     }
 
-    // The body only accepts focus once it has a tabindex, so set that first.
     document.body.setAttribute('tabindex', '-1');
     if (!state.hasSelection) document.body.focus();
 });
@@ -291,7 +290,6 @@ function showSelection(region) {
     document.body.classList.add('selection-ready');
     setPhase('adjust');
     updateSelectionBox();
-    confirmBtn?.focus({ preventScroll: true });
 }
 
 // MOUSE HANDLERS
@@ -320,8 +318,9 @@ function handleMouseDown(e) {
     }
 
     e.preventDefault();
+    // Drawing returns Enter to the selector's confirmation shortcut.
+    document.body.focus({ preventScroll: true });
 
-    // Start selection
     state.isSelecting = true;
     const { x, y } = selectorPoint(e);
     state.startX = state.currentX = x;
@@ -411,6 +410,7 @@ function handleKeyDown(e) {
             confirmSelection();
         } else if (!state.isSelecting) {
             showSelection(defaultSelectionRect(viewport));
+            confirmBtn?.focus({ preventScroll: true });
         }
         return;
     }

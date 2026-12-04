@@ -1,8 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-async function openSelector(page, scale = 2, correlated = false, uiLanguage = "en") {
+async function openSelector(
+  page,
+  scale = 2,
+  correlated = false,
+  uiLanguage = "en",
+  savedRegion = null,
+) {
   await page.addInitScript(
-    ({ dpi, correlated, uiLanguage }) => {
+    ({ dpi, correlated, uiLanguage, savedRegion }) => {
       const listeners = new Map();
       window.selectorTest = {
         calls: [],
@@ -20,7 +26,7 @@ async function openSelector(page, scale = 2, correlated = false, uiLanguage = "e
             window.selectorTest.calls.push({ command, args });
             if (command === "get_selector_snapshot")
               return { selectionId: 17, width: 3120, height: 2080, dataUrl: "" };
-            if (command === "get_capture_region") return null;
+            if (command === "get_capture_region") return savedRegion;
             if (command === "get_settings") return { uiLanguage };
             if (command === "get_area_selection_request") return window.selectorTest.request;
             if (
@@ -47,7 +53,7 @@ async function openSelector(page, scale = 2, correlated = false, uiLanguage = "e
         },
       };
     },
-    { dpi: scale, correlated, uiLanguage },
+    { dpi: scale, correlated, uiLanguage, savedRegion },
   );
   await page.goto("/selector.html");
   await expect.poll(() => page.locator("body").getAttribute("tabindex")).toBe("-1");
@@ -65,7 +71,9 @@ for (const scale of [1, 1.25, 1.5, 2]) {
     await page.mouse.up();
     await expect(page.locator("#selection-box")).toHaveCSS("left", "100px");
     await expect(page.locator("#selection-box")).toHaveCSS("top", "200px");
-    await page.getByRole("button", { name: "Use this area" }).click();
+    const confirm = page.getByRole("button", { name: "Use this area" });
+    await expect(confirm).toHaveCSS("outline-style", "none");
+    await confirm.click();
     expect(
       await page.evaluate(
         () => window.selectorTest.calls.find((c) => c.command === "set_capture_region")?.args,
@@ -73,6 +81,44 @@ for (const scale of [1, 1.25, 1.5, 2]) {
     ).toEqual({ x: 100, y: 200, width: 600, height: 80, scaleFactor: scale, selectionId: 17 });
   });
 }
+
+test("a saved area opens without a ring and Tab gives confirmation a visible ring", async ({
+  page,
+}) => {
+  await openSelector(page, 1, true, "en", { x: 100, y: 200, width: 320, height: 80 });
+  const confirm = page.getByRole("button", { name: "Confirm and start" });
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toHaveCSS("outline-style", "solid");
+});
+
+test("Enter confirms a mouse selection after keyboard focus was on Cancel", async ({ page }) => {
+  await openSelector(page, 1, true);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await page.mouse.move(100, 200);
+  await page.mouse.down();
+  await page.mouse.move(420, 280);
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "Confirm and start" })).toHaveCSS(
+    "outline-style",
+    "none",
+  );
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.selectorTest.calls.find((call) => call.command === "complete_area_selection")
+            ?.args,
+      ),
+    )
+    .toMatchObject({ region: { x: 100, y: 200, width: 320, height: 80 }, startTranslation: true });
+});
 
 test("reopening the selector replaces its token and clears an unavailable screenshot", async ({
   page,

@@ -230,7 +230,7 @@ test("capture covering the viewport hides controls and recovers when space is av
   await expect(page.locator("#translation-island .island-face:not([inert])")).toBeVisible();
 });
 
-test("keyboard window activation reveals faded controls and preserves Tab order", async ({
+test("window activation reveals controls without a ring and Tab keeps them visible", async ({
   page,
 }) => {
   await page.clock.install();
@@ -243,14 +243,24 @@ test("keyboard window activation reveals faded controls and preserves Tab order"
   await page.mouse.move(500, 400);
   await page.clock.runFor(4700);
   await expect(page.locator("#translation-island")).toBeHidden();
+  const settings = page.getByRole("button", { name: "Subtitle style", exact: true });
+  const exit = page.getByRole("button", { name: "Exit translation", exact: true });
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.getByRole("button", { name: "Subtitle style", exact: true })).toBeFocused();
+  await expect(settings).toBeVisible();
+  await expect(settings).toHaveCSS("outline-style", "none");
+  await page.clock.runFor(4700);
+  await expect(settings).toBeHidden();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Exit translation", exact: true })).toBeFocused();
+  await expect(settings).toBeFocused();
+  await expect(settings).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Tab");
+  await expect(exit).toBeFocused();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(exit).toBeFocused();
   await page.clock.runFor(4700);
   await expect(page.locator("#translation-island")).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Exit translation", exact: true })).toBeDisabled();
+  await expect(exit).toBeDisabled();
 });
 
 test("waiting persists until source subtitles return and can appear again for a later gap", async ({
