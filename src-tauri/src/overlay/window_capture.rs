@@ -1,16 +1,47 @@
 //! Capture policy for the initially hidden translation window.
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-pub struct OverlayCapture(AtomicBool);
+const UNKNOWN: u8 = 0;
+const EXCLUDED: u8 = 1;
+const INCLUDED: u8 = 2;
+
+pub struct OverlayCapture(AtomicU8);
 
 impl OverlayCapture {
     pub(super) fn new(excluded: bool) -> Self {
-        Self(AtomicBool::new(excluded))
+        Self(AtomicU8::new(if excluded { EXCLUDED } else { UNKNOWN }))
     }
 
     pub(super) fn excluded(&self) -> bool {
-        self.0.load(Ordering::Acquire)
+        self.0.load(Ordering::Acquire) == EXCLUDED
+    }
+
+    fn apply(
+        &self,
+        excluded: bool,
+        set_excluded: impl FnOnce(bool) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let current = self.0.load(Ordering::Acquire);
+        let target = if excluded { EXCLUDED } else { INCLUDED };
+        if current == target {
+            return Ok(());
+        }
+        match set_excluded(excluded) {
+            Ok(()) => {
+                self.0.store(target, Ordering::Release);
+                Ok(())
+            }
+            Err(error) if excluded && current == UNKNOWN => {
+                // Preserve the existing fallback on unsupported capture paths.
+                tracing::warn!(%error, "Could not exclude the overlay from capture; subtitles must stay outside the capture area");
+                Ok(())
+            }
+            Err(error) if excluded => Err(format!(
+                "Could not exclude the overlay from capture: {error}"
+            )),
+            Err(error) => Err(format!("Could not show the overlay in screen capture: {error}")),
+        }
     }
 }
 
@@ -27,23 +58,8 @@ pub fn configure(app: &AppHandle) {
 }
 
 pub(super) fn apply(app: &AppHandle, window: &WebviewWindow, excluded: bool) -> Result<(), String> {
-    let capture = app.state::<OverlayCapture>();
-    if capture.excluded() == excluded {
-        return Ok(());
-    }
-    match set_excluded(window, excluded) {
-        Ok(()) => {
-            capture.0.store(excluded, Ordering::Release);
-            Ok(())
-        }
-        Err(error) if excluded => {
-            tracing::warn!(%error, "Could not exclude the overlay from capture; subtitles must stay outside the capture area");
-            Ok(())
-        }
-        Err(error) => Err(format!(
-            "Could not show the overlay in screen capture: {error}"
-        )),
-    }
+    app.state::<OverlayCapture>()
+        .apply(excluded, |excluded| set_excluded(window, excluded))
 }
 
 #[cfg(windows)]
@@ -65,4 +81,29 @@ fn set_excluded(window: &WebviewWindow, excluded: bool) -> Result<(), String> {
 #[cfg(not(windows))]
 fn set_excluded(_: &WebviewWindow, _: bool) -> Result<(), String> {
     Err("Window display affinity requires Windows".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opting_out_must_restore_capture_exclusion() {
+        let capture = OverlayCapture::new(true);
+        assert!(capture.excluded());
+        capture.apply(false, |_| Ok(())).unwrap();
+        assert!(!capture.excluded());
+        let result = capture.apply(true, |_| Err("denied".into()));
+        assert!(result.is_err());
+        assert!(!capture.excluded());
+        capture.apply(true, |_| Ok(())).unwrap();
+        assert!(capture.excluded());
+    }
+
+    #[test]
+    fn unsupported_exclusion_keeps_the_legacy_fallback() {
+        let capture = OverlayCapture::new(false);
+        capture.apply(true, |_| Err("unsupported".into())).unwrap();
+        assert!(!capture.excluded());
+    }
 }
