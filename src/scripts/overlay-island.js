@@ -3,6 +3,7 @@ import { describeError } from "../ui/error-copy";
 import { languageLabel } from "../ui/languages";
 import { TranslationIsland } from "./translation-island";
 import { cancelPreparation, listenOverlaySession } from "./overlay-session";
+import { setupLanguagePicker } from "./island-language-picker";
 import { islandTiming } from "./island-motion";
 
 export function controlsActive(frame) {
@@ -73,6 +74,7 @@ export async function setupIsland({
   refreshHitTest,
   scheduleFade,
   renderPlate,
+  clearPlate,
 }) {
   const model = new TranslationIsland();
   const surface = document.getElementById("translation-island");
@@ -95,11 +97,17 @@ export async function setupIsland({
   let previous = "hidden",
     size = dot;
 
+  function changedLanguages(session) {
+    if (model.replace(session)) clearPlate();
+  }
+  const paintPicker = setupLanguagePicker(face, model, render, changedLanguages, clearPlate);
   function paint(view) {
     const kind = view.kind;
     const stacked = ["failed", "interrupted", "engineStopped"].includes(kind);
     const tools = ["started", "controls", "waiting"].includes(kind);
     face.dataset.kind = kind;
+    paintPicker(view);
+    find(".island-row").hidden = kind === "picker";
     face.classList.toggle("stacked", stacked);
     find(".island-orbit").style.display = kind === "preparing" ? "" : "none";
     find(".island-arrow").style.display = kind === "started" ? "" : "none";
@@ -122,7 +130,7 @@ export async function setupIsland({
         "aria-label",
         t("overlay.languagePair", { source, target: target.textContent }),
       );
-    } else if (kind !== "controls") {
+    } else if (kind !== "controls" && kind !== "picker") {
       setText(message, kind === "failed" ? describeError(view.message).text : t(`overlay.${kind}`));
     }
     time.hidden = view.latency === undefined && view.seconds === undefined;
@@ -140,8 +148,16 @@ export async function setupIsland({
       time.removeAttribute("title");
       time.removeAttribute("aria-label");
     }
-    error.hidden = !exitError;
-    setText(error, exitError ? t(exitError) : "");
+    const reason = model.changeError;
+    error.hidden = !exitError && !reason;
+    setText(
+      error,
+      exitError
+        ? t(exitError)
+        : reason
+          ? t("overlay.changeFailed", { reason: describeError(reason).text })
+          : "",
+    );
   }
 
   let hitFrame, dismissedFailure;
@@ -151,14 +167,19 @@ export async function setupIsland({
   }
   function render() {
     clearTimeout(timer);
-    const view = model.view(performance.now(), frame.classList.contains("faded"));
+    const faded = frame.classList.contains("faded");
+    if (faded) model.closePicker();
+    const view = model.view(performance.now(), faded);
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;
     const changed = previous !== kind;
 
     if (kind === "hidden" && !changed) return;
     const from = surface.hidden ? dot : surface.getBoundingClientRect();
-    const focused = face.contains(document.activeElement) ? document.activeElement : null;
+    const focused =
+      previous !== "picker" && document.hasFocus() && face.contains(document.activeElement)
+        ? document.activeElement
+        : null;
     const old =
       changed && !surface.hidden && !face.hidden && !reduced.matches ? face.cloneNode(true) : null;
     face.hidden = kind === "hidden";
@@ -166,6 +187,13 @@ export async function setupIsland({
     if (!face.hidden) {
       paint(view);
       surface.hidden = false;
+      face.style.maxHeight = "";
+      if (kind === "picker" && getRegion()) {
+        const r = getRegion();
+        if (Math.max(r.x, innerWidth - r.x - r.width) < face.offsetWidth + 22) {
+          face.style.maxHeight = `${Math.max(42, r.y - 18, innerHeight - r.y - r.height - 22)}px`;
+        }
+      }
       next = { width: face.offsetWidth, height: face.offsetHeight };
       if (!getRegion() || !anchor(surface, getRegion(), next)) {
         resize?.cancel();
@@ -184,6 +212,7 @@ export async function setupIsland({
     }
     if (old) {
       old.inert = true;
+      old.querySelectorAll("input").forEach((input) => input.removeAttribute("name"));
       old.setAttribute("aria-hidden", "true");
       old.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
       surface.append(old);
@@ -231,7 +260,10 @@ export async function setupIsland({
   }
 
   function focusAction() {
-    if (!surface.hidden) face.querySelector("button:not([hidden]):not(:disabled)")?.focus();
+    if (!surface.hidden)
+      [...face.querySelectorAll("button:not(:disabled)")]
+        .find((button) => button.getClientRects().length)
+        ?.focus();
   }
   function revealControls() {
     if (
@@ -273,6 +305,7 @@ export async function setupIsland({
   });
   const handlers = {
     "overlay-exit-requested": leave,
+    "overlay-focus-lost": () => model.closePicker(),
     "overlay-preparing": (p) => {
       model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0));
       frame.classList.remove("faded");
@@ -286,9 +319,12 @@ export async function setupIsland({
       scheduleFade();
       renderPlate();
     },
-    "capture-status": (p) => model.capture(p.isError),
+    "session-languages-changed": changedLanguages,
+    "capture-status": (p) => model.capture(p.isError, p.sessionId),
     "subtitle-activity": (p) => model.activity(p),
-    "translation-interrupted": (p) => model.interrupt(p.sessionId),
+    "translation-interrupted": (p) => {
+      if (model.interrupt(p.sessionId)) clearPlate();
+    },
   };
   for (const [name, handler] of Object.entries(handlers)) {
     await bridge.event.listen(name, ({ payload }) => {

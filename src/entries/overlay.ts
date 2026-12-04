@@ -1,5 +1,6 @@
 import "../scripts/translation-display.js";
 import "../scripts/overlay-liveness.js";
+import "../scripts/ocr-language-tags.js";
 import "../scripts/overlay-subtitle-surface.js";
 import "../scripts/overlay-hit-bounds.js";
 import "../scripts/region-geometry.js";

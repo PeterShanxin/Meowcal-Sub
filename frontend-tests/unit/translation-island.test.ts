@@ -74,7 +74,7 @@ describe("translation island", () => {
     expect(island.view(3399, true)).toMatchObject({ kind: "started", nextTick: 1 });
     expect(island.view(3400).kind).toBe("waiting");
     island.translation(line(1, 630));
-    expect(island.view(5001)).toEqual({ kind: "controls", latency: 630 });
+    expect(island.view(5001)).toMatchObject({ kind: "controls", latency: 630 });
   });
   it("keeps the pair when the first line arrives early, then folds controls when the frame fades", () => {
     const island = preparing();
@@ -82,7 +82,7 @@ describe("translation island", () => {
     island.translation(line(1, 630));
     island.translation(line(2, 850));
     expect(island.view(2399, true)).toMatchObject({ kind: "started", nextTick: 1 });
-    expect(island.view(2400)).toEqual({ kind: "controls", latency: 740 });
+    expect(island.view(2400)).toMatchObject({ kind: "controls", latency: 740 });
     expect(island.view(2500, true).kind).toBe("hidden");
     expect(island.view(2600).kind).toBe("controls");
     island.activity({ sessionId: 1, captureId: 3, state: "waiting" });
@@ -90,6 +90,71 @@ describe("translation island", () => {
     expect(island.view(3000, true).kind).toBe("waiting");
     island.activity({ sessionId: 1, captureId: 4, state: "active" });
     expect(island.view(3001).kind).toBe("controls");
+  });
+  it("keeps only the last queued pick, clears old lines and discards stale status", async () => {
+    const island = started();
+    island.translation(line(1, 1400));
+    island.openPicker(0);
+    expect(island.view(0).kind).toBe("picker");
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => (release = resolve));
+    const calls: number[] = [];
+    const choose = (targetLanguage: string) =>
+      island.choose(
+        { sourceLanguage: "ja-JP", targetLanguage },
+        async (id, pair) => {
+          calls.push(id);
+          await waiting;
+          return { ...pair, sessionId: id + 1 };
+        },
+        (session) => island.replace(session),
+        () => {},
+      );
+    const first = choose("fr-FR");
+    await choose("de-DE");
+    await choose("es-ES");
+    expect(calls).toEqual([1]);
+    release();
+    await first;
+    expect(calls).toEqual([1, 2]);
+    expect(island.view(0).kind).toBe("picker");
+    island.closePicker();
+    expect(island.view(0)).toMatchObject({ kind: "controls", target: "es-ES", latency: undefined });
+    expect(island.takeFlash()).toBe(true);
+    expect(island.takeFlash()).toBe(false);
+    expect(island.translation(line(99, 5000, 1))).toBe(false);
+    island.capture(true, 1);
+    island.translation(line(1, 280, 3));
+    expect(island.view(0)).toMatchObject({ kind: "controls", latency: 280 });
+  });
+
+  it("keeps a rejected pick out of the confirmed pair and ignores a reply after Stop", async () => {
+    const island = started();
+    island.translation(line(1, 800));
+    island.openPicker(0);
+    const pair = { sourceLanguage: "ko-KR", targetLanguage: "zh-CN" };
+    await island.choose(
+      pair,
+      async () => {
+        throw new Error("OCR unavailable");
+      },
+      () => {},
+      () => {},
+    );
+    expect(island.changeError).toBe("OCR unavailable");
+    expect(island.pair()?.sourceLanguage).toBe("ja-JP");
+    const choose = island.choose(
+      pair,
+      async () => ({ ...pair, sessionId: 9 }),
+      () => {
+        throw Error("late commit");
+      },
+      () => {},
+    );
+    island.visibility(false);
+    await choose;
+    expect(island.view(0).kind).toBe("hidden");
+    expect(island.takeFlash()).toBe(false);
   });
   it("uses only the latest five translated lines and retires old session ids", () => {
     const island = started();
@@ -106,7 +171,7 @@ describe("translation island", () => {
     island.activity({ sessionId: 1, captureId: 500, state: "active" });
     expect(island.view(4001)).toEqual({ kind: "waiting" });
     island.translation(line(0, 1500, 2));
-    expect(island.view(4002)).toEqual({ kind: "controls", latency: 1500 });
+    expect(island.view(4002)).toMatchObject({ kind: "controls", latency: 1500 });
   });
   it("clears capture errors on fresh activity, engine failures on translation, terminal failures only on exit", () => {
     const island = started();

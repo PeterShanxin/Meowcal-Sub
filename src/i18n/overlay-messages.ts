@@ -1,5 +1,19 @@
 export const overlayMessages = {
   "overlay.controls": { en: "Translation controls", "zh-CN": "翻译控制" },
+  "overlay.languages": { en: "Translation languages", "zh-CN": "翻译语言" },
+  "overlay.changeLanguages": { en: "Change translation languages", "zh-CN": "更换翻译语言" },
+  "overlay.closePicker": { en: "Close", "zh-CN": "关闭" },
+  "overlay.swap": { en: "Swap", "zh-CN": "互换" },
+  "overlay.from": { en: "From", "zh-CN": "源语言" },
+  "overlay.to": { en: "To", "zh-CN": "目标语言" },
+  "overlay.packHint": {
+    en: "Unavailable source languages need a Windows OCR language pack. Install it from Home.",
+    "zh-CN": "不可选的源语言需要 Windows OCR 语言包。可在首页安装。",
+  },
+  "overlay.changeFailed": {
+    en: "Couldn’t switch languages. {reason}",
+    "zh-CN": "无法切换语言。{reason}",
+  },
   "overlay.dragPlate": { en: "Tip: Drag to move subtitles", "zh-CN": "小提示：拖动可移动字幕" },
   "overlay.movePlate": {
     en: "Subtitles. Use the arrow keys to move them; hold Shift for larger steps.",

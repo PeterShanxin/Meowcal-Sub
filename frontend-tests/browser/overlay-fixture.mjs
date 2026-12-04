@@ -73,12 +73,22 @@ export async function openOverlay(
                 captureExcluded,
                 preferences: JSON.parse(localStorage.getItem("subtitlePlate") || "null"),
               };
+            if (command === "change_translation_languages") {
+              if (window.nativeLanguageChange) await window.nativeLanguageChange(args);
+              if (args.sessionId !== window.overlayTest.sessionId)
+                throw new Error("SESSION_CHANGED");
+              const session = { ...args, sessionId: ++window.overlayTest.sessionId };
+              window.overlayTest.emit("session-languages-changed", session);
+              return session;
+            }
+            if (command === "get_ocr_languages") return ["ja-JP", "zh-Hans", "en-US"];
             if (command === "get_settings")
               return {
                 overlay: {
                   subtitlePlate: JSON.parse(localStorage.getItem("subtitlePlate") || "null"),
                 },
                 uiLanguage,
+                translation: { ocr: { engine: "ppOcrV6" } },
                 lastCaptureMonitor: { ...monitor, deviceId: "saved-on-another-screen" },
               };
             if (command === "save_settings" && args.overlayEdit?.kind === "plate") {

@@ -78,10 +78,7 @@ function syncFrameScaleTokens(scaleFactor) {
 }
 
 // INTERACTION MANAGEMENT (Smart click-through)
-
-function setOverlayActive(active) {
-    overlayState.isOverlayActive = active;
-}
+const KEYBOARD_REVEAL_SELECTOR = '#translation-island:not([data-state="picker"]) :focus-visible, #reset-plate:focus-visible';
 
 function updateInteractionClasses() {
     const isInteracting = overlayState.isDragging || overlayState.isResizing;
@@ -146,10 +143,10 @@ function setHoveringState(isHovering) {
     overlayState.isHoveringInteractive = isHovering;
 
     if (isHovering) {
-        setOverlayActive(true);
+        overlayState.isOverlayActive = true;
         showCaptureFrame();
     } else {
-        setOverlayActive(false);
+        overlayState.isOverlayActive = false;
         scheduleFadeOut();
     }
 }
@@ -247,7 +244,7 @@ async function updateClickThroughState() {
         // screen, and keyboard input does not depend on click-through.
         const keepRevealed = overlayState.forceInteractiveUntil > Date.now() ||
             overlayState.settingsOpen ||
-            !!document.querySelector('#translation-island :focus-visible, #reset-plate:focus-visible');
+            !!document.querySelector(KEYBOARD_REVEAL_SELECTOR);
         const scaleFactor = await getScaleFactor();
         const cursor = await window.__TAURI__.window.cursorPosition();
         const isInteractive = isOverInteractiveSurface(cursor, scaleFactor);
@@ -283,7 +280,7 @@ function scheduleFadeOut() {
     overlayTimers.timeout(FRAME_FADE_TIMER, () => {
         // Keep controls available while the popup is open or the keyboard is
         // focused on the toolbar.
-        if (island?.preparing() || overlayState.settingsOpen || document.querySelector('#translation-island :focus-visible, #reset-plate:focus-visible')) return;
+        if (island?.preparing() || overlayState.settingsOpen || document.querySelector(KEYBOARD_REVEAL_SELECTOR)) return;
         if (!overlayState.isOverlayActive && !overlayState.isDragging && !overlayState.isResizing) {
             captureFrame.classList.add('faded');
         }
@@ -359,6 +356,7 @@ async function initOverlay() {
         refreshHitTest: updateClickThroughState,
         scheduleFade: scheduleFadeOut,
         renderPlate: () => subtitlePlate.render(),
+        clearPlate: () => clearLine(subtitleText),
     });
 
     await setupEventListeners({
@@ -390,13 +388,13 @@ function setupHoverDetection(captureFrame, subtitleContainer) {
     // This controls the fade behavior of the capture frame
 
     const onEnterInteractiveArea = () => {
-        setOverlayActive(true);
+        overlayState.isOverlayActive = true;
         showCaptureFrame();
     };
 
     const onLeaveInteractiveArea = () => {
         if (!overlayState.isDragging && !overlayState.isResizing && !overlayState.settingsOpen) {
-            setOverlayActive(false);
+            overlayState.isOverlayActive = false;
             scheduleFadeOut();
         }
     };
@@ -611,9 +609,7 @@ async function setupEventListeners(elements) {
                 updateSubtitleText(subtitleText, translated);
                 void window.__TAURI__.core.invoke('feedback_overlay_received', {sessionId: payload.sessionId, captureId: payload.captureId}).catch(() => {});
             } else if (surface.mode === 'clear') {
-                overlayState.currentText = '';
-                subtitleText.textContent = '';
-                subtitlePlate.line(false);
+                clearLine(subtitleText);
             } else {
                 subtitlePlate.line(surface.showContainer);
             }
@@ -726,7 +722,10 @@ async function setupEventListeners(elements) {
     }
 }
 
-// UPDATE FUNCTIONS
+function clearLine(text) {
+    overlayState.currentText = text.textContent = '';
+    subtitlePlate.line(false);
+}
 
 function updateCaptureFrame(frame, region) {
     if (!region || !frame) return;

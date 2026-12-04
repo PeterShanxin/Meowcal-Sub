@@ -97,13 +97,14 @@ for (const scale of [1, 1.25, 1.5, 2]) {
           ),
           transform: getComputedStyle(frame).transform,
           filter: getComputedStyle(frame).filter,
-          buttons: [
-            ...element.querySelectorAll(".island-face:not([inert]) button:not([hidden])"),
-          ].map((b) => b.getBoundingClientRect().width),
+          buttons: [...element.querySelectorAll(".island-face:not([inert]) button:not([hidden])")]
+            .filter((button) => !button.closest("[hidden]"))
+            .map((button) => button.getBoundingClientRect().width),
         };
       });
       expect(geometry.transform).toBe("none");
       expect(geometry.filter).toBe("none");
+      expect(geometry.buttons.length).toBeGreaterThanOrEqual(2);
       expect(geometry.buttons.every((width) => width >= 32)).toBe(true);
       expect(geometry.radius).toBe(Math.min(20, geometry.height / 2));
       await moveCursor(page, {
@@ -250,6 +251,10 @@ test("window activation reveals controls without a ring and Tab keeps them visib
   await expect(settings).toHaveCSS("outline-style", "none");
   await page.clock.runFor(4700);
   await expect(settings).toBeHidden();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Japanese to Chinese (Simplified)" }),
+  ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(settings).toBeFocused();
   await expect(settings).toHaveCSS("outline-style", "solid");
