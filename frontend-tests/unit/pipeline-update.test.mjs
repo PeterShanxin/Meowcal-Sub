@@ -1,8 +1,5 @@
-import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-
-const require = createRequire(import.meta.url);
-const { position, shouldAccept } = require("../../src/scripts/pipeline-update.js");
+import { position, shouldAccept } from "../../src/scripts/pipeline-update";
 
 describe("pipeline update ordering", () => {
   it("rejects stale captures from the current or an older session", () => {

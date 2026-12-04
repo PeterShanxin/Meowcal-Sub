@@ -12,11 +12,14 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tracing::{debug, info};
 
+#[cfg(windows)]
 use crate::capture_target::CaptureMonitor;
+use crate::capture_target::CaptureSelection;
 use crate::config::CaptureRegion;
 
 pub mod commands;
 pub mod liveness;
+pub mod preparation;
 pub mod settings;
 pub mod window_capture;
 pub mod window_focus;
@@ -140,7 +143,8 @@ fn configure_overlay_as_chromeless_popup(
 /// The window is shown click-through, so the fullscreen surface cannot take
 /// clicks before the frontend's hit-testing owns it. A stale/wedged overlay
 /// renderer is recovered exactly once (bounded WebView reload). See `liveness`.
-pub async fn show_overlay(app: &AppHandle, monitor: &CaptureMonitor) -> Result<(), String> {
+pub async fn show_overlay(app: &AppHandle, selection: &CaptureSelection) -> Result<(), String> {
+    let monitor = &selection.monitor;
     crate::display_monitor::require_present(app, monitor)?;
     info!("🔍 Looking for overlay window...");
 
@@ -187,8 +191,9 @@ pub async fn show_overlay(app: &AppHandle, monitor: &CaptureMonitor) -> Result<(
     configure_overlay_as_chromeless_popup(&window, monitor)?;
     crate::display_monitor::require_present(app, monitor)?;
 
-    window_focus::allow_interaction(&window, true)?;
+    window_focus::allow_interaction(&window)?;
 
+    update_overlay_region(app, &selection.region)?;
     // Emit visibility event
     app.emit("overlay-visibility", true)
         .map_err(|e| format!("Failed to emit visibility event: {}", e))?;

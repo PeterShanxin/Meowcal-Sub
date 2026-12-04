@@ -18,7 +18,7 @@ const errors = {
   INVALID_SHORTCUT: "Use Alt or Ctrl plus a letter, number, or F1–F11.",
   DUPLICATE_SHORTCUT: "Use a different shortcut for each action.",
   SELECT_SHORTCUT_IN_USE: "The shortcut for selecting an area is already in use.",
-  SAVED_SHORTCUT_IN_USE: "The shortcut for starting with a saved area is already in use.",
+  SAVED_SHORTCUT_IN_USE: "The shortcut for starting or stopping translation is already in use.",
   SHORTCUT_UNAVAILABLE: "Global shortcuts are unavailable.",
   SHORTCUT_SAVE_FAILED: "Could not save the shortcuts.",
 } as const;
@@ -68,14 +68,17 @@ export function renderShortcutSettings(
   save: (config: ShortcutConfig) => void,
 ): TemplateResult {
   const config = status.config;
-  const row = (field: "selectArea" | "startSaved", label: string) => html`
+  const row = (field: "selectArea" | "startSaved", label: string, detail?: string) => html`
     <label class="list-row">
-      <strong id="shortcut-${field}-label">${label}</strong>
+      <span>
+        <strong id="shortcut-${field}-label">${label}</strong>
+        ${detail ? html`<small id="shortcut-${field}-detail">${detail}</small>` : nothing}
+      </span>
       <span class="shortcut-field">
         <input
           class="shortcut-input"
           aria-labelledby="shortcut-${field}-label"
-          aria-describedby="shortcut-${field}-hint"
+          aria-describedby=${detail ? `shortcut-${field}-hint shortcut-${field}-detail` : `shortcut-${field}-hint`}
           readonly
           .value=${config[field]}
           @keydown=${(event: KeyboardEvent) => {
@@ -107,7 +110,7 @@ export function renderShortcutSettings(
           />
         </label>
         ${row("selectArea", t("Select subtitle area"))}
-        ${row("startSaved", t("Start with saved area"))}
+        ${row("startSaved", t("Start with saved area"), t("Press again to stop translation."))}
         ${
           error || status.error
             ? html`<p class="shortcut-note" role="alert">

@@ -77,11 +77,16 @@ they have faded, point at the overlay or switch to it with
 Light plate, and **Exit translation** stops and returns to Home. **Stop translation** on Home
 also ends the session.
 
-In the upcoming version, while Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
+**Unreleased — overlay in the window switcher.** The overlay no longer appears
+in the taskbar, Task View, or <kbd>Alt</kbd>+<kbd>Tab</kbd>. Point at it to show
+its controls, or click the toolbar to give it keyboard focus.
+
+While Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
 opens the selector on the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
 starts with the saved area on that screen. If there is no valid saved area,
 it opens the selector instead. Open **Settings** → **Global shortcuts** to turn
 them off or focus either field and press a new combination.
+**Unreleased:** while translation is running, the saved-area shortcut stops it.
 
 **Unreleased — adjusting the capture area.** Point near the frame to show it.
 Drag the outside edge or a corner to resize; drag just inside the outline to
@@ -89,7 +94,7 @@ move the area. The controls fade again when you move away.
 
 **Unreleased — moving subtitles.** Drag the translated text anywhere on the capture screen,
 including over the capture area.
-Between lines, point at the capture frame and drag **Drag to move subtitles**.
+Between lines, point at the capture frame and drag **Tip: Drag to move subtitles**.
 With the keyboard, tab to the subtitles and use the arrow keys; hold Shift for
 larger steps. The capture area stays put. The plate keeps the capture area's width and remembers
 its position across restarts on the same screen, with the same bounds and scaling.
@@ -198,6 +203,21 @@ Select the subtitle area to start again.** If recognition fails three times in a
 **Text recognition is not responding. Return to Home and restart translation.**
 
 ### Overlay
+
+**Unreleased — translation island.** Starting from Home or a global shortcut brings the
+capture frame and island onto the selected screen while the model loads. After three
+seconds, **Loading the translation model…** shows elapsed time. Choose **Cancel** to
+dismiss the pending start while the engine finishes warming. Reloading Home during
+preparation also dismisses the pending start. If startup fails, the
+island shows the error and offers **Exit to Home**. If the capture area leaves no
+room for that button, the overlay closes and the error remains on Home.
+
+When translation starts, the island briefly shows the session’s language pair, then
+**Waiting for subtitles…** until the first translation. The compact controls show the median time from
+capture to translation for the last five translated lines. Move the pointer near
+the area to bring faded controls back. Waiting and interruption messages stay visible.
+
+The current release shows these messages.
 
 | Overlay shows | Meaning | What to do |
 | --- | --- | --- |

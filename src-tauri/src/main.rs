@@ -84,6 +84,10 @@ fn main() {
             meowcal_sub::area_selection::request_area_selection,
             meowcal_sub::area_selection::get_area_selection_request,
             meowcal_sub::area_selection::complete_area_selection,
+            meowcal_sub::overlay::preparation::prepare_translation,
+            meowcal_sub::overlay::preparation::cancel_translation_preparation,
+            meowcal_sub::overlay::preparation::fail_translation_preparation,
+            meowcal_sub::overlay::preparation::dismiss_preparation_failure,
             commands::start_translation,
             commands::stop_translation,
             commands::is_translation_running,
@@ -131,6 +135,7 @@ fn main() {
         .on_page_load(meowcal_sub::window_lifecycle::handle_page_load)
         // Set up the system tray icon
         .setup(move |app| {
+            meowcal_sub::overlay::window_focus::setup(app.handle());
             meowcal_sub::overlay::window_capture::configure(app.handle());
             info!("Setting up system tray...");
 
@@ -173,7 +178,6 @@ fn main() {
             // heartbeats; the timestamps drive bounded recovery in
             // `overlay::liveness`.
             meowcal_sub::overlay::liveness::register_listeners(app.handle());
-            meowcal_sub::overlay::window_focus::register_close_handler(app.handle());
             meowcal_sub::display_session::watch_topology(
                 app.handle().clone(),
                 &app.state::<AppState>(),
