@@ -211,8 +211,8 @@ preparation also dismisses the pending start. If startup fails, the
 island shows the error and offers **Exit to Home**. If the capture area leaves no
 room for that button, the overlay closes and the error remains on Home.
 
-The island shows **Waiting for subtitles…** until the first translation, then briefly
-shows the session’s language pair. The compact controls show the median time from
+When translation starts, the island briefly shows the session’s language pair, then
+**Waiting for subtitles…** until the first translation. The compact controls show the median time from
 capture to translation for the last five translated lines. Move the pointer near
 the area to bring faded controls back. Waiting and interruption messages stay visible.
 

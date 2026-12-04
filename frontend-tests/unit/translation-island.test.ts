@@ -20,9 +20,10 @@ function preparing() {
   island.prepare("one", 100);
   return island;
 }
+// The language pair from this start has already finished showing by time 0.
 function started() {
   const island = preparing();
-  island.start(session);
+  island.start(session, -2400);
   return island;
 }
 describe("translation island", () => {
@@ -37,16 +38,16 @@ describe("translation island", () => {
     expect(island.view(7501).kind).toBe("preparing");
     island.visibility(false);
     island.fail("one", "late");
-    island.start(session);
+    island.start(session, 7501);
     expect(island.view(7502).kind).toBe("hidden");
   });
   it("a direct start replaces a pending notice while a stale prepared start cannot", () => {
     const island = preparing();
-    island.start({ ...session, requestId: "stale" });
+    island.start({ ...session, requestId: "stale" }, 0);
     expect(island.view(0).kind).toBe("preparing");
-    island.start({ ...session, requestId: null });
-    expect(island.view(0).kind).toBe("waiting");
-    expect(island.translation(line(1, 500), 0)).toBe(true);
+    island.start({ ...session, requestId: null }, 0);
+    expect(island.view(0).kind).toBe("started");
+    expect(island.translation(line(1, 500))).toBe(true);
   });
   it("shows only the matching native failure until Exit", () => {
     const island = preparing();
@@ -61,41 +62,50 @@ describe("translation island", () => {
     island.visibility(false);
     expect(island.view(4001).kind).toBe("hidden");
   });
-  it("shows the pair for 2.4s once, then folds controls when the frame fades", () => {
-    const island = started();
-    expect(island.view(0, true).kind).toBe("waiting");
-    island.translation(line(1, 630), 50);
-    island.translation(line(2, 850), 2200);
-    expect(island.view(2449, true)).toEqual({
+  it("shows the pair for 2.4s from the session start, then waits for the first line", () => {
+    const island = preparing();
+    island.start(session, 1000);
+    expect(island.view(1000, true)).toEqual({
       kind: "started",
       source: "ja-JP",
       target: "zh-CN",
-      nextTick: 1,
+      nextTick: 2400,
     });
-    expect(island.view(2450)).toEqual({ kind: "controls", latency: 740 });
+    expect(island.view(3399, true)).toMatchObject({ kind: "started", nextTick: 1 });
+    expect(island.view(3400).kind).toBe("waiting");
+    island.translation(line(1, 630));
+    expect(island.view(5001)).toEqual({ kind: "controls", latency: 630 });
+  });
+  it("keeps the pair when the first line arrives early, then folds controls when the frame fades", () => {
+    const island = preparing();
+    island.start(session, 0);
+    island.translation(line(1, 630));
+    island.translation(line(2, 850));
+    expect(island.view(2399, true)).toMatchObject({ kind: "started", nextTick: 1 });
+    expect(island.view(2400)).toEqual({ kind: "controls", latency: 740 });
     expect(island.view(2500, true).kind).toBe("hidden");
     expect(island.view(2600).kind).toBe("controls");
     island.activity({ sessionId: 1, captureId: 3, state: "waiting" });
-    island.translation(line(3, 500), 2800);
+    island.translation(line(3, 500));
     expect(island.view(3000, true).kind).toBe("waiting");
     island.activity({ sessionId: 1, captureId: 4, state: "active" });
     expect(island.view(3001).kind).toBe("controls");
   });
   it("uses only the latest five translated lines and retires old session ids", () => {
     const island = started();
-    [50, 100, 800, 500, 900, 1000].forEach((ms, i) => island.translation(line(i, ms), i));
+    [50, 100, 800, 500, 900, 1000].forEach((ms, i) => island.translation(line(i, ms)));
     expect(island.view(4000)).toMatchObject({ latency: 800 });
-    expect(island.translation(line(5, 0), 8)).toBe(false);
+    expect(island.translation(line(5, 0))).toBe(false);
     island.visibility(false);
-    expect(island.translation(line(6, 10), 9)).toBe(false);
+    expect(island.translation(line(6, 10))).toBe(false);
     island.visibility(true);
-    island.start({ ...session, requestId: undefined, sessionId: 2 });
-    island.start(session);
-    expect(island.translation(line(200, 20), 10)).toBe(false);
+    island.start({ ...session, requestId: undefined, sessionId: 2 }, 0);
+    island.start(session, 0);
+    expect(island.translation(line(200, 20))).toBe(false);
     island.interrupt(1);
     island.activity({ sessionId: 1, captureId: 500, state: "active" });
     expect(island.view(4001)).toEqual({ kind: "waiting" });
-    island.translation(line(0, 1500, 2), 20);
+    island.translation(line(0, 1500, 2));
     expect(island.view(4002)).toEqual({ kind: "controls", latency: 1500 });
   });
   it("clears capture errors on fresh activity, engine failures on translation, terminal failures only on exit", () => {
@@ -105,20 +115,17 @@ describe("translation island", () => {
     island.activity({ sessionId: 1, captureId: 3, state: "active" });
     expect(island.view(0).kind).toBe("interrupted");
     island.activity({ sessionId: 1, captureId: 5, state: "waiting" });
-    island.translation(
-      {
-        ...line(1, 0),
-        displayState: "temporarilyUnavailable",
-        warnings: ["local_engine: engine_recovery_failed"],
-      },
-      1,
-    );
+    island.translation({
+      ...line(1, 0),
+      displayState: "temporarilyUnavailable",
+      warnings: ["local_engine: engine_recovery_failed"],
+    });
     expect(island.view(2, true).kind).toBe("engineStopped");
-    island.translation(line(2, 600), 4);
+    island.translation(line(2, 600));
     expect(island.view(5).kind).toBe("waiting");
     island.interrupt(1);
     island.activity({ sessionId: 1, captureId: 6, state: "active" });
-    island.translation(line(3, 700), 6);
+    island.translation(line(3, 700));
     expect(island.view(7, true).kind).toBe("interrupted");
   });
 });

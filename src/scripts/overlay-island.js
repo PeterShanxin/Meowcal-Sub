@@ -272,7 +272,7 @@ export async function setupIsland({
       scheduleFade();
     },
     "overlay-session-started": (p) => {
-      model.start(p);
+      model.start(p, performance.now());
       scheduleFade();
       renderPlate();
     },
@@ -323,7 +323,7 @@ export async function setupIsland({
       render();
     },
     translation(payload) {
-      const accepted = model.translation(payload, performance.now());
+      const accepted = model.translation(payload);
       if (accepted) render();
       return accepted;
     },

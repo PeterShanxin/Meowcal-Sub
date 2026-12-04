@@ -14,6 +14,7 @@ type Line = Position & {
 };
 
 const LATENCY_WINDOW = 5;
+const PAIR_MS = 2400;
 function hasRecoveryFailure(line: { warnings?: string[] }) {
   return line.warnings?.includes("local_engine: engine_recovery_failed") ?? false;
 }
@@ -27,7 +28,8 @@ export class TranslationIsland {
   private latestSession = 0;
   private latestActivity = -1;
   private latestLine: PipelinePosition | null = null;
-  private firstLineAt?: number;
+  private startedAt = 0;
+  private hasLine = false;
   private waiting = false;
   private captureFailed = false;
   private engineStopped = false;
@@ -38,7 +40,7 @@ export class TranslationIsland {
     this.visible = visible;
     this.notice = undefined;
     this.session = undefined;
-    this.firstLineAt = undefined;
+    this.hasLine = false;
     this.latestActivity = -1;
     this.latestLine = null;
     this.waiting = this.captureFailed = this.engineStopped = this.interrupted = false;
@@ -55,7 +57,7 @@ export class TranslationIsland {
     this.notice = { kind: "failed", requestId, message };
   }
 
-  start(session: Session) {
+  start(session: Session, now: number) {
     if (
       !this.visible ||
       session.sessionId <= this.latestSession ||
@@ -65,9 +67,10 @@ export class TranslationIsland {
     this.visibility(true);
     this.latestSession = session.sessionId;
     this.session = session;
+    this.startedAt = now;
   }
 
-  translation(line: Line, now: number) {
+  translation(line: Line) {
     if (
       !this.session ||
       line.sessionId !== this.session.sessionId ||
@@ -77,7 +80,7 @@ export class TranslationIsland {
     this.latestLine = position(line) ?? this.latestLine;
     if (line.displayState === "translated") {
       this.engineStopped = false;
-      this.firstLineAt ??= now;
+      this.hasLine = true;
       if (typeof line.totalMs === "number" && Number.isFinite(line.totalMs) && line.totalMs >= 0) {
         this.totals.push(line.totalMs);
         if (this.totals.length > LATENCY_WINDOW) this.totals.shift();
@@ -126,8 +129,7 @@ export class TranslationIsland {
     if (!this.session) return { kind: "hidden" } as const;
     if (this.interrupted || this.captureFailed) return { kind: "interrupted" } as const;
     if (this.engineStopped) return { kind: "engineStopped" } as const;
-    if (this.waiting || this.firstLineAt === undefined) return { kind: "waiting" } as const;
-    const remaining = this.firstLineAt + 2400 - now;
+    const remaining = this.startedAt + PAIR_MS - now;
     if (remaining > 0)
       return {
         kind: "started",
@@ -135,6 +137,7 @@ export class TranslationIsland {
         target: this.session.targetLanguage,
         nextTick: remaining,
       } as const;
+    if (this.waiting || !this.hasLine) return { kind: "waiting" } as const;
     if (faded) return { kind: "hidden" } as const;
     const sorted = [...this.totals].sort((a, b) => a - b);
     const mid = sorted.length / 2;

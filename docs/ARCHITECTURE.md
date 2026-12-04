@@ -398,8 +398,8 @@ Shared contracts have one owner before parallel decomposition begins:
   session reports; `ui/session-status-controller.ts` filters stale reports and
   preserves actionable interruptions on Home. The translation island also waits
   for the first translated line. Later gaps use the 15-second activity threshold.
-  `translation-island.ts` presents preparation, waiting, the 2.4-second language pair,
-  controls, interruption and failure. Only translated lines from the bound session
+  `translation-island.ts` presents preparation, the language pair for 2.4 seconds
+  from session start, waiting, controls, interruption and failure. Only translated lines from the bound session
   contribute to the five-line median of `totalMs`.
 - Start preparation: Rust owns the request under `SessionLifecycle.control`.
   `prepare_translation(requestId, shortcutMonitor?)` reserves the request before
