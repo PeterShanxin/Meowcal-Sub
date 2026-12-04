@@ -469,13 +469,13 @@ Shared contracts have one owner before parallel decomposition begins:
   and validated preferences together with `get_subtitle_plate`. Home reads the
   persisted `lastCaptureMonitor` through `get_settings`.
 - Tauri builds the hidden overlay window before its app setup callback runs on
-  the window thread. Setup sets `WDA_EXCLUDEFROMCAPTURE` once on that HWND,
-  before its first show. Windows excludes the entire overlay, including the
-  subtitle plate, frame and toolbar, from supported screenshots, recordings and
-  streams for the window's lifetime.
+  the window thread. Setup sets `WDA_EXCLUDEFROMCAPTURE` before its first show.
+  At the next translation start, the persisted `overlay.showInScreenCapture`
+  preference can select `WDA_NONE` instead. The default is off. This applies to
+  the entire overlay: the subtitle plate, frame and translation island.
 - `get_subtitle_plate` returns the read-only `captureExcluded` result alongside
-  the monitor and preferences. If Windows rejects the call, setup logs the
-  error. The plate stays outside the crop for that app run. During capture-frame
+  the monitor and preferences. When the overlay is not excluded, the plate
+  stays outside the crop. During capture-frame
   edits it clears both the preview and the last committed crop, using
   device-pixel rounding and one pixel of clearance. If no space fits, the
   plate stays hidden until space becomes available.

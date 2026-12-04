@@ -73,6 +73,7 @@ export interface OverlayConfig {
   offsetY: number;
   maxWidth: number;
   showDiagnostics: boolean;
+  showInScreenCapture: boolean;
   /** Light plate with dark text instead of the default dark plate. */
   lightBackground: boolean;
 }

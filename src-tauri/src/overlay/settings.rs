@@ -30,6 +30,8 @@ pub struct OverlayConfig {
 
     pub light_background: bool,
 
+    pub show_in_screen_capture: bool,
+
     #[serde(flatten, default)]
     pub unmodelled: serde_json::Map<String, serde_json::Value>,
 }
@@ -46,6 +48,7 @@ impl Default for OverlayConfig {
             show_diagnostics: false,           // Off by default
             subtitle_plate: PlatePreferences::default(),
             light_background: false,
+            show_in_screen_capture: false,
             unmodelled: serde_json::Map::new(),
         }
     }
@@ -153,7 +156,7 @@ fn plate_settings(
     PlateSettings {
         monitor,
         preferences,
-        capture_excluded: capture.excluded,
+        capture_excluded: capture.excluded(),
     }
 }
 
@@ -163,10 +166,23 @@ mod tests {
     use crate::overlay::window_capture::OverlayCapture;
 
     #[test]
+    fn stream_visibility_is_opt_in_for_old_and_new_configs() {
+        let legacy: OverlayConfig = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert!(!legacy.show_in_screen_capture);
+        let enabled: OverlayConfig =
+            serde_json::from_value(serde_json::json!({"showInScreenCapture": true})).unwrap();
+        assert!(enabled.show_in_screen_capture);
+        assert_eq!(
+            serde_json::to_value(enabled).unwrap()["showInScreenCapture"],
+            true
+        );
+    }
+
+    #[test]
     fn plate_read_exposes_the_window_capture_result_without_persisting_it() {
         let state = crate::app_state::AppState::default();
         for excluded in [false, true] {
-            let reply = plate_settings(&state, &OverlayCapture { excluded });
+            let reply = plate_settings(&state, &OverlayCapture::new(excluded));
             let json = serde_json::to_value(reply).unwrap();
             assert_eq!(json["captureExcluded"], excluded);
         }

@@ -25,6 +25,7 @@ interface SettingsActions {
   onTest(): void;
   onDeveloper(enabled: boolean): void;
   onDiagnostics(enabled: boolean): void;
+  onShowInScreenCapture(enabled: boolean): void;
   onCheckUpdates(): void;
   onInstallUpdate(): void;
   onAutoCheckUpdates(enabled: boolean): void;
@@ -94,10 +95,15 @@ function switchRow(
   detail: string,
   checked: boolean,
   onChange: (checked: boolean) => void,
+  hint?: string,
 ): TemplateResult {
   return html`
     <label class="list-row">
-      <span><strong>${title}</strong><small>${detail}</small></span>
+      <span
+        ><strong
+          >${title}${hint ? html` <span class="info-hint" tabindex="0" role="img" aria-label=${hint} title=${hint}>${icon("info")}</span>` : nothing}</strong
+        ><small>${detail}</small></span
+      >
       <input
         class="switch"
         type="checkbox"
@@ -343,6 +349,18 @@ export function renderSettings(snapshot: UiSnapshot, actions: SettingsActions): 
               actions.onContinuity,
             )}
             ${renderProfile(snapshot, actions)}
+          </div>
+          <h2 class="group-label">${t("Capture overlay")}</h2>
+          <div class="list">
+            ${switchRow(
+              t("Show overlay in recordings and streams"),
+              t("Applies the next time you start translation"),
+              snapshot.settings.overlay.showInScreenCapture === true,
+              actions.onShowInScreenCapture,
+              t(
+                "When enabled, the overlay can appear in supported recordings and streams. To avoid translating its own output, Meowcal keeps the subtitle box outside the OCR region.",
+              ),
+            )}
           </div>
           ${snapshot.shortcuts ? renderShortcutSettings(snapshot.shortcuts, snapshot.shortcutError, snapshot.shortcutSaving ?? false, actions.onTranslationShortcuts) : nothing}
           ${renderAdvanced(snapshot, actions)} ${renderEngineAndUpdates(snapshot, actions)}
