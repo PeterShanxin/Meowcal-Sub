@@ -162,6 +162,12 @@ output is strong only with a `length` stop. Duplicate receipts and identical
 request messages do not increase the streak. A successful probe retains recent
 strong evidence. Engine replacement invalidates outstanding receipts.
 
+On ARM64, the CPU translation engine processes prompts in logical batches of
+up to 16 tokens. llama.cpp can release a cancelled slot between these batches.
+One CPU worker runs inference so an individual decode can finish without
+waiting for other workers at a thread barrier.
+This limit applies to both an explicit CPU selection and a GPU fallback.
+
 Confirmed GPU failure emits the progress message `inferenceCpuLocked` before
 stopping the owned runtime, then loads and validates CPU. Status includes
 `cpuLocked`. Consumers retain this latch for the application lifetime and send

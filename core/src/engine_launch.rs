@@ -10,7 +10,7 @@
 // value belongs here rather than in the manifest because it depends on the host
 // and the manifest is one embedded document shipped to every machine.
 
-/// Fewest worker threads worth handing the engine.
+/// Fewest CPU workers used by the GPU launch policy.
 ///
 /// Below this the cap costs more than the contention it avoids: llama.cpp's own
 /// default beat every setting under four in the sweep, and a host small enough
@@ -23,7 +23,7 @@ pub(crate) const MIN_ENGINE_THREADS: usize = 4;
 /// while a translation is in flight, four times a second.
 const RESERVED_CORES: usize = 4;
 
-/// Worker threads for the engine, given the host's core count.
+/// CPU workers for GPU inference, given the host's core count.
 ///
 /// Measured rather than guessed, on a 12-core Snapdragon X Elite - see
 /// `docs/evidence/2026-08-05-arm64-engine-thread-sweep.json`. llama.cpp's
@@ -43,27 +43,30 @@ pub(crate) fn worker_threads(available_cores: usize) -> usize {
         .max(MIN_ENGINE_THREADS)
 }
 
-/// The manifest's launch arguments, plus a thread count matched to this host.
-///
-/// Thread count cannot live in the manifest the way the other arguments do: the
-/// manifest is one embedded document shipped to every machine, and the right
-/// value depends on cores the manifest cannot know. A manifest that pins one
-/// anyway is honoured - llama.cpp takes the last `--threads` it parses, so
-/// appending a second would silently overrule a deliberate choice made for a
-/// host we could not measure.
-pub(crate) fn launch_args(extra_args: &[String], available_cores: usize) -> Vec<String> {
+/// Apply measured ARM64 CPU or GPU scheduling to the shipped arguments.
+/// An explicit manifest thread count takes precedence.
+pub(crate) fn launch_args(
+    extra_args: &[String],
+    available_cores: usize,
+    gpu_active: bool,
+) -> Vec<String> {
     let mut args = extra_args.to_vec();
-    if extra_args.iter().any(|argument| pins_threads(argument)) {
-        return args;
-    }
     if !MEASURED_ON_THIS_ARCHITECTURE {
-        // llama.cpp's own default counts physical cores. That is a worse choice
-        // than the measured one here, and a better choice than applying it
-        // somewhere it was never measured - see `MEASURED_ON_THIS_ARCHITECTURE`.
         return args;
     }
-    args.push("--threads".to_string());
-    args.push(worker_threads(available_cores).to_string());
+    // b10155 dequeues cancellation between logical batches. Its CPU workers
+    // also rendezvous inside each graph, even when only one token is pending.
+    if !gpu_active {
+        args.extend(["--batch-size".into(), "16".into()]);
+    }
+    if !extra_args.iter().any(|argument| pins_threads(argument)) {
+        let threads = if gpu_active {
+            worker_threads(available_cores)
+        } else {
+            1
+        };
+        args.extend(["--threads".into(), threads.to_string()]);
+    }
     args
 }
 
@@ -236,7 +239,7 @@ mod tests {
             "--parallel".to_string(),
             "1".to_string(),
         ];
-        let args = launch_args(&extra, 12);
+        let args = launch_args(&extra, 12, true);
         assert_eq!(
             args,
             vec!["--jinja", "--parallel", "1", "--threads", "8"]
@@ -254,7 +257,7 @@ mod tests {
     #[test]
     fn launch_args_are_untouched_where_the_rule_was_not_measured() {
         let extra = vec!["--jinja".to_string()];
-        assert_eq!(launch_args(&extra, 16), extra);
+        assert_eq!(launch_args(&extra, 16, true), extra);
     }
 
     // The manifest is the authority. A pinned thread count is a deliberate
@@ -270,7 +273,7 @@ mod tests {
             vec!["--threads=3".to_string()],
             vec!["-t=3".to_string()],
         ] {
-            let args = launch_args(&pinned, 12);
+            let args = launch_args(&pinned, 12, true);
             assert_eq!(args, pinned, "{pinned:?} should pass through unchanged");
             assert_eq!(
                 args.iter().filter(|a| pins_threads(a)).count(),

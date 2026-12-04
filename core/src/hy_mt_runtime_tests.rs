@@ -164,6 +164,12 @@ fn cpu_policy_produces_the_cpu_launch_line() {
     let policy = effective_launch_policy(aarch64, false, false);
     let args = launch_arguments(&runtime, &manifest, &policy, "11436");
     assert!(args.windows(2).any(|pair| pair == ["-ngl", "0"]));
+    if cfg!(target_arch = "aarch64") {
+        assert!(args.windows(2).any(|pair| pair == ["--batch-size", "16"]));
+        assert!(args.windows(2).any(|pair| pair == ["--threads", "1"]));
+    } else {
+        assert!(!args.iter().any(|arg| arg == "--batch-size"));
+    }
     assert!(!args.contains(&"--no-kv-offload".to_string()));
 }
 

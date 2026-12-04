@@ -114,6 +114,7 @@ pub(crate) fn launch_arguments(
     arguments.extend(crate::engine_launch::launch_args(
         &manifest.launch.extra_args,
         crate::engine_launch::available_cores(),
+        policy.gpu_active,
     ));
     arguments.extend(policy.launch_args.iter().cloned());
     arguments
