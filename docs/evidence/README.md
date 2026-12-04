@@ -33,6 +33,8 @@ without the private material.
 
 ## Recorded evidence
 
+[Same-cue CPU racing on a fixed subtitle timeline](2026-12-05-arm64-cpu-hedge.md) compares the adaptive primary with a single-threaded same-cue challenger and records the immediate short cue after dual timeouts.
+
 [ARM64 CPU cancellation and the following subtitle](2026-12-04-arm64-cpu-cancellation.md)
 measures cancellation during prompt processing and the first translation after
 a real CPU timeout.
