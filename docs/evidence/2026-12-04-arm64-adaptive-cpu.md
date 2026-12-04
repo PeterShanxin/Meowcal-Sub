@@ -6,13 +6,23 @@ An ordinary request that completes in the first half of its budget uses only the
 
 ## Ordinary subtitles
 
-Windows ARM64, Snapdragon X Elite X1E80100, HY-MT1.5-1.8B-Q4_K_M and the installed b10155 CPU runtime. The same 18-, 35- and 45-character Chinese prompts and deterministic English chat settings from the [single-worker experiment](2026-12-04-arm64-cpu-cancellation.md) ran in the same order. The loopback comparison used freshly warmed servers in single / multi / multi / single order. The last column includes the release Core protocol and scheduling. All 15 translations returned English text.
+Windows ARM64, Snapdragon X Elite X1E80100, HY-MT1.5-1.8B-Q4_K_M and the installed b10155 CPU runtime. The code under test was committed as `c6e34c1`. The same 18-, 35- and 45-character Chinese prompts and deterministic English chat settings from the [single-worker experiment](2026-12-04-arm64-cpu-cancellation.md) ran in the same order. The loopback comparison used freshly warmed servers in single / multi / multi / single order. The last column includes the release Core protocol and scheduling. All 15 translations returned English text.
 
 | Source length | Output tokens | Fixed one thread, ms | Normal eight threads, ms | Through release Core, ms |
 | ---: | ---: | ---: | ---: | ---: |
 | 18 | 10 | 656 / 860 | 203 / 407 | 297 |
 | 35 | 30 | 1,766 / 2,359 | 656 / 1,203 | 1,375 |
 | 45 | 39 | 2,297 / 2,938 | 1,063 / 1,156 | 2,172 |
+
+After repository verification and browser tests exited, a second original / adaptive / adaptive / original comparison kept both engines at eight threads. The original used b10155's default logical batch size and the adaptive primary used 16. All five runs used empty history, temperature 0 and a 120-token output cap. Each server was warmed with the same greeting before the three measured requests. The final column includes Core transport.
+
+| Source length | Original eight threads, ms | Adaptive eight threads, ms | Through the final release Core, ms |
+| ---: | ---: | ---: | ---: |
+| 18 | 282 / 407 | 312 / 297 | 500 |
+| 35 | 828 / 1,187 | 1,250 / 766 | 1,953 |
+| 45 | 813 / 1,922 | 1,188 / 1,109 | 2,750 |
+
+In the 1,953 ms Core result, llama.cpp recorded 291 ms to evaluate the 21 uncached prompt tokens and 1,656 ms to generate 30 tokens. Its 1,947 ms total accounts for all but about 6 ms of the observed latency.
 
 The three source lines were:
 
