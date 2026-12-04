@@ -187,7 +187,7 @@ pub async fn show_overlay(app: &AppHandle, monitor: &CaptureMonitor) -> Result<(
     configure_overlay_as_chromeless_popup(&window, monitor)?;
     crate::display_monitor::require_present(app, monitor)?;
 
-    window_focus::allow_interaction(&window, true)?;
+    window_focus::allow_interaction(&window)?;
 
     // Emit visibility event
     app.emit("overlay-visibility", true)

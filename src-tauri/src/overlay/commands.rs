@@ -31,7 +31,7 @@ pub fn set_overlay_click_through(app: AppHandle, ignore: bool) -> Result<(), Str
         .set_ignore_cursor_events(ignore)
         .map_err(|e| format!("Failed to set cursor events: {}", e))?;
 
-    super::window_focus::allow_interaction(&window, false)?;
+    super::window_focus::allow_interaction(&window)?;
 
     Ok(())
 }

@@ -479,12 +479,11 @@ Shared contracts have one owner before parallel decomposition begins:
   consumes `translation-exited` to return to Home with a stopped session;
   browser mode returns `501`. `overlay-toolbar.js` owns control visibility,
   pending/error presentation, and DOM wiring over the shared geometry rules.
-- Overlay keyboard input: `overlay/window_focus.rs` enables native activation
-  after show and cursor-style changes. Tao remains non-focusable during those
-  operations so they cannot activate the window; explicit click or Alt+Tab
-  reveals the toolbar and gives its controls keyboard focus.
-  After show, register the named Translation controls window with the shell
-  switcher; clearing the native no-activate flag alone does not register it.
+- Overlay keyboard input: `overlay/window_focus.rs` keeps the overlay a native
+  tool window through Tao's style updates. Windows omits it from the taskbar,
+  Task View, and Alt+Tab. Tao suppresses activation during show and cursor-style
+  changes. After each operation, an explicit click can focus the toolbar
+  for keyboard input.
   Native close requests invoke the same guarded exit action, preserving the
   overlay renderer for the next session.
 - Global translation shortcuts: the Home HWND owns both registrations and
