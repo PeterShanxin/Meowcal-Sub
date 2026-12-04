@@ -383,6 +383,7 @@ test("normal subtitle gaps and transient diagnostics leave the movie quiet", asy
     window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 7, state: "waiting" });
   });
   await expect(page.locator("#plate-placeholder")).toBeVisible();
+  await expect(page.locator("#plate-placeholder")).toHaveText("Tip: Drag to move subtitles");
   await page.evaluate(() => {
     window.overlayTest.cursor = { x: 900, y: 600 };
     document.getElementById("capture-frame").classList.add("faded");
