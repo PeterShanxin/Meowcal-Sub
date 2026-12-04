@@ -204,6 +204,21 @@ Select the subtitle area to start again.** If recognition fails three times in a
 
 ### Overlay
 
+**Unreleased — translation island.** Starting from Home or a global shortcut brings the
+capture frame and island onto the selected screen while the model loads. After three
+seconds, **Loading the translation model…** shows elapsed time. Choose **Cancel** to
+dismiss the pending start while the engine finishes warming. Reloading Home during
+preparation also dismisses the pending start. If startup fails, the
+island shows the error and offers **Exit to Home**. If the capture area leaves no
+room for that button, the overlay closes and the error remains on Home.
+
+When translation starts, the island briefly shows the session’s language pair, then
+**Waiting for subtitles…** until the first translation. The compact controls show the median time from
+capture to translation for the last five translated lines. Move the pointer near
+the area to bring faded controls back. Waiting and interruption messages stay visible.
+
+The current release shows these messages.
+
 | Overlay shows | Meaning | What to do |
 | --- | --- | --- |
 | A translated line | The latest subtitle that finished translating. | Nothing. |

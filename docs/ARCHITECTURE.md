@@ -117,8 +117,7 @@ Every subtitle display event is a `translation-update` carrying `sessionId`,
 `captureId`, `cueId`, and `updateId`. `pipeline_session.rs` issues session,
 capture and update IDs; the subtitle queue issues cue IDs.
 `updateId` increases for every displayed line, clear, and notice in a session.
-The overlay accepts an event only from a newer session, or from the same session
-with a higher `updateId` (`pipeline-update.js`). Notices are emitted only while
+The island accepts updates for the bound session in order of increasing `updateId` (`pipeline-update.ts`). Notices are emitted only while
 the queue is idle, so they cannot overtake or displace a queued subtitle.
 
 The target path keeps the stages explicit. Every result carries a typed state:
@@ -397,11 +396,34 @@ Shared contracts have one owner before parallel decomposition begins:
   failures interrupt an unfinished timer; an existing wait lasts until source
   text returns. `pipeline_status.rs` emits activity and terminal
   session reports; `ui/session-status-controller.ts` filters stale reports and
-  preserves actionable interruptions on Home. `overlay-session-status.js` shows
-  a neutral waiting indicator after 15 seconds of healthy empty recognition and
-  keeps it visible until source text returns. Each later gap starts a fresh
-  15-second interval. Waiting, preparation and actionable interruptions use a
-  surface outside the subtitle box. Short gaps and successful retries stay quiet.
+  preserves actionable interruptions on Home. The translation island also waits
+  for the first translated line. Later gaps use the 15-second activity threshold.
+  `translation-island.ts` presents preparation, the language pair for 2.4 seconds
+  from session start, waiting, controls, interruption and failure. Only translated lines from the bound session
+  contribute to the five-line median of `totalMs`.
+- Start preparation: Rust owns the request under `SessionLifecycle.control`.
+  `prepare_translation(requestId, shortcutMonitor?)` reserves the request before
+  waiting for startup settings. Only the current reservation may then show its
+  capture region and emit `overlay-preparing`. Home saves settings and warms Core
+  outside the lock. When ready, it calls `start_translation(requestId)` directly.
+  Start revalidates the display, consumes the reservation, then publishes
+  `overlay-session-started` with the session ID and actual languages before capture.
+  The island calls `cancel_translation_preparation(requestId)` directly. If Cancel
+  takes the reservation first, Rust folds the overlay and publishes
+  `translation-preparation-cancelled` for Home. Core can finish warming.
+  A lost reservation rejects Start with `{code: "PREPARATION_CANCELLED"}`.
+  A changed selection preserves its actionable error. Stop clears the reservation.
+  Reloading Home retires an opening or warming request and folds the overlay.
+  `fail_translation_preparation(requestId, message)` publishes
+  `overlay-preparation-failed` only while that request still owns the slot.
+  Rust hides the native overlay immediately if the renderer is stale or failure
+  delivery fails. A crop with no room for a recovery button folds the overlay via
+  `dismiss_preparation_failure(requestId)`. Home retains the original error.
+  After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
+  of the current region and face under the same lock, including the session ID
+  and languages for a running capture. A page that already received live visibility
+  ignores the redundant replay. Otherwise it paints the latest accepted early
+  update after restoring the face. Capture status and interruption arrive independently.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
   explicit selector confirmation or cancellation. It delegates display validation
   and persistence to the display-session owner. An unchanged rectangle confirms
@@ -477,12 +499,12 @@ Shared contracts have one owner before parallel decomposition begins:
 - Overlay exit: `overlay/commands.rs::exit_translation` awaits that Stop before
   `window_lifecycle.rs` restores and focuses the main window. The main controller
   consumes `translation-exited` to return to Home with a stopped session;
-  browser mode returns `501`. `overlay-toolbar.js` owns control visibility,
+  browser mode returns `501`. `overlay-island.js` owns control visibility,
   pending/error presentation, and DOM wiring over the shared geometry rules.
 - Overlay keyboard input: `overlay/window_focus.rs` keeps the overlay a native
   tool window through Tao's style updates. Windows omits it from the taskbar,
   Task View, and Alt+Tab. Tao suppresses activation during show and cursor-style
-  changes. After each operation, an explicit click can focus the toolbar
+  changes. After each operation, an explicit click can focus the island
   for keyboard input.
   Native close requests invoke the same guarded exit action, preserving the
   overlay renderer for the next session.

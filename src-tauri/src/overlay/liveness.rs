@@ -85,6 +85,14 @@ impl LivenessState {
         self.recovery_started_at = None;
     }
 
+    /// A fresh ready signal can receive a failure before its first periodic beat.
+    pub(super) fn can_present(&self, now: Instant) -> bool {
+        self.ready_at.is_some_and(|ready| {
+            now.saturating_duration_since(ready) <= HEARTBEAT_STALE_AFTER
+                || !self.is_stale(now, HEARTBEAT_STALE_AFTER)
+        })
+    }
+
     /// Whether the frontend ever announced its listeners were registered.
     pub fn is_ready(&self) -> bool {
         self.ready_at.is_some()
@@ -121,14 +129,14 @@ pub fn needs_recovery(state: &LivenessState, now: Instant, stale_after: Duration
 
 /// Register the Rust-side listeners for the frontend liveness events.
 ///
-/// Called once from the composition root. Both events are fire-and-forget
-/// timestamp updates; heartbeat events never log, because they arrive once a
-/// second for the life of the app.
-pub fn register_listeners<R: tauri::Runtime>(app: &AppHandle<R>) {
+/// Called once from the composition root. A new page also receives the current
+/// overlay state after it announces that its listeners are ready.
+pub fn register_listeners(app: &AppHandle) {
     let ready_handle = app.clone();
     app.listen("overlay-ready", move |_event| {
         let state = ready_handle.state::<AppState>();
         lock_or_recover(&state.overlay_liveness).mark_ready(Instant::now());
+        tauri::async_runtime::spawn(super::preparation::restore(ready_handle.clone()));
     });
 
     let heartbeat_handle = app.clone();

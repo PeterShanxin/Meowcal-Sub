@@ -1,3 +1,4 @@
+import { setupIsland, controlsActive } from "./overlay-island";
 import { setupSubtitlePlate } from "./subtitle-plate";
 import { t, subscribeLocale } from "../i18n/index";
 
@@ -8,13 +9,11 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 const { getTranslationPresentation } = window.TranslationDisplay;
-const { setupSessionStatus } = window.OverlaySessionStatus;
-let sessionStatus;
+let island;
 let subtitlePlate;
 let lastDiagnostics = null;
 const { resolveSubtitleSurface } = window.OverlaySubtitleSurface;
 const { setupSettingsMenu } = window.OverlaySettingsMenu;
-const { setupOverlayToolbar } = window.OverlayToolbar;
 const { pointInBounds, rectToPhysicalBounds, regionToPhysicalBounds } = window.OverlayHitBounds;
 const { buildDiagnosticsText } = window.OverlayDiagnostics;
 const { frameScaleTokens, resolveSubtitlePlacement } = window.OverlayGeometry;
@@ -47,7 +46,6 @@ const overlayState = {
     debugMode: true,
     // Overlay appearance settings, owned by overlay-appearance.js
     ...DEFAULT_APPEARANCE,
-    lastPipelinePosition: null,
     settingsOpen: false,
     isDragging: false,
     isResizing: false,
@@ -69,8 +67,8 @@ let clickThroughBusyUntil = 0;
 
 // Fade duration for "start/stop translation" show/hide transitions.
 // Keep this short to avoid delaying stop/start responsiveness.
-// IMPORTANT: Must match OVERLAY_HIDE_FADE_MS in src-tauri/src/commands.rs
-const OVERLAY_VISIBILITY_FADE_MS = 220;
+// Native OVERLAY_FOLD_GRACE in overlay/preparation.rs outlasts this fade and the island collapse.
+const OVERLAY_VISIBILITY_FADE_MS = 260;
 
 function syncFrameScaleTokens(scaleFactor) {
     const { borderCss, radiusCss } = frameScaleTokens(scaleFactor);
@@ -170,16 +168,13 @@ function getRevealBoundsPhysical(scaleFactor) {
         bounds.push(regionToPhysicalBounds(overlayState.region, 40, origin, scaleFactor));
     }
 
-    const toolbar = document.getElementById('overlay-toolbar');
+    const toolbar = document.getElementById('translation-island');
     if (toolbar && !toolbar.hidden) bounds.push(rectToPhysicalBounds(toolbar.getBoundingClientRect(), origin, scaleFactor));
 
     const subtitleContainer = document.getElementById('subtitle-container');
     if (subtitleContainer && !subtitleContainer.classList.contains('hidden')) {
         bounds.push(rectToPhysicalBounds(subtitleContainer.getBoundingClientRect(), origin, scaleFactor));
     }
-
-    const status = document.getElementById('overlay-session-status');
-    if (status && !status.hidden) bounds.push(rectToPhysicalBounds(status.getBoundingClientRect(), origin, scaleFactor));
 
     const settingsMenu = document.getElementById('settings-menu');
     if (settingsMenu && settingsMenu.classList.contains('visible')) {
@@ -197,21 +192,19 @@ function isOverInteractiveSurface(cursor, scaleFactor) {
     const hits = (element) => pointInBounds(cursor, rectToPhysicalBounds(element.getBoundingClientRect(), origin, scaleFactor));
 
     const captureFrame = document.getElementById('capture-frame');
-    if (window.OverlayToolbar.controlsActive(captureFrame) && !captureFrame.classList.contains('entering')) {
+    if (island?.canAdjustRegion() && controlsActive(captureFrame) && !captureFrame.classList.contains('entering')) {
         const { outer, inner } = frameMoveBand(captureFrame);
         const border = { outer: rectToPhysicalBounds(outer, origin, scaleFactor), inner: rectToPhysicalBounds(inner, origin, scaleFactor) };
         if (isOnBorder(cursor, border)) return true;
         if ([...captureFrame.querySelectorAll('.resize-handle')].some(hits)) return true;
-        const toolbar = document.getElementById('overlay-toolbar');
-        if (!toolbar.hidden && hits(toolbar)) return true;
+
     }
 
     const subtitleContainer = document.getElementById('subtitle-container');
     const plateTakesPointer = subtitleContainer.classList.contains('visible') && !subtitleContainer.classList.contains('exiting');
     if (plateTakesPointer && hits(subtitleContainer)) return true;
 
-    const status = document.getElementById('overlay-session-status');
-    if (!status.hidden && hits(status)) return true;
+    if (island?.hit((cursor.x - origin.x) / scaleFactor, (cursor.y - origin.y) / scaleFactor)) return true;
 
     return overlayState.settingsOpen && hits(document.getElementById('settings-menu'));
 }
@@ -254,7 +247,7 @@ async function updateClickThroughState() {
         // screen, and keyboard input does not depend on click-through.
         const keepRevealed = overlayState.forceInteractiveUntil > Date.now() ||
             overlayState.settingsOpen ||
-            !!document.querySelector('#overlay-toolbar :focus-visible, #reset-plate:focus-visible');
+            !!document.querySelector('#translation-island :focus-visible, #reset-plate:focus-visible');
         const scaleFactor = await getScaleFactor();
         const cursor = await window.__TAURI__.window.cursorPosition();
         const isInteractive = isOverInteractiveSurface(cursor, scaleFactor);
@@ -290,7 +283,7 @@ function scheduleFadeOut() {
     overlayTimers.timeout(FRAME_FADE_TIMER, () => {
         // Keep controls available while the popup is open or the keyboard is
         // focused on the toolbar.
-        if (overlayState.settingsOpen || document.querySelector('#overlay-toolbar :focus-visible, #reset-plate:focus-visible')) return;
+        if (island?.preparing() || overlayState.settingsOpen || document.querySelector('#translation-island :focus-visible, #reset-plate:focus-visible')) return;
         if (!overlayState.isOverlayActive && !overlayState.isDragging && !overlayState.isResizing) {
             captureFrame.classList.add('faded');
         }
@@ -346,9 +339,9 @@ async function initOverlay() {
     subtitlePlate = setupSubtitlePlate({
         region: () => overlayState.region,
         committedRegion: () => overlayState.committedRegion,
-        controlsActive: () => window.OverlayToolbar.controlsActive(captureFrame),
+        controlsActive: () => island?.canAdjustRegion() && controlsActive(captureFrame),
         defaultPlacement: height => resolveSubtitlePlacement(overlayState.region, innerHeight, height, overlayState.fontSize, SUBTITLE_GAP_PX),
-        rendered: () => sessionStatus?.reposition(),
+        rendered: () => island?.reposition(),
         interact: cancelClickThrough,
         invoke: window.TauriBridge.invoke,
     });
@@ -359,9 +352,14 @@ async function initOverlay() {
     setupHoverDetection(captureFrame, subtitleContainer);
 
     setupSettingsButton(settingsButton, settingsMenu, subtitleText, subtitleContainer);
-    setupOverlayToolbar({ frame: captureFrame, onInteraction: cancelClickThrough });
-
-    sessionStatus = await setupSessionStatus({ onInteraction: cancelClickThrough, getRegion: () => overlayState.region });
+    island = await setupIsland({
+        frame: captureFrame,
+        onInteraction: () => { setHoveringState(true); void updateClickThroughState(); },
+        getRegion: () => overlayState.region,
+        refreshHitTest: updateClickThroughState,
+        scheduleFade: scheduleFadeOut,
+        renderPlate: () => subtitlePlate.render(),
+    });
 
     await setupEventListeners({
         captureFrame,
@@ -372,16 +370,7 @@ async function initOverlay() {
 
     try {
         const region = await window.__TAURI__.core.invoke('get_capture_region');
-        if (region) {
-            console.log('📍 Initial region:', region);
-            overlayState.committedRegion = overlayState.region = region;
-            updateCaptureFrame(captureFrame, region);
-            subtitlePlate.render();
-            if (debugRegion) {
-                debugRegion.removeAttribute('data-i18n');
-                debugRegion.textContent = t('overlay.region', region);
-            }
-        }
+        if (region && !overlayState.region) applyRegionToOverlay(region);
     } catch (e) {
         console.error('Failed to get initial region:', e);
     }
@@ -439,6 +428,7 @@ function setupResizeHandles(captureFrame) {
 
     handles.forEach(handle => {
         handle.addEventListener('mousedown', (e) => {
+            if (!island?.canAdjustRegion()) return;
             e.preventDefault();
             e.stopPropagation();
 
@@ -509,6 +499,7 @@ function setupDragToReposition(captureFrame) {
     if (!captureFrame) return;
 
     captureFrame.addEventListener('mousedown', (e) => {
+        if (!island?.canAdjustRegion()) return;
         // Ignore if clicking on a resize handle or if already resizing
         if (e.target.classList.contains('resize-handle') || overlayState.isResizing) return;
         if (!overlayState.region) return;
@@ -610,25 +601,15 @@ async function setupEventListeners(elements) {
         });
 
         // Translation updates
-        await window.__TAURI__.event.listen('translation-update', (event) => {
-            if (subtitleContainer.classList.contains('exiting') || !window.PipelineUpdate.shouldAccept(
-                overlayState.lastPipelinePosition,
-                event.payload
-            )) {
-                console.debug('Discarded stale overlay update');
-                return;
-            }
-            overlayState.lastPipelinePosition =
-                window.PipelineUpdate.position(event.payload) ||
-                overlayState.lastPipelinePosition;
-            const { original, translated, timestamp, backendUsed, warnings, displayState } = event.payload;
+        const paintLine = (payload) => {
+            if (subtitleContainer.classList.contains('exiting') || !island.translation(payload)) return;
+            const { original, translated, timestamp, backendUsed, warnings, displayState } = payload;
             const presentation = getTranslationPresentation(displayState, backendUsed, warnings);
 
-            sessionStatus.translation(event.payload);
             const surface = resolveSubtitleSurface(presentation, translated, overlayState.currentText);
             if (surface.mode === 'text') {
                 updateSubtitleText(subtitleText, translated);
-                void window.__TAURI__.core.invoke('feedback_overlay_received', {sessionId: event.payload.sessionId, captureId: event.payload.captureId}).catch(() => {});
+                void window.__TAURI__.core.invoke('feedback_overlay_received', {sessionId: payload.sessionId, captureId: payload.captureId}).catch(() => {});
             } else if (surface.mode === 'clear') {
                 overlayState.currentText = '';
                 subtitleText.textContent = '';
@@ -644,19 +625,17 @@ async function setupEventListeners(elements) {
                 debugStatus.removeAttribute('data-i18n');
                 lastDiagnostics = {
                     state: presentation.state, backendUsed, warnings,
-                    modelMs: event.payload.modelMs, totalMs: event.payload.totalMs,
+                    modelMs: payload.modelMs, totalMs: payload.totalMs,
                     source: original, now: new Date(timestamp).toLocaleTimeString(),
                 };
                 debugStatus.textContent = buildDiagnosticsText(lastDiagnostics);
             }
-        });
+        };
 
         // Visibility changes
-        await window.__TAURI__.event.listen('overlay-visibility', async (event) => {
-            const visible = event.payload;
-            console.log('👁️ Visibility:', visible);
+        const visibility = async (visible) => {
             overlayState.isVisible = visible;
-            sessionStatus.visibility(visible);
+            island.visibility(visible);
 
             const session = subtitlePlate.closeSession(!visible);
             if (visible) {
@@ -668,21 +647,11 @@ async function setupEventListeners(elements) {
                 // can no longer be trusted to match what the OS window has.
                 overlayState.isClickThrough = null;
                 await refreshScaleFactor();
+                if (!overlayState.isVisible) return;
                 // Ensure the capture frame is visible immediately (it may still be faded from a previous session)
                 showCaptureFrame();
                 captureFrame.classList.remove('exiting');
                 subtitleContainer.classList.remove('exiting');
-                // Fetch region and show
-                try {
-                    const region = await window.__TAURI__.core.invoke('get_capture_region');
-                    if (region) {
-                        applyRegionToOverlay(region);
-                    }
-                } catch (e) {
-                    console.error('Failed to fetch region:', e);
-                }
-
-                if (!overlayState.isVisible || !await subtitlePlate.restore(session)) return;
                 captureFrame.classList.remove('hidden');
                 captureFrame.classList.add('visible');
                 captureFrame.classList.remove('faded');
@@ -692,7 +661,8 @@ async function setupEventListeners(elements) {
                 // Start fade timer (frame fades after inactivity)
                 scheduleFadeOut();
                 startClickThroughMonitor();
-                await setOverlayClickThrough(true);
+                await updateClickThroughState();
+                await subtitlePlate.restore(session);
             } else {
                 // Fade everything out (Rust will hide the window after a short delay).
                 settingsMenuControls?.close();
@@ -724,7 +694,8 @@ async function setupEventListeners(elements) {
                 }, OVERLAY_VISIBILITY_FADE_MS);
                 await setOverlayClickThrough(true);
             }
-        });
+        };
+        await island.connectSession({ visibility, paintLine, region: applyRegionToOverlay });
 
         // Listen for settings updates from main UI
         await window.__TAURI__.event.listen('overlay-settings-updated', async (event) => {
@@ -781,7 +752,6 @@ function applyRegionToOverlay(region, preview = false) {
 
     updateCaptureFrame(document.getElementById('capture-frame'), region);
     subtitlePlate.render();
-    sessionStatus?.reposition();
 
     const debugRegion = document.getElementById('debug-region');
     if (debugRegion) {

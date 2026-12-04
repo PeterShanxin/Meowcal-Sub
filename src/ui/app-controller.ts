@@ -1,3 +1,4 @@
+import { TranslationPreparation } from "./translation-preparation";
 import { errorMessage } from "./error-copy";
 import { acceptSavedUiLanguage, previewUiLanguage, type UiLanguage } from "../i18n";
 import type { AppScreen, AppSettings, CaptureRegion, UiSnapshot } from "./contracts";
@@ -47,9 +48,11 @@ export class AppController {
     appVersion: null,
   };
   private engines = new EngineStatusController((patch) => this.publish(patch));
+  private preparation = new TranslationPreparation(this, () => this.engines.ready());
   private sessionStatus = new SessionStatusController(
     (patch) => this.publish(patch),
     () => this.snapshot,
+    () => this.preparation.detach(),
   );
   private displays = new DisplayController((patch) => this.publish(patch));
   readonly shortcuts = new ShortcutController(this);
@@ -135,10 +138,16 @@ export class AppController {
         this.initialSetup.closed(event.payload);
       },
     );
-    this.unlisten.push(...sessionUnlisten, wizardUnlisten, await this.shortcuts.listen());
+    this.unlisten.push(
+      ...sessionUnlisten,
+      wizardUnlisten,
+      await this.preparation.listen(),
+      await this.shortcuts.listen(),
+    );
   }
   dispose(): void {
     this.disposed = true;
+    this.preparation.detach();
     this.engines.dispose();
     this.displays.dispose();
     this.updates.dispose();
@@ -265,22 +274,10 @@ export class AppController {
       return;
     if (!useSavedArea && !(await this.chooseRegion(true, shortcutMonitor))) return;
     this.sessionStatus.reset();
-    this.publish({ busy: "warming", error: null, notice: null, captureWarning: null });
-    try {
-      await this.saveSettings(true);
-      await this.engines.ready();
-      if (this.disposed) return;
-      this.publish({ busy: "starting" });
-      await (shortcutMonitor
-        ? window.TauriBridge.invoke("start_translation", { shortcutMonitor })
-        : window.TauriBridge.invoke("start_translation"));
-      if (this.current().busy !== "starting") return;
-      this.publish({ running: true, busy: "idle", notice: "Translation started" });
-    } catch (error) {
-      this.publish({ running: false, busy: "idle", error: errorMessage(error) });
-    }
+    await this.preparation.start(shortcutMonitor);
   }
   async stop(): Promise<void> {
+    this.preparation.detach();
     this.publish({ busy: "stopping", error: null });
     try {
       await window.TauriBridge.invoke("stop_translation");

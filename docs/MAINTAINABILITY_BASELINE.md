@@ -95,8 +95,8 @@ decomposition-owned hotspots are:
 | File                                 | Ceiling | Reduction owner   |
 | ------------------------------------ | ------: | ----------------- |
 | `src-tauri/src/llm/foundry_local.rs` | 1,557 | #32               |
-| `src-tauri/src/commands.rs`          | 809 | #31 / #32 surface |
-| `src/scripts/overlay.js`             | 906 | #34               |
+| `src-tauri/src/commands.rs`          | 783 | #31 / #32 surface |
+| `src/scripts/overlay.js`             | 876 | #34               |
 | `src-tauri/src/llm/context.rs`       | 620 | #32               |
 | `src-tauri/src/llm/manager.rs`       | 699 | #32               |
 | `src/scripts/selector.js`            | 604 | #34               |

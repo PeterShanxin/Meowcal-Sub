@@ -35,7 +35,13 @@ export const overlayMessages = {
   "overlay.interrupted": { en: "Translation is interrupted.", "zh-CN": "翻译已中断。" },
   "overlay.engineStopped": { en: "Translation engine stopped.", "zh-CN": "翻译引擎已停止。" },
   "overlay.waiting": { en: "Waiting for subtitles…", "zh-CN": "正在等待字幕…" },
-  "overlay.preparing": { en: "Preparing translation…", "zh-CN": "正在准备翻译…" },
+  "overlay.preparing": { en: "Loading the translation model…", "zh-CN": "正在加载翻译模型…" },
+  "overlay.seconds": { en: "{seconds} s", "zh-CN": "{seconds} 秒" },
+  "overlay.recentLatency": {
+    en: "Median capture-to-translation time over the last five translated lines",
+    "zh-CN": "最近五句字幕从捕获到译文输出的耗时中位数",
+  },
+  "overlay.languagePair": { en: "{source} to {target}", "zh-CN": "从{source}到{target}" },
   "overlay.loaded": { en: "OVERLAY LOADED", "zh-CN": "字幕浮层已加载" },
   "overlay.regionWaiting": { en: "Region: waiting...", "zh-CN": "选区：等待中…" },
   "overlay.region": {

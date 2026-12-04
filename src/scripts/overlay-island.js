@@ -1,0 +1,332 @@
+import { t, subscribeLocale } from "../i18n/index";
+import { describeError } from "../ui/error-copy";
+import { languageLabel } from "../ui/languages";
+import { TranslationIsland } from "./translation-island";
+import { cancelPreparation, listenOverlaySession } from "./overlay-session";
+import { islandTiming } from "./island-motion";
+
+export function controlsActive(frame) {
+  return (
+    frame.classList.contains("visible") &&
+    !["hidden", "faded", "exiting"].some((name) => frame.classList.contains(name))
+  );
+}
+
+const dot = { width: 12, height: 12 };
+function dimensions({ width, height }) {
+  return {
+    width: `${width}px`,
+    height: `${height}px`,
+    borderRadius: `${Math.min(height / 2, 20)}px`,
+  };
+}
+
+// Repositioning and cursor polling must not repeat a live-region announcement.
+function setText(element, value) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+function anchor(surface, region, size) {
+  const viewport = { width: innerWidth, height: innerHeight };
+  const place = (bounds) => window.OverlayGeometry.resolveToolbarPlacement(bounds, viewport, size);
+  let position = place(region);
+  const plate = document.getElementById("subtitle-container");
+  if (position && plate.classList.contains("visible")) {
+    const rect = plate.getBoundingClientRect();
+    if (
+      position.left < rect.right &&
+      position.left + size.width > rect.left &&
+      position.top < rect.bottom &&
+      position.top + size.height > rect.top
+    ) {
+      const x = Math.min(rect.x, region.x),
+        y = Math.min(rect.y, region.y);
+      position =
+        place({
+          x,
+          y,
+          width: Math.max(rect.right, region.x + region.width) - x,
+          height: Math.max(rect.bottom, region.y + region.height) - y,
+        }) ?? position;
+    }
+  }
+  if (!position) return false;
+  const { left, top } = position;
+  // Grow away from the capture on side and below-frame fallbacks, including spring overshoot.
+  const growRight = left >= region.x + region.width;
+  const growDown = top >= region.y + region.height;
+  Object.assign(surface.style, {
+    left: growRight ? `${left}px` : "auto",
+    right: growRight ? "auto" : `${innerWidth - left - size.width}px`,
+    top: growDown ? `${top}px` : "auto",
+    bottom: growDown ? "auto" : `${innerHeight - top - size.height}px`,
+    maxWidth: `${growRight ? innerWidth - left : left + size.width}px`,
+    maxHeight: `${growDown ? innerHeight - top : top + size.height}px`,
+  });
+  return true;
+}
+
+export async function setupIsland({
+  frame,
+  onInteraction,
+  getRegion,
+  refreshHitTest,
+  scheduleFade,
+  renderPlate,
+}) {
+  const model = new TranslationIsland();
+  const surface = document.getElementById("translation-island");
+  const face = surface.querySelector(".island-face");
+  const find = (selector) => face.querySelector(selector);
+  const style = find("#settings-button"),
+    exit = find("#exit-translation-button");
+  const cancel = find("#island-cancel"),
+    home = find("#island-home");
+  const message = find(".island-message"),
+    target = find(".island-target"),
+    time = find(".island-time");
+  const error = find("#island-exit-error");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const bridge = window.TauriBridge;
+  let timer,
+    resize,
+    exiting = false,
+    exitError;
+  let previous = "hidden",
+    size = dot;
+
+  function paint(view) {
+    const kind = view.kind;
+    const stacked = ["failed", "interrupted", "engineStopped"].includes(kind);
+    const tools = ["started", "controls", "waiting"].includes(kind);
+    face.dataset.kind = kind;
+    face.classList.toggle("stacked", stacked);
+    find(".island-orbit").style.display = kind === "preparing" ? "" : "none";
+    find(".island-arrow").style.display = kind === "started" ? "" : "none";
+    find(".island-alert").hidden = !stacked;
+    find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
+    cancel.hidden = kind !== "preparing";
+    home.hidden = !stacked;
+    home.disabled = exit.disabled = exiting;
+    exit.title = t(exiting ? "overlay.exiting" : "overlay.exitHome");
+    exit.removeAttribute("data-i18n-title");
+    target.hidden = kind !== "started";
+    message.hidden = kind === "controls";
+    message.setAttribute("role", stacked ? "alert" : "status");
+    if (kind !== "started") message.removeAttribute("aria-label");
+    if (kind === "started") {
+      const source = languageLabel(view.source);
+      setText(target, languageLabel(view.target));
+      setText(message, source);
+      message.setAttribute(
+        "aria-label",
+        t("overlay.languagePair", { source, target: target.textContent }),
+      );
+    } else if (kind !== "controls") {
+      setText(message, kind === "failed" ? describeError(view.message).text : t(`overlay.${kind}`));
+    }
+    time.hidden = view.latency === undefined && view.seconds === undefined;
+    setText(
+      time,
+      time.hidden
+        ? ""
+        : t("overlay.seconds", { seconds: view.seconds ?? (view.latency / 1000).toFixed(1) }),
+    );
+    time.setAttribute("role", view.latency === undefined ? "timer" : "img");
+    if (view.latency !== undefined) {
+      time.title = t("overlay.recentLatency");
+      time.setAttribute("aria-label", `${time.title}, ${time.textContent}`);
+    } else {
+      time.removeAttribute("title");
+      time.removeAttribute("aria-label");
+    }
+    error.hidden = !exitError;
+    setText(error, exitError ? t(exitError) : "");
+  }
+
+  let hitFrame, dismissedFailure;
+  function trackMorph() {
+    void refreshHitTest();
+    if (resize?.playState === "running") hitFrame = requestAnimationFrame(trackMorph);
+  }
+  function render() {
+    clearTimeout(timer);
+    const view = model.view(performance.now(), frame.classList.contains("faded"));
+    if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
+    const kind = view.kind;
+    const changed = previous !== kind;
+
+    if (kind === "hidden" && !changed) return;
+    const from = surface.hidden ? dot : surface.getBoundingClientRect();
+    const focused = face.contains(document.activeElement) ? document.activeElement : null;
+    const old =
+      changed && !surface.hidden && !face.hidden && !reduced.matches ? face.cloneNode(true) : null;
+    face.hidden = kind === "hidden";
+    let next = dot;
+    if (!face.hidden) {
+      paint(view);
+      surface.hidden = false;
+      next = { width: face.offsetWidth, height: face.offsetHeight };
+      if (!getRegion() || !anchor(surface, getRegion(), next)) {
+        resize?.cancel();
+        surface.hidden = true;
+        surface.dataset.state = "hidden";
+        if (getRegion() && kind === "failed" && dismissedFailure !== view.requestId) {
+          dismissedFailure = view.requestId;
+          void bridge
+            .invoke("dismiss_preparation_failure", { requestId: view.requestId })
+            .catch(console.warn);
+        }
+        previous = "hidden";
+        size = dot;
+        return;
+      }
+    }
+    if (old) {
+      old.inert = true;
+      old.setAttribute("aria-hidden", "true");
+      old.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+      surface.append(old);
+      const fade = old.animate(
+        [
+          { opacity: 1, filter: "blur(0)", transform: "scale(1)" },
+          { opacity: 0, filter: "blur(6px)", transform: "scale(.92)" },
+        ],
+        { duration: 160, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" },
+      );
+      fade.finished.then(
+        () => old.remove(),
+        () => old.remove(),
+      );
+    }
+    if (changed && !face.hidden && !reduced.matches) {
+      face.getAnimations().forEach((a) => a.cancel());
+      face.animate(
+        [
+          { opacity: 0, filter: "blur(6px)", transform: "scale(.94)" },
+          { opacity: 1, filter: "blur(0)", transform: "scale(1)" },
+        ],
+        { duration: 300, delay: 90, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" },
+      );
+    }
+    if (changed || next.width !== size.width || next.height !== size.height) {
+      cancelAnimationFrame(hitFrame);
+      resize?.cancel();
+      Object.assign(surface.style, dimensions(next));
+      const motion = islandTiming(reduced.matches, face.hidden);
+      if (motion.duration) {
+        resize = surface.animate([dimensions(from), dimensions(next)], motion);
+        hitFrame = requestAnimationFrame(trackMorph);
+        resize.onfinish = () => {
+          surface.hidden = face.hidden;
+          void refreshHitTest();
+        };
+      } else surface.hidden = face.hidden;
+      size = next;
+    }
+    previous = kind;
+    surface.dataset.state = kind;
+    surface.setAttribute("aria-busy", String(exiting));
+    if (focused && !face.hidden && !focused.getClientRects().length) focusAction();
+  }
+
+  function focusAction() {
+    if (!surface.hidden) face.querySelector("button:not([hidden]):not(:disabled)")?.focus();
+  }
+  async function leave() {
+    if (exiting) return;
+    const view = model.view(performance.now());
+    if (view.kind === "preparing") return cancelPreparation(view.requestId, bridge.invoke);
+    exiting = true;
+    exitError = null;
+    render();
+    try {
+      await bridge.invoke("exit_translation");
+    } catch (reason) {
+      exitError = String(reason).includes("Capture is still stopping")
+        ? "overlay.captureStopping"
+        : "overlay.exitFailed";
+    } finally {
+      exiting = false;
+      render();
+    }
+  }
+  cancel.onclick = leave;
+  exit.onclick = home.onclick = leave;
+  surface.addEventListener("mouseenter", onInteraction);
+  surface.addEventListener("focusin", onInteraction);
+  window.addEventListener("focus", () => {
+    if (!frame.classList.contains("visible") || frame.classList.contains("exiting")) return;
+    frame.classList.remove("faded");
+    render();
+    if (!document.getElementById("settings-menu").classList.contains("visible")) focusAction();
+  });
+  const handlers = {
+    "overlay-exit-requested": leave,
+    "overlay-preparing": (p) => {
+      model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0));
+      frame.classList.remove("faded");
+    },
+    "overlay-preparation-failed": (p) => {
+      model.fail(p.requestId, p.message);
+      scheduleFade();
+    },
+    "overlay-session-started": (p) => {
+      model.start(p, performance.now());
+      scheduleFade();
+      renderPlate();
+    },
+    "capture-status": (p) => model.capture(p.isError),
+    "subtitle-activity": (p) => model.activity(p),
+    "translation-interrupted": (p) => model.interrupt(p.sessionId),
+  };
+  for (const [name, handler] of Object.entries(handlers)) {
+    await bridge.event.listen(name, ({ payload }) => {
+      handler(payload);
+      render();
+    });
+  }
+  new MutationObserver(render).observe(frame, {
+    attributes: true,
+    attributeFilter: ["class", "style"],
+  });
+  new ResizeObserver(render).observe(face);
+  window.addEventListener("resize", render);
+  reduced.addEventListener("change", () => {
+    surface
+      .getAnimations({ subtree: true })
+      .filter((a) => a.effect.getTiming().iterations !== Infinity)
+      .forEach((a) => a.finish());
+    render();
+  });
+  const unsubscribe = subscribeLocale(render);
+  window.addEventListener("pagehide", unsubscribe, { once: true });
+  return {
+    connectSession({ visibility, paintLine, region }) {
+      return listenOverlaySession(bridge.event, visibility, paintLine, (snapshot) => {
+        region(snapshot.region);
+        void visibility(true).catch(console.warn);
+        const { event, payload } = snapshot;
+        if (event === "overlay-preparation-failed")
+          model.prepare(payload.requestId, performance.now());
+        handlers[event](payload);
+        if (snapshot.interrupted) model.interrupt(payload.sessionId);
+        render();
+      });
+    },
+    reposition: render,
+    canAdjustRegion: () => model.canAdjustRegion(),
+    hit: (x, y) => !surface.hidden && surface.contains(document.elementFromPoint(x, y)),
+    visibility(visible) {
+      exitError = null;
+      model.visibility(visible);
+      render();
+    },
+    translation(payload) {
+      const accepted = model.translation(payload);
+      if (accepted) render();
+      return accepted;
+    },
+    preparing: () => model.view(performance.now()).kind === "preparing",
+  };
+}

@@ -23,7 +23,10 @@ async function reopen(page, { newRun = true } = {}) {
   if (newRun) await page.evaluate(() => sessionStorage.clear());
   await page.reload();
   await expect.poll(() => page.locator("#capture-frame").getAttribute("style")).toContain("width");
-  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", true);
+    window.overlayTest.start();
+  });
 }
 
 test("plate persists independently of capture geometry and restores after reopening", async ({
@@ -46,7 +49,10 @@ test("plate persists independently of capture geometry and restores after reopen
   expect(rect).toMatchObject({ x: pin.x, y: pin.y, width: 420 });
   await page.reload();
   await expect.poll(() => page.locator("#capture-frame").getAttribute("style")).toContain("width");
-  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", true);
+    window.overlayTest.start();
+  });
   await expect(page.locator("#subtitle-container")).toHaveCSS("top", pin.y + "px");
   await expect(page.locator("#subtitle-container")).toHaveCSS("left", pin.x + "px");
 });
@@ -78,7 +84,10 @@ test("top-right reset offers two tips, including keyboard activation", async ({ 
   }
   // A new session in the same app run keeps the spent tips.
   await page.evaluate(() => window.overlayTest.emit("overlay-visibility", false));
-  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", true);
+    window.overlayTest.start();
+  });
   await buttonReset(page);
   await expect(page.locator("#plate-tip")).toBeHidden();
   // So does the overlay's recovery reload.
@@ -306,7 +315,7 @@ test("arrow keys move the focused plate with the drag rules and save one pin", a
 
 test("a visible session notice moves out of the way of a dragged plate", async ({ page }) => {
   await openOverlay(page);
-  const status = page.locator("#overlay-session-status");
+  const status = page.locator("#translation-island");
   // A shown line keeps the plate's size fixed, so only its position changes.
   await page.evaluate(() => {
     window.overlayTest.emit("translation-update", {
