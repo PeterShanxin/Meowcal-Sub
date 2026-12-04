@@ -10,6 +10,10 @@ default recognizer, with Windows OCR selectable.
 runtime shared with Meowcal Sub 2. [`adr/README.md`](adr/README.md) says which decisions belong in
 an ADR and which belong here.
 
+In subtitle mode the App filters PP-OCRv6 lines with a low weighted confidence
+before subtitle tracking. Missing scores preserve the line. Windows OCR and
+**Translate any text** do not apply this filter.
+
 ## Runtime shape
 
 The desktop process owns the application lifecycle, Windows integration, and

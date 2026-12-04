@@ -69,6 +69,11 @@ Consumers verify version, API, required capabilities, IDs, and reply shape.
 OCR pixels are packed BGRA8, `stride = width * 4`; alpha is ignored. Dimensions
 must fit the Core limit of 4096 per axis and 64 MiB of pixels, and Windows OCR's
 native limit when that engine reads them. This API does not threshold pixels;
+PP-OCRv6 results can include an optional `lineConfidence` array aligned with raw
+lines and boxes. Each entry contains `detection` and `recognition` scores in
+`[0, 1]`, or null if either score is invalid. Windows OCR omits the array. Core
+does not apply client subtitle policy to these results.
+
 PP-OCRv6 resizes internally and reports boxes in the frame's own pixels. All
 Unreleased: Engine and model transfers use an inactivity timeout instead of a
 per-transfer deadline. Core retains partial files and retries temporary failures

@@ -136,6 +136,7 @@ impl NativeOcr {
             lines,
             boxes,
             frame_width: width as f32,
+            line_confidence: None,
         })
     }
 }

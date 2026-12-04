@@ -59,10 +59,13 @@ impl RecognitionMode {
         // PP-OCRv6 was measured on raw frames; the passes below exist to
         // steady Windows OCR and only cost it time.
         if ocr.engine() == Engine::PpOcrV6 {
-            let result = ocr
-                .recognize_without_preprocessing(frame, width, height)
-                .await
-                .map_err(|error| (error, "OCR failed"))?;
+            let result = if self.white_glyphs_first {
+                ocr.recognize_subtitle_frame(frame, width, height).await
+            } else {
+                ocr.recognize_without_preprocessing(frame, width, height)
+                    .await
+            }
+            .map_err(|error| (error, "OCR failed"))?;
             return Ok(if self.white_glyphs_first {
                 without_small_lines(result)
             } else {

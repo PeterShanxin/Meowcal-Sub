@@ -95,3 +95,23 @@ fn oversized_and_tiny_images_are_brought_into_bounds() {
     let small = within_bounds(&image(300, 10));
     assert_eq!((small.width, small.height), (896, 32));
 }
+
+#[test]
+fn observes_raw_confidence_and_ignores_invalid_scores() {
+    let score = super::observe_confidence(0.72, 0.95).unwrap();
+    assert_eq!((score.detection, score.recognition), (0.72, 0.95));
+    assert!(super::observe_confidence(f32::NAN, 0.95).is_none());
+    assert!(super::observe_confidence(0.95, f32::INFINITY).is_none());
+}
+
+#[test]
+fn line_confidence_is_aligned_with_ocr_output() {
+    let result = read(include_bytes!(
+        "../../../tests/fixtures/ocr/subtitle-en.png"
+    ));
+    let scores = result.line_confidence.unwrap();
+    assert!(!scores.is_empty());
+    assert_eq!(scores.len(), result.lines.len());
+    assert_eq!(scores.len(), result.boxes.len());
+    assert!(scores.into_iter().all(|score| score.is_some()));
+}

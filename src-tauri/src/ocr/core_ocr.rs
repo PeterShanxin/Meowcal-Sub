@@ -86,10 +86,31 @@ impl CoreOcr {
         width: u32,
         height: u32,
     ) -> Result<OcrResult, OcrError> {
+        self.recognize_unprocessed(image_data, width, height, false)
+            .await
+    }
+
+    pub(super) async fn recognize_subtitle_frame(
+        &self,
+        image_data: &[u8],
+        width: u32,
+        height: u32,
+    ) -> Result<OcrResult, OcrError> {
+        self.recognize_unprocessed(image_data, width, height, true)
+            .await
+    }
+
+    async fn recognize_unprocessed(
+        &self,
+        image_data: &[u8],
+        width: u32,
+        height: u32,
+        subtitle_frame: bool,
+    ) -> Result<OcrResult, OcrError> {
         validate_frame(image_data, width, height)?;
         let (image_data, width, height) =
             super::frame_budget::fit_frame(image_data, width, height, self.capture_scale);
-        self.recognize_raw(image_data.into_owned(), width, height)
+        self.recognize_raw(image_data.into_owned(), width, height, subtitle_frame)
             .await
     }
 
@@ -104,7 +125,7 @@ impl CoreOcr {
         let (image_data, width, height) =
             super::frame_budget::fit_frame(image_data, width, height, self.capture_scale);
         let processed = preprocess_image(&image_data, width, height, preprocessing);
-        self.recognize_raw(processed, width, height).await
+        self.recognize_raw(processed, width, height, false).await
     }
 
     /// Recognise only the frame's white glyphs; see `glyph_mask`.
@@ -124,7 +145,7 @@ impl CoreOcr {
             margin,
         } = super::glyph_mask::mask_white_glyphs(&image_data, width, height);
         let result = self
-            .recognize_raw(bgra, padded_width, padded_height)
+            .recognize_raw(bgra, padded_width, padded_height, false)
             .await?;
         Ok(super::glyph_mask::remove_margin(result, width, margin))
     }
@@ -134,6 +155,7 @@ impl CoreOcr {
         image_data: Vec<u8>,
         width: u32,
         height: u32,
+        subtitle_frame: bool,
     ) -> Result<OcrResult, OcrError> {
         let evidence = crate::logging_settings::verbose().then(|| image_data.clone());
         let result = core_client::ocr_recognize(
@@ -152,16 +174,29 @@ impl CoreOcr {
         if let Some(frame) = evidence {
             crate::diagnostic_artifacts::record("ocr", || {
                 let detail = match &result {
-                    Ok(raw) => serde_json::json!({"text": raw.text, "lines": raw.lines,
-                        "boxes": raw.boxes.iter().map(|b| [b.x, b.y, b.width, b.height]).collect::<Vec<_>>(),
-                        "frameWidth": raw.frame_width}),
+                    Ok(raw) => {
+                        let mut detail = serde_json::json!({"text": raw.text, "lines": raw.lines,
+                            "boxes": raw.boxes.iter().map(|b| [b.x, b.y, b.width, b.height]).collect::<Vec<_>>(),
+                            "frameWidth": raw.frame_width});
+                        if let Some(scores) = &raw.line_confidence {
+                            detail["lineConfidence"] = serde_json::json!(scores);
+                        }
+                        detail
+                    }
                     Err(_) => serde_json::json!({"status": "recognitionFailed"}),
                 };
                 (detail, Some((frame, width, height)))
             });
         }
         let result = result.map_err(OcrError::RecognitionError)?;
-        let (lines, boxes) = super::line_geometry::clean_lines(result.lines, result.boxes);
+        let scores = if subtitle_frame && self.engine == Engine::PpOcrV6 {
+            result.line_confidence.as_deref()
+        } else {
+            None
+        };
+        let (lines, boxes) =
+            super::subtitle_confidence::filter_subtitle_lines(result.lines, result.boxes, scores);
+        let (lines, boxes) = super::line_geometry::clean_lines(lines, boxes);
         Ok(OcrResult::with_boxes(lines, boxes, result.frame_width))
     }
 
