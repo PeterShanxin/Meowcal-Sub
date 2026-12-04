@@ -96,6 +96,30 @@ test("a saved area opens without a ring and Tab gives confirmation a visible rin
   await expect(confirm).toHaveCSS("outline-style", "solid");
 });
 
+test("Enter confirms a mouse selection after keyboard focus was on Cancel", async ({ page }) => {
+  await openSelector(page, 1, true);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await page.mouse.move(100, 200);
+  await page.mouse.down();
+  await page.mouse.move(420, 280);
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "Confirm and start" })).toHaveCSS(
+    "outline-style",
+    "none",
+  );
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.selectorTest.calls.find((call) => call.command === "complete_area_selection")
+            ?.args,
+      ),
+    )
+    .toMatchObject({ region: { x: 100, y: 200, width: 320, height: 80 }, startTranslation: true });
+});
+
 test("reopening the selector replaces its token and clears an unavailable screenshot", async ({
   page,
 }) => {
