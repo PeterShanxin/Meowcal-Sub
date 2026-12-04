@@ -27,7 +27,26 @@ redistributable artifacts.
   the filename timestamp alone. A few seconds of offset can make a real cue
   appear to fall in a blank interval if not corrected.
 
-This comparison validates line-level decisions only. It does not show how
-many translations the filter would prevent or delay, nor that all real
-subtitles survive. Keep the candidate out of the default path until ordered
-cue replay and checked visual ground truth cover those outcomes.
+## Full input replay and screen evidence
+
+- The original recording was decoded at its exact 40,689 video-frame
+  timestamps with no skipped or duplicated timestamps. Source and overlay
+  review indexes cover all frames. This verifies coverage; it does not
+  label all frames as dialogue, blank, or non-dialogue text.
+- Offline runs reused all 8,761 ordered observations through the project's
+  confidence, line cleanup, band tracking, and queue admission logic. The
+  translation model and UI were not rerun; completions were synthetic.
+  The baseline aligned 298 of 302 live admissions within 140 ms; it is
+  not an exact reproduction of the app's timing.
+- With subtitle-mode settings consistent with that alignment, the replay
+  admitted 301 cues with the confidence gate off and 300 with it on. The
+  only eliminated admission was a visible no-subtitle false popup around
+  04:49. One opening-credit admission changed text. A second visible
+  false popup around 20:35 still reached the queue, about 0.76 s later.
+  A verified genuine single-character reply retained its admission time.
+
+The controlled replay establishes a reduction of **one confirmed false
+admission**, not a whole-episode false-popup rate or a zero-missed-dialogue
+claim. The recording shows only the filter-off UI, and the independent
+full source-to-display labels are not complete. Keep the candidate out of
+the default path until the remaining validation is done.
