@@ -311,11 +311,11 @@ Any user-visible behavior change resets the relevant manual gate. Record:
 
 Run this check for changes to overlay rendering, capture exclusion, or hit testing.
 
-1. Use Chrome with graphics acceleration enabled. The known reproduction for
-   [#401](https://github.com/PeterShanxin/Meowcal-Sub/pull/401) was video playing
-   on VidHub in Chrome on Windows. Use a subtitled clip you may test and share.
-   Another browser player or clip is an equivalent fixture only after it
-   reproduces the problem on an affected build.
+1. Use Chrome on Windows with graphics acceleration enabled. Apple TV playback
+   reproduced the black or grey video in the maintainer's laptop test for
+   [#401](https://github.com/PeterShanxin/Meowcal-Sub/pull/401); use it where
+   available, or use another authorized browser fixture that reproduces on an
+   affected build. No specific subscription or title is required.
 2. For a fix, first confirm that the affected build reproduces the black or
    grey video in that setup. Then run the candidate with the same clip and
    playback segment, browser settings, display, and scaling. If the affected
@@ -325,8 +325,10 @@ Run this check for changes to overlay rendering, capture exclusion, or hit testi
    pointer from the video onto the OCR frame, subtitle box, and translation
    island, then back. Confirm that the moving video stays visible. Check OCR
    resize, subtitle drag, island controls, and clicks outside the overlay.
-4. Windows Photos may serve as a comparison player. It did not reproduce
-   this issue on the affected build and cannot substitute for the Chrome test.
+4. YouTube in Chrome and Windows Photos did not reproduce the issue in the
+   maintainer's laptop tests. Use them as optional comparison cases, not as
+   substitutes for a browser scene that reproduces on an affected build. Do not
+   infer a specific cause from which players were affected.
 
 Record the App build, Windows build, browser version and graphics-acceleration
 setting, player or fixture, display and scaling, and results for each playback
