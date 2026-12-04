@@ -233,6 +233,17 @@ export async function setupIsland({
   function focusAction() {
     if (!surface.hidden) face.querySelector("button:not([hidden]):not(:disabled)")?.focus();
   }
+  function revealControls() {
+    if (
+      !frame.classList.contains("visible") ||
+      frame.classList.contains("exiting") ||
+      !frame.classList.contains("faded")
+    )
+      return;
+    frame.classList.remove("faded");
+    render();
+    scheduleFade();
+  }
   async function leave() {
     if (exiting) return;
     const view = model.view(performance.now());
@@ -255,11 +266,10 @@ export async function setupIsland({
   exit.onclick = home.onclick = leave;
   surface.addEventListener("mouseenter", onInteraction);
   surface.addEventListener("focusin", onInteraction);
-  window.addEventListener("focus", () => {
-    if (!frame.classList.contains("visible") || frame.classList.contains("exiting")) return;
-    frame.classList.remove("faded");
-    render();
-    if (!document.getElementById("settings-menu").classList.contains("visible")) focusAction();
+  window.addEventListener("focus", revealControls);
+  window.addEventListener("keydown", (event) => {
+    // Reveal before the browser computes the next Tab stop.
+    if (event.key === "Tab") revealControls();
   });
   const handlers = {
     "overlay-exit-requested": leave,

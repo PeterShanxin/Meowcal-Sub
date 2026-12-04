@@ -70,6 +70,9 @@ local assets. Cancelling initial setup exits the app.
    box again. **Exit** or <kbd>Esc</kbd> returns to Home without starting; before
    a box is drawn, use **Cancel**.
 
+**Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
+the selector’s buttons. An outline marks the button with keyboard focus.
+
 The first start takes longer while the model warms up. Translations appear in a
 floating overlay near the selected area. The overlay has two controls; when
 they have faded, point at the overlay or switch to it with
@@ -79,7 +82,8 @@ also ends the session.
 
 **Unreleased — overlay in the window switcher.** The overlay no longer appears
 in the taskbar, Task View, or <kbd>Alt</kbd>+<kbd>Tab</kbd>. Point at it to show
-its controls, or click the toolbar to give it keyboard focus.
+its controls. Click the toolbar to give the overlay keyboard focus, then press
+<kbd>Tab</kbd> to move through its controls. An outline marks the focused control.
 
 While Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
 opens the selector on the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>

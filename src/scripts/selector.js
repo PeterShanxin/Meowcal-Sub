@@ -291,7 +291,6 @@ function showSelection(region) {
     document.body.classList.add('selection-ready');
     setPhase('adjust');
     updateSelectionBox();
-    confirmBtn?.focus({ preventScroll: true });
 }
 
 // MOUSE HANDLERS
@@ -411,6 +410,7 @@ function handleKeyDown(e) {
             confirmSelection();
         } else if (!state.isSelecting) {
             showSelection(defaultSelectionRect(viewport));
+            confirmBtn?.focus({ preventScroll: true });
         }
         return;
     }
