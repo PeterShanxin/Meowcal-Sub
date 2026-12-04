@@ -23,6 +23,14 @@ async fn recover(
     if !repeated && engine.sample().await {
         return Ok(());
     }
+    recover_confirmed(engine, was_gpu, progress).await
+}
+
+async fn recover_confirmed(
+    engine: &mut impl RecoveryEngine,
+    was_gpu: bool,
+    progress: &(dyn Fn(String) + Send + Sync),
+) -> Result<(), Error> {
     engine.lock_cpu(progress);
     if !was_gpu {
         engine.stop();
@@ -59,6 +67,21 @@ impl Session {
         report: Report,
         progress: &(dyn Fn(String) + Send + Sync),
     ) -> Result<Value, Error> {
+        if let Some(worker) = self.cpu_worker.as_mut() {
+            if let Some(repeated) = worker.inference.report(&report, Instant::now()) {
+                let valid = !repeated
+                    && tokio::time::timeout(Duration::from_secs(15), async {
+                        let endpoint = worker.ready_endpoint().await?;
+                        completion::sample(endpoint, &self.manifest.model.id).await
+                    })
+                    .await
+                    .is_ok_and(|r| r.is_ok());
+                if !valid {
+                    recover_confirmed(self, false, progress).await?;
+                }
+                return Ok(self.status().await);
+            }
+        }
         let Some(repeated) = self.inference.report(&report, Instant::now()) else {
             return Ok(self.status().await);
         };

@@ -1,5 +1,7 @@
 # ARM64 CPU cancellation and the following subtitle
 
+This report measures the fixed single-worker policy. [Adaptive CPU scheduling and release replay](2026-12-04-arm64-adaptive-cpu.md) covers its successor.
+
 On a Snapdragon X Elite, the first short subtitle after a real CPU timeout translated in 32 of 32 trials. The app used its existing 4.6-second inference budget and 5-second pipeline deadline. The next translation took 797 ms at the median, 894 ms at p95 and 1,007 ms at maximum.
 
 ## Release replay
@@ -22,7 +24,7 @@ Across the four runs the app observed long-cue timeouts at 4,601–4,616 ms. Fro
 In b10155, the HTTP response reader logs cancellation and puts a cancel task at the front of the queue. The inference thread drains that queue between slot updates. An update calls `llama_decode` on a logical batch before the next queue check. The CPU backend also synchronizes workers inside a graph. [Response reader](https://github.com/ggml-org/llama.cpp/blob/b10155/tools/server/server-queue.cpp#L440-L456) · [Queue loop](https://github.com/ggml-org/llama.cpp/blob/b10155/tools/server/server-queue.cpp#L143-L163) · [Slot cancellation](https://github.com/ggml-org/llama.cpp/blob/b10155/tools/server/server-context.cpp#L2416-L2424) · [CPU barrier](https://github.com/ggml-org/llama.cpp/blob/b10155/ggml/src/ggml-cpu/ggml-cpu.c#L575-L605)
 
 - **Prompt processing.** A separate loopback test disconnected 200 ms into an uncached 482-token prompt to isolate cancellation during prefill. At eight threads the original policy processed all 482 tokens in all six trials. Release after the cancel log took 1,290–2,661 ms. With a logical batch of 16, all six released mid-prompt (80–192 tokens), 5–153 ms after the cancel log. This diagnostic used a shorter disconnect interval than the app replay.
-- **Short-cue decoding.** Limiting only the batch gave 7/8 recoveries in the first default-scheduling app replay. In the failing pair, the old task released 223 ms after cancellation. The short task began 4 ms later, then spent 1,963 ms on three prompt tokens and 3,540 ms on four generated tokens. The short task itself took 5,503 ms. The final ARM64 CPU policy uses one inference worker and logical batches of 16. Both prompt and generation work use this policy on explicit CPU selection and GPU fallback.
+- **Short-cue decoding.** Limiting only the batch gave 7/8 recoveries in the first default-scheduling app replay. In the failing pair, the old task released 223 ms after cancellation. The short task began 4 ms later, then spent 1,963 ms on three prompt tokens and 3,540 ms on four generated tokens. The short task itself took 5,503 ms. The single-worker candidate used one inference worker and logical batches of 16. This applied to prompt processing and generation on explicit CPU selection and GPU fallback.
 
 ## Ordinary subtitle latency
 

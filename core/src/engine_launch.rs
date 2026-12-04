@@ -43,12 +43,19 @@ pub(crate) fn worker_threads(available_cores: usize) -> usize {
         .max(MIN_ENGINE_THREADS)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Schedule {
+    Gpu,
+    Cpu,
+    CpuRecovery,
+}
+
 /// Apply measured ARM64 CPU or GPU scheduling to the shipped arguments.
 /// An explicit manifest thread count takes precedence.
 pub(crate) fn launch_args(
     extra_args: &[String],
     available_cores: usize,
-    gpu_active: bool,
+    schedule: Schedule,
 ) -> Vec<String> {
     let mut args = extra_args.to_vec();
     if !MEASURED_ON_THIS_ARCHITECTURE {
@@ -56,16 +63,21 @@ pub(crate) fn launch_args(
     }
     // b10155 dequeues cancellation between logical batches. Its CPU workers
     // also rendezvous inside each graph, even when only one token is pending.
-    if !gpu_active {
+    if schedule != Schedule::Gpu {
         args.extend(["--batch-size".into(), "16".into()]);
     }
     if !extra_args.iter().any(|argument| pins_threads(argument)) {
-        let threads = if gpu_active {
-            worker_threads(available_cores)
-        } else {
-            1
+        let threads = match schedule {
+            Schedule::Gpu => worker_threads(available_cores),
+            Schedule::Cpu => {
+                worker_threads(available_cores).min(available_cores.saturating_sub(1).max(1))
+            }
+            Schedule::CpuRecovery => 1,
         };
         args.extend(["--threads".into(), threads.to_string()]);
+    }
+    if schedule == Schedule::CpuRecovery {
+        args.extend(["--no-warmup".into(), "--no-repack".into()]);
     }
     args
 }
@@ -86,7 +98,7 @@ const MEASURED_ON_THIS_ARCHITECTURE: bool = cfg!(target_arch = "aarch64");
 /// `--threads=8` matters as much as `--threads 8`: missing it would append a
 /// second thread count, and llama.cpp honours the last one it parses - silently
 /// overruling exactly the deliberate choice this check exists to protect.
-fn pins_threads(argument: &str) -> bool {
+pub(crate) fn pins_threads(argument: &str) -> bool {
     let name = launch_flag_name(argument);
     name == "--threads" || name == "-t"
 }
@@ -205,6 +217,23 @@ pub(crate) fn available_cores() -> usize {
         .unwrap_or(0)
 }
 
+// available_parallelism reports all 12 host cores even when a Windows
+// process is restricted to three. Oversubscribing that mask stalls CPU decode.
+pub(crate) fn cpu_parallelism() -> usize {
+    let available = available_cores();
+    #[cfg(all(windows, target_arch = "aarch64"))]
+    {
+        use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessAffinityMask};
+        let (mut process, mut system) = (0, 0);
+        if unsafe { GetProcessAffinityMask(GetCurrentProcess(), &mut process, &mut system) }.is_ok()
+            && process != 0
+        {
+            return available.min(process.count_ones() as usize);
+        }
+    }
+    available
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,7 +268,7 @@ mod tests {
             "--parallel".to_string(),
             "1".to_string(),
         ];
-        let args = launch_args(&extra, 12, true);
+        let args = launch_args(&extra, 12, Schedule::Gpu);
         assert_eq!(
             args,
             vec!["--jinja", "--parallel", "1", "--threads", "8"]
@@ -247,6 +276,23 @@ mod tests {
                 .map(String::from)
                 .collect::<Vec<_>>()
         );
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn ordinary_cpu_scales_to_its_affinity_and_recovery_uses_one_worker() {
+        for (cores, expected) in [(12, "8"), (3, "2"), (1, "1")] {
+            let normal = launch_args(&[], cores, Schedule::Cpu);
+            assert!(normal
+                .windows(2)
+                .any(|pair| pair == ["--threads", expected]));
+            assert!(!normal.iter().any(|arg| arg == "--no-warmup"));
+            let recovery = launch_args(&[], cores, Schedule::CpuRecovery);
+            assert!(recovery.windows(2).any(|pair| pair == ["--threads", "1"]));
+            assert!(recovery
+                .windows(2)
+                .any(|pair| pair == ["--batch-size", "16"]));
+        }
     }
 
     // The sweep was run on a host with no SMT, where `available_parallelism`
@@ -257,7 +303,7 @@ mod tests {
     #[test]
     fn launch_args_are_untouched_where_the_rule_was_not_measured() {
         let extra = vec!["--jinja".to_string()];
-        assert_eq!(launch_args(&extra, 16, true), extra);
+        assert_eq!(launch_args(&extra, 16, Schedule::Gpu), extra);
     }
 
     // The manifest is the authority. A pinned thread count is a deliberate
@@ -273,7 +319,7 @@ mod tests {
             vec!["--threads=3".to_string()],
             vec!["-t=3".to_string()],
         ] {
-            let args = launch_args(&pinned, 12, true);
+            let args = launch_args(&pinned, 12, Schedule::Gpu);
             assert_eq!(args, pinned, "{pinned:?} should pass through unchanged");
             assert_eq!(
                 args.iter().filter(|a| pins_threads(a)).count(),

@@ -115,10 +115,18 @@ pub fn validate(params: &CompletionParams, model: &str) -> Result<(), Error> {
 }
 
 pub async fn execute(endpoint: &str, params: &CompletionParams) -> Result<Value, Error> {
+    tokio::time::timeout(
+        Duration::from_millis(params.timeout_ms),
+        request(endpoint, params),
+    )
+    .await
+    .map_err(|_| Error::new("TRANSPORT_ERROR", "Local completion timed out"))?
+}
+
+pub(crate) async fn request(endpoint: &str, params: &CompletionParams) -> Result<Value, Error> {
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_millis(params.timeout_ms))
         .build()
         .map_err(|_| Error::new("TRANSPORT_ERROR", "Could not create local transport"))?;
     let mut response = client
