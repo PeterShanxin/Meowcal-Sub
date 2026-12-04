@@ -14,7 +14,9 @@ use tokio::sync::Mutex;
 use tracing::warn;
 
 /// Allow the 260 ms WebView frame fade and island collapse to finish before native hide.
-const OVERLAY_FOLD_GRACE: Duration = Duration::from_millis(300);
+pub const OVERLAY_FOLD_GRACE: Duration = Duration::from_millis(300);
+/// Allow the island's goodbye after an in-place exit (`island-farewell.ts`) to finish.
+pub const OVERLAY_FAREWELL_GRACE: Duration = Duration::from_millis(3500);
 
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -215,8 +217,12 @@ impl PreparationOverlay for AppHandle {
 }
 
 pub async fn fold(app: &AppHandle) -> Result<(), String> {
+    fold_after(app, OVERLAY_FOLD_GRACE).await
+}
+
+pub async fn fold_after(app: &AppHandle, grace: Duration) -> Result<(), String> {
     let _ = app.emit("overlay-visibility", false);
-    tokio::time::sleep(OVERLAY_FOLD_GRACE).await;
+    tokio::time::sleep(grace).await;
     app.get_webview_window("overlay")
         .ok_or("Overlay window not found")?
         .hide()

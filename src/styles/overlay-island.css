@@ -246,3 +246,39 @@
   font-size: 12px;
   color: var(--text-3);
 }
+
+.island-farewell {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  white-space: nowrap;
+}
+.farewell-glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+}
+.farewell-glyph path {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.farewell-text {
+  margin-left: 8px;
+  overflow: hidden;
+}
+.island-farewell.folding .farewell-glyph path {
+  animation: farewell-fold 320ms cubic-bezier(0.5, 0, 0.3, 1) forwards;
+}
+.island-farewell.folding .farewell-glyph path + path {
+  animation-delay: 90ms;
+}
+@keyframes farewell-fold {
+  to {
+    transform: scaleX(0);
+  }
+}

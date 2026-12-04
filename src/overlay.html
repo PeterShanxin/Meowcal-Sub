@@ -56,7 +56,7 @@
                     </svg>
                 </button>
                 <span class="island-divider" aria-hidden="true"></span>
-                <button id="exit-translation-button" class="overlay-tool-button overlay-exit-button" type="button" title="Exit translation and return to Home" data-i18n-title="overlay.exitHome" aria-label="Exit translation" data-i18n-aria-label="overlay.exit">
+                <button id="exit-translation-button" class="overlay-tool-button overlay-exit-button" type="button" title="Exit translation" data-i18n-title="overlay.exit" aria-label="Exit translation" data-i18n-aria-label="overlay.exit">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="m16 17 5-5-5-5M21 12H9M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/>
                     </svg>
@@ -80,6 +80,10 @@
             </div>
             <button id="island-home" class="island-home" type="button" data-i18n="overlay.home">Exit to Home</button>
             <p id="island-exit-error" class="island-exit-error" role="alert" hidden></p>
+        </div>
+        <div class="island-farewell" hidden>
+            <svg class="farewell-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16"/><path d="M4 15h10"/></svg>
+            <span class="farewell-text" role="status" data-i18n="overlay.farewell">Translation stopped. Meowcal Sub is still running.</span>
         </div>
     </div>
 

@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{
     webview::PageLoadPayload, AppHandle, CloseRequestApi, Emitter, Manager, Monitor,
-    PhysicalPosition, PhysicalSize, Runtime, Webview, Window, WindowEvent,
+    PhysicalPosition, PhysicalSize, Runtime, Webview, WebviewWindow, Window, WindowEvent,
 };
 
 const MIN_WINDOW_WIDTH: u32 = 320;
@@ -109,16 +109,14 @@ pub fn handle_page_load(webview: &Webview, payload: &PageLoadPayload<'_>) {
     }
 }
 
-pub fn return_to_home(app: &AppHandle) -> Result<(), String> {
+pub fn announce_exit(app: &AppHandle) -> Result<WebviewWindow, String> {
     let window = app
         .get_webview_window("main")
         .ok_or("Main window not found")?;
     window
         .emit("translation-exited", ())
         .map_err(|e| e.to_string())?;
-    window.unminimize().map_err(|e| e.to_string())?;
-    window.show().map_err(|e| e.to_string())?;
-    window.set_focus().map_err(|e| e.to_string())
+    Ok(window)
 }
 
 /// Windows parks minimised windows outside the desktop.
