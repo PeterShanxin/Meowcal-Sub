@@ -134,11 +134,8 @@ export class AppController {
 
   private async setupEvents(): Promise<void> {
     const sessionUnlisten = await this.sessionStatus.listen();
-    const wizardUnlisten = await window.TauriBridge.event.listen(
-      "engine-wizard-closed",
-      (event) => {
-        this.initialSetup.closed(event.payload);
-      },
+    const wizardUnlisten = await window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
+      this.initialSetup.closed(event.payload),
     );
     this.unlisten.push(
       ...sessionUnlisten,
