@@ -93,7 +93,7 @@ move the area. The controls fade again when you move away.
 
 **Unreleased — moving subtitles.** Drag the translated text anywhere on the capture screen,
 including over the capture area.
-Between lines, point at the capture frame and drag **Drag to move subtitles**.
+Between lines, point at the capture frame and drag **Tip: Drag to move subtitles**.
 With the keyboard, tab to the subtitles and use the arrow keys; hold Shift for
 larger steps. The capture area stays put. The plate keeps the capture area's width and remembers
 its position across restarts on the same screen, with the same bounds and scaling.
