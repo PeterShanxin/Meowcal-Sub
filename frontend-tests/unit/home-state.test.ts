@@ -41,6 +41,7 @@ function snapshot(patch: Partial<UiSnapshot> = {}): UiSnapshot {
         offsetY: 10,
         maxWidth: 0,
         showDiagnostics: false,
+        showInScreenCapture: false,
         lightBackground: false,
       },
       translation: {

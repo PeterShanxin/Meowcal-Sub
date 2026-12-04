@@ -123,6 +123,7 @@ export class MeowcalApp extends LitElement {
         onRepair: () => void this.controller.openSetup(),
         onTest: () => void this.controller.testTranslation(),
         onDeveloper: (enabled) => this.controller.setDeveloperMode(enabled),
+        onShowInScreenCapture: (enabled) => void this.controller.setShowInScreenCapture(enabled),
         onDiagnostics: (showDiagnostics) => void this.controller.updateOverlay({ showDiagnostics }),
         onCheckUpdates: () => void this.controller.checkForUpdates(),
         onInstallUpdate: () => void this.controller.installUpdate(),

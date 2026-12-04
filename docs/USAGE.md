@@ -103,10 +103,11 @@ With the keyboard, tab to the subtitles and use the arrow keys; hold Shift for
 larger steps. The capture area stays put. The plate keeps the capture area's width and remembers
 its position across restarts on the same screen, with the same bounds and scaling.
 To put it back, double-click the subtitles or point at the plate and click the
-reset button in its top-right corner. While translation runs, Windows hides the
-subtitles, capture frame and toolbar from supported screenshots, screen recordings
-and streams. If Windows cannot hide the overlay, the subtitles stay outside the
-capture area.
+reset button in its top-right corner. By default, Windows hides the overlay from
+supported screenshots, recordings and streams. The unreleased **Settings → Show
+overlay in recordings and streams** option changes this the next time you start
+translation. When Windows does not exclude the overlay, Meowcal keeps translated
+subtitles outside the OCR region to avoid reading its own output.
 
 Home shows readiness through the primary button: preparation disables it and
 shows a spinner; **Select subtitle area**

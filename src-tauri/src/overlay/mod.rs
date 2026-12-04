@@ -160,6 +160,12 @@ pub async fn show_overlay(app: &AppHandle, selection: &CaptureSelection) -> Resu
         }
     };
 
+    let include_in_capture =
+        crate::sync_utils::lock_or_recover(&app.state::<crate::app_state::AppState>().config)
+            .overlay
+            .show_in_screen_capture;
+    window_capture::apply(app, &window, !include_in_capture)?;
+
     window
         .set_ignore_cursor_events(true)
         .map_err(|e| format!("Failed to make overlay click-through: {}", e))?;

@@ -340,6 +340,9 @@ export class AppController {
       void this.saveSettings(true).catch(() => {});
     }, 250);
   }
+  async setShowInScreenCapture(enabled: boolean): Promise<void> {
+    await this.editSettings((settings) => (settings.overlay.showInScreenCapture = enabled));
+  }
   async updatePreference(
     kind: "minimizeToTray" | "autoCheckUpdates",
     enabled: boolean,
