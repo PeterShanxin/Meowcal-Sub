@@ -12,13 +12,15 @@ const shape = (size: Size) => ({ ...islandDimensions(size), borderRadius: `${siz
 
 /**
  * Says goodbye after an exit: the island shows the farewell line, rolls up
- * into a ball around its glyph, then pops. The returned stop() ends it early,
- * for a new session that opens before the goodbye has finished.
+ * into a ball around its glyph, then pops. place() anchors the island for the
+ * farewell line before it grows. The returned stop() ends it early, for a new
+ * session that opens before the goodbye has finished.
  */
 export function playFarewell(
   surface: HTMLElement,
   face: HTMLElement,
   note: HTMLElement,
+  place: (size: Size) => void,
 ): { done: Promise<void>; stop: () => void } {
   const running: Animation[] = [];
   let stopped = false;
@@ -52,6 +54,7 @@ export function playFarewell(
       ],
       { duration: 300, delay: 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" },
     );
+    place(line);
     Object.assign(surface.style, shape(line));
     await play(surface, [shape(from), shape(line)], islandTiming(false, false));
     if (stopped) return;

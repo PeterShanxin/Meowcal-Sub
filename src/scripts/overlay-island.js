@@ -378,7 +378,8 @@ export async function setupIsland({
       }
       if (!visible && exiting && !returnHome && !reduced.matches && !surface.hidden) {
         resize?.cancel();
-        const current = (farewell = playFarewell(surface, face, note));
+        const place = (line) => getRegion() && anchor(surface, getRegion(), line);
+        const current = (farewell = playFarewell(surface, face, note, place));
         void current.done.then(() => farewell === current && endFarewell());
         return;
       }

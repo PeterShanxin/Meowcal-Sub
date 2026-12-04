@@ -73,6 +73,26 @@ test("a session that opens during the goodbye gets its controls back", async ({ 
   await expect(exit).toBeEnabled();
 });
 
+test("the goodbye is placed for its own width beside a capture at the screen edge", async ({
+  page,
+}) => {
+  await openOverlay(page, { x: 8, y: 300, width: 100, height: 80 });
+  await page.getByRole("button", { name: "Exit translation", exact: true }).click();
+  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", false));
+  const note = page.getByRole("status").filter({ hasText: "Translation stopped." });
+  await expect(note).toBeVisible();
+  await page.waitForTimeout(900); // the spring has settled and the goodbye is holding
+  const fit = await page.evaluate(() => {
+    const island = document.getElementById("translation-island").getBoundingClientRect();
+    const text = document.querySelector(".island-farewell").getBoundingClientRect();
+    return {
+      inside: text.left >= island.left && text.right <= island.right,
+      onScreen: island.left >= 0 && island.right <= innerWidth,
+    };
+  });
+  expect(fit).toEqual({ inside: true, onScreen: true });
+});
+
 test("reduced motion folds the island without a goodbye", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openOverlay(page);
