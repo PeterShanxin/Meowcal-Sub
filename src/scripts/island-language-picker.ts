@@ -19,7 +19,6 @@ export function setupLanguagePicker(
   model: TranslationIsland,
   render: () => void,
   commit: (session: Session) => void,
-  clearPlate: () => void,
 ) {
   const find = <T extends HTMLElement>(selector: string) => face.querySelector<T>(selector)!;
   const pairButton = find<HTMLButtonElement>("#island-pair");
@@ -30,8 +29,9 @@ export function setupLanguagePicker(
   let available: Set<string> | undefined;
   let opening = 0;
 
+  // The plate clears when the replacement session commits or the old one is interrupted; a
+  // rejected preflight leaves the old session and its current line in place.
   const choose = (next: LanguagePair) => {
-    clearPlate();
     void model.choose(
       next,
       (sessionId, pair) =>

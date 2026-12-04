@@ -97,6 +97,8 @@ test("Chinese picker reports a failed change and honors reduced motion on close"
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const pair = await controls(page, "zh-CN");
+  const line = await page.locator("#subtitle-text").textContent();
+  expect(line).toBeTruthy();
   await pair.click();
   await expect(page.getByRole("dialog", { name: "翻译语言" })).toBeVisible();
   await page.evaluate(
@@ -107,6 +109,7 @@ test("Chinese picker reports a failed change and honors reduced motion on close"
   );
   await page.getByRole("button", { name: "互换" }).click();
   await expect(page.getByRole("alert")).toContainText("无法启动该源语言的文字识别");
+  await expect(page.locator("#subtitle-text")).toHaveText(line);
   await expect(
     page.getByRole("radiogroup", { name: "源语言" }).getByRole("radio", { name: "日语" }),
   ).toBeChecked();

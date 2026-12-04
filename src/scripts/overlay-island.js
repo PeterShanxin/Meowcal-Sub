@@ -100,7 +100,7 @@ export async function setupIsland({
   function changedLanguages(session) {
     if (model.replace(session)) clearPlate();
   }
-  const paintPicker = setupLanguagePicker(face, model, render, changedLanguages, clearPlate);
+  const paintPicker = setupLanguagePicker(face, model, render, changedLanguages);
   function paint(view) {
     const kind = view.kind;
     const stacked = ["failed", "interrupted", "engineStopped"].includes(kind);
