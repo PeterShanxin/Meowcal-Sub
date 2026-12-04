@@ -62,7 +62,6 @@ export const overlayMessages = {
   },
   "overlay.style": { en: "Subtitle style", "zh-CN": "字幕样式" },
   "overlay.exit": { en: "Exit translation", "zh-CN": "退出翻译" },
-  "overlay.exitHome": { en: "Exit translation and return to Home", "zh-CN": "退出翻译并返回首页" },
   "overlay.exiting": { en: "Exiting translation…", "zh-CN": "正在退出翻译…" },
   "overlay.exitFailed": {
     en: "Couldn’t exit translation. Try again.",
@@ -73,6 +72,10 @@ export const overlayMessages = {
     "zh-CN": "屏幕捕获仍在停止，请稍后重试退出翻译。",
   },
   "overlay.home": { en: "Exit to Home", "zh-CN": "退出并返回首页" },
+  "overlay.farewell": {
+    en: "Translation stopped. Meowcal Sub is still running.",
+    "zh-CN": "翻译已停止，妙影仍在后台运行",
+  },
   "overlay.closeStyle": { en: "Close subtitle style", "zh-CN": "关闭字幕样式" },
   "overlay.textSize": { en: "Text size", "zh-CN": "文字大小" },
   "overlay.background": { en: "Background", "zh-CN": "背景" },

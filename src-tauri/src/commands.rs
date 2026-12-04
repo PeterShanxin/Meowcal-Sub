@@ -1,7 +1,6 @@
 use crate::app_state::AppState;
 use crate::config::{save_config, AppConfig, CaptureRegion};
 use crate::engine_status::{self, EngineStatusSnapshot};
-use crate::event_payloads::TranslationPayload;
 use crate::llm::{
     BackendInfo, FoundryLocalBackend, FoundryLocalPhase, TranslationDiagnostics,
     TranslationManager, TranslationOutcome, TranslatorBackend,
@@ -14,7 +13,7 @@ use crate::wizard_contracts::WizardTranslationTest;
 use crate::{hy_mt_installer, hy_mt_runtime};
 use serde::Serialize;
 use std::time::{Duration, Instant};
-use tauri::{async_runtime, AppHandle, Emitter, State};
+use tauri::{async_runtime, AppHandle, State};
 use tracing::{info, warn};
 
 #[tauri::command]
@@ -308,20 +307,7 @@ pub async fn start_translation(
 /// Called from JavaScript: `await invoke('stop_translation');`
 #[tauri::command]
 pub async fn stop_translation(state: State<'_, AppState>, app: AppHandle) -> Result<(), String> {
-    let _control = state.session_lifecycle.lock_for_stop().await;
-    info!("Stopping translation...");
-    let stopped_session_id = state.stop_capture().await?;
-
-    if let Err(error) = overlay::preparation::fold(&app).await {
-        warn!("Failed to hide overlay window: {error}");
-    }
-    let _ = app.emit(
-        "translation-update",
-        TranslationPayload::stopped(stopped_session_id, 0),
-    );
-
-    info!("✅ Translation stopped!");
-    Ok(())
+    overlay::commands::stop_session(&state, &app, overlay::preparation::OVERLAY_FOLD_GRACE).await
 }
 
 // =============================================================================

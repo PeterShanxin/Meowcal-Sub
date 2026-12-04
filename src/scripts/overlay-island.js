@@ -4,7 +4,8 @@ import { languageLabel } from "../ui/languages";
 import { TranslationIsland } from "./translation-island";
 import { cancelPreparation, listenOverlaySession } from "./overlay-session";
 import { setupLanguagePicker } from "./island-language-picker";
-import { islandTiming } from "./island-motion";
+import { islandDimensions as dimensions, islandTiming } from "./island-motion";
+import { playFarewell } from "./island-farewell";
 
 export function controlsActive(frame) {
   return (
@@ -14,13 +15,6 @@ export function controlsActive(frame) {
 }
 
 const dot = { width: 12, height: 12 };
-function dimensions({ width, height }) {
-  return {
-    width: `${width}px`,
-    height: `${height}px`,
-    borderRadius: `${Math.min(height / 2, 20)}px`,
-  };
-}
 
 // Repositioning and cursor polling must not repeat a live-region announcement.
 function setText(element, value) {
@@ -79,6 +73,7 @@ export async function setupIsland({
   const model = new TranslationIsland();
   const surface = document.getElementById("translation-island");
   const face = surface.querySelector(".island-face");
+  const note = surface.querySelector(".island-farewell");
   const find = (selector) => face.querySelector(selector);
   const style = find("#settings-button"),
     exit = find("#exit-translation-button");
@@ -93,7 +88,9 @@ export async function setupIsland({
   let timer,
     resize,
     exiting = false,
-    exitError;
+    returnHome = false,
+    exitError,
+    farewell;
   let previous = "hidden",
     size = dot;
 
@@ -116,7 +113,7 @@ export async function setupIsland({
     cancel.hidden = kind !== "preparing";
     home.hidden = !stacked;
     home.disabled = exit.disabled = exiting;
-    exit.title = t(exiting ? "overlay.exiting" : "overlay.exitHome");
+    exit.title = t(exiting ? "overlay.exiting" : "overlay.exit");
     exit.removeAttribute("data-i18n-title");
     target.hidden = kind !== "started";
     message.hidden = kind === "controls";
@@ -166,6 +163,7 @@ export async function setupIsland({
     if (resize?.playState === "running") hitFrame = requestAnimationFrame(trackMorph);
   }
   function render() {
+    if (farewell) return;
     clearTimeout(timer);
     const faded = frame.classList.contains("faded");
     model.frameFade(faded);
@@ -259,6 +257,13 @@ export async function setupIsland({
     if (focused && !face.hidden && !focused.getClientRects().length) focusAction();
   }
 
+  function endFarewell() {
+    farewell = null;
+    previous = "hidden";
+    size = dot;
+    surface.dataset.state = "hidden";
+  }
+
   function focusAction() {
     if (!surface.hidden)
       [...face.querySelectorAll("button:not(:disabled)")]
@@ -276,15 +281,16 @@ export async function setupIsland({
     render();
     scheduleFade();
   }
-  async function leave() {
+  async function leave(home = false) {
     if (exiting) return;
     const view = model.view(performance.now());
     if (view.kind === "preparing") return cancelPreparation(view.requestId, bridge.invoke);
     exiting = true;
+    returnHome = home;
     exitError = null;
     render();
     try {
-      await bridge.invoke("exit_translation");
+      await bridge.invoke("exit_translation", { returnHome: home });
     } catch (reason) {
       exitError = String(reason).includes("Capture is still stopping")
         ? "overlay.captureStopping"
@@ -294,8 +300,8 @@ export async function setupIsland({
       render();
     }
   }
-  cancel.onclick = leave;
-  exit.onclick = home.onclick = leave;
+  cancel.onclick = exit.onclick = () => leave();
+  home.onclick = () => leave(true);
   surface.addEventListener("mouseenter", onInteraction);
   surface.addEventListener("focusin", onInteraction);
   window.addEventListener("focus", revealControls);
@@ -304,7 +310,7 @@ export async function setupIsland({
     if (event.key === "Tab") revealControls();
   });
   const handlers = {
-    "overlay-exit-requested": leave,
+    "overlay-exit-requested": () => leave(),
     "overlay-focus-lost": () => model.closePicker(),
     "overlay-preparing": (p) => {
       model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0));
@@ -366,6 +372,17 @@ export async function setupIsland({
     visibility(visible) {
       exitError = null;
       model.visibility(visible);
+      if (farewell) {
+        farewell.stop();
+        endFarewell();
+      }
+      if (!visible && exiting && !returnHome && !reduced.matches && !surface.hidden) {
+        resize?.cancel();
+        const place = (line) => getRegion() && anchor(surface, getRegion(), line);
+        const current = (farewell = playFarewell(surface, face, note, place));
+        void current.done.then(() => farewell === current && endFarewell());
+        return;
+      }
       render();
     },
     translation(payload) {
