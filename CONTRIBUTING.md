@@ -307,14 +307,33 @@ Any user-visible behavior change resets the relevant manual gate. Record:
 - expected and observed result;
 - logs, screenshots, or timings when relevant.
 
-For native overlay or hit-test changes, play the same subtitled scene in a
-hardware-accelerated browser on the same display before and after the change.
-Test both a windowed and a fullscreen player. Move the pointer from the picture
-onto the OCR frame, subtitle plate, and toolbar, then back. Check the moving
-picture itself: neither a black video under visible controls nor a grey screen
-is a pass. Verify resize, subtitle drag, toolbar clicks and click-through away
-from those surfaces. Name the player, display and build. A translated line in
-the log or a screenshot that excludes the overlay cannot prove this gate.
+### Browser video and floating windows
+
+Run this check for changes to overlay rendering, capture exclusion, or hit testing.
+
+1. Use Chrome on Windows with graphics acceleration enabled. Apple TV playback
+   reproduced the black or grey video in the maintainer's laptop test for
+   [#401](https://github.com/PeterShanxin/Meowcal-Sub/pull/401); use it where
+   available, or use another authorized browser fixture that reproduces on an
+   affected build. No specific subscription or title is required.
+2. For a fix, first confirm that the affected build reproduces the black or
+   grey video in that setup. Then run the candidate with the same clip and
+   playback segment, browser settings, display, and scaling. If the affected
+   build no longer reproduces, report that limitation rather than calling
+   the comparison a pass.
+3. Test windowed and full-screen playback. While translation runs, move the
+   pointer from the video onto the OCR frame, subtitle box, and translation
+   island, then back. Confirm that the moving video stays visible. Check OCR
+   resize, subtitle drag, island controls, and clicks outside the overlay.
+4. YouTube in Chrome and Windows Photos did not reproduce the issue in the
+   maintainer's laptop tests. Use them as optional comparison cases, not as
+   substitutes for a browser scene that reproduces on an affected build. Do not
+   infer a specific cause from which players were affected.
+
+Record the App build, Windows build, browser version and graphics-acceleration
+setting, player or fixture, display and scaling, and results for each playback
+mode. State whether you observed the physical display or a stream. A translated
+line in the log or an image that excludes the overlay does not prove this check.
 
 Do not close a `gate:manual-validation` issue from unit tests alone.
 

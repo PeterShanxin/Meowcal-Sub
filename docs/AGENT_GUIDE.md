@@ -378,6 +378,10 @@ tested commit. Do not reuse an earlier manual pass after changing behavior.
 Report hardware architecture, Windows build, scenario, observed result, and
 relevant logs or timing.
 
+For overlay rendering, capture exclusion, or hit-test changes, run the
+[browser video and floating windows check](../CONTRIBUTING.md#browser-video-and-floating-windows).
+A desktop player that passes does not substitute for reproducing in a browser.
+
 For subtitle-gate regressions, the existing reproduction page and the offline
 [moving-scene fixture](../evals/band-gate/README.md) are accepted native inputs.
 Authored cue timings and negative controls make these regressions reproducible
