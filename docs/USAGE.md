@@ -81,11 +81,12 @@ also ends the session.
 in the taskbar, Task View, or <kbd>Alt</kbd>+<kbd>Tab</kbd>. Point at it to show
 its controls, or click the toolbar to give it keyboard focus.
 
-In the upcoming version, while Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
+While Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
 opens the selector on the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
 starts with the saved area on that screen. If there is no valid saved area,
 it opens the selector instead. Open **Settings** → **Global shortcuts** to turn
 them off or focus either field and press a new combination.
+**Unreleased:** while translation is running, the saved-area shortcut stops it.
 
 **Unreleased — adjusting the capture area.** Point near the frame to show it.
 Drag the outside edge or a corner to resize; drag just inside the outline to
