@@ -150,23 +150,41 @@ Handle errors by their effect on the process:
   usable. Correct the request or wait for readiness; do not restart Core only
   because of them.
 
-## Snapdragon Automatic acceleration
+## Automatic profile
 
-On the qualified Windows ARM64 X1E80100 with a started Hexagon 30.0.215.0
-driver, Install/Repair can provision a pinned HTP runtime beside the existing
-fallback. `ready` is offline. It can adopt the verified optional files from a
-sibling Core partition and reports `acceleration: "npu"` after a real HY-MT
-sample succeeds. `forceCpu` bypasses optional provisioning and launch. Devices
-with other drivers, or an unavailable optional component, use the existing
-GPU/CPU policy.
+An API 1 Core advertising `automaticProfile` measures two fixed Chinese-to-English
+subtitle translations on each eligible installed backend, sequentially. Setup
+and the first uncached offline `ready` use the same GGUF and prompts. The Core
+limits the comparison to 45 seconds. Candidates must finish both translations
+with plausible meaning and a clean stop. It considers the slower cue, then
+worker CPU time and private commit for candidates within 15% of the fastest.
+Low system headroom defers measurement. Compatibility selects CPU directly.
 
-The worker opens the same GGUF and uses the existing API 1 completion contract.
-NPU failure retires the child and selects the fallback on readiness. A process
-latch and a 15-minute on-disk cooldown cover replacement Core processes.
-Install/Repair clears the cooldown after successful verification. Sub 2
-continues to own its BGE server, model and subtitle matching.
+The partition's `automatic-profile.v1.json` holds only the authored probe
+measurements. The cache key covers the policy revision, artifact pins, Core
+version, architecture, CPU capacity, Windows build, display adapters and their
+drivers, and the signed NPU component. A change triggers calibration at the next
+cold readiness check. A partial comparison can be retried after one hour.
+Normal cached readiness verifies the selected worker with a real translation.
+Runtime corruption checks, the CPU latch and the NPU cooldown also apply after
+calibration. RAM figures are worker private commit, not total device memory.
 
-[Installation, licensing, tested hardware and product measurements](../docs/evidence/2026-12-05-snapdragon-automatic.md)
+Clients may query `automaticProfile {}`. It returns `componentId`, `downloadBytes`,
+`offer`, `canDownload`, `canCalibrate`, `cpuLocked` and `selected`. The additive
+`configureAutomatic` method takes a single `action`. Use `claim` at Start for a
+one-time offer, `skip` to defer benchmarking for this start, `download` for
+explicit optional provisioning with progress, and `calibrate` for a manual
+comparison. Older API 1 cores continue through their original readiness path.
+
+On ARM64 the signed v73 worker requires a present, started Qualcomm compute
+accelerator, a driver and a recognized first-generation X Elite/Plus SoC.
+OpenCL keeps the narrower, tested Adreno driver guard. On Windows x64 the
+installed Vulkan runtime must open a real hardware device and pass the
+translation checks. Eligible installations can reuse verified sibling files.
+Only an explicit setup or an accepted component download uses the network.
+Sub 2 owns its BGE process and subtitle matching.
+
+[Snapdragon package, license and original hardware evidence](../docs/evidence/2026-12-05-snapdragon-automatic.md)
 
 ## Inference recovery
 

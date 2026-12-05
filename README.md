@@ -112,7 +112,9 @@ text clarity, and what screen capture can actually see. Stylized fonts,
 fast-changing text, and protected video can cause missing or incorrect results.
 Translation is not instant or error-free; speed depends on your PC and the text.
 
-**GPU support differs by architecture.** ARM64 gates Adreno acceleration to
+With the upcoming Core, Automatic measures two short translations on each eligible local backend. On supported Snapdragon PCs, Start offers the optional accelerator once. Settings shows the measured choice and lets you recalibrate.
+
+**GPU support in the current release differs by architecture.** ARM64 gates Adreno acceleration to
 validated hardware/drivers and can retry on CPU after a GPU readiness timeout.
 The x64 build uses Vulkan only on a discrete GPU, runs on CPU otherwise, and can
 also retry on CPU after a GPU readiness timeout. If GPU translation misbehaves on either

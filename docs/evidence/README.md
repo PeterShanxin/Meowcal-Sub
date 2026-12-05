@@ -6,6 +6,8 @@ identity, output shape, validator decisions, and latency. They intentionally
 exclude OCR source text, model output text, configuration paths, and machine
 identifiers.
 
+[Automatic calibration on ARM64 and x64](2026-12-06-automatic-profile.md) records backend selection, upgrade behavior, cached startup, and recovery with the same HY-MT GGUF.
+
 ## Publishing evidence
 
 Every published evidence file or PR evidence section states:

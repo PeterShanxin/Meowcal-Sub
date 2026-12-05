@@ -417,6 +417,17 @@ requirements.
 
 ### How does GPU support differ by architecture?
 
+With a Core that supports calibration, Automatic checks short translations
+during setup and saves the result. A compatible Snapdragon PC with an existing
+installation may offer a small optional runtime at Start. Choose **Download and
+translate** to install and calibrate it, or **Skip and translate** to use the
+installed engine immediately. To revisit the choice, open **Settings → Engine
+and updates → Automatic acceleration**. Compatibility runs translation on CPU.
+The current release pin determines which controls appear.
+
+Earlier Core packages use the following GPU rules.
+
+
 **ARM64:** Adreno acceleration is gated to validated hardware/driver combinations.
 Other configurations take the CPU policy. A GPU readiness timeout can trigger
 one CPU retry within the existing startup deadline.
