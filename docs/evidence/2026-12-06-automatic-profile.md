@@ -49,6 +49,18 @@ A ROG NUC15JNKU7X4 (Core Ultra 7 255HX, 32 GB, Windows 11 build 26300) had both 
 
 All 12 translations matched the #420 output exactly in both candidate runs. Both versions ran the same GPU worker. These short runs establish the cost of selection and cache reuse on this machine. Differences of a few milliseconds are too small to establish a faster translator. The old and candidate Core binaries had SHA-256 `07d932482da8e92e5243fc9f8ef0899221c966c053618b15edb5039879e89093` and `1ed24f26c821da95cec765b1a51e53258c3af5bf3f0a0447bf5b7cbf030d57bc`. The runtime enumerated the RTX as Vulkan0 and Intel graphics as Vulkan1. With this GPU result still cached, a fresh Compatibility session selected CPU, completed 12/12 translations, and reported 194 ms P50 and 220 ms P95. Desktop capture and presentation were exercised on ARM64.
 
+## Native application on the Honor internal display
+
+The ARM64 release-mode Tauri app and the packaged Shared Core came from `945a2d130e35b1d8b2853d4d2c4c060501df5bf6`. Their SHA-256 values were `455ee7994da3837906b03e1ec6febac0542351cf205cd29e2bbf4774d881fb68` and `733fbad20050ae314ea11aec47ab52d64a0b6e1bbc9f1f38c0b091cedf9ff18e`. The private app profile used Automatic, production OCR, an English-to-Chinese authored video, and the 3120 × 2080 internal panel at 200% scaling. Process identity and the production subtitle plate were observed independently.
+
+A fresh app profile and empty asset partition showed Welcome and the model terms. After consent, the fixture made previously downloaded, verified assets available in a sibling Core partition. Production Setup imported those files, checked the workers on this PC and completed in 74.97 s from the Setup click. The first Start used NPU. The production plate displayed 28 translated updates. End-to-end latency for those completed cues was 774 ms P50 and 1,198 ms P95. Stop returned in 854 ms and Start was acknowledged in 182 ms. This run covers first-time setup with reusable assets, including app verification and UI. The previously published model was not fetched again.
+
+![Four observed stages of the native Setup wizard](automatic-profile/first-setup.gif)
+
+With the reviewed accelerator already installed and a valid device cache, the app selected NPU and translated on HTP0. Terminating only that worker during playback started the owned Adreno worker after 8.52 s. The first matching translated text appeared on the subtitle plate after 25.99 s. Eighteen post-fault translations reached the plate during the run. Across both sides of the fault there were 21 translations, with 1,025 ms median and 1,692 ms P95 pipeline time for completed cues. The time through the interruption is reported separately because completed-cue latency alone would hide the gap. Stop returned in 857 ms and the next Start was acknowledged in 143 ms.
+
+![Authored subtitle rendered by the production plate after NPU loss](automatic-profile/recovered-subtitle.png)
+
 ## Interrupted upgrades
 
 During the native upgrade test, the canonical upstream endpoint sent 1,378 bytes and then stopped making progress. The candidate at `e9f09cb` eventually returned to the installed GPU, published local translations and completed Stop and Start without offering the download again. A separate 30-second fetch of the canonical 13.5 MB asset received only 3.67 MB. The former three-minute cap for a 112.6 MB transfer would also reject some healthy slow connections.
