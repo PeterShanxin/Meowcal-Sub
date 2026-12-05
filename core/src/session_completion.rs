@@ -1,6 +1,25 @@
 use super::*;
 use std::io::Write;
-use tokio::time::{sleep_until, timeout_at, Instant};
+use tokio::time::{error::Elapsed, sleep_until, timeout_at, Instant};
+
+type CompletionResult = Result<Result<Value, Error>, Elapsed>;
+
+#[derive(Debug, PartialEq, Eq)]
+enum WorkerDisposition {
+    Discard,
+    RecoverNextCue,
+    Standby,
+}
+
+fn worker_disposition(recovery: bool, result: &CompletionResult) -> WorkerDisposition {
+    match (recovery, result) {
+        // A recovery attempt gets one cue. If it failed, the following cue
+        // must not queue behind the same single-thread worker.
+        (true, Err(_) | Ok(Err(_))) => WorkerDisposition::Discard,
+        (false, Err(_)) => WorkerDisposition::RecoverNextCue,
+        (_, Ok(_)) => WorkerDisposition::Standby,
+    }
+}
 
 impl Session {
     pub(super) async fn complete(&mut self, params: &CompletionParams) -> Result<Value, Error> {
@@ -16,15 +35,18 @@ impl Session {
             }
         })
         .await;
-        if let Some(worker) = &mut self.cpu_worker {
-            worker.use_for_next_cue = result.is_err();
+        match worker_disposition(recovery, &result) {
+            WorkerDisposition::Discard => self.cpu_worker = None,
+            disposition => {
+                if let Some(worker) = &mut self.cpu_worker {
+                    worker.use_for_next_cue = disposition == WorkerDisposition::RecoverNextCue;
+                }
+            }
         }
         let mut response = match result {
             Err(_) => return Err(Error::new("TRANSPORT_ERROR", "Local completion timed out")),
             Ok(Err(error)) => {
-                if recovery {
-                    self.cpu_worker = None;
-                } else if error.code == "NOT_READY" {
+                if !recovery && error.code == "NOT_READY" {
                     self.stop();
                 }
                 return Err(error);
@@ -91,5 +113,50 @@ impl Session {
             }
         }
         request.await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn consecutive_timeouts_discard_recovery_worker() {
+        let time_out = || async {
+            timeout_at(
+                Instant::now() + Duration::from_millis(1),
+                std::future::pending::<Result<Value, Error>>(),
+            )
+            .await
+        };
+
+        let primary_timeout = time_out().await;
+        let primary_disposition = worker_disposition(false, &primary_timeout);
+        assert_eq!(primary_disposition, WorkerDisposition::RecoverNextCue);
+
+        let recovery_timeout = time_out().await;
+        let next = worker_disposition(
+            primary_disposition == WorkerDisposition::RecoverNextCue,
+            &recovery_timeout,
+        );
+        assert_eq!(next, WorkerDisposition::Discard);
+    }
+
+    #[test]
+    fn completed_recovery_returns_to_primary_or_drops_failed_worker() {
+        let success = Ok(Ok(serde_json::json!({})));
+        let failure = Ok(Err(Error::new("NOT_READY", "Recovery worker stopped")));
+        assert_eq!(
+            worker_disposition(true, &success),
+            WorkerDisposition::Standby
+        );
+        assert_eq!(
+            worker_disposition(true, &failure),
+            WorkerDisposition::Discard
+        );
+        assert_eq!(
+            worker_disposition(false, &failure),
+            WorkerDisposition::Standby
+        );
     }
 }
