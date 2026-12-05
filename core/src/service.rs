@@ -27,7 +27,8 @@ struct Session {
     legacy_roots: Vec<PathBuf>,
     lease: Option<Lease>,
     endpoint: Option<String>,
-    gpu: bool,
+    acceleration: Option<&'static str>,
+    npu_timed_out: bool,
     offline_scan: Option<tokio::task::JoinHandle<bool>>,
     inference: crate::inference_health::InferenceHealth,
     reclaimed: bool,
@@ -183,7 +184,8 @@ impl Service {
             legacy_roots: hello.legacy_roots,
             lease: None,
             endpoint: None,
-            gpu: false,
+            acceleration: None,
+            npu_timed_out: false,
             offline_scan: None,
             inference: Default::default(),
             reclaimed: false,
@@ -207,12 +209,19 @@ impl Drop for Service {
 }
 
 impl Session {
+    fn reject_npu(&self) {
+        if self.acceleration == Some("npu") {
+            crate::snapdragon::quarantine(&self.paths);
+        }
+    }
+
     fn stop(&mut self) {
         hy_mt_runtime::shutdown_owned();
         self.inference.reset_engine();
         self.endpoint = None;
         self.cpu_worker = None;
-        self.gpu = false;
+        self.acceleration = None;
+        self.npu_timed_out = false;
         self.lease = None;
     }
 
@@ -221,7 +230,9 @@ impl Session {
         if self.endpoint.is_some() && hy_mt_runtime::is_healthy(&config).await {
             return Ok(());
         }
+        self.reject_npu();
         self.stop();
+        crate::snapdragon::import_offline(&self.paths).await;
         self.lease = Some(Lease::acquire(&self.paths.root, false, Duration::from_secs(10)).await?);
         if storage::verify(&self.paths, &self.manifest).await.is_err() {
             self.lease = None;
@@ -248,7 +259,14 @@ impl Session {
                 Some(Lease::acquire(&self.paths.root, false, Duration::from_secs(10)).await?);
             storage::verify(&self.paths, &self.manifest).await?;
         }
-        let result = hy_mt_runtime::ensure_ready(&config, Duration::from_secs(90), progress).await;
+        let result = hy_mt_runtime::ensure_automatic(
+            &self.paths,
+            &config,
+            &self.manifest,
+            Duration::from_secs(90),
+            progress,
+        )
+        .await;
         match result {
             Ok(endpoint) => {
                 if hy_mt_runtime::cpu_locked() {
@@ -266,7 +284,7 @@ impl Session {
                         ));
                     }
                 }
-                self.gpu = hy_mt_runtime::owned_acceleration() == Some("gpu");
+                self.acceleration = hy_mt_runtime::owned_acceleration();
                 self.endpoint = Some(endpoint);
                 if !std::mem::replace(&mut self.reclaimed, true) {
                     let (paths, manifest) = (self.paths.clone(), self.manifest.clone());
@@ -319,6 +337,7 @@ impl Session {
         let config = self.paths.managed_config(&self.manifest);
         let ready = self.endpoint.is_some() && hy_mt_runtime::is_healthy(&config).await;
         if self.endpoint.is_some() && !ready {
+            self.reject_npu();
             self.stop();
         }
         json!({"installed":installed,"ready":ready,"model":self.manifest.model.id,"version":CORE_VERSION,

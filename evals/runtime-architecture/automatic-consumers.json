@@ -1,0 +1,536 @@
+{
+  "before": {
+    "client": "sub1",
+    "backend": "gpu",
+    "coreSha256": "419def4f7d6c85b336a716f0b8e007b9df4e520504bc2ae0336e3e3155865d58",
+    "readyMs": 8359,
+    "semantic": null,
+    "samples": [
+      {
+        "case": "clock",
+        "repetition": 0,
+        "ms": 872.21,
+        "output": "Let’s not talk about the clock tower for now.",
+        "finish": "stop"
+      },
+      {
+        "case": "door",
+        "repetition": 0,
+        "ms": 425.79,
+        "output": "Close the door.",
+        "finish": "stop"
+      },
+      {
+        "case": "wait",
+        "repetition": 0,
+        "ms": 514.3,
+        "output": "请在这里等我一下。",
+        "finish": "stop"
+      },
+      {
+        "case": "key",
+        "repetition": 0,
+        "ms": 617.66,
+        "output": "The key is under the table.",
+        "finish": "stop"
+      },
+      {
+        "case": "train",
+        "repetition": 0,
+        "ms": 848.32,
+        "output": "The next train will depart at three o’clock.",
+        "finish": "stop"
+      },
+      {
+        "case": "negation",
+        "repetition": 0,
+        "ms": 788.32,
+        "output": "我从未说过她偷了那张地图。",
+        "finish": "stop"
+      },
+      {
+        "case": "history",
+        "repetition": 0,
+        "ms": 619.68,
+        "output": "I put it back there.",
+        "finish": "stop"
+      },
+      {
+        "case": "long",
+        "repetition": 0,
+        "ms": 1733.11,
+        "output": "After the last bus has left, we will cross the square and meet at the station across from the bridge.",
+        "finish": "stop"
+      },
+      {
+        "case": "clock",
+        "repetition": 1,
+        "ms": 1252.91,
+        "output": "Let’s not talk about the clock tower for now.",
+        "finish": "stop"
+      },
+      {
+        "case": "door",
+        "repetition": 1,
+        "ms": 549.82,
+        "output": "Close the door.",
+        "finish": "stop"
+      },
+      {
+        "case": "wait",
+        "repetition": 1,
+        "ms": 634.2,
+        "output": "请在这里等我一下。",
+        "finish": "stop"
+      },
+      {
+        "case": "key",
+        "repetition": 1,
+        "ms": 590.1,
+        "output": "The key is under the table.",
+        "finish": "stop"
+      },
+      {
+        "case": "train",
+        "repetition": 1,
+        "ms": 868.39,
+        "output": "The next train departs at three o’clock.",
+        "finish": "stop"
+      },
+      {
+        "case": "negation",
+        "repetition": 1,
+        "ms": 943.06,
+        "output": "我从未说过她偷了那张地图。",
+        "finish": "stop"
+      },
+      {
+        "case": "history",
+        "repetition": 1,
+        "ms": 471.61,
+        "output": "I put it back there.",
+        "finish": "stop"
+      },
+      {
+        "case": "long",
+        "repetition": 1,
+        "ms": 1484.3,
+        "output": "After the last bus has left, we will cross the square and meet at the station across from the bridge.",
+        "finish": "stop"
+      },
+      {
+        "case": "clock",
+        "repetition": 2,
+        "ms": 895.25,
+        "output": "Let’s not talk about the clock tower for now.",
+        "finish": "stop"
+      },
+      {
+        "case": "door",
+        "repetition": 2,
+        "ms": 350.41,
+        "output": "Close the door.",
+        "finish": "stop"
+      },
+      {
+        "case": "wait",
+        "repetition": 2,
+        "ms": 619.51,
+        "output": "请在这里等我一下。",
+        "finish": "stop"
+      },
+      {
+        "case": "key",
+        "repetition": 2,
+        "ms": 563.79,
+        "output": "The key is under the table.",
+        "finish": "stop"
+      },
+      {
+        "case": "train",
+        "repetition": 2,
+        "ms": 866.55,
+        "output": "The next train departs at three o’clock.",
+        "finish": "stop"
+      },
+      {
+        "case": "negation",
+        "repetition": 2,
+        "ms": 995.0,
+        "output": "我从未说过她偷了那张地图。",
+        "finish": "stop"
+      },
+      {
+        "case": "history",
+        "repetition": 2,
+        "ms": 505.33,
+        "output": "I put it back there.",
+        "finish": "stop"
+      },
+      {
+        "case": "long",
+        "repetition": 2,
+        "ms": 1625.12,
+        "output": "After the last bus has left, we will cross the square and meet at the station across from the bridge.",
+        "finish": "stop"
+      },
+      {
+        "case": "clock",
+        "repetition": 3,
+        "ms": 920.91,
+        "output": "Let’s not talk about the clock tower for now.",
+        "finish": "stop"
+      },
+      {
+        "case": "door",
+        "repetition": 3,
+        "ms": 425.35,
+        "output": "Close the door.",
+        "finish": "stop"
+      },
+      {
+        "case": "wait",
+        "repetition": 3,
+        "ms": 660.53,
+        "output": "请在这里等我一下。",
+        "finish": "stop"
+      },
+      {
+        "case": "key",
+        "repetition": 3,
+        "ms": 634.21,
+        "output": "The key is under the table.",
+        "finish": "stop"
+      },
+      {
+        "case": "train",
+        "repetition": 3,
+        "ms": 900.06,
+        "output": "The next train departs at three o’clock.",
+        "finish": "stop"
+      },
+      {
+        "case": "negation",
+        "repetition": 3,
+        "ms": 1203.57,
+        "output": "我从未说过她偷了那张地图。",
+        "finish": "stop"
+      },
+      {
+        "case": "history",
+        "repetition": 3,
+        "ms": 654.32,
+        "output": "I put it back there.",
+        "finish": "stop"
+      },
+      {
+        "case": "long",
+        "repetition": 3,
+        "ms": 1864.81,
+        "output": "After the last bus has left, we will cross the square and meet at the station across from the bridge.",
+        "finish": "stop"
+      }
+    ]
+  },
+  "after": {
+    "client": "sub1",
+    "backend": "npu",
+    "coreSha256": "5c0777cfd6f131539cf75d48a1714dd200864171c1527050e9c73dfac0df9eb1",
+    "readyMs": 6168,
+    "semantic": null,
+    "samples": [
+      {
+        "case": "clock",
+        "repetition": 0,
+        "ms": 370.11,
+        "output": "Let’s not talk about the clock tower for now.",
+        "finish": "stop"
+      },
+      {
+        "case": "door",
+        "repetition": 0,
+        "ms": 187.44,
+        "output": "Close the door.",
+        "finish": "stop"
+      },
+      {
+        "case": "wait",
+        "repetition": 0,
+        "ms": 227.35,
+        "output": "请在这里等我一下。",
+        "finish": "stop"
+      },
+      {
+        "case": "key",
+        "repetition": 0,
+        "ms": 261.94,
+        "output": "The key is under the table.",
+        "finish": "stop"
+      },
+      {
+        "case": "train",
+        "repetition": 0,
+        "ms": 386.27,
+        "output": "The next train departs at three o’clock.",
+        "finish": "stop"
+      },
+      {
+        "case": "negation",
+        "repetition": 0,
+        "ms": 370.56,
+        "output": "我从未说过她偷了那张地图。",
+        "finish": "stop"
+      },
+      {
+        "case": "history",
+        "repetition": 0,
+        "ms": 246.21,
+        "output": "I put it back there.",
+        "finish": "stop"
+      },
+      {
+        "case": "long",
+        "repetition": 0,
+        "ms": 736.02,
+        "output": "After the last bus has left, we’ll cross the square again, and meet at the station across the bridge.",
+        "finish": "stop"
+      },
+      {
+        "case": "clock",
+        "repetition": 1,
+        "ms": 416.18,
+        "output": "Let’s not talk about the clock tower for now.",
+        "finish": "stop"
+      },
+      {
+        "case": "door",
+        "repetition": 1,
+        "ms": 188.69,
+        "output": "Close the door.",
+        "finish": "stop"
+      },
+      {
+        "case": "wait",
+        "repetition": 1,
+        "ms": 222.89,
+        "output": "请在这里等我一下。",
+        "finish": "stop"
+      },
+      {
+        "case": "key",
+        "repetition": 1,
+        "ms": 214.94,
+        "output": "The key is under the table.",
+        "finish": "stop"
+      },
+      {
+        "case": "train",
+        "repetition": 1,
+        "ms": 318.89,
+        "output": "The next train departs at three o’clock.",
+        "finish": "stop"
+      },
+      {
+        "case": "negation",
+        "repetition": 1,
+        "ms": 359.93,
+        "output": "我从未说过她偷了那张地图。",
+        "finish": "stop"
+      },
+      {
+        "case": "history",
+        "repetition": 1,
+        "ms": 186.77,
+        "output": "I put it back there.",
+        "finish": "stop"
+      },
+      {
+        "case": "long",
+        "repetition": 1,
+        "ms": 696.54,
+        "output": "After the last bus has left, we’ll cross the square again. We’ll meet at the station across the bridge.",
+        "finish": "stop"
+      },
+      {
+        "case": "clock",
+        "repetition": 2,
+        "ms": 358.53,
+        "output": "Let’s not talk about the clock tower for now.",
+        "finish": "stop"
+      },
+      {
+        "case": "door",
+        "repetition": 2,
+        "ms": 134.98,
+        "output": "Close the door.",
+        "finish": "stop"
+      },
+      {
+        "case": "wait",
+        "repetition": 2,
+        "ms": 231.2,
+        "output": "请在这里等我一下。",
+        "finish": "stop"
+      },
+      {
+        "case": "key",
+        "repetition": 2,
+        "ms": 308.94,
+        "output": "The key is under the table.",
+        "finish": "stop"
+      },
+      {
+        "case": "train",
+        "repetition": 2,
+        "ms": 369.71,
+        "output": "The next train departs at three o’clock.",
+        "finish": "stop"
+      },
+      {
+        "case": "negation",
+        "repetition": 2,
+        "ms": 360.34,
+        "output": "我从未说过她偷了那张地图。",
+        "finish": "stop"
+      },
+      {
+        "case": "history",
+        "repetition": 2,
+        "ms": 199.15,
+        "output": "I put it back there.",
+        "finish": "stop"
+      },
+      {
+        "case": "long",
+        "repetition": 2,
+        "ms": 753.4,
+        "output": "After the last bus has left, we’ll cross the square again. We’ll meet at the station across the bridge.",
+        "finish": "stop"
+      },
+      {
+        "case": "clock",
+        "repetition": 3,
+        "ms": 372.16,
+        "output": "Let’s not talk about the clock tower for now.",
+        "finish": "stop"
+      },
+      {
+        "case": "door",
+        "repetition": 3,
+        "ms": 152.87,
+        "output": "Close the door.",
+        "finish": "stop"
+      },
+      {
+        "case": "wait",
+        "repetition": 3,
+        "ms": 227.35,
+        "output": "请在这里等我一下。",
+        "finish": "stop"
+      },
+      {
+        "case": "key",
+        "repetition": 3,
+        "ms": 235.21,
+        "output": "The key is under the table.",
+        "finish": "stop"
+      },
+      {
+        "case": "train",
+        "repetition": 3,
+        "ms": 375.46,
+        "output": "The next train departs at three o’clock.",
+        "finish": "stop"
+      },
+      {
+        "case": "negation",
+        "repetition": 3,
+        "ms": 399.08,
+        "output": "我从未说过她偷了那张地图。",
+        "finish": "stop"
+      },
+      {
+        "case": "history",
+        "repetition": 3,
+        "ms": 267.83,
+        "output": "I put it back there.",
+        "finish": "stop"
+      },
+      {
+        "case": "long",
+        "repetition": 3,
+        "ms": 839.44,
+        "output": "After the last bus has left, we’ll cross the square again. We’ll meet at the station across the bridge.",
+        "finish": "stop"
+      }
+    ]
+  },
+  "sub2": {
+    "client": "sub2",
+    "backend": "npu",
+    "coreSha256": "5c0777cfd6f131539cf75d48a1714dd200864171c1527050e9c73dfac0df9eb1",
+    "readyMs": 50033,
+    "semantic": {
+      "matchedIndex": 1,
+      "score": 0.8620325367393014
+    },
+    "samples": [
+      {
+        "case": "clock",
+        "repetition": 0,
+        "ms": 348.01,
+        "output": "Let’s not talk about the clock tower for now.",
+        "finish": "stop"
+      },
+      {
+        "case": "door",
+        "repetition": 0,
+        "ms": 171.57,
+        "output": "Close the door.",
+        "finish": "stop"
+      },
+      {
+        "case": "wait",
+        "repetition": 0,
+        "ms": 197.58,
+        "output": "请在这里等我一下。",
+        "finish": "stop"
+      },
+      {
+        "case": "key",
+        "repetition": 0,
+        "ms": 245.63,
+        "output": "The key is under the table.",
+        "finish": "stop"
+      },
+      {
+        "case": "train",
+        "repetition": 0,
+        "ms": 343.23,
+        "output": "The next train departs at three o’clock.",
+        "finish": "stop"
+      },
+      {
+        "case": "negation",
+        "repetition": 0,
+        "ms": 318.5,
+        "output": "我从未说过她偷了那张地图。",
+        "finish": "stop"
+      },
+      {
+        "case": "history",
+        "repetition": 0,
+        "ms": 234.12,
+        "output": "I put it back there.",
+        "finish": "stop"
+      },
+      {
+        "case": "long",
+        "repetition": 0,
+        "ms": 660.33,
+        "output": "After the last bus has left, we’ll cross the square again, and meet at the station across the bridge.",
+        "finish": "stop"
+      }
+    ]
+  }
+}

@@ -41,8 +41,7 @@ pub(crate) fn adreno_gpu_allowed() -> bool {
     if !validated_adreno_gpu_present() {
         return false;
     }
-    let allowed =
-        available_memory().is_some_and(|(physical, commit)| headroom_allows_gpu(physical, commit));
+    let allowed = accelerator_headroom();
     if !allowed {
         use std::io::Write;
         let _ = writeln!(
@@ -52,6 +51,10 @@ pub(crate) fn adreno_gpu_allowed() -> bool {
         );
     }
     allowed
+}
+
+pub(crate) fn accelerator_headroom() -> bool {
+    available_memory().is_some_and(|(physical, commit)| headroom_allows_gpu(physical, commit))
 }
 
 fn headroom_allows_gpu(available_physical: u64, available_commit: u64) -> bool {

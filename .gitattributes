@@ -58,3 +58,6 @@
 # Embedded OCR models and their character list
 *.onnx binary
 core/models/ppocr/*.txt text eol=lf
+
+# Core verifies this embedded runtime notice byte-for-byte across builds.
+licenses/snapdragon/NOTICE.txt text eol=lf

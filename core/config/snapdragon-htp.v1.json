@@ -1,0 +1,83 @@
+[
+  {
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12948/llama-b12948-bin-win-cpu-arm64.zip",
+    "size": 13531389,
+    "sha256": "4239219232d7d0f332d0286adba2b827bc2c4b08acb381054116c03507dee32f",
+    "prefix": "",
+    "files": [
+      {
+        "name": "llama-server.exe",
+        "size": 10752,
+        "sha256": "afb1b8ab1bdaee994a6fe1d78d6c8d7093c182fe5d853b1ffd212418c958411e"
+      },
+      {
+        "name": "llama-server-impl.dll",
+        "size": 9135104,
+        "sha256": "d506f2502a2b32045b0295be76e8ce169d359ba6d2ef9c373094edd370f0ec19"
+      },
+      {
+        "name": "llama-common.dll",
+        "size": 7744512,
+        "sha256": "e6c169afac6dfe5610539b77c3f70a078e5569a4ffd422a2f96b1711632ae00f"
+      },
+      {
+        "name": "llama.dll",
+        "size": 3753984,
+        "sha256": "b53831371de52e8867be8edca1af5f9ac0ed4e2d645dc0126b9e4f5196a66f1f"
+      },
+      {
+        "name": "mtmd.dll",
+        "size": 2547712,
+        "sha256": "633620dc257214730407fee298be3709479309c7ccfeb9267b8f9106ac5357bd"
+      }
+    ]
+  },
+  {
+    "url": "https://github.com/qualcomm/GenieX/releases/download/v0.12.1/geniex-sdk-windows-arm64-v0.12.1.zip",
+    "size": 99056851,
+    "sha256": "cf15287f393edce2ffabed278b2004ca210790e57020de6af627d5b41b761799",
+    "prefix": "sdk-windows-arm64/lib/llama_cpp/",
+    "files": [
+      {
+        "name": "ggml.dll",
+        "size": 72704,
+        "sha256": "a257b3c5fd41d9d271620b9cad96f3707a88eebdc9ab3a4a44a996a551d5a97e"
+      },
+      {
+        "name": "ggml-base.dll",
+        "size": 720896,
+        "sha256": "e0dc95136daf76003232b9df4f91e8218a48361ec15c2129aae15a7f9674b06e"
+      },
+      {
+        "name": "ggml-cpu.dll",
+        "size": 902144,
+        "sha256": "0bb442a54569726f8eb3f50005cefd0277a36b1a2924b43310d22fe476b908d0"
+      },
+      {
+        "name": "ggml-opencl.dll",
+        "size": 4432896,
+        "sha256": "e3a9a38b7787cc0469ed81203918cb8f9fe17589e2f4f3dd3822c521d500d202"
+      },
+      {
+        "name": "ggml-hexagon.dll",
+        "size": 550912,
+        "sha256": "8d9f1b75f3740b8eefa2011e4b6280d1303e4733ed5a34ffef761630af99b807"
+      },
+      {
+        "name": "libggml-htp-v73.so",
+        "size": 1870216,
+        "sha256": "bd26aebe259cf17f91f334bd5bec8be671c47638a211918931f0e6ccfe74298b"
+      },
+      {
+        "name": "libggml-htp.cat",
+        "size": 13535,
+        "sha256": "ab9e02550d2abb2316d3f3005d5b03e870e050173dbc9c18325a5f49cd90d081"
+      },
+      {
+        "name": "libggml-htp.inf",
+        "size": 825,
+        "sha256": "8e8cfc91b9e7966734dc7924b021e5f6f5a2a5e30a431ce52a1dbbae789f4729"
+      }
+    ]
+  }
+]

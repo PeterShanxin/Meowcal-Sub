@@ -33,6 +33,8 @@ without the private material.
 
 ## Recorded evidence
 
+[Windows subtitle inference architecture](2026-12-05-inference-runtime-architecture.md) compares the current server, a direct C worker, Snapdragon HTP and alternate backends on authored subtitle workloads.
+
 [ARM64 CPU translation with subtitle history](2026-12-05-arm64-cpu-context-replay.md) measures the 35-character control and the first short cue after a timeout, including the context actually sent to the model.
 
 [Same-cue CPU racing on a fixed subtitle timeline](2026-12-05-arm64-cpu-hedge.md) compares the adaptive primary with a single-threaded same-cue challenger and records the immediate short cue after dual timeouts.

@@ -15,7 +15,15 @@ pub async fn install(
     progress: &(dyn Fn(String) + Send + Sync),
     root: PathBuf,
 ) -> Result<HyMtInstallPaths, String> {
-    install_with_download_policy(progress, root, true).await
+    let paths = install_with_download_policy(progress, root, true).await?;
+    if let Err(error) = crate::snapdragon::install(&paths, progress).await {
+        tracing::warn!("Optional Snapdragon runtime unavailable: {error}");
+        progress(
+            "The existing translation runtime is ready; Snapdragon acceleration is unavailable."
+                .into(),
+        );
+    }
+    Ok(paths)
 }
 
 pub async fn install_local(
