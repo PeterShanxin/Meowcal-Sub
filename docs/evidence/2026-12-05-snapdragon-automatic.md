@@ -45,7 +45,7 @@ Windows EMI rail counters were sampled for the reversed pair on AC. Ordinary who
 
 ### Worker loss, stop and recovery
 
-During an additional release-app playback run, the controller terminated only the app-owned HTP worker while its translated subtitles were visible. The same session launched the b10155 Adreno worker 3.34 seconds later and displayed the first replacement translation 16.62 seconds after the termination. Subsequent subtitles continued, and Stop, Start and Quit completed. A new Core process during cooldown translated on GPU. Explicit Repair and a new readiness check restored HTP. A separate Compatibility request selected CPU. Placing an unexpected inert file beside the optional DLLs also selected the healthy GPU fallback. These tests used only private task-owned assets.
+During an additional release-app playback run, the controller terminated only the app-owned HTP worker while its translated subtitles were visible. The same session launched the b10155 Adreno worker 3.34 seconds later and displayed the first replacement translation 16.62 seconds after the termination. Subsequent subtitles continued, and Stop, Start and Quit completed. A new Core process during cooldown translated on GPU. Explicit Repair and a new readiness check restored HTP. A separate Compatibility request selected CPU. A one-millisecond cue deadline returned a timeout, a normal completion then succeeded on HTP, and two successive one-millisecond deadlines caused the next readiness to select GPU. Placing an unexpected inert file beside the optional DLLs also selected the healthy GPU fallback. These tests used only private task-owned assets.
 
 **Before the worker was stopped**
 
