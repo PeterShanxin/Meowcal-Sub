@@ -157,7 +157,7 @@ impl Session {
                 // A concurrent repair may have replaced the base between leases.
                 storage::verify(&self.paths, &self.manifest).await?;
                 tokio::time::timeout(
-                    Duration::from_secs(180),
+                    Duration::from_secs(1800),
                     snapdragon::install(&self.paths, progress),
                 )
                 .await

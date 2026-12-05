@@ -24,7 +24,14 @@ pub async fn download_file(
     expected_size: Option<u64>,
     label: &str,
 ) -> Result<(), String> {
-    let client = download_client(DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_IDLE_TIMEOUT)?;
+    // An optional upgrade sits on the Start path with a working local engine.
+    // Keep resumable retries, but give back control promptly on a stalled CDN.
+    let (connect, idle) = if label == "Acceleration" {
+        (Duration::from_secs(5), Duration::from_secs(10))
+    } else {
+        (DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_IDLE_TIMEOUT)
+    };
+    let client = download_client(connect, idle)?;
     download_with_client(&client, progress, url, target, expected_size, label).await
 }
 
