@@ -167,6 +167,18 @@ output is strong only with a `length` stop. Duplicate receipts and identical
 request messages do not increase the streak. A successful probe retains recent
 strong evidence. Engine replacement invalidates outstanding receipts.
 
+On ARM64, ordinary CPU completions use multiple workers sized to the process's
+available cores. The logical batch size is 16 so llama.cpp can process a
+cancellation between batches. For the shipped CPU policy, a request still
+running halfway through its budget prompts Core to prepare a separate,
+single-threaded slot using the same mapped model. Only an actual completion
+timeout sends the next request to that slot. Waiting for readiness and translating share
+the new request's deadline. After that recovery attempt, ordinary requests return to the primary engine. A
+failed or timed-out recovery retires the auxiliary process. A primary completion in the first half of
+its budget releases the auxiliary process, as does session shutdown. Both
+explicit CPU selection and GPU fallback use this policy. Each engine tracks
+its own inference receipts. [ARM64 release measurements](../docs/evidence/2026-12-04-arm64-adaptive-cpu.md)
+
 Confirmed GPU failure emits the progress message `inferenceCpuLocked` before
 stopping the owned runtime, then loads and validates CPU. Status includes
 `cpuLocked`. Consumers retain this latch for the application lifetime and send

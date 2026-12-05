@@ -15,6 +15,7 @@ mod types;
 pub use recovery::{recover_inference, recover_transport, recovering, recovery_failed};
 
 use async_call::call_async;
+pub(crate) use async_call::{complete_with_deadline, CUE_TIMEOUT};
 pub use config::{
     configure_storage, register, register_headless, select_cpu_only, select_storage_root,
 };
@@ -133,22 +134,7 @@ pub async fn ready(timeout: Duration) -> Result<CoreStatus, String> {
 }
 
 pub async fn complete(request: Value, timeout_ms: u64) -> Result<Value, String> {
-    if recovering() {
-        return Err("CORE_INFERENCE_RECOVERING: Translation engine is recovering".into());
-    }
-    if recovery_failed() {
-        return Err("CORE_INFERENCE_FAILED: Retry the engine explicitly".into());
-    }
-    let timeout_ms = timeout_ms.clamp(1, 90_000);
-    call_async(
-        &TRANSLATION,
-        "complete",
-        json!({"request":request,"timeoutMs":timeout_ms}),
-        Duration::from_millis(timeout_ms + 2_000),
-        None,
-        true,
-    )
-    .await
+    complete_with_deadline(request, timeout_ms, None).await
 }
 
 pub fn ocr_languages_blocking() -> Result<Vec<String>, String> {

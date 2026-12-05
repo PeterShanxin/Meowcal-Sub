@@ -1,0 +1,17 @@
+run,pair,long_seq,short_seq,long_ms,long_status,short_ms,gap_ms,short_status,short_text,correct,both_inference_timeout,native_cancels_matching_start,native_slot_starts,B_lanes_sent,B_lanes_completed,next_producer
+stress-checked-0,1,2,3,4607.47,TRANSPORT_ERROR,956.53,0.178,ok,Thank you.,True,False,1,2,aux/primary,primary,recovery
+stress-checked-0,2,4,5,4608.06,TRANSPORT_ERROR,1620.16,0.164,ok,Good morning.,True,False,1,2,aux/primary,primary,recovery
+stress-checked-0,3,6,7,4615.18,TRANSPORT_ERROR,1913.76,0.296,ok,See you tomorrow.,True,True,1,2,aux/primary,,recovery
+stress-checked-0,4,8,9,4617.14,TRANSPORT_ERROR,2121.23,0.308,ok,Thank you.,True,True,2,2,aux/primary,,recovery
+stress-checked-0,5,10,11,4604.34,TRANSPORT_ERROR,2099.31,0.242,ok,Good morning.,True,True,2,2,aux/primary,,recovery
+stress-checked-0,6,12,13,4621.67,TRANSPORT_ERROR,2694.16,0.268,ok,See you tomorrow.,True,True,2,2,aux/primary,,recovery
+stress-checked-0,7,14,15,4602.78,TRANSPORT_ERROR,2185.95,0.287,ok,Thank you.,True,True,2,2,aux/primary,,recovery
+stress-checked-0,8,16,17,4602.29,TRANSPORT_ERROR,2623.83,0.23,ok,Good morning.,True,True,2,2,aux/primary,,recovery
+stress-checked-7,1,2,3,4611.43,TRANSPORT_ERROR,1385.44,0.187,ok,Thank you.,True,True,2,2,aux/primary,,recovery
+stress-checked-7,2,4,5,4613.08,TRANSPORT_ERROR,1213.55,0.188,ok,Good morning.,True,True,2,2,aux/primary,,recovery
+stress-checked-7,3,6,7,4618.49,TRANSPORT_ERROR,1968.21,0.198,ok,See you tomorrow.,True,True,2,2,aux/primary,,recovery
+stress-checked-7,4,8,9,4613.03,TRANSPORT_ERROR,1350.86,0.206,ok,Thank you.,True,True,2,2,aux/primary,,recovery
+stress-checked-7,5,10,11,4614.95,TRANSPORT_ERROR,1637.12,0.25,ok,Good morning.,True,True,2,2,aux/primary,,recovery
+stress-checked-7,6,12,13,4614.72,TRANSPORT_ERROR,2140.62,0.225,ok,See you tomorrow.,True,True,2,2,aux/primary,,recovery
+stress-checked-7,7,14,15,4602.03,TRANSPORT_ERROR,1582.23,0.21,ok,Thank you.,True,True,2,2,aux/primary,,recovery
+stress-checked-7,8,16,17,4618.27,TRANSPORT_ERROR,1532.6,0.23,ok,Good morning.,True,True,2,2,aux/primary,,recovery

@@ -90,8 +90,9 @@ impl TranslatorBackend for ScriptedBackend {
         source_language: &str,
         target_language: &str,
         context: Option<&str>,
-        options: Option<PromptRouterOptions>,
+        options: Option<crate::llm::TranslationAttemptOptions>,
     ) -> Result<String, LlmError> {
+        let options = options.map(|attempt| attempt.prompt);
         let call_index = self.calls.fetch_add(1, Ordering::SeqCst);
         {
             let mut times = lock_or_recover(&self.virtual_call_times);

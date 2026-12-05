@@ -1,5 +1,6 @@
 use crate::config::ManagedLocalRuntimeConfig;
 use crate::engine_gpu_gate::{effective_launch_policy, LaunchPolicy};
+use crate::engine_launch::Schedule;
 use crate::engine_manifest::EngineManifest;
 use reqwest::Client;
 use std::io::Write;
@@ -96,6 +97,7 @@ pub(crate) fn launch_arguments(
     manifest: &EngineManifest,
     policy: &LaunchPolicy,
     port: &str,
+    schedule: Schedule,
 ) -> Vec<String> {
     let mut arguments = vec![
         "-m".to_string(),
@@ -113,7 +115,12 @@ pub(crate) fn launch_arguments(
     ];
     arguments.extend(crate::engine_launch::launch_args(
         &manifest.launch.extra_args,
-        crate::engine_launch::available_cores(),
+        if schedule == Schedule::Gpu {
+            crate::engine_launch::available_cores()
+        } else {
+            crate::engine_launch::cpu_parallelism()
+        },
+        schedule,
     ));
     arguments.extend(policy.launch_args.iter().cloned());
     arguments
@@ -181,14 +188,40 @@ fn start_with_policy(
     #[cfg(target_os = "windows")]
     crate::process_lifetime::reap_orphans(&executable);
     let selected_port = select_loopback_port(runtime.port)?;
+    let schedule = if policy.gpu_active {
+        Schedule::Gpu
+    } else {
+        Schedule::Cpu
+    };
+    let args = launch_arguments(
+        runtime,
+        manifest,
+        policy,
+        &selected_port.to_string(),
+        schedule,
+    );
+    info!(
+        "HY-MT launch policy: {}",
+        if policy.gpu_active { "GPU" } else { "CPU" }
+    );
+    let child = spawn_owned(&executable, args)?;
+    *owned = Some(OwnedRuntime {
+        child,
+        config: runtime.clone(),
+        port: selected_port,
+        acceleration: if policy.gpu_active { "gpu" } else { "cpu" },
+    });
+    Ok(format!("http://127.0.0.1:{selected_port}"))
+}
+
+fn spawn_owned(executable: &std::path::Path, args: Vec<String>) -> Result<Child, String> {
     let log_dir = executable
         .parent()
         .ok_or_else(|| "HY-MT runtime path has no parent directory".to_string())?;
-    let port = selected_port.to_string();
-    let mut command = Command::new(&executable);
+    let mut command = Command::new(executable);
     command
         .current_dir(log_dir)
-        .args(launch_arguments(runtime, manifest, policy, &port))
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         // Runtime diagnostics must never enter the protocol's stdout pipe.
@@ -201,10 +234,6 @@ fn start_with_policy(
         command.creation_flags(CREATE_NO_WINDOW);
     }
 
-    info!(
-        "HY-MT launch policy: {}",
-        if policy.gpu_active { "GPU" } else { "CPU" }
-    );
     let child = command
         .spawn()
         .map_err(|error| format!("Failed to start HY-MT runtime: {}", error))?;
@@ -219,14 +248,12 @@ fn start_with_policy(
         let _ = child.wait();
         return Err(error);
     }
-    *owned = Some(OwnedRuntime {
-        child,
-        config: runtime.clone(),
-        port: selected_port,
-        acceleration: if policy.gpu_active { "gpu" } else { "cpu" },
-    });
-    Ok(format!("http://127.0.0.1:{selected_port}"))
+    Ok(child)
 }
+
+#[path = "cpu_recovery_worker.rs"]
+mod cpu_recovery_worker;
+pub(crate) use cpu_recovery_worker::RecoveryWorker;
 
 /// Stop only the exact runtime child spawned by this app process.
 pub fn shutdown_owned() {

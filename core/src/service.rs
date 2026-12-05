@@ -31,6 +31,7 @@ struct Session {
     offline_scan: Option<tokio::task::JoinHandle<bool>>,
     inference: crate::inference_health::InferenceHealth,
     reclaimed: bool,
+    cpu_worker: Option<hy_mt_runtime::RecoveryWorker>,
 }
 
 #[derive(Default)]
@@ -127,25 +128,7 @@ impl Service {
                         Error::new("INVALID_COMPLETION", "Invalid completion parameters")
                     })?;
                 completion::validate(&params, &session.manifest.model.id)?;
-                if !hy_mt_runtime::is_healthy(&session.paths.managed_config(&session.manifest))
-                    .await
-                {
-                    session.stop();
-                    return Err(Error::new(
-                        "NOT_READY",
-                        "Owned runtime is no longer healthy",
-                    ));
-                }
-                let endpoint = session
-                    .endpoint
-                    .as_deref()
-                    .ok_or_else(|| Error::new("NOT_READY", "Call ready before completion"))?;
-                let mut response = completion::execute(endpoint, &params).await?;
-                if !response.is_object() {
-                    return Err(Error::new("INVALID_RESPONSE", "Expected completion object"));
-                }
-                session.inference.record(&params.request, &mut response);
-                Ok(response)
+                session.complete(&params).await
             }
             "ocrLanguages" | "ocrInitialize" | "ocrRecognizeBgra" => {
                 self.ocr
@@ -204,6 +187,7 @@ impl Service {
             offline_scan: None,
             inference: Default::default(),
             reclaimed: false,
+            cpu_worker: None,
         });
         Ok(result)
     }
@@ -227,6 +211,7 @@ impl Session {
         hy_mt_runtime::shutdown_owned();
         self.inference.reset_engine();
         self.endpoint = None;
+        self.cpu_worker = None;
         self.gpu = false;
         self.lease = None;
     }
@@ -390,3 +375,6 @@ mod tests {
 
 #[path = "inference_recovery.rs"]
 mod inference_recovery;
+
+#[path = "session_completion.rs"]
+mod session_completion;

@@ -82,7 +82,8 @@ fn launch_arguments_forward_runtime_specific_args() {
     };
     let aarch64_policy = effective_launch_policy(aarch64, true, false);
     assert!(aarch64_policy.gpu_active);
-    let aarch64_args = launch_arguments(&runtime, &manifest, &aarch64_policy, "11436");
+    let aarch64_args =
+        launch_arguments(&runtime, &manifest, &aarch64_policy, "11436", Schedule::Gpu);
     assert!(aarch64_args.windows(2).any(|pair| pair == ["-ngl", "99"]));
     assert!(aarch64_args.contains(&"--no-kv-offload".to_string()));
     // The runtime-specific flag must come after the shared manifest args.
@@ -100,6 +101,7 @@ fn launch_arguments_forward_runtime_specific_args() {
         &manifest,
         &effective_launch_policy(x64, true, false),
         "11436",
+        Schedule::Gpu,
     );
     assert!(!x64_args.contains(&"--no-kv-offload".to_string()));
     assert!(x64_args.windows(2).any(|pair| pair == ["-ngl", "99"]));
@@ -162,8 +164,14 @@ fn cpu_policy_produces_the_cpu_launch_line() {
         port: 11436,
     };
     let policy = effective_launch_policy(aarch64, false, false);
-    let args = launch_arguments(&runtime, &manifest, &policy, "11436");
+    let args = launch_arguments(&runtime, &manifest, &policy, "11436", Schedule::Cpu);
     assert!(args.windows(2).any(|pair| pair == ["-ngl", "0"]));
+    if cfg!(target_arch = "aarch64") {
+        assert!(args.windows(2).any(|pair| pair == ["--batch-size", "16"]));
+        assert!(args.contains(&"--threads".to_string()));
+    } else {
+        assert!(!args.iter().any(|arg| arg == "--batch-size"));
+    }
     assert!(!args.contains(&"--no-kv-offload".to_string()));
 }
 

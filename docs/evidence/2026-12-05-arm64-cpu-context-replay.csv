@@ -1,0 +1,127 @@
+run,condition,case,pair,source,real_timeout,stress_native_starts,stress_ms,stress_contexts,contexts,history_chars,recent_lines,prompt_chars,ms,status,english,meaning,notes
+memory-default-1,continuous,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,memory+recent,275,3,350,4611,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-default-1,continuous,first short,1,谢谢你。,True,1,4612,memory,plain,0,0,38,2141,Translated,Thank you.,correct,[]
+memory-default-1,continuous,first short,2,早上好。,True,1,4601,plain,plain,0,0,38,695,Translated,Good morning.,correct,[]
+memory-default-1,continuous,first short,3,明天见。,True,1,4612,plain,plain,0,0,38,755,Translated,See you tomorrow.,correct,[]
+memory-default-1,continuous,first short,4,谢谢你。,True,1,4602,plain,plain,0,0,38,641,Translated,Thank you.,correct,[]
+memory-default-1,continuous,first short,5,早上好。,True,1,4604,plain,plain,0,0,38,569,Translated,Good morning.,correct,[]
+memory-default-1,continuous,first short,6,明天见。,True,1,4613,plain,plain,0,0,38,787,Translated,See you tomorrow.,correct,[]
+memory-default-1,continuous,first short,7,谢谢你。,True,1,4615,plain,plain,0,0,38,710,Translated,Thank you.,correct,[]
+memory-default-1,continuous,first short,8,早上好。,True,1,4612,plain,plain,0,0,38,725,Translated,Good morning.,correct,[]
+memory-default-2,continuous,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,memory+recent,260,3,335,2141,Translated,"If the train still doesn’t arrive on time tomorrow morning, we will have to take two children by car back home.",correct,"[""local_engine: context_degraded_slow""]"
+memory-default-2,continuous,first short,1,谢谢你。,True,1,4617,memory,plain,0,0,38,1540,Translated,Thank you.,correct,[]
+memory-default-2,continuous,first short,2,早上好。,True,1,4608,plain,plain,0,0,38,642,Translated,Good morning.,correct,[]
+memory-default-2,continuous,first short,3,明天见。,True,1,4611,plain,plain,0,0,38,731,Translated,See you tomorrow.,correct,[]
+memory-default-2,continuous,first short,4,谢谢你。,True,1,4611,plain,plain,0,0,38,703,Translated,Thank you.,correct,[]
+memory-default-2,continuous,first short,5,早上好。,True,1,4610,plain,plain,0,0,38,696,Translated,Good morning.,correct,[]
+memory-default-2,continuous,first short,6,明天见。,True,1,4613,plain,plain,0,0,38,904,Translated,See you tomorrow.,correct,[]
+memory-default-2,continuous,first short,7,谢谢你。,True,1,4608,plain,plain,0,0,38,780,Translated,Thank you.,correct,[]
+memory-default-2,continuous,first short,8,早上好。,True,1,4608,plain,plain,0,0,38,774,Translated,Good morning.,correct,[]
+memory-held-default,held,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,memory+recent,241,3,316,1360,Translated,"If the train still doesn’t arrive on time tomorrow morning, we’ll have to take two children by car back home.",correct,[]
+memory-held-default,held,first short,1,谢谢你。,False,1,4070,memory+recent,memory+recent,307,3,351,1224,Translated,Thank you.,correct,[]
+memory-held-default,held,first short,2,早上好。,True,1,4603,memory+recent,memory+recent,304,3,348,4608,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-default,held,first short,3,明天见。,True,1,4602,memory+recent,memory+recent,307,3,351,4604,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-default,held,first short,4,谢谢你。,True,1,4609,memory+recent,memory+recent,304,3,348,4609,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-default,held,first short,5,早上好。,True,1,4610,memory+recent,memory+recent,307,3,351,4612,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-default,held,first short,6,明天见。,True,1,4602,memory+recent,memory+recent,304,3,348,4610,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-default,held,first short,7,谢谢你。,True,1,4605,memory+recent,memory+recent,307,3,351,4610,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-default,held,first short,8,早上好。,True,1,4611,memory+recent,memory+recent,304,3,348,4612,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-default,held,first short,9,明天见。,True,1,4609,memory+recent,memory+recent,307,3,351,4517,Translated,See you tomorrow.,correct,"[""local_engine: context_degraded_slow""]"
+memory-held-three,held,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,memory+recent,256,3,331,2225,Translated,"If the train tomorrow morning still doesn’t arrive on time, we will have to take two children by car back home.",correct,"[""local_engine: context_degraded_slow""]"
+memory-held-three,held,first short,1,谢谢你。,True,1,4608,memory+recent,memory+recent,322,3,366,4600,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-three,held,first short,2,早上好。,True,1,4604,memory+recent,memory+recent,319,3,363,4553,Translated,Good morning.,correct,"[""local_engine: context_degraded_slow""]"
+memory-held-three,held,first short,3,明天见。,True,1,4602,memory+recent,memory+recent,322,3,366,4057,Translated,See you tomorrow.,correct,"[""local_engine: context_degraded_slow""]"
+memory-held-three,held,first short,4,谢谢你。,True,1,4600,memory+recent,memory+recent,319,3,363,4612,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-three,held,first short,5,早上好。,True,1,4609,memory+recent,memory+recent,322,3,366,4608,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-three,held,first short,6,明天见。,True,1,4612,memory+recent,memory+recent,319,3,363,4604,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-three,held,first short,7,谢谢你。,True,1,4611,memory+recent,memory+recent,322,3,366,4603,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-held-three,held,first short,8,早上好。,True,1,4604,memory+recent,memory+recent,319,3,363,4609,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-scene-default-1,scene,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,memory+recent,275,3,350,1934,Translated,"If the train still doesn’t arrive on time tomorrow morning, we’ll have to take the bus back home with our two children.",correct,"[""local_engine: context_degraded_slow""]"
+memory-scene-default-1,scene,first short,1,谢谢你。,True,1,4615,memory+recent,memory/plain,158/0,0/0,202/117,4306,Translated,Thank you.,correct,"[""local_engine: recovered_after_retry"", ""local_engine: context_degraded_slow""]"
+memory-scene-default-1,scene,first short,2,早上好。,False,1,4397,memory+recent,memory+recent,338,3,382,1022,Translated,Good morning.,correct,[]
+memory-scene-default-1,scene,first short,3,明天见。,True,1,4602,memory+recent,memory,158,0,202,4275,Translated,See you tomorrow.,correct,"[""local_engine: context_degraded_slow""]"
+memory-scene-default-1,scene,first short,4,谢谢你。,True,1,4601,memory+recent,memory/plain,158/0,0/0,202/117,872,Translated,Thank you.,correct,"[""local_engine: recovered_after_retry""]"
+memory-scene-default-1,scene,first short,5,早上好。,True,1,4600,memory+recent,memory,158,0,202,4116,Translated,Good morning.,correct,"[""local_engine: context_degraded_slow""]"
+memory-scene-default-1,scene,first short,6,明天见。,True,1,4611,memory+recent,memory,158,0,202,662,Translated,See you tomorrow.,correct,[]
+memory-scene-default-1,scene,first short,7,谢谢你。,True,1,4601,memory+recent,memory/plain,158/0,0/0,202/117,929,Translated,Thank you.,correct,"[""local_engine: recovered_after_retry""]"
+memory-scene-default-1,scene,first short,8,早上好。,True,1,4602,memory+recent,memory,158,0,202,4610,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-scene-default-1,scene,first short,9,明天见。,True,1,4610,memory+recent,memory,158,0,202,2821,Translated,See you tomorrow.,correct,"[""local_engine: context_degraded_slow""]"
+memory-scene-default-2,scene,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,memory+recent,268,3,343,1137,Translated,"If the train still can’t arrive at the station on time tomorrow morning, we will have to take two children by car back home.",correct,[]
+memory-scene-default-2,scene,first short,1,谢谢你。,False,1,2770,memory+recent,memory+recent,334,3,378,1062,Translated,Thank you.,correct,[]
+memory-scene-default-2,scene,first short,2,早上好。,True,1,4607,memory+recent,memory,151,0,195,3717,Translated,Good morning.,correct,"[""local_engine: context_degraded_slow""]"
+memory-scene-default-2,scene,first short,3,明天见。,True,1,4609,memory+recent,memory,151,0,195,756,Translated,See you tomorrow.,correct,[]
+memory-scene-default-2,scene,first short,4,谢谢你。,True,1,4608,memory+recent,memory/plain,151/0,0/0,195/117,1609,Translated,Thank you.,correct,"[""local_engine: recovered_after_retry""]"
+memory-scene-default-2,scene,first short,5,早上好。,True,1,4600,memory+recent,memory,151,0,195,4604,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-scene-default-2,scene,first short,6,明天见。,True,1,4614,memory+recent,memory,151,0,195,2640,Translated,See you tomorrow.,correct,"[""local_engine: context_degraded_slow""]"
+memory-scene-default-2,scene,first short,7,谢谢你。,True,1,4608,memory+recent,memory/plain,151/0,0/0,195/117,1033,Translated,Thank you.,correct,"[""local_engine: recovered_after_retry""]"
+memory-scene-default-2,scene,first short,8,早上好。,True,1,4608,memory+recent,memory,151,0,195,4333,Translated,Good morning.,correct,"[""local_engine: context_degraded_slow""]"
+memory-scene-default-2,scene,first short,9,明天见。,True,1,4611,memory+recent,memory,151,0,195,801,Translated,See you tomorrow.,correct,[]
+memory-scene-three,scene,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,memory+recent,281,3,356,4601,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+memory-scene-three,scene,first short,1,谢谢你。,True,1,4608,memory+recent,memory/plain,164/0,0/0,208/117,2604,Translated,Thank you.,correct,"[""local_engine: recovered_after_retry"", ""local_engine: context_degraded_slow""]"
+memory-scene-three,scene,first short,2,早上好。,True,1,4611,memory+recent,memory,164,0,208,3176,Translated,Good morning.,correct,"[""local_engine: context_degraded_slow""]"
+memory-scene-three,scene,first short,3,明天见。,True,1,4613,memory+recent,memory,164,0,208,532,Translated,See you tomorrow.,correct,[]
+memory-scene-three,scene,first short,4,谢谢你。,True,1,4612,memory+recent,memory/plain,164/0,0/0,208/117,723,Translated,Thank you.,correct,"[""local_engine: recovered_after_retry""]"
+memory-scene-three,scene,first short,5,早上好。,True,1,4607,memory+recent,memory,164,0,208,2834,Translated,Good morning.,correct,"[""local_engine: context_degraded_slow""]"
+memory-scene-three,scene,first short,6,明天见。,True,1,4604,memory+recent,memory,164,0,208,497,Translated,See you tomorrow.,correct,[]
+memory-scene-three,scene,first short,7,谢谢你。,True,1,4615,memory+recent,memory/plain,164/0,0/0,208/117,700,Translated,Thank you.,correct,"[""local_engine: recovered_after_retry""]"
+memory-scene-three,scene,first short,8,早上好。,True,1,4612,memory+recent,memory,164,0,208,2712,Translated,Good morning.,correct,"[""local_engine: context_degraded_slow""]"
+memory-three,continuous,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,memory+recent,256,3,331,4318,Translated,"If the train arrives at the station on time tomorrow morning, we won’t have to take a car to bring the two children home.",condition reversed,"[""local_engine: context_degraded_slow""]"
+memory-three,continuous,first short,1,谢谢你。,True,1,4612,memory,plain,0,0,38,1513,Translated,Thank you.,correct,[]
+memory-three,continuous,first short,2,早上好。,True,1,4602,plain,plain,0,0,38,550,Translated,Good morning.,correct,[]
+memory-three,continuous,first short,3,明天见。,True,1,4612,plain,plain,0,0,38,582,Translated,See you tomorrow.,correct,[]
+memory-three,continuous,first short,4,谢谢你。,True,1,4613,plain,plain,0,0,38,510,Translated,Thank you.,correct,[]
+memory-three,continuous,first short,5,早上好。,True,1,4612,plain,plain,0,0,38,506,Translated,Good morning.,correct,[]
+memory-three,continuous,first short,6,明天见。,True,1,4602,plain,plain,0,0,38,553,Translated,See you tomorrow.,correct,[]
+memory-three,continuous,first short,7,谢谢你。,True,1,4615,plain,plain,0,0,38,496,Translated,Thank you.,correct,[]
+memory-three,continuous,first short,8,早上好。,True,1,4615,plain,plain,0,0,38,457,Translated,Good morning.,correct,[]
+recent-default-1,continuous,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,recent,116,3,191,985,Translated,"If the train arrives at the station on time tomorrow morning, we won’t have to take a car to get home with our two children.",condition reversed,[]
+recent-default-1,continuous,first short,1,谢谢你。,False,1,2827,recent,recent,166,3,210,697,Translated,Thank you.,correct,[]
+recent-default-1,continuous,first short,2,早上好。,True,1,4615,recent,plain,0,0,38,1541,Translated,Good morning.,correct,[]
+recent-default-1,continuous,first short,3,明天见。,True,1,4608,plain,plain,0,0,38,649,Translated,See you tomorrow.,correct,[]
+recent-default-1,continuous,first short,4,谢谢你。,True,1,4603,plain,plain,0,0,38,729,Translated,Thank you.,correct,[]
+recent-default-1,continuous,first short,5,早上好。,True,1,4601,plain,plain,0,0,38,746,Translated,Good morning.,correct,[]
+recent-default-1,continuous,first short,6,明天见。,True,1,4600,plain,plain,0,0,38,909,Translated,See you tomorrow.,correct,[]
+recent-default-1,continuous,first short,7,谢谢你。,True,1,4602,plain,plain,0,0,38,793,Translated,Thank you.,correct,[]
+recent-default-1,continuous,first short,8,早上好。,True,1,4627,plain,plain,0,0,38,1018,Translated,Good morning.,correct,[]
+recent-default-1,continuous,first short,9,明天见。,True,1,4602,plain,plain,0,0,38,1027,Translated,See you tomorrow.,correct,[]
+recent-default-2,continuous,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,recent,116,3,191,1997,Translated,"If the train tomorrow morning still doesn’t arrive on time, we will have to take a car back home with our two children.",correct,"[""local_engine: context_degraded_slow""]"
+recent-default-2,continuous,first short,1,谢谢你。,True,1,4603,plain,plain,0,0,38,1913,Translated,Thank you.,correct,[]
+recent-default-2,continuous,first short,2,早上好。,True,1,4604,plain,plain,0,0,38,681,Translated,Good morning.,correct,[]
+recent-default-2,continuous,first short,3,明天见。,True,1,4611,plain,plain,0,0,38,787,Translated,See you tomorrow.,correct,[]
+recent-default-2,continuous,first short,4,谢谢你。,True,1,4613,plain,plain,0,0,38,687,Translated,Thank you.,correct,[]
+recent-default-2,continuous,first short,5,早上好。,True,1,4614,plain,plain,0,0,38,723,Translated,Good morning.,correct,[]
+recent-default-2,continuous,first short,6,明天见。,True,1,4605,plain,plain,0,0,38,944,Translated,See you tomorrow.,correct,[]
+recent-default-2,continuous,first short,7,谢谢你。,True,1,4614,plain,plain,0,0,38,607,Translated,Thank you.,correct,[]
+recent-default-2,continuous,first short,8,早上好。,True,1,4606,plain,plain,0,0,38,621,Translated,Good morning.,correct,[]
+recent-held-default,held,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,recent,116,3,191,1306,Translated,"If the train arrives at the station on time tomorrow morning, then we won’t have to take a car to bring the two children home. Otherwise, we’ll have to take a car with the two children to get back home.",adds an unsupported converse,[]
+recent-held-default,held,first short,1,谢谢你。,False,1,2517,recent,recent,182,3,226,633,Translated,Thank you.,correct,[]
+recent-held-default,held,first short,2,早上好。,False,1,2524,recent,recent,179,3,223,490,Translated,Good morning.,correct,[]
+recent-held-default,held,first short,3,明天见。,False,1,3057,recent,recent,182,3,226,748,Translated,See you tomorrow.,correct,[]
+recent-held-default,held,first short,4,谢谢你。,False,1,3809,recent,recent,179,3,223,725,Translated,Thank you.,correct,[]
+recent-held-default,held,first short,5,早上好。,True,1,4602,recent,recent,182,3,226,4602,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+recent-held-default,held,first short,6,明天见。,True,1,4605,recent,recent,179,3,223,4604,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+recent-held-default,held,first short,7,谢谢你。,True,1,4610,recent,recent,182,3,226,4616,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+recent-held-default,held,first short,8,早上好。,True,1,4602,recent,recent,179,3,223,4610,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+recent-held-default,held,first short,9,明天见。,True,1,4610,recent,recent,182,3,226,4610,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+recent-held-default,held,first short,10,谢谢你。,True,1,4602,recent,recent,180,3,224,4607,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+recent-held-default,held,first short,11,早上好。,True,1,4613,recent,recent,183,3,227,4611,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+recent-held-default,held,first short,12,明天见。,True,1,4610,recent,recent,180,3,224,4615,TemporarilyUnavailable,,no accepted translation,"[""local_engine: timeout"", ""local_engine: context_degraded"", ""local_engine: timeout"", ""mock: disabled"", ""no translation backend available""]"
+recent-scene-default-1,scene,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,recent,116,3,191,1733,Translated,"If the train arrives at the station on time tomorrow morning, we won’t have to take a car back home with our two children.",condition reversed,[]
+recent-scene-default-1,scene,first short,1,谢谢你。,True,1,4608,recent,plain,0,0,38,1377,Translated,Thank you.,correct,[]
+recent-scene-default-1,scene,first short,2,早上好。,True,1,4613,recent,plain,0,0,38,590,Translated,Good morning.,correct,[]
+recent-scene-default-1,scene,first short,3,明天见。,False,1,4477,recent,recent,182,3,226,1154,Translated,See you tomorrow.,correct,[]
+recent-scene-default-1,scene,first short,4,谢谢你。,True,1,4605,recent,plain,0,0,38,1556,Translated,Thank you.,correct,[]
+recent-scene-default-1,scene,first short,5,早上好。,True,1,4614,recent,plain,0,0,38,672,Translated,Good morning.,correct,[]
+recent-scene-default-1,scene,first short,6,明天见。,True,1,4603,recent,plain,0,0,38,803,Translated,See you tomorrow.,correct,[]
+recent-scene-default-1,scene,first short,7,谢谢你。,True,1,4605,recent,plain,0,0,38,677,Translated,Thank you.,correct,[]
+recent-scene-default-1,scene,first short,8,早上好。,True,1,4612,recent,plain,0,0,38,740,Translated,Good morning.,correct,[]
+recent-scene-default-1,scene,first short,9,明天见。,True,1,4615,recent,plain,0,0,38,886,Translated,See you tomorrow.,correct,[]
+recent-three,continuous,control,0,如果明天早上的火车还是不能准时到站，我们就得带着两个孩子坐汽车回家了。,False,,,,recent,116,3,191,2582,Translated,"If the train arrives at the station on time tomorrow morning, we won’t have to take a car back home with our two children.",condition reversed,"[""local_engine: context_degraded_slow""]"
+recent-three,continuous,first short,1,谢谢你。,True,1,4612,plain,plain,0,0,38,1237,Translated,Thank you.,correct,[]
+recent-three,continuous,first short,2,早上好。,True,1,4612,plain,plain,0,0,38,567,Translated,Good morning.,correct,[]
+recent-three,continuous,first short,3,明天见。,True,1,4610,plain,plain,0,0,38,667,Translated,See you tomorrow.,correct,[]
+recent-three,continuous,first short,4,谢谢你。,True,1,4605,plain,plain,0,0,38,503,Translated,Thank you.,correct,[]
+recent-three,continuous,first short,5,早上好。,True,1,4608,plain,plain,0,0,38,586,Translated,Good morning.,correct,[]
+recent-three,continuous,first short,6,明天见。,True,1,4603,plain,plain,0,0,38,670,Translated,See you tomorrow.,correct,[]
+recent-three,continuous,first short,7,谢谢你。,True,1,4604,plain,plain,0,0,38,570,Translated,Thank you.,correct,[]
+recent-three,continuous,first short,8,早上好。,True,1,4604,plain,plain,0,0,38,638,Translated,Good morning.,correct,[]

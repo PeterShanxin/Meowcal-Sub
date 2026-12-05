@@ -74,8 +74,9 @@ impl TranslatorBackend for RecordingBackend {
         _source_language: &str,
         _target_language: &str,
         context: Option<&str>,
-        options: Option<PromptRouterOptions>,
+        options: Option<crate::llm::TranslationAttemptOptions>,
     ) -> Result<String, LlmError> {
+        let options = options.map(|attempt| attempt.prompt);
         let index = self.calls.fetch_add(1, Ordering::SeqCst);
         {
             let mut seen = lock_or_recover(&self.seen);
@@ -366,7 +367,7 @@ impl TranslatorBackend for PromptRecorderBackend {
         source_language: &str,
         target_language: &str,
         context: Option<&str>,
-        options: Option<PromptRouterOptions>,
+        options: Option<crate::llm::TranslationAttemptOptions>,
     ) -> Result<String, LlmError> {
         lock_or_recover(&self.seen).push(context.map(str::to_string));
         self.inner
