@@ -24,6 +24,7 @@ mod language;
 mod line_geometry;
 mod preprocessing;
 mod recognition_mode;
+mod subtitle_confidence;
 mod text_cleanup;
 
 /// Operator-run comparison of preprocessing variants against a real captured

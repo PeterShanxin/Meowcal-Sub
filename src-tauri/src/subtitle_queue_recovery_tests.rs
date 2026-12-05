@@ -144,3 +144,52 @@ fn one_late_ocr_glitch_cannot_retranslate_a_paused_line() {
     );
     assert_eq!(queue.stats(start).enqueued, 1);
 }
+
+#[test]
+fn flickering_speaker_dashes_do_not_drop_a_short_exchange() {
+    let start = Instant::now();
+    let mut queue = SubtitleQueue::new(Duration::from_millis(263));
+    let reads = [
+        "- Don't worry about that. - Don't worry about that? A",
+        "Don't worry about that. Don't worry about that? A",
+        "Don't worry about that. - Don't worry about that? A",
+        "- Don't worry about that. - Don't worry about that? A",
+        "- Don't worry about that. - Don't worry about that?",
+    ];
+    for (i, text) in reads.into_iter().enumerate() {
+        let now = start + Duration::from_millis(263 * i as u64);
+        assert_eq!(
+            observe(&mut queue, text, now, i as u64 + 1),
+            (i == 1).then_some(1)
+        );
+    }
+    let job = queue.next_job(start + Duration::from_secs(2)).unwrap();
+    assert_eq!(job.frame.text, reads[1]);
+}
+
+#[test]
+fn standalone_minus_and_word_changes_still_make_distinct_cues() {
+    let start = Instant::now();
+    let mut queue = SubtitleQueue::new(Duration::from_millis(125));
+    for (i, text) in [
+        "- 5",
+        "5",
+        "x - y",
+        "x y",
+        "Wait. Don't go.",
+        "Wait. Do go.",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(
+            admit(
+                &mut queue,
+                text,
+                start + Duration::from_millis(i as u64 * 800),
+                i as u64 * 10
+            ),
+            i as u64 + 1
+        );
+    }
+}

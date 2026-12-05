@@ -73,6 +73,8 @@ pub struct OcrRecognizeResult {
     pub lines: Vec<String>,
     pub boxes: Vec<crate::ocr::LineBox>,
     pub frame_width: f32,
+    #[serde(default)]
+    pub line_confidence: Option<Vec<Option<meowcal_core::ocr::LineConfidence>>>,
 }
 
 pub(super) struct Request {

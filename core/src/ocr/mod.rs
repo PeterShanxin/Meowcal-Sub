@@ -65,6 +65,14 @@ pub struct LineBox {
     pub height: f32,
 }
 
+/// Detector and recognizer confidences for an emitted OCR line.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LineConfidence {
+    pub detection: f32,
+    pub recognition: f32,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NativeResult {
@@ -72,6 +80,9 @@ pub struct NativeResult {
     pub lines: Vec<String>,
     pub boxes: Vec<LineBox>,
     pub frame_width: f32,
+    /// Index-aligned with raw lines and boxes; Windows OCR does not provide scores.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_confidence: Option<Vec<Option<LineConfidence>>>,
 }
 
 /// BGRA8 is top-to-bottom, with no row padding. Alpha is ignored by OCR.
