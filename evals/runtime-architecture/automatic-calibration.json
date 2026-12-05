@@ -355,5 +355,235 @@
         }
       ]
     }
-  ]
+  ],
+  "nativeHonor": [
+    {
+      "flow": "npu-recovery",
+      "build": "945a2d1",
+      "selected": "npu",
+      "observedWorkers": [
+        "npu"
+      ],
+      "postFaultWorkers": [
+        "gpu"
+      ],
+      "translatedUpdates": 21,
+      "plateUpdates": 21,
+      "translatedAndPainted": 21,
+      "pipelineMsP50P95Max": [
+        1025,
+        1692,
+        1881
+      ],
+      "timeBetweenUiEventsMs": {
+        "stop-request->stopped": 857,
+        "stopped->restarted": 143
+      },
+      "faultToFallbackWorkerMs": 8517,
+      "faultToFirstTranslatedPaintMs": 25989,
+      "afterFaultTranslatedAndPainted": 18
+    },
+    {
+      "flow": "first-setup",
+      "build": "945a2d1",
+      "selected": "npu",
+      "observedWorkers": [
+        "npu"
+      ],
+      "postFaultWorkers": [],
+      "translatedUpdates": 28,
+      "plateUpdates": 28,
+      "translatedAndPainted": 28,
+      "pipelineMsP50P95Max": [
+        773.5,
+        1198,
+        1257
+      ],
+      "timeBetweenUiEventsMs": {
+        "setup-start->setup-complete": 74970,
+        "stop-request->stopped": 854,
+        "stopped->restarted": 182
+      }
+    },
+    {
+      "flow": "skip",
+      "build": "945a2d1",
+      "selected": null,
+      "observedWorkers": [
+        "gpu"
+      ],
+      "postFaultWorkers": [],
+      "translatedUpdates": 26,
+      "plateUpdates": 26,
+      "translatedAndPainted": 26,
+      "pipelineMsP50P95Max": [
+        990.5,
+        1877,
+        1967
+      ],
+      "timeBetweenUiEventsMs": {
+        "start-loading->offer": 545,
+        "decision->engine-ready": 15475,
+        "stop-request->stopped": 904,
+        "stopped->restarted": 323
+      }
+    },
+    {
+      "flow": "sibling",
+      "build": "final",
+      "selected": "npu",
+      "observedWorkers": [
+        "npu"
+      ],
+      "postFaultWorkers": [
+        "gpu"
+      ],
+      "translatedUpdates": 26,
+      "plateUpdates": 26,
+      "translatedAndPainted": 26,
+      "pipelineMsP50P95Max": [
+        732.0,
+        967,
+        1006
+      ],
+      "timeBetweenUiEventsMs": {
+        "start-loading->offer": 351,
+        "decision->engine-ready": 35910,
+        "stop-request->stopped": 853,
+        "stopped->restarted": 110
+      },
+      "faultToFallbackWorkerMs": 4794,
+      "faultToFirstTranslatedPaintMs": 20076,
+      "afterFaultTranslatedAndPainted": 23
+    },
+    {
+      "flow": "completed-online",
+      "build": "final",
+      "selected": "npu",
+      "observedWorkers": [
+        "npu"
+      ],
+      "postFaultWorkers": [],
+      "translatedUpdates": 30,
+      "plateUpdates": 30,
+      "translatedAndPainted": 30,
+      "pipelineMsP50P95Max": [
+        515.0,
+        699,
+        846
+      ],
+      "timeBetweenUiEventsMs": {
+        "start-loading->offer": 234,
+        "decision->engine-ready": 2050120,
+        "stop-request->stopped": 852,
+        "stopped->restarted": 98
+      }
+    }
+  ],
+  "nativeBuilds": {
+    "945a2d1": {
+      "commit": "945a2d130e35b1d8b2853d4d2c4c060501df5bf6",
+      "appSha256": "455ee7994da3837906b03e1ec6febac0542351cf205cd29e2bbf4774d881fb68",
+      "coreSha256": "733fbad20050ae314ea11aec47ab52d64a0b6e1bbc9f1f38c0b091cedf9ff18e"
+    },
+    "final": {
+      "commit": "d54f7cf5669e783d72b73ccf787098349d140aa7",
+      "appSha256": "30c3cf92c850a49b8e40668ec3b051cbaf4fd1004719eb81101db5f3f8dddbff",
+      "coreSha256": "5f3b004a9970be443387093c847734cdd3079f539a0611710c91701609c1cc96"
+    }
+  },
+  "honorSteadyWorkerResources": [
+    {
+      "state": "before-1",
+      "coreSha256": "b1811a7f5723995a3ee06906283f5908ee8cfba4ff1d8e74fae3de52be9e893b",
+      "backend": "npu",
+      "p50Ms": 242.0,
+      "p95Ms": 277,
+      "count": 12,
+      "worker": {
+        "cpuMs": 2625,
+        "privateMiBMedian": 146.6,
+        "privateMiBPeak": 147.2,
+        "workingSetMiBPeak": 1674.2
+      }
+    },
+    {
+      "state": "after-1",
+      "coreSha256": "5f3b004a9970be443387093c847734cdd3079f539a0611710c91701609c1cc96",
+      "backend": "npu",
+      "p50Ms": 273.0,
+      "p95Ms": 338,
+      "count": 12,
+      "worker": {
+        "cpuMs": 2047,
+        "privateMiBMedian": 146.5,
+        "privateMiBPeak": 146.9,
+        "workingSetMiBPeak": 1673.8
+      }
+    },
+    {
+      "state": "after-2",
+      "coreSha256": "5f3b004a9970be443387093c847734cdd3079f539a0611710c91701609c1cc96",
+      "backend": "npu",
+      "p50Ms": 298.5,
+      "p95Ms": 342,
+      "count": 12,
+      "worker": {
+        "cpuMs": 2219,
+        "privateMiBMedian": 146.7,
+        "privateMiBPeak": 147.0,
+        "workingSetMiBPeak": 1676.0
+      }
+    },
+    {
+      "state": "before-2",
+      "coreSha256": "b1811a7f5723995a3ee06906283f5908ee8cfba4ff1d8e74fae3de52be9e893b",
+      "backend": "npu",
+      "p50Ms": 276.0,
+      "p95Ms": 312,
+      "count": 12,
+      "worker": {
+        "cpuMs": 2640,
+        "privateMiBMedian": 145.6,
+        "privateMiBPeak": 147.0,
+        "workingSetMiBPeak": 1675.8
+      }
+    }
+  ],
+  "honorOfficialDownload": {
+    "samplingIntervalMs": 1000,
+    "sinceDecisionMs": {
+      "componentPublished": 2028898,
+      "calibrationFileWritten": 2044939,
+      "appReportedRunning": 2047946,
+      "recheckedInternalDisplay": 2050955
+    },
+    "pinnedArchiveBytes": 112588240
+  },
+  "honorSettingsRecalibration": {
+    "ms": 35585,
+    "selected": "npu",
+    "qualified": [
+      "npu",
+      "cpu",
+      "gpu"
+    ]
+  },
+  "sub2FinalOfflineRecovery": {
+    "appCommit": "2fc454575edefd7b5bdb4737cc0628b2201b2537",
+    "coreSha256": "5f3b004a9970be443387093c847734cdd3079f539a0611710c91701609c1cc96",
+    "startToOfferMs": 2614,
+    "choiceToRunningMs": 14369,
+    "active": "cpu",
+    "componentInstalled": false,
+    "nativePlateMatched": true
+  },
+  "setupCutoffFaultInjection": {
+    "baseBudgetSeconds": 1,
+    "baseTimeout": "INSTALL_TIMEOUT",
+    "coreExitedAfterBaseTimeout": true,
+    "optionalBudgetSeconds": 45,
+    "verifiedBaseStillInstalled": true,
+    "subsequentCompletion": "cpu/stop"
+  }
 }

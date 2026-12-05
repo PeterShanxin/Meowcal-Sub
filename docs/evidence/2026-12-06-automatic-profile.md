@@ -1,6 +1,6 @@
 # Automatic translation calibration
 
-The candidate keeps the production HY-MT1.5 1.8B Q4_K_M GGUF and the hash-pinned runtime manifests from [#420](https://github.com/PeterShanxin/Meowcal-Sub/pull/420). The two apps negotiate the optional `automaticProfile` capability with Shared Core. A released Core without that capability keeps its original startup flow. The translation worker remains isolated so it can be restarted after a fault.
+The candidate keeps the production HY-MT1.5 1.8B Q4_K_M GGUF and the hash-pinned runtime manifests from [#420](https://github.com/PeterShanxin/Meowcal-Sub/pull/420). The two apps negotiate the optional `automaticProfile` capability with Shared Core. A released Core without that capability keeps its original startup flow. The translation worker remains isolated so it can be restarted after a fault. The earlier [runtime and direct libllama comparison](2026-12-05-inference-runtime-architecture.md) covered the added tokenization, sampling, cancellation and native-library integration work. In these runs, both apps reused the existing worker contract, and a real driver-worker termination was recoverable inside the running app. A second SDK or an in-process FFI migration has no demonstrated maintenance or subtitle-latency advantage for this change.
 
 ## Measurement method
 
@@ -30,6 +30,19 @@ The Honor MagicBook Art 14 used a Snapdragon X Elite X1E80100, 31.6 GiB usable R
 | Adreno GPU | 1,241 ms | 1,810 MiB | 391 ms |
 
 All three lanes passed both output checks. Automatic selected NPU. The 12 outputs from both #420 controls, the qualification run and the cached run matched exactly. The cached run did not rewrite the measurements. This experiment measures steady single-user translation and one-time device selection. It gives no evidence of a material per-cue improvement on a previously provisioned Honor that already selected NPU. Users who skip acceleration bypass the comparison for that Start.
+
+### Steady worker resource comparison
+
+A second series alternated #420 and the final Core (`d54f7cf`) in control–candidate–candidate–control order. Each fresh Core used the cached NPU, the same weights and the same 12 single-user requests. The samples cover the worker process during translation. Windows working set includes resident mapped pages. Private commit is a separate measure and excludes shared graphics memory.
+
+| Run | Subtitle P50 / P95 | Worker CPU time, 12 cues | Median private commit | Peak sampled working set |
+| --- | ---: | ---: | ---: | ---: |
+| #420 first | 242 / 277 ms | 2,625 ms | 146.6 MiB | 1,674.2 MiB |
+| Candidate first | 273 / 338 ms | 2,047 ms | 146.5 MiB | 1,673.8 MiB |
+| Candidate second | 298.5 / 342 ms | 2,219 ms | 146.7 MiB | 1,676.0 MiB |
+| #420 last | 276 / 312 ms | 2,640 ms | 145.6 MiB | 1,675.8 MiB |
+
+The candidate used less worker CPU time in these runs and its P95 was higher in both pairs. Resident and private memory were similar. The four short runs do not establish a throughput or energy benefit. The test did not measure board power, battery discharge, VRAM or NPU busy time.
 
 ### Cache invalidation and offline operation
 
@@ -65,14 +78,38 @@ On a returning base-only profile, Start showed the optional 108 MiB offer after 
 
 ## Interrupted upgrades
 
-During the native upgrade test the candidate at `e9f09cb` reached its three-minute budget, returned to the installed GPU, published local translations and completed Stop and Start without repeating the offer. Its Windows directory entry showed 1,378 bytes. A repeat run established that directory entries can report stale sizes for an open file: the entry showed 6,890 bytes while a shared read handle already measured 8,270,991 bytes. The earlier directory observation cannot establish a CDN stall. A separate timed fetch received 3.67 MB of the canonical 13.5 MB asset in 30 s. The former three-minute cap for 112.6 MB can reject a healthy slow connection.
+During the native upgrade test the candidate at `e9f09cb` reached its three-minute budget, returned to the installed GPU, published local translations and completed Stop and Start without repeating the offer. Its Windows directory entry showed 1,378 bytes. In a repeat run the directory still showed 6,890 bytes while a shared read handle measured 8,270,991 bytes. The earlier observation leaves the upstream transfer state uncertain. A separate timed fetch received 3.67 MB of the canonical 13.5 MB asset in 30 s. The former three-minute cap for 112.6 MB can reject a healthy slow connection.
 
 The follow-up at `945a2d1` gives optional transfers a five-second connection timeout and ten seconds per period without data. It retains three resumable attempts and the pinned hashes and license-notice checks. An active transfer can continue for up to 30 minutes. The CPU/GPU installer retains its existing transfer policy. A loopback proxy then accepted connections without returning data. The updated Core returned `ENGINE_DOWNLOAD_REQUEST` after 21.23 seconds across three connections and suppressed the repeat offer.
 
 ![Upgrade choice on the built-in Honor display](automatic-profile/upgrade-offer.png)
 
-The live follow-up verified and unpacked the first official ZIP. At the end of the 865-second interactive test window the second transfer still progressed, with 33,714,896 bytes retained. At 10% it showed a 1,973-second ETA for that file. The test host stopped that run; the app had not reported a network failure. This informed two changes: the model and accelerator use the same localized minute/hour formatting, and an explicitly accepted accelerator download has a one-hour ceiling (108 MiB takes about 57 minutes at 32 KiB/s). The short connection and inactivity policies still apply. First-time Setup keeps its original overall budget; once the mandatory files are verified, expiry in the optional stage leaves a usable base installation.
+The live follow-up verified and unpacked the first official ZIP. At the end of the 865-second interactive test window the second transfer still progressed, with 33,714,896 bytes retained. At 10% it showed a 1,973-second ETA for that file. The test host stopped the run while bytes were still arriving. Model and accelerator downloads now use the same localized units for estimated time. Explicitly accepted accelerator downloads have a one-hour ceiling, enough for 108 MiB at 32 KiB/s in about 57 minutes. The short connection and inactivity policies still apply. First-time Setup keeps its original overall budget. After the mandatory files pass verification, expiry in the optional stage leaves a usable base installation.
+
+A private instrumented build of the same installation code shortened the 30-minute deadline to exercise both sides of this boundary. A delayed mandatory stage returned `INSTALL_TIMEOUT` and its Core process exited as specified. In a second process the real base model and engine passed verification before a controlled optional delay exhausted the shortened 45 s deadline. Setup returned `installed: true`. The same Core then ran a local CPU translation to its normal stop. This fault-injection check used the real filesystem and translation worker with a shortened clock budget.
+
+### Final package on the internal panel
+
+The final candidate ran the release Tauri app with SHA-256 `30c3cf92c850a49b8e40668ec3b051cbaf4fd1004719eb81101db5f3f8dddbff` and Core `5f3b004a9970be443387093c847734cdd3079f539a0611710c91701609c1cc96` at `d54f7cf`. In a base-only profile the offer appeared after 351 ms. After the dialog appeared a sibling partition made verified accelerator files available. **Download and translate** adopted them and finished the visible performance check in 35.91 s, measured from the choice to engine readiness. Core selected NPU. During playback, after the owned HTP worker was terminated, the first observed GPU worker returned in 4.79 s and a matching translated subtitle in 20.08 s. The plate showed 23 post-fault translations. Stop completed in 853 ms and Start was acknowledged in 110 ms. The private app exited normally.
+
+A second fresh base-only profile downloaded both official archives (112,588,240 bytes) through the production offer, with no sibling assets. The 108 MiB offer appeared in 234 ms. From the click, the complete verified component appeared after 33 min 48.9 s, the three-worker calibration cache after 34 min 04.9 s, and the app entered its running state after 34 min 07.9 s. These file and UI transitions were observed at one-second intervals. Other verification also used the network during part of the transfer. This is one slow-network observation. The calibration tested NPU, CPU and GPU. The slower probes took 370, 486 and 911 ms respectively. Automatic selected NPU and HTP0 was observed during playback. All 30 completed translations matched the text displayed on the production plate within one second. The completed-cue pipeline measured 515 ms P50 and 699 ms P95. Stop took 852 ms and the next Start was acknowledged in 98 ms without a new offer. The app exited normally.
+
+![Native accelerator download with its file index and time remaining](automatic-profile/download-eta.png)
+
+In a previously calibrated profile, clicking **Recalibrate** in the real Settings panel wrote a fresh three-worker cache. The row displayed **Calibrated for NPU** after 35.585 s and re-enabled the action.
+
+![NPU result and available Recalibrate action in native Settings](automatic-profile/settings-recalibrated.png)
+
+## Companion app
+
+Sub 2 adopted a verified sibling component and selected NPU in 32.326 s. With an unavailable upstream and a missing accelerator, it restored CPU translation in 16.696 s. The native dock showed the warning and the subtitle plate displayed the backend output. Its independent BGE semantic matcher found the expected cue without starting a translation Core. The two authored English frames also exposed context carry-over in one Chinese output. Equality with the plate verifies delivery and does not establish broad translation quality. [Sub 2 native evidence and screenshots](https://github.com/PeterShanxin/Meowcal-Sub-2/blob/d7d695a7ce6a0c51a0fa0c6388b7b8b09c597e47/docs/AUTOMATIC_PROFILE_EVIDENCE.md)
+
+The offline download was repeated on final Sub 2 code `2fc454575edefd7b5bdb4737cc0628b2201b2537` with the same final Core. The offer appeared in 2.614 s including capture confirmation. From the download choice, the verified CPU engine recovered in 14.369 s. The backend and native plate both showed “请为我保留一个座位吧。” for “Please save me a seat.” After Stop, Settings still offered the missing component and the start-time prompt was dismissed for this profile. An earlier attempt stopped at the fixture-overlap guard before capturing text. The successful repeat used an unobscured authored region on the same internal display.
+
+![Final Sub 2 native subtitle following a refused accelerator download](automatic-profile/sub2-offline-plate.png)
 
 ## Distribution
+
+The pinned GenieX source uses BSD-3-Clause, with binary attribution conditions and separate third-party notices. The existing review enumerates the signed files that the product actually installs. [GenieX license](https://github.com/qualcomm/GenieX/blob/v0.12.1/LICENSE) · [Vendor notices](https://github.com/qualcomm/GenieX/blob/v0.12.1/NOTICE) · [llama.cpp license](https://github.com/ggml-org/llama.cpp/blob/b12948/LICENSE)
 
 The apps fetch original upstream archives on eligible devices. Core installs only the pinned subset with its license notices. This feature adds no vendor binary to the Store or GitHub app packages. The signed v73 image and started NPU device remain prerequisites. The [existing distribution review](2026-12-05-snapdragon-automatic.md) identifies the included files, vendor notices and model terms. An eligible device can obtain the optional two pinned ZIPs (112,588,240 bytes combined). The app verifies the files and license notices using the existing Core installer. Both apps need a reviewed Core release advertising the capability and their normal consumer lock updates before users receive these controls in distributed packages. The existing Settings → Compatibility path keeps CPU-only operation available.
