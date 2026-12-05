@@ -62,8 +62,8 @@ pub(super) async fn download_with_client(
         {
             Ok(()) => break,
             Err(DownloadError::Retry(_)) if attempt < DOWNLOAD_ATTEMPTS => {
-                if label == "Model" {
-                    progress("Model download reconnecting.".into());
+                if matches!(label, "Model" | "Acceleration") {
+                    progress(format!("{label} download reconnecting."));
                 }
                 tokio::time::sleep(Duration::from_millis(500 * attempt as u64)).await;
             }
@@ -171,21 +171,21 @@ async fn download_attempt(
         .await
         .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_OPEN: {error}")))?;
     let mut written = existing;
-    let is_model = label == "Model";
+    let with_estimate = matches!(label, "Model" | "Acceleration");
     let mut estimate = DownloadEstimate::new(written, Instant::now());
-    if is_model {
+    if with_estimate {
         *last_bucket = None;
-        report_model_progress(progress, total, written, None, last_bucket, true);
+        report_progress(label, progress, total, written, None, last_bucket, true);
     }
     loop {
         let mut stalled = false;
-        let next = if is_model {
+        let next = if with_estimate {
             let chunk = response.chunk();
             tokio::pin!(chunk);
             tokio::select! {
                 result = &mut chunk => result,
                 () = tokio::time::sleep(MODEL_STALL_NOTICE) => {
-                    progress("Model download waiting for data.".into());
+                    progress(format!("{label} download waiting for data."));
                     stalled = true;
                     chunk.await
                 }
@@ -214,14 +214,15 @@ async fn download_attempt(
         file.write_all(&chunk).await.map_err(|error| {
             DownloadError::Stop(format!("ENGINE_DOWNLOAD_WRITE: {label}: {error}"))
         })?;
-        if is_model {
+        if with_estimate {
             let now = Instant::now();
             if stalled {
                 estimate = DownloadEstimate::new(written, now);
                 *last_bucket = None;
             }
             let sampled = estimate.sample(written, now);
-            report_model_progress(
+            report_progress(
+                label,
                 progress,
                 total,
                 written,
@@ -248,7 +249,8 @@ async fn download_attempt(
     Ok(())
 }
 
-fn report_model_progress(
+fn report_progress(
+    label: &str,
     progress: &(dyn Fn(String) + Send + Sync),
     total: Option<u64>,
     written: u64,
@@ -261,8 +263,8 @@ fn report_model_progress(
         let bucket = percent / 5;
         if force || *last_bucket != Some(bucket) {
             let line = match eta {
-                Some(seconds) => format!("Model: {percent}% (ETA: {seconds}s)"),
-                None => format!("Model: {percent}%"),
+                Some(seconds) => format!("{label}: {percent}% (ETA: {seconds}s)"),
+                None => format!("{label}: {percent}%"),
             };
             progress(line);
             *last_bucket = Some(bucket);

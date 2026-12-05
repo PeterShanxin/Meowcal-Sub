@@ -1,6 +1,6 @@
-//! Restrict provisioning to the Windows device/driver pair qualified on hardware.
+//! The signed v73 image targets first-generation Snapdragon X compute accelerators.
 #[cfg(all(windows, target_arch = "aarch64"))]
-pub(super) fn present() -> bool {
+pub(crate) fn identity() -> Option<String> {
     use windows::core::{w, PCWSTR};
     use windows::Win32::Devices::DeviceAndDriverInstallation::*;
     use windows::Win32::Devices::Properties::{
@@ -39,7 +39,7 @@ pub(super) fn present() -> bool {
         )
     } != CR_SUCCESS
     {
-        return false;
+        return None;
     }
     for id in ids
         .split_inclusive(|c| *c == 0)
@@ -59,16 +59,78 @@ pub(super) fn present() -> bool {
             && unsafe { CM_Get_DevNode_Status(&mut status, &mut problem, node, 0) } == CR_SUCCESS
             && status.contains(DN_STARTED)
             && problem.0 == 0
-            && property(node, &DEVPKEY_Device_DriverVersion).as_deref() == Some("30.0.215.0")
-            && property(node, &DEVPKEY_Device_DeviceDesc).is_some_and(|s| s.contains("X1E80100"))
         {
-            return true;
+            // Some OEMs expose a generic device description. Windows' processor
+            // brand string can identify the SoC independently on the same host.
+            let soc = property(node, &DEVPKEY_Device_DeviceDesc)
+                .and_then(|s| x1_sku(&s))
+                .or_else(processor_sku);
+            if let (Some(soc), Some(driver)) = (soc, property(node, &DEVPKEY_Device_DriverVersion))
+            {
+                return Some(format!("{soc}/{driver}"));
+            }
         }
     }
-    false
+    None
+}
+
+#[cfg(all(windows, target_arch = "aarch64"))]
+fn processor_sku() -> Option<String> {
+    use windows::core::w;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+    let mut name = [0u16; 256];
+    let mut bytes = std::mem::size_of_val(&name) as u32;
+    unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0"),
+            w!("ProcessorNameString"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(name.as_mut_ptr().cast()),
+            Some(&mut bytes),
+        )
+    }
+    .ok()
+    .ok()?;
+    x1_sku(&String::from_utf16_lossy(
+        &name[..name.iter().position(|c| *c == 0)?],
+    ))
 }
 
 #[cfg(not(all(windows, target_arch = "aarch64")))]
+pub(crate) fn identity() -> Option<String> {
+    None
+}
+
 pub(super) fn present() -> bool {
-    false
+    identity().is_some()
+}
+
+#[cfg(any(test, all(windows, target_arch = "aarch64")))]
+fn x1_sku(description: &str) -> Option<String> {
+    // OEM descriptions also expose the SKU with spaces or hyphens (X1E-80-100).
+    let compact: String = description
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    compact
+        .as_bytes()
+        .windows(8)
+        .find(|s| (&s[..3] == b"X1E" || &s[..3] == b"X1P") && s[3..].iter().all(u8::is_ascii_digit))
+        .and_then(|s| std::str::from_utf8(s).ok())
+        .map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::x1_sku;
+    #[test]
+    fn signed_image_is_generation_specific() {
+        assert_eq!(x1_sku("Hexagon X1P-64-100"), Some("X1P64100".into()));
+        assert_eq!(x1_sku("NPU (X1E80100)"), Some("X1E80100".into()));
+        assert_eq!(x1_sku("X2E80100"), None);
+        assert_eq!(x1_sku("Generic NPU"), None);
+    }
 }

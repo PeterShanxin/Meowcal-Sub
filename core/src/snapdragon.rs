@@ -8,16 +8,16 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 #[path = "snapdragon_device.rs"]
-mod device;
+pub(crate) mod device;
 
 // Bump with either archive or the device qualification. Keep fallback assets independent.
-const DIRECTORY: &str = "hexagon-b12948-geniex-0.12.1-v73";
+pub(crate) const DIRECTORY: &str = "hexagon-b12948-geniex-0.12.1-v73";
 const NOTICE: &[u8] = include_bytes!("../../licenses/snapdragon/NOTICE.txt");
 
 static REJECTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 const COOLDOWN: Duration = Duration::from_secs(15 * 60);
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Package {
     url: String,
     size: u64,
@@ -26,11 +26,15 @@ struct Package {
     files: Vec<Member>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Member {
     name: String,
     size: u64,
     sha256: String,
+}
+
+pub(crate) fn download_bytes() -> u64 {
+    packages().iter().map(|p| p.size).sum()
 }
 
 fn packages() -> Vec<Package> {
@@ -38,7 +42,7 @@ fn packages() -> Vec<Package> {
         .expect("checked-in Snapdragon package pins")
 }
 
-fn directory(paths: &HyMtInstallPaths) -> PathBuf {
+pub(crate) fn directory(paths: &HyMtInstallPaths) -> PathBuf {
     paths.root.join("runtime").join(DIRECTORY)
 }
 
@@ -65,7 +69,7 @@ fn cooldown_path(paths: &HyMtInstallPaths) -> PathBuf {
     directory(paths).with_file_name(format!("{DIRECTORY}.failed"))
 }
 
-fn cooling_down(paths: &HyMtInstallPaths) -> bool {
+pub(super) fn cooling_down(paths: &HyMtInstallPaths) -> bool {
     REJECTED.load(std::sync::atomic::Ordering::Relaxed)
         || fs::symlink_metadata(cooldown_path(paths))
             .and_then(|m| m.modified())
@@ -274,15 +278,27 @@ pub(super) async fn install(
 }
 
 async fn stage(dir: &Path, progress: &(dyn Fn(String) + Send + Sync)) -> Result<(), String> {
-    for package in packages() {
+    let archives = packages();
+    for (index, package) in archives.iter().enumerate() {
+        let file_progress = |line: String| {
+            if let Some(value) = line.strip_prefix("Acceleration: ") {
+                progress(format!(
+                    "Acceleration {}/{}: {value}",
+                    index + 1,
+                    archives.len()
+                ));
+            } else {
+                progress(line);
+            }
+        };
         let archive = dir.join("package.zip");
         progress("Downloading the optional Snapdragon translation runtime...".into());
         download_file(
-            progress,
+            &file_progress,
             &package.url,
             &archive,
             Some(package.size),
-            "Runtime",
+            "Acceleration",
         )
         .await?;
         if !file_matches(&archive, package.size, &package.sha256).await? {
@@ -290,6 +306,7 @@ async fn stage(dir: &Path, progress: &(dyn Fn(String) + Send + Sync)) -> Result<
         }
         let target = dir.to_owned();
         let source = archive.clone();
+        let package = package.clone();
         tokio::task::spawn_blocking(move || unpack(&source, &target, &package))
             .await
             .map_err(|e| e.to_string())??;

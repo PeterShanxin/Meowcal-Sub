@@ -318,9 +318,11 @@ pub fn owned_acceleration() -> Option<&'static str> {
     }
 }
 
+#[path = "automatic_runtime.rs"]
+mod automatic_runtime;
 #[path = "hy_mt_readiness.rs"]
 mod readiness;
-pub(crate) use readiness::ensure_automatic;
+pub(crate) use automatic_runtime::ensure_automatic;
 pub use readiness::ensure_ready;
 
 fn active_owned_endpoint(runtime: &ManagedLocalRuntimeConfig) -> Option<String> {

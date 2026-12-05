@@ -21,7 +21,7 @@ pub fn capabilities() -> Vec<&'static str> {
     CAPABILITIES
         .iter()
         .copied()
-        .chain([crate::inference_health::CAPABILITY])
+        .chain([crate::inference_health::CAPABILITY, "automaticProfile"])
         .chain(cfg!(feature = "ppocr").then_some(crate::ocr::PP_OCR_CAPABILITY))
         .collect()
 }

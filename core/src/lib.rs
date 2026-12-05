@@ -1,3 +1,4 @@
+mod automatic;
 pub mod completion;
 pub mod config;
 pub mod engine_artifact_io;
