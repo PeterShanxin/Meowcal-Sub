@@ -71,6 +71,8 @@ The follow-up at `945a2d1` gives optional transfers a five-second connection tim
 
 ![Upgrade choice on the built-in Honor display](automatic-profile/upgrade-offer.png)
 
+The live follow-up verified and unpacked the first official ZIP. At the end of the 865-second interactive test window the second transfer still progressed, with 33,714,896 bytes retained. At 10% it showed a 1,973-second ETA for that file. The test host stopped that run; the app had not reported a network failure. This informed two changes: the model and accelerator use the same localized minute/hour formatting, and an explicitly accepted accelerator download has a one-hour ceiling (108 MiB takes about 57 minutes at 32 KiB/s). The short connection and inactivity policies still apply. First-time Setup keeps its original overall budget; once the mandatory files are verified, expiry in the optional stage leaves a usable base installation.
+
 ## Distribution
 
 The apps fetch original upstream archives on eligible devices. Core installs only the pinned subset with its license notices. This feature adds no vendor binary to the Store or GitHub app packages. The signed v73 image and started NPU device remain prerequisites. The [existing distribution review](2026-12-05-snapdragon-automatic.md) identifies the included files, vendor notices and model terms. An eligible device can obtain the optional two pinned ZIPs (112,588,240 bytes combined). The app verifies the files and license notices using the existing Core installer. Both apps need a reviewed Core release advertising the capability and their normal consumer lock updates before users receive these controls in distributed packages. The existing Settings → Compatibility path keeps CPU-only operation available.

@@ -57,10 +57,17 @@ impl Session {
     ) -> Result<Value, Error> {
         self.stop();
         self.lease = Some(Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?);
+        let mut base_verified = false;
         let result = tokio::time::timeout(Duration::from_secs(1800), async {
             storage::import_legacy(&self.paths, &self.legacy_roots, &self.manifest, false).await?;
-            let paths = crate::installer::install(progress, self.paths.root.clone()).await?;
-            self.paths = paths;
+            self.paths = crate::installer::install_with_download_policy(
+                progress,
+                self.paths.root.clone(),
+                true,
+            )
+            .await?;
+            base_verified = true;
+            crate::installer::install_optional(progress, &self.paths).await;
             if !hy_mt_runtime::cpu_locked()
                 && automatic::read(&self.paths.root, &automatic::fingerprint(&self.paths)).is_none()
             {
@@ -71,7 +78,20 @@ impl Session {
         })
         .await;
         self.stop();
-        result.map_err(|_| Error::new("INSTALL_TIMEOUT", "Installation exceeded 30 minutes"))??;
+        match result {
+            Ok(outcome) => outcome?,
+            Err(_) if base_verified => {
+                // An optional transfer or trial used the remaining setup time.
+                // The installed model and base worker already passed verification.
+                tracing::warn!("Optional acceleration exceeded the remaining setup budget");
+            }
+            Err(_) => {
+                return Err(Error::new(
+                    "INSTALL_TIMEOUT",
+                    "Installation exceeded 30 minutes",
+                ))
+            }
+        }
         Ok(self.status().await)
     }
 
@@ -157,7 +177,9 @@ impl Session {
                 // A concurrent repair may have replaced the base between leases.
                 storage::verify(&self.paths, &self.manifest).await?;
                 tokio::time::timeout(
-                    Duration::from_secs(1800),
+                    // The explicit 108 MiB download can finish at 32 KiB/s;
+                    // lack of network activity has its own much shorter deadline.
+                    Duration::from_secs(3600),
                     snapdragon::install(&self.paths, progress),
                 )
                 .await

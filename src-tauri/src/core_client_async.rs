@@ -15,7 +15,7 @@ pub async fn automatic_profile(
     let (method, params, secs) = match action {
         None => ("automaticProfile", json!({}), 5),
         Some(action @ ("claim" | "skip")) => ("configureAutomatic", json!({"action":action}), 5),
-        Some("download") => ("configureAutomatic", json!({"action":"download"}), 2000),
+        Some("download") => ("configureAutomatic", json!({"action":"download"}), 3800),
         Some("calibrate") => ("configureAutomatic", json!({"action":"calibrate"}), 120),
         _ => return Err("INVALID_AUTOMATIC_ACTION".into()),
     };

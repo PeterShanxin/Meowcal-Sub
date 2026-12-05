@@ -84,7 +84,7 @@ per-transfer deadline. Core retains partial files and retries temporary failures
 up to twice. It checks the returned byte range before appending and verifies the
 finished artifact against the shipped size and SHA-256 before installation.
 
-Optional acceleration transfers retry up to three times, with five seconds to connect and ten seconds without data per attempt. A progressing optional installation may run for 30 minutes.
+Optional acceleration transfers retry up to three times, with five seconds to connect and ten seconds without data per attempt. A user-requested, progressing optional download may run for one hour. First-time Setup keeps its 30-minute budget. Once its base model and worker have passed verification, an optional timeout leaves them available for translation.
 
 JSON headers and responses are limited to 256 KiB. OCR timeouts are 1–30000 ms.
 
