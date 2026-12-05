@@ -27,6 +27,10 @@ Generate `tokens.json` using the server first. It calls the pinned model's chat 
 
 For the small deployment trial, copy `lib/geniex.dll` and the **entire** `lib/llama_cpp` subtree, preserving its catalog, device images and neighboring DLLs, into a scratch SDK root. Point `--sdk` there and keep the worker outside the SDK tree. The experiment did not require the separate QAIRT plugin. Recheck signing, notices, redistribution rights and supported hardware before shipping any subset.
 
+### One-cue replay without Python
+
+Place the built `geniex-worker.exe`, the SDK's reduced `lib/` tree, the baseline `tokens.json` and [run-htp.ps1](run-htp.ps1) together. Run `.\run-htp.ps1` in PowerShell 7 on the qualified Snapdragon, or pass `-Model` with the reviewed GGUF path. The script checks the model digest and catalog signature, translates the authored clock-tower cue through HTP0, and releases the worker. A local evaluation archive containing those files was extracted and executed on the reference laptop. It is 15,283,016 bytes, SHA-256 `1cf1ebb932b7b3c92223dbddd1ce49e15159c05e3c69764bf0dad39451bbe761`. The model remains in its existing location.
+
 ## Official HTTP route
 
 Use an extracted official 0.12.1 ARM64 CLI. For this optional experiment set `USERPROFILE`, `LOCALAPPDATA` and `APPDATA` for the test process to a dedicated scratch profile and its `local` / `roaming` directories. Set `GENIEX_PLUGIN_PATH` to the scratch SDK's `lib`, `ADSP_LIBRARY_PATH` to its `lib/llama_cpp` and prepend both to that process's `PATH`. First copy the GGUF into a new, otherwise empty scratch directory. These environment settings are process-local; a global install is unnecessary.
