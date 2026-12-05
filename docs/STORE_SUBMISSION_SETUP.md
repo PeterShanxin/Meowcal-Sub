@@ -10,12 +10,14 @@ approval. A read-only Store status check is scheduled daily at 02:17 UTC;
 GitHub may delay scheduled runs. Microsoft still decides whether certification
 succeeds and when the package becomes available.
 
-Do not enable the workflow while an existing Store submission is pending. It
-never deletes or changes an existing draft. A matching submission already in
-certification is reported without another commit; a pending uncommitted draft
-stops the run for deliberate recovery. A failed upload leaves the created draft
-in place. GitHub release assets are retried for up to 15 minutes while upload
-metadata is incomplete, then the run fails without contacting Partner Center.
+Release GitHub once its own verification passes, even if a previous Store
+submission is pending. A pending submission, including a listing-only change,
+blocks only a new Store submission. Sync never deletes or changes an existing
+draft. It reports a matching submission already in certification without
+another commit. It stops on a different submission. A failed upload leaves
+the newly created draft in place for deliberate recovery. If GitHub asset
+upload metadata is incomplete, sync waits up to 15 minutes and then fails
+without contacting Partner Center.
 
 The GitHub release must already be published for the event to fire. This
 repository creates a draft release first and a maintainer publishes it after
@@ -58,8 +60,8 @@ notes. The workflow contains no commit, certification or publication operation.
    logs. Store the secret expiration date in an approved credential inventory;
    arrange rotation before expiration and revoke the old key afterward.
 3. Check Partner Center for a pending submission, including a manually edited
-   draft. If one exists, finish or cancel it through its existing owner before
-   publishing another release. The workflow refuses to mutate an existing draft.
+   draft. Leave it with its existing owner. Do not cancel or change it to
+   clear a path for a new Store release. It does not block GitHub publication.
 4. Confirm `STORE_RELEASE_AUTOMATION_ENABLED=true` before relying on unattended
    submission. Set it to `false` to pause future release syncs. The existing
    manual draft workflow has a separate
@@ -70,8 +72,26 @@ Run workflow** on `main`. This manually dispatched path authenticates through
 the configured environment and reads the product identity, last published
 package versions, and any pending submission ID/status. It does not create or
 commit a submission; the release submission job runs only for a stable published
-GitHub release. Treat a pending submission as a blocker and resolve it through
-its existing owner before publishing another release.
+GitHub release.
+
+## Resume Store sync after an earlier submission
+
+1. Check the Store inventory and the release's **Sync GitHub Release to Store**
+   run. Confirm that the earlier submission has cleared and that the target tag
+   is still the intended stable release. If a later Store version is already
+   in certification or published, do not queue the older release.
+2. If that release's run stopped at `existing_submission_protected`, rerun its
+   **Verify and submit Store release** job within 30 days of its initial run.
+   Rerunning the same job keeps the
+   original tag and commit and rechecks the assets and Partner Center state.
+   Do not republish the GitHub release or start the separate manual draft
+   workflow to retry certification.
+3. Read back the new submission ID and package version. Report GitHub
+   publication and Store certification or availability separately.
+
+If the earlier submission is still pending, leave it unchanged and continue to
+check Store status separately. After a partial upload or an uncommitted draft,
+stop for deliberate recovery rather than retrying blindly.
 
 ## Manual verification and draft workflow
 
@@ -83,8 +103,8 @@ for a read-only verification run. A staging run requires setting it to true,
 the enabled environment and its reviewer approval and four configured secrets.
 Neither mode accepts package URLs or package identity from inputs.
 
-Verification binds the tag, commit, eight published release assets and their
-SHA256 digests, combined checksums, application version and release notes. The
+Verification binds the tag, commit, complete published asset set and SHA256
+checksums, application version, and release notes. The
 Store listing receives complete fix/improvement bullets that fit its 1,500
 character release-notes field, followed by a link to the full GitHub notes.
 The exact tagged release document is the source; a malformed or overlong
