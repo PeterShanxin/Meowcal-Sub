@@ -19,6 +19,14 @@ export function springCurve(stiffness = 380, damping = 27) {
   return { duration: Math.round((last / hz) * 1000), easing: `linear(${points.join(", ")})` };
 }
 
+export function islandDimensions({ width, height }: { width: number; height: number }) {
+  return {
+    width: `${width}px`,
+    height: `${height}px`,
+    borderRadius: `${Math.min(height / 2, 20)}px`,
+  };
+}
+
 const spring = springCurve();
 export function islandTiming(reduced: boolean, collapse: boolean) {
   if (reduced) return { duration: 0, easing: "linear" };

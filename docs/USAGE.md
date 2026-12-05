@@ -85,6 +85,12 @@ in the taskbar, Task View, or <kbd>Alt</kbd>+<kbd>Tab</kbd>. Point at it to show
 its controls. Click the toolbar to give the overlay keyboard focus, then press
 <kbd>Tab</kbd> to move through its controls. An outline marks the focused control.
 
+**Unreleased — exit in place.** **Exit translation** stops translation without
+opening the main window. The toolbar shows "Translation stopped. Meowcal Sub is
+still running.", then closes (at once with reduced motion); Meowcal Sub stays in
+the system tray. **Exit to
+Home** on a failure message still returns to Home.
+
 While Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
 opens the selector on the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
 starts with the saved area on that screen. If there is no valid saved area,

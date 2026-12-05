@@ -18,7 +18,7 @@ mod detect;
 mod image;
 mod recognize;
 
-use super::{frame_bytes, LineBox, NativeResult, OcrError, PP_OCR_MAX_THREADS};
+use super::{frame_bytes, LineBox, LineConfidence, NativeResult, OcrError, PP_OCR_MAX_THREADS};
 use detect::TextBox;
 use image::Bgr;
 use rten::{Model, ModelOptions, RunOptions, ThreadPool};
@@ -35,6 +35,16 @@ const MIN_LINE_SCORE: f32 = 0.5;
 /// Images are resized into these side bounds before detection.
 const MIN_SIDE: usize = 30;
 const MAX_SIDE: usize = 2000;
+
+fn observe_confidence(detection: f32, recognition: f32) -> Option<LineConfidence> {
+    if !(0.0..=1.0).contains(&detection) || !(0.0..=1.0).contains(&recognition) {
+        return None;
+    }
+    Some(LineConfidence {
+        detection,
+        recognition,
+    })
+}
 
 pub struct PpOcr {
     detector: Model,
@@ -112,6 +122,7 @@ impl PpOcr {
         let scale_y = original.height as f32 / bounded.height as f32;
         let mut lines = Vec::new();
         let mut boxes = Vec::new();
+        let mut line_confidence = Vec::new();
         for (text_box, (text, score)) in found.iter().zip(read) {
             if score < MIN_LINE_SCORE || text.trim().is_empty() {
                 continue;
@@ -119,6 +130,7 @@ impl PpOcr {
             let y = |value: i32| (value as f32 * scale_y).min(original.height as f32);
             let x = |value: i32| (value as f32 * scale_x).min(original.width as f32);
             lines.push(text);
+            line_confidence.push(observe_confidence(text_box.confidence, score));
             boxes.push(LineBox {
                 x: x(text_box.x0),
                 y: y(text_box.y0),
@@ -131,6 +143,7 @@ impl PpOcr {
             lines,
             boxes,
             frame_width: width as f32,
+            line_confidence: Some(line_confidence),
         })
     }
 

@@ -69,6 +69,11 @@ Consumers verify version, API, required capabilities, IDs, and reply shape.
 OCR pixels are packed BGRA8, `stride = width * 4`; alpha is ignored. Dimensions
 must fit the Core limit of 4096 per axis and 64 MiB of pixels, and Windows OCR's
 native limit when that engine reads them. This API does not threshold pixels;
+PP-OCRv6 results can include an optional `lineConfidence` array aligned with raw
+lines and boxes. Each entry contains `detection` and `recognition` scores in
+`[0, 1]`, or null if either score is invalid. Windows OCR omits the array. Core
+does not apply client subtitle policy to these results.
+
 PP-OCRv6 resizes internally and reports boxes in the frame's own pixels. All
 Unreleased: Engine and model transfers use an inactivity timeout instead of a
 per-transfer deadline. Core retains partial files and retries temporary failures
@@ -168,8 +173,8 @@ cancellation between batches. For the shipped CPU policy, a request still
 running halfway through its budget prompts Core to prepare a separate,
 single-threaded slot using the same mapped model. Only an actual completion
 timeout sends the next request to that slot. Waiting for readiness and translating share
-the new request's deadline. The next successful recovery returns subsequent
-requests to the primary engine. A primary completion in the first half of
+the new request's deadline. After that recovery attempt, ordinary requests return to the primary engine. A
+failed or timed-out recovery retires the auxiliary process. A primary completion in the first half of
 its budget releases the auxiliary process, as does session shutdown. Both
 explicit CPU selection and GPU fallback use this policy. Each engine tracks
 its own inference receipts. [ARM64 release measurements](../docs/evidence/2026-12-04-arm64-adaptive-cpu.md)

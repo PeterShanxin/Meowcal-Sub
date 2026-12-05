@@ -14,12 +14,13 @@ const MIN_SIDE: f32 = 3.0;
 const MAX_CANDIDATES: usize = 1000;
 const SAME_ROW_PIXELS: i32 = 10;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TextBox {
     pub x0: i32,
     pub y0: i32,
     pub x1: i32,
     pub y1: i32,
+    pub confidence: f32,
 }
 
 /// Detector input size for an image: the long side capped, both sides
@@ -57,7 +58,11 @@ pub fn boxes(
         .take(MAX_CANDIDATES)
     {
         let (w, h) = ((x1 - x0) as f32, (y1 - y0) as f32);
-        if w.min(h) < MIN_SIDE || mean(probability, width, x0, y0, x1, y1) < BOX_THRESHOLD {
+        if w.min(h) < MIN_SIDE {
+            continue;
+        }
+        let confidence = mean(probability, width, x0, y0, x1, y1);
+        if confidence < BOX_THRESHOLD {
             continue;
         }
         let grow = w * h * UNCLIP_RATIO / (2.0 * (w + h));
@@ -69,6 +74,7 @@ pub fn boxes(
         let max_x = dest_width as f32 - 1.0;
         let max_y = dest_height as f32 - 1.0;
         let found_box = TextBox {
+            confidence,
             x0: scale_x(x0 as f32 - grow).clamp(0.0, max_x) as i32,
             y0: scale_y(y0 as f32 - grow).clamp(0.0, max_y) as i32,
             x1: scale_x(x1 as f32 + grow).clamp(0.0, max_x) as i32,

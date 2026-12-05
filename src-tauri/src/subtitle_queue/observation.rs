@@ -106,8 +106,26 @@ impl<R> SubtitleQueue<R> {
 /// Keep word boundaries, digits, apostrophes and decimal punctuation. OCR's
 /// whitespace/case and trailing sentence punctuation do not create new cues.
 fn identity(text: &str) -> String {
-    text.split_whitespace()
-        .collect::<Vec<_>>()
+    let mut tokens = text.split_whitespace().peekable();
+    let mut words: Vec<&str> = Vec::new();
+    while let Some(word) = tokens.next() {
+        // OCR can lose a standalone speaker dash between consecutive frames.
+        // Ignore it only at a sentence boundary before a word, for identity
+        // alone; the text sent to translation is unchanged.
+        if word == "-"
+            && words
+                .last()
+                .is_none_or(|prev| prev.ends_with(['.', '!', '?']))
+            && tokens
+                .peek()
+                .and_then(|next| next.chars().next())
+                .is_some_and(char::is_alphabetic)
+        {
+            continue;
+        }
+        words.push(word);
+    }
+    words
         .join(" ")
         .trim_end_matches(['.', ',', '!', '?', ';', ':', '。', '，', '！', '？', '…'])
         .replace(['’', '‘'], "'")

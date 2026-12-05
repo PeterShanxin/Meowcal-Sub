@@ -81,7 +81,6 @@ export class AppController {
       if (this.snapshot.notice === notice) this.publish({ notice: null });
     }, NOTICE_DURATION_MS);
   }
-
   dismissMessage(): void {
     this.publish({ error: null, notice: null });
   }
@@ -134,11 +133,8 @@ export class AppController {
 
   private async setupEvents(): Promise<void> {
     const sessionUnlisten = await this.sessionStatus.listen();
-    const wizardUnlisten = await window.TauriBridge.event.listen(
-      "engine-wizard-closed",
-      (event) => {
-        this.initialSetup.closed(event.payload);
-      },
+    const wizardUnlisten = await window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
+      this.initialSetup.closed(event.payload),
     );
     this.unlisten.push(
       ...sessionUnlisten,
@@ -372,7 +368,6 @@ export class AppController {
       this.publish({ busy: "idle", notice: null, error: errorMessage(error) });
     }
   }
-
   async checkForUpdatesAutomatically(): Promise<void> {
     const completedAt = await this.updates.checkAutomatic(this.snapshot.settings, this.clock);
     if (completedAt === null) return;
@@ -394,7 +389,6 @@ export class AppController {
     this.publish({ developerMode: enabled });
     this.hideDiagnosticsOutsideDeveloperMode();
   }
-
   private hideDiagnosticsOutsideDeveloperMode(): void {
     if (!this.snapshot.developerMode && this.snapshot.settings.overlay.showDiagnostics) {
       void this.updateOverlay({ showDiagnostics: false });

@@ -10,6 +10,10 @@ default recognizer, with Windows OCR selectable.
 runtime shared with Meowcal Sub 2. [`adr/README.md`](adr/README.md) says which decisions belong in
 an ADR and which belong here.
 
+In subtitle mode the App filters PP-OCRv6 lines with a low weighted confidence
+before subtitle tracking. Missing scores preserve the line. Windows OCR and
+**Translate any text** do not apply this filter.
+
 ## Runtime shape
 
 The desktop process owns the application lifecycle, Windows integration, and
@@ -509,9 +513,12 @@ Shared contracts have one owner before parallel decomposition begins:
   capture-task cleanup and overlay hiding. OCR waits observe Stop. A successful
   Stop means the old capture task has exited; bounded teardown failure keeps
   Stop retryable and cannot authorize a second running capture session.
-- Overlay exit: `overlay/commands.rs::exit_translation` awaits that Stop before
-  `window_lifecycle.rs` restores and focuses the main window. The main controller
-  consumes `translation-exited` to return to Home with a stopped session;
+- Overlay exit: `overlay/commands.rs::exit_translation` awaits that Stop, then
+  `window_lifecycle.rs` emits `translation-exited`. A plain exit holds the
+  native hide for `OVERLAY_FAREWELL_GRACE` while `island-farewell.ts` plays the
+  island's goodbye, and leaves the main window where it was; Exit to Home after
+  a failure folds normally and restores and focuses the main window. The main
+  controller consumes `translation-exited` to return to Home with a stopped session;
   browser mode returns `501`. `overlay-island.js` owns control visibility,
   pending/error presentation, and DOM wiring over the shared geometry rules.
 - Overlay keyboard input: `overlay/window_focus.rs` keeps the overlay a native

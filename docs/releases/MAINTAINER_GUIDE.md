@@ -28,6 +28,10 @@ release workflow. This guide does not grant publication permissions.
   [editorial correction process](../RELEASE_NOTES.md#editorial-corrections-after-publication).
   Preserve the tag and published assets.
 
+- Publish the GitHub release after its candidate, signatures, and native
+  checks pass. A pending Partner Center submission, including a listing-only
+  change, does not block preparing or publishing GitHub. Protect that
+  submission and [resume Store sync separately](../STORE_SUBMISSION_SETUP.md#resume-store-sync-after-an-earlier-submission).
 - Store builds use `scripts/build-store.ps1` and the `store` Cargo feature.
   Draft release and preflight prepare both Store architectures through
   `store-package.yml`, with explicit Partner Center identity and an independent
@@ -38,7 +42,8 @@ release workflow. This guide does not grant publication permissions.
   with `Immediate` publication, and reports certification status daily.
   Existing drafts are protected and never deleted automatically. A trusted
   manual dispatch on `main` reads published Store package versions and any
-  pending submission before release preparation.
+  pending submission. Use inventory to select an independent Store package
+  version and plan Store submission, not as a GitHub publication gate.
   Store builds exclude the Tauri updater, query native Store package availability only,
   and isolate default config/engine storage from direct installations. Follow
   [Store distribution](../STORE_DISTRIBUTION.md); never publish debug/local
