@@ -84,6 +84,8 @@ per-transfer deadline. Core retains partial files and retries temporary failures
 up to twice. It checks the returned byte range before appending and verifies the
 finished artifact against the shipped size and SHA-256 before installation.
 
+Optional acceleration transfers retry up to three times, with five seconds to connect and ten seconds without data per attempt. A progressing optional installation may run for 30 minutes.
+
 JSON headers and responses are limited to 256 KiB. OCR timeouts are 1–30000 ms.
 
 `engine` is `windows` (the default when absent) or `ppOcrV6`. A Core that can

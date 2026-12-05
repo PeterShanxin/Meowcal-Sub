@@ -1,6 +1,6 @@
 # Automatic translation calibration
 
-The candidate keeps the production HY-MT1.5 1.8B Q4_K_M GGUF and the signed runtime manifests from [#420](https://github.com/PeterShanxin/Meowcal-Sub/pull/420). The two apps negotiate the optional `automaticProfile` capability with Shared Core. A released Core without that capability keeps its original startup flow. The translation worker remains isolated so it can be restarted after a fault.
+The candidate keeps the production HY-MT1.5 1.8B Q4_K_M GGUF and the hash-pinned runtime manifests from [#420](https://github.com/PeterShanxin/Meowcal-Sub/pull/420). The two apps negotiate the optional `automaticProfile` capability with Shared Core. A released Core without that capability keeps its original startup flow. The translation worker remains isolated so it can be restarted after a fault.
 
 ## Measurement method
 
@@ -9,6 +9,33 @@ The comparison uses release-mode Core executables from `22d30be` and `e9f09cb`. 
 For a fresh, private storage partition with the verified model and runtime, run the [API benchmark](../../evals/runtime-architecture/check_automatic.py) with `--core EXE --storage-root DIR --version 0.2.4 --action ready --output RESULT.json`. Use `--action calibrate` to force the short comparison. The harness requests three authored Chinese-to-English subtitles four times, with temperature zero, at most 35 output tokens and one request at a time. Translation latency includes the Core protocol round trip, generation and validation. Startup is timed separately. P95 is nearest rank, so it equals the maximum for 12 requests.
 
 Calibration uses two different fixed prompts. Each candidate must complete both and preserve their expected meaning. The selection compares the slower of the two calls. Within 15% of the fastest result it favors lower worker CPU time, then lower private commit. CPU time is aggregated across threads. Private commit omits shared graphics memory. Neither counter measures total device power.
+
+Individual translation timings and trial counters are available in the [aggregate results](../../evals/runtime-architecture/automatic-calibration.json).
+
+## Windows ARM64
+
+The Honor MagicBook Art 14 used a Snapdragon X Elite X1E80100, 31.6 GiB usable RAM, Windows 11 build 26300, Adreno X1-85 and the signed Hexagon v73 image. The tests ran serially with sufficient memory headroom. The same installed NPU files and base model were available to both versions. Two control runs bracketed qualification and the first cached run.
+
+| Release build and state | Readiness or explicit calibration | Subtitle P50 | P95 / maximum | Normal completions |
+| --- | ---: | ---: | ---: | ---: |
+| #420 control A | 6.338 s | 273 ms | 330 ms | 12/12 |
+| Candidate qualification, three workers sequentially | 38.149 s, then 4 ms for warm ready | 273 ms | 320 ms | 12/12 |
+| Candidate fresh Core with cache | 5.502 s | 263.5 ms | 312 ms | 12/12 |
+| #420 control B | 5.717 s | 278.5 ms | 314 ms | 12/12 |
+
+| Candidate on Honor | Slower qualification cue | Worker private commit | Worker CPU time across two cues |
+| --- | ---: | ---: | ---: |
+| NPU | 478 ms | 146 MiB | 453 ms |
+| CPU | 912 ms | 1,519 MiB | 5,187 ms |
+| Adreno GPU | 1,241 ms | 1,810 MiB | 391 ms |
+
+All three lanes passed both output checks. Automatic selected NPU. The 12 outputs from both #420 controls, the qualification run and the cached run matched exactly. The cached run did not rewrite the measurements. This experiment measures steady single-user translation and one-time device selection. It gives no evidence of a material per-cue improvement on a previously provisioned Honor that already selected NPU. Users who skip acceleration bypass the comparison for that Start.
+
+### Cache invalidation and offline operation
+
+A changed fingerprint in the private result file stood in for a previous driver. The next ordinary Start ran qualification again, chose NPU, and completed 12/12 (283.5 ms P50, 321 ms P95). The following fresh Core reused that result without rewriting it (281 ms P50, 345 ms P95). No host driver was changed.
+
+In a second base-only partition, a process-local unreachable proxy blocked the optional download while loopback inference stayed available. The download returned `ENGINE_DOWNLOAD_REQUEST` after 11.75 seconds. The same Core then started the existing GPU, translated successfully and returned a normal stop. Repeating the offer claim returned false.
 
 ## Windows x64
 
@@ -20,8 +47,16 @@ A ROG NUC15JNKU7X4 (Core Ultra 7 255HX, 32 GB, Windows 11 build 26300) had both 
 | Candidate, explicit calibration | 2 ms with the selected worker warm | 5,806 ms | 56.5 ms | 65 ms | 12/12 |
 | Candidate, fresh Core using cache | 2,895 ms | — | 58 ms | 66 ms | 12/12 |
 
-All 12 translations matched the #420 output exactly in both candidate runs. Both versions ran the same GPU worker. These short runs establish the cost of selection and cache reuse on this machine. Differences of a few milliseconds are too small to establish a faster translator. The old and candidate Core binaries had SHA-256 `07d932482da8e92e5243fc9f8ef0899221c966c053618b15edb5039879e89093` and `1ed24f26c821da95cec765b1a51e53258c3af5bf3f0a0447bf5b7cbf030d57bc`. Desktop capture and presentation were exercised on ARM64.
+All 12 translations matched the #420 output exactly in both candidate runs. Both versions ran the same GPU worker. These short runs establish the cost of selection and cache reuse on this machine. Differences of a few milliseconds are too small to establish a faster translator. The old and candidate Core binaries had SHA-256 `07d932482da8e92e5243fc9f8ef0899221c966c053618b15edb5039879e89093` and `1ed24f26c821da95cec765b1a51e53258c3af5bf3f0a0447bf5b7cbf030d57bc`. The runtime enumerated the RTX as Vulkan0 and Intel graphics as Vulkan1. With this GPU result still cached, a fresh Compatibility session selected CPU, completed 12/12 translations, and reported 194 ms P50 and 220 ms P95. Desktop capture and presentation were exercised on ARM64.
+
+## Interrupted upgrades
+
+During the native upgrade test, the canonical upstream endpoint sent 1,378 bytes and then stopped making progress. The candidate at `e9f09cb` eventually returned to the installed GPU, published local translations and completed Stop and Start without offering the download again. A separate 30-second fetch of the canonical 13.5 MB asset received only 3.67 MB. The former three-minute cap for a 112.6 MB transfer would also reject some healthy slow connections.
+
+The follow-up at `945a2d1` gives optional transfers a five-second connection timeout and ten seconds per period without data. It retains three resumable attempts and the pinned hashes and license-notice checks. An active transfer can continue for up to 30 minutes. The CPU/GPU installer retains its existing transfer policy. A loopback proxy then accepted connections without returning data. The updated Core returned `ENGINE_DOWNLOAD_REQUEST` after 21.23 seconds across three connections and suppressed the repeat offer.
+
+![Upgrade choice on the built-in Honor display](automatic-profile/upgrade-offer.png)
 
 ## Distribution
 
-The release manifests and model licenses are unchanged. An eligible device can obtain the optional two pinned ZIPs (112,588,240 bytes combined). The app verifies the files and license notices using the existing Core installer. Both apps need a reviewed Core release advertising the capability and their normal consumer lock updates before users receive these controls in distributed packages. The existing Settings → Compatibility path keeps CPU-only operation available.
+The apps fetch original upstream archives on eligible devices. Core installs only the pinned subset with its license notices. This feature adds no vendor binary to the Store or GitHub app packages. The signed v73 image and started NPU device remain prerequisites. The [existing distribution review](2026-12-05-snapdragon-automatic.md) identifies the included files, vendor notices and model terms. An eligible device can obtain the optional two pinned ZIPs (112,588,240 bytes combined). The app verifies the files and license notices using the existing Core installer. Both apps need a reviewed Core release advertising the capability and their normal consumer lock updates before users receive these controls in distributed packages. The existing Settings → Compatibility path keeps CPU-only operation available.
