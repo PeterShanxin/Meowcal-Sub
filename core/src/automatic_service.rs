@@ -110,6 +110,7 @@ impl Session {
             "canDownload": missing,
             "offer": offer,
             "canCalibrate": usable && installed,
+            "cpuLocked": installed && !usable,
             "selected": selected,
         })
     }

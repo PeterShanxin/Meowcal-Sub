@@ -345,6 +345,7 @@
   "Calibrated for {backend}": "已校准，使用 {backend}",
   "Measure translation on this PC": "测量这台电脑的翻译性能",
   "Download acceleration ({size} MiB)": "下载加速组件（{size} MiB）",
+  "Using CPU after an engine problem. Restart the app to try calibration again.": "引擎异常后已切换到 CPU。如需再次校准，请重启应用。",
   "Recalibrate": "重新校准",
   "Use on-device acceleration?": "使用本机加速组件？",
   "Download the optional accelerator ({size} MiB) and check how well it translates on this PC.": "下载可选的加速组件（{size} MiB），并测试它在这台电脑上的翻译表现。",

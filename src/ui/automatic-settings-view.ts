@@ -7,7 +7,18 @@ export function renderAutomaticSettings(
   snapshot: UiSnapshot,
   onAutomatic?: (action: AutomaticAction) => void,
 ) {
-  return snapshot.automatic?.canCalibrate && !snapshot.settings.translation.localEngine.cpuOnly
+  if (snapshot.settings.translation.localEngine.cpuOnly) return nothing;
+  if (snapshot.automatic?.cpuLocked) {
+    return html`<div class="list-row">
+      <span
+        ><strong>${t("Automatic acceleration")}</strong>
+        <small
+          >${t("Using CPU after an engine problem. Restart the app to try calibration again.")}</small
+        ></span
+      >
+    </div>`;
+  }
+  return snapshot.automatic?.canCalibrate
     ? html`<div class="list-row">
         <span
           ><strong>${t("Automatic acceleration")}</strong

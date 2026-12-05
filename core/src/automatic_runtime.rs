@@ -116,14 +116,16 @@ pub(crate) async fn ensure_automatic(
     let mut active = None;
     if !defer && enough_memory && (force_calibration || cached.is_none()) {
         if let Some(_guard) = automatic::calibration_lock(&paths.root) {
-            let mut candidates = vec![Backend::Cpu];
-            if gpu_candidate(manifest) {
-                candidates.push(Backend::Gpu)
-            }
             let npu_installed = automatic::component_present(paths)
                 && crate::snapdragon::device::identity().is_some();
+            let mut candidates = Vec::with_capacity(3);
+            // Check the low-commit signed worker before sustained CPU/GPU load.
             if npu_installed && !crate::snapdragon::cooling_down(paths) {
                 candidates.push(Backend::Npu)
+            }
+            candidates.push(Backend::Cpu);
+            if gpu_candidate(manifest) {
+                candidates.push(Backend::Gpu)
             }
             progress("Checking Automatic translation performance...".into());
             let mut trials = Vec::new();
@@ -144,18 +146,16 @@ pub(crate) async fn ensure_automatic(
                         trials.push(result);
                         active = Some((lane, endpoint));
                     }
-                    failure => {
-                        tracing::warn!(
-                            "Automatic {lane:?} qualification failed: {:?}",
-                            failure
-                                .err()
-                                .map(|_| "deadline")
-                                .unwrap_or("sample or worker")
-                        );
+                    Ok(Err(error)) => {
                         shutdown_owned();
-                        if lane == Backend::Npu && limit < budget {
+                        tracing::warn!("Automatic {lane:?} qualification failed: {error}");
+                        if lane == Backend::Npu && crate::engine_gpu_gate::accelerator_headroom() {
                             crate::snapdragon::quarantine(paths);
                         }
+                    }
+                    Err(_) => {
+                        shutdown_owned();
+                        tracing::info!("Automatic {lane:?} exceeded the measurement budget");
                     }
                 }
             }
@@ -182,7 +182,16 @@ pub(crate) async fn ensure_automatic(
         }
         shutdown_owned();
     }
-    if let Some(lane) = selected {
+    // An interrupted comparison has not disproved the signed worker. Preserve
+    // the previous offline NPU readiness path when no measurement was usable.
+    let preferred = selected.or_else(|| {
+        (enough_memory
+            && automatic::component_present(paths)
+            && crate::snapdragon::device::identity().is_some()
+            && !crate::snapdragon::cooling_down(paths))
+        .then_some(Backend::Npu)
+    });
+    if let Some(lane) = preferred {
         if lane == Backend::Cpu
             || (enough_memory && (lane != Backend::Npu || !crate::snapdragon::cooling_down(paths)))
         {

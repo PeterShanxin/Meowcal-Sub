@@ -5,6 +5,7 @@ interface Profile {
   offer: boolean;
   canDownload: boolean;
   canCalibrate: boolean;
+  cpuLocked?: boolean;
   downloadBytes: number;
   selected: "cpu" | "gpu" | "npu" | null;
 }
