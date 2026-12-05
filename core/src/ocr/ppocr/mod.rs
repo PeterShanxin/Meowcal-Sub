@@ -165,7 +165,7 @@ impl PpOcr {
                 "detector output shape {shape:?}"
             )));
         }
-        let probability = output.to_vec();
+        let probability = output.into_data();
         Ok(detect::boxes(
             &probability,
             shape[3],
@@ -198,7 +198,7 @@ impl PpOcr {
                     "recognizer output shape {shape:?}"
                 )));
             }
-            let probabilities = output.to_vec();
+            let probabilities = output.into_data();
             let row = shape[1] * shape[2];
             for (position, &index) in chunk.iter().enumerate() {
                 read[index] = recognize::decode(
