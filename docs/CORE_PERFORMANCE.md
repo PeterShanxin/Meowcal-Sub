@@ -2,6 +2,8 @@
 
 See [Evaluation and benchmarks](../evals/README.md) for the full validation matrix.
 
+The [Windows resource audit](evidence/2026-12-05-suite-resource-audit.md) measures full Sub 1 playback, PP-OCRv6 output allocation and short-text inference on Snapdragon and native x64.
+
 Core's process boundary is accepted only with comparable latency and recognition
 evidence. [ADR-0004](adr/0004-versioned-meowcal-core.md) defines the budgets.
 The benchmark excludes screen acquisition, translation and native presentation;
