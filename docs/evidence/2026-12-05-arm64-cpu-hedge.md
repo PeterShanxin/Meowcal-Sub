@@ -1,6 +1,6 @@
 # Racing a second CPU translation after 2.3 seconds
 
-This Windows ARM64 experiment compares the adaptive CPU policy at `d77973a` (A) with same-cue redundant inference (B). The production branch continues to use A. The experiment used an isolated optimized Core with the release app's Rust output validation compiled into the harness. It exercises real llama.cpp inference without OCR, a visible overlay, or the app's suggestion and retry UI.
+This Windows ARM64 experiment compares the adaptive CPU policy at `6856b22` (A) with same-cue redundant inference (B). The production branch continues to use A. The experiment used an isolated optimized Core with the release app's Rust output validation compiled into the harness. It exercises real llama.cpp inference without OCR, a visible overlay, or the app's suggestion and retry UI.
 
 Keep A as the default on this hardware. A translated 66 of 120 cue occurrences correctly before replacement and B translated 54. The two paired gains came from the primary in one three-core replay. The single-thread auxiliary submitted 18 duplicate requests and won none. Both strategies used a shared 4.6-second inference allowance per cue and the same five-second display cutoff.
 

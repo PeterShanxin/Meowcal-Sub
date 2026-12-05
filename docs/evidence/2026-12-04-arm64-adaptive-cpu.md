@@ -6,7 +6,7 @@ An ordinary request that completes in the first half of its budget uses only the
 
 ## Ordinary subtitles
 
-Windows ARM64, Snapdragon X Elite X1E80100, HY-MT1.5-1.8B-Q4_K_M and the installed b10155 CPU runtime. The code under test was committed as `c6e34c1`. The same 18-, 35- and 45-character Chinese prompts and deterministic English chat settings from the [single-worker experiment](2026-12-04-arm64-cpu-cancellation.md) ran in the same order. The loopback comparison used freshly warmed servers in single / multi / multi / single order. The last column includes the release Core protocol and scheduling. All 15 translations returned English text.
+Windows ARM64, Snapdragon X Elite X1E80100, HY-MT1.5-1.8B-Q4_K_M and the installed b10155 CPU runtime. The code under test was committed as `4a6eada`. The same 18-, 35- and 45-character Chinese prompts and deterministic English chat settings from the [single-worker experiment](2026-12-04-arm64-cpu-cancellation.md) ran in the same order. The loopback comparison used freshly warmed servers in single / multi / multi / single order. The last column includes the release Core protocol and scheduling. All 15 translations returned English text.
 
 | Source length | Output tokens | Fixed one thread, ms | Normal eight threads, ms | Through release Core, ms |
 | ---: | ---: | ---: | ---: | ---: |
