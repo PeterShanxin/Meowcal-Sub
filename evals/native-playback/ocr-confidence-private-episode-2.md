@@ -45,8 +45,35 @@ redistributable artifacts.
   false popup around 20:35 still reached the queue, about 0.76 s later.
   A verified genuine single-character reply retained its admission time.
 
-The controlled replay establishes a reduction of **one confirmed false
-admission**, not a whole-episode false-popup rate or a zero-missed-dialogue
-claim. The recording shows only the filter-off UI, and the independent
-full source-to-display labels are not complete. Keep the candidate out of
-the default path until the remaining validation is done.
+## Aligned episode reference and replay comparison (2026-12-05)
+
+- Aligned a Simplified Chinese episode reference with exact visible source
+  text at widely spaced recording times. Matched 282 in-recording
+  reference entries to exact normalized OCR input at least once in their
+  aligned intervals (including credits or on-screen notes, not 282
+  dialogue lines). The last source dialogue is in the recording. One
+  later credit lies outside it.
+- Inspected every representative from both full-frame review indexes
+  (697 source, 529 overlay). Representatives establish their own visual
+  states only. Checked source timing against the reference, including
+  short cues between representatives, and sought the original recording
+  for the unmatched replay events and changed genuine timing.
+- Confirmed four visible no-subtitle false popups in the baseline video.
+  The filter replay blocks one and retains three, including one retained
+  false admission shifted later by about 0.76 seconds. Compare
+  **4 observed false popups** with **3 retained false admissions in
+  replay**, not with a new screen recording.
+- Across the whole ordered replay, 299 matched admissions keep the same
+  normalized text. The other changes are one blocked false admission and
+  an altered opening-credit admission. No additional whole genuine
+  subtitle was dropped in this replay. One genuine cue was admitted
+  about 0.63 seconds later and another about 0.22 seconds sooner.
+  Existing baseline failures and mixed-text translations are not a new
+  effect of the filter.
+- The baseline real app log contains 302 admissions and 301 successful
+  translated completions. It is not identical to the replay, and there
+  is no filter-on screen recording or measured filter-on visual recall.
+
+Keep the candidate out of the default path. This episode shows a modest
+false-trigger improvement with a genuine timing tradeoff, not a flat
+improvement for every cue.
