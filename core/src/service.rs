@@ -211,6 +211,7 @@ impl Session {
     }
 
     async fn ready(&mut self, progress: &(dyn Fn(String) + Send + Sync)) -> Result<(), Error> {
+        let skip = std::fs::remove_file(self.paths.root.join("automatic-defer-once")).is_ok();
         let config = self.paths.managed_config(&self.manifest);
         if self.endpoint.is_some() && hy_mt_runtime::is_healthy(&config).await {
             return Ok(());
@@ -218,7 +219,6 @@ impl Session {
         self.reject_npu();
         self.stop();
         self.lease_assets(progress).await?;
-        let skip = std::fs::remove_file(self.paths.root.join("automatic-defer-once")).is_ok();
         let result = hy_mt_runtime::ensure_automatic(
             &self.paths,
             &config,

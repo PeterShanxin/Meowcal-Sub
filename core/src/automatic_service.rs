@@ -104,7 +104,14 @@ impl Session {
         let offer = missing && automatic::offer_path(&self.paths.root).is_some_and(|p| !p.exists());
         let selected = automatic::read(&self.paths.root, &automatic::fingerprint(&self.paths))
             .map(|r| r.selected);
-        json!({"componentId":eligible.then_some(snapdragon::DIRECTORY),"downloadBytes":if missing{snapdragon::download_bytes()}else{0},"canDownload":missing,"offer":offer,"canCalibrate":usable && installed,"selected":selected})
+        json!({
+            "componentId": eligible.then_some(snapdragon::DIRECTORY),
+            "downloadBytes": if missing { snapdragon::download_bytes() } else { 0 },
+            "canDownload": missing,
+            "offer": offer,
+            "canCalibrate": usable && installed,
+            "selected": selected,
+        })
     }
 
     pub(super) async fn configure_automatic(

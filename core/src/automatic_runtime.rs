@@ -120,18 +120,16 @@ pub(crate) async fn ensure_automatic(
             if gpu_candidate(manifest) {
                 candidates.push(Backend::Gpu)
             }
-            if crate::snapdragon::executable(paths).await.is_some() {
+            let npu_installed = automatic::component_present(paths)
+                && crate::snapdragon::device::identity().is_some();
+            if npu_installed && !crate::snapdragon::cooling_down(paths) {
                 candidates.push(Backend::Npu)
             }
             progress("Checking Automatic translation performance...".into());
             let mut trials = Vec::new();
             let budget = deadline.min(Instant::now() + Duration::from_secs(45));
             let expected = candidates.len()
-                + usize::from(
-                    automatic::component_present(paths)
-                        && !candidates.contains(&Backend::Npu)
-                        && crate::snapdragon::device::identity().is_some(),
-                );
+                + usize::from(npu_installed && !candidates.contains(&Backend::Npu));
             for lane in candidates {
                 if budget.saturating_duration_since(Instant::now()) < Duration::from_secs(2) {
                     break;
