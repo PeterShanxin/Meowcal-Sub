@@ -150,6 +150,7 @@ async fn install_candidate(
             "Model",
         )
         .await?;
+        emit_progress(progress, "Verifying the HY-MT model...");
         verify_download(&candidate_model, &manifest.model.artifact, "MODEL").await?;
         candidate_model.clone()
     } else {

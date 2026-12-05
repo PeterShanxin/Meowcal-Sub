@@ -56,6 +56,10 @@ configured installation shows a completion screen; Core still verifies assets
 when starting the engine. After the model terms are accepted, Core can reuse eligible
 local assets. Cancelling initial setup exits the app.
 
+With a Core build that reports download estimates, setup shows the model's
+approximate time remaining once enough data arrives. Waiting, reconnecting
+and verification replace the estimate.
+
 1. Complete the setup wizard, or choose **Set up translation** on Home. Let
    setup download and test the local engine.
 2. On Home, choose **Original subtitles** and **Translate into**.

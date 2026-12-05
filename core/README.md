@@ -50,7 +50,11 @@ metadata.
 
 Replies are `{"id":1,"result":{...}}` or
 `{"id":1,"error":{"code":"...","message":"..."}}`. Install progress uses
-`{"id":1,"event":"progress","message":"..."}` before the final reply.
+`{"id":1,"event":"progress","message":"..."}` before the final reply. HY-MT reports model bytes as label and percentage
+(`Model: 42%`) and adds ` (ETA: 168s)` once it has a throughput sample.
+The sample uses only bytes written during the current uninterrupted transfer.
+`Model download waiting for data.`, `Model download reconnecting.`, and
+`Verifying the HY-MT model...` replace download progress during those stages.
 Consumers verify version, API, required capabilities, IDs, and reply shape.
 
 | Method             | Parameters                                                                                            | Result                                                                                     |

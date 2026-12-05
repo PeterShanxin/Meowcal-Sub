@@ -131,12 +131,23 @@ test("setup displays Core download progress without inventing completed steps", 
   await page.getByRole("checkbox", { name: /I agree/ }).check();
   await page.getByRole("button", { name: "Set up", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Setting up the app" })).toBeVisible();
-  await page.evaluate(() =>
-    (window as unknown as { emitSetupProgress: (line: string) => void }).emitSetupProgress(
-      "Model: 65%",
-    ),
-  );
-  await expect(page.getByRole("status")).toHaveText("Downloading model: 65%");
+  for (const [line, label] of [
+    ["Model: 2%", "Downloading model: 2%"],
+    ["Model: 42% (ETA: 168s)", "Downloading model: 42% · About 3 min left"],
+    ["Model download waiting for data.", "Waiting for download data…"],
+    ["Model download reconnecting.", "Reconnecting…"],
+    ["Model: 42%", "Downloading model: 42%"],
+    ["Verifying the HY-MT model...", "Verifying the model…"],
+  ]) {
+    await page.evaluate(
+      (progress) =>
+        (window as unknown as { emitSetupProgress: (line: string) => void }).emitSetupProgress(
+          progress,
+        ),
+      line,
+    );
+    await expect(page.getByRole("status")).toHaveText(label);
+  }
   await expect(page.getByText("1 of 5")).toHaveCount(0);
 });
 
