@@ -65,6 +65,10 @@ On the physical x64 ROG NUC, a native release build of the same Core completed e
 
 ## Delivery and rollback
 
+The development binaries used API 1 and the source version 0.2.4. The published [core-v0.2.4](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/core-v0.2.4) predates this implementation. Reproduction requires the candidate commit. Distribution requires a new Core version. At qualification Sub 1 pinned 0.2.3 and Sub 2 pinned 0.2.2.
+
+The final embedded notices and their normalized bytes were reverified with a native release Core (SHA-256 `96484fa570ae276674305e8a120ca1e2847a989acabcc489ce41c989b44130ce`). Explicit online Repair and a fresh offline readiness call both selected HTP and translated. With the optional staging path deliberately held unavailable in a separate installation, explicit Install returned success and the base GPU translated. Full Windows ARM64 source-candidate verification passed, including 142 browser tests. Additional qualification and review records are linked from [PR #420](https://github.com/PeterShanxin/Meowcal-Sub/pull/420).
+
 1. Review the source and hardware evidence, then build the normal independently versioned Core packages. Both product pins continue to refer to their previously reviewed releases until their separate upgrade PRs verify the new artifacts.
 2. For a consumer pin change, run the signed package and installed app smoke gates on ARM64 and x64. In each channel verify the application description, runtime download stage, packaged CRT, offline readiness and fallback. Existing qualified offline installations with no copy of the optional runtime can acquire it through Install/Repair.
 3. Roll back a consumer independently by restoring its preceding reviewed Core pin. On an affected machine Compatibility immediately selects CPU. A future Core can disable the qualification entry while continuing to use the same GGUF and the base engine. Broader device/driver coverage requires hardware-specific evidence.
