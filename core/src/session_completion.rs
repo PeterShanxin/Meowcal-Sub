@@ -35,6 +35,22 @@ impl Session {
             }
         })
         .await;
+        if self.acceleration == Some("npu") && !matches!(result, Ok(Ok(_))) {
+            if result.is_err() && !self.npu_timed_out {
+                // A single expired subtitle deadline can occur on a healthy device.
+                self.npu_timed_out = true;
+                return Err(Error::new("TRANSPORT_ERROR", "Local completion timed out"));
+            }
+            // The outer consumer may replace Core after a transport error. Persist
+            // the failing pin before returning so the next ready starts the fallback.
+            self.reject_npu();
+            self.stop();
+            return Err(Error::new(
+                "NOT_READY",
+                "Snapdragon runtime stopped; prepare the fallback engine",
+            ));
+        }
+        self.npu_timed_out = false;
         match worker_disposition(recovery, &result) {
             WorkerDisposition::Discard => self.cpu_worker = None,
             disposition => {
@@ -88,7 +104,7 @@ impl Session {
         let request = completion::request(endpoint, params);
         tokio::pin!(request);
         if cfg!(target_arch = "aarch64")
-            && !self.gpu
+            && self.acceleration == Some("cpu")
             && self.cpu_worker.is_none()
             && !self
                 .manifest

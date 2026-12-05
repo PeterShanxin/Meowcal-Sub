@@ -144,6 +144,15 @@ fn start_with_policy(
     manifest: &EngineManifest,
     policy: &LaunchPolicy,
 ) -> Result<String, String> {
+    start_owned_backend(runtime, manifest, policy, None)
+}
+
+fn start_owned_backend(
+    runtime: &ManagedLocalRuntimeConfig,
+    manifest: &EngineManifest,
+    policy: &LaunchPolicy,
+    npu_executable: Option<&std::path::Path>,
+) -> Result<String, String> {
     if !cfg!(windows) {
         return Err("ENGINE_UNSUPPORTED_PLATFORM: managed translation requires Windows".into());
     }
@@ -154,7 +163,16 @@ fn start_with_policy(
         ));
     }
 
-    let executable = PathBuf::from(&runtime.executable_path);
+    let executable = npu_executable
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(&runtime.executable_path));
+    let acceleration = if npu_executable.is_some() {
+        "npu"
+    } else if policy.gpu_active {
+        "gpu"
+    } else {
+        "cpu"
+    };
     let model = PathBuf::from(&runtime.model_path);
     if !executable.is_file() {
         return Err(format!(
@@ -176,7 +194,7 @@ fn start_with_policy(
             .try_wait()
             .map_err(|error| format!("ENGINE_RUNTIME_STATUS: {error}"))?
             .is_none();
-        if running && same_runtime(&active.config, runtime) {
+        if running && same_runtime(&active.config, runtime) && active.acceleration == acceleration {
             return Ok(format!("http://127.0.0.1:{}", active.port));
         }
         if running {
@@ -200,25 +218,36 @@ fn start_with_policy(
         &selected_port.to_string(),
         schedule,
     );
-    info!(
-        "HY-MT launch policy: {}",
-        if policy.gpu_active { "GPU" } else { "CPU" }
-    );
-    let child = spawn_owned(&executable, args)?;
+    info!("HY-MT launch policy: {acceleration}");
+    let child = spawn_backend(&executable, args, npu_executable.is_some())?;
     *owned = Some(OwnedRuntime {
         child,
         config: runtime.clone(),
         port: selected_port,
-        acceleration: if policy.gpu_active { "gpu" } else { "cpu" },
+        acceleration,
     });
     Ok(format!("http://127.0.0.1:{selected_port}"))
 }
 
 fn spawn_owned(executable: &std::path::Path, args: Vec<String>) -> Result<Child, String> {
+    spawn_backend(executable, args, false)
+}
+
+fn spawn_backend(
+    executable: &std::path::Path,
+    args: Vec<String>,
+    npu: bool,
+) -> Result<Child, String> {
     let log_dir = executable
         .parent()
         .ok_or_else(|| "HY-MT runtime path has no parent directory".to_string())?;
     let mut command = Command::new(executable);
+    if npu {
+        // Use the signed DSP beside the worker. Preserve the consumer's app-local
+        // or Microsoft Store VCLibs path, which can provide the required CRT.
+        command.env("ADSP_LIBRARY_PATH", log_dir);
+        command.env_remove("GGML_BACKEND_PATH");
+    }
     command
         .current_dir(log_dir)
         .args(args)
@@ -291,6 +320,7 @@ pub fn owned_acceleration() -> Option<&'static str> {
 
 #[path = "hy_mt_readiness.rs"]
 mod readiness;
+pub(crate) use readiness::ensure_automatic;
 pub use readiness::ensure_ready;
 
 fn active_owned_endpoint(runtime: &ManagedLocalRuntimeConfig) -> Option<String> {

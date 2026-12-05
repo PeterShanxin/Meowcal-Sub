@@ -87,8 +87,15 @@ impl Session {
         };
         if self.endpoint.is_some() {
             // Keep the producing engine's policy even if it exited before the probe.
-            let was_gpu = self.gpu;
-            recover(self, was_gpu, repeated, progress).await?;
+            if self.acceleration == Some("npu") {
+                if repeated || !self.sample().await {
+                    self.reject_npu();
+                    self.stop();
+                    self.ready(progress).await?;
+                }
+            } else {
+                recover(self, self.acceleration == Some("gpu"), repeated, progress).await?;
+            }
         }
         Ok(self.status().await)
     }

@@ -18,6 +18,7 @@ pub mod process_ownership;
 pub mod protocol;
 pub mod service;
 pub mod sha256;
+mod snapdragon;
 pub mod storage;
 pub mod storage_partitions;
 pub mod storage_reclaim;

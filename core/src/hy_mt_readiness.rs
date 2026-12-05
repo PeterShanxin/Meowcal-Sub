@@ -15,7 +15,60 @@ pub async fn ensure_ready(
     )
     .await
 }
-/// GPU readiness failure retries on CPU within one deadline; post-ready wedges remain #103.
+/// Only a session with a verified base engine and model may try the optional backend.
+pub(crate) async fn ensure_automatic(
+    paths: &HyMtInstallPaths,
+    runtime: &ManagedLocalRuntimeConfig,
+    manifest: &EngineManifest,
+    timeout: Duration,
+    progress: &(dyn Fn(String) + Send + Sync),
+) -> Result<String, String> {
+    let deadline = Instant::now() + timeout;
+    if let Some(executable) = crate::snapdragon::executable(paths).await {
+        let policy = LaunchPolicy {
+            gpu_active: true,
+            gpu_layers: 99,
+            launch_args: [
+                "--device",
+                "HTP0",
+                "--fit",
+                "off",
+                "--offline",
+                "--cors-origins",
+                "localhost",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        };
+        let attempt = async {
+            let endpoint = start_owned_backend(runtime, manifest, &policy, Some(&executable))?;
+            while !owned_runtime_is_healthy(runtime, &endpoint).await {
+                if active_owned_endpoint(runtime).is_none() {
+                    return Err("NPU worker exited".to_string());
+                }
+                sleep(Duration::from_millis(100)).await;
+            }
+            crate::completion::sample(&endpoint, &manifest.model.id).await?;
+            Ok(endpoint)
+        };
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let window = (remaining / 3).min(Duration::from_secs(18));
+        match tokio::time::timeout(window, attempt).await {
+            Ok(Ok(endpoint)) => return Ok(endpoint),
+            Ok(Err(error)) => tracing::warn!("Snapdragon startup failed: {error}"),
+            Err(_) => tracing::warn!("Snapdragon qualification timed out"),
+        }
+        shutdown_owned();
+        crate::snapdragon::quarantine(paths);
+        progress(
+            "Snapdragon acceleration unavailable. Starting the fallback translation runtime."
+                .into(),
+        );
+    }
+    ensure_ready_with_policy(runtime, deadline, timeout, cpu_locked(), progress).await
+}
+
+/// GPU readiness failure retries on CPU within the remaining shared deadline.
 async fn ensure_ready_with_policy(
     runtime: &ManagedLocalRuntimeConfig,
     deadline: Instant,
