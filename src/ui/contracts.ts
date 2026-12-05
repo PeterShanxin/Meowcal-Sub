@@ -142,6 +142,8 @@ export interface UiSnapshot {
   update: UpdateStatus;
   /** `null` until the app reports its own version, and always so in browser mode. */
   appVersion: string | null;
+  automatic?: import("./automatic-profile").AutomaticStatus | null;
+  accelerationOffer?: number;
   shortcuts?: import("./shortcut-settings").ShortcutStatus;
   shortcutError?: string | null;
   shortcutSaving?: boolean;

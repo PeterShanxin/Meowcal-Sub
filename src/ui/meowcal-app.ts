@@ -65,6 +65,9 @@ export class MeowcalApp extends LitElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
+    const offer = this.querySelector<HTMLDialogElement>("#acceleration-offer");
+    if (offer && this.snapshot.accelerationOffer !== undefined && !offer.open) offer.showModal();
+    else if (offer?.open && this.snapshot.accelerationOffer === undefined) offer.close();
     const previous = changed.get("snapshot") as UiSnapshot | undefined;
     if ((previous && previous.screen !== this.snapshot.screen) || changed.has("aboutOpen")) {
       this.querySelector<HTMLElement>("h1")?.focus();
@@ -120,6 +123,7 @@ export class MeowcalApp extends LitElement {
         onProfile: (profile) => void this.controller.setRecognition(profiles[profile]),
         onContinuity: (enabled) => void this.controller.setContinuity(enabled),
         onTranslateAllOcrText: (enabled) => void this.controller.setTranslateAllOcrText(enabled),
+        onAutomatic: (action) => void this.controller.automatic.run(action),
         onRepair: () => void this.controller.openSetup(),
         onTest: () => void this.controller.testTranslation(),
         onDeveloper: (enabled) => this.controller.setDeveloperMode(enabled),
@@ -297,6 +301,42 @@ export class MeowcalApp extends LitElement {
 
         ${this.renderMessage()}
       </div>
+      <dialog
+        class="feedback-dialog"
+        id="acceleration-offer"
+        aria-labelledby="acceleration-title"
+        @cancel=${(event: Event) => {
+          event.preventDefault();
+          this.controller.automatic.decide("skip");
+        }}
+      >
+        <header class="feedback-header">
+          <h2 id="acceleration-title">${t("Use on-device acceleration?")}</h2>
+        </header>
+        <div class="feedback-fields">
+          <p>
+            ${t("Download the optional accelerator ({size} MiB) and check how well it translates on this PC.", { size: this.snapshot.accelerationOffer ?? 0 })}
+          </p>
+        </div>
+        <footer class="feedback-footer">
+          <div class="feedback-footer-row">
+            <button
+              class="secondary-button"
+              type="button"
+              @click=${() => this.controller.automatic.decide("skip")}
+            >
+              ${t("Skip and translate")}
+            </button>
+            <button
+              class="primary-button compact"
+              type="button"
+              @click=${() => this.controller.automatic.decide("download")}
+            >
+              ${t("Download and translate")}
+            </button>
+          </div>
+        </footer>
+      </dialog>
       <meowcal-feedback
         .logLevel=${this.snapshot.settings.logging.level}
         @feedback-closed=${this.feedbackClosed}

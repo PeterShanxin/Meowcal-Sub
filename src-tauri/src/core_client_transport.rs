@@ -34,6 +34,7 @@ pub(super) struct Transport {
     /// Whether this process was started with CPU only selected. A status reply
     /// describes the process that sent it, not the setting as it is now.
     pub(super) cpu_only: bool,
+    pub(super) automatic_profile: bool,
 }
 
 pub(super) struct KillSwitch {
@@ -141,6 +142,7 @@ impl Transport {
             kill_switch,
             diagnostics: Some(diagnostics),
             cpu_only: false,
+            automatic_profile: false,
         })
     }
 

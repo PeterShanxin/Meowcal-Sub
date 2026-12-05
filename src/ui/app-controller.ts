@@ -1,10 +1,16 @@
+import { AutomaticProfile } from "./automatic-profile";
 import { TranslationPreparation } from "./translation-preparation";
 import { errorMessage } from "./error-copy";
 import { acceptSavedUiLanguage, previewUiLanguage, type UiLanguage } from "../i18n";
-import type { AppScreen, AppSettings, CaptureRegion, UiSnapshot } from "./contracts";
-import type { AreaSelectionOutcome } from "./contracts";
+import type {
+  AppScreen,
+  AppSettings,
+  AreaSelectionOutcome,
+  CaptureRegion,
+  UiSnapshot,
+} from "./contracts";
 import { applyRecognition, type RecognitionChoice } from "./recognition";
-import { pickSampleTranslation } from "./sample-translations";
+import { runSampleTest } from "./sample-translations";
 import { applyLanguageSelection } from "./languages";
 import { backendUnavailablePhase } from "./home-state";
 import { ShortcutController, type ShortcutMonitor as Monitor } from "./shortcut-controller";
@@ -18,7 +24,6 @@ import { DisplayController } from "./display-controller";
 import { InitialSetup } from "./initial-setup";
 
 const NOTICE_DURATION_MS = 4000;
-type WizardTestResult = { translatedText?: string; latencyMs?: number };
 
 export class AppController {
   private unlisten: Array<() => void> = [];
@@ -55,6 +60,7 @@ export class AppController {
     () => this.preparation.detach(),
   );
   private displays = new DisplayController((patch) => this.publish(patch));
+  readonly automatic = new AutomaticProfile(this);
   readonly shortcuts = new ShortcutController(this);
   private updates = new UpdateController((patch) => this.publish(patch));
   private settingsWriter = new SettingsWriter((save) =>
@@ -140,11 +146,13 @@ export class AppController {
       ...sessionUnlisten,
       wizardUnlisten,
       await this.preparation.listen(),
+      await this.automatic.listen(),
       await this.shortcuts.listen(),
     );
   }
   dispose(): void {
     this.disposed = true;
+    this.automatic.cancel();
     this.preparation.detach();
     this.engines.dispose();
     this.displays.dispose();
@@ -164,6 +172,7 @@ export class AppController {
 
   setScreen(screen: AppScreen): void {
     this.publish({ screen, notice: null });
+    if (screen === "settings") void this.automatic.refresh();
   }
   async setUiLanguage(value: UiLanguage): Promise<void> {
     if (this.snapshot.busy === "loading") return;
@@ -187,7 +196,8 @@ export class AppController {
     if (
       (await this.chooseRegion(false)) &&
       !window.TauriBridge.isBrowserMode() &&
-      this.snapshot.settingsSave.kind === "idle"
+      this.snapshot.settingsSave.kind === "idle" &&
+      (await this.automatic.mayPrewarm())
     )
       void this.engines.prewarm();
   }
@@ -272,10 +282,13 @@ export class AppController {
     )
       return;
     if (!useSavedArea && !(await this.chooseRegion(true, shortcutMonitor))) return;
+    if (this.automatic.shouldCheckOnStart() && !(await this.automatic.beforeStart())) return;
+    if (this.disposed || this.snapshot.running) return;
     this.sessionStatus.reset();
     await this.preparation.start(shortcutMonitor);
   }
   async stop(): Promise<void> {
+    this.automatic.cancel();
     this.preparation.detach();
     this.publish({ busy: "stopping", error: null });
     try {
@@ -310,12 +323,14 @@ export class AppController {
   }
   async setRecognition(choice: Partial<RecognitionChoice>): Promise<void> {
     await this.editSettings((settings) => applyRecognition(settings, choice));
+    if (this.snapshot.screen === "settings") await this.automatic.refresh();
   }
   async setTranslateAllOcrText(enabled: boolean): Promise<void> {
     await this.editSettings((settings) => (settings.translation.translateAllOcrText = enabled));
   }
   async setCpuOnly(enabled: boolean): Promise<void> {
     await this.editSettings((settings) => (settings.translation.localEngine.cpuOnly = enabled));
+    if (this.snapshot.screen === "settings") await this.automatic.refresh();
   }
   async setContinuity(enabled: boolean): Promise<void> {
     await this.editSettings((settings) => {
@@ -349,24 +364,7 @@ export class AppController {
     await this.editSettings((settings) => (settings[kind] = enabled));
   }
   async testTranslation(): Promise<void> {
-    this.publish({ busy: "saving", notice: "Running a private sample translation…", error: null });
-    try {
-      await this.engines.ready();
-      const result = await window.TauriBridge.invoke<WizardTestResult>("wizard_test_translation", {
-        sourceText: pickSampleTranslation(this.snapshot.settings.sourceLanguage),
-        sourceLanguage: this.snapshot.settings.sourceLanguage,
-        targetLanguage: this.snapshot.settings.targetLanguage,
-      });
-      if (!result.translatedText) throw new Error("The sample translation did not return text.");
-      const latency = result.latencyMs ? ` · ${result.latencyMs} ms` : "";
-      this.publish({
-        busy: "idle",
-        notice: "Sample passed{latency}",
-        noticeParameters: { latency },
-      });
-    } catch (error) {
-      this.publish({ busy: "idle", notice: null, error: errorMessage(error) });
-    }
+    await runSampleTest(this, () => this.engines.ready());
   }
   async checkForUpdatesAutomatically(): Promise<void> {
     const completedAt = await this.updates.checkAutomatic(this.snapshot.settings, this.clock);

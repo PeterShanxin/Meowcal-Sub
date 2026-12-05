@@ -5,6 +5,7 @@ import { icon } from "./icons";
 import { backendUnavailablePhase } from "./home-state";
 import { deriveUpdatePresentation, isUpdateAvailable } from "./update-state";
 import { renderUpdateNotes } from "./update-notes-view";
+import { renderAutomaticSettings } from "./automatic-settings-view";
 import { renderLogging } from "./logging-view";
 import { renderShortcutSettings, type ShortcutConfig } from "./shortcut-settings";
 import { profileOf, type Profile } from "./recognition";
@@ -17,6 +18,7 @@ interface SettingsActions {
   onLogLevel(level: LogLevel): void;
   onTranslationShortcuts(config: ShortcutConfig): void;
   onRecognition(value: Recognition): void;
+  onAutomatic?(action: import("./automatic-profile").AutomaticAction): void;
   onOcrEngine(engine: OcrEngine): void;
   onProfile(profile: Profile): void;
   onContinuity(enabled: boolean): void;
@@ -149,6 +151,7 @@ function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions):
           }
         </span>
       </div>
+      ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
       ${switchRow(
         t("Automatically check for updates"),
         t("At most once a day, after startup"),
@@ -214,7 +217,7 @@ function renderDeveloper(snapshot: UiSnapshot, actions: SettingsActions): Templa
 }
 
 const profileDetail: Record<Profile | "custom", string> = {
-  automatic: "PP-OCRv6 reads subtitles; translation uses the graphics card when it can",
+  automatic: "PP-OCRv6 reads subtitles. Translation adapts to this PC.",
   compatibility: "Windows OCR and CPU translation, for graphics drivers that misbehave",
   custom: "Set under Advanced",
 };

@@ -5,6 +5,8 @@ describe("setup progress", () => {
   it.each([
     ["Checking Windows, memory, and storage...", "Checking this PC…"],
     ["Downloading the translation runtime...", "Downloading engine…"],
+    ["Acceleration 2/2: 47% (ETA: 32s)", "Acceleration file 2/2: 47% · About 32 sec left"],
+    ["Checking Automatic translation performance...", "Checking translation performance…"],
     ["Runtime: 35%", "Downloading engine: 35%"],
     ["Installing or repairing the translation runtime...", "Installing engine…"],
     ["Downloading Tencent HY-MT (about 1.1 GB)...", "Downloading model…"],

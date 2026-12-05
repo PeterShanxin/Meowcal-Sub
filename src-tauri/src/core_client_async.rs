@@ -8,6 +8,29 @@ use serde_json::{json, Value};
 
 pub(crate) const CUE_TIMEOUT: &str = "CORE_CUE_TIMEOUT";
 
+pub async fn automatic_profile(
+    action: Option<&str>,
+    progress: Arc<dyn Fn(String) + Send + Sync>,
+) -> Result<Value, String> {
+    let (method, params, secs) = match action {
+        None => ("automaticProfile", json!({}), 5),
+        Some(action @ ("claim" | "skip")) => ("configureAutomatic", json!({"action":action}), 5),
+        Some(action @ ("download" | "calibrate")) => {
+            ("configureAutomatic", json!({"action":action}), 320)
+        }
+        _ => return Err("INVALID_AUTOMATIC_ACTION".into()),
+    };
+    call_async(
+        &TRANSLATION,
+        method,
+        params,
+        Duration::from_secs(secs),
+        Some(progress),
+        false,
+    )
+    .await
+}
+
 pub(crate) async fn complete_with_deadline(
     request: Value,
     timeout_ms: u64,
@@ -45,7 +68,13 @@ pub(super) fn call_async<T: DeserializeOwned + Send + 'static>(
     let params = params.into();
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();
-    let install = if std::ptr::eq(slot, &super::TRANSLATION) && method == "install" {
+    let install = if std::ptr::eq(slot, &super::TRANSLATION)
+        && (method == "install"
+            || (method == "configureAutomatic"
+                && matches!(
+                    params.params["action"].as_str(),
+                    Some("download" | "calibrate")
+                ))) {
         super::readiness::Install::begin().map(Some)
     } else {
         Ok(None)

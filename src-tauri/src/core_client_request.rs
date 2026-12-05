@@ -150,6 +150,9 @@ fn call_locked<T: DeserializeOwned>(
     } else {
         cancelled
     };
+    if matches!(method, "automaticProfile" | "configureAutomatic") && !process.automatic_profile {
+        return serde_json::from_value(serde_json::Value::Null).map_err(|e| e.to_string());
+    }
     let started_cpu_only = process.cpu_only;
     let on_progress = |message: String| {
         if std::ptr::eq(kill_slot, &super::TRANSLATION_KILL)

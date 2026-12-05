@@ -14,6 +14,7 @@ mod transport;
 mod types;
 pub use recovery::{recover_inference, recover_transport, recovering, recovery_failed};
 
+pub use async_call::automatic_profile;
 use async_call::call_async;
 pub(crate) use async_call::{complete_with_deadline, CUE_TIMEOUT};
 pub use config::{
@@ -267,6 +268,7 @@ fn spawn_initialized(
         clear_kill(kill_slot);
         return Err(format!("CORE_INCOMPATIBLE: expected version {CORE_VERSION}, API {API_VERSION}, and required capabilities"));
     }
+    process.automatic_profile = hello.capabilities.iter().any(|c| c == "automaticProfile");
     Ok(process)
 }
 

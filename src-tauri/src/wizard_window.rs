@@ -23,9 +23,32 @@ pub fn open(app: &AppHandle, existing: bool) -> Result<(), String> {
 
     // Emit reset event so the wizard JS resets to step 1 and clears timers
     let _ = window.emit("wizard-reset", existing);
+    // Setup can open before Home is visible. Place it on Home's saved display
+    // before showing it, including when the internal panel is not primary.
+    if let Some(monitor) = app
+        .get_webview_window("main")
+        .and_then(|home| home.current_monitor().ok().flatten())
+    {
+        let size = window.outer_size().map_err(|e| e.to_string())?;
+        let bounds = monitor.work_area();
+        let x = bounds.position.x
+            + (i64::from(bounds.size.width)
+                .saturating_sub(i64::from(size.width))
+                .max(0)
+                / 2) as i32;
+        let y = bounds.position.y
+            + (i64::from(bounds.size.height)
+                .saturating_sub(i64::from(size.height))
+                .max(0)
+                / 2) as i32;
+        window
+            .set_position(tauri::PhysicalPosition::new(x, y))
+            .map_err(|e| e.to_string())?;
+    } else {
+        window.center().map_err(|e| e.to_string())?;
+    }
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())?;
-    window.center().map_err(|e| e.to_string())?;
     Ok(())
 }
 
