@@ -103,8 +103,8 @@ for a read-only verification run. A staging run requires setting it to true,
 the enabled environment and its reviewer approval and four configured secrets.
 Neither mode accepts package URLs or package identity from inputs.
 
-Verification binds the tag, commit, eight published release assets and their
-SHA256 digests, combined checksums, application version and release notes. The
+Verification binds the tag, commit, complete published asset set and SHA256
+checksums, application version, and release notes. The
 Store listing receives complete fix/improvement bullets that fit its 1,500
 character release-notes field, followed by a link to the full GitHub notes.
 The exact tagged release document is the source; a malformed or overlong
