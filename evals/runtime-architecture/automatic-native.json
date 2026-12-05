@@ -1,0 +1,388 @@
+{
+  "schema": 1,
+  "order": "A/B/B/A",
+  "durationsSeconds": {
+    "steady": 120,
+    "rapid": 30
+  },
+  "cuesPerPeriod": 30,
+  "distribution": "median, nearest-rank P95, maximum, milliseconds unless otherwise specified",
+  "runs": [
+    {
+      "name": "app-before-1",
+      "cold_s": 23.48,
+      "stop_s": 0.37,
+      "restart_s": 0.05,
+      "cleanup": {
+        "forced_descendants": [],
+        "app_exit": 0
+      },
+      "lane": "gpu",
+      "postRestartVisible": 0,
+      "steady": {
+        "private_mean": 2273.6,
+        "private_peak": 2360.3,
+        "cpu_cores": 1.1,
+        "llama_shared": [
+          1529.5,
+          1529.5,
+          1529.5
+        ],
+        "gate_hz": 4.74,
+        "capture_to_gate_ms": [
+          81,
+          136,
+          428
+        ],
+        "played_s": 119.87,
+        "translations": 30,
+        "dom_changes": 30,
+        "on_time": 30,
+        "onset_to_visible_ms": [
+          1364.0,
+          1881.9,
+          1978.0
+        ],
+        "model_ms": [
+          620.5,
+          1177,
+          1274
+        ],
+        "accepted_path_ms": [
+          965.0,
+          1577,
+          1630
+        ],
+        "serverWorkingSetMedianMiB": 2847.4,
+        "serverWorkingSetMaxMiB": 2850.8
+      },
+      "rapid": {
+        "private_mean": 2278.0,
+        "private_peak": 2318.9,
+        "cpu_cores": 1.14,
+        "llama_shared": [
+          1529.5,
+          1529.5,
+          1529.5
+        ],
+        "gate_hz": 4.8,
+        "capture_to_gate_ms": [
+          86.0,
+          103,
+          135
+        ],
+        "played_s": 29.55,
+        "translations": 22,
+        "dom_changes": 22,
+        "on_time": 0,
+        "onset_to_visible_ms": null,
+        "model_ms": [
+          517.5,
+          742,
+          794
+        ],
+        "accepted_path_ms": [
+          831.0,
+          1058,
+          1110
+        ],
+        "serverWorkingSetMedianMiB": 2850.4,
+        "serverWorkingSetMaxMiB": 2850.9
+      }
+    },
+    {
+      "name": "app-after-1",
+      "cold_s": 3.58,
+      "stop_s": 0.36,
+      "restart_s": 0.05,
+      "cleanup": {
+        "forced_descendants": [],
+        "app_exit": 0
+      },
+      "lane": "npu",
+      "postRestartVisible": 1,
+      "steady": {
+        "private_mean": 619.2,
+        "private_peak": 718.2,
+        "cpu_cores": 0.9,
+        "llama_shared": [
+          795.9,
+          1577.3,
+          1577.3
+        ],
+        "gate_hz": 4.28,
+        "capture_to_gate_ms": [
+          102.0,
+          151,
+          245
+        ],
+        "played_s": 119.79,
+        "translations": 30,
+        "dom_changes": 30,
+        "on_time": 30,
+        "onset_to_visible_ms": [
+          972.9,
+          1222.1,
+          1256.5
+        ],
+        "model_ms": [
+          234.5,
+          445,
+          450
+        ],
+        "accepted_path_ms": [
+          577.5,
+          873,
+          877
+        ],
+        "serverWorkingSetMedianMiB": 1678.3,
+        "serverWorkingSetMaxMiB": 1684.1
+      },
+      "rapid": {
+        "private_mean": 620.4,
+        "private_peak": 648.1,
+        "cpu_cores": 0.87,
+        "llama_shared": [
+          795.9,
+          1577.3,
+          1577.3
+        ],
+        "gate_hz": 4.37,
+        "capture_to_gate_ms": [
+          95,
+          147,
+          256
+        ],
+        "played_s": 29.66,
+        "translations": 23,
+        "dom_changes": 23,
+        "on_time": 15,
+        "onset_to_visible_ms": [
+          912.0,
+          988.0,
+          988.0
+        ],
+        "model_ms": [
+          174,
+          252,
+          258
+        ],
+        "accepted_path_ms": [
+          531,
+          622,
+          636
+        ],
+        "serverWorkingSetMedianMiB": 1681.2,
+        "serverWorkingSetMaxMiB": 1681.6
+      }
+    },
+    {
+      "name": "app-after-2",
+      "cold_s": 3.65,
+      "stop_s": 0.34,
+      "restart_s": 0.05,
+      "cleanup": {
+        "forced_descendants": [],
+        "app_exit": 0
+      },
+      "lane": "npu",
+      "postRestartVisible": 2,
+      "steady": {
+        "private_mean": 619.9,
+        "private_peak": 710.0,
+        "cpu_cores": 0.89,
+        "llama_shared": [
+          795.9,
+          1577.3,
+          1577.3
+        ],
+        "gate_hz": 4.24,
+        "capture_to_gate_ms": [
+          105,
+          162,
+          285
+        ],
+        "played_s": 119.74,
+        "translations": 30,
+        "dom_changes": 30,
+        "on_time": 30,
+        "onset_to_visible_ms": [
+          1035.3,
+          1283.7,
+          1436.6
+        ],
+        "model_ms": [
+          235.0,
+          439,
+          497
+        ],
+        "accepted_path_ms": [
+          593.5,
+          873,
+          912
+        ],
+        "serverWorkingSetMedianMiB": 1678.3,
+        "serverWorkingSetMaxMiB": 1683.6,
+        "meanWatts": {
+          "SYS": 22.197,
+          "PSU_USB": 21.75,
+          "GPU": 0.062,
+          "CPU_CLUSTER_0": 3.834,
+          "CPU_CLUSTER_1": 3.146,
+          "CPU_CLUSTER_2": 2.832
+        },
+        "energyWindowSeconds": 118.7
+      },
+      "rapid": {
+        "private_mean": 618.1,
+        "private_peak": 626.3,
+        "cpu_cores": 0.87,
+        "llama_shared": [
+          795.9,
+          1577.3,
+          1577.3
+        ],
+        "gate_hz": 5.47,
+        "capture_to_gate_ms": [
+          78.0,
+          86,
+          111
+        ],
+        "played_s": 29.7,
+        "translations": 22,
+        "dom_changes": 22,
+        "on_time": 21,
+        "onset_to_visible_ms": [
+          737.6,
+          864.8,
+          868.9
+        ],
+        "model_ms": [
+          168.5,
+          216,
+          221
+        ],
+        "accepted_path_ms": [
+          438.0,
+          498,
+          527
+        ],
+        "serverWorkingSetMedianMiB": 1680.7,
+        "serverWorkingSetMaxMiB": 1681.8,
+        "meanWatts": {
+          "SYS": 22.955,
+          "PSU_USB": 22.886,
+          "GPU": 0.041,
+          "CPU_CLUSTER_0": 4.495,
+          "CPU_CLUSTER_1": 3.406,
+          "CPU_CLUSTER_2": 3.217
+        },
+        "energyWindowSeconds": 29.1
+      }
+    },
+    {
+      "name": "app-before-2",
+      "cold_s": 8.0,
+      "stop_s": 0.36,
+      "restart_s": 0.04,
+      "cleanup": {
+        "forced_descendants": [],
+        "app_exit": 0
+      },
+      "lane": "gpu",
+      "postRestartVisible": 0,
+      "steady": {
+        "private_mean": 2277.1,
+        "private_peak": 2395.1,
+        "cpu_cores": 1.02,
+        "llama_shared": [
+          1529.5,
+          1529.5,
+          1529.5
+        ],
+        "gate_hz": 4.32,
+        "capture_to_gate_ms": [
+          100.5,
+          350,
+          1240
+        ],
+        "played_s": 119.67,
+        "translations": 30,
+        "dom_changes": 30,
+        "on_time": 30,
+        "onset_to_visible_ms": [
+          1579.4,
+          2255.3,
+          3914.4
+        ],
+        "model_ms": [
+          713.0,
+          1276,
+          1434
+        ],
+        "accepted_path_ms": [
+          1176.0,
+          1684,
+          3271
+        ],
+        "serverWorkingSetMedianMiB": 2841.6,
+        "serverWorkingSetMaxMiB": 2847.4,
+        "meanWatts": {
+          "SYS": 22.113,
+          "PSU_USB": 21.247,
+          "GPU": 0.376,
+          "CPU_CLUSTER_0": 4.083,
+          "CPU_CLUSTER_1": 2.984,
+          "CPU_CLUSTER_2": 2.559
+        },
+        "energyWindowSeconds": 118.8
+      },
+      "rapid": {
+        "private_mean": 2278.3,
+        "private_peak": 2306.3,
+        "cpu_cores": 1.06,
+        "llama_shared": [
+          1529.5,
+          1529.5,
+          1529.5
+        ],
+        "gate_hz": 5.57,
+        "capture_to_gate_ms": [
+          64,
+          89,
+          151
+        ],
+        "played_s": 29.6,
+        "translations": 22,
+        "dom_changes": 22,
+        "on_time": 13,
+        "onset_to_visible_ms": [
+          886.0,
+          980.4,
+          980.4
+        ],
+        "model_ms": [
+          397.0,
+          544,
+          551
+        ],
+        "accepted_path_ms": [
+          636.5,
+          813,
+          859
+        ],
+        "serverWorkingSetMedianMiB": 2847.0,
+        "serverWorkingSetMaxMiB": 2847.4,
+        "meanWatts": {
+          "SYS": 25.858,
+          "PSU_USB": 25.141,
+          "GPU": 0.734,
+          "CPU_CLUSTER_0": 4.678,
+          "CPU_CLUSTER_1": 3.831,
+          "CPU_CLUSTER_2": 3.371
+        },
+        "energyWindowSeconds": 29.1
+      }
+    }
+  ]
+}

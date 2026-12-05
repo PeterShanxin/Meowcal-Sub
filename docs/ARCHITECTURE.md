@@ -354,6 +354,12 @@ Shared contracts have one owner before parallel decomposition begins:
   translation is serialized intentionally to avoid the ARM64 runtime's
   unstable automatic multi-slot latency. This remains subject to x64 and
   capture-to-overlay validation.
+- On qualified Snapdragon X Elite devices, source Core first checks the optional
+  signed Hexagon runtime and translates a real sample on HTP0. Both consumers use
+  the same GGUF and API. The normal GPU and CPU paths remain available after
+  qualification or runtime failure. Explicit Install/Repair acquires optional
+  assets, while ready can adopt a verified sibling installation offline.
+  See [hardware qualification and native subtitle measurements](evidence/2026-12-05-snapdragon-automatic.md).
 - Inference correctness: Core's `inference_health` owns bounded response receipts
   and independent failure evidence; `inference_recovery` owns probing and verified
   CPU fallback. Sub 1 validates raw output before sanitization can hide debris,

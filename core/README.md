@@ -150,6 +150,24 @@ Handle errors by their effect on the process:
   usable. Correct the request or wait for readiness; do not restart Core only
   because of them.
 
+## Snapdragon Automatic acceleration
+
+On the qualified Windows ARM64 X1E80100 with a started Hexagon 30.0.215.0
+driver, Install/Repair can provision a pinned HTP runtime beside the existing
+fallback. `ready` is offline. It can adopt the verified optional files from a
+sibling Core partition and reports `acceleration: "npu"` after a real HY-MT
+sample succeeds. `forceCpu` bypasses optional provisioning and launch. Devices
+with other drivers, or an unavailable optional component, use the existing
+GPU/CPU policy.
+
+The worker opens the same GGUF and uses the existing API 1 completion contract.
+NPU failure retires the child and selects the fallback on readiness. A process
+latch and a 15-minute on-disk cooldown cover replacement Core processes.
+Install/Repair clears the cooldown after successful verification. Sub 2
+continues to own its BGE server, model and subtitle matching.
+
+[Installation, licensing, tested hardware and product measurements](../docs/evidence/2026-12-05-snapdragon-automatic.md)
+
 ## Inference recovery
 
 `hello` advertises the additive `recoverInference` capability. Successful

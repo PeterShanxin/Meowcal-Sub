@@ -54,3 +54,13 @@ Run `python nvidia_telemetry.py board.csv python compare.py ...` on a single-GPU
 On the reference Snapdragon with EMI counters, add `--rounds 0 --energy-cues 24`. After one unmeasured translation the harness holds the warm process idle for eight seconds, translates 24 cues on fixed two-second slots, then holds it idle for another eight seconds. It reads cumulative SYS, USB input, GPU and CPU-cluster rail energy at the boundaries. `runs.jsonl` carries exact interval duration, joules and mean watts. The rail trial requires these hardware counters. Whole-system readings already include component loads.
 
 For the native ORT GenAI comparison, install `onnxruntime-genai==0.20.0` in the same environment and run `python genai_decode.py --model PATH/model_q4.onnx --tokens PATH/tokens.json --output PATH/genai.json`. The temporary config maps the inspected graph and its 32 key/value pairs to the native decoder. It copies the graph and external tensor file into a temporary directory and removes them after use; reserve 1.5 GB of free space. Config preparation is outside the timed session-construction interval.
+
+## Shared Core and native Automatic acceptance
+
+Build each Core with the same release profile. Provide an isolated storage root with the reviewed HY-MT installation. Install the optional package once through Core's explicit install method on the qualified device. Run the actual Sub 2 client in its project Python environment, changing the expected backend and binary between trials.
+
+```powershell
+python ./evals/runtime-architecture/consumer_cues.py --sub2-source $sub2 --core $core --version 0.2.4 --storage-root $scratch --client sub1 --expect npu --output $result
+```
+
+Use `--client sub2 --bge` with an isolated LOCALAPPDATA containing Sub 2's reviewed BGE runtime to check both models concurrently. The replay stores the binary digest, eight authored inputs' output, completion reason and wall time. See the [native Automatic comparison](../../docs/evidence/2026-12-05-snapdragon-automatic.md) for the release-app protocol and results.
