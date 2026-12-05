@@ -61,9 +61,11 @@ With the reviewed accelerator already installed and a valid device cache, the ap
 
 ![Authored subtitle rendered by the production plate after NPU loss](automatic-profile/recovered-subtitle.png)
 
+On a returning base-only profile, Start showed the optional 108 MiB offer after 545 ms. Skip went straight to the installed Adreno worker, with no download or calibration in that Start. GPU startup took 15.48 s. The plate showed 26 translated updates (991 ms median, 1,877 ms P95 pipeline latency). Stop and Start succeeded and the prompt stayed dismissed. Settings still offered the optional component.
+
 ## Interrupted upgrades
 
-During the native upgrade test, the canonical upstream endpoint sent 1,378 bytes and then stopped making progress. The candidate at `e9f09cb` eventually returned to the installed GPU, published local translations and completed Stop and Start without offering the download again. A separate 30-second fetch of the canonical 13.5 MB asset received only 3.67 MB. The former three-minute cap for a 112.6 MB transfer would also reject some healthy slow connections.
+During the native upgrade test the candidate at `e9f09cb` reached its three-minute budget, returned to the installed GPU, published local translations and completed Stop and Start without repeating the offer. Its Windows directory entry showed 1,378 bytes. A repeat run established that directory entries can report stale sizes for an open file: the entry showed 6,890 bytes while a shared read handle already measured 8,270,991 bytes. The earlier directory observation cannot establish a CDN stall. A separate timed fetch received 3.67 MB of the canonical 13.5 MB asset in 30 s. The former three-minute cap for 112.6 MB can reject a healthy slow connection.
 
 The follow-up at `945a2d1` gives optional transfers a five-second connection timeout and ten seconds per period without data. It retains three resumable attempts and the pinned hashes and license-notice checks. An active transfer can continue for up to 30 minutes. The CPU/GPU installer retains its existing transfer policy. A loopback proxy then accepted connections without returning data. The updated Core returned `ENGINE_DOWNLOAD_REQUEST` after 21.23 seconds across three connections and suppressed the repeat offer.
 
