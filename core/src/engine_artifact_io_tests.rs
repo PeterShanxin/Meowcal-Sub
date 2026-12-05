@@ -273,10 +273,20 @@ async fn interrupted_download_resumes_without_fetching_completed_bytes() {
             "efgh",
         ),
     ]);
-    download_file(&|_| {}, &url, &file, Some(8), "Model")
+    let progress = std::sync::Mutex::new(Vec::new());
+    let report = |line| progress.lock().unwrap().push(line);
+    download_file(&report, &url, &file, Some(8), "Model")
         .await
         .unwrap();
     server.join().unwrap();
+    let expected = [
+        "Model: 0%",
+        "Model: 50%",
+        "Model download reconnecting.",
+        "Model: 50%",
+        "Model: 100%",
+    ];
+    assert_eq!(progress.into_inner().unwrap(), expected);
     assert_eq!(fs::read(&file).await.unwrap(), b"abcdefgh");
     assert!(!file.with_extension("download.part").exists());
     fs::remove_dir_all(root).await.unwrap();
@@ -384,3 +394,6 @@ async fn transient_failure_cannot_retry_indefinitely() {
     assert!(!file.exists());
     fs::remove_dir_all(root).await.unwrap();
 }
+
+#[path = "engine_download_stall_test.rs"]
+mod download_stall;

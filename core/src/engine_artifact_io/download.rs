@@ -1,12 +1,16 @@
+mod estimate;
+
+use estimate::DownloadEstimate;
 use reqwest::Client;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
 const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 const DOWNLOAD_IDLE_TIMEOUT: Duration = Duration::from_secs(45);
 const DOWNLOAD_ATTEMPTS: usize = 3;
+const MODEL_STALL_NOTICE: Duration = Duration::from_secs(5);
 
 enum DownloadError {
     Retry(String),
@@ -58,6 +62,9 @@ pub(super) async fn download_with_client(
         {
             Ok(()) => break,
             Err(DownloadError::Retry(_)) if attempt < DOWNLOAD_ATTEMPTS => {
+                if label == "Model" {
+                    progress("Model download reconnecting.".into());
+                }
                 tokio::time::sleep(Duration::from_millis(500 * attempt as u64)).await;
             }
             Err(DownloadError::Stop(message) | DownloadError::Retry(message)) => {
@@ -164,8 +171,28 @@ async fn download_attempt(
         .await
         .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_OPEN: {error}")))?;
     let mut written = existing;
+    let is_model = label == "Model";
+    let mut estimate = DownloadEstimate::new(written, Instant::now());
+    if is_model {
+        *last_bucket = None;
+        report_model_progress(progress, total, written, None, last_bucket, true);
+    }
     loop {
-        let next = response.chunk().await;
+        let mut stalled = false;
+        let next = if is_model {
+            let chunk = response.chunk();
+            tokio::pin!(chunk);
+            tokio::select! {
+                result = &mut chunk => result,
+                () = tokio::time::sleep(MODEL_STALL_NOTICE) => {
+                    progress("Model download waiting for data.".into());
+                    stalled = true;
+                    chunk.await
+                }
+            }
+        } else {
+            response.chunk().await
+        };
         let chunk = match next {
             Ok(Some(chunk)) => chunk,
             Ok(None) => break,
@@ -187,7 +214,22 @@ async fn download_attempt(
         file.write_all(&chunk).await.map_err(|error| {
             DownloadError::Stop(format!("ENGINE_DOWNLOAD_WRITE: {label}: {error}"))
         })?;
-        if let Some(total) = total.filter(|total| *total > 0) {
+        if is_model {
+            let now = Instant::now();
+            if stalled {
+                estimate = DownloadEstimate::new(written, now);
+                *last_bucket = None;
+            }
+            let sampled = estimate.sample(written, now);
+            report_model_progress(
+                progress,
+                total,
+                written,
+                estimate.remaining_seconds(total, written),
+                last_bucket,
+                stalled || sampled,
+            );
+        } else if let Some(total) = total.filter(|total| *total > 0) {
             let percent = written.saturating_mul(100) / total;
             if *last_bucket != Some(percent / 5) {
                 progress(format!("{label}: {percent}%"));
@@ -204,6 +246,31 @@ async fn download_attempt(
         )));
     }
     Ok(())
+}
+
+fn report_model_progress(
+    progress: &(dyn Fn(String) + Send + Sync),
+    total: Option<u64>,
+    written: u64,
+    eta: Option<u64>,
+    last_bucket: &mut Option<u64>,
+    force: bool,
+) {
+    if let Some(total) = total.filter(|total| *total > 0) {
+        let percent = written.saturating_mul(100) / total;
+        let bucket = percent / 5;
+        if force || *last_bucket != Some(bucket) {
+            let line = match eta {
+                Some(seconds) => format!("Model: {percent}% (ETA: {seconds}s)"),
+                None => format!("Model: {percent}%"),
+            };
+            progress(line);
+            *last_bucket = Some(bucket);
+        }
+    } else if force && last_bucket.is_none() {
+        progress("Downloading Tencent HY-MT...".into());
+        *last_bucket = Some(0);
+    }
 }
 
 fn resumed_size(response: &reqwest::Response, offset: u64, expected: Option<u64>) -> Option<u64> {

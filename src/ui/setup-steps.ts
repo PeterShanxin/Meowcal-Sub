@@ -70,7 +70,7 @@ function modelTerms(view: SetupView, actions: SetupActions): TemplateResult {
     </section>`;
   }
   return html`<section class="wizard-content">
-    ${heading(t("Set up the translation model"), t("Review the model terms before downloading."))}
+    ${heading(t("Set up the translation model"), t("The model download is about 1.1 GB. Review the model terms before continuing."))}
     <div class="wizard-body">
       <label class="model-consent">
         <input
