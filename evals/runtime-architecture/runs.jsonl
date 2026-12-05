@@ -1,0 +1,31 @@
+{"run": "board-CUDA0", "n": 96, "ttft": [29.9, 45.4, 49.6], "total": [72.4, 141.0, 158.6], "ready": 1504, "private": 1994, "rss": 1526, "cpu": 6.12, "tokenize": [14.7, 15.7, 24.3]}
+{"run": "board-Vulkan0", "n": 96, "ttft": [31.9, 47.8, 49.8], "total": [79.2, 149.2, 167.4], "ready": 1653, "private": 1612, "rss": 1328, "cpu": 7.5, "tokenize": [13.3, 15.8, 16.0]}
+{"run": "cell-1-server", "n": 16, "ttft": [223.8, 248.1, 248.1], "total": [653.8, 1253.7, 1253.7], "ready": 6762, "private": 1952, "rss": 2988, "cpu": 1.8, "tokenize": [14.7, 16.2, 16.5]}
+{"run": "cell-2-direct", "n": 16, "ttft": [331.3, 418.7, 418.7], "total": [979.8, 2106.9, 2106.9], "ready": 3709, "private": 2000, "rss": 3030, "cpu": 3.44}
+{"run": "cell-3-direct", "n": 16, "ttft": [354.0, 394.5, 394.5], "total": [1095.7, 2540.1, 2540.1], "ready": 6994, "private": 2000, "rss": 3030, "cpu": 3.69}
+{"run": "cell-4-server", "n": 16, "ttft": [296.0, 328.3, 328.3], "total": [874.4, 1832.5, 1832.5], "ready": 10054, "private": 1814, "rss": 2851, "cpu": 2.72, "tokenize": [14.8, 15.9, 25.6]}
+{"run": "cell-5-server-cache", "n": 16, "ttft": [225.0, 266.1, 266.1], "total": [664.4, 1458.4, 1458.4], "ready": 5901, "private": 1952, "rss": 2988, "cpu": 2.42, "tokenize": [11.2, 15.7, 16.1]}
+{"run": "display-1-htp", "n": 0, "ttft": [], "total": [], "ready": 1764, "observed": 30, "ocr": 23, "shown": [478.3, 539.3, 539.8], "timely": 23}
+{"run": "display-2-server-cache", "n": 0, "ttft": [], "total": [], "ready": 11950, "tokenize": [2.0, 22.9, 30.6], "observed": 30, "ocr": 23, "shown": [950.6, 1419.0, 1481.5], "timely": 14}
+{"run": "display-3-server-cache", "n": 0, "ttft": [], "total": [], "ready": 9512, "tokenize": [13.8, 16.3, 16.5], "observed": 30, "ocr": 23, "shown": [749.6, 929.2, 953.8], "timely": 23}
+{"run": "display-4-htp", "n": 0, "ttft": [], "total": [], "ready": 2365, "observed": 30, "ocr": 22, "shown": [524.6, 604.4, 605.4], "timely": 22}
+{"run": "onnx-cpu", "n": 16, "ttft": [554.8, 2886.1, 2886.1], "total": [2018.2, 12891.6, 12891.6], "ready": 1555, "private": 1366, "rss": 1266, "cpu": 274.42}
+{"run": "optimized-1-ub128", "n": 32, "ttft": [31.8, 47.4, 47.5], "total": [77.9, 148.2, 155.5], "ready": 1654, "private": 1473, "rss": 1243, "cpu": 1.64, "tokenize": [14.8, 15.7, 15.7]}
+{"run": "optimized-2-ub512", "n": 32, "ttft": [31.3, 48.1, 51.3], "total": [82.8, 145.2, 150.0], "ready": 1490, "private": 1534, "rss": 1253, "cpu": 1.5, "tokenize": [14.4, 15.9, 16.1]}
+{"run": "optimized-3-ub512", "n": 32, "ttft": [37.4, 46.5, 47.3], "total": [78.3, 149.2, 161.1], "ready": 1662, "private": 1498, "rss": 1245, "cpu": 1.67, "tokenize": [13.5, 15.8, 16.1]}
+{"run": "optimized-4-ub128", "n": 32, "ttft": [35.4, 50.3, 52.4], "total": [77.7, 137.8, 155.4], "ready": 1584, "private": 1490, "rss": 1245, "cpu": 1.67, "tokenize": [14.0, 15.7, 24.4]}
+{"run": "resident-baseline", "n": 16, "ttft": [243.1, 269.1, 269.1], "total": [719.3, 1561.4, 1561.4], "ready": 7803, "private": 1825, "rss": 2862, "cpu": 2.42, "tokenize": [15.2, 15.9, 16.2], "commit": 1595, "available": -2641, "idle_cpu": 0.0}
+{"run": "resident-cpu", "n": 16, "ttft": [180.0, 641.5, 641.5], "total": [726.3, 1719.2, 1719.2], "ready": 3122, "private": 1600, "rss": 1310, "cpu": 82.97, "commit": 1561, "available": -1257, "idle_cpu": 0.0}
+{"run": "resident-latest", "n": 16, "ttft": [159.5, 292.7, 292.7], "total": [608.7, 1489.4, 1489.4], "ready": 6525, "private": 2191, "rss": 2146, "cpu": 68.58, "tokenize": [6.9, 16.3, 20.2], "commit": 1917, "available": -1905, "idle_cpu": 0.796875}
+{"run": "resident-mini", "n": 16, "ttft": [90.1, 106.6, 106.6], "total": [330.8, 654.4, 654.4], "ready": 4185, "private": 141, "rss": 1863, "cpu": 5.12, "commit": 1938, "available": -1882, "idle_cpu": 0.0}
+{"run": "rtx-1-vulkan", "n": 32, "ttft": [30.4, 49.0, 59.9], "total": [82.4, 145.4, 147.5], "ready": 2356, "private": 1538, "rss": 1254, "cpu": 1.75, "tokenize": [15.3, 15.9, 16.1]}
+{"run": "rtx-2-cuda", "n": 32, "ttft": [31.1, 43.1, 44.5], "total": [78.5, 149.4, 160.1], "ready": 2522, "private": 1972, "rss": 1526, "cpu": 2.2, "tokenize": [14.0, 15.7, 20.0]}
+{"run": "rtx-3-cuda", "n": 32, "ttft": [32.3, 46.1, 46.3], "total": [75.4, 146.3, 155.8], "ready": 1447, "private": 1994, "rss": 1526, "cpu": 2.16, "tokenize": [12.0, 15.7, 25.4]}
+{"run": "rtx-4-vulkan", "n": 32, "ttft": [34.7, 50.3, 51.0], "total": [76.6, 148.7, 152.5], "ready": 1380, "private": 1535, "rss": 1253, "cpu": 1.69, "tokenize": [14.4, 15.9, 25.0]}
+{"run": "suite-1-htp", "n": 16, "ttft": [84.8, 86.7, 86.7], "total": [290.5, 597.1, 597.1], "ready": 2007, "private": 143, "rss": 1864, "cpu": 5.02}
+{"run": "suite-2-server-cache", "n": 16, "ttft": [256.2, 315.5, 315.5], "total": [772.0, 1995.8, 1995.8], "ready": 5743, "private": 1950, "rss": 2987, "cpu": 2.94, "tokenize": [15.2, 16.0, 16.2]}
+{"run": "suite-3-server-cache", "n": 16, "ttft": [328.9, 356.7, 356.7], "total": [1013.5, 2625.9, 2625.9], "ready": 13042, "private": 1813, "rss": 2850, "cpu": 3.89, "tokenize": [1.7, 9.4, 25.3]}
+{"run": "suite-4-htp", "n": 16, "ttft": [90.0, 92.4, 92.4], "total": [315.7, 667.3, 667.3], "ready": 4206, "private": 144, "rss": 1864, "cpu": 5.23}
+{"run": "suite-5-sdk-gpu", "n": 16, "ttft": [212.2, 270.3, 270.3], "total": [503.8, 1066.9, 1066.9], "ready": 41815, "private": 2315, "rss": 2272, "cpu": 1.86}
+{"run": "suite-6-sdk-cpu", "n": 16, "ttft": [101.6, 148.3, 148.3], "total": [277.7, 634.2, 634.2], "ready": 1155, "private": 1610, "rss": 1314, "cpu": 35.84}
+{"run": "sustained-htp", "n": 384, "ttft": [91.2, 104.8, 183.2], "total": [328.1, 697.5, 1010.1], "ready": 1716, "private": 143, "rss": 1863, "cpu": 112.95}
