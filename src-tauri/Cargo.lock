@@ -3164,7 +3164,7 @@ dependencies = [
 
 [[package]]
 name = "meowcal-core"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "fs2",
  "reqwest",
