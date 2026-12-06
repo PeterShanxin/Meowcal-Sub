@@ -65,20 +65,18 @@ pub(super) fn call_async<T: DeserializeOwned + Send + 'static>(
     drain_active_on_drop: bool,
 ) -> impl std::future::Future<Output = Result<T, String>> {
     let params = params.into();
+    let consuming = std::ptr::eq(slot, &TRANSLATION)
+        && super::idle::request_uses_model(method, params.params["action"].as_str());
+    let activity = consuming.then(super::idle::activity);
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();
-    let install = if std::ptr::eq(slot, &super::TRANSLATION)
-        && (method == "install"
-            || (method == "configureAutomatic"
-                && matches!(
-                    params.params["action"].as_str(),
-                    Some("download" | "calibrate")
-                ))) {
+    let install = if consuming && matches!(method, "install" | "configureAutomatic") {
         super::readiness::Install::begin().map(Some)
     } else {
         Ok(None)
     };
     let task = tokio::task::spawn_blocking(move || {
+        let _activity = activity;
         let _install = install?;
         super::call(
             slot,

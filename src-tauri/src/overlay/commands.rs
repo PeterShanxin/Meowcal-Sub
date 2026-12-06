@@ -23,6 +23,7 @@ pub async fn stop_session(
     let _control = state.session_lifecycle.lock_for_stop().await;
     info!("Stopping translation...");
     let stopped_session_id = state.stop_capture().await?;
+    crate::core_client::idle::capture_stopped();
 
     if let Err(error) = fold_after(app, fold_grace).await {
         warn!("Failed to hide overlay window: {error}");

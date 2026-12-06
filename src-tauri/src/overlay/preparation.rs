@@ -236,6 +236,7 @@ pub async fn prepare_translation(
     request_id: String,
     shortcut_monitor: Option<CaptureMonitor>,
 ) -> Result<(), StartError> {
+    let _activity = crate::core_client::idle::activity();
     prepare(
         &state.session_lifecycle.control,
         &request_id,
@@ -344,6 +345,7 @@ pub(crate) async fn for_capture(
     id: Option<&str>,
     monitor: Option<CaptureMonitor>,
 ) -> Result<CaptureSelection, StartError> {
+    let _activity = crate::core_client::idle::activity();
     if let Some(id) = id {
         return pending.consume(
             id,

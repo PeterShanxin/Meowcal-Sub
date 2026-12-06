@@ -142,11 +142,13 @@ pub fn recover_transport() {
 }
 
 fn start(method: &'static str, params: Value) {
+    let activity = super::idle::activity();
     let Some(cancelled) = STATE.begin(method == "recoverInference") else {
         return;
     };
     super::invalidate_readiness();
     tokio::task::spawn_blocking(move || {
+        let _activity = activity;
         let result: Result<CoreStatus, String> = call(
             &TRANSLATION,
             method,
