@@ -32,6 +32,7 @@ pub(crate) fn launch(
         translation: translation_config,
         ..
     } = config;
+    crate::core_client::idle::capture_started();
     *lock_or_recover(&state.is_running) = true;
     let recognition_mode = crate::ocr::RecognitionMode::from_config(&translation_config);
     let ocr_engine = crate::ocr::session_engine(translation_config.ocr.engine, &source_language);

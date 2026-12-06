@@ -389,3 +389,6 @@ async fn a_configuration_restart_keeps_transport_recovery_available() {
     );
     recovery::clear_failure();
 }
+
+#[path = "core_client_idle_native_test.rs"]
+mod idle_native;

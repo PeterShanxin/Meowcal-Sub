@@ -84,6 +84,8 @@ they have faded, point at the overlay or switch to it with
 Light plate, and **Exit translation** stops and returns to Home. **Stop translation** on Home
 also ends the session.
 
+**Unreleased — idle model release.** After you stop or exit translation, the app keeps the model ready for a quick restart. Five minutes without translation activity releases its inference resources. Your downloaded model and Automatic calibration stay on disk. The next session loads the model again.
+
 **Unreleased — overlay in the window switcher.** The overlay no longer appears
 in the taskbar, Task View, or <kbd>Alt</kbd>+<kbd>Tab</kbd>. Point at it to show
 its controls. Click the toolbar to give the overlay keyboard focus, then press

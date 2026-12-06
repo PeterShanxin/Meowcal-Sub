@@ -2,6 +2,8 @@
 mod async_call;
 #[path = "core_client_config.rs"]
 mod config;
+#[path = "core_client_idle.rs"]
+pub(crate) mod idle;
 #[path = "core_client_readiness.rs"]
 mod readiness;
 #[path = "core_client_recovery.rs"]
@@ -125,6 +127,7 @@ pub async fn install(progress: Arc<dyn Fn(String) + Send + Sync>) -> Result<Core
 }
 
 pub fn ready_blocking(timeout: Duration) -> Result<CoreStatus, String> {
+    let _activity = idle::activity();
     recovery::clear_failure();
     call(&TRANSLATION, "ready", json!({}), timeout, None, None, false)
 }
@@ -314,6 +317,13 @@ fn shutdown_slot(
         kill_current(kill_slot);
         return;
     };
+    stop_process(&mut guard, kill_slot);
+}
+
+fn stop_process(
+    guard: &mut Option<Transport>,
+    kill_slot: &OnceLock<Mutex<Option<Arc<KillSwitch>>>>,
+) {
     if let Some(process) = guard.as_mut() {
         let _ = process.request("shutdown", json!({}), Duration::from_secs(2), None, None);
         process.kill_and_wait();

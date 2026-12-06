@@ -26,6 +26,7 @@ pub struct SelectionOutcome {
 }
 
 struct PendingSelection {
+    _activity: crate::core_client::idle::Activity<'static>,
     request: SelectionRequest,
     selection_id: u64,
     sender: oneshot::Sender<SelectionOutcome>,
@@ -53,6 +54,7 @@ impl SelectionRequests {
         let selection_id = select();
         let (sender, receiver) = oneshot::channel();
         *pending = Some(PendingSelection {
+            _activity: crate::core_client::idle::activity(),
             request,
             selection_id,
             sender,
