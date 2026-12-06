@@ -314,7 +314,7 @@ fn validate_relative(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn backup_path(path: &Path) -> PathBuf {
+pub(crate) fn backup_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(".rollback");
     PathBuf::from(name)

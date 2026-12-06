@@ -175,6 +175,33 @@ async fn repair_leaves_unused_translation_and_acceleration_uninstalled() {
 }
 
 #[tokio::test]
+async fn repair_recovers_accelerator_rollback_even_without_a_current_tree() {
+    let base = temporary_root("repair-rollback");
+    let mut service = Service::default();
+    service.handle(request("hello", json!({"client":"sub2","profile":"development","expectedVersion":env!("CARGO_PKG_VERSION"),"storageRoot":base})), &|_| {}).await.unwrap();
+    let root = resolve_root("sub2", "development", Some(&base)).unwrap();
+    let dir = root.join("runtime/hexagon-b12948-geniex-0.12.1-v73");
+    let backup = dir.with_file_name("hexagon-b12948-geniex-0.12.1-v73.rollback");
+    std::fs::create_dir_all(&backup).unwrap();
+    std::fs::write(backup.join("previous"), "preserved").unwrap();
+    let result = service
+        .handle(
+            request(
+                "checkRepair",
+                json!({"requireTranslation":false,"allowDownload":false}),
+            ),
+            &|_| {},
+        )
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(dir.join("previous")).unwrap(), b"preserved");
+    assert!(!backup.exists());
+    assert_ne!(result["acceleration"]["state"], "notInstalled");
+    drop(service);
+    std::fs::remove_dir_all(base).unwrap();
+}
+
+#[tokio::test]
 async fn shared_runtime_leases_exclude_installation() {
     let root = temporary_root("lease");
     let first = Lease::acquire(&root, false, Duration::ZERO).await.unwrap();

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine_install_transaction::{backup_path, recover_pending_asset};
 use crate::{installer, snapdragon, storage_partitions};
 use serde::Serialize;
 
@@ -32,23 +33,32 @@ impl Session {
             .repair_translation(&options, progress)
             .await
             .unwrap_or_else(|detail| Finding::Failed { detail });
-        if matches!(translation, Finding::Healthy | Finding::Restored) {
-            snapdragon::import_offline(&self.paths).await;
-        }
+        let base_ready = matches!(translation, Finding::Healthy | Finding::Restored);
         let acceleration = self
-            .repair_acceleration(options.allow_download, progress)
+            .repair_acceleration(options.allow_download, base_ready, progress)
             .await
             .unwrap_or_else(|detail| Finding::Failed { detail });
-        let translation = if matches!(translation, Finding::Healthy | Finding::Restored) {
+        let translation = if base_ready {
             // A repaired accelerator may have the same fingerprint as its damaged predecessor.
             // Otherwise readiness reuses the existing qualification and fallback policy.
             let ready = if matches!(acceleration, Finding::Restored) {
-                self.configure_acceleration(false, progress).await
+                self.configure_acceleration(false, progress)
+                    .await
+                    .map(|()| false)
             } else {
-                self.ready(progress).await
+                let mut restarted = false;
+                if let Some(endpoint) = self.endpoint.as_deref() {
+                    if !completion::sample_is_healthy(endpoint, &self.manifest.model.id).await {
+                        self.reject_npu();
+                        self.stop();
+                        restarted = true;
+                    }
+                }
+                self.ready(progress).await.map(|()| restarted)
             };
             match ready {
-                Ok(()) => translation,
+                Ok(true) => Finding::Restored,
+                Ok(false) => translation,
                 Err(error) => {
                     self.stop();
                     Finding::Failed {
@@ -108,17 +118,27 @@ impl Session {
     async fn repair_acceleration(
         &mut self,
         allow_download: bool,
+        base_ready: bool,
         progress: &(dyn Fn(String) + Send + Sync),
     ) -> Result<Finding, String> {
-        if !snapdragon::directory(&self.paths)
+        let dir = snapdragon::directory(&self.paths);
+        let interrupted = backup_path(&dir)
             .try_exists()
-            .map_err(|error| error.to_string())?
-        {
+            .map_err(|error| error.to_string())?;
+        if interrupted {
+            self.stop();
+            let _write = Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?;
+            recover_pending_asset(&dir).await?;
+        } else if base_ready {
+            snapdragon::import_offline(&self.paths).await;
+        }
+        if !dir.try_exists().map_err(|error| error.to_string())? {
             return Ok(Finding::NotInstalled);
         }
         let read = Lease::acquire(&self.paths.root, false, Duration::from_secs(10)).await?;
         match snapdragon::installed_integrity(&self.paths).await? {
             None => return Ok(Finding::NotInstalled),
+            Some(true) if interrupted => return Ok(Finding::Restored),
             Some(true) => return Ok(Finding::Healthy),
             Some(false) => (),
         }

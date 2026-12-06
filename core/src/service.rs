@@ -233,12 +233,8 @@ impl Session {
         match result {
             Ok(endpoint) => {
                 if hy_mt_runtime::cpu_locked() {
-                    let valid = tokio::time::timeout(
-                        Duration::from_secs(15),
-                        completion::sample(&endpoint, &self.manifest.model.id),
-                    )
-                    .await
-                    .is_ok_and(|result| result.is_ok());
+                    let valid =
+                        completion::sample_is_healthy(&endpoint, &self.manifest.model.id).await;
                     if !valid {
                         self.stop();
                         return Err(Error::new(
