@@ -190,7 +190,7 @@ languages, subtitle style, and other preferences before editing.
 | **Advanced → Text recognition** | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. Korean subtitles always use Windows OCR. | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads. |
 | **Advanced → Run the engine on CPU only** | Starts translation without GPU offload. Changing it restarts the engine. | Use it for garbled output or stalls while keeping PP-OCRv6. Translation can be slower. |
 | **Advanced → Recognition quality** | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**. | Use **Accurate** for hard-to-read text if your PC has spare capacity. |
-| **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Repair** checks and restores the engine. | Use **Repair** when Home asks for it or a test fails. |
+| **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release). | Run it at any time. It tries local recovery first and offers **Download needed files** when required. |
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
 | **Developer options → Developer mode** | Shows **Show subtitle diagnostics**, the engine phase, and the support code. | For troubleshooting only. |
 
@@ -210,7 +210,7 @@ for translation; with GPU translation it uses up to four.
 | **Set up private translation** | The engine is not installed. | Choose **Set up translation**. |
 | **Warming up translation** | The engine is loading or checking its model. | Wait; you can start when it is ready. |
 | **Waiting for the engine** | The engine is finishing another operation, such as an install or repair. | Wait, then try again. |
-| **Translation needs a repair** | The engine check failed. Your settings are kept. | Choose **Repair engine**. Keep the support code if repair fails. |
+| **Translation needs a repair** | The engine check failed. Your settings are kept. | Choose **Check & Repair**. Keep the support code if repair fails. |
 | **Install the recognition language** | Windows OCR needs the recognition language. | Choose **Install recognition language**. |
 | **Confirm in the selector…** | The selector is open. | Confirm or cancel in the selector. |
 | **Starting translation** | The engine warms up for the session. | Wait. |
@@ -247,7 +247,7 @@ The current release shows these messages.
 | A translated line | The latest subtitle that finished translating. | Nothing. |
 | **Preparing translation…** | The engine is still warming up or recovering. | Wait. |
 | **Waiting for subtitles…** | Recognition works, but the area has shown no text for 15 seconds. | Check that subtitles are visible inside the area. The notice clears when text returns. |
-| **Translation engine stopped.** | Engine recovery failed. The app tries again after 30, 60, 120, and then every 300 seconds while subtitles need translation. | Wait, or choose **Exit translation** and use **Repair engine**. |
+| **Translation engine stopped.** | Engine recovery failed. The app tries again after 30, 60, 120, and then every 300 seconds while subtitles need translation. | Wait, or choose **Exit translation** and use **Check & Repair**. |
 | **Translation is interrupted.** | Capture or recognition stopped working, or the session ended. | Choose **Exit translation**, then start again. |
 
 When one translation takes too long or the engine briefly fails, the current
@@ -283,7 +283,7 @@ visible. Short gaps and successful retries do not show a notice.
 | Symptom | Check first |
 | --- | --- |
 | Home says the recognition language is missing | Windows OCR is reading the subtitles (Korean, **Compatibility**, or **Text recognition → Windows OCR**). Install the Windows OCR language for the original subtitles, not the target language. |
-| Home offers **Repair engine** | Use that action to check and restore the managed engine. Keep the displayed support code if repair fails. |
+| Home offers **Check & Repair** | Use that action to check and restore the managed engine. Keep the displayed support code if repair fails. |
 | Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE` | Check the Windows 11, 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
 | Text is missing or misread | Check that the area is aligned, visible, contains every subtitle line, and excludes player controls and the overlay. Try clearer, larger source subtitles, or the other **Text recognition** engine. |
 | Readable non-subtitle text is ignored | Normal mode filters for subtitle-like text. Turn on **Translate any text** only when that is your intended use. It does not improve recognition itself. |
@@ -398,7 +398,7 @@ keys, or raw logs containing them. A screenshot of the overlay's own controls is
 fine. Report vulnerabilities privately using [SECURITY.md](../SECURITY.md).
 
 To recover from a stuck state, try these in order: **Stop translation** or
-**Exit translation**; **Repair engine**; restart the app; choose
+**Exit translation**; **Check & Repair**; restart the app; choose
 **Profile → Compatibility**.
 
 ## Frequently asked questions

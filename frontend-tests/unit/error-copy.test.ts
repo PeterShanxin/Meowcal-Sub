@@ -8,14 +8,16 @@ describe("main window error copy", () => {
       "Text recognition could not start: OCR_PIPE_FAILED: C:/Users/小明. Try the Compatibility profile in Settings.";
     setUiLanguage("zh-CN");
     expect(describeError(message).text).toBe(
-      "文字识别无法启动，请在设置中尝试兼容模式。技术详情：OCR_PIPE_FAILED: C:/Users/小明",
+      "文字识别未能启动。技术详情：OCR_PIPE_FAILED: C:/Users/小明",
     );
+    expect(describeError(message).action?.kind).toBe("repair");
+    expect(describeError({ code: "OCR_UNAVAILABLE" }).action?.kind).toBe("repair");
     const stopped = "Text recognition is not responding. Return to Home and restart translation.";
     expect(describeError(stopped).text).toBe("文字识别没有响应，请返回首页并重新开始翻译。");
     setUiLanguage("en");
     expect(describeError(stopped).text).toBe(stopped);
     expect(describeError(message).text).toBe(
-      "Text recognition could not start. Try the Compatibility profile in Settings. Technical details: OCR_PIPE_FAILED: C:/Users/小明",
+      "Text recognition could not start. Technical details: OCR_PIPE_FAILED: C:/Users/小明",
     );
   });
   it("explains each language change code in both locales without exposing the code", () => {

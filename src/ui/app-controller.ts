@@ -70,6 +70,7 @@ export class AppController {
   constructor(
     private readonly subscriber: (snapshot: UiSnapshot) => void,
     private readonly clock: () => number = () => Date.now(),
+    private readonly onRepairRequest: () => void = () => {},
   ) {}
   current(): UiSnapshot {
     return this.snapshot;
@@ -145,6 +146,7 @@ export class AppController {
     this.unlisten.push(
       ...sessionUnlisten,
       wizardUnlisten,
+      await window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
       await this.preparation.listen(),
       await this.automatic.listen(),
       await this.shortcuts.listen(),

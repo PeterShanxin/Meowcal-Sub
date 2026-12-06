@@ -18,7 +18,7 @@ const knownErrors: ReadonlyArray<[RegExp, MessagePresentation]> = [
     },
   ],
   [
-    /translation engine is not ready/i,
+    /translation engine is not ready|CORE_ASSETS_UNVERIFIED|CORE_RUNTIME_TREE_UNVERIFIED|CORE_INFERENCE_FAILED/i,
     {
       text: "The translation engine isn’t ready. Repair it to continue.",
       action: { kind: "repair", label: "Repair" },
@@ -46,8 +46,22 @@ export function describeError(error: unknown): MessagePresentation {
     typeof error.code === "string" &&
     Object.hasOwn(messages, error.code)
   )
-    return { text: t(error.code), action: null };
+    return {
+      text: t(error.code),
+      action:
+        error.code === "OCR_UNAVAILABLE" ? { kind: "repair", label: t("Check & Repair") } : null,
+    };
   const message = errorMessage(error);
+  if (message.startsWith("Text recognition could not start:"))
+    return {
+      text: t("Text recognition could not start. Technical details: {details}", {
+        details: message
+          .slice("Text recognition could not start:".length)
+          .trim()
+          .replace(/\. Try the Compatibility profile in Settings\.$/, ""),
+      }),
+      action: { kind: "repair", label: t("Check & Repair") },
+    };
   const known = knownErrors.find(([pattern]) => pattern.test(message));
   return known
     ? {
@@ -58,15 +72,6 @@ export function describeError(error: unknown): MessagePresentation {
 }
 
 function localizeError(message: string): string {
-  const recognition =
-    /^Text recognition could not start: ([\s\S]*)\. Try the Compatibility profile in Settings\.$/.exec(
-      message,
-    );
-  if (recognition)
-    return t(
-      "Text recognition could not start. Try the Compatibility profile in Settings. Technical details: {details}",
-      { details: recognition[1] },
-    );
   if (messages[message]) return t(message);
   if (getLocale() === "en" || Object.values(messages).some((value) => value["zh-CN"] === message))
     return message;

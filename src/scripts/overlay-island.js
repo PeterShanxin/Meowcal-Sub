@@ -2,7 +2,7 @@ import { t, subscribeLocale } from "../i18n/index";
 import { describeError } from "../ui/error-copy";
 import { languageLabel } from "../ui/languages";
 import { TranslationIsland } from "./translation-island";
-import { cancelPreparation, listenOverlaySession } from "./overlay-session";
+import { cancelPreparation, listenOverlaySession, needsRepair } from "./overlay-session";
 import { setupLanguagePicker } from "./island-language-picker";
 import { islandDimensions as dimensions, islandTiming } from "./island-motion";
 import { playFarewell } from "./island-farewell";
@@ -112,6 +112,7 @@ export async function setupIsland({
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
     cancel.hidden = kind !== "preparing";
     home.hidden = !stacked;
+    if (stacked) setText(home, t(needsRepair(view) ? "overlay.exitAndRepair" : "overlay.home"));
     home.disabled = exit.disabled = exiting;
     exit.title = t(exiting ? "overlay.exiting" : "overlay.exit");
     exit.removeAttribute("data-i18n-title");
@@ -290,7 +291,10 @@ export async function setupIsland({
     exitError = null;
     render();
     try {
-      await bridge.invoke("exit_translation", { returnHome: home });
+      await bridge.invoke("exit_translation", {
+        returnHome: home,
+        ...(home && needsRepair(view) ? { openRepair: true } : {}),
+      });
     } catch (reason) {
       exitError = String(reason).includes("Capture is still stopping")
         ? "overlay.captureStopping"

@@ -8,6 +8,29 @@ use serde_json::{json, Value};
 
 pub(crate) const CUE_TIMEOUT: &str = "CORE_CUE_TIMEOUT";
 
+pub async fn check_repair(
+    require_translation: bool,
+    allow_download: bool,
+    progress: Arc<dyn Fn(String) + Send + Sync>,
+) -> Result<Value, String> {
+    let report: Value = call_async(
+        &TRANSLATION,
+        "checkRepair",
+        json!({"requireTranslation":require_translation, "allowDownload":allow_download}),
+        Duration::from_secs(if allow_download { 5500 } else { 330 }),
+        Some(progress),
+        false,
+    )
+    .await?;
+    if matches!(
+        report["translation"]["state"].as_str(),
+        Some("healthy" | "restored")
+    ) {
+        super::recovery::clear_failure();
+    }
+    Ok(report)
+}
+
 pub async fn automatic_profile(
     action: Option<&str>,
     progress: Arc<dyn Fn(String) + Send + Sync>,
@@ -70,7 +93,8 @@ pub(super) fn call_async<T: DeserializeOwned + Send + 'static>(
     let activity = consuming.then(super::idle::activity);
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();
-    let install = if consuming && matches!(method, "install" | "configureAutomatic") {
+    let install = if consuming && matches!(method, "install" | "checkRepair" | "configureAutomatic")
+    {
         super::readiness::Install::begin().map(Some)
     } else {
         Ok(None)

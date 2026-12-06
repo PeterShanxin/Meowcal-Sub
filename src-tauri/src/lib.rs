@@ -87,6 +87,7 @@ pub mod config;
 pub mod config_store;
 
 pub mod automatic_profile;
+pub mod check_repair;
 /// Writing config.json without overwriting something better
 pub mod config_save;
 pub mod core_client;

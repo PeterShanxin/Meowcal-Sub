@@ -11,6 +11,7 @@ interface HomeActions {
   onPrimary(): void;
   onStartSaved(): void;
   onReport(): void;
+  onStopAndRepair(): void;
 }
 
 function languageSelect(
@@ -122,6 +123,7 @@ export function renderHome(
                     ? html`<span class="support-code">${presentation.supportCode}</span>`
                     : nothing
                 }
+                ${snapshot.captureWarning && /OCR language .* is not installed/i.test(snapshot.captureWarning) ? html`<button type="button" class="link-button" @click=${actions.onStopAndRepair}>${t(snapshot.running ? "Stop and repair" : "Check & Repair")}</button>` : nothing}
                 ${presentation.action === "repair" || snapshot.captureWarning ? html`<button type="button" class="link-button feedback-error" @click=${actions.onReport}>${t("Report error")}</button>` : nothing}
               </p>`
             : nothing

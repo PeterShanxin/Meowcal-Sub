@@ -45,6 +45,7 @@ pub async fn exit_translation(
     state: State<'_, AppState>,
     app: AppHandle,
     return_home: bool,
+    open_repair: Option<bool>,
 ) -> Result<(), String> {
     let grace = if return_home {
         OVERLAY_FOLD_GRACE
@@ -57,6 +58,10 @@ pub async fn exit_translation(
         main.unminimize().map_err(|e| e.to_string())?;
         main.show().map_err(|e| e.to_string())?;
         main.set_focus().map_err(|e| e.to_string())?;
+        if open_repair == Some(true) {
+            app.emit_to("main", "check-repair-requested", ())
+                .map_err(|e| e.to_string())?;
+        }
     }
     Ok(())
 }

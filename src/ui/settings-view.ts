@@ -36,7 +36,6 @@ interface SettingsActions {
 
 interface EngineRow {
   chip: string;
-  actionLabel: string | null;
   actionIsPrimary: boolean;
   canTest: boolean;
 }
@@ -55,7 +54,6 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
       snapshot.busy === "loading" ? t("Checking") : phase === "busy" ? t("Busy") : t("Preparing");
     return {
       chip,
-      actionLabel: t("Repair"),
       actionIsPrimary: false,
       canTest: false,
     };
@@ -63,7 +61,6 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
   if (phase === "ready" || phase === "notRunning" || phase === "notrunning") {
     return {
       chip: t("Ready"),
-      actionLabel: t("Repair"),
       actionIsPrimary: false,
       canTest: true,
     };
@@ -71,7 +68,6 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
   if (phase === backendUnavailablePhase) {
     return {
       chip: t("Backend offline"),
-      actionLabel: null,
       actionIsPrimary: false,
       canTest: false,
     };
@@ -79,14 +75,12 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
   if (phase === "notInstalled" || phase === "notinstalled") {
     return {
       chip: t("Not installed"),
-      actionLabel: t("Set up"),
       actionIsPrimary: true,
       canTest: false,
     };
   }
   return {
     chip: t("Needs repair"),
-    actionLabel: t("Repair"),
     actionIsPrimary: true,
     canTest: false,
   };
@@ -137,18 +131,14 @@ function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions):
           >
             ${t("Test")}
           </button>
-          ${
-            engine.actionLabel
-              ? html`<button
-                  class=${engine.actionIsPrimary ? "primary-button compact" : "secondary-button"}
-                  type="button"
-                  @click=${actions.onRepair}
-                  ?disabled=${snapshot.busy !== "idle" || ["preparing", "busy"].includes(snapshot.engine?.phase ?? "")}
-                >
-                  ${icon("wrench")}${engine.actionLabel}
-                </button>`
-              : nothing
-          }
+          <button
+            class=${engine.actionIsPrimary ? "primary-button compact" : "secondary-button"}
+            type="button"
+            @click=${actions.onRepair}
+            ?disabled=${snapshot.running || snapshot.busy !== "idle" || ["preparing", "busy"].includes(snapshot.engine?.phase ?? "")}
+          >
+            ${icon("wrench")}${t("Check & Repair")}
+          </button>
         </span>
       </div>
       ${renderAutomaticSettings(snapshot, actions.onAutomatic)}

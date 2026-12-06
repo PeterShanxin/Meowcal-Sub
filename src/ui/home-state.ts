@@ -98,7 +98,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
     };
   }
 
-  if (missingPhases.has(phase)) {
+  if (missingPhases.has(phase) && !snapshot.settings.translation.localEngine.model) {
     return {
       state: "notReady",
       statusLabel: t("Setup needed"),
@@ -140,7 +140,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       title: t("Translation needs a repair"),
       description: t("Your settings are safe. Repair checks and restores the engine."),
       action: "repair",
-      actionLabel: t("Repair engine"),
+      actionLabel: t("Check & Repair"),
       actionIcon: "wrench",
       actionDisabled: false,
       supportLine: supportCode ? t("Support code") : t("Engine check failed · Repair available"),

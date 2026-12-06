@@ -71,6 +71,7 @@ export const overlayMessages = {
     en: "Capture is still stopping. Try exiting translation again.",
     "zh-CN": "屏幕捕获仍在停止，请稍后重试退出翻译。",
   },
+  "overlay.exitAndRepair": { en: "Exit and repair", "zh-CN": "退出并修复" },
   "overlay.home": { en: "Exit to Home", "zh-CN": "退出并返回首页" },
   "overlay.farewell": {
     en: "Translation stopped. Meowcal Sub is still running.",
