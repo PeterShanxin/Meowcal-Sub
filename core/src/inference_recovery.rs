@@ -109,15 +109,7 @@ impl RecoveryEngine for Session {
         progress(CPU_LOCK_EVENT.into());
     }
     async fn sample(&mut self) -> bool {
-        let Some(endpoint) = self.endpoint.as_deref() else {
-            return false;
-        };
-        tokio::time::timeout(
-            Duration::from_secs(15),
-            completion::sample(endpoint, &self.manifest.model.id),
-        )
-        .await
-        .is_ok_and(|result| result.is_ok())
+        self.sample_worker().await
     }
     async fn start_verified_cpu(
         &mut self,

@@ -163,6 +163,12 @@ pub async fn sample(endpoint: &str, model: &str) -> Result<(), String> {
     check_sample(endpoint, model, "先不提时钟塔", is_sample_translation).await
 }
 
+pub(crate) async fn sample_is_healthy(endpoint: &str, model: &str) -> bool {
+    tokio::time::timeout(std::time::Duration::from_secs(15), sample(endpoint, model))
+        .await
+        .is_ok_and(|result| result.is_ok())
+}
+
 pub(crate) async fn calibration_sample(endpoint: &str, model: &str) -> Result<(), String> {
     check_sample(endpoint, model, "钥匙在桌子下面。", is_key_translation).await
 }

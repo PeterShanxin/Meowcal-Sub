@@ -168,6 +168,10 @@ pub async fn recover_active(root: &Path) -> Option<HyMtInstallPaths> {
     fallback.paths(root).ok()
 }
 
+pub(crate) fn has_install_record(root: &Path) -> bool {
+    root.join(STATE_FILE).is_file()
+}
+
 /// Whether `root` holds a completed install: its state records an active engine
 /// whose files are present at their recorded sizes. Sizes only, so a caller can
 /// ask about many partitions without hashing each model.
@@ -310,7 +314,7 @@ fn validate_relative(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn backup_path(path: &Path) -> PathBuf {
+pub(crate) fn backup_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(".rollback");
     PathBuf::from(name)

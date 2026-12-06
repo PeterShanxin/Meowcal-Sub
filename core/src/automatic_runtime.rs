@@ -132,10 +132,12 @@ pub(crate) async fn ensure_automatic(
             let budget = deadline.min(Instant::now() + Duration::from_secs(45));
             let expected = candidates.len()
                 + usize::from(npu_installed && !candidates.contains(&Backend::Npu));
-            for lane in candidates {
+            let count = candidates.len();
+            for (index, lane) in candidates.into_iter().enumerate() {
                 if budget.saturating_duration_since(Instant::now()) < Duration::from_secs(2) {
                     break;
                 }
+                progress(format!("Automatic trial: {}/{count}", index + 1));
                 shutdown_owned();
                 active = None;
                 // OpenCL sometimes needs 15 s to upload the model on an otherwise healthy Adreno.
@@ -184,6 +186,7 @@ pub(crate) async fn ensure_automatic(
     }
     // An interrupted comparison has not disproved the signed worker. Preserve
     // the previous offline NPU readiness path when no measurement was usable.
+    progress("Automatic: starting".into());
     let preferred = selected.or_else(|| {
         (enough_memory
             && automatic::component_present(paths)

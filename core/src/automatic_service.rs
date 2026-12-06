@@ -167,10 +167,20 @@ impl Session {
         {
             return Ok(view);
         }
+        self.configure_acceleration(matches!(action, Action::Download), progress)
+            .await?;
+        Ok(self.profile().await)
+    }
+
+    pub(super) async fn configure_acceleration(
+        &mut self,
+        download: bool,
+        progress: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), Error> {
         self.stop();
         let result = async {
             self.lease_assets(progress).await?;
-            if matches!(action, Action::Download) {
+            if download {
                 self.lease = None;
                 self.lease =
                     Some(Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?);
@@ -197,6 +207,6 @@ impl Session {
             let _ = std::fs::File::create_new(self.paths.root.join("automatic-defer-once"));
             return Err(error);
         }
-        Ok(self.profile().await)
+        Ok(())
     }
 }

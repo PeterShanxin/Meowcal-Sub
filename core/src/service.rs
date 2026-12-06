@@ -79,6 +79,7 @@ impl Service {
                 empty_params(&request.params)?;
                 session.install_online(progress).await
             }
+            "checkRepair" => session.check_repair(request.params, progress).await,
             "automaticProfile" => {
                 empty_params(&request.params)?;
                 Ok(session.profile().await)
@@ -210,7 +211,31 @@ impl Session {
         self.lease = None;
     }
 
+    async fn sample_worker(&self) -> bool {
+        let Some(endpoint) = self.endpoint.as_deref() else {
+            return false;
+        };
+        completion::sample_is_healthy(endpoint, &self.manifest.model.id).await
+    }
+
     async fn ready(&mut self, progress: &(dyn Fn(String) + Send + Sync)) -> Result<(), Error> {
+        self.start_ready(progress, true).await
+    }
+
+    // Check & Repair always tests the final endpoint, including warm workers.
+    // Let that single check cover a cold CPU launch as well.
+    async fn ready_before_sample(
+        &mut self,
+        progress: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), Error> {
+        self.start_ready(progress, false).await
+    }
+
+    async fn start_ready(
+        &mut self,
+        progress: &(dyn Fn(String) + Send + Sync),
+        verify_locked_cpu: bool,
+    ) -> Result<(), Error> {
         let skip = std::fs::remove_file(self.paths.root.join("automatic-defer-once")).is_ok();
         let config = self.paths.managed_config(&self.manifest);
         if self.endpoint.is_some() && hy_mt_runtime::is_healthy(&config).await {
@@ -231,13 +256,9 @@ impl Session {
         .await;
         match result {
             Ok(endpoint) => {
-                if hy_mt_runtime::cpu_locked() {
-                    let valid = tokio::time::timeout(
-                        Duration::from_secs(15),
-                        completion::sample(&endpoint, &self.manifest.model.id),
-                    )
-                    .await
-                    .is_ok_and(|result| result.is_ok());
+                if verify_locked_cpu && hy_mt_runtime::cpu_locked() {
+                    let valid =
+                        completion::sample_is_healthy(&endpoint, &self.manifest.model.id).await;
                     if !valid {
                         self.stop();
                         return Err(Error::new(
@@ -362,3 +383,6 @@ mod session_completion;
 
 #[path = "automatic_service.rs"]
 mod automatic_service;
+
+#[path = "check_repair.rs"]
+mod check_repair;
