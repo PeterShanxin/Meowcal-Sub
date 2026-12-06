@@ -77,28 +77,13 @@ impl Service {
             }
             "install" => {
                 empty_params(&request.params)?;
-                session.stop();
-                session.lease =
-                    Some(Lease::acquire(&session.paths.root, true, Duration::from_secs(10)).await?);
-                let result = tokio::time::timeout(Duration::from_secs(1800), async {
-                    storage::import_legacy(
-                        &session.paths,
-                        &session.legacy_roots,
-                        &session.manifest,
-                        false,
-                    )
-                    .await?;
-                    crate::installer::install(progress, session.paths.root.clone()).await
-                })
-                .await;
-                hy_mt_runtime::shutdown_owned();
-                let result = result.map_err(|_| {
-                    Error::new("INSTALL_TIMEOUT", "Installation exceeded 30 minutes")
-                })?;
-                session.lease = None;
-                session.paths = result?;
-                Ok(session.status().await)
+                session.install_online(progress).await
             }
+            "automaticProfile" => {
+                empty_params(&request.params)?;
+                Ok(session.profile().await)
+            }
+            "configureAutomatic" => session.configure_automatic(request.params, progress).await,
             "ready" => {
                 empty_params(&request.params)?;
                 match tokio::time::timeout(crate::protocol::READY_BUDGET, session.ready(progress))
@@ -226,45 +211,22 @@ impl Session {
     }
 
     async fn ready(&mut self, progress: &(dyn Fn(String) + Send + Sync)) -> Result<(), Error> {
+        let skip = std::fs::remove_file(self.paths.root.join("automatic-defer-once")).is_ok();
         let config = self.paths.managed_config(&self.manifest);
         if self.endpoint.is_some() && hy_mt_runtime::is_healthy(&config).await {
             return Ok(());
         }
         self.reject_npu();
         self.stop();
-        crate::snapdragon::import_offline(&self.paths).await;
-        self.lease = Some(Lease::acquire(&self.paths.root, false, Duration::from_secs(10)).await?);
-        if storage::verify(&self.paths, &self.manifest).await.is_err() {
-            self.lease = None;
-            self.lease =
-                Some(Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?);
-            if storage::verify(&self.paths, &self.manifest).await.is_err() {
-                let migrated = async {
-                    storage::import_legacy(&self.paths, &self.legacy_roots, &self.manifest, true)
-                        .await?;
-                    crate::installer::install_local(progress, self.paths.root.clone()).await
-                }
-                .await;
-                hy_mt_runtime::shutdown_owned();
-                match migrated {
-                    Ok(paths) => self.paths = paths,
-                    Err(error) => {
-                        self.lease = None;
-                        return Err(error.into());
-                    }
-                }
-            }
-            self.lease = None;
-            self.lease =
-                Some(Lease::acquire(&self.paths.root, false, Duration::from_secs(10)).await?);
-            storage::verify(&self.paths, &self.manifest).await?;
-        }
+        self.lease_assets(progress).await?;
         let result = hy_mt_runtime::ensure_automatic(
             &self.paths,
             &config,
             &self.manifest,
             Duration::from_secs(90),
             progress,
+            false,
+            skip,
         )
         .await;
         match result {
@@ -397,3 +359,6 @@ mod inference_recovery;
 
 #[path = "session_completion.rs"]
 mod session_completion;
+
+#[path = "automatic_service.rs"]
+mod automatic_service;

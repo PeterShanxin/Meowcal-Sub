@@ -160,10 +160,35 @@ pub(crate) async fn request(endpoint: &str, params: &CompletionParams) -> Result
 }
 
 pub async fn sample(endpoint: &str, model: &str) -> Result<(), String> {
+    check_sample(endpoint, model, "先不提时钟塔", is_sample_translation).await
+}
+
+pub(crate) async fn calibration_sample(endpoint: &str, model: &str) -> Result<(), String> {
+    check_sample(endpoint, model, "钥匙在桌子下面。", is_key_translation).await
+}
+
+fn is_key_translation(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let words: Vec<_> = lower.split(|c: char| !c.is_ascii_alphabetic()).collect();
+    (words.contains(&"key") || words.contains(&"keys"))
+        && words.contains(&"table")
+        && ["under", "underneath", "beneath", "below"]
+            .iter()
+            .any(|word| words.contains(word))
+        && (8..=100).contains(&text.chars().count())
+        && !text.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c))
+        && !crate::inference_health::has_garbage_tail("", text)
+}
+async fn check_sample(
+    endpoint: &str,
+    model: &str,
+    source: &str,
+    valid: impl Fn(&str) -> bool,
+) -> Result<(), String> {
     let params = CompletionParams {
         timeout_ms: 90_000,
         request: json!({
-            "model": model, "messages": [{"role":"user", "content":"Translate the following segment into English, without additional explanation.\n\n先不提时钟塔"}],
+            "model": model, "messages": [{"role":"user", "content":format!("Translate the following segment into English, without additional explanation.\n\n{source}")}],
             "temperature":0.0, "seed":0, "top_k":20, "top_p":0.6, "repeat_penalty":1.05, "max_tokens":120, "stream":false
         }),
     };
@@ -178,7 +203,7 @@ pub async fn sample(endpoint: &str, model: &str) -> Result<(), String> {
         .pointer("/choices/0/finish_reason")
         .and_then(Value::as_str)
         != Some("stop")
-        || !is_sample_translation(content)
+        || !valid(content)
     {
         return Err("ENGINE_SAMPLE_TRANSLATION_FAILED".into());
     }
@@ -212,6 +237,14 @@ fn is_sample_translation(content: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn calibration_accepts_natural_translations_of_an_unspecified_quantity() {
+        assert!(is_key_translation("The keys are under the table."));
+        assert!(is_key_translation("The key is underneath the table."));
+        assert!(!is_key_translation("The keys are on the table."));
+        assert!(!is_key_translation("钥匙 under the table key"));
+    }
 
     // Corrupt GPU output from the validated Adreno host (#105) mixes unrelated
     // CJK and Latin tokens; it must fail the Chinese-to-English sample.

@@ -1,0 +1,589 @@
+{
+  "model": "HY-MT1.5-1.8B-Q4_K_M",
+  "baselineCommit": "22d30be11a3cd4edfa1e328b2044b70906c66a15",
+  "candidateCommit": "e9f09cbb1298c6dda015b04658d6a4192551d525",
+  "x64": [
+    {
+      "state": "reference",
+      "coreSha256": "07d932482da8e92e5243fc9f8ef0899221c966c053618b15edb5039879e89093",
+      "backend": "gpu",
+      "normalStops": 12,
+      "latencyMs": [
+        58,
+        64,
+        67,
+        49,
+        61,
+        84,
+        47,
+        57,
+        64,
+        47,
+        57,
+        65
+      ],
+      "operationMs": {
+        "hello": 9,
+        "ready": 2992,
+        "shutdown": 142
+      }
+    },
+    {
+      "state": "final-calibrate",
+      "coreSha256": "1ed24f26c821da95cec765b1a51e53258c3af5bf3f0a0447bf5b7cbf030d57bc",
+      "backend": "gpu",
+      "normalStops": 12,
+      "latencyMs": [
+        51,
+        56,
+        61,
+        44,
+        55,
+        61,
+        44,
+        57,
+        64,
+        48,
+        59,
+        65
+      ],
+      "operationMs": {
+        "hello": 13,
+        "configureAutomatic": 5806,
+        "ready": 2,
+        "shutdown": 141
+      },
+      "trials": [
+        {
+          "backend": "cpu",
+          "latencyMs": 347,
+          "privateMib": 391,
+          "cpuMs": 9469
+        },
+        {
+          "backend": "gpu",
+          "latencyMs": 96,
+          "privateMib": 1471,
+          "cpuMs": 63
+        }
+      ],
+      "optionalDownloadBytes": 0
+    },
+    {
+      "state": "final-ready",
+      "coreSha256": "1ed24f26c821da95cec765b1a51e53258c3af5bf3f0a0447bf5b7cbf030d57bc",
+      "backend": "gpu",
+      "normalStops": 12,
+      "latencyMs": [
+        57,
+        58,
+        60,
+        48,
+        58,
+        64,
+        48,
+        58,
+        66,
+        44,
+        56,
+        61
+      ],
+      "operationMs": {
+        "hello": 8,
+        "ready": 2895,
+        "shutdown": 139
+      },
+      "trials": [
+        {
+          "backend": "cpu",
+          "latencyMs": 347,
+          "privateMib": 391,
+          "cpuMs": 9469
+        },
+        {
+          "backend": "gpu",
+          "latencyMs": 96,
+          "privateMib": 1471,
+          "cpuMs": 63
+        }
+      ]
+    }
+  ],
+  "arm64": [
+    {
+      "state": "before-a",
+      "coreSha256": "b1811a7f5723995a3ee06906283f5908ee8cfba4ff1d8e74fae3de52be9e893b",
+      "backend": "npu",
+      "normalStops": 12,
+      "latencyMs": [
+        228,
+        277,
+        303,
+        219,
+        275,
+        290,
+        214,
+        271,
+        294,
+        210,
+        264,
+        330
+      ],
+      "sameOutputsAsControl": true,
+      "operationMs": {
+        "hello": 35,
+        "ready": 6338,
+        "shutdown": 1977
+      },
+      "calibrationEvents": 0,
+      "trials": []
+    },
+    {
+      "state": "qualification",
+      "coreSha256": "34b677817e56b3559d7dc14883a5991e14c53aebe637ebf5198cc8ee7dd549af",
+      "backend": "npu",
+      "normalStops": 12,
+      "latencyMs": [
+        217,
+        262,
+        297,
+        221,
+        266,
+        292,
+        215,
+        280,
+        303,
+        227,
+        303,
+        320
+      ],
+      "sameOutputsAsControl": true,
+      "operationMs": {
+        "hello": 37,
+        "configureAutomatic": 38149,
+        "ready": 4,
+        "shutdown": 1391
+      },
+      "calibrationEvents": 1,
+      "trials": [
+        {
+          "backend": "npu",
+          "latencyMs": 478,
+          "privateMib": 146,
+          "cpuMs": 453
+        },
+        {
+          "backend": "cpu",
+          "latencyMs": 912,
+          "privateMib": 1519,
+          "cpuMs": 5187
+        },
+        {
+          "backend": "gpu",
+          "latencyMs": 1241,
+          "privateMib": 1810,
+          "cpuMs": 391
+        }
+      ]
+    },
+    {
+      "state": "cached",
+      "coreSha256": "34b677817e56b3559d7dc14883a5991e14c53aebe637ebf5198cc8ee7dd549af",
+      "backend": "npu",
+      "normalStops": 12,
+      "latencyMs": [
+        220,
+        263,
+        305,
+        217,
+        273,
+        287,
+        208,
+        264,
+        312,
+        219,
+        262,
+        289
+      ],
+      "sameOutputsAsControl": true,
+      "operationMs": {
+        "hello": 21,
+        "ready": 5502,
+        "shutdown": 1406
+      },
+      "calibrationEvents": 0,
+      "trials": [
+        {
+          "backend": "npu",
+          "latencyMs": 478,
+          "privateMib": 146,
+          "cpuMs": 453
+        },
+        {
+          "backend": "cpu",
+          "latencyMs": 912,
+          "privateMib": 1519,
+          "cpuMs": 5187
+        },
+        {
+          "backend": "gpu",
+          "latencyMs": 1241,
+          "privateMib": 1810,
+          "cpuMs": 391
+        }
+      ]
+    },
+    {
+      "state": "before-b",
+      "coreSha256": "b1811a7f5723995a3ee06906283f5908ee8cfba4ff1d8e74fae3de52be9e893b",
+      "backend": "npu",
+      "normalStops": 12,
+      "latencyMs": [
+        219,
+        275,
+        293,
+        221,
+        284,
+        314,
+        226,
+        282,
+        303,
+        216,
+        261,
+        307
+      ],
+      "sameOutputsAsControl": true,
+      "operationMs": {
+        "hello": 34,
+        "ready": 5717,
+        "shutdown": 2153
+      },
+      "calibrationEvents": 0,
+      "trials": []
+    },
+    {
+      "state": "invalidation",
+      "coreSha256": "34b677817e56b3559d7dc14883a5991e14c53aebe637ebf5198cc8ee7dd549af",
+      "backend": "npu",
+      "normalStops": 12,
+      "latencyMs": [
+        218,
+        262,
+        298,
+        217,
+        283,
+        307,
+        235,
+        293,
+        321,
+        230,
+        284,
+        306
+      ],
+      "sameOutputsAsControl": true,
+      "operationMs": {
+        "hello": 33,
+        "ready": 29963,
+        "shutdown": 930
+      },
+      "calibrationEvents": 1,
+      "trials": [
+        {
+          "backend": "npu",
+          "latencyMs": 445,
+          "privateMib": 147,
+          "cpuMs": 531
+        },
+        {
+          "backend": "cpu",
+          "latencyMs": 2491,
+          "privateMib": 1519,
+          "cpuMs": 5750
+        },
+        {
+          "backend": "gpu",
+          "latencyMs": 1026,
+          "privateMib": 1810,
+          "cpuMs": 406
+        }
+      ]
+    },
+    {
+      "state": "after",
+      "coreSha256": "34b677817e56b3559d7dc14883a5991e14c53aebe637ebf5198cc8ee7dd549af",
+      "backend": "npu",
+      "normalStops": 12,
+      "latencyMs": [
+        252,
+        280,
+        305,
+        220,
+        279,
+        345,
+        241,
+        292,
+        309,
+        225,
+        282,
+        311
+      ],
+      "sameOutputsAsControl": true,
+      "operationMs": {
+        "hello": 15,
+        "ready": 4601,
+        "shutdown": 970
+      },
+      "calibrationEvents": 0,
+      "trials": [
+        {
+          "backend": "npu",
+          "latencyMs": 445,
+          "privateMib": 147,
+          "cpuMs": 531
+        },
+        {
+          "backend": "cpu",
+          "latencyMs": 2491,
+          "privateMib": 1519,
+          "cpuMs": 5750
+        },
+        {
+          "backend": "gpu",
+          "latencyMs": 1026,
+          "privateMib": 1810,
+          "cpuMs": 406
+        }
+      ]
+    }
+  ],
+  "nativeHonor": [
+    {
+      "flow": "npu-recovery",
+      "build": "945a2d1",
+      "selected": "npu",
+      "observedWorkers": [
+        "npu"
+      ],
+      "postFaultWorkers": [
+        "gpu"
+      ],
+      "translatedUpdates": 21,
+      "plateUpdates": 21,
+      "translatedAndPainted": 21,
+      "pipelineMsP50P95Max": [
+        1025,
+        1692,
+        1881
+      ],
+      "timeBetweenUiEventsMs": {
+        "stop-request->stopped": 857,
+        "stopped->restarted": 143
+      },
+      "faultToFallbackWorkerMs": 8517,
+      "faultToFirstTranslatedPaintMs": 25989,
+      "afterFaultTranslatedAndPainted": 18
+    },
+    {
+      "flow": "first-setup",
+      "build": "945a2d1",
+      "selected": "npu",
+      "observedWorkers": [
+        "npu"
+      ],
+      "postFaultWorkers": [],
+      "translatedUpdates": 28,
+      "plateUpdates": 28,
+      "translatedAndPainted": 28,
+      "pipelineMsP50P95Max": [
+        773.5,
+        1198,
+        1257
+      ],
+      "timeBetweenUiEventsMs": {
+        "setup-start->setup-complete": 74970,
+        "stop-request->stopped": 854,
+        "stopped->restarted": 182
+      }
+    },
+    {
+      "flow": "skip",
+      "build": "945a2d1",
+      "selected": null,
+      "observedWorkers": [
+        "gpu"
+      ],
+      "postFaultWorkers": [],
+      "translatedUpdates": 26,
+      "plateUpdates": 26,
+      "translatedAndPainted": 26,
+      "pipelineMsP50P95Max": [
+        990.5,
+        1877,
+        1967
+      ],
+      "timeBetweenUiEventsMs": {
+        "start-loading->offer": 545,
+        "decision->engine-ready": 15475,
+        "stop-request->stopped": 904,
+        "stopped->restarted": 323
+      }
+    },
+    {
+      "flow": "sibling",
+      "build": "final",
+      "selected": "npu",
+      "observedWorkers": [
+        "npu"
+      ],
+      "postFaultWorkers": [
+        "gpu"
+      ],
+      "translatedUpdates": 26,
+      "plateUpdates": 26,
+      "translatedAndPainted": 26,
+      "pipelineMsP50P95Max": [
+        732.0,
+        967,
+        1006
+      ],
+      "timeBetweenUiEventsMs": {
+        "start-loading->offer": 351,
+        "decision->engine-ready": 35910,
+        "stop-request->stopped": 853,
+        "stopped->restarted": 110
+      },
+      "faultToFallbackWorkerMs": 4794,
+      "faultToFirstTranslatedPaintMs": 20076,
+      "afterFaultTranslatedAndPainted": 23
+    },
+    {
+      "flow": "completed-online",
+      "build": "final",
+      "selected": "npu",
+      "observedWorkers": [
+        "npu"
+      ],
+      "postFaultWorkers": [],
+      "translatedUpdates": 30,
+      "plateUpdates": 30,
+      "translatedAndPainted": 30,
+      "pipelineMsP50P95Max": [
+        515.0,
+        699,
+        846
+      ],
+      "timeBetweenUiEventsMs": {
+        "start-loading->offer": 234,
+        "decision->engine-ready": 2050120,
+        "stop-request->stopped": 852,
+        "stopped->restarted": 98
+      }
+    }
+  ],
+  "nativeBuilds": {
+    "945a2d1": {
+      "commit": "945a2d130e35b1d8b2853d4d2c4c060501df5bf6",
+      "appSha256": "455ee7994da3837906b03e1ec6febac0542351cf205cd29e2bbf4774d881fb68",
+      "coreSha256": "733fbad20050ae314ea11aec47ab52d64a0b6e1bbc9f1f38c0b091cedf9ff18e"
+    },
+    "final": {
+      "commit": "d54f7cf5669e783d72b73ccf787098349d140aa7",
+      "appSha256": "30c3cf92c850a49b8e40668ec3b051cbaf4fd1004719eb81101db5f3f8dddbff",
+      "coreSha256": "5f3b004a9970be443387093c847734cdd3079f539a0611710c91701609c1cc96"
+    }
+  },
+  "honorSteadyWorkerResources": [
+    {
+      "state": "before-1",
+      "coreSha256": "b1811a7f5723995a3ee06906283f5908ee8cfba4ff1d8e74fae3de52be9e893b",
+      "backend": "npu",
+      "p50Ms": 242.0,
+      "p95Ms": 277,
+      "count": 12,
+      "worker": {
+        "cpuMs": 2625,
+        "privateMiBMedian": 146.6,
+        "privateMiBPeak": 147.2,
+        "workingSetMiBPeak": 1674.2
+      }
+    },
+    {
+      "state": "after-1",
+      "coreSha256": "5f3b004a9970be443387093c847734cdd3079f539a0611710c91701609c1cc96",
+      "backend": "npu",
+      "p50Ms": 273.0,
+      "p95Ms": 338,
+      "count": 12,
+      "worker": {
+        "cpuMs": 2047,
+        "privateMiBMedian": 146.5,
+        "privateMiBPeak": 146.9,
+        "workingSetMiBPeak": 1673.8
+      }
+    },
+    {
+      "state": "after-2",
+      "coreSha256": "5f3b004a9970be443387093c847734cdd3079f539a0611710c91701609c1cc96",
+      "backend": "npu",
+      "p50Ms": 298.5,
+      "p95Ms": 342,
+      "count": 12,
+      "worker": {
+        "cpuMs": 2219,
+        "privateMiBMedian": 146.7,
+        "privateMiBPeak": 147.0,
+        "workingSetMiBPeak": 1676.0
+      }
+    },
+    {
+      "state": "before-2",
+      "coreSha256": "b1811a7f5723995a3ee06906283f5908ee8cfba4ff1d8e74fae3de52be9e893b",
+      "backend": "npu",
+      "p50Ms": 276.0,
+      "p95Ms": 312,
+      "count": 12,
+      "worker": {
+        "cpuMs": 2640,
+        "privateMiBMedian": 145.6,
+        "privateMiBPeak": 147.0,
+        "workingSetMiBPeak": 1675.8
+      }
+    }
+  ],
+  "honorOfficialDownload": {
+    "samplingIntervalMs": 1000,
+    "sinceDecisionMs": {
+      "componentPublished": 2028898,
+      "calibrationFileWritten": 2044939,
+      "appReportedRunning": 2047946,
+      "recheckedInternalDisplay": 2050955
+    },
+    "pinnedArchiveBytes": 112588240
+  },
+  "honorSettingsRecalibration": {
+    "ms": 35585,
+    "selected": "npu",
+    "qualified": [
+      "npu",
+      "cpu",
+      "gpu"
+    ]
+  },
+  "sub2FinalOfflineRecovery": {
+    "appCommit": "2fc454575edefd7b5bdb4737cc0628b2201b2537",
+    "coreSha256": "5f3b004a9970be443387093c847734cdd3079f539a0611710c91701609c1cc96",
+    "startToOfferMs": 2614,
+    "choiceToRunningMs": 14369,
+    "active": "cpu",
+    "componentInstalled": false,
+    "nativePlateMatched": true
+  },
+  "setupCutoffFaultInjection": {
+    "baseBudgetSeconds": 1,
+    "baseTimeout": "INSTALL_TIMEOUT",
+    "coreExitedAfterBaseTimeout": true,
+    "optionalBudgetSeconds": 45,
+    "verifiedBaseStillInstalled": true,
+    "subsequentCompletion": "cpu/stop"
+  }
+}

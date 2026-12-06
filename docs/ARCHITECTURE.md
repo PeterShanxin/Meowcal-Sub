@@ -344,22 +344,19 @@ Shared contracts have one owner before parallel decomposition begins:
   any GPU launch that never becomes healthy or fails the sample translation,
   runs the previous CPU policy instead - translation on CPU beats an unusable
   accelerator. A driver update returns to CPU until new
-  sustained evidence deliberately expands the allowlist. The x64 Vulkan
-  runtime uses its GPU policy only when DXCore reports a discrete hardware
-  adapter: on the measured host the integrated GPU was slower than the CPU
-  (docs/plans/2026-11-07-x64-vulkan-gpu-benchmark.md). Other x64 hosts run the
-  CPU policy, and a failed x64 GPU start retries on CPU in the same way. Core's
-  `acceleration` status reports the policy that launched the engine. The
-  manifest also limits the app-owned server to one request slot; subtitle
-  translation is serialized intentionally to avoid the ARM64 runtime's
-  unstable automatic multi-slot latency. This remains subject to x64 and
-  capture-to-overlay validation.
-- On qualified Snapdragon X Elite devices, source Core first checks the optional
-  signed Hexagon runtime and translates a real sample on HTP0. Both consumers use
-  the same GGUF and API. The normal GPU and CPU paths remain available after
-  qualification or runtime failure. Explicit Install/Repair acquires optional
-  assets, while ready can adopt a verified sibling installation offline.
-  See [hardware qualification and native subtitle measurements](evidence/2026-12-05-snapdragon-automatic.md).
+  sustained evidence deliberately expands the allowlist. Source Core also qualifies
+  an installed x64 Vulkan device with the actual GGUF. The single request slot
+  serializes subtitle translation.
+- Automatic compares CPU, eligible GPU and optional signed Hexagon on authored
+  subtitle translations. It persists the choice by model, runtime and device
+  fingerprint. Ordinary starts use the cached choice and verify worker health.
+  Compatibility remains CPU-only. The full selection and fallback contract is
+  in the [Shared Core guide](../core/README.md#automatic-profile).
+- First setup may provision the optional component on eligible Qualcomm devices.
+  Returning users can accept it or skip at Start. Manual download and
+  recalibration live in Settings. Both consumers use the same GGUF, and
+  Sub 2 keeps its own BGE process and matching pipeline. The prior NPU path has
+  [hardware qualification and native subtitle measurements](evidence/2026-12-05-snapdragon-automatic.md).
 - Inference correctness: Core's `inference_health` owns bounded response receipts
   and independent failure evidence; `inference_recovery` owns probing and verified
   CPU fallback. Sub 1 validates raw output before sanitization can hide debris,

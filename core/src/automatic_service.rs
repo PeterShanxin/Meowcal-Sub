@@ -1,0 +1,202 @@
+use super::*;
+use crate::{automatic, snapdragon};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Configure {
+    action: Action,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Action {
+    Claim,
+    Skip,
+    Download,
+    Calibrate,
+}
+
+impl Session {
+    pub(super) async fn lease_assets(
+        &mut self,
+        progress: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), Error> {
+        crate::snapdragon::import_offline(&self.paths).await;
+        self.lease = Some(Lease::acquire(&self.paths.root, false, Duration::from_secs(10)).await?);
+        if storage::verify(&self.paths, &self.manifest).await.is_err() {
+            self.lease = None;
+            self.lease =
+                Some(Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?);
+            if storage::verify(&self.paths, &self.manifest).await.is_err() {
+                let migrated = async {
+                    storage::import_legacy(&self.paths, &self.legacy_roots, &self.manifest, true)
+                        .await?;
+                    crate::installer::install_local(progress, self.paths.root.clone()).await
+                }
+                .await;
+                hy_mt_runtime::shutdown_owned();
+                match migrated {
+                    Ok(paths) => self.paths = paths,
+                    Err(error) => {
+                        self.lease = None;
+                        return Err(error.into());
+                    }
+                }
+            }
+            self.lease = None;
+            self.lease =
+                Some(Lease::acquire(&self.paths.root, false, Duration::from_secs(10)).await?);
+            storage::verify(&self.paths, &self.manifest).await?;
+        }
+
+        Ok(())
+    }
+
+    pub(super) async fn install_online(
+        &mut self,
+        progress: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<Value, Error> {
+        self.stop();
+        self.lease = Some(Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?);
+        let mut base_verified = false;
+        let result = tokio::time::timeout(Duration::from_secs(1800), async {
+            storage::import_legacy(&self.paths, &self.legacy_roots, &self.manifest, false).await?;
+            self.paths = crate::installer::install_with_download_policy(
+                progress,
+                self.paths.root.clone(),
+                true,
+            )
+            .await?;
+            base_verified = true;
+            crate::installer::install_optional(progress, &self.paths).await;
+            if !hy_mt_runtime::cpu_locked()
+                && automatic::read(&self.paths.root, &automatic::fingerprint(&self.paths)).is_none()
+            {
+                // The base install is verified. An optional qualification failure must not undo it.
+                let _ = self.measure(progress, false).await;
+            }
+            Ok::<_, Error>(())
+        })
+        .await;
+        self.stop();
+        match result {
+            Ok(outcome) => outcome?,
+            Err(_) if base_verified => {
+                // An optional transfer or trial used the remaining setup time.
+                // The installed model and base worker already passed verification.
+                tracing::warn!("Optional acceleration exceeded the remaining setup budget");
+            }
+            Err(_) => {
+                return Err(Error::new(
+                    "INSTALL_TIMEOUT",
+                    "Installation exceeded 30 minutes",
+                ))
+            }
+        }
+        Ok(self.status().await)
+    }
+
+    async fn measure(
+        &self,
+        progress: &(dyn Fn(String) + Send + Sync),
+        force: bool,
+    ) -> Result<String, String> {
+        hy_mt_runtime::ensure_automatic(
+            &self.paths,
+            &self.paths.managed_config(&self.manifest),
+            &self.manifest,
+            Duration::from_secs(90),
+            progress,
+            force,
+            false,
+        )
+        .await
+    }
+
+    pub(super) async fn profile(&mut self) -> Value {
+        let usable = !hy_mt_runtime::cpu_locked();
+        let installed = self
+            .manifest
+            .runtime_for_current_arch()
+            .is_ok_and(|spec| self.paths.is_complete(&self.manifest, spec))
+            || self.assets_available_offline().await;
+        let eligible = usable && installed && snapdragon::device::identity().is_some();
+        let missing = eligible && !automatic::component_present(&self.paths);
+        let offer = missing && automatic::offer_path(&self.paths.root).is_some_and(|p| !p.exists());
+        let selected = automatic::read(&self.paths.root, &automatic::fingerprint(&self.paths))
+            .map(|r| r.selected);
+        json!({
+            "componentId": eligible.then_some(snapdragon::DIRECTORY),
+            "downloadBytes": if missing { snapdragon::download_bytes() } else { 0 },
+            "canDownload": missing,
+            "offer": offer,
+            "canCalibrate": usable && installed,
+            "cpuLocked": installed && !usable,
+            "selected": selected,
+        })
+    }
+
+    pub(super) async fn configure_automatic(
+        &mut self,
+        params: serde_json::Map<String, Value>,
+        progress: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<Value, Error> {
+        let Configure { action } = serde_json::from_value(Value::Object(params))
+            .map_err(|_| Error::new("INVALID_PARAMS", "Invalid Automatic action"))?;
+        match action {
+            Action::Claim => {
+                crate::snapdragon::import_offline(&self.paths).await;
+                let mut view = self.profile().await;
+                let claim = view["offer"] == true
+                    && automatic::offer_path(&self.paths.root)
+                        .is_some_and(|p| automatic::claim(&p));
+                view["offer"] = claim.into();
+                return Ok(view);
+            }
+            Action::Skip => {
+                if !hy_mt_runtime::cpu_locked() && self.endpoint.is_none() {
+                    let _ = std::fs::create_dir_all(&self.paths.root);
+                    let _ = std::fs::File::create_new(self.paths.root.join("automatic-defer-once"));
+                }
+                return Ok(self.profile().await);
+            }
+            _ => (),
+        }
+        let view = self.profile().await;
+        if view["canCalibrate"] != true
+            || (matches!(action, Action::Download) && view["canDownload"] != true)
+        {
+            return Ok(view);
+        }
+        self.stop();
+        let result = async {
+            self.lease_assets(progress).await?;
+            if matches!(action, Action::Download) {
+                self.lease = None;
+                self.lease =
+                    Some(Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?);
+                // A concurrent repair may have replaced the base between leases.
+                storage::verify(&self.paths, &self.manifest).await?;
+                tokio::time::timeout(
+                    // The explicit 108 MiB download can finish at 32 KiB/s;
+                    // lack of network activity has its own much shorter deadline.
+                    Duration::from_secs(3600),
+                    snapdragon::install(&self.paths, progress),
+                )
+                .await
+                .map_err(|_| Error::new("DOWNLOAD_TIMEOUT", "Optional component timed out"))??;
+                self.lease = None;
+                self.lease_assets(progress).await?;
+            }
+            self.endpoint = Some(self.measure(progress, true).await?);
+            self.acceleration = hy_mt_runtime::owned_acceleration();
+            Ok::<_, Error>(())
+        }
+        .await;
+        if let Err(error) = result {
+            self.stop();
+            let _ = std::fs::File::create_new(self.paths.root.join("automatic-defer-once"));
+            return Err(error);
+        }
+        Ok(self.profile().await)
+    }
+}

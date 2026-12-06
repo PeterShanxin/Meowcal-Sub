@@ -90,7 +90,7 @@ fn available_memory() -> Option<(u64, u64)> {
 /// `-ngl 99` silently runs on the CPU. Only a discrete GPU therefore earns the
 /// GPU policy; llama.cpp itself prefers discrete devices when both exist.
 pub(crate) fn discrete_gpu_present() -> bool {
-    detect_discrete_adapter()
+    adapters().iter().any(|id| id.starts_with("discrete/"))
 }
 
 /// Whether a launch of this runtime may use its GPU policy now. A runtime
@@ -194,19 +194,20 @@ fn detect_validated_adapter() -> bool {
 /// A discrete adapter is DXCore hardware that is not integrated. DXGI's
 /// software rasterizer and virtual display drivers fail the hardware test.
 #[cfg(target_os = "windows")]
-fn detect_discrete_adapter() -> bool {
+pub(crate) fn adapters() -> Vec<String> {
     use windows::Win32::Graphics::DXCore::{
         DXCoreCreateAdapterFactory, IDXCoreAdapter, IDXCoreAdapterFactory, IsHardware, IsIntegrated,
     };
     use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
 
     let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else {
-        return false;
+        return Vec::new();
     };
     let Ok(driver_factory) = (unsafe { DXCoreCreateAdapterFactory::<IDXCoreAdapterFactory>() })
     else {
-        return false;
+        return Vec::new();
     };
+    let mut items = Vec::new();
     let mut index = 0u32;
     while let Ok(adapter) = unsafe { factory.EnumAdapters1(index) } {
         index += 1;
@@ -218,18 +219,28 @@ fn detect_discrete_adapter() -> bool {
         else {
             continue;
         };
-        if adapter_flag(&core_adapter, IsHardware) == Some(true)
-            && adapter_flag(&core_adapter, IsIntegrated) == Some(false)
-        {
-            return true;
+        if adapter_flag(&core_adapter, IsHardware) == Some(true) {
+            let kind = match adapter_flag(&core_adapter, IsIntegrated) {
+                Some(false) => "discrete",
+                Some(true) => "integrated",
+                None => "unknown",
+            };
+            items.push(format!(
+                "{kind}/{:x}/{:x}/{:x}/{:?}",
+                desc.VendorId,
+                desc.DeviceId,
+                desc.SubSysId,
+                adapter_driver_version(&core_adapter)
+            ));
         }
     }
-    false
+    items.sort();
+    items
 }
 
 #[cfg(not(target_os = "windows"))]
-fn detect_discrete_adapter() -> bool {
-    false
+pub(crate) fn adapters() -> Vec<String> {
+    Vec::new()
 }
 
 #[cfg(target_os = "windows")]

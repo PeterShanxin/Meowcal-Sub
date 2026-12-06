@@ -1,0 +1,233 @@
+//! Persist only measurements of authored probes. Never store user cues.
+use crate::hy_mt_paths::HyMtInstallPaths;
+use crate::{engine_gpu_gate, snapdragon};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Backend {
+    Cpu,
+    Gpu,
+    Npu,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Trial {
+    pub backend: Backend,
+    pub latency_ms: u64,
+    pub private_mib: Option<u64>,
+    pub cpu_ms: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ResultSet {
+    pub fingerprint: String,
+    pub selected: Backend,
+    pub trials: Vec<Trial>,
+    /// Retry incomplete comparisons after transient pressure or a failed worker.
+    pub retry_after: Option<u64>,
+}
+
+pub(crate) fn fingerprint(paths: &HyMtInstallPaths) -> String {
+    let mut hash = Sha256::new();
+    // Increment with changes to the probes or scoring. Artifact and launch policy pins
+    // are already part of the embedded manifests.
+    hash.update(b"automatic-v1");
+    hash.update(crate::protocol::CORE_VERSION);
+    hash.update(include_bytes!("../config/engine-manifest.v1.json"));
+    hash.update(include_bytes!("../config/snapdragon-htp.v1.json"));
+    hash.update(std::env::consts::ARCH);
+    hash.update(std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default());
+    hash.update(crate::engine_launch::available_cores().to_le_bytes());
+    #[cfg(windows)]
+    hash.update(windows_version::OsVersion::current().build.to_le_bytes());
+    for gpu in engine_gpu_gate::adapters() {
+        hash.update(gpu);
+    }
+    hash.update(snapdragon::device::identity().unwrap_or_default());
+    hash.update([component_present(paths) as u8]);
+    crate::sha256::encode_hex(&hash.finalize().into())
+}
+
+pub(crate) fn unix_seconds() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+pub(crate) fn component_present(paths: &HyMtInstallPaths) -> bool {
+    snapdragon::directory(paths)
+        .join("llama-server.exe")
+        .is_file()
+}
+
+pub(crate) fn read(root: &Path, key: &str) -> Option<ResultSet> {
+    let path = root.join("automatic-profile.v1.json");
+    if fs::metadata(&path).ok()?.len() > 16384 {
+        return None;
+    }
+    let data: ResultSet = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    (data.fingerprint == key
+        && data.retry_after.is_none_or(|time| unix_seconds() < time)
+        && data.trials.iter().any(|t| t.backend == data.selected))
+    .then_some(data)
+}
+
+pub(crate) fn write(root: &Path, data: &ResultSet) -> std::io::Result<()> {
+    let staged = root.join(format!("automatic-profile-{}.tmp", std::process::id()));
+    use std::io::Write;
+    let mut file = File::create_new(&staged)?;
+    let result = (|| {
+        file.write_all(&serde_json::to_vec(data)?)?;
+        drop(file);
+        fs::rename(&staged, root.join("automatic-profile.v1.json"))
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(staged);
+    }
+    result
+}
+
+pub(crate) fn calibration_lock(root: &Path) -> Option<File> {
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(root.join("automatic-profile.lock"))
+        .ok()?;
+    fs2::FileExt::try_lock_exclusive(&file).ok()?;
+    Some(file)
+}
+
+// A component offer belongs to a client/profile/architecture across Core updates.
+// The canonical storage root is formed by storage::resolve_root.
+pub(crate) fn offer_path(root: &Path) -> Option<PathBuf> {
+    let profile = root.parent()?.parent()?;
+    Some(profile.join(format!(
+        ".offered-{}-{}",
+        root.file_name()?.to_str()?,
+        snapdragon::DIRECTORY
+    )))
+}
+
+pub(crate) fn claim(path: &Path) -> bool {
+    path.parent()
+        .is_some_and(|dir| fs::create_dir_all(dir).is_ok())
+        && File::create_new(path).is_ok()
+}
+
+pub(crate) fn select(trials: &[Trial]) -> Option<Backend> {
+    let fastest = trials.iter().map(|t| t.latency_ms).min()?;
+    // A one-cue difference inside 15% can be normal jitter. Prefer less CPU
+    // competition and private commit within that band, then lower latency.
+    trials
+        .iter()
+        .filter(|t| t.latency_ms <= fastest.saturating_mul(115) / 100)
+        .min_by_key(|t| {
+            (
+                t.cpu_ms.unwrap_or(u64::MAX) / 25,
+                t.private_mib.unwrap_or(u64::MAX) / 64,
+                t.latency_ms,
+            )
+        })
+        .map(|t| t.backend)
+}
+
+#[cfg(windows)]
+pub(crate) fn resources() -> Option<(u64, u64)> {
+    use windows::Win32::{
+        Foundation::{CloseHandle, FILETIME},
+        System::{
+            ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX},
+            Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ},
+        },
+    };
+    let pid = crate::hy_mt_runtime::owned_pid()?;
+    let handle =
+        unsafe { OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, false, pid) }.ok()?;
+    let mut mem = PROCESS_MEMORY_COUNTERS_EX::default();
+    let (mut created, mut exited, mut kernel, mut user) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    let ok = unsafe {
+        K32GetProcessMemoryInfo(
+            handle,
+            (&mut mem as *mut PROCESS_MEMORY_COUNTERS_EX).cast(),
+            std::mem::size_of_val(&mem) as u32,
+        )
+        .as_bool()
+            && GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user).is_ok()
+    };
+    let _ = unsafe { CloseHandle(handle) };
+    let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    ok.then_some((
+        mem.PrivateUsage as u64 / 1048576,
+        (ticks(user) + ticks(kernel)) / 10000,
+    ))
+}
+#[cfg(not(windows))]
+pub(crate) fn resources() -> Option<(u64, u64)> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cache_replacement_invalidates_changed_inputs_and_expired_partial_results() {
+        let dir = std::env::temp_dir().join(format!("meowcal-cache-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let mut measured = ResultSet {
+            fingerprint: "driver-a".into(),
+            selected: Backend::Cpu,
+            retry_after: None,
+            trials: vec![Trial {
+                backend: Backend::Cpu,
+                latency_ms: 10,
+                private_mib: None,
+                cpu_ms: None,
+            }],
+        };
+        write(&dir, &measured).unwrap();
+        assert_eq!(read(&dir, "driver-a").unwrap().selected, Backend::Cpu);
+        assert!(read(&dir, "driver-b").is_none());
+        measured.retry_after = Some(0);
+        write(&dir, &measured).unwrap();
+        assert!(read(&dir, "driver-a").is_none());
+        measured.retry_after = None;
+        measured.selected = Backend::Npu;
+        write(&dir, &measured).unwrap();
+        assert!(read(&dir, "driver-a").is_none());
+        fs::remove_file(dir.join("automatic-profile.v1.json")).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn slower_lane_only_wins_inside_the_noise_band() {
+        let cpu = Trial {
+            backend: Backend::Cpu,
+            latency_ms: 100,
+            private_mib: Some(1000),
+            cpu_ms: Some(100),
+        };
+        let mut npu = Trial {
+            backend: Backend::Npu,
+            latency_ms: 110,
+            private_mib: Some(200),
+            cpu_ms: Some(10),
+        };
+        assert_eq!(select(&[cpu.clone(), npu.clone()]), Some(Backend::Npu));
+        npu.latency_ms = 116;
+        assert_eq!(select(&[cpu, npu]), Some(Backend::Cpu));
+    }
+}

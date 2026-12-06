@@ -69,6 +69,7 @@ fn main() {
             meowcal_sub::feedback::feedback_preview,
             meowcal_sub::feedback::feedback_overlay_received,
             meowcal_sub::feedback_send::feedback_send,
+            meowcal_sub::automatic_profile::automatic_profile,
             commands::get_settings,
             meowcal_sub::settings_service::save_settings,
             meowcal_sub::display_session::get_translation_shortcut_target,

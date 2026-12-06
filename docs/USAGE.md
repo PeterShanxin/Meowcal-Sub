@@ -182,7 +182,7 @@ languages, subtitle style, and other preferences before editing.
 | --- | --- | --- |
 | **Translate any text** | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default. | Turn it on for slides or apps. Keep it off for video: it also admits watermarks, timers, and scene text. |
 | **Keep names consistent** | Sends recent lines as context so names and terms stay consistent. Off by default. | Leave it off unless names change between lines; context can make the model repeat an earlier line. |
-| **Profile → Automatic** | Reads with PP-OCRv6 and lets translation use the graphics card when the engine can. | The default for most PCs. |
+| **Profile → Automatic** | Reads with PP-OCRv6. A calibration-capable Core measures the available translation backends on your PC. | The default for most PCs. |
 | **Profile → Compatibility** | Reads with Windows OCR and translates on the CPU. | Use it when translations are garbled, the graphics driver misbehaves, or the PC stalls. |
 | **Profile → Custom** | Shown when a choice under **Advanced** differs from both profiles. | Not selectable; choose a profile to return to it. |
 | **Advanced → Text recognition** | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. Korean subtitles always use Windows OCR. | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads. |
@@ -416,6 +416,16 @@ checks/downloads use the network. Your video service has its own connectivity
 requirements.
 
 ### How does GPU support differ by architecture?
+
+With a Core that supports calibration, Automatic checks short translations
+during setup and saves the result. A compatible Snapdragon PC with an existing
+installation may offer a small optional runtime at Start. Choose **Download and
+translate** to install and calibrate it, or **Skip and translate** to use the
+installed engine immediately. To revisit the choice, open **Settings → Engine
+and updates → Automatic acceleration**. Compatibility runs translation on CPU.
+The current release pin determines which controls appear.
+
+Earlier Core packages use the following GPU rules.
 
 **ARM64:** Adreno acceleration is gated to validated hardware/driver combinations.
 Other configurations take the CPU policy. A GPU readiness timeout can trigger

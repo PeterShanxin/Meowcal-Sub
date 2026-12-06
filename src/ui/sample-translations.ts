@@ -1,3 +1,5 @@
+import { errorMessage } from "./error-copy";
+import type { AppSettings, UiSnapshot } from "./contracts";
 import { languages } from "./languages";
 
 type SupportedSourceLanguage = (typeof languages)[number]["value"];
@@ -61,4 +63,33 @@ export function pickSampleTranslation(
     Math.floor(clampRandomValue(randomValue) * samples.length),
   );
   return samples[index];
+}
+
+type WizardTestResult = { translatedText?: string; latencyMs?: number };
+async function testSample(settings: AppSettings) {
+  const result = await window.TauriBridge.invoke<WizardTestResult>("wizard_test_translation", {
+    sourceText: pickSampleTranslation(settings.sourceLanguage),
+    sourceLanguage: settings.sourceLanguage,
+    targetLanguage: settings.targetLanguage,
+  });
+  if (!result.translatedText) throw new Error("The sample translation did not return text.");
+  return result.latencyMs ? ` · ${result.latencyMs} ms` : "";
+}
+
+export async function runSampleTest(
+  owner: { current(): UiSnapshot; publish(patch: Partial<UiSnapshot>): void },
+  ready: () => Promise<unknown>,
+) {
+  owner.publish({ busy: "saving", notice: "Running a private sample translation…", error: null });
+  try {
+    await ready();
+    const latency = await testSample(owner.current().settings);
+    owner.publish({
+      busy: "idle",
+      notice: "Sample passed{latency}",
+      noticeParameters: { latency },
+    });
+  } catch (error) {
+    owner.publish({ busy: "idle", notice: null, error: errorMessage(error) });
+  }
 }
