@@ -211,6 +211,13 @@ impl Session {
         self.lease = None;
     }
 
+    async fn sample_worker(&self) -> bool {
+        let Some(endpoint) = self.endpoint.as_deref() else {
+            return false;
+        };
+        completion::sample_is_healthy(endpoint, &self.manifest.model.id).await
+    }
+
     async fn ready(&mut self, progress: &(dyn Fn(String) + Send + Sync)) -> Result<(), Error> {
         let skip = std::fs::remove_file(self.paths.root.join("automatic-defer-once")).is_ok();
         let config = self.paths.managed_config(&self.manifest);

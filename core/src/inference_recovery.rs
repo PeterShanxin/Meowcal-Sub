@@ -109,10 +109,7 @@ impl RecoveryEngine for Session {
         progress(CPU_LOCK_EVENT.into());
     }
     async fn sample(&mut self) -> bool {
-        let Some(endpoint) = self.endpoint.as_deref() else {
-            return false;
-        };
-        completion::sample_is_healthy(endpoint, &self.manifest.model.id).await
+        self.sample_worker().await
     }
     async fn start_verified_cpu(
         &mut self,

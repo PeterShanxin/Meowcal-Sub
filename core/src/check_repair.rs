@@ -39,23 +39,9 @@ impl Session {
             .await
             .unwrap_or_else(|detail| Finding::Failed { detail });
         let translation = if base_ready {
-            // A repaired accelerator may have the same fingerprint as its damaged predecessor.
-            // Otherwise readiness reuses the existing qualification and fallback policy.
-            let ready = if matches!(acceleration, Finding::Restored) {
-                self.configure_acceleration(false, progress)
-                    .await
-                    .map(|()| false)
-            } else {
-                let mut restarted = false;
-                if let Some(endpoint) = self.endpoint.as_deref() {
-                    if !completion::sample_is_healthy(endpoint, &self.manifest.model.id).await {
-                        self.reject_npu();
-                        self.stop();
-                        restarted = true;
-                    }
-                }
-                self.ready(progress).await.map(|()| restarted)
-            };
+            let ready = self
+                .verify_repaired_worker(matches!(acceleration, Finding::Restored), progress)
+                .await;
             match ready {
                 Ok(true) => Finding::Restored,
                 Ok(false) => translation,
@@ -70,6 +56,33 @@ impl Session {
             translation
         };
         Ok(json!({ "translation": translation, "acceleration": acceleration }))
+    }
+
+    async fn verify_repaired_worker(
+        &mut self,
+        recalibrate: bool,
+        progress: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<bool, Error> {
+        if recalibrate {
+            // A replacement may have the same fingerprint as its damaged predecessor.
+            self.configure_acceleration(false, progress).await?;
+        } else {
+            self.ready(progress).await?;
+        }
+        if self.sample_worker().await {
+            return Ok(false);
+        }
+        self.reject_npu();
+        self.stop();
+        self.ready(progress).await?;
+        if self.sample_worker().await {
+            Ok(true)
+        } else {
+            Err(Error::new(
+                "INFERENCE_FAILED",
+                "The translation worker could not translate a sample after restart.",
+            ))
+        }
     }
 
     async fn repair_translation(
