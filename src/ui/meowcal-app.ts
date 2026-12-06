@@ -334,7 +334,7 @@ export class MeowcalApp extends LitElement {
         </header>
         <div class="feedback-fields">
           <p>
-            ${t("Download the optional accelerator ({size} MiB) and check how well it translates on this PC.", { size: this.snapshot.accelerationOffer ?? 0 })}
+            ${t("Download the optional accelerator ({size} MiB) to test translation speed. If you skip, you can install it later in Settings → Check & Repair.", { size: this.snapshot.accelerationOffer ?? 0 })}
           </p>
         </div>
         <footer class="feedback-footer">

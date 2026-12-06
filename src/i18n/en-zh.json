@@ -347,7 +347,7 @@
   "Using CPU after an engine problem. Restart the app to try calibration again.": "引擎异常后已切换到 CPU。如需再次校准，请重启应用。",
   "Recalibrate": "重新校准",
   "Use on-device acceleration?": "使用本机加速组件？",
-  "Download the optional accelerator ({size} MiB) and check how well it translates on this PC.": "下载可选的加速组件（{size} MiB），并测试它在这台电脑上的翻译表现。",
+  "Download the optional accelerator ({size} MiB) to test translation speed. If you skip, you can install it later in Settings → Check & Repair.": "下载可选加速组件（{size} MiB）以测试翻译速度。此次跳过后，可以在「设置 → 检查与修复」中安装。",
   "Skip and translate": "跳过并翻译",
   "Download and translate": "下载并翻译",
   "Check complete.": "检查完成。",
