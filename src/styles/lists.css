@@ -19,7 +19,8 @@
   padding: 4px 14px;
 }
 
-.list-row + .list-row {
+.list-row + .list-row,
+.list-row + .settings-controls > .list-row:first-child {
   border-top: 1px solid var(--line);
 }
 

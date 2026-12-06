@@ -25,6 +25,10 @@ export function setupLanguagePicker(
   const picker = find("#island-picker");
   const swapButton = find<HTMLButtonElement>("#island-swap");
   const hint = find(".picker-pack-hint");
+  const pack = find<HTMLSelectElement>("#island-pack-language");
+  const install = find<HTMLButtonElement>("#island-install-pack");
+  const result = hint.querySelector("small")!;
+  let installing = false;
   const choices: { input: HTMLInputElement; text: HTMLElement; side: Side }[] = [];
   let available: Set<string> | undefined;
   let opening = 0;
@@ -81,6 +85,26 @@ export function setupLanguagePicker(
       };
     }
   }
+  install.onclick = async () => {
+    if (installing || !pack.value) return;
+    const languageTag = pack.value;
+    installing = true;
+    result.textContent = t("Opening Windows language setup…");
+    render();
+    try {
+      await window.TauriBridge.invoke("install_ocr_language", { languageTag });
+      const packs = await window.TauriBridge.invoke<string[]>("get_ocr_languages");
+      available = new Set(packs);
+      result.textContent = recognitionReady(languageTag, "windows", available)
+        ? ""
+        : t("overlay.packStillMissing");
+    } catch {
+      result.textContent = t("overlay.packStillMissing");
+    } finally {
+      installing = false;
+      render();
+    }
+  };
   swapButton.onclick = () => {
     const pair = model.pair();
     if (pair) choose(swap(pair));
@@ -146,15 +170,23 @@ export function setupLanguagePicker(
     if (view.kind !== "picker" || !pair) return;
     const ready = (sourceLanguage: string) =>
       !available || recognitionReady(sourceLanguage, view.ocrEngine, available);
-    let missing = false;
+    const missing = languages.filter(({ value }) => !ready(value));
     for (const { input, text, side } of choices) {
       input.checked = input.value === pair[side];
       input.disabled = !input.checked && !ready(selected(pair, side, input.value).sourceLanguage);
-      missing ||= input.disabled;
       text.textContent = languageLabel(input.value);
       input.parentElement!.title = input.disabled ? t("overlay.packHint") : "";
     }
-    hint.hidden = !missing;
+    hint.hidden = missing.length === 0;
+    pack.disabled = install.disabled = installing;
+    if (
+      missing.map(({ value }) => value).join(",") !==
+      [...pack.options].map((option) => option.value).join(",")
+    ) {
+      const previous = pack.value;
+      pack.replaceChildren(...missing.map(({ value }) => new Option(languageLabel(value), value)));
+      if (missing.some(({ value }) => value === previous)) pack.value = previous;
+    }
     swapButton.disabled = !ready(pair.targetLanguage);
   };
 }

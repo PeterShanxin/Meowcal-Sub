@@ -75,7 +75,7 @@ pub(crate) fn activity() -> Activity<'static> {
 pub(super) fn request_uses_model(method: &str, action: Option<&str>) -> bool {
     matches!(
         method,
-        "complete" | "ready" | "install" | "recoverInference"
+        "complete" | "ready" | "install" | "checkRepair" | "recoverInference"
     ) || (method == "configureAutomatic" && matches!(action, Some("download" | "calibrate")))
 }
 

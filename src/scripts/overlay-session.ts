@@ -1,3 +1,4 @@
+import { describeError } from "../ui/error-copy";
 import type { TauriBridgeApi, CaptureRegion } from "../ui/contracts";
 import { position, shouldAccept, type PipelinePosition } from "./pipeline-update";
 
@@ -54,4 +55,12 @@ export async function listenOverlaySession(
     if (latest) paintLine(latest);
     latest = undefined;
   });
+}
+
+export function needsRepair(view: { kind: string; message?: string; repair?: boolean }) {
+  return (
+    view.repair === true ||
+    view.kind === "engineStopped" ||
+    (view.kind === "failed" && describeError(view.message).action?.kind === "repair")
+  );
 }

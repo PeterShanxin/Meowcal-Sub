@@ -472,14 +472,16 @@ test("preparation and actionable failures do not move subtitle geometry", async 
     });
   });
   await expect(status).toContainText("Translation engine stopped.");
-  await expect(status.getByRole("button", { name: "Exit to Home" })).toBeVisible();
-  await status.getByRole("button", { name: "Exit to Home" }).click();
-  await expect(page.getByRole("button", { name: "Exit to Home" })).toBeDisabled();
+  const repair = status.getByRole("button", { name: "Exit and repair" });
+  await repair.click();
+  await expect(repair).toBeDisabled();
   expect(
-    await page.evaluate(
-      () => window.overlayTest.calls.filter((call) => call.command === "exit_translation").length,
+    await page.evaluate(() =>
+      window.overlayTest.calls
+        .filter((call) => call.command === "exit_translation")
+        .map((call) => call.args),
     ),
-  ).toBe(1);
+  ).toEqual([{ returnHome: true, openRepair: true }]);
 });
 
 test("successive cues replace text without a slide or a moving subtitle anchor", async ({

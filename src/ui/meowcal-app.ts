@@ -15,6 +15,8 @@ import { isUpdateAvailable } from "./update-state";
 import { renderAbout } from "./about-view";
 import "./meowcal-titlebar";
 import "./feedback-dialog";
+import "./repair-dialog";
+import type { RepairDialog } from "./repair-dialog";
 import type { FeedbackDialog } from "./feedback-dialog";
 import { currentFault, requestPreview, type PreviewResult } from "./feedback-model";
 
@@ -34,17 +36,21 @@ export class MeowcalApp extends LitElement {
     token?: string;
     preview: PreviewResult | null;
   } | null = null;
-  private controller = new AppController((snapshot) => {
-    this.snapshot = snapshot;
-    const next = currentFault(snapshot);
-    if (!next) this.fault = null;
-    else if (next.identity !== this.fault?.identity || next.code !== this.fault.code) {
-      this.fault = {
-        ...next,
-        preview: this.editingFeedback ? null : requestPreview(next.code, next.token),
-      };
-    }
-  });
+  private controller = new AppController(
+    (snapshot) => {
+      this.snapshot = snapshot;
+      const next = currentFault(snapshot);
+      if (!next) this.fault = null;
+      else if (next.identity !== this.fault?.identity || next.code !== this.fault.code) {
+        this.fault = {
+          ...next,
+          preview: this.editingFeedback ? null : requestPreview(next.code, next.token),
+        };
+      }
+    },
+    undefined,
+    () => this.openRepair(),
+  );
   private focusRefresh = () => void this.controller.refresh();
 
   protected createRenderRoot(): HTMLElement | DocumentFragment {
@@ -76,8 +82,10 @@ export class MeowcalApp extends LitElement {
 
   private async runPrimary(presentation: HomePresentation): Promise<void> {
     switch (presentation.action) {
-      case "setup":
       case "repair":
+        this.openRepair();
+        break;
+      case "setup":
         await this.controller.openSetup();
         break;
       case "installOcr":
@@ -97,9 +105,19 @@ export class MeowcalApp extends LitElement {
     }
   }
 
+  private openRepair(): void {
+    void this.querySelector<RepairDialog>("meowcal-repair")?.open();
+  }
+
+  private async stopAndRepair() {
+    if (this.snapshot.running) await this.controller.stop();
+    if (!this.snapshot.running) this.openRepair();
+  }
+
   private runMessageAction(action: MessageAction): void {
     this.controller.dismissMessage();
-    void (action === "selectRegion" ? this.controller.selectRegion() : this.controller.openSetup());
+    if (action === "selectRegion") void this.controller.selectRegion();
+    else void this.stopAndRepair();
   }
 
   private renderScreen() {
@@ -124,7 +142,7 @@ export class MeowcalApp extends LitElement {
         onContinuity: (enabled) => void this.controller.setContinuity(enabled),
         onTranslateAllOcrText: (enabled) => void this.controller.setTranslateAllOcrText(enabled),
         onAutomatic: (action) => void this.controller.automatic.run(action),
-        onRepair: () => void this.controller.openSetup(),
+        onRepair: () => this.openRepair(),
         onTest: () => void this.controller.testTranslation(),
         onDeveloper: (enabled) => this.controller.setDeveloperMode(enabled),
         onShowInScreenCapture: (enabled) => void this.controller.setShowInScreenCapture(enabled),
@@ -144,6 +162,7 @@ export class MeowcalApp extends LitElement {
       onPrimary: () => void this.runPrimary(presentation),
       onStartSaved: () => void this.controller.start(true),
       onReport: () => this.showFeedback(true),
+      onStopAndRepair: () => void this.stopAndRepair(),
     });
   }
 
@@ -263,7 +282,7 @@ export class MeowcalApp extends LitElement {
                 class="link-button"
                 @click=${() => this.runMessageAction(message.action!.kind)}
               >
-                ${t(message.action.label)}
+                ${message.action.kind === "repair" && this.snapshot.running ? t("Stop and repair") : t(message.action.label)}
               </button>`
             : nothing
         }
@@ -315,7 +334,7 @@ export class MeowcalApp extends LitElement {
         </header>
         <div class="feedback-fields">
           <p>
-            ${t("Download the optional accelerator ({size} MiB) and check how well it translates on this PC.", { size: this.snapshot.accelerationOffer ?? 0 })}
+            ${t("Download the optional accelerator ({size} MiB) to test translation speed. If you skip, you can install it later in Settings → Check & Repair.", { size: this.snapshot.accelerationOffer ?? 0 })}
           </p>
         </div>
         <footer class="feedback-footer">
@@ -337,6 +356,13 @@ export class MeowcalApp extends LitElement {
           </div>
         </footer>
       </dialog>
+      <meowcal-repair
+        .snapshot=${this.snapshot}
+        .installRecognitionLanguage=${() => this.controller.installRecognitionLanguage()}
+        .refreshAutomatic=${() => this.controller.automatic.refresh()}
+        @repair-complete=${this.focusRefresh}
+        @setup-needed=${() => void this.controller.openSetup()}
+      ></meowcal-repair>
       <meowcal-feedback
         .logLevel=${this.snapshot.settings.logging.level}
         @feedback-closed=${this.feedbackClosed}

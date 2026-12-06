@@ -36,7 +36,6 @@ interface SettingsActions {
 
 interface EngineRow {
   chip: string;
-  actionLabel: string | null;
   actionIsPrimary: boolean;
   canTest: boolean;
 }
@@ -55,7 +54,6 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
       snapshot.busy === "loading" ? t("Checking") : phase === "busy" ? t("Busy") : t("Preparing");
     return {
       chip,
-      actionLabel: t("Repair"),
       actionIsPrimary: false,
       canTest: false,
     };
@@ -63,7 +61,6 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
   if (phase === "ready" || phase === "notRunning" || phase === "notrunning") {
     return {
       chip: t("Ready"),
-      actionLabel: t("Repair"),
       actionIsPrimary: false,
       canTest: true,
     };
@@ -71,7 +68,6 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
   if (phase === backendUnavailablePhase) {
     return {
       chip: t("Backend offline"),
-      actionLabel: null,
       actionIsPrimary: false,
       canTest: false,
     };
@@ -79,14 +75,12 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
   if (phase === "notInstalled" || phase === "notinstalled") {
     return {
       chip: t("Not installed"),
-      actionLabel: t("Set up"),
       actionIsPrimary: true,
       canTest: false,
     };
   }
   return {
     chip: t("Needs repair"),
-    actionLabel: t("Repair"),
     actionIsPrimary: true,
     canTest: false,
   };
@@ -133,48 +127,46 @@ function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions):
             type="button"
             title=${engine.canTest ? nothing : t("Available once the engine is ready")}
             @click=${actions.onTest}
-            ?disabled=${!engine.canTest || snapshot.busy !== "idle"}
+            ?disabled=${snapshot.settingsRead !== "ready" || !engine.canTest || snapshot.busy !== "idle"}
           >
             ${t("Test")}
           </button>
-          ${
-            engine.actionLabel
-              ? html`<button
-                  class=${engine.actionIsPrimary ? "primary-button compact" : "secondary-button"}
-                  type="button"
-                  @click=${actions.onRepair}
-                  ?disabled=${snapshot.busy !== "idle" || ["preparing", "busy"].includes(snapshot.engine?.phase ?? "")}
-                >
-                  ${icon("wrench")}${engine.actionLabel}
-                </button>`
-              : nothing
-          }
+          <button
+            class=${engine.actionIsPrimary ? "primary-button compact" : "secondary-button"}
+            type="button"
+            @click=${actions.onRepair}
+            ?disabled=${snapshot.running || snapshot.busy !== "idle" || ["preparing", "busy"].includes(snapshot.engine?.phase ?? "")}
+          >
+            ${icon("wrench")}${t("Check & Repair")}
+          </button>
         </span>
       </div>
-      ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
-      ${switchRow(
-        t("Automatically check for updates"),
-        t("At most once a day, after startup"),
-        snapshot.settings.autoCheckUpdates !== false,
-        actions.onAutoCheckUpdates,
-      )}
-      <div class=${hasUpdate ? "list-row update-available-row" : "list-row"}>
-        <span
-          ><strong
-            >${update.headline}${hasUpdate ? html`<span class="update-badge" aria-hidden="true">${t("New")}</span>` : nothing}</strong
-          ><small>${update.detail}</small></span
-        >
-        <button
-          class=${hasUpdate ? "primary-button compact" : "secondary-button"}
-          type="button"
-          @click=${() => {
-            if (update.action !== "none") runUpdate();
-          }}
-          ?disabled=${update.actionDisabled}
-        >
-          ${icon(update.action === "install" ? "download" : "update")}${update.actionLabel}
-        </button>
-      </div>
+      <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
+        ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
+        ${switchRow(
+          t("Automatically check for updates"),
+          t("At most once a day, after startup"),
+          snapshot.settings.autoCheckUpdates !== false,
+          actions.onAutoCheckUpdates,
+        )}
+        <div class=${hasUpdate ? "list-row update-available-row" : "list-row"}>
+          <span
+            ><strong
+              >${update.headline}${hasUpdate ? html`<span class="update-badge" aria-hidden="true">${t("New")}</span>` : nothing}</strong
+            ><small>${update.detail}</small></span
+          >
+          <button
+            class=${hasUpdate ? "primary-button compact" : "secondary-button"}
+            type="button"
+            @click=${() => {
+              if (update.action !== "none") runUpdate();
+            }}
+            ?disabled=${update.actionDisabled}
+          >
+            ${icon(update.action === "install" ? "download" : "update")}${update.actionLabel}
+          </button>
+        </div>
+      </fieldset>
     </div>
     ${snapshot.update.kind === "available" ? renderUpdateNotes(snapshot.update.version, update.notes) : nothing}
   `;
@@ -366,7 +358,10 @@ export function renderSettings(snapshot: UiSnapshot, actions: SettingsActions): 
             )}
           </div>
           ${snapshot.shortcuts ? renderShortcutSettings(snapshot.shortcuts, snapshot.shortcutError, snapshot.shortcutSaving ?? false, actions.onTranslationShortcuts) : nothing}
-          ${renderAdvanced(snapshot, actions)} ${renderEngineAndUpdates(snapshot, actions)}
+          ${renderAdvanced(snapshot, actions)}
+        </fieldset>
+        ${renderEngineAndUpdates(snapshot, actions)}
+        <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
           ${renderLogging(snapshot.settings.logging.level, actions.onLogLevel)}
           ${renderDeveloper(snapshot, actions)}
         </fieldset>

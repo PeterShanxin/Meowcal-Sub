@@ -70,6 +70,7 @@ export class AppController {
   constructor(
     private readonly subscriber: (snapshot: UiSnapshot) => void,
     private readonly clock: () => number = () => Date.now(),
+    private readonly onRepairRequest: () => void = () => {},
   ) {}
   current(): UiSnapshot {
     return this.snapshot;
@@ -145,6 +146,7 @@ export class AppController {
     this.unlisten.push(
       ...sessionUnlisten,
       wizardUnlisten,
+      await window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
       await this.preparation.listen(),
       await this.automatic.listen(),
       await this.shortcuts.listen(),
@@ -227,15 +229,18 @@ export class AppController {
       this.selectionRequest = null;
     }
   }
+  async installRecognitionLanguage(): Promise<void> {
+    await window.TauriBridge.invoke("install_ocr_language", {
+      languageTag: this.snapshot.settings.sourceLanguage,
+    });
+    const languages = await window.TauriBridge.invoke<string[]>("get_ocr_languages");
+    this.publish({ ocrLanguages: new Set(languages) });
+  }
   async installOcr(): Promise<void> {
     this.publish({ busy: "saving", error: null, notice: "Opening Windows language setup…" });
     try {
-      await window.TauriBridge.invoke("install_ocr_language", {
-        languageTag: this.snapshot.settings.sourceLanguage,
-      });
-      const languages = await window.TauriBridge.invoke<string[]>("get_ocr_languages");
+      await this.installRecognitionLanguage();
       this.publish({
-        ocrLanguages: new Set(languages),
         busy: "idle",
         notice: "OCR check complete",
       });

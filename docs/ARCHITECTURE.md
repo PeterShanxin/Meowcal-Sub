@@ -276,6 +276,8 @@ identifiers and storage locations remain independent of the display name.
 | Overlay capture policy | `overlay/window_capture.rs`, `overlay/settings.rs` | Window-lifetime Win32 display affinity and the read-only result returned with plate settings |
 | Overlay/selector UI        | `overlay.js`, `selector.js`                                                                                                                                                                                           | Adapters only: DOM, Tauri IPC, and interaction state on top of the geometry and state owners                                                                                                 |
 
+Home and Settings run the same native repair dialog. The session control lock excludes capture startup while a check is running. The app initializes the recognizer selected for the current source language in the OCR process. The translation process checks repairable assets through Core's `checkRepair` method. The initial request uses local files. Downloads require a separate action on the reported findings. Setup continues to own first-install model consent.
+
 ## Shared contracts
 
 Shared contracts have one owner before parallel decomposition begins:

@@ -34,7 +34,7 @@ export class TranslationIsland {
   private startedAt = 0;
   private hasLine = false;
   private waiting = false;
-  private captureFailed = false;
+  private captureFailed: false | "capture" | "recognition" = false;
   private engineStopped = false;
   private interrupted = false;
   private totals: number[] = [];
@@ -211,8 +211,10 @@ export class TranslationIsland {
     return Boolean(this.session) && !this.interrupted;
   }
 
-  capture(isError: boolean, sessionId = this.session?.sessionId) {
-    if (this.session?.sessionId === sessionId && isError) this.captureFailed = true;
+  capture(isError: boolean, sessionId = this.session?.sessionId, faultCode?: string) {
+    if (this.session?.sessionId === sessionId && isError)
+      this.captureFailed =
+        faultCode === "OCR_FAILED" || faultCode === "OCR_INIT_FAILED" ? "recognition" : "capture";
   }
   interrupt(sessionId: number) {
     if (this.session?.sessionId !== sessionId) return false;
@@ -233,6 +235,7 @@ export class TranslationIsland {
     }
     if (this.notice?.kind === "failed") return this.notice;
     if (!this.session) return { kind: "hidden" } as const;
+    if (this.captureFailed === "recognition") return { kind: "interrupted", repair: true } as const;
     if (this.interrupted || this.captureFailed) return { kind: "interrupted" } as const;
     if (this.engineStopped) return { kind: "engineStopped" } as const;
     const remaining = this.startedAt + PAIR_MS - now;

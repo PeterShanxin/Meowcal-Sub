@@ -76,9 +76,15 @@
                     </button>
                     <div role="radiogroup" aria-labelledby="island-to"><span id="island-to" data-i18n="overlay.to">To</span></div>
                 </div>
-                <p class="picker-pack-hint" data-i18n="overlay.packHint" hidden></p>
+                <div class="picker-pack-hint" hidden>
+                    <label><span data-i18n="overlay.packHint">Missing recognition language</span>
+                        <select id="island-pack-language"></select>
+                    </label>
+                    <button id="island-install-pack" class="island-home" type="button" data-i18n="overlay.installPack">Install</button>
+                    <small role="status"></small>
+                </div>
             </div>
-            <button id="island-home" class="island-home" type="button" data-i18n="overlay.home">Exit to Home</button>
+            <button id="island-home" class="island-home" type="button">Exit to Home</button>
             <p id="island-exit-error" class="island-exit-error" role="alert" hidden></p>
         </div>
         <div class="island-farewell" hidden>

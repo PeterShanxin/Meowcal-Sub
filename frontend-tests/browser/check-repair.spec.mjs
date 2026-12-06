@@ -1,0 +1,201 @@
+import { expect, test } from "@playwright/test";
+
+test("repair checks locally, offers only needed downloads and retries a failed transfer", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.isBrowserMode = () => false;
+    window.repairRequests = [];
+    bridge.invoke = (method, params) => {
+      if (method !== "check_repair") return invoke(method, params);
+      window.repairRequests.push(params.allowDownload);
+      const states = ["needsDownload", "failed", "restored"];
+      return Promise.resolve({
+        translation: { state: states[window.repairRequests.length - 1] },
+        acceleration: { state: "notInstalled" },
+        recognition: { state: "healthy" },
+      });
+    };
+  });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  await expect(dialog).toContainText("Download needed");
+  expect(await page.evaluate(() => window.repairRequests)).toEqual([false]);
+  await dialog.getByRole("button", { name: "Download needed files" }).click();
+  await expect(dialog).toContainText("Check failed");
+  await expect(
+    dialog.locator("dt").filter({ hasText: "Text recognition" }).locator(".."),
+  ).toContainText("Ready");
+  await dialog.getByRole("button", { name: "Retry download" }).click();
+  await expect(dialog).toContainText("Repaired");
+  expect(await page.evaluate(() => window.repairRequests)).toEqual([false, true, true]);
+});
+
+test("repair shows measured file progress, clears it during a trial, and reports elapsed time", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const originalListen = bridge.event.listen.bind(bridge.event);
+    const originalInvoke = bridge.invoke.bind(bridge);
+    bridge.isBrowserMode = () => false;
+    bridge.event.listen = async (name, handler) => {
+      if (name !== "repair-progress") return originalListen(name, handler);
+      window.repairFrame = (payload) => handler({ payload });
+      return () => {};
+    };
+    bridge.invoke = (name, args) =>
+      name === "check_repair"
+        ? new Promise((resolve) => {
+            window.finishRepair = () =>
+              resolve({
+                translation: { state: "healthy" },
+                acceleration: { state: "healthy" },
+                recognition: { state: "healthy" },
+              });
+          })
+        : originalInvoke(name, args);
+  });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  await page.waitForFunction(() => typeof window.finishRepair === "function");
+  await page.evaluate(() => {
+    window.repairFrame("Repair: ocrDone");
+    window.repairFrame("Repair: model 45%");
+  });
+  await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "45");
+  await expect(dialog).toContainText("Verifying the translation model");
+  await expect(dialog.locator("li").filter({ hasText: "Text recognition" })).toContainText(
+    "Checked",
+  );
+  await page.evaluate(() => {
+    window.repairFrame("Repair: acceleration");
+    window.repairFrame("Repair: start");
+    window.repairFrame("Automatic trial: 2/3");
+  });
+  await expect(dialog.getByRole("progressbar")).not.toHaveAttribute("value", /.+/);
+  await expect(dialog).toContainText("option 2 of 3");
+  await expect(dialog.locator("time")).toHaveText(/Elapsed 0:0[1-9]/);
+  await page.evaluate(() => {
+    window.repairFrame("Repair: sample");
+    window.finishRepair();
+  });
+  await expect(dialog).toContainText("Check complete.");
+  await expect(dialog.getByRole("progressbar")).toHaveCount(0);
+});
+
+test("a skipped acceleration offer stays installable in Repair and retries without reinstalling other files", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.isBrowserMode = () => false;
+    const profile = {
+      offer: false,
+      canDownload: true,
+      downloadBytes: 112588240,
+      canCalibrate: true,
+      selected: null,
+    };
+    window.repairActions = [];
+    let attempts = 0;
+    bridge.invoke = async (name, args) => {
+      if (name === "automatic_profile") {
+        if (args?.action === "download") {
+          window.repairActions.push("install");
+          if (++attempts === 1) throw new Error("offline");
+          profile.canDownload = false;
+        }
+        return { ...profile };
+      }
+      if (name === "check_repair") {
+        window.repairActions.push(args.allowDownload);
+        return {
+          translation: { state: "healthy" },
+          acceleration: { state: profile.canDownload ? "notInstalled" : "healthy" },
+          recognition: { state: "healthy" },
+        };
+      }
+      return invoke(name, args);
+    };
+  });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  const install = dialog.getByRole("button", { name: "Install acceleration (108 MiB)" });
+  await expect(install).toBeVisible();
+  expect(await page.evaluate(() => window.repairActions)).toEqual([false]);
+  await install.click();
+  await expect(dialog.getByRole("alert")).toContainText("installation did not finish");
+  await install.click();
+  await expect(install).toHaveCount(0);
+  await expect(
+    dialog.locator("dt").filter({ hasText: "Hardware acceleration" }).locator(".."),
+  ).toContainText("Ready");
+  expect(await page.evaluate(() => window.repairActions)).toEqual([
+    false,
+    "install",
+    "install",
+    false,
+  ]);
+});
+
+test("installing a recognition language in Repair updates the language list used by Home", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
+  await page.evaluate(() => {
+    const app = document.querySelector("meowcal-app");
+    const settings = structuredClone(app.snapshot.settings);
+    settings.sourceLanguage = "ko-KR";
+    settings.translation.ocr.engine = "windows";
+    app.controller.publish({ settings, ocrLanguages: new Set(["en-US"]) });
+    const bridge = window.TauriBridge;
+    const original = bridge.invoke.bind(bridge);
+    bridge.isBrowserMode = () => false;
+    let installed = false;
+    bridge.invoke = async (name, args) => {
+      if (name === "get_settings") return settings;
+      if (name === "get_ocr_languages") return installed ? ["en-US", "ko-KR"] : ["en-US"];
+      if (name === "install_ocr_language") {
+        if (args.languageTag !== "ko-KR") throw new Error("Wrong language");
+        installed = true;
+        return;
+      }
+      if (name === "check_repair")
+        return {
+          translation: { state: "healthy" },
+          acceleration: { state: "healthy" },
+          recognition: { state: installed ? "healthy" : "needsLanguage" },
+        };
+      return original(name, args);
+    };
+  });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  await dialog.getByRole("button", { name: "Install recognition language" }).click();
+  await expect(dialog).toContainText("Check complete.");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.querySelector("meowcal-app").snapshot.ocrLanguages.has("ko-KR")),
+    )
+    .toBe(true);
+  await expect(page.getByRole("heading", { name: "Install the recognition language" })).toHaveCount(
+    0,
+  );
+});
