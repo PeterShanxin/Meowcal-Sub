@@ -79,6 +79,7 @@ impl Service {
                 empty_params(&request.params)?;
                 session.install_online(progress).await
             }
+            "checkRepair" => session.check_repair(request.params, progress).await,
             "automaticProfile" => {
                 empty_params(&request.params)?;
                 Ok(session.profile().await)
@@ -362,3 +363,6 @@ mod session_completion;
 
 #[path = "automatic_service.rs"]
 mod automatic_service;
+
+#[path = "check_repair.rs"]
+mod check_repair;

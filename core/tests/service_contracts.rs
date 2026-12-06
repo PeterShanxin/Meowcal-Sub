@@ -143,6 +143,38 @@ async fn initialization_is_versioned_and_status_never_installs_or_starts() {
 }
 
 #[tokio::test]
+async fn repair_leaves_unused_translation_and_acceleration_uninstalled() {
+    let base = temporary_root("optional-repair");
+    let mut service = Service::default();
+    let hello = json!({"client":"sub2","profile":"development","expectedVersion":env!("CARGO_PKG_VERSION"),"storageRoot":base});
+    let negotiated = service
+        .handle(request("hello", hello), &|_| {})
+        .await
+        .unwrap();
+    assert!(negotiated["capabilities"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("checkRepair")));
+    for allow in [false, true] {
+        let options = json!({"requireTranslation":false,"allowDownload":allow});
+        let result = service
+            .handle(request("checkRepair", options), &|_| {})
+            .await
+            .unwrap();
+        assert_eq!(
+            result,
+            json!({"translation":{"state":"notInstalled"},"acceleration":{"state":"notInstalled"}})
+        );
+        assert!(!base.exists());
+    }
+    let error = service
+        .handle(request("checkRepair", json!({})), &|_| {})
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, "INVALID_PARAMS");
+}
+
+#[tokio::test]
 async fn shared_runtime_leases_exclude_installation() {
     let root = temporary_root("lease");
     let first = Lease::acquire(&root, false, Duration::ZERO).await.unwrap();

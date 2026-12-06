@@ -127,6 +127,16 @@ fn verified(dir: &Path, packages: &[Package]) -> Result<bool, String> {
     Ok(names.is_empty())
 }
 
+pub(super) async fn installed_integrity(paths: &HyMtInstallPaths) -> Result<Option<bool>, String> {
+    let dir = directory(paths);
+    if !dir.try_exists().map_err(|error| error.to_string())? {
+        return Ok(None);
+    }
+    tokio::task::spawn_blocking(move || verified(&dir, &packages()).map(Some))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 pub(super) async fn executable(paths: &HyMtInstallPaths) -> Option<PathBuf> {
     if crate::hy_mt_runtime::cpu_locked()
         || !device::present()
@@ -135,16 +145,12 @@ pub(super) async fn executable(paths: &HyMtInstallPaths) -> Option<PathBuf> {
     {
         return None;
     }
-    let dir = directory(paths);
-    tokio::task::spawn_blocking(move || {
-        verified(&dir, &packages())
-            .ok()
-            .filter(|v| *v)
-            .map(|_| dir.join("llama-server.exe"))
-    })
-    .await
-    .ok()
-    .flatten()
+    installed_integrity(paths)
+        .await
+        .ok()
+        .flatten()
+        .filter(|valid| *valid)
+        .map(|_| directory(paths).join("llama-server.exe"))
 }
 
 // Only fixed plain filenames in the embedded inventory are written. None of the
@@ -221,6 +227,10 @@ async fn adopt(paths: &HyMtInstallPaths, siblings: Vec<PathBuf>) -> Result<bool,
     Ok(false)
 }
 
+pub(super) async fn restore_from_sibling(paths: &HyMtInstallPaths) -> Result<bool, String> {
+    adopt(paths, sources(paths)).await
+}
+
 pub(super) async fn import_offline(paths: &HyMtInstallPaths) {
     if crate::hy_mt_runtime::cpu_locked() || !device::present() || directory(paths).exists() {
         return;
@@ -247,11 +257,8 @@ pub(super) async fn install(
     }
     let dir = directory(paths);
     recover_pending_asset(&dir).await?;
-    let check = dir.clone();
-    let valid = tokio::task::spawn_blocking(move || verified(&check, &packages()))
-        .await
-        .map_err(|e| e.to_string())??;
-    if !valid && !adopt(paths, sources(paths)).await? {
+    let valid = installed_integrity(paths).await? == Some(true);
+    if !valid && !restore_from_sibling(paths).await? {
         let staging = dir.with_file_name(format!("{DIRECTORY}.candidate"));
         reset_candidate(&staging).await?;
         tokio::fs::create_dir(&staging)
@@ -328,73 +335,5 @@ async fn stage(dir: &Path, progress: &(dyn Fn(String) + Send + Sync)) -> Result<
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pinned_archives_produce_one_flat_runtime() {
-        let mut files = std::collections::HashSet::new();
-        for source in packages() {
-            assert!(source.url.starts_with("https://github.com/"));
-            assert!(source.size > 0 && source.sha256.len() == 64);
-            for file in source.files {
-                let name = Path::new(&file.name);
-                assert_eq!(
-                    name.file_name().and_then(|p| p.to_str()),
-                    Some(file.name.as_str())
-                );
-                assert!(file.size > 0 && file.sha256.len() == 64);
-                assert!(files.insert(file.name.to_ascii_lowercase()));
-            }
-        }
-        for name in [
-            "llama-server.exe",
-            "ggml-hexagon.dll",
-            "libggml-htp.cat",
-            "libggml-htp-v73.so",
-        ] {
-            assert!(files.contains(name));
-        }
-    }
-
-    #[test]
-    fn unsigned_neighbors_and_same_size_modifications_invalidate_the_worker() {
-        let dir = std::env::temp_dir().join(format!(
-            "meowcal-snapdragon-inventory-{}",
-            std::process::id()
-        ));
-        fs::create_dir(&dir).unwrap();
-        fs::write(dir.join("NOTICE.txt"), NOTICE).unwrap();
-        let dll = dir.join("ggml.dll");
-        fs::write(&dll, b"known").unwrap();
-        let packages = [Package {
-            url: String::new(),
-            size: 0,
-            sha256: String::new(),
-            prefix: String::new(),
-            files: vec![Member {
-                name: "ggml.dll".into(),
-                size: 5,
-                sha256: crate::sha256::digest_file_hex(&dll).unwrap(),
-            }],
-        }];
-        assert!(verified(&dir, &packages).unwrap());
-        let extra = dir.join("ggml-new.dll");
-        fs::write(&extra, b"extra").unwrap();
-        assert!(!verified(&dir, &packages).unwrap());
-        fs::remove_file(extra).unwrap();
-        fs::write(&dll, b"other").unwrap();
-        assert!(!verified(&dir, &packages).unwrap());
-        fs::remove_file(dll).unwrap();
-        assert!(!verified(&dir, &packages).unwrap());
-        fs::remove_file(dir.join("NOTICE.txt")).unwrap();
-        fs::remove_dir(dir).unwrap();
-    }
-
-    #[test]
-    #[cfg(all(windows, target_arch = "aarch64"))]
-    #[ignore = "requires the qualified Snapdragon X1E80100 and 30.0.215.0 NPU driver"]
-    fn qualified_windows_device_reports_a_started_npu() {
-        assert!(device::present());
-    }
-}
+#[path = "snapdragon_tests.rs"]
+mod tests;
