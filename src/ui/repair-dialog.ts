@@ -42,6 +42,7 @@ const outcomes = {
 export class RepairDialog extends LitElement {
   @property({ attribute: false }) snapshot!: UiSnapshot;
   @state() private report: Report | null = null;
+  @property({ attribute: false }) installRecognitionLanguage!: () => Promise<void>;
   @property({ attribute: false }) refreshAutomatic!: () => Promise<AutomaticStatus | null>;
   @state() private working = false;
   @state() private installingAcceleration = false;
@@ -131,9 +132,7 @@ export class RepairDialog extends LitElement {
     this.progress = null;
     this.error = "";
     try {
-      await window.TauriBridge.invoke("install_ocr_language", {
-        languageTag: this.snapshot.settings.sourceLanguage,
-      });
+      await this.installRecognitionLanguage();
     } catch (error) {
       this.error = errorMessage(error);
       return;

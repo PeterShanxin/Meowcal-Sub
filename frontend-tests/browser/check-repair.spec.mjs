@@ -150,3 +150,52 @@ test("a skipped acceleration offer stays installable in Repair and retries witho
     false,
   ]);
 });
+
+test("installing a recognition language in Repair updates the language list used by Home", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
+  await page.evaluate(() => {
+    const app = document.querySelector("meowcal-app");
+    const settings = structuredClone(app.snapshot.settings);
+    settings.sourceLanguage = "ko-KR";
+    settings.translation.ocr.engine = "windows";
+    app.controller.publish({ settings, ocrLanguages: new Set(["en-US"]) });
+    const bridge = window.TauriBridge;
+    const original = bridge.invoke.bind(bridge);
+    bridge.isBrowserMode = () => false;
+    let installed = false;
+    bridge.invoke = async (name, args) => {
+      if (name === "get_settings") return settings;
+      if (name === "get_ocr_languages") return installed ? ["en-US", "ko-KR"] : ["en-US"];
+      if (name === "install_ocr_language") {
+        if (args.languageTag !== "ko-KR") throw new Error("Wrong language");
+        installed = true;
+        return;
+      }
+      if (name === "check_repair")
+        return {
+          translation: { state: "healthy" },
+          acceleration: { state: "healthy" },
+          recognition: { state: installed ? "healthy" : "needsLanguage" },
+        };
+      return original(name, args);
+    };
+  });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  await dialog.getByRole("button", { name: "Install recognition language" }).click();
+  await expect(dialog).toContainText("Check complete.");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.querySelector("meowcal-app").snapshot.ocrLanguages.has("ko-KR")),
+    )
+    .toBe(true);
+  await expect(page.getByRole("heading", { name: "Install the recognition language" })).toHaveCount(
+    0,
+  );
+});

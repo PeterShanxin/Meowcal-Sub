@@ -358,6 +358,7 @@ export class MeowcalApp extends LitElement {
       </dialog>
       <meowcal-repair
         .snapshot=${this.snapshot}
+        .installRecognitionLanguage=${() => this.controller.installRecognitionLanguage()}
         .refreshAutomatic=${() => this.controller.automatic.refresh()}
         @repair-complete=${this.focusRefresh}
         @setup-needed=${() => void this.controller.openSetup()}

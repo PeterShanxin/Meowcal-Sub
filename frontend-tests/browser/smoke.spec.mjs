@@ -126,7 +126,9 @@ test("offline browser explains how to check the desktop app", async ({ page }) =
   const engine = page.locator(".list-row", { hasText: "Translation engine" });
   await expect(engine).toContainText("Backend offline");
   await engine.getByRole("button", { name: "Check & Repair" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Open the desktop app to check this device.");
+  await expect(page.getByRole("dialog")).toContainText(
+    "Open the desktop app to check this device.",
+  );
 });
 
 test("browser mode reports Tauri-only capture as unavailable", async ({ request }) => {
