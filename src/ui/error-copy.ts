@@ -11,6 +11,13 @@ export interface MessagePresentation {
 // rewording a message nobody has classified would guess at its cause.
 const knownErrors: ReadonlyArray<[RegExp, MessagePresentation]> = [
   [
+    /Text recognition is not responding/i,
+    {
+      text: "Text recognition is not responding.",
+      action: { kind: "repair", label: "Check & Repair" },
+    },
+  ],
+  [
     /no capture region set/i,
     {
       text: "Select the subtitle area before starting.",

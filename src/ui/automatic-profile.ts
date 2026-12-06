@@ -17,6 +17,12 @@ type Owner = {
   publish(patch: Partial<UiSnapshot>): void;
 };
 
+export function requestAutomaticProfile(action?: AutomaticAction | "claim" | "skip") {
+  return window.TauriBridge.invoke<Profile | null>("automatic_profile", {
+    action: action ?? null,
+  });
+}
+
 export class AutomaticProfile {
   private checked = false;
   private generation = 0;
@@ -31,14 +37,8 @@ export class AutomaticProfile {
     );
   }
 
-  private call(action?: AutomaticAction | "claim" | "skip") {
-    return window.TauriBridge.invoke<Profile | null>("automatic_profile", {
-      action: action ?? null,
-    });
-  }
-
   async refresh() {
-    const profile = this.enabled() ? await this.call().catch(() => null) : null;
+    const profile = this.enabled() ? await requestAutomaticProfile().catch(() => null) : null;
     this.owner.publish({ automatic: profile });
     return profile;
   }
@@ -76,7 +76,7 @@ export class AutomaticProfile {
     const generation = this.generation;
     this.owner.publish({ busy: "starting" });
     try {
-      const profile = await this.call("claim");
+      const profile = await requestAutomaticProfile("claim");
       if (generation !== this.generation) return false;
       this.checked = true;
       if (profile?.offer) {
@@ -87,7 +87,7 @@ export class AutomaticProfile {
         if (generation !== this.generation) return false;
         this.owner.publish({ accelerationOffer: undefined });
         if (choice === "download") await this.run("download");
-        else await this.call("skip");
+        else await requestAutomaticProfile("skip");
       }
     } catch {
       // A legacy or unavailable control endpoint must never prevent Start.
@@ -106,7 +106,7 @@ export class AutomaticProfile {
         action === "download" ? "Downloading acceleration…" : "Checking translation performance…",
     });
     try {
-      const profile = await this.call(action);
+      const profile = await requestAutomaticProfile(action);
       if (generation !== this.generation) return;
       this.owner.publish({
         automatic: profile,

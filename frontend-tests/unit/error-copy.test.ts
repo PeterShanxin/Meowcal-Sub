@@ -13,9 +13,12 @@ describe("main window error copy", () => {
     expect(describeError(message).action?.kind).toBe("repair");
     expect(describeError({ code: "OCR_UNAVAILABLE" }).action?.kind).toBe("repair");
     const stopped = "Text recognition is not responding. Return to Home and restart translation.";
-    expect(describeError(stopped).text).toBe("文字识别没有响应，请返回首页并重新开始翻译。");
+    expect(describeError(stopped)).toEqual({
+      text: "文字识别没有响应。",
+      action: { kind: "repair", label: "检查与修复" },
+    });
     setUiLanguage("en");
-    expect(describeError(stopped).text).toBe(stopped);
+    expect(describeError(stopped).text).toBe("Text recognition is not responding.");
     expect(describeError(message).text).toBe(
       "Text recognition could not start. Technical details: OCR_PIPE_FAILED: C:/Users/小明",
     );

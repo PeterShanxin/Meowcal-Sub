@@ -10,6 +10,35 @@ async function controls(page, locale = "en") {
   return page.locator("#island-pair");
 }
 
+test("a missing recognition pack can be installed without leaving the session", async ({
+  page,
+}) => {
+  await openOverlay(page);
+  await page.evaluate(() => {
+    const original = window.TauriBridge.invoke;
+    let installed = false;
+    window.TauriBridge.invoke = async (command, params) => {
+      if (command === "install_ocr_language" && params.languageTag === "ko-KR") {
+        installed = true;
+        return;
+      }
+      if (installed && command === "get_ocr_languages") return ["ja-JP", "en-US", "ko-KR"];
+      return original(command, params);
+    };
+  });
+  await page.locator("#island-pair").click();
+  const source = page.getByRole("radiogroup", { name: "From" });
+  await expect(source.getByRole("radio", { name: "Korean" })).toBeDisabled();
+  await page.getByRole("combobox", { name: "Missing recognition language" }).selectOption("ko-KR");
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(source.getByRole("radio", { name: "Korean" })).toBeEnabled();
+  expect(
+    await page.evaluate(() =>
+      window.overlayTest.calls.some((call) => call.command === "exit_translation"),
+    ),
+  ).toBe(false);
+});
+
 test("both columns apply immediately, swap on collision, and reset the plate and median", async ({
   page,
 }) => {

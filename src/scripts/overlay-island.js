@@ -330,7 +330,7 @@ export async function setupIsland({
       renderPlate();
     },
     "session-languages-changed": changedLanguages,
-    "capture-status": (p) => model.capture(p.isError, p.sessionId),
+    "capture-status": (p) => model.capture(p.isError, p.sessionId, p.faultCode),
     "subtitle-activity": (p) => model.activity(p),
     "translation-interrupted": (p) => {
       if (model.interrupt(p.sessionId)) clearPlate();

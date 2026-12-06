@@ -194,6 +194,8 @@ languages, subtitle style, and other preferences before editing.
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
 | **Developer options → Developer mode** | Shows **Show subtitle diagnostics**, the engine phase, and the support code. | For troubleshooting only. |
 
+The check shows the current operation and elapsed time. Model verification and downloads show measured progress. If Automatic needs calibration, the panel shows which option it is testing. On compatible PCs, **Install acceleration** is available here even if you skipped the earlier offer. The button shows the download size.
+
 Windows OCR needs the Windows recognition language for the original subtitles.
 When it is missing, Home shows **Install recognition language**.
 
@@ -227,7 +229,7 @@ capture frame and island onto the selected screen while the model loads. After t
 seconds, **Loading the translation model…** shows elapsed time. Choose **Cancel** to
 dismiss the pending start while the engine finishes warming. Reloading Home during
 preparation also dismisses the pending start. If startup fails, the
-island shows the error and offers **Exit to Home**. If the capture area leaves no
+island offers **Exit and repair** for recognition or translation failures. Other interruptions offer **Exit to Home**. If the capture area leaves no
 room for that button, the overlay closes and the error remains on Home.
 
 When translation starts, the island briefly shows the session’s language pair, then
@@ -236,7 +238,7 @@ The pair is also available while waiting for the first subtitle. Click it to ope
 Use the arrow keys to browse a column and Enter or Space to select. Choose **From** or **To** to apply a
 change immediately. Choose **Swap**, or select the language on the other side, to
 reverse the pair. Home remembers the new pair. A missing Windows OCR language pack
-makes that source unavailable. Close the picker with **Close**, Esc, or a click that
+makes that source unavailable. Select the missing language at the bottom of the picker and choose **Install**. Windows asks for approval and the picker refreshes the available languages. Close the picker with **Close**, Esc, or a click that
 moves focus outside the island. Moving the pointer away lets the picker fade. Move the pointer near
 the area to bring faded controls back. Waiting and interruption messages stay visible.
 

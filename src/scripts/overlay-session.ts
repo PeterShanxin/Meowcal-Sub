@@ -57,8 +57,9 @@ export async function listenOverlaySession(
   });
 }
 
-export function needsRepair(view: { kind: string; message?: string }) {
+export function needsRepair(view: { kind: string; message?: string; repair?: boolean }) {
   return (
+    view.repair === true ||
     view.kind === "engineStopped" ||
     (view.kind === "failed" && describeError(view.message).action?.kind === "repair")
   );

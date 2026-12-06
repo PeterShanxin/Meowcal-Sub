@@ -109,10 +109,15 @@ export class MeowcalApp extends LitElement {
     void this.querySelector<RepairDialog>("meowcal-repair")?.open();
   }
 
+  private async stopAndRepair() {
+    if (this.snapshot.running) await this.controller.stop();
+    if (!this.snapshot.running) this.openRepair();
+  }
+
   private runMessageAction(action: MessageAction): void {
     this.controller.dismissMessage();
     if (action === "selectRegion") void this.controller.selectRegion();
-    else this.openRepair();
+    else void this.stopAndRepair();
   }
 
   private renderScreen() {
@@ -157,10 +162,7 @@ export class MeowcalApp extends LitElement {
       onPrimary: () => void this.runPrimary(presentation),
       onStartSaved: () => void this.controller.start(true),
       onReport: () => this.showFeedback(true),
-      onStopAndRepair: async () => {
-        if (this.snapshot.running) await this.controller.stop();
-        if (!this.snapshot.running) this.openRepair();
-      },
+      onStopAndRepair: () => void this.stopAndRepair(),
     });
   }
 
@@ -280,7 +282,7 @@ export class MeowcalApp extends LitElement {
                 class="link-button"
                 @click=${() => this.runMessageAction(message.action!.kind)}
               >
-                ${t(message.action.label)}
+                ${message.action.kind === "repair" && this.snapshot.running ? t("Stop and repair") : t(message.action.label)}
               </button>`
             : nothing
         }
@@ -356,6 +358,7 @@ export class MeowcalApp extends LitElement {
       </dialog>
       <meowcal-repair
         .snapshot=${this.snapshot}
+        .refreshAutomatic=${() => this.controller.automatic.refresh()}
         @repair-complete=${this.focusRefresh}
         @setup-needed=${() => void this.controller.openSetup()}
       ></meowcal-repair>

@@ -1,0 +1,91 @@
+.repair-progress {
+  display: grid;
+  gap: 12px;
+}
+.repair-phase,
+.repair-meter-row,
+.repair-stages li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.repair-phase {
+  flex-wrap: wrap;
+}
+.repair-phase time,
+.repair-meter-row span,
+.repair-stages li > :last-child {
+  color: var(--text-2);
+  font-size: 0.86em;
+  font-variant-numeric: tabular-nums;
+}
+.repair-meter-row progress {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-3, #343944);
+}
+.repair-meter-row progress::-webkit-progress-bar {
+  background: var(--bg-3, #343944);
+}
+.repair-meter-row progress::-webkit-progress-value {
+  background: var(--accent, #83b7ff);
+  border-radius: 8px;
+  transition: width 140ms ease;
+}
+.repair-meter-row progress:indeterminate {
+  background: linear-gradient(90deg, transparent 10%, var(--accent, #83b7ff) 50%, transparent 90%)
+    no-repeat var(--bg-3, #343944);
+  background-size: 48% 100%;
+  animation: repair-scan 1.6s ease-in-out infinite alternate;
+}
+.repair-meter-row progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+.repair-stages {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 2px 0 0;
+}
+.repair-stages li > :last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.repair-stages svg {
+  width: 14px;
+  height: 14px;
+}
+.repair-stages li[data-state="Waiting"],
+.repair-stages li[data-state="Skipped"] {
+  color: var(--text-2);
+}
+@keyframes repair-scan {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .repair-progress .spin,
+  .repair-meter-row progress:indeterminate {
+    animation: none;
+  }
+  .repair-meter-row progress::-webkit-progress-value {
+    transition: none;
+  }
+}
+
+.repair-install {
+  display: block;
+  margin-top: 6px;
+}

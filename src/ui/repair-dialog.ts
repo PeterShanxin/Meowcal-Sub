@@ -1,8 +1,14 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { t } from "../i18n";
+import { requestAutomaticProfile, type AutomaticStatus } from "./automatic-profile";
 import type { UiSnapshot } from "./contracts";
-import { setupProgress } from "./setup-progress";
+import {
+  initialRepairProgress,
+  renderRepairProgress,
+  updateRepairProgress,
+  type RepairProgress,
+} from "./repair-progress";
 import { errorMessage } from "./error-copy";
 
 type State =
@@ -36,8 +42,12 @@ const outcomes = {
 export class RepairDialog extends LitElement {
   @property({ attribute: false }) snapshot!: UiSnapshot;
   @state() private report: Report | null = null;
+  @property({ attribute: false }) refreshAutomatic!: () => Promise<AutomaticStatus | null>;
   @state() private working = false;
-  @state() private progress = "";
+  @state() private installingAcceleration = false;
+  @state() private accelerationEligible = false;
+  @state() private progress: RepairProgress | null = null;
+  @state() private elapsed = 0;
   @state() private error = "";
   @state() private downloadAttempted = false;
   protected createRenderRoot() {
@@ -49,32 +59,68 @@ export class RepairDialog extends LitElement {
     if (!this.working) await this.check(false);
   }
 
-  private async check(allowDownload: boolean) {
+  private async check(allowDownload: boolean, installAcceleration = false) {
     if (this.working) return;
     this.working = true;
     this.error = "";
-    this.progress = t("Checking local files…");
-    this.report = null;
+    this.installingAcceleration = installAcceleration;
+    this.progress = initialRepairProgress();
+    if (installAcceleration) this.progress.label = t("Downloading acceleration…");
+    const started = performance.now();
+    this.elapsed = 0;
+    const ticker = window.setInterval(() => {
+      this.elapsed = Math.floor((performance.now() - started) / 1000);
+    }, 1000);
+    if (!installAcceleration) this.report = null;
     this.downloadAttempted = allowDownload;
-    let unlisten: (() => void) | undefined;
+    const listeners: Array<() => void> = [];
     try {
       if (window.TauriBridge.isBrowserMode()) {
         this.error = t("Open the desktop app to check this device.");
         return;
       }
-      unlisten = await window.TauriBridge.event.listen("repair-progress", ({ payload }) => {
-        if (typeof payload === "string") this.progress = setupProgress(payload) ?? this.progress;
-      });
-      this.report = await window.TauriBridge.invoke<Report>("check_repair", { allowDownload });
+      const progressEvent = async (name: string) => {
+        listeners.push(
+          await window.TauriBridge.event.listen(name, ({ payload }) => {
+            if (typeof payload === "string" && this.progress)
+              this.progress = updateRepairProgress(this.progress, payload);
+          }),
+        );
+      };
+      if (installAcceleration) {
+        await progressEvent("automatic-progress");
+        const profile = await requestAutomaticProfile("download");
+        if (!profile || profile.canDownload)
+          throw new Error(
+            t("Acceleration installation did not finish. Check your connection and try again."),
+          );
+        this.installingAcceleration = false;
+        this.accelerationEligible = false;
+        this.report = null;
+        this.progress = initialRepairProgress();
+      }
+      await progressEvent("repair-progress");
+      const report = await window.TauriBridge.invoke<Report>("check_repair", { allowDownload });
+      const profile =
+        report.acceleration.state === "notInstalled" || installAcceleration
+          ? await this.refreshAutomatic()
+          : null;
+      this.accelerationEligible =
+        report.acceleration.state === "notInstalled" && profile?.canDownload === true;
+      this.report = report;
       this.dispatchEvent(new Event("repair-complete"));
     } catch (error) {
       const detail = errorMessage(error);
       this.error =
         detail === "TRANSLATION_ACTIVE"
           ? t("Stop translation before checking this device.")
-          : detail;
+          : this.installingAcceleration
+            ? t("Acceleration installation did not finish. Check your connection and try again.")
+            : detail;
     } finally {
-      unlisten?.();
+      window.clearInterval(ticker);
+      for (const unlisten of listeners) unlisten();
+      this.installingAcceleration = false;
       this.working = false;
     }
   }
@@ -82,7 +128,7 @@ export class RepairDialog extends LitElement {
   private async installLanguage() {
     if (this.working) return;
     this.working = true;
-    this.progress = t("Opening Windows language setup…");
+    this.progress = null;
     this.error = "";
     try {
       await window.TauriBridge.invoke("install_ocr_language", {
@@ -121,11 +167,11 @@ export class RepairDialog extends LitElement {
         : "Check complete.";
     return html`<dialog class="feedback-dialog" aria-labelledby="repair-title">
       <header class="feedback-header"><h2 id="repair-title">${t("Check & Repair")}</h2></header>
-      <div class="feedback-fields" aria-live="polite">
-        ${this.working ? html`<p role="status">${this.progress}</p>` : nothing}
+      <div class="feedback-fields">
+        ${this.working ? (this.progress ? renderRepairProgress(this.progress, this.elapsed, !this.installingAcceleration) : html`<p role="status">${t("Opening Windows language setup…")}</p>`) : nothing}
         ${
-          report
-            ? html`<p role="status">${t(summary)}</p>
+          report && !this.working
+            ? html`${this.error ? nothing : html`<p role="status">${t(summary)}</p>`}
                 <dl class="list">
                   ${(Object.keys(labels) as (keyof Report)[]).map((key) => {
                     const row = report[key];
@@ -133,6 +179,19 @@ export class RepairDialog extends LitElement {
                       <dt>${t(labels[key])}</dt>
                       <dd>
                         ${t(outcomes[row.state])}
+                        ${
+                          key === "acceleration" &&
+                          this.accelerationEligible &&
+                          this.snapshot.automatic?.canDownload
+                            ? html`<button
+                                type="button"
+                                class="secondary-button repair-install"
+                                @click=${() => this.check(false, true)}
+                              >
+                                ${t("Install acceleration ({size} MiB)", { size: Math.ceil(this.snapshot.automatic.downloadBytes / 1048576) })}
+                              </button>`
+                            : nothing
+                        }
                         ${
                           row.detail
                             ? html`<details>
@@ -168,7 +227,7 @@ export class RepairDialog extends LitElement {
           }
           ${needsDownload || retryDownload ? html`<button type="button" class="primary-button compact" ?disabled=${this.working} @click=${() => this.check(true)}>${t(retryDownload ? "Retry download" : "Download needed files")}</button>` : nothing}
           ${report?.recognition.state === "needsLanguage" ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${this.installLanguage}>${t("Install recognition language")}</button>` : nothing}
-          ${!retryDownload && (this.error || (report && Object.values(report).some((row) => row.state === "failed"))) ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${() => this.check(false)}>${t("Try again")}</button>` : nothing}
+          ${!retryDownload && ((!report && this.error) || (report && Object.values(report).some((row) => row.state === "failed"))) ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${() => this.check(false)}>${t("Try again")}</button>` : nothing}
           <button
             type="button"
             class="secondary-button"

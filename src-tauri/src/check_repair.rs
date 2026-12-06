@@ -25,8 +25,9 @@ pub async fn check_repair(
     let source = config.source_language;
     let engine = ocr::session_engine(config.translation.ocr.engine, &source);
     let require = config.translation.foundry_local.model.is_some();
+    let progress_app = app.clone();
     let progress = Arc::new(move |line: String| {
-        let _ = app.emit_to("main", "repair-progress", line);
+        let _ = progress_app.emit_to("main", "repair-progress", line);
     });
     let recognition = async {
         let recognizer = tauri::async_runtime::spawn_blocking(move || match engine {
@@ -43,8 +44,18 @@ pub async fn check_repair(
             .map_err(|error| error.to_string())
     };
     let (translation, recognition) = tokio::join!(
-        core_client::check_repair(require, allow_download, progress),
-        recognition
+        async {
+            let result = core_client::check_repair(require, allow_download, progress).await;
+            if result.is_ok() {
+                let _ = app.emit_to("main", "repair-progress", "Repair: coreDone");
+            }
+            result
+        },
+        async {
+            let result = recognition.await;
+            let _ = app.emit_to("main", "repair-progress", "Repair: ocrDone");
+            result
+        }
     );
     let mut report = translation.unwrap_or_else(|detail| {
         json!({

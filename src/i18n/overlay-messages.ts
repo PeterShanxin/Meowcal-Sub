@@ -39,8 +39,13 @@ export const overlayMessages = {
   "overlay.from": { en: "From", "zh-CN": "源语言" },
   "overlay.to": { en: "To", "zh-CN": "目标语言" },
   "overlay.packHint": {
-    en: "Unavailable source languages need a Windows OCR language pack. Install it from Home.",
-    "zh-CN": "不可选的源语言需要 Windows OCR 语言包。可在首页安装。",
+    en: "Missing recognition language",
+    "zh-CN": "缺少的识别语言",
+  },
+  "overlay.installPack": { en: "Install", "zh-CN": "安装" },
+  "overlay.packStillMissing": {
+    en: "The language pack is still unavailable.",
+    "zh-CN": "该语言包仍不可用。",
   },
   "overlay.changeFailed": {
     en: "Couldn’t switch languages. {reason}",
