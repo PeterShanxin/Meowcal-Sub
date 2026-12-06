@@ -28,12 +28,13 @@ impl Session {
     ) -> Result<Value, Error> {
         let options: Options = serde_json::from_value(Value::Object(params))
             .map_err(|_| Error::new("INVALID_PARAMS", "Invalid repair options"))?;
-        progress("Checking local translation files...".into());
+        progress("Repair: runtime".into());
         let translation = self
             .repair_translation(&options, progress)
             .await
             .unwrap_or_else(|detail| Finding::Failed { detail });
         let base_ready = matches!(translation, Finding::Healthy | Finding::Restored);
+        progress("Repair: acceleration".into());
         let acceleration = self
             .repair_acceleration(options.allow_download, base_ready, progress)
             .await
@@ -63,18 +64,22 @@ impl Session {
         recalibrate: bool,
         progress: &(dyn Fn(String) + Send + Sync),
     ) -> Result<bool, Error> {
+        progress("Repair: start".into());
         if recalibrate {
             // A replacement may have the same fingerprint as its damaged predecessor.
             self.configure_acceleration(false, progress).await?;
         } else {
-            self.ready(progress).await?;
+            self.ready_before_sample(progress).await?;
         }
+        progress("Repair: sample".into());
         if self.sample_worker().await {
             return Ok(false);
         }
+        progress("Repair: restart".into());
         self.reject_npu();
         self.stop();
-        self.ready(progress).await?;
+        self.ready_before_sample(progress).await?;
+        progress("Repair: sample".into());
         if self.sample_worker().await {
             Ok(true)
         } else {
@@ -101,10 +106,25 @@ impl Session {
             return Ok(Finding::NotInstalled);
         }
         let read = Lease::acquire(&self.paths.root, false, Duration::from_secs(10)).await?;
-        if storage::verify(&self.paths, &self.manifest).await.is_ok() {
-            return Ok(Finding::Healthy);
+        if storage::verify_runtime(&self.paths, &self.manifest)
+            .await
+            .is_ok()
+        {
+            progress("Repair: model".into());
+            let artifact = &self.manifest.model.artifact;
+            if crate::engine_artifact_io::file_matches_with_progress(
+                &self.paths.model,
+                artifact.size_bytes,
+                &artifact.sha256,
+                |percent| progress(format!("Repair: model {percent}%")),
+            )
+            .await?
+            {
+                return Ok(Finding::Healthy);
+            }
         }
         drop(read);
+        progress("Repair: restore".into());
         self.stop();
         let _write = Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?;
         storage::import_legacy(&self.paths, &self.legacy_roots, &self.manifest, false).await?;
@@ -139,6 +159,7 @@ impl Session {
             .try_exists()
             .map_err(|error| error.to_string())?;
         if interrupted {
+            progress("Repair: restoreAcceleration".into());
             self.stop();
             let _write = Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?;
             recover_pending_asset(&dir).await?;
@@ -156,6 +177,7 @@ impl Session {
             Some(false) => (),
         }
         drop(read);
+        progress("Repair: restoreAcceleration".into());
         if hy_mt_runtime::cpu_locked() || snapdragon::device::identity().is_none() {
             return Err(
                 "The installed accelerator is damaged and unavailable on the current profile."

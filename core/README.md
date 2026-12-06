@@ -71,6 +71,8 @@ Consumers verify version, API, required capabilities, IDs, and reply shape.
 | `ocrRecognizeBgra` | `width`, `height`, `stride`, `timeoutMs`; optional `engine`, `language`, `maxThreads`; raw BGRA body  | Raw text, lines, line boxes, frame width                                                   |
 | `shutdown`         | `{}`                                                                                                  | Acknowledgement, then process exit                                                         |
 
+During `checkRepair`, progress messages identify the operation in execution: `Repair: runtime`, `model`, `restore`, `acceleration`, `restoreAcceleration`, `start`, `sample` or `restart` (each with the `Repair: ` prefix). `Repair: model N%` measures bytes read for the model checksum. `Automatic trial: N/T` identifies the active trial among the available candidates. `Automatic: starting` marks the switch to the chosen or fallback worker. Existing download percentage and ETA frames remain available. Only the response supplies final component findings.
+
 OCR pixels are packed BGRA8, `stride = width * 4`; alpha is ignored. Dimensions
 must fit the Core limit of 4096 per axis and 64 MiB of pixels, and Windows OCR's
 native limit when that engine reads them. This API does not threshold pixels;

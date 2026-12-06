@@ -1,3 +1,6 @@
+mod verify_progress;
+pub(crate) use verify_progress::file_matches_with_progress;
+
 use crate::engine_manifest::{DownloadArtifact, InstalledExecutable};
 use crate::sha256::digest_file_hex;
 use std::path::{Component, Path, PathBuf};

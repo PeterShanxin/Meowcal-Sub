@@ -219,6 +219,23 @@ impl Session {
     }
 
     async fn ready(&mut self, progress: &(dyn Fn(String) + Send + Sync)) -> Result<(), Error> {
+        self.start_ready(progress, true).await
+    }
+
+    // Check & Repair always tests the final endpoint, including warm workers.
+    // Let that single check cover a cold CPU launch as well.
+    async fn ready_before_sample(
+        &mut self,
+        progress: &(dyn Fn(String) + Send + Sync),
+    ) -> Result<(), Error> {
+        self.start_ready(progress, false).await
+    }
+
+    async fn start_ready(
+        &mut self,
+        progress: &(dyn Fn(String) + Send + Sync),
+        verify_locked_cpu: bool,
+    ) -> Result<(), Error> {
         let skip = std::fs::remove_file(self.paths.root.join("automatic-defer-once")).is_ok();
         let config = self.paths.managed_config(&self.manifest);
         if self.endpoint.is_some() && hy_mt_runtime::is_healthy(&config).await {
@@ -239,7 +256,7 @@ impl Session {
         .await;
         match result {
             Ok(endpoint) => {
-                if hy_mt_runtime::cpu_locked() {
+                if verify_locked_cpu && hy_mt_runtime::cpu_locked() {
                     let valid =
                         completion::sample_is_healthy(&endpoint, &self.manifest.model.id).await;
                     if !valid {
