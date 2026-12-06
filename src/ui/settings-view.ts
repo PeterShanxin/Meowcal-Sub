@@ -127,7 +127,7 @@ function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions):
             type="button"
             title=${engine.canTest ? nothing : t("Available once the engine is ready")}
             @click=${actions.onTest}
-            ?disabled=${!engine.canTest || snapshot.busy !== "idle"}
+            ?disabled=${snapshot.settingsRead !== "ready" || !engine.canTest || snapshot.busy !== "idle"}
           >
             ${t("Test")}
           </button>
@@ -141,30 +141,32 @@ function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions):
           </button>
         </span>
       </div>
-      ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
-      ${switchRow(
-        t("Automatically check for updates"),
-        t("At most once a day, after startup"),
-        snapshot.settings.autoCheckUpdates !== false,
-        actions.onAutoCheckUpdates,
-      )}
-      <div class=${hasUpdate ? "list-row update-available-row" : "list-row"}>
-        <span
-          ><strong
-            >${update.headline}${hasUpdate ? html`<span class="update-badge" aria-hidden="true">${t("New")}</span>` : nothing}</strong
-          ><small>${update.detail}</small></span
-        >
-        <button
-          class=${hasUpdate ? "primary-button compact" : "secondary-button"}
-          type="button"
-          @click=${() => {
-            if (update.action !== "none") runUpdate();
-          }}
-          ?disabled=${update.actionDisabled}
-        >
-          ${icon(update.action === "install" ? "download" : "update")}${update.actionLabel}
-        </button>
-      </div>
+      <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
+        ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
+        ${switchRow(
+          t("Automatically check for updates"),
+          t("At most once a day, after startup"),
+          snapshot.settings.autoCheckUpdates !== false,
+          actions.onAutoCheckUpdates,
+        )}
+        <div class=${hasUpdate ? "list-row update-available-row" : "list-row"}>
+          <span
+            ><strong
+              >${update.headline}${hasUpdate ? html`<span class="update-badge" aria-hidden="true">${t("New")}</span>` : nothing}</strong
+            ><small>${update.detail}</small></span
+          >
+          <button
+            class=${hasUpdate ? "primary-button compact" : "secondary-button"}
+            type="button"
+            @click=${() => {
+              if (update.action !== "none") runUpdate();
+            }}
+            ?disabled=${update.actionDisabled}
+          >
+            ${icon(update.action === "install" ? "download" : "update")}${update.actionLabel}
+          </button>
+        </div>
+      </fieldset>
     </div>
     ${snapshot.update.kind === "available" ? renderUpdateNotes(snapshot.update.version, update.notes) : nothing}
   `;
@@ -356,7 +358,10 @@ export function renderSettings(snapshot: UiSnapshot, actions: SettingsActions): 
             )}
           </div>
           ${snapshot.shortcuts ? renderShortcutSettings(snapshot.shortcuts, snapshot.shortcutError, snapshot.shortcutSaving ?? false, actions.onTranslationShortcuts) : nothing}
-          ${renderAdvanced(snapshot, actions)} ${renderEngineAndUpdates(snapshot, actions)}
+          ${renderAdvanced(snapshot, actions)}
+        </fieldset>
+        ${renderEngineAndUpdates(snapshot, actions)}
+        <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
           ${renderLogging(snapshot.settings.logging.level, actions.onLogLevel)}
           ${renderDeveloper(snapshot, actions)}
         </fieldset>

@@ -51,7 +51,10 @@ test("both columns apply immediately, swap on collision, and reset the plate and
   await expect(to.getByRole("radio")).toHaveCount(8);
   await expect(from.getByRole("radio", { name: "Japanese" })).toBeChecked();
   await expect(from.getByRole("radio", { name: "Korean" })).toBeDisabled();
-  await expect(page.getByRole("dialog").getByText(/Unavailable source languages/)).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Missing recognition language" })).toBeVisible();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Install", exact: true }),
+  ).toBeEnabled();
   await from.getByRole("radio", { name: "Chinese (Simplified)" }).check();
   await expect(to.getByRole("radio", { name: "Japanese" })).toBeChecked();
   await expect(page.locator("#subtitle-text")).toBeEmpty();

@@ -34,7 +34,13 @@ test("main navigation remains usable with an offline backend", async ({ page }) 
   const engine = page.locator(".list-row", { hasText: "Translation engine" });
   await expect(engine).toContainText("Backend offline");
   await expect(engine.getByRole("button", { name: "Test", exact: true })).toBeDisabled();
-  await expect(engine.getByRole("button", { name: /Repair|Set up/ })).toHaveCount(0);
+  await expect(engine.getByRole("button", { name: "Set up", exact: true })).toHaveCount(0);
+  const repair = engine.getByRole("button", { name: "Check & Repair", exact: true });
+  await repair.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  await expect(dialog).toContainText("Open the desktop app to check this device.");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(engine).not.toContainText("Installed and working");
 
   await navigation.getByRole("button", { name: "Subtitle style", exact: true }).click();
