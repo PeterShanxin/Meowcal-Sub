@@ -122,6 +122,13 @@ overlay in recordings and streams** option changes this the next time you start
 translation. When Windows does not exclude the overlay, Meowcal keeps translated
 subtitles outside the OCR region to avoid reading its own output.
 
+**Unreleased — large selections.** If the selection leaves no room for subtitles
+and **Show overlay in recordings and streams** is on, the selector shows that
+switch next to **Confirm and start**. Leave room above or below, or turn off the
+switch without redrawing. When Windows excludes the overlay from capture and no
+outside position fits, the default subtitle position is inside the bottom of
+the selection.
+
 Home shows readiness through the primary button: preparation disables it and
 shows a spinner; **Select subtitle area**
 opens the selector when ready. The selector offers **Confirm and start**,

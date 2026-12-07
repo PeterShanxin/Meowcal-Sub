@@ -1,4 +1,4 @@
-import type { AppSettings } from "./contracts";
+import type { AppSettings, UiSnapshot } from "./contracts";
 import { confirmUiLanguage, type UiLanguage } from "../i18n";
 
 export type SettingsSaveState = { kind: "idle" | "saving" } | { kind: "error"; message: string };
@@ -14,6 +14,21 @@ export class SettingsWriter {
   private language?: Pending<UiLanguage>;
 
   constructor(private readonly publish: (state: SettingsSaveState) => void) {}
+
+  listenCaptureVisibility(app: {
+    current(): UiSnapshot;
+    publish(patch: Partial<UiSnapshot>): void;
+  }): Promise<() => void> {
+    return window.TauriBridge.event.listen("overlay-screen-capture-changed", ({ payload }) => {
+      if (typeof payload !== "boolean") return;
+      if (this.settings && !this.settings.saved)
+        this.settings.value.overlay.showInScreenCapture = payload;
+      const { settings } = app.current();
+      app.publish({
+        settings: { ...settings, overlay: { ...settings.overlay, showInScreenCapture: payload } },
+      });
+    });
+  }
 
   markPending(): void {
     this.deferredSettings = true;

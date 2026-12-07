@@ -6,9 +6,10 @@ async function openSelector(
   correlated = false,
   uiLanguage = "en",
   savedRegion = null,
+  showInScreenCapture = false,
 ) {
   await page.addInitScript(
-    ({ dpi, correlated, uiLanguage, savedRegion }) => {
+    ({ dpi, correlated, uiLanguage, savedRegion, showInScreenCapture }) => {
       const listeners = new Map();
       window.selectorTest = {
         calls: [],
@@ -27,7 +28,12 @@ async function openSelector(
             if (command === "get_selector_snapshot")
               return { selectionId: 17, width: 3120, height: 2080, dataUrl: "" };
             if (command === "get_capture_region") return savedRegion;
-            if (command === "get_settings") return { uiLanguage };
+            if (command === "get_settings")
+              return { uiLanguage, overlay: { showInScreenCapture, fontSize: 28 } };
+            if (command === "save_settings") {
+              if (window.selectorTest.failure) throw window.selectorTest.failure;
+              showInScreenCapture = args.overlayEdit.value;
+            }
             if (command === "get_area_selection_request") return window.selectorTest.request;
             if (
               ["set_capture_region", "complete_area_selection"].includes(command) &&
@@ -53,7 +59,7 @@ async function openSelector(
         },
       };
     },
-    { dpi: scale, correlated, uiLanguage, savedRegion },
+    { dpi: scale, correlated, uiLanguage, savedRegion, showInScreenCapture },
   );
   await page.goto("/selector.html");
   await expect.poll(() => page.locator("body").getAttribute("tabindex")).toBe("-1");
@@ -288,4 +294,61 @@ test("Chinese selector switches copy immediately without changing the selected a
     "The display changed. Select the subtitle area again.",
   );
   await expect(page.locator("#selection-box")).toHaveAttribute("style", before);
+});
+
+test("a large selection can turn off stream visibility without changing the crop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const region = { x: 8, y: 8, width: 1264, height: 704 };
+  await openSelector(page, 1.25, true, "en", region, true);
+  const toggle = page.getByRole("switch", { name: "Show overlay in recordings and streams" });
+  await expect(toggle).toBeChecked();
+  await page.evaluate(() => {
+    window.selectorTest.failure = "temporary write failure";
+  });
+  await toggle.click();
+  await expect(page.getByText("Couldn’t change the setting.", { exact: false })).toBeVisible();
+  await expect(toggle).toBeChecked();
+  await page.evaluate(() => {
+    window.selectorTest.failure = null;
+  });
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(toggle).toBeHidden();
+  await expect(page.getByRole("button", { name: "Confirm and start" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.selectorTest.calls.filter(
+          ({ command }) => command === "save_settings" || command === "complete_area_selection",
+        ),
+      ),
+    )
+    .toEqual([
+      {
+        command: "save_settings",
+        args: { overlayEdit: { kind: "screenCaptureVisibility", value: false } },
+      },
+      {
+        command: "save_settings",
+        args: { overlayEdit: { kind: "screenCaptureVisibility", value: false } },
+      },
+      {
+        command: "complete_area_selection",
+        args: {
+          requestId: "request-17",
+          selectionId: 17,
+          region,
+          scaleFactor: 1.25,
+          startTranslation: true,
+        },
+      },
+    ]);
+});
+
+test("normal selection does not show the stream visibility switch", async ({ page }) => {
+  await openSelector(page, 1, true, "en", { x: 100, y: 180, width: 300, height: 75 }, true);
+  await expect(page.getByRole("switch")).toBeHidden();
 });

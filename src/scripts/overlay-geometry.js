@@ -28,9 +28,8 @@
     return measuredHeight > 0 ? measuredHeight : Math.round(fontSize * 1.4 + 54);
   }
 
-  // Below the capture region if it fits, above if only that fits, and below
-  // again when neither does - a plate pushed off the bottom edge is still
-  // better than one covering the subtitles being captured.
+  // Prefer below, then above. subtitle-pin checks the suggested rectangle
+  // against the viewport and capture policy before rendering it.
   function resolveSubtitlePlacement(
     region,
     viewportHeight,

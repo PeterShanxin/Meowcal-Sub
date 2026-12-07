@@ -1,4 +1,5 @@
 import { t, subscribeLocale } from "../i18n/index";
+import { createSubtitleSpaceNotice } from "./selector-subtitle-space";
 
 const {
     actionBarTop,
@@ -32,6 +33,7 @@ const state = {
     errorKey: null,
 };
 
+let subtitleSpace = null;
 let selectionBox = null;
 let actionButtons = null;
 let confirmBtn = null;
@@ -46,7 +48,6 @@ let overlayLeft = null;
 let overlayRight = null;
 let overlayBottom = null;
 
-// INITIALIZATION
 
 document.addEventListener('DOMContentLoaded', async () => {
     // Force transparent background via WebView2 API (workaround for Tauri 2.0 transparency issues)
@@ -65,7 +66,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 
-    // Get DOM elements
     selectionBox = document.getElementById('selection-box');
     actionButtons = document.getElementById('action-buttons');
     confirmBtn = document.getElementById('confirm-btn');
@@ -90,6 +90,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     // webview, we render a screenshot behind the selection UI.
     await setupSelectorSnapshotBackground();
 
+    subtitleSpace = createSubtitleSpaceNotice(window.TauriBridge.invoke, () => {
+        confirmBtn?.focus({ preventScroll: true });
+        updateSelectionBox();
+    });
     await loadSelectionRequest();
     const unsubscribeLocale = subscribeLocale(() => {
         applySelectionRequest(state.request);
@@ -106,7 +110,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     // If a region is already set, preload it so the user can tweak it quickly.
     await restoreExistingSelection();
 
-    // Ensure window has focus for keyboard events
     try {
         const currentWindow = window.__TAURI__.window.getCurrentWindow();
         await currentWindow.setFocus();
@@ -139,7 +142,6 @@ async function setupSelectorSnapshotBackground() {
         console.warn('Failed to listen for selector background snapshot events:', e);
     }
 
-    // 2) Pull the most recent snapshot stored by the backend (covers first-load case).
     try {
         const snapshot = await window.__TAURI__.core.invoke('get_selector_snapshot');
         applySelectorSnapshot(snapshot);
@@ -150,6 +152,7 @@ async function setupSelectorSnapshotBackground() {
 
 async function loadSelectionRequest() {
     applySelectionRequest(await window.TauriBridge.invoke('get_area_selection_request'));
+    await subtitleSpace.load();
 }
 
 function applySelectionRequest(request) {
@@ -206,7 +209,6 @@ function applyDimSegmentStyle(element, segment, fullWidth = false) {
     element.style.height = `${segment.height}px`;
 }
 
-// EVENT LISTENERS
 
 function setupEventListeners() {
     // Mouse events for selection (on overlay area only)
@@ -246,7 +248,6 @@ function setupEventListeners() {
     });
 }
 
-// EXISTING REGION PRELOAD
 
 async function restoreExistingSelection() {
     if (!window.__TAURI__?.core?.invoke) return;
@@ -292,7 +293,6 @@ function showSelection(region) {
     updateSelectionBox();
 }
 
-// MOUSE HANDLERS
 
 // All selector geometry is in local CSS pixels; the backend adds the display origin.
 function selectorViewport() {
@@ -312,7 +312,6 @@ function handleMouseDown(e) {
         return;
     }
 
-    // If we already have a selection, ignore new mousedown
     if (state.hasSelection) {
         return;
     }
@@ -392,7 +391,6 @@ function handleMouseUp(e) {
     showSelection(region);
 }
 
-// KEYBOARD HANDLERS
 
 function handleKeyDown(e) {
     if (e.key === 'Escape') {
@@ -417,7 +415,6 @@ function handleKeyDown(e) {
 
 }
 
-// SELECTION BOX UPDATE
 
 function updateSelectionBox() {
     const region = calculateRegion();
@@ -431,8 +428,10 @@ function updateSelectionBox() {
     dimOverlayWithHole(region.x, region.y, region.width, region.height);
 
     if (actionButtons.classList.contains('visible')) {
+        const viewport = selectorViewport();
+        const noticeShown = subtitleSpace.render(region, viewport, window.devicePixelRatio);
         const top = actionBarTop({ top: region.y, height: region.height }, window.innerHeight, actionButtons.offsetHeight, ACTION_BAR_GAP);
-        actionButtons.style.top = `${top}px`;
+        actionButtons.style.top = `${noticeShown ? Math.max(76, top) : top}px`;
     }
 }
 
@@ -445,10 +444,9 @@ function calculateRegion() {
     );
 }
 
-// SELECTION ACTIONS
 
 async function confirmSelection(startTranslation = Boolean(state.request?.startTranslation)) {
-    if (!state.region || state.isSaving) return;
+    if (!state.region || state.isSaving || subtitleSpace.saving()) return;
     state.isSaving = true;
 
     let scaleFactor = 1;
@@ -502,7 +500,7 @@ function resetSelection() {
 }
 
 async function cancelSelection() {
-    if (state.isSaving) return;
+    if (state.isSaving || subtitleSpace.saving()) return;
     state.isSaving = true;
     try {
         if (state.request) {
@@ -523,7 +521,6 @@ async function closeWindow() {
     await window.TauriBridge.invoke('close_area_selector');
 }
 
-// DRAG AND RESIZE FUNCTIONALITY
 
 let isDragging = false;
 let isResizing = false;

@@ -5,7 +5,7 @@
 //! app, not by the settings form, so they are folded back in before anything
 //! is written. `config_save` owns durability from there.
 
-use tauri::{async_runtime, AppHandle, Manager, State};
+use tauri::{async_runtime, AppHandle, Emitter, Manager, State};
 use tracing::{info, warn};
 
 use crate::app_state::AppState;
@@ -35,7 +35,15 @@ pub async fn save_settings(
         (Some(settings), None) => save(app, &state, settings, preserve_languages).await,
         (None, Some(edit)) => {
             state.startup_gate.wait_until_ready().await?;
+            let visibility = match &edit {
+                crate::overlay::settings::OverlayEdit::ScreenCaptureVisibility { value } => {
+                    Some(*value)
+                }
+                _ => None,
+            };
+            let app_handle = app.clone();
             async_runtime::spawn_blocking(move || {
+                let app = app_handle;
                 let state = app.state::<AppState>();
                 crate::config_save::update_live(
                     &state.config,
@@ -53,7 +61,13 @@ pub async fn save_settings(
                 .map(|_| ())
             })
             .await
-            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())??;
+            if let Some(visible) = visibility {
+                if let Err(error) = app.emit_to("main", "overlay-screen-capture-changed", visible) {
+                    warn!(%error, "Could not notify Home of the overlay visibility edit");
+                }
+            }
+            Ok(())
         }
         _ => Err("Supply settings or an overlay edit".into()),
     }

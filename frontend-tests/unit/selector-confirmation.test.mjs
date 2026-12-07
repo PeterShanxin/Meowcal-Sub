@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const source = readFileSync(
   new URL("../../src/scripts/selector.js", import.meta.url),
   "utf8",
-).replace(/^import .*?;\r?\n/, "");
+).replace(/^import .*?;\r?\n/gm, "");
 const region = { x: 10, y: 800, width: 1200, height: 120 };
 
 function fixture({
@@ -85,6 +85,7 @@ function fixture({
       `
     selectionBox = box;
     actionButtons = buttons;
+    subtitleSpace = { render: () => false, saving: () => false };
     [overlayTop, overlayLeft, overlayRight, overlayBottom] = dimSegments;
     errorText = {};
     globalThis.actions = {state, confirmSelection, cancelSelection, applySelectionRequest, errorText,

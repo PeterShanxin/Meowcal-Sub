@@ -261,6 +261,60 @@ kbd {
     font-size: 14px;
 }
 
+.action-buttons:has(.subtitle-space:not([hidden])) {
+    width: min(420px, calc(100vw - 24px));
+}
+
+.subtitle-space {
+    flex: 0 0 100%;
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid var(--line-control);
+    background: var(--surface-menu);
+    color: var(--text-1);
+    text-align: start;
+}
+.subtitle-space[hidden] { display: none; }
+.subtitle-space-copy { display: grid; gap: 4px; }
+.subtitle-space-copy span { font-size: 13px; line-height: 1.45; }
+.subtitle-space-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 10px;
+    min-height: 36px;
+    color: inherit;
+    border: 1px solid var(--line-control);
+    border-radius: 9px;
+    background: var(--surface-raised);
+    font: inherit;
+    font-size: 13px;
+    text-align: start;
+    cursor: pointer;
+}
+.subtitle-space-switch i {
+    flex: 0 0 30px;
+    height: 18px;
+    border-radius: 9px;
+    background: var(--switch-on);
+    position: relative;
+}
+.subtitle-space-switch i::after {
+    content: "";
+    position: absolute;
+    right: 3px;
+    top: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--switch-knob-on);
+}
+.subtitle-space-switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.subtitle-space-error { font-size: 13px; color: var(--danger); }
+
 /* --- Ready state (after selection, waiting for confirm) --- */
 body.selection-ready {
     cursor: default;
