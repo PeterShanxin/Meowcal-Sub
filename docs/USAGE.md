@@ -376,12 +376,12 @@ Logging Off still allows a written report. Opening the form does not change your
 
 Choose **Add attachment** or drop a file. Attachments start with **Encrypt** on. Turn it off to make that file downloadable by anyone. Selected diagnostics are always encrypted for maintainers. You can share up to 8 public files, including inline screenshots, at most 10 MiB each and 20 MiB in total. The encrypted archive can hold up to 64 selected items and must fit in 16 MiB.
 
-Select **Include app version and Windows** to share those details publicly. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. After posting, choose **Open** to view the issue or **Copy link** to share it.
+Select **Include app version and Windows** to share those details publicly. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. If the issue would exceed 65,536 characters including public links and the footer, shorten the body or remove public files. If the app reports a changed draft or expired upload, choose **Post** again. After posting, choose **Open** to view the issue or **Copy link** to share it.
 
 The service deletes its copy of any encrypted diagnostic files after the issue
 has been closed for 30 days. The public issue remains visible.
 
-Choose **Send** to encrypt and submit the description, diagnostics, and selected
+In the released form, choose **Send** to encrypt and submit the description, diagnostics, and selected
 materials. The public GitHub issue shows the type, version, and report number.
 Only the team maintaining the app can see your report and attachments.
 We automatically delete them 30 days after we close your feedback.
