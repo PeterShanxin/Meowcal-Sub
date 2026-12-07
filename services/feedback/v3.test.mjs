@@ -308,6 +308,19 @@ test("v3 recovery follows the generated receipt when another issue quotes it", a
   assert.equal(f.issues.length, 2);
 });
 
+test("v3 recovery links only an issue authored by the App's bot account", async (t) => {
+  const f = fixture(t);
+  f.failCreate();
+  const meta = { files: [binary] };
+  assert.equal((await send(f, meta, [bin])).status, 503);
+  f.db.prepare("UPDATE reports SET attempted=1 WHERE id=?").run(id);
+  f.issues[0].user = { login: "someone", type: "User" };
+  assert.equal((await send(f, meta, [bin])).status, 503);
+  delete f.issues[0].user;
+  assert.deepEqual(await (await send(f, meta, [bin])).json(), { issueNumber: 1 });
+  assert.equal(f.issues.length, 1);
+});
+
 test("v3 applies envelope checks and quotas before storing files", async (t) => {
   const f = fixture(t);
   const meta = { files: [binary] };

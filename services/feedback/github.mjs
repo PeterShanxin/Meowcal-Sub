@@ -75,7 +75,7 @@ async function githubRequest(path, token, options = {}) {
   });
 }
 
-export async function installationToken(env) {
+async function appJwt(env) {
   const pem = env.GITHUB_APP_PRIVATE_KEY.replace(/-----[^-]+-----/g, "").replace(/\s/g, "");
   const key = await crypto.subtle.importKey(
     "pkcs8",
@@ -90,7 +90,11 @@ export async function installationToken(env) {
     "." +
     segment({ iat: now - 60, exp: now + 300, iss: env.GITHUB_APP_ID });
   const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(message));
-  const jwt = message + "." + base64url(new Uint8Array(sig));
+  return message + "." + base64url(new Uint8Array(sig));
+}
+
+export async function installationToken(env) {
+  const jwt = await appJwt(env);
   if (!/^[1-9][0-9]*$/.test(env.GITHUB_INSTALLATION_ID)) throw new Error("Invalid installation");
   const response = await githubRequest(
     "/app/installations/" + env.GITHUB_INSTALLATION_ID + "/access_tokens",
@@ -104,6 +108,16 @@ export async function installationToken(env) {
   return (await response.json()).token;
 }
 
+// Issues the App creates are authored by its bot account; GitHub leaves
+// performed_via_github_app empty on them.
+export async function appBotLogin(env) {
+  const response = await githubRequest("/app", await appJwt(env));
+  if (!response.ok) throw new Error("App identity unavailable");
+  const { slug } = await response.json();
+  if (typeof slug !== "string" || !slug) throw new Error("App identity unavailable");
+  return slug + "[bot]";
+}
+
 export function createIssue(payload, token) {
   return githubRequest("/repos/" + REPOSITORY + "/issues", token, {
     method: "POST",
@@ -111,9 +125,9 @@ export function createIssue(payload, token) {
   });
 }
 
-// A lost create response leaves a durable reservation. A matching issue from this
-// installation is proof of delivery; an empty search is never proof of failure.
-export async function findIssue(report, token, appId) {
+// A lost create response leaves a durable reservation. A matching issue authored by
+// the App's bot account is proof of delivery; an empty search is never proof of failure.
+export async function findIssue(report, token, botLogin) {
   const q = "repo:" + REPOSITORY + ' is:issue in:body "' + report.id + '"';
   const search = await githubRequest("/search/issues?q=" + encodeURIComponent(q), token);
   if (!search.ok) throw new Error("Issue search unavailable");
@@ -135,7 +149,11 @@ export async function findIssue(report, token, appId) {
     const full = await githubRequest("/repos/" + REPOSITORY + "/issues/" + item.number, token);
     if (!full.ok) throw new Error("Issue metadata unavailable");
     const issue = await full.json();
-    if (String(issue.performed_via_github_app?.id) === String(appId) && matchesReceipt(issue.body))
+    if (
+      issue.user?.type === "Bot" &&
+      issue.user.login === (await botLogin()) &&
+      matchesReceipt(issue.body)
+    )
       return issue.number;
   }
   return null;
