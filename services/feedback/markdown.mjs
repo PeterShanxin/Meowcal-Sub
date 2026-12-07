@@ -5,7 +5,7 @@ import { encodedName } from "./v3.mjs";
 // retain their spelling.
 function neutralize(text) {
   return text.replace(
-    /(?<=\]\()https?:\/\/[^\s<>()\\[\]]+(?=\))|https?:\/\/[^\s<>()\\[\]`*_~]+|(?<![a-z0-9])@(?=[^\s@])|&commat;|&#(?:0*64(?!\d)|x0*40(?![a-f0-9]));?/gi,
+    /https?:\/\/(?:[a-z0-9:/?&=#%+.,@-]|(?<=[a-z0-9])_(?=[a-z0-9]))+|(?<![a-z0-9])@(?=[^\s@])|&commat;|&#(?:0*64(?!\d)|x0*40(?![a-f0-9]));?/gi,
     (token) => (token.startsWith("@") || token.startsWith("&") ? "＠" : token),
   );
 }

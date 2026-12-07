@@ -281,7 +281,8 @@ test("v3 keeps Markdown formatting and neutralizes mentions in prose, labels, ex
   const description = [
     "## Title",
     "_Italic_@sample and @fixture or &#64;group/team or &commat;someone.",
-    "[@group/team](https://example.test/@path?q=a) and contact fixture@example.test",
+    "~~https://example.test/sample~~@after",
+    "[@group/team](https://example.test/example_path/@path?q=a) and contact fixture@example.test",
     "`@code`",
     "~~~",
     "@fenced",
@@ -295,10 +296,11 @@ test("v3 keeps Markdown formatting and neutralizes mentions in prose, labels, ex
   assert.equal(response.status, 200);
   const { title, body } = f.issues[0];
   assert.equal(title, "＠title");
+  assert.ok(body.includes("~~https://example.test/sample~~＠after"));
   assert.ok(body.includes("_Italic_＠sample and ＠fixture or ＠group/team or ＠someone."));
   assert.ok(
     body.includes(
-      "[＠group/team](https://example.test/@path?q=a) and contact fixture@example.test",
+      "[＠group/team](https://example.test/example_path/@path?q=a) and contact fixture@example.test",
     ),
   );
   assert.ok(body.includes("`＠code`") && body.includes("~~~\n\n＠fenced\n\n~~~"));
