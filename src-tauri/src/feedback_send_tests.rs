@@ -116,3 +116,39 @@ fn public_frame_keeps_metadata_and_ciphertext_separate() {
     );
     assert_eq!(&payload[4 + length..], ciphertext);
 }
+
+#[test]
+fn picked_image_is_available_only_inside_the_encrypted_archive() {
+    let mut png = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut png, 1, 1);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&[0, 32, 128]).unwrap();
+    }
+    assert!(image_attachment("not a PNG").is_err());
+    let image = image_attachment(&STANDARD.encode(&png)).unwrap();
+    let team = age::x25519::Identity::generate();
+    let encrypted = seal(&team.to_public(), "", vec![image]).unwrap();
+    let payload = frame(
+        &PublicMetadata {
+            title: "Public title",
+            description: "Public description",
+            basic: false,
+        },
+        encrypted,
+    )
+    .unwrap();
+    let length = u32::from_be_bytes(payload[..4].try_into().unwrap()) as usize;
+    let header = std::str::from_utf8(&payload[4..4 + length]).unwrap();
+    assert!(!header.contains("image"));
+    let plaintext = age::decrypt(&team, &payload[4 + length..]).unwrap();
+    let mut zip = zip::ZipArchive::new(Cursor::new(plaintext)).unwrap();
+    let mut extracted = Vec::new();
+    zip.by_name("attached-image.png")
+        .unwrap()
+        .read_to_end(&mut extracted)
+        .unwrap();
+    assert_eq!(extracted, png);
+}

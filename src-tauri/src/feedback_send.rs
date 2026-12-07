@@ -1,5 +1,6 @@
 //! The main window sends only frozen preview data to a build-owned destination.
 use age::x25519::Recipient;
+use base64::{engine::general_purpose::STANDARD, Engine};
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use std::io::{Cursor, Write};
@@ -24,6 +25,8 @@ pub struct FeedbackRequest {
     description: String,
     material_ids: Vec<String>,
     public_report: PublicReport,
+    #[serde(default)]
+    image_png: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -128,6 +131,23 @@ fn seal(
     Ok(payload)
 }
 
+fn image_attachment(encoded: &str) -> Result<(String, Vec<u8>), String> {
+    const INVALID_IMAGE: &str = "FEEDBACK_INVALID_IMAGE";
+    if encoded.len() > 4 * 1024 * 1024 {
+        return Err(INVALID_IMAGE.into());
+    }
+    let bytes = STANDARD.decode(encoded).map_err(|_| INVALID_IMAGE)?;
+    let reader = png::Decoder::new(Cursor::new(&bytes))
+        .read_info()
+        .map_err(|_| INVALID_IMAGE)?;
+    let info = reader.info();
+    if !(1..=1440).contains(&info.width) || !(1..=1440).contains(&info.height) {
+        return Err(INVALID_IMAGE.into());
+    }
+    drop(reader);
+    Ok(("attached-image.png".into(), bytes))
+}
+
 fn frame(public: &PublicMetadata<'_>, ciphertext: Vec<u8>) -> Result<Vec<u8>, String> {
     let metadata = serde_json::to_vec(public).map_err(|_| INVALID)?;
     if metadata.len() > 25_000 {
@@ -197,11 +217,14 @@ pub async fn feedback_send(
         option_env!("MEOWCAL_FEEDBACK_RECIPIENT").unwrap_or_default(),
     )?;
     let payload = tokio::task::spawn_blocking(move || {
-        let ciphertext = if request.material_ids.is_empty() {
+        let ciphertext = if request.material_ids.is_empty() && request.image_png.is_none() {
             Vec::new()
         } else {
-            let files =
+            let mut files =
                 crate::feedback::selected_files(&request.snapshot_id, &request.material_ids)?;
+            if let Some(image) = &request.image_png {
+                files.push(image_attachment(image)?);
+            }
             seal(&destination.recipient, "", files)?
         };
         frame(

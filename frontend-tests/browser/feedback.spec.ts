@@ -63,7 +63,7 @@ test("feedback previews public text, keeps evidence private and retries one immu
   await entry.click();
   const dialog = page.getByRole("dialog", { name: "Feedback" });
   await expect(dialog.locator("footer p")).toHaveText(
-    "This feedback creates a public GitHub issue. Only maintainers can access attached diagnostics.",
+    "Your title and description are public. Images and logs are encrypted for maintainers only.",
   );
   await dialog.getByLabel("Feedback type").selectOption("translation");
   await dialog.getByLabel("Issue title").fill("Incorrect wording");
@@ -91,8 +91,10 @@ test("feedback previews public text, keeps evidence private and retries one immu
   const send = dialog.getByRole("button", { name: "Create issue", exact: true });
   await send.click();
   await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /Ticket #184/ })).toHaveCount(0);
   await send.click();
-  await expect(dialog.getByRole("link", { name: /View issue #184/ })).toHaveAttribute(
+  await expect(dialog.getByRole("heading", { name: /Ticket #184/ })).toBeFocused();
+  await expect(dialog.getByRole("link", { name: /View progress/ })).toHaveAttribute(
     "href",
     "https://github.com/PeterShanxin/Meowcal-Sub/issues/184",
   );
@@ -138,7 +140,7 @@ test("a capture error opens a prepared draft and still needs public text", async
   await dialog.getByRole("button", { name: "Create issue" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
   await dialog.getByRole("button", { name: "Create issue" }).click();
-  await expect(dialog.getByText("Feedback sent", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /Ticket #184/ })).toBeVisible();
 });
 
 test("turning attachments off removes every selection from the sent draft", async ({ page }) => {
@@ -222,4 +224,69 @@ test("feedback actions fit at a narrow window width", async ({ page }) => {
   expect(padding).toBeGreaterThanOrEqual(8);
   await review.click();
   await expect(dialog.getByRole("button", { name: "Create issue", exact: true })).toBeVisible();
+});
+
+test("pick, remove, and paste a private image without publishing a filename", async ({ page }) => {
+  await start(page);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Feedback" });
+  await dialog.getByLabel("Feedback type").selectOption("ocr");
+  await dialog.getByLabel("Issue title").fill("Wrong text in capture");
+  await dialog.getByLabel("Description").fill("The highlighted line is not recognized.");
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await dialog.getByLabel("Attach an image").setInputFiles({
+    name: "private-name.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await expect(dialog.getByRole("img", { name: "Attached image" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove image" }).click();
+  await expect(dialog.getByRole("img", { name: "Attached image" })).toHaveCount(0);
+
+  await dialog.getByLabel("Description").evaluate((input, base64) => {
+    const clipboard = new DataTransfer();
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    clipboard.items.add(new File([bytes], "clipboard-private.png", { type: "image/png" }));
+    input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clipboard, bubbles: true }));
+  }, png);
+  await expect(dialog.getByRole("img", { name: "Attached image" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Review issue" }).click();
+  await expect(dialog.getByRole("region", { name: "Public on GitHub" })).not.toContainText(
+    "Attached image",
+  );
+  await expect(
+    dialog.getByRole("region", { name: "Encrypted for maintainers only" }),
+  ).toContainText("Attached image");
+
+  await dialog.getByRole("button", { name: "Create issue", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByRole("button", { name: "Create issue", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: /Ticket #184/ })).toBeVisible();
+  const requests = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          feedbackRequests: Array<Record<string, unknown>>;
+        }
+      ).feedbackRequests,
+  );
+  expect(requests).toHaveLength(2);
+  expect(requests[0]).toEqual(requests[1]);
+  expect(requests[0].imagePng).toMatch(/^iVBORw0KGgo/);
+  expect(JSON.stringify(requests)).not.toContain("clipboard-private.png");
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: async (value: string) => Object.assign(window, { copiedFeedbackLink: value }),
+    }),
+  );
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  await expect(dialog.getByText("Link copied")).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, "copiedFeedbackLink"))).toBe(
+    "https://github.com/PeterShanxin/Meowcal-Sub/issues/184",
+  );
 });

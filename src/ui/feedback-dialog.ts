@@ -8,11 +8,23 @@ import {
   type FeedbackPreview,
   type PreviewResult,
 } from "./feedback-model";
-import { materialAdvice, renderDiagnostics, renderMaterials } from "./feedback-materials";
+import {
+  materialAdvice,
+  renderDiagnostics,
+  renderFeedbackReceipt,
+  renderFeedbackReview,
+  renderMaterials,
+} from "./feedback-materials";
+import {
+  feedbackImageFromPaste,
+  prepareFeedbackImage,
+  renderFeedbackImage,
+} from "./feedback-image";
 import { icon } from "./icons";
 
 const sendErrors: Record<string, string> = {
   FEEDBACK_NOT_CONFIGURED: "Feedback delivery is unavailable in this build.",
+  FEEDBACK_INVALID_IMAGE: "Could not attach the image. Try a smaller PNG, JPEG, or WebP.",
   FEEDBACK_TOO_LARGE: "The selected materials are too large. Remove an item and send again.",
   FEEDBACK_RATE_LIMITED: "Too many reports were sent recently. Please try again later.",
   FEEDBACK_OFFLINE: "The service did not confirm delivery. Check your connection and send again.",
@@ -34,6 +46,12 @@ export class FeedbackDialog extends LitElement {
   @state() private sending = false;
   @state() private issue = 0;
   @state() private message = "";
+  @state() private image = "";
+  @state() private preparingImage = false;
+  @state() private copyState = "";
+  private get issueUrl() {
+    return `https://github.com/PeterShanxin/Meowcal-Sub/issues/${this.issue}`;
+  }
   private requestId = "";
   private generation = 0;
 
@@ -53,6 +71,8 @@ export class FeedbackDialog extends LitElement {
     this.basic = false;
     this.reviewing = false;
     this.selected = new Set();
+    this.image = this.copyState = "";
+    this.preparingImage = false;
     this.expanded = false;
     this.sending = false;
     this.issue = 0;
@@ -83,12 +103,31 @@ export class FeedbackDialog extends LitElement {
     this.reviewing = false;
     this.preview = null;
     this.selected = new Set();
+    this.image = this.copyState = "";
+    this.preparingImage = false;
     this.dispatchEvent(new Event("feedback-closed"));
   }
 
   private edited() {
     this.message = "";
     this.requestId = crypto.randomUUID();
+  }
+
+  private async attachImage(file: File) {
+    if (!this.preview || this.reviewing || this.sending || this.preparingImage) return;
+    const generation = this.generation;
+    this.preparingImage = true;
+    this.message = "";
+    try {
+      const image = await prepareFeedbackImage(file);
+      if (generation !== this.generation) return;
+      this.image = image;
+      this.edited();
+    } catch {
+      if (generation === this.generation) this.message = sendErrors.FEEDBACK_INVALID_IMAGE;
+    } finally {
+      if (generation === this.generation) this.preparingImage = false;
+    }
   }
 
   private selectMaterial(id: string, checked: boolean) {
@@ -101,7 +140,7 @@ export class FeedbackDialog extends LitElement {
 
   private async send(event: SubmitEvent) {
     event.preventDefault();
-    if (!this.type || !this.preview || this.sending || this.issue) return;
+    if (!this.type || !this.preview || this.sending || this.preparingImage || this.issue) return;
     if (!this.reviewing && !this.issueTitle.trim()) {
       const input = this.querySelector<HTMLInputElement>('input[name="issue-title"]')!;
       input.setCustomValidity(t("Add a title before continuing."));
@@ -134,12 +173,17 @@ export class FeedbackDialog extends LitElement {
             description: this.description.trim(),
             publicReport: { title: this.issueTitle.trim(), basic: this.basic },
             materialIds: [...this.selected],
+            ...(this.image ? { imagePng: this.image.slice("data:image/png;base64,".length) } : {}),
           },
         },
       );
       if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) throw Error("FEEDBACK_PENDING");
       if (this.generation === generation) {
         this.issue = issueNumber;
+        this.image = "";
+        await this.updateComplete;
+        if (this.generation === generation)
+          this.querySelector<HTMLElement>("#feedback-ticket")?.focus();
         this.preview = null;
         this.description = "";
         this.selected = new Set();
@@ -159,35 +203,17 @@ export class FeedbackDialog extends LitElement {
     this.querySelector<HTMLInputElement>('input[name="issue-title"]')?.focus();
   }
 
-  private renderPublicPreview(preview: FeedbackPreview) {
-    return html`
-      <section class="feedback-review-panel" aria-labelledby="feedback-public-preview">
-        <h3 id="feedback-public-preview" tabindex="-1">${t("Public on GitHub")}</h3>
-        <strong>${this.issueTitle.trim()}</strong>
-        <p class="feedback-public-description">${this.description.trim()}</p>
-        ${this.basic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
-      </section>
-      <section class="feedback-review-panel" aria-labelledby="feedback-private-preview">
-        <h3 id="feedback-private-preview">
-          ${icon("shield")} ${t("Encrypted for maintainers only")}
-        </h3>
-        ${
-          this.selected.size
-            ? html`<ul>
-                ${preview.materials.filter((item) => this.selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
-              </ul>`
-            : html`<p class="feedback-muted">${t("No private attachments selected.")}</p>`
-        }
-      </section>
-    `;
-  }
-
   protected render() {
     const preview = this.preview;
     return html`<dialog
       class="feedback-dialog"
       aria-labelledby="feedback-heading"
       @close=${this.clearPreview}
+      @paste=${(event: ClipboardEvent) => {
+        if (this.reviewing || !this.preview || this.sending || this.preparingImage) return;
+        const image = feedbackImageFromPaste(event);
+        if (image) void this.attachImage(image);
+      }}
       @cancel=${(e: Event) => {
         if (this.sending) e.preventDefault();
       }}
@@ -208,22 +234,22 @@ export class FeedbackDialog extends LitElement {
       </header>
       ${
         this.issue
-          ? html`<section class="feedback-receipt" role="status">
-              ${icon("check-circle")}
-              <h3>${t("Feedback sent")}</h3>
-              <a
-                href=${`https://github.com/PeterShanxin/Meowcal-Sub/issues/${this.issue}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                >${t("View issue #{number}", { number: this.issue })} ↗</a
-              >
-            </section>`
+          ? renderFeedbackReceipt(this.issue, this.issueUrl, this.copyState, (state) => {
+              this.copyState = state;
+            })
           : html`<form @submit=${this.send}>
               <div class="feedback-scroll">
                 <fieldset class="feedback-fields" ?disabled=${this.sending}>
                   ${
                     this.reviewing && preview
-                      ? this.renderPublicPreview(preview)
+                      ? renderFeedbackReview(
+                          preview,
+                          this.issueTitle,
+                          this.description,
+                          this.basic,
+                          this.selected,
+                          !!this.image,
+                        )
                       : html`
                           <label class="field"
                             ><span>${t("Feedback type")}</span
@@ -264,7 +290,7 @@ export class FeedbackDialog extends LitElement {
                               rows="2"
                               maxlength="4000"
                               required
-                              placeholder=${t("What happened?")}
+                              placeholder=${t("What were you trying to do? What happened instead?")}
                               .value=${this.description}
                               @input=${(e: Event) => {
                                 const input = e.target as HTMLTextAreaElement;
@@ -277,6 +303,15 @@ export class FeedbackDialog extends LitElement {
                           ${
                             preview
                               ? html`
+                                  ${renderFeedbackImage(
+                                    this.image,
+                                    this.preparingImage,
+                                    (file) => void this.attachImage(file),
+                                    () => {
+                                      this.image = "";
+                                      this.edited();
+                                    },
+                                  )}
                                   <label class="feedback-basic">
                                     <input
                                       type="checkbox"
@@ -338,14 +373,14 @@ export class FeedbackDialog extends LitElement {
                         </button>`
                       : html`<p>
                           ${icon("shield")}<span
-                            >${t("This feedback creates a public GitHub issue. Only maintainers can access attached diagnostics.")}</span
+                            >${t("Your title and description are public. Images and logs are encrypted for maintainers only.")}</span
                           >
                         </p>`
                   }
                   <button
                     class="primary-button compact feedback-send"
                     type="submit"
-                    ?disabled=${!preview || this.sending}
+                    ?disabled=${!preview || this.sending || this.preparingImage}
                   >
                     ${this.sending ? icon("spinner", "spin") : nothing}${t(this.reviewing ? "Create issue" : "Review issue")}
                   </button>

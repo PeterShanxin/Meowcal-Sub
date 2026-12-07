@@ -313,3 +313,11 @@
     align-self: flex-end;
   }
 }
+
+.feedback-image-picker img {
+  display: block;
+  max-width: 100%;
+  max-height: 8rem;
+  margin-block: 0.4rem;
+  object-fit: contain;
+}

@@ -203,6 +203,9 @@ deletes the encrypted archive when its linked issue has been closed for 30 days.
 
 Unreleased: [ADR-0009](adr/0009-public-feedback-preview.md) separates explicit
 public report text from optional encrypted evidence. Legacy intake stays private.
+A manually picked or pasted image is resized and encoded as PNG in the webview
+without the original filename. Rust bounds the PNG and packs it only in the encrypted
+ZIP. The receiver contract and receipt ledger are unchanged.
 
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads

@@ -372,6 +372,8 @@ Review the basic diagnostics and select any additional evidence you want the
 maintainers to see. A selected screenshot or subtitle can reveal what you watched.
 Logging Off still allows a written report. Opening the form does not change your log level.
 
+**Unreleased:** Choose **Attach an image** or paste a screenshot while writing feedback. Preview or remove the image before creating the issue. Only maintainers can open it. When delivery is confirmed, the app shows the ticket number and gives you a link to view or copy.
+
 **Unreleased:** Enter a title and description, then choose **Review issue**. The preview separates content anyone can read on GitHub from selected diagnostics only maintainers can open. App version and the Windows label are public only if you opt in. Choose **Create issue** to publish. Earlier feedback stays private.
 
 The service deletes its copy of any encrypted diagnostic files after the issue

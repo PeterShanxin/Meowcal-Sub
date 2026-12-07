@@ -2,6 +2,8 @@ import { html, nothing } from "lit";
 import { t } from "../i18n";
 import type { FeedbackMaterial, FeedbackPreview, FeedbackType } from "./feedback-model";
 
+import { icon } from "./icons";
+
 const stages: Record<string, string> = {
   capture: "Capture",
   ocr: "Text recognition",
@@ -97,4 +99,70 @@ export function renderMaterials(
         </div>`,
     )}
   </div>`;
+}
+
+export function renderFeedbackReview(
+  preview: FeedbackPreview,
+  title: string,
+  description: string,
+  includeBasic: boolean,
+  selected: ReadonlySet<string>,
+  hasImage: boolean,
+) {
+  return html`
+    <section class="feedback-review-panel" aria-labelledby="feedback-public-preview">
+      <h3 id="feedback-public-preview" tabindex="-1">${t("Public on GitHub")}</h3>
+      <p class="feedback-muted">
+        ${t("Anyone can read this title and description. Do not include personal information.")}
+      </p>
+      <strong>${title.trim()}</strong>
+      <p class="feedback-public-description">${description.trim()}</p>
+      ${includeBasic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
+    </section>
+    <section class="feedback-review-panel" aria-labelledby="feedback-private-preview">
+      <h3 id="feedback-private-preview">
+        ${icon("shield")} ${t("Encrypted for maintainers only")}
+      </h3>
+      ${
+        selected.size || hasImage
+          ? html`<ul>
+              ${hasImage ? html`<li>${t("Attached image")}</li>` : nothing}
+              ${preview.materials.filter((item) => selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
+            </ul>`
+          : html`<p class="feedback-muted">${t("No private attachments selected.")}</p>`
+      }
+    </section>
+  `;
+}
+
+export function renderFeedbackReceipt(
+  issue: number,
+  url: string,
+  copyState: string,
+  setCopyState: (state: string) => void,
+) {
+  return html`<section class="feedback-receipt" role="status">
+    ${icon("check-circle")}
+    <h3 id="feedback-ticket" tabindex="-1">
+      ${t("Feedback received · Ticket #{number}", { number: issue })}
+    </h3>
+    <a href=${url} target="_blank" rel="noopener noreferrer">${t("View progress")} ↗</a>
+    <button
+      class="secondary-button compact"
+      type="button"
+      @click=${async (event: Event) => {
+        const button = event.currentTarget as HTMLButtonElement;
+        let message = "Link copied";
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          message = "Could not copy the link. Use View progress.";
+        }
+        if (button.isConnected) setCopyState(message);
+      }}
+    >
+      ${t("Copy link")}
+    </button>
+    <span aria-live="polite">${copyState ? t(copyState) : nothing}</span>
+  </section>`;
 }
