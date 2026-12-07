@@ -80,7 +80,8 @@ exist for anyone who did not write it.
 | [0006](0006-store-distribution-channel.md)           | Accepted | Independent Store updates, package identity and default data   |
 | [0007](0007-embedded-pp-ocr-recognizer.md)           | Accepted | PP-OCRv6 embedded in Core, to become Sub's default recognizer   |
 | [0008](0008-encrypted-feedback.md)                   | Accepted | Encrypted user-selected evidence and public issue tracking     |
-| [0009](0009-public-feedback-preview.md)             | Proposed | Opt-in public issue content with separate encrypted evidence |
+| [0009](0009-public-feedback-preview.md)             | Superseded by [0010](0010-markdown-feedback.md) | Opt-in public issue content with separate encrypted evidence |
+| [0010](0010-markdown-feedback.md) | Proposed | Reviewed Markdown and public files with separate encrypted attachments |
 
 ## Superseded direction
 

@@ -1,10 +1,15 @@
-import { createIssue, findIssue, installationToken, validType } from "./github.mjs";
-import { ARCHIVE_GRACE, ArchiveRetention, migrateRetention } from "./retention.mjs";
+import { markdownIssue } from "./markdown.mjs";
+import { newFileId, readPublicFile, storePublicFiles } from "./v3.mjs";
+import { isPublic, isV3, minBytes, maxBytes, readSubmission } from "./submission.mjs";
+import { createIssue, issuePayload, findIssue, installationToken, validType } from "./github.mjs";
+import {
+  ARCHIVE_GRACE,
+  PUBLIC_ORPHAN_GRACE,
+  ReportRetention,
+  migrateRetention,
+} from "./retention.mjs";
 
-const MAX_BYTES = 16 * 1024 * 1024;
 const DAILY_REPORTS = 120;
-const MAX_PUBLIC_BYTES = 25_000;
-const AGE_HEADER = new TextEncoder().encode("age-encryption.org/v1\n");
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const VERSION = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/;
 
@@ -19,91 +24,6 @@ function metadata(request) {
   const type = request.headers.get("X-Report-Type");
   const version = request.headers.get("X-App-Version");
   return UUID.test(id) && validType(type) && VERSION.test(version) ? { id, type, version } : null;
-}
-
-const isPublic = (request) => new URL(request.url).pathname === "/v2/reports";
-const minBytes = (request) => (isPublic(request) ? 6 : 100);
-const maxBytes = (request) => MAX_BYTES + (isPublic(request) ? 4 + MAX_PUBLIC_BYTES : 0);
-
-async function readReportBytes(request) {
-  const size = Number(request.headers.get("Content-Length"));
-  if (
-    !Number.isSafeInteger(size) ||
-    size < minBytes(request) ||
-    size > maxBytes(request) ||
-    !request.body
-  )
-    return null;
-  const reader = request.body.getReader();
-  const bytes = new Uint8Array(size);
-  let written = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (written + value.length > size) {
-        await reader.cancel();
-        return null;
-      }
-      bytes.set(value, written);
-      written += value.length;
-    }
-    return written === size ? bytes : null;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-function isCiphertext(bytes) {
-  return (
-    bytes.length >= 100 && bytes.length <= MAX_BYTES && AGE_HEADER.every((b, i) => bytes[i] === b)
-  );
-}
-
-async function readSubmission(request) {
-  const bytes = await readReportBytes(request);
-  if (!bytes) return null;
-  if (!isPublic(request)) return isCiphertext(bytes) ? { ciphertext: bytes, digest: null } : null;
-
-  const length = new DataView(bytes.buffer).getUint32(0);
-  if (!length || length > MAX_PUBLIC_BYTES || bytes.length < length + 4) return null;
-  const prefix = bytes.subarray(4, length + 4);
-  const ciphertext = bytes.subarray(length + 4);
-  if (ciphertext.length && !isCiphertext(ciphertext)) return null;
-  let issue;
-  try {
-    issue = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(prefix));
-  } catch {
-    return null;
-  }
-  if (
-    !issue ||
-    typeof issue !== "object" ||
-    Object.keys(issue).length !== 3 ||
-    typeof issue.title !== "string" ||
-    !issue.title.trim() ||
-    [...issue.title].length > 120 ||
-    /[\x00-\x1f\x7f-\x9f]/.test(issue.title) ||
-    typeof issue.description !== "string" ||
-    !issue.description.trim() ||
-    [...issue.description].length > 4000 ||
-    typeof issue.basic !== "boolean"
-  )
-    return null;
-  issue = {
-    title: issue.title.trim(),
-    description: issue.description.trim(),
-    basic: issue.basic,
-    attached: !!ciphertext.length,
-  };
-  // Do not retain public prose in the service. Bind retry to the approved preview,
-  // without hashing the randomized archive encryption or storing the prose itself.
-  const hash = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(JSON.stringify(issue)),
-  );
-  const digest = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
-  return { ciphertext, issue, digest };
 }
 
 async function mayDownload(request, env) {
@@ -131,13 +51,20 @@ export default {
     try {
       const { pathname, search, protocol } = new URL(request.url);
       if (search || protocol !== "https:") return reply(404);
-      if (request.method === "POST" && (pathname === "/v1/reports" || pathname === "/v2/reports")) {
+      if (request.method === "GET" && pathname.startsWith("/v1/files/"))
+        return await readPublicFile(env.PUBLIC_FILES, pathname);
+      if (
+        request.method === "POST" &&
+        ["/v1/reports", "/v2/reports", "/v3/reports"].includes(pathname)
+      ) {
         if (
           !metadata(request) ||
           request.headers.get("Content-Type") !== "application/octet-stream"
         )
           return reply(400);
-        const size = Number(request.headers.get("Content-Length"));
+        const length = request.headers.get("Content-Length");
+        if (isV3(request) && !/^\d+$/.test(length)) return reply(413);
+        const size = Number(length);
         if (!Number.isSafeInteger(size) || size < minBytes(request) || size > maxBytes(request))
           return reply(413);
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -167,7 +94,6 @@ export class ReportLedger {
       attempted INTEGER, issue INTEGER UNIQUE
     )`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS report_day ON reports(created)");
-    migrateRetention(this.sql);
     const columns = new Set(
       this.sql
         .exec("PRAGMA table_info(reports)")
@@ -178,7 +104,9 @@ export class ReportLedger {
       this.sql.exec("ALTER TABLE reports ADD COLUMN public_digest TEXT");
     if (!columns.has("has_archive"))
       this.sql.exec("ALTER TABLE reports ADD COLUMN has_archive INTEGER NOT NULL DEFAULT 1");
-    this.retention = new ArchiveRetention(this);
+    if (!columns.has("file_ids")) this.sql.exec("ALTER TABLE reports ADD COLUMN file_ids TEXT");
+    migrateRetention(this.sql);
+    this.retention = new ReportRetention(this);
   }
 
   one(query, ...args) {
@@ -193,12 +121,19 @@ export class ReportLedger {
     if (request.method === "GET") {
       const number = Number(new URL(request.url).pathname.split("/")[3]);
       const row = this.one("SELECT * FROM reports WHERE issue=?", number);
-      if (!row) return reply(404);
+      if (!row || !row.has_archive || row.archive_state === 2) return reply(404);
       let token;
       const getToken = () => (token ??= this.token());
       let status;
       for (let page = 0; page < 8; page++) {
-        status = await this.retention.review(row, getToken);
+        try {
+          status = await this.retention.review(row, getToken);
+        } catch (error) {
+          // A failed public-object delete cannot restore an expired private archive.
+          if (this.one("SELECT archive_state FROM reports WHERE id=?", row.id).archive_state === 2)
+            return reply(404);
+          throw error;
+        }
         if (status !== "pending" || this.uploading.has(row.id)) break;
       }
       if (status !== "available") return reply(status === "gone" ? 404 : 503);
@@ -213,59 +148,95 @@ export class ReportLedger {
     if (!report) return reply(400);
     const { id, type, version } = report;
     const existing = this.one("SELECT * FROM reports WHERE id=?", id);
+    const hasFiles = existing?.file_ids && existing.file_ids !== "[]";
+    const expired =
+      existing &&
+      !existing.issue &&
+      (existing.archive_state ||
+        (hasFiles && existing.public_state !== 0) ||
+        Date.now() >= existing.created + (hasFiles ? PUBLIC_ORPHAN_GRACE : ARCHIVE_GRACE));
     if (existing) {
       if (
         existing.version !== version ||
         existing.type !== type ||
-        isPublic(request) !== !!existing.public_digest
+        isPublic(request) !== !!existing.public_digest ||
+        isV3(request) !== !!existing.public_digest?.startsWith("v3:")
       )
         return reply(409);
       if (existing.issue && !isPublic(request)) return reply(200, { issueNumber: existing.issue });
-      if (
-        !existing.issue &&
-        (existing.archive_state || Date.now() >= existing.created + ARCHIVE_GRACE)
-      ) {
-        await this.retention.review(existing, () => this.token());
-        const resolved = this.one("SELECT issue,archive_state FROM reports WHERE id=?", id);
-        if (resolved.issue) return reply(200, { issueNumber: resolved.issue });
-        return reply(resolved.archive_state ? 410 : 503);
-      }
+      if (expired && !isV3(request)) return this.expiredReceipt(existing);
     }
     // One isolate also serves downloads. Keep aggregate buffered upload memory bounded.
-    if (this.uploading.size >= 2 || this.uploading.has(id) || this.retention.active.has(id))
+    if (
+      this.largeUpload ||
+      (isV3(request) && this.uploading.size) ||
+      this.uploading.size >= 2 ||
+      this.uploading.has(id) ||
+      this.retention.active.has(id)
+    )
       return reply(503);
     this.uploading.add(id);
+    if (isV3(request)) this.largeUpload = true;
     try {
       const submission =
         !existing?.attempted || isPublic(request) ? await readSubmission(request) : null;
       if ((!existing?.attempted || isPublic(request)) && !submission) return reply(400);
       if (existing && isPublic(request) && existing.public_digest !== submission.digest)
         return reply(409);
+      if (expired) {
+        if (hasFiles && existing.attempted && existing.next_check > Date.now()) return reply(503);
+        this.uploading.delete(id);
+        return await this.expiredReceipt(existing, hasFiles);
+      }
       if (existing?.issue) return reply(200, { issueNumber: existing.issue });
       if (existing?.attempted) {
         if (Date.now() - existing.attempted < 30000) return reply(503);
         return this.receipt(id, await this.lookup(report, await this.token()));
       }
-      return await this.submit(report, submission);
+      const ids = existing?.file_ids
+        ? JSON.parse(existing.file_ids)
+        : submission.files?.map(newFileId);
+      const issue = ids
+        ? markdownIssue(submission.issue, new URL(request.url).origin, ids)
+        : submission.issue;
+      if (ids && !issue) return reply(400);
+      const payload = issuePayload({ ...report, publicIssue: issue });
+      if (ids && [...payload.body].length > 65536)
+        return reply(413, { error: "FEEDBACK_BODY_TOO_LONG" });
+      return await this.submit(report, submission, ids, payload);
     } finally {
+      if (isV3(request)) this.largeUpload = false;
       this.uploading.delete(id);
     }
   }
 
-  async submit(report, { ciphertext, issue, digest }) {
+  async expiredReceipt(existing, hasFiles = false) {
+    await this.retention.review(existing, () => this.token());
+    const row = this.one(
+      "SELECT issue,archive_state,public_state FROM reports WHERE id=?",
+      existing.id,
+    );
+    return row.issue
+      ? reply(200, { issueNumber: row.issue })
+      : reply(row.archive_state || (hasFiles && row.public_state > 0) ? 410 : 503);
+  }
+
+  async submit(report, { ciphertext, files, digest }, ids, payload) {
     const { id, version, type } = report;
     const now = Date.now();
     const today = now - (now % 86400000);
     this.sql.exec(
-      `INSERT OR IGNORE INTO reports (id,type,version,created,next_check,public_digest,has_archive)
-      SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM reports WHERE created>=?)<?`,
+      `INSERT OR IGNORE INTO reports (id,type,version,created,next_check,public_digest,has_archive,file_ids,public_state)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM reports WHERE created>=?)<?`,
       id,
       type,
       version,
       now,
-      now + ARCHIVE_GRACE,
+      now + (ids?.length ? PUBLIC_ORPHAN_GRACE : ARCHIVE_GRACE),
       digest,
       Number(!!ciphertext.length),
+      ids ? JSON.stringify(ids) : null,
+      ids?.length ? 0 : 2,
       today,
       DAILY_REPORTS,
     );
@@ -279,6 +250,7 @@ export class ReportLedger {
         onlyIf: new Headers({ "If-None-Match": "*" }),
       });
     }
+    if (ids?.length) await storePublicFiles(this.env.PUBLIC_FILES, files, ids);
     const token = await this.token();
     const owned = this.one(
       "UPDATE reports SET attempted=? WHERE id=? AND attempted IS NULL AND issue IS NULL RETURNING id",
@@ -286,7 +258,7 @@ export class ReportLedger {
       id,
     );
     if (!owned) return reply(503);
-    const created = await this.create({ ...report, publicIssue: issue }, token);
+    const created = await this.create(payload, token);
     if (!created.ok) {
       // GitHub rejected this request before creating an issue. A network or 5xx
       // error is ambiguous and keeps the reservation for reconciliation.
@@ -302,8 +274,8 @@ export class ReportLedger {
   token() {
     return installationToken(this.env);
   }
-  create(report, token) {
-    return createIssue(report, token);
+  create(payload, token) {
+    return createIssue(payload, token);
   }
 
   lookup(report, token) {
