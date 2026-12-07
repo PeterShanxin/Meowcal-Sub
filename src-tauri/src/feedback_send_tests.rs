@@ -321,3 +321,15 @@ async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
     assert_eq!(attempts.len(), 2);
     assert_eq!(attempts[0], attempts[1]);
 }
+
+#[test]
+fn receipt_reports_history_outcome_to_the_ui() {
+    let receipt = Receipt {
+        issue_number: 482,
+        saved_to_history: true,
+    };
+    assert_eq!(
+        serde_json::to_value(receipt).unwrap(),
+        json!({"issueNumber": 482, "savedToHistory": true})
+    );
+}

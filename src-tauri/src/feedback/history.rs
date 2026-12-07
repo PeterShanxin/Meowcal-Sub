@@ -47,18 +47,21 @@ fn load(path: &Path) -> Result<Vec<Record>, HistoryError> {
         .map_err(|error| HistoryError::Json(error.line(), error.column()))?;
     let mut issues = HashSet::new();
     if records.len() > MAX_RECORDS
-        || records.iter().any(|row| {
-            !valid_issue_number(row.issue_number)
-                || !valid_title(&row.title)
-                || !valid_category(&row.category)
-                || !(1..=8_640_000_000_000_000).contains(&row.posted_at)
-                || !issues.insert(row.issue_number)
-        })
+        || records
+            .iter()
+            .any(|row| !valid(row) || !issues.insert(row.issue_number))
     {
         return Err(HistoryError::Invalid);
     }
     sort(&mut records);
     Ok(records)
+}
+
+fn valid(row: &Record) -> bool {
+    valid_issue_number(row.issue_number)
+        && valid_title(&row.title)
+        && valid_category(&row.category)
+        && (1..=8_640_000_000_000_000).contains(&row.posted_at)
 }
 
 fn sort(records: &mut [Record]) {
@@ -98,6 +101,9 @@ fn update(
 }
 
 fn add(dir: &Path, row: Record) -> Result<Vec<Record>, HistoryError> {
+    if !valid(&row) {
+        return Err(HistoryError::Invalid);
+    }
     update(dir, |records| {
         if records
             .iter()
@@ -227,6 +233,18 @@ mod tests {
         }
         let actual = load(&dir.0.join(FILE_NAME)).unwrap();
         assert_eq!(actual, (3..=102).rev().map(row).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn invalid_receipt_is_refused_without_touching_the_file() {
+        let dir = TestDir::new();
+        add(&dir.0, row(1)).unwrap();
+        let file = dir.0.join(FILE_NAME);
+        let saved = fs::read(&file).unwrap();
+        let mut swapped = row(2);
+        swapped.category = swapped.title.clone();
+        assert!(matches!(add(&dir.0, swapped), Err(HistoryError::Invalid)));
+        assert_eq!(fs::read(&file).unwrap(), saved);
     }
 
     #[test]
