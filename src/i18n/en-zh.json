@@ -344,6 +344,8 @@
   "Create issue": "创建 Issue",
   "Review issue": "预览 Issue",
   "Public on GitHub": "在 GitHub 公开",
+  "Issue body": "Issue 正文",
+  "Encrypted diagnostics (maintainers only)": "加密诊断资料（仅维护者可访问）",
   "Encrypted for maintainers only": "已加密，仅维护者可查看",
   "No private attachments selected.": "未选择私密附件。",
   "App version: {version} · Windows": "应用版本：{version} · Windows",

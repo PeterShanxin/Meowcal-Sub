@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import {
+  feedbackRepository,
   feedbackTypes,
   type FeedbackType,
   type FeedbackPreview,
@@ -50,7 +51,7 @@ export class FeedbackDialog extends LitElement {
   @state() private preparingImage = false;
   @state() private copyState = "";
   private get issueUrl() {
-    return `https://github.com/PeterShanxin/Meowcal-Sub/issues/${this.issue}`;
+    return `https://github.com/${feedbackRepository}/issues/${this.issue}`;
   }
   private requestId = "";
   private generation = 0;
@@ -221,6 +222,7 @@ export class FeedbackDialog extends LitElement {
       <header class="feedback-header">
         <span class="feedback-header-icon">${icon("feedback")}</span>
         <h2 id="feedback-heading">${t("Feedback")}</h2>
+        ${this.reviewing && !this.issue ? html`<span class="feedback-preview-badge">${t("Preview")}</span>` : nothing}
         <button
           class="toast-dismiss"
           type="button"

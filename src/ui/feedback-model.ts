@@ -1,3 +1,6 @@
+export const feedbackRepository = "PeterShanxin/Meowcal-Sub";
+export const feedbackSourceLabel = "source:app";
+
 import type { UiSnapshot } from "./contracts";
 
 export const feedbackTypes = {

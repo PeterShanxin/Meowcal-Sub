@@ -54,8 +54,20 @@
   margin: 0;
   font: 600 19px/1.35 var(--font-display);
 }
-.feedback-header button {
+.feedback-header button,
+.feedback-preview-badge {
   margin-inline-start: auto;
+}
+.feedback-preview-badge {
+  border: 1px solid var(--line-control);
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: var(--text-2);
+  font-size: var(--type-label);
+  font-weight: 600;
+}
+.feedback-preview-badge + button {
+  margin-inline-start: 0;
 }
 .feedback-dialog form {
   display: flex;
@@ -148,6 +160,58 @@
 .feedback-review-panel ul {
   margin: 0;
   padding-inline-start: 20px;
+}
+.feedback-issue-preview {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #30363d;
+  border-radius: var(--radius-md);
+  background: #0d1117;
+}
+.feedback-issue-heading {
+  margin-bottom: 12px;
+}
+.feedback-issue-repo {
+  color: #8cbbfb;
+  font-size: var(--type-caption);
+}
+.feedback-issue-heading h4 {
+  margin: 4px 0 0;
+  color: #f0f6fc;
+  font: 600 19px/1.35 var(--font-display);
+}
+.feedback-issue-comment {
+  border: 1px solid #30363d;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.feedback-issue-byline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 6px 10px;
+  color: var(--text-2);
+  background: #151b23;
+  border-bottom: 1px solid #30363d;
+  font-size: var(--type-caption);
+}
+.feedback-issue-label {
+  padding: 1px 7px;
+  border: 1px solid #41658f;
+  border-radius: 999px;
+  color: #a4c9fb;
+  font-size: var(--type-label);
+}
+.feedback-issue-body {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+.feedback-issue-archive {
+  color: #8cbbfb;
+  font-size: var(--type-caption);
 }
 .feedback-public-description {
   white-space: pre-wrap;

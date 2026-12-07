@@ -82,6 +82,10 @@ test("feedback previews public text, keeps evidence private and retries one immu
   await expect(dialog.getByRole("checkbox", { name: "Session log path" })).not.toBeChecked();
   await dialog.getByRole("button", { name: "Review issue" }).click();
   const publicPreview = dialog.getByRole("region", { name: "Public on GitHub" });
+  await expect(dialog.getByText("Preview", { exact: true })).toBeVisible();
+  await expect(publicPreview.getByRole("heading", { name: "Incorrect wording" })).toBeVisible();
+  await expect(publicPreview.getByText("PeterShanxin / Meowcal-Sub")).toBeVisible();
+  await expect(publicPreview.getByText("source:app", { exact: true })).toBeVisible();
   await expect(publicPreview).toContainText("A fixture translation reverses the meaning.");
   await expect(publicPreview).toContainText("0.10.0");
   await expect(publicPreview).not.toContainText("Fixture line");
@@ -255,9 +259,10 @@ test("pick, remove, and paste a private image without publishing a filename", as
   }, png);
   await expect(dialog.getByRole("img", { name: "Attached image" })).toBeVisible();
   await dialog.getByRole("button", { name: "Review issue" }).click();
-  await expect(dialog.getByRole("region", { name: "Public on GitHub" })).not.toContainText(
-    "Attached image",
-  );
+  const publicPreview = dialog.getByRole("region", { name: "Public on GitHub" });
+  await expect(publicPreview.getByRole("img")).toHaveCount(0);
+  await expect(publicPreview).not.toContainText("Attached image");
+  await expect(publicPreview).toContainText("Encrypted diagnostics (maintainers only)");
   await expect(
     dialog.getByRole("region", { name: "Encrypted for maintainers only" }),
   ).toContainText("Attached image");

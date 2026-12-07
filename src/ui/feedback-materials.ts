@@ -1,6 +1,12 @@
 import { html, nothing } from "lit";
 import { t } from "../i18n";
-import type { FeedbackMaterial, FeedbackPreview, FeedbackType } from "./feedback-model";
+import {
+  feedbackRepository,
+  feedbackSourceLabel,
+  type FeedbackMaterial,
+  type FeedbackPreview,
+  type FeedbackType,
+} from "./feedback-model";
 
 import { icon } from "./icons";
 
@@ -115,9 +121,23 @@ export function renderFeedbackReview(
       <p class="feedback-muted">
         ${t("Anyone can read this title and description. Do not include personal information.")}
       </p>
-      <strong>${title.trim()}</strong>
-      <p class="feedback-public-description">${description.trim()}</p>
-      ${includeBasic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
+      <article class="feedback-issue-preview" aria-labelledby="feedback-issue-title">
+        <div class="feedback-issue-heading">
+          <span class="feedback-issue-repo">${feedbackRepository.replace("/", " / ")}</span>
+          <h4 id="feedback-issue-title">${title.trim()}</h4>
+        </div>
+        <div class="feedback-issue-comment">
+          <div class="feedback-issue-byline">
+            <span>${t("Issue body")}</span>
+            <span class="feedback-issue-label">${feedbackSourceLabel}</span>
+          </div>
+          <div class="feedback-issue-body">
+            <p class="feedback-public-description">${description.trim()}</p>
+            ${includeBasic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
+            ${selected.size || hasImage ? html`<p class="feedback-issue-archive">${t("Encrypted diagnostics (maintainers only)")}</p>` : nothing}
+          </div>
+        </div>
+      </article>
     </section>
     <section class="feedback-review-panel" aria-labelledby="feedback-private-preview">
       <h3 id="feedback-private-preview">
