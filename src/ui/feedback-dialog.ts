@@ -27,6 +27,8 @@ export class FeedbackDialog extends LitElement {
   @state() private message = "";
   @state() private pane = "write";
   @state() private confirming = false;
+  private pending = 0;
+  private fileQueue = Promise.resolve();
 
   constructor() {
     super();
@@ -54,6 +56,8 @@ export class FeedbackDialog extends LitElement {
     this.savedToHistory = false;
     this.copied = false;
     this.sending = this.busy = this.confirming = false;
+    this.pending = 0;
+    this.fileQueue = Promise.resolve();
     this.preview = null;
     this.loading = true;
     await this.updateComplete;
@@ -83,24 +87,25 @@ export class FeedbackDialog extends LitElement {
       feedbackErrors[e instanceof Error ? e.message : String(e)] ??
       "Feedback could not be sent. Your draft is still here.";
   }
-  private async changeFiles(action: () => Promise<void>) {
-    if (this.busy || this.issue || this.confirming || this.sending) return;
+  private changeFiles(action: () => Promise<void>) {
+    if (this.issue || this.confirming || this.sending) return Promise.resolve();
     const draft = this.draft;
+    this.pending++;
     this.busy = true;
     this.message = "";
-    try {
-      await action();
-    } catch (e) {
-      if (this.draft === draft) this.error(e);
-    } finally {
-      if (this.draft === draft) this.busy = false;
-    }
+    this.fileQueue = this.fileQueue
+      .then(action)
+      .catch((e: unknown) => {
+        if (this.draft === draft) this.error(e);
+      })
+      .finally(() => {
+        if (this.draft === draft && --this.pending === 0) this.busy = false;
+      });
+    return this.fileQueue;
   }
   private async add(files: File[] | undefined, body: boolean) {
     const draft = this.draft;
     const input = this.querySelector("textarea")!;
-    let start = input.selectionStart,
-      end = input.selectionEnd;
     await this.changeFiles(async () => {
       if (!files) {
         const file = await pickAttachment();
@@ -109,17 +114,17 @@ export class FeedbackDialog extends LitElement {
       for (const file of files) {
         if (draft !== this.draft) return;
         const inline = body && (await isFeedbackImage(file));
-        const next = await draft.add(file, inline, start, end);
+        const next = await draft.add(file, inline, input.selectionStart, input.selectionEnd);
         if (draft !== this.draft) return;
-        if (inline) start = end = next;
         this.edited();
+        if (inline) {
+          await this.updateComplete;
+          input.setSelectionRange(next, next);
+        }
       }
     });
     await this.updateComplete;
-    if (body && draft === this.draft) {
-      input.focus();
-      input.setSelectionRange(start, end);
-    }
+    if (body && draft === this.draft) input.focus();
   }
   private async review() {
     if (!this.preview || this.busy || this.issue || this.confirming) return;

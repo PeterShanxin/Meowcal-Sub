@@ -182,6 +182,13 @@
   background: #0003;
   padding: 8px;
 }
+.feedback-markdown .task-list-item {
+  list-style: none;
+}
+.feedback-markdown .task-list-item input {
+  margin: 0 0.3em 0.2em -1.4em;
+  vertical-align: middle;
+}
 .feedback-markdown table {
   border-collapse: collapse;
 }
@@ -292,6 +299,7 @@ dialog.feedback-confirm {
   }
   .feedback-columns {
     display: block;
+    flex: 1 1 auto;
     overflow: auto;
   }
   .feedback-columns > * {

@@ -341,6 +341,20 @@ for (const width of [1080, 380]) {
   });
 }
 
+test("task list items preview as checkboxes without bullets", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  await dialog(page)
+    .getByLabel("Body", { exact: true })
+    .fill("- [ ] Restarted the app\n- [x] Reinstalled");
+  const items = dialog(page).locator(".feedback-preview li");
+  await expect(items.getByRole("checkbox")).toHaveCount(2);
+  await expect(items.getByRole("checkbox").nth(1)).toBeChecked();
+  expect(
+    await items.evaluateAll((li) => li.map((el) => getComputedStyle(el).listStyleType)),
+  ).toEqual(["none", "none"]);
+});
+
 for (const narrow of [false, true]) {
   const size = narrow ? "narrow" : "wide";
   test(`${size} composer previews inline images and attachment visibility through to a receipt`, async ({
@@ -383,8 +397,11 @@ for (const narrow of [false, true]) {
     await d.getByText("Suggested diagnostics").click();
     await expect(d.getByLabel("Source and translation")).not.toBeChecked();
     await d.getByLabel("Source and translation").check();
-    await expect(row(page, "Source and translation").getByRole("switch")).toBeDisabled();
+    await expect(row(page, "Source and translation")).toContainText("Always encrypted");
+    await expect(row(page, "Source and translation").getByRole("switch")).toHaveCount(0);
+    const writeHeight = (await d.boundingBox())!.height;
     if (narrow) await d.getByRole("button", { name: "Preview", exact: true }).click();
+    expect((await d.boundingBox())!.height).toBe(writeHeight);
     await expect(pub).toContainText("observation.txt");
     await expect(pub).not.toContainText("session-notes.txt");
     await expect(pub).not.toContainText("天文台");
@@ -396,6 +413,10 @@ for (const narrow of [false, true]) {
     await expect(c).toContainText("Inline images: 1. Public files: 1.");
     await expect(c).toContainText("Encrypted for maintainers only: 2");
     await shot("confirm");
+    const heights = await c
+      .locator("footer button")
+      .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().height));
+    expect(heights).toEqual([heights[1], heights[1]]);
     await c.getByRole("button", { name: "Cancel" }).click();
     await postButton(page).click();
     await c.getByRole("button", { name: "Post", exact: true }).click();
@@ -644,7 +665,9 @@ test("receiver limit counts the complete expanded issue in Unicode code points",
   const name = "星".repeat(24) + "_(a).bin";
   await drop(page, name, 3);
   await row(page, name).getByRole("switch").uncheck();
+  await expect(row(page, name)).toContainText("Public (anyone can download)");
   await drop(page, "private.txt", 2);
+  await expect(row(page, "private.txt").getByRole("switch")).toBeChecked();
   await d.getByLabel("Include app version and Windows").check();
   const worstUrl =
     preview.receiverOrigin +
@@ -728,6 +751,44 @@ test("receiver mentions match in URLs, titles, filenames and code", async ({ pag
   await expect(pub).toContainText("＠_＠.bin");
 });
 
+test("files dropped or pasted while another file is processing are all kept in order", async ({
+  page,
+}) => {
+  await start(page);
+  await compose(page);
+  const d = dialog(page),
+    body = d.getByLabel("Body", { exact: true });
+  await body.evaluate(async (input) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    canvas.getContext("2d")!.fillRect(0, 0, 64, 64);
+    const png = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!)));
+    const send = (type: "drop" | "paste", files: File[]) => {
+      const transfer = new DataTransfer();
+      for (const file of files) transfer.items.add(file);
+      input.dispatchEvent(
+        type === "paste"
+          ? new ClipboardEvent("paste", {
+              bubbles: true,
+              cancelable: true,
+              clipboardData: transfer,
+            })
+          : new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
+    };
+    send("drop", [new File([new Uint8Array(4)], "first.bin")]);
+    send("drop", [new File([new Uint8Array(4)], "second.bin")]);
+    send("paste", [new File([png], "a.png", { type: "image/png" })]);
+    send("paste", [new File([png], "b.png", { type: "image/png" })]);
+  });
+  await expect(row(page, "first.bin")).toBeVisible();
+  await expect(row(page, "second.bin")).toBeVisible();
+  await expect(body).toHaveValue(
+    /!\[Screenshot 1\]\(attachment:2\)!\[Screenshot 2\]\(attachment:3\)$/,
+  );
+  await expect(d.getByRole("alert")).toHaveCount(0);
+});
+
 test("zero encrypted items omit the private line in preview and confirmation", async ({ page }) => {
   await start(page);
   await compose(page);
@@ -740,8 +801,10 @@ test("posted attachment rows retain visibility without editing controls", async 
   await start(page);
   await compose(page);
   await drop(page, "notes.bin", 3);
+  await expect(row(page, "notes.bin")).toBeVisible();
   await drop(page, "public.bin", 2);
   await row(page, "public.bin").getByRole("switch").uncheck();
+  await expect(row(page, "public.bin")).toContainText("anyone can download");
   await postButton(page).click();
   await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
   await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();

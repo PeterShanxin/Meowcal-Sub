@@ -32,6 +32,17 @@
   display: flex;
   flex-direction: column;
 }
+@media (max-width: 671px) {
+  .feedback-dialog[open] {
+    height: calc(100dvh - 26px);
+  }
+}
+.feedback-confirm footer .secondary-button {
+  height: 36px;
+  padding: 0 16px;
+  font-size: var(--type-body);
+  border-radius: var(--radius-md);
+}
 .feedback-confirm::backdrop,
 .feedback-dialog::backdrop {
   background: rgb(4 6 10 / 76%);
@@ -175,6 +186,13 @@
 }
 .feedback-material input {
   accent-color: var(--accent);
+}
+.feedback-material-lock {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.feedback-material:has(> .feedback-file input:not(:checked)) :is(pre, img) {
+  opacity: 0.5;
 }
 .feedback-material pre {
   margin: 6px 0 0;
