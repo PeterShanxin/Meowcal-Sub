@@ -69,6 +69,7 @@ fn main() {
             meowcal_sub::feedback::feedback_preview,
             meowcal_sub::feedback::feedback_overlay_received,
             meowcal_sub::feedback_send::feedback_send,
+            meowcal_sub::feedback::attachment::feedback_pick_attachment,
             meowcal_sub::automatic_profile::automatic_profile,
             meowcal_sub::check_repair::check_repair,
             commands::get_settings,

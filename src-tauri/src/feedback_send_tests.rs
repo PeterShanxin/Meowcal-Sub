@@ -1,6 +1,7 @@
 use super::*;
 use axum::{body::Bytes, http::HeaderMap, routing::post, Json, Router};
-use std::io::Read;
+use serde_json::{json, Value};
+use std::io::{Cursor, Read};
 
 #[test]
 fn destination_is_a_build_owned_https_origin() {
@@ -21,56 +22,87 @@ fn destination_is_a_build_owned_https_origin() {
             .unwrap()
             .endpoint
             .path(),
-        "/v2/reports"
+        "/v3/reports"
     );
 }
 
+fn draft() -> Value {
+    json!({"requestId":Uuid::new_v4(), "snapshotId":"fixture", "type":"translation",
+        "description":"A fictional report", "publicReport":{"title":"A title", "basic":true},
+        "materialIds":[], "files":[], "privateFiles":[]})
+}
+
+fn file(name: &str, mime: &str, size: usize) -> Value {
+    json!({"name":name,"type":mime,"size":size})
+}
+
+fn encode(draft: &Value, data: &[u8], recipient: &Recipient) -> Result<Vec<u8>, String> {
+    let json = serde_json::to_vec(draft).unwrap();
+    let mut raw = (json.len() as u32).to_be_bytes().to_vec();
+    raw.extend(json);
+    raw.extend(data);
+    let (request, data) = payload::decode(&raw)?;
+    payload::build(&request, data, recipient)
+}
+
 #[tokio::test]
-async fn only_ciphertext_crosses_the_receiver_boundary() {
+async fn upload_delivers_public_bytes_and_a_separate_encrypted_zip() {
     let team = age::x25519::Identity::generate();
-    let public = team.to_public();
+    let mut request = draft();
     let id = Uuid::new_v4();
-    let caption = "PRIVATE_TEST_CAPTION";
-    let description = "PRIVATE_TEST_DESCRIPTION";
-    let payload = seal(
-        &public,
-        description,
-        vec![("translation.txt".to_owned(), caption.as_bytes().into())],
+    request["requestId"] = json!(id);
+    let png = b"\x89PNG\r\n\x1a\nexample";
+    request["files"] = json!([
+        file("frame.png", "image/png", png.len()),
+        file("example.dat", "application/octet-stream", 2)
+    ]);
+    request["privateFiles"] = json!([
+        file("notes.txt", "application/octet-stream", 6),
+        file("notes.txt", "application/octet-stream", 1)
+    ]);
+    request["description"] = json!("![Moon](attachment:0)");
+    let payload = encode(
+        &request,
+        &[&png[..], b"ABsecret!"].concat(),
+        &team.to_public(),
     )
     .unwrap();
+    let length = payload.len();
     let app = Router::new().route(
-        "/v2/reports",
+        "/v3/reports",
         post(move |headers: HeaderMap, body: Bytes| async move {
             assert_eq!(headers["x-report-id"], id.to_string());
             assert_eq!(headers["x-report-type"], "translation");
             assert_eq!(headers["x-app-version"], env!("CARGO_PKG_VERSION"));
-            assert_eq!(headers["content-type"], "application/octet-stream");
-            assert!(body.starts_with(b"age-encryption.org/v1\n"));
-            for private in [caption, description, "translation.txt"] {
-                assert!(!body
-                    .windows(private.len())
-                    .any(|part| part == private.as_bytes()));
-            }
-            assert!(age::decrypt(&age::x25519::Identity::generate(), &body).is_err());
-            let plaintext = age::decrypt(&team, &body).unwrap();
-            let mut zip = zip::ZipArchive::new(Cursor::new(plaintext)).unwrap();
+            assert_eq!(headers["content-length"], length.to_string());
+            let len = u32::from_be_bytes(body[..4].try_into().unwrap()) as usize;
+            let header: Value = serde_json::from_slice(&body[4..4 + len]).unwrap();
+            assert_eq!(
+                header,
+                json!({"title":"A title", "description":"![Moon](attachment:0)", "basic":true,
+            "encrypted":2,"files":request["files"]})
+            );
+            assert_eq!(&body[4 + len..4 + len + png.len()], png);
+            assert_eq!(&body[4 + len + png.len()..][..2], b"AB");
+            let cipher = &body[4 + len + png.len() + 2..];
+            assert!(cipher.starts_with(b"age-encryption.org/v1\n"));
+            assert!(!body.windows(9).any(|s| s == b"notes.txt"));
+            let plain = age::decrypt(&team, cipher).unwrap();
+            let mut zip = zip::ZipArchive::new(Cursor::new(plain)).unwrap();
             assert_eq!(zip.len(), 2);
-            for (name, expected) in [
-                ("description.txt", description),
-                ("translation.txt", caption),
-            ] {
-                let mut actual = String::new();
-                zip.by_name(name)
+            for (i, content) in ["secret", "!"].iter().enumerate() {
+                let mut text = String::new();
+                zip.by_name(&format!("attachments/{}/notes.txt", i + 1))
                     .unwrap()
-                    .read_to_string(&mut actual)
+                    .read_to_string(&mut text)
                     .unwrap();
-                assert_eq!(actual, expected);
+                assert_eq!(text, *content);
             }
-            Json(serde_json::json!({"issueNumber":184}))
+            Json(json!({"issueNumber":184}))
         }),
     );
     let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}/v2/reports", socket.local_addr().unwrap())
+    let url = format!("http://{}/v3/reports", socket.local_addr().unwrap())
         .parse()
         .unwrap();
     let server = tokio::spawn(async move { axum::serve(socket, app).await.unwrap() });
@@ -85,34 +117,72 @@ async fn only_ciphertext_crosses_the_receiver_boundary() {
 }
 
 #[test]
-fn size_and_archive_names_are_bounded_before_upload() {
-    let recipient = age::x25519::Identity::generate().to_public();
-    for path in ["../private", "local\\file", "C:log", ".hidden"] {
-        assert_eq!(
-            seal(&recipient, "", vec![(path.into(), vec![])]).unwrap_err(),
-            INVALID
-        );
-    }
+fn zero_items_end_at_the_metadata_boundary() {
+    let body = encode(
+        &draft(),
+        &[],
+        &age::x25519::Identity::generate().to_public(),
+    )
+    .unwrap();
     assert_eq!(
-        seal(&recipient, "x", vec![("large".into(), vec![0; MAX_BYTES])]).unwrap_err(),
-        LARGE
+        u32::from_be_bytes(body[..4].try_into().unwrap()) as usize,
+        body.len() - 4
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body[4..]).unwrap()["encrypted"],
+        0
     );
 }
 
 #[test]
-fn public_frame_keeps_metadata_and_ciphertext_separate() {
-    let metadata = PublicMetadata {
-        title: "A title",
-        description: "Public text",
-        basic: true,
-    };
-    let ciphertext = b"fixture ciphertext";
-    let payload = frame(&metadata, ciphertext.to_vec()).unwrap();
-    let length = u32::from_be_bytes(payload[..4].try_into().unwrap()) as usize;
-    let header: serde_json::Value = serde_json::from_slice(&payload[4..4 + length]).unwrap();
+fn attachment_limits_and_untrusted_ipc_are_checked_before_upload() {
+    let key = age::x25519::Identity::generate().to_public();
+    let mut req = draft();
+    let binary = "application/octet-stream";
+    for name in ["../escape", "C:log", "..", "a\\u{85}b", "a/b", "a\\\\b"] {
+        req["privateFiles"] = json!([file(name, binary, 1)]);
+        assert_eq!(encode(&req, b"x", &key).unwrap_err(), "FEEDBACK_FILE_NAME");
+    }
+    req["privateFiles"] = json!(vec![file("a", binary, 0); 65]);
     assert_eq!(
-        header,
-        serde_json::json!({"title":"A title","description":"Public text","basic":true})
+        encode(&req, &[], &key).unwrap_err(),
+        "FEEDBACK_PRIVATE_COUNT"
     );
-    assert_eq!(&payload[4 + length..], ciphertext);
+    req["privateFiles"] = json!([]);
+    req["files"] = json!(vec![file("a", binary, 1); 9]);
+    assert_eq!(
+        encode(&req, &[], &key).unwrap_err(),
+        "FEEDBACK_PUBLIC_COUNT"
+    );
+    for (meta, data, error) in [
+        (file("a", "image/gif", 1), &b"x"[..], "FEEDBACK_FILE_TYPE"),
+        (file("a", "text/html", 1), b"x", "FEEDBACK_FILE_TYPE"),
+        (file("a", binary, 0), b"", "FEEDBACK_PUBLIC_FILE_SIZE"),
+        (
+            file("a", binary, (10 << 20) + 1),
+            b"",
+            "FEEDBACK_PUBLIC_FILE_SIZE",
+        ),
+        (file("a", binary, 2), b"x", INVALID),
+        (file("a", binary, 1), b"xy", INVALID),
+    ] {
+        req["files"] = json!([meta]);
+        assert_eq!(encode(&req, data, &key).unwrap_err(), error);
+    }
+    req["files"] = json!([
+        file("a", binary, 10 << 20),
+        file("b", binary, 10 << 20),
+        file("c", binary, 1)
+    ]);
+    assert_eq!(
+        encode(&req, &vec![0; (20 << 20) + 1], &key).unwrap_err(),
+        "FEEDBACK_PUBLIC_TOTAL"
+    );
+    req["files"] = json!([]);
+    req["description"] = json!("[missing](attachment:0)");
+    assert_eq!(encode(&req, &[], &key).unwrap_err(), "FEEDBACK_REFERENCE");
+    req["description"] = json!("fixture");
+    req["privateFiles"] = json!([file("a", binary, 16 << 20)]);
+    assert_eq!(encode(&req, &vec![0; 16 << 20], &key).unwrap_err(), LARGE);
+    assert!(payload::decode(&[0, 1, 0, 0]).is_err());
 }
