@@ -85,13 +85,27 @@
   }
 }
 
+.repair-results .list-row {
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, auto);
+}
+
+.repair-results dd {
+  min-width: 0;
+  margin: 0;
+}
+
 .repair-outcome {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
   text-align: end;
 }
 
-.repair-install {
-  display: block;
-  margin-block-start: 6px;
-  margin-inline-start: auto;
+.repair-outcome > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--control-sm);
+  white-space: normal;
 }

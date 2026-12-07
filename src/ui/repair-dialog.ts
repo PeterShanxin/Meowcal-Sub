@@ -171,26 +171,28 @@ export class RepairDialog extends LitElement {
         ${
           report && !this.working
             ? html`${this.error ? nothing : html`<p role="status">${t(summary)}</p>`}
-                <dl class="list">
+                <dl class="list repair-results">
                   ${(Object.keys(labels) as (keyof Report)[]).map((key) => {
                     const row = report[key];
                     return html`<div class="list-row">
                       <dt>${t(labels[key])}</dt>
                       <dd>
-                        <span class="repair-outcome">${t(outcomes[row.state])}</span>
-                        ${
-                          key === "acceleration" &&
-                          this.accelerationEligible &&
-                          this.snapshot.automatic?.canDownload
-                            ? html`<button
-                                type="button"
-                                class="secondary-button repair-install"
-                                @click=${() => this.check(false, true)}
-                              >
-                                ${t("Install acceleration ({size} MiB)", { size: Math.ceil(this.snapshot.automatic.downloadBytes / 1048576) })}
-                              </button>`
-                            : nothing
-                        }
+                        <div class="repair-outcome">
+                          <span>${t(outcomes[row.state])}</span>
+                          ${
+                            key === "acceleration" &&
+                            this.accelerationEligible &&
+                            this.snapshot.automatic?.canDownload
+                              ? html`<button
+                                  type="button"
+                                  class="secondary-button"
+                                  @click=${() => this.check(false, true)}
+                                >
+                                  ${t("Install acceleration ({size} MiB)", { size: Math.ceil(this.snapshot.automatic.downloadBytes / 1048576) })}
+                                </button>`
+                              : nothing
+                          }
+                        </div>
                         ${
                           row.detail
                             ? html`<details>
