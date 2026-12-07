@@ -26,9 +26,17 @@ This supersedes the plain-text and public-image restrictions in
 ## Consequences
 
 The receiver hosts public files because the GitHub issue-creation API accepts
-text. A separate R2 bucket lets public links survive private archive expiry
-and lets maintainers remove an individual public file. Anyone with its URL
-can download and copy it. Operators own storage growth and removal requests.
+text. A separate R2 bucket isolates public downloads from protected archives
+and supports removal of an individual file. The scheduled sweep deletes public
+files 30 days after verified issue closure. Reopening before expiry resets the
+clock. Old issues can show broken images.
+
+An unlinked public upload expires after one day if issue creation was never
+attempted or was definitively rejected. If creation may have succeeded, the
+receiver first searches for the issue. A match starts linked retention. An
+empty result defers deletion and repeats the search daily. A GitHub outage
+defers verification. Unlinked private archives retain their 30-day policy.
+Anyone with a public URL can keep a copy. Operators handle removal requests.
 
 V1 and v2 retain their original disclosure rules. Deploy the v3 receiver
 before distributing a v3 client.

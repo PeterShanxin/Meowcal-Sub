@@ -1,41 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fixture } from "./test-fixture.mjs";
+import { fixture, draft, id, sendV3 as send } from "./test-fixture.mjs";
 
-const draft = {
-  title: "Example",
-  description: "Example report",
-  basic: false,
-  encrypted: 0,
-  files: [],
-};
-const id = "d33a1856-352a-4cb7-bff9-04ab2c17d174";
 const png = Buffer.from("89504e470d0a1a0a", "hex");
 const bin = Buffer.from([1, 2, 3]);
 const archive = Buffer.from("age-encryption.org/v1\n" + "fixture".repeat(20));
 const image = { name: "测试 (1).png", type: "image/png", size: png.length };
 const binary = { name: "@sample [notes].bin", type: "application/octet-stream", size: bin.length };
-
-function send(f, meta = {}, parts = [], options = {}) {
-  const json = options.json ?? Buffer.from(JSON.stringify({ ...draft, ...meta }));
-  const prefix = Buffer.alloc(4);
-  prefix.writeUInt32BE(options.length ?? json.length);
-  const body = Buffer.concat([prefix, json, ...parts]);
-  return f.doFetch(
-    new Request("https://feedback.test/v3/reports", {
-      method: "POST",
-      body,
-      headers: {
-        "X-Report-Id": options.id ?? id,
-        "X-App-Version": "0.12.2",
-        "X-Report-Type": "other",
-        "Content-Type": "application/octet-stream",
-        "Content-Length": String(body.length),
-        ...options.headers,
-      },
-    }),
-  );
-}
 
 test("v3 publishes Markdown and public bytes, and keeps the archive behind authenticated retrieval", async (t) => {
   const f = fixture(t);
@@ -96,7 +67,7 @@ test("v3 publishes Markdown and public bytes, and keeps the archive behind authe
   f.db.exec("UPDATE reports SET next_check=0");
   await f.sweep();
   assert.equal(f.stored.size, 0);
-  assert.equal((await f.doFetch(new Request(urls[0]))).status, 200);
+  assert.equal((await f.doFetch(new Request(urls[0]))).status, 404);
 });
 
 test("v3 rejects invalid metadata, references and archive framing before storing files", async (t) => {
@@ -330,7 +301,7 @@ test("v3 recovery follows the generated receipt when another issue quotes it", a
   f.failCreate();
   const meta = { files: [binary] };
   assert.equal((await send(f, meta, [bin])).status, 503);
-  f.db.prepare("UPDATE reports SET attempted=1,created=1 WHERE id=?").run(id);
+  f.db.prepare("UPDATE reports SET attempted=1,created=1,next_check=0 WHERE id=?").run(id);
   assert.equal((await send(f, meta, [Buffer.from([8, 8, 8])])).status, 409);
   assert.deepEqual(await (await send(f, meta, [bin])).json(), { issueNumber: 2 });
   assert.equal(f.publicFiles.size, 1);

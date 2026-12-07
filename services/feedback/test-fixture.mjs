@@ -37,6 +37,9 @@ export function fixture(t, beforeMigration) {
         if (!publicFiles.has(key)) publicFiles.set(key, { body: bytes, ...options });
       },
       get: async (key) => publicFiles.get(key),
+      delete: async (keys) => {
+        for (const key of keys) publicFiles.delete(key);
+      },
     },
     GITHUB_APP_ID: "123",
     ARCHIVE_READ_TOKEN: "x".repeat(48),
@@ -80,6 +83,7 @@ export function fixture(t, beforeMigration) {
       });
     }
     if (opts.method === "POST") {
+      if (service.rejectCreation) return Response.json({}, { status: 422 });
       assert.equal(url, "https://api.github.com/repos/PeterShanxin/Meowcal-Sub/issues");
       issues.push(JSON.parse(opts.body));
       if (maybeCreated) throw new Error("network timed out after GitHub accepted POST");
@@ -126,4 +130,34 @@ export function fixture(t, beforeMigration) {
       maybeCreated = true;
     },
   };
+}
+
+export const draft = {
+  title: "Example",
+  description: "Example report",
+  basic: false,
+  encrypted: 0,
+  files: [],
+};
+export const id = "d33a1856-352a-4cb7-bff9-04ab2c17d174";
+
+export function sendV3(f, meta = {}, parts = [], options = {}) {
+  const json = options.json ?? Buffer.from(JSON.stringify({ ...draft, ...meta }));
+  const prefix = Buffer.alloc(4);
+  prefix.writeUInt32BE(options.length ?? json.length);
+  const body = Buffer.concat([prefix, json, ...parts]);
+  return f.doFetch(
+    new Request("https://feedback.test/v3/reports", {
+      method: "POST",
+      body,
+      headers: {
+        "X-Report-Id": options.id ?? id,
+        "X-App-Version": "0.12.2",
+        "X-Report-Type": "other",
+        "Content-Type": "application/octet-stream",
+        "Content-Length": String(body.length),
+        ...options.headers,
+      },
+    }),
+  );
 }

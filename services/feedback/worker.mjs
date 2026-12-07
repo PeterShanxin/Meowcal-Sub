@@ -2,7 +2,12 @@ import { markdownIssue } from "./markdown.mjs";
 import { newFileId, readPublicFile, storePublicFiles } from "./v3.mjs";
 import { isPublic, isV3, minBytes, maxBytes, readSubmission } from "./submission.mjs";
 import { createIssue, issuePayload, findIssue, installationToken, validType } from "./github.mjs";
-import { ARCHIVE_GRACE, ArchiveRetention, migrateRetention } from "./retention.mjs";
+import {
+  ARCHIVE_GRACE,
+  PUBLIC_ORPHAN_GRACE,
+  ReportRetention,
+  migrateRetention,
+} from "./retention.mjs";
 
 const DAILY_REPORTS = 120;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -89,7 +94,6 @@ export class ReportLedger {
       attempted INTEGER, issue INTEGER UNIQUE
     )`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS report_day ON reports(created)");
-    migrateRetention(this.sql);
     const columns = new Set(
       this.sql
         .exec("PRAGMA table_info(reports)")
@@ -101,7 +105,8 @@ export class ReportLedger {
     if (!columns.has("has_archive"))
       this.sql.exec("ALTER TABLE reports ADD COLUMN has_archive INTEGER NOT NULL DEFAULT 1");
     if (!columns.has("file_ids")) this.sql.exec("ALTER TABLE reports ADD COLUMN file_ids TEXT");
-    this.retention = new ArchiveRetention(this);
+    migrateRetention(this.sql);
+    this.retention = new ReportRetention(this);
   }
 
   one(query, ...args) {
@@ -116,12 +121,19 @@ export class ReportLedger {
     if (request.method === "GET") {
       const number = Number(new URL(request.url).pathname.split("/")[3]);
       const row = this.one("SELECT * FROM reports WHERE issue=?", number);
-      if (!row) return reply(404);
+      if (!row || !row.has_archive || row.archive_state === 2) return reply(404);
       let token;
       const getToken = () => (token ??= this.token());
       let status;
       for (let page = 0; page < 8; page++) {
-        status = await this.retention.review(row, getToken);
+        try {
+          status = await this.retention.review(row, getToken);
+        } catch (error) {
+          // A failed public-object delete cannot restore an expired private archive.
+          if (this.one("SELECT archive_state FROM reports WHERE id=?", row.id).archive_state === 2)
+            return reply(404);
+          throw error;
+        }
         if (status !== "pending" || this.uploading.has(row.id)) break;
       }
       if (status !== "available") return reply(status === "gone" ? 404 : 503);
@@ -136,10 +148,13 @@ export class ReportLedger {
     if (!report) return reply(400);
     const { id, type, version } = report;
     const existing = this.one("SELECT * FROM reports WHERE id=?", id);
+    const hasFiles = existing?.file_ids && existing.file_ids !== "[]";
     const expired =
       existing &&
       !existing.issue &&
-      (existing.archive_state || Date.now() >= existing.created + ARCHIVE_GRACE);
+      (existing.archive_state ||
+        (hasFiles && existing.public_state !== 0) ||
+        Date.now() >= existing.created + (hasFiles ? PUBLIC_ORPHAN_GRACE : ARCHIVE_GRACE));
     if (existing) {
       if (
         existing.version !== version ||
@@ -169,8 +184,9 @@ export class ReportLedger {
       if (existing && isPublic(request) && existing.public_digest !== submission.digest)
         return reply(409);
       if (expired) {
+        if (hasFiles && existing.attempted && existing.next_check > Date.now()) return reply(503);
         this.uploading.delete(id);
-        return await this.expiredReceipt(existing);
+        return await this.expiredReceipt(existing, hasFiles);
       }
       if (existing?.issue) return reply(200, { issueNumber: existing.issue });
       if (existing?.attempted) {
@@ -194,12 +210,15 @@ export class ReportLedger {
     }
   }
 
-  async expiredReceipt(existing) {
+  async expiredReceipt(existing, hasFiles = false) {
     await this.retention.review(existing, () => this.token());
-    const row = this.one("SELECT issue,archive_state FROM reports WHERE id=?", existing.id);
+    const row = this.one(
+      "SELECT issue,archive_state,public_state FROM reports WHERE id=?",
+      existing.id,
+    );
     return row.issue
       ? reply(200, { issueNumber: row.issue })
-      : reply(row.archive_state ? 410 : 503);
+      : reply(row.archive_state || (hasFiles && row.public_state > 0) ? 410 : 503);
   }
 
   async submit(report, { ciphertext, files, digest }, ids, payload) {
@@ -207,16 +226,17 @@ export class ReportLedger {
     const now = Date.now();
     const today = now - (now % 86400000);
     this.sql.exec(
-      `INSERT OR IGNORE INTO reports (id,type,version,created,next_check,public_digest,has_archive,file_ids)
-      SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM reports WHERE created>=?)<?`,
+      `INSERT OR IGNORE INTO reports (id,type,version,created,next_check,public_digest,has_archive,file_ids,public_state)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM reports WHERE created>=?)<?`,
       id,
       type,
       version,
       now,
-      now + ARCHIVE_GRACE,
+      now + (ids?.length ? PUBLIC_ORPHAN_GRACE : ARCHIVE_GRACE),
       digest,
       Number(!!ciphertext.length),
       ids ? JSON.stringify(ids) : null,
+      ids?.length ? 0 : 2,
       today,
       DAILY_REPORTS,
     );

@@ -204,8 +204,11 @@ deletes the encrypted archive when its linked issue has been closed for 30 days.
 The v2 receiver accepts reviewed plain text and optional encrypted evidence.
 The unreleased v3 receiver accepts reviewed Markdown, public files and an optional
 encrypted archive. The ledger binds retries to the metadata and ordered public
-file digests. Public file URLs read a separate R2 bucket. The 30-day archive
-sweep and authenticated archive route use only the private bucket.
+file digests. Public file URLs read a separate R2 bucket. The authenticated archive
+route reads only the private bucket. Both buckets share the closure-history check and 30-day linked
+retention. Unlinked public objects expire after one day unless issue creation
+may have succeeded. In that case the ledger reconciles the issue first.
+Unlinked private archives retain their 30-day deadline.
 See [ADR-0010](adr/0010-markdown-feedback.md) and the
 [receiver contract](../services/feedback/README.md#public-reports-unreleased).
 

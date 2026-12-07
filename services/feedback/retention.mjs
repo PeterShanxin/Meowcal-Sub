@@ -1,6 +1,7 @@
 import { issueHistory } from "./github.mjs";
 
 const DAY = 86400000;
+export const PUBLIC_ORPHAN_GRACE = DAY;
 export const ARCHIVE_GRACE = 30 * DAY;
 const RETRY = 5 * 60000;
 const BATCH = 8;
@@ -19,12 +20,20 @@ export function migrateRetention(sql) {
       sql.exec("ALTER TABLE reports ADD COLUMN " + name + " " + definition);
     }
   }
-  sql.exec(
-    "CREATE INDEX IF NOT EXISTS archive_due ON reports(next_check,id) WHERE archive_state<2",
-  );
+  if (!existing.some((column) => column.name === "public_state")) {
+    sql.exec("ALTER TABLE reports ADD COLUMN public_state INTEGER NOT NULL DEFAULT 2");
+    // Earlier public-only receipts already marked the absent archive deleted.
+    // An actual expired archive, however, carries a verified deletion decision.
+    sql.exec(`UPDATE reports SET
+      public_state=CASE WHEN has_archive=1 AND archive_state>0 THEN 1 ELSE 0 END,
+      next_check=0 WHERE file_ids IS NOT NULL AND file_ids!='[]'`);
+    sql.exec("DROP INDEX IF EXISTS archive_due");
+  }
+  sql.exec(`CREATE INDEX IF NOT EXISTS retention_due ON reports(next_check,id)
+    WHERE archive_state<2 OR public_state<2`);
 }
 
-export class ArchiveRetention {
+export class ReportRetention {
   constructor(ledger) {
     this.ledger = ledger;
     this.active = new Map();
@@ -35,7 +44,7 @@ export class ArchiveRetention {
     if (this.active.has(row.id)) return this.active.get(row.id);
     // Earlier rows in a sweep can await network I/O while this row changes.
     row = this.ledger.one("SELECT * FROM reports WHERE id=?", row.id);
-    if (row.archive_state === 2) return "gone";
+    if (row.archive_state === 2 && row.public_state === 2) return "gone";
     if (this.ledger.uploading.has(row.id)) return "pending";
     const operation = this.check(row, getToken);
     this.active.set(row.id, operation);
@@ -46,26 +55,54 @@ export class ArchiveRetention {
     }
   }
 
-  async purge(id) {
+  async purge(row, archiveDue) {
     const { sql, env } = this.ledger;
-    // The tombstone prevents disclosure and re-upload even if R2 is temporarily down.
-    sql.exec("UPDATE reports SET archive_state=1, next_check=? WHERE id=?", Date.now() + RETRY, id);
-    await env.ARCHIVES.delete("reports/" + id);
-    sql.exec("UPDATE reports SET archive_state=2 WHERE id=?", id);
-    return "gone";
+    const archive = archiveDue && row.archive_state < 2;
+    const files = row.public_state < 2;
+    // Persist both decisions before either delete. A partial R2 failure retries
+    // by the same keys, independently of later GitHub availability.
+    sql.exec(
+      `UPDATE reports SET
+      archive_state=CASE WHEN ? THEN 1 ELSE archive_state END,
+      public_state=CASE WHEN ? THEN 1 ELSE public_state END, next_check=? WHERE id=?`,
+      Number(archive),
+      Number(files),
+      Date.now() + RETRY,
+      row.id,
+    );
+    try {
+      if (archive) {
+        if (row.has_archive) await env.ARCHIVES.delete("reports/" + row.id);
+        sql.exec("UPDATE reports SET archive_state=2 WHERE id=?", row.id);
+      }
+    } finally {
+      if (files) {
+        await env.PUBLIC_FILES.delete(JSON.parse(row.file_ids));
+        sql.exec("UPDATE reports SET public_state=2 WHERE id=?", row.id);
+      }
+    }
+    if (!archiveDue)
+      sql.exec("UPDATE reports SET next_check=? WHERE id=?", row.created + ARCHIVE_GRACE, row.id);
+    return archiveDue ? "gone" : "pending";
   }
 
   async check(row, getToken) {
     const { sql } = this.ledger;
     const now = Date.now();
-    if (row.archive_state === 1) return this.purge(row.id);
-    sql.exec("UPDATE reports SET next_check=? WHERE id=? AND archive_state=0", now + RETRY, row.id);
+    const archiveDue =
+      row.archive_state === 1 ||
+      !!row.issue ||
+      !row.has_archive ||
+      now >= row.created + ARCHIVE_GRACE;
+    if (row.archive_state === 1 || row.public_state === 1) return this.purge(row, archiveDue);
+    sql.exec("UPDATE reports SET next_check=? WHERE id=?", now + RETRY, row.id);
     if (!row.issue) {
-      if (row.created + ARCHIVE_GRACE > now) {
-        sql.exec("UPDATE reports SET next_check=? WHERE id=?", row.created + ARCHIVE_GRACE, row.id);
+      const due = row.created + (row.public_state === 0 ? PUBLIC_ORPHAN_GRACE : ARCHIVE_GRACE);
+      if (due > now) {
+        sql.exec("UPDATE reports SET next_check=? WHERE id=?", due, row.id);
         return "pending";
       }
-      if (!row.attempted) return this.purge(row.id);
+      if (!row.attempted) return this.purge(row, archiveDue);
       const found = await this.ledger.lookup(row, await getToken());
       if (!found) {
         // A maintainer can edit the issue body and remove its searchable reference.
@@ -73,7 +110,7 @@ export class ArchiveRetention {
         return "pending";
       }
       this.ledger.receipt(row.id, found);
-      row = { ...row, issue: found };
+      row = this.ledger.one("SELECT * FROM reports WHERE id=?", row.id);
     }
     const page = await issueHistory(row.issue, row.history_cursor, await getToken());
     let closed = row.closed_at;
@@ -81,7 +118,7 @@ export class ArchiveRetention {
       if (event.type === "ClosedEvent" && closed === null) {
         closed = event.time;
       } else if (event.type === "ReopenedEvent" && closed !== null && event.time >= closed) {
-        if (event.time >= closed + ARCHIVE_GRACE) return this.purge(row.id);
+        if (event.time >= closed + ARCHIVE_GRACE) return this.purge(row, true);
         closed = null;
       } else {
         throw new Error("Inconsistent issue timeline");
@@ -97,13 +134,13 @@ export class ArchiveRetention {
           throw new Error("Issue closure timestamps disagree");
         closed = page.closedAt;
       }
-      if (closed !== null && now >= closed + ARCHIVE_GRACE) return this.purge(row.id);
+      if (closed !== null && now >= closed + ARCHIVE_GRACE) return this.purge(row, true);
     }
     const next = page.more
       ? now
       : Math.min(now + DAY, closed === null ? Infinity : closed + ARCHIVE_GRACE);
     sql.exec(
-      "UPDATE reports SET closed_at=?, history_cursor=?, next_check=? WHERE id=? AND archive_state=0",
+      "UPDATE reports SET closed_at=?, history_cursor=?, next_check=? WHERE id=?",
       closed,
       page.cursor ?? row.history_cursor,
       next,
@@ -118,7 +155,7 @@ export class ArchiveRetention {
     try {
       const rows = this.ledger.sql
         .exec(
-          "SELECT * FROM reports WHERE archive_state<2 AND next_check<=? ORDER BY next_check,id LIMIT ?",
+          "SELECT * FROM reports WHERE (archive_state<2 OR public_state<2) AND next_check<=? ORDER BY next_check,id LIMIT ?",
           Date.now(),
           BATCH,
         )

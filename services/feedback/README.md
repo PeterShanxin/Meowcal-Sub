@@ -34,8 +34,8 @@ archive. V3 publishes reviewed Markdown and the files the user marks public.
 **Provision public storage.** Create the R2 bucket `meowcal-feedback-public-files`
 and bind it as `PUBLIC_FILES` as shown in `wrangler.toml`. Keep direct public
 access disabled on both buckets. Leave the public bucket without an expiration
-rule. The Worker serves its objects through the public file route. The 30-day
-archive job uses only `ARCHIVES`.
+rule. The Worker serves its objects through the public file route. The scheduled
+job deletes public objects from this bucket and ciphertext from `ARCHIVES`.
 
 **Send a report.** Use `POST /v3/reports` with the v1 receipt headers, exact
 content length and upload quotas. Start with a four-byte big-endian metadata
@@ -62,8 +62,9 @@ Use `![label](attachment:0)` or `[label](attachment:0)` for the first public
 file. The receiver expands the destination to an HTTPS URL. It lists files
 outside inline images with their names and byte sizes. A protected retrieval
 link gives the client-reported encrypted count. User and team mentions use a
-fullwidth `＠` sign, including mentions in link labels. If the complete body
-exceeds 65,536 Unicode characters, the receiver returns HTTP 413 with
+fullwidth `＠` sign whenever the preceding character is not an ASCII letter or digit.
+This also applies to code, link labels and URL paths such as `/@user`. If the
+complete body exceeds 65,536 Unicode characters, the receiver returns HTTP 413 with
 `{"error":"FEEDBACK_BODY_TOO_LONG"}` before writing any file.
 
 Reuse the same report ID, metadata bytes and public file bytes for a retry.
@@ -73,9 +74,8 @@ report ID. The first stored ciphertext remains available through protected retri
 **Remove a public file.** Copy the 32-character file ID following `/v1/files/`
 from the issue link. Delete the object with that exact key in
 `meowcal-feedback-public-files`. Remove the link from the issue. If an issue
-is deleted, remove its public objects too. Closing an issue does not remove
-public files. The origin returns 404 for a deleted object. Browsers and image
-proxies can retain cached copies, and recipients can keep downloads.
+is deleted, remove its public objects too. The origin returns 404 for a deleted
+object. Browsers and image proxies can retain cached copies, and recipients can keep downloads.
 
 Public uploads can contain harmful content and consume storage after an issue
 closes. Before enabling v3, assign a maintainer to handle removal requests and
@@ -93,11 +93,25 @@ The private `GET /v1/issues/{number}/archive` route requires the archive-read be
 
 ## Archive retention
 
-The receiver deletes its copy of the encrypted report and attachments once the linked issue has been closed for 30 days. The public issue and delivery receipt remain available. Maintainers manage any ZIP they have already downloaded.
+The same scheduled check deletes public files and the private archive once
+their linked issue has been closed for 30 days. Reopening before expiry resets
+the clock. Reopening after expiry does not restore files. Public-only reports
+use the same verified issue history. Old issue links can return 404.
+
+For an unlinked report with public files, the first check is due one day after
+upload. If creation was never attempted or GitHub definitively rejected it,
+delete the public objects. Keep any private archive on its 30-day schedule.
+If creation may have succeeded, first search for the issue. A verified match
+links the report and applies the closure rule. An empty search keeps both
+kinds of data and schedules another lookup in one day. If GitHub is unavailable,
+defer the decision. The public issue and delivery receipt survive file expiry.
 
 Deploy the scheduled trigger in the checked-in Wrangler configuration along with the Worker. It reviews up to eight due reports every five minutes. The cleanup job and the download route verify issue history with the existing GitHub App installation. If GitHub is unavailable, retry the download later. The service defers deletion until it can verify expiry. The ledger migrates existing rows automatically and applies the same policy to older linked reports.
 
-At 30 days, cleanup can delete an unlinked upload if no issue creation was attempted or GitHub definitively rejected the attempt. If creation may have succeeded, cleanup searches for the issue. A match links the archive and applies the issue's retention history. An empty search result can reflect an edited issue body or indexing delay. In that case, the archive stays private and cleanup retries the lookup daily. See the delivery recovery procedure above for manual reconciliation.
+Unlinked private archives expire after 30 days when issue creation was never
+attempted or was definitively rejected. Uncertain creation requires the same
+lookup and daily retry. Issue edits and search indexing delays can prevent a
+match. Use the delivery recovery procedure above for manual reconciliation.
 
 Run `node --test services/feedback/worker.test.mjs` from the repository root for the intake, privacy, authorization, concurrency and retry tests. With Wrangler 4.165.0, `wrangler deploy --dry-run` from this directory verifies the bundle and binding declarations locally.
 

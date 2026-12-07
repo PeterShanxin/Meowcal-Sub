@@ -179,11 +179,6 @@ test("workerd keeps v3 file URLs stable and serves only public bytes without cre
     Buffer.from(await (await runtime.dispatchFetch(url, auth)).arrayBuffer()),
     archive,
   );
-  events.push({
-    __typename: "ClosedEvent",
-    createdAt: new Date(Date.now() - 31 * 86400000).toISOString(),
-  });
-  assert.equal((await runtime.dispatchFetch(url, auth)).status, 404);
   for (const [i, url] of urls.entries()) {
     const response = await runtime.dispatchFetch(url);
     assert.equal(response.status, 200);
@@ -194,11 +189,14 @@ test("workerd keeps v3 file URLs stable and serves only public bytes without cre
       i ? "application/octet-stream" : "image/gif",
     );
   }
-  const removedId = new URL(urls[0]).pathname.split("/")[3];
-  await pub.delete(removedId);
-  assert.equal((await runtime.dispatchFetch(urls[0])).status, 404);
+  events.push({
+    __typename: "ClosedEvent",
+    createdAt: new Date(Date.now() - 31 * 86400000).toISOString(),
+  });
+  assert.equal((await runtime.dispatchFetch(url, auth)).status, 404);
+  for (const fileUrl of urls) assert.equal((await runtime.dispatchFetch(fileUrl)).status, 404);
   assert.deepEqual(await (await send()).json(), { issueNumber: 184 });
-  assert.equal(await pub.get(removedId), null);
+  assert.equal((await pub.list()).objects.length, 0);
 });
 
 test("workerd accepts a v3 upload at all three byte ceilings", async (t) => {
@@ -232,4 +230,41 @@ test("workerd accepts a v3 upload at all three byte ceilings", async (t) => {
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { issueNumber: 184 });
+});
+
+test("workerd scheduled sweep expires a linked public-only report", async (t) => {
+  const { runtime, events, issues } = fixture(t);
+  const json = Buffer.from(
+    JSON.stringify({
+      title: "Example",
+      description: "Download",
+      basic: false,
+      encrypted: 0,
+      files: [{ name: "example.bin", type: "application/octet-stream", size: 1 }],
+    }),
+  );
+  const frame = Buffer.alloc(4 + json.length + 1);
+  frame.writeUInt32BE(json.length);
+  json.copy(frame, 4);
+  const result = await runtime.dispatchFetch("https://feedback.test/v3/reports", {
+    method: "POST",
+    body: frame,
+    headers: {
+      "X-Report-Id": randomUUID(),
+      "X-App-Version": "0.12.2",
+      "X-Report-Type": "other",
+      "Content-Type": "application/octet-stream",
+      "Content-Length": String(frame.length),
+    },
+  });
+  assert.equal(result.status, 200);
+  const [url] = issues[0].body.match(/https:\/\/feedback\.test\/v1\/files\/[^)\s]+/);
+  assert.equal((await runtime.dispatchFetch(url)).status, 200);
+  events.push({
+    __typename: "ClosedEvent",
+    createdAt: new Date(Date.now() - 31 * 86400000).toISOString(),
+  });
+  await (await runtime.getWorker()).scheduled();
+  assert.equal((await runtime.dispatchFetch(url)).status, 404);
+  assert.equal((await (await runtime.getR2Bucket("PUBLIC_FILES")).list()).objects.length, 0);
 });
