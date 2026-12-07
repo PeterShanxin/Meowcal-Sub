@@ -206,8 +206,13 @@ test("an abandoned unlinked archive is purged once; an ambiguous accepted issue 
   await f.doFetch(submit());
   f.db.exec("UPDATE reports SET created=1,attempted=2,next_check=0");
   f.service.githubOnline = false;
+  const logged = t.mock.method(console, "error", () => {});
   await assert.rejects(f.sweep());
   assert.equal(f.stored.size, 1);
+  assert.deepEqual(logged.mock.calls[0].arguments, [
+    "Retention review failed",
+    { report: requestId, issue: null, reason: "Issue search unavailable" },
+  ]);
   f.service.githubOnline = true;
   f.db.exec("UPDATE reports SET next_check=0");
   await f.sweep();

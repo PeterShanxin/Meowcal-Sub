@@ -106,7 +106,7 @@ links the report and applies the closure rule. An empty search keeps both
 kinds of data and schedules another lookup in one day. If GitHub is unavailable,
 defer the decision. The public issue and delivery receipt survive file expiry.
 
-Deploy the scheduled trigger in the checked-in Wrangler configuration along with the Worker. It reviews up to eight due reports every five minutes. The cleanup job and the download route verify issue history with the existing GitHub App installation. If GitHub is unavailable, retry the download later. The service defers deletion until it can verify expiry. The ledger migrates existing rows automatically and applies the same policy to older linked reports.
+Deploy the scheduled trigger in the checked-in Wrangler configuration along with the Worker. It reviews up to eight due reports every five minutes. The cleanup job and the download route verify issue history with the existing GitHub App installation. If GitHub is unavailable, retry the download later. The service defers deletion until it can verify expiry. Each deferred review logs the report ID, issue number and error message. Observability stays disabled, so run `wrangler tail` to read them. The ledger migrates existing rows automatically and applies the same policy to older linked reports.
 
 Unlinked private archives expire after 30 days when issue creation was never
 attempted or was definitively rejected. Uncertain creation requires the same
