@@ -85,7 +85,13 @@
   }
 }
 
+.repair-outcome {
+  display: block;
+  text-align: end;
+}
+
 .repair-install {
   display: block;
-  margin-top: 6px;
+  margin-block-start: 6px;
+  margin-inline-start: auto;
 }

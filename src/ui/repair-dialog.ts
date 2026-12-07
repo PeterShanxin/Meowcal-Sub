@@ -177,7 +177,7 @@ export class RepairDialog extends LitElement {
                     return html`<div class="list-row">
                       <dt>${t(labels[key])}</dt>
                       <dd>
-                        ${t(outcomes[row.state])}
+                        <span class="repair-outcome">${t(outcomes[row.state])}</span>
                         ${
                           key === "acceleration" &&
                           this.accelerationEligible &&

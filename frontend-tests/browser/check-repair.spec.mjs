@@ -135,6 +135,21 @@ test("a skipped acceleration offer stays installable in Repair and retries witho
   const dialog = page.getByRole("dialog", { name: "Check & Repair" });
   const install = dialog.getByRole("button", { name: "Install acceleration (108 MiB)" });
   await expect(install).toBeVisible();
+  const statusEnds = await dialog.locator("dd").evaluateAll((cells) =>
+    cells.map((cell) => {
+      const status = document.createRange();
+      status.selectNodeContents(
+        cell.querySelector(".repair-outcome") ??
+          [...cell.childNodes].find(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+          ),
+      );
+      return status.getBoundingClientRect().right;
+    }),
+  );
+  const installBounds = await install.boundingBox();
+  expect(Math.max(...statusEnds) - Math.min(...statusEnds)).toBeLessThanOrEqual(1);
+  expect(Math.abs(installBounds.x + installBounds.width - statusEnds[0])).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => window.repairActions)).toEqual([false]);
   await install.click();
   await expect(dialog.getByRole("alert")).toContainText("installation did not finish");
