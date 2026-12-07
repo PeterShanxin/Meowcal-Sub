@@ -751,6 +751,44 @@ test("receiver mentions match in URLs, titles, filenames and code", async ({ pag
   await expect(pub).toContainText("＠_＠.bin");
 });
 
+test("files dropped or pasted while another file is processing are all kept in order", async ({
+  page,
+}) => {
+  await start(page);
+  await compose(page);
+  const d = dialog(page),
+    body = d.getByLabel("Body", { exact: true });
+  await body.evaluate(async (input) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    canvas.getContext("2d")!.fillRect(0, 0, 64, 64);
+    const png = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!)));
+    const send = (type: "drop" | "paste", files: File[]) => {
+      const transfer = new DataTransfer();
+      for (const file of files) transfer.items.add(file);
+      input.dispatchEvent(
+        type === "paste"
+          ? new ClipboardEvent("paste", {
+              bubbles: true,
+              cancelable: true,
+              clipboardData: transfer,
+            })
+          : new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
+    };
+    send("drop", [new File([new Uint8Array(4)], "first.bin")]);
+    send("drop", [new File([new Uint8Array(4)], "second.bin")]);
+    send("paste", [new File([png], "a.png", { type: "image/png" })]);
+    send("paste", [new File([png], "b.png", { type: "image/png" })]);
+  });
+  await expect(row(page, "first.bin")).toBeVisible();
+  await expect(row(page, "second.bin")).toBeVisible();
+  await expect(body).toHaveValue(
+    /!\[Screenshot 1\]\(attachment:2\)!\[Screenshot 2\]\(attachment:3\)$/,
+  );
+  await expect(d.getByRole("alert")).toHaveCount(0);
+});
+
 test("zero encrypted items omit the private line in preview and confirmation", async ({ page }) => {
   await start(page);
   await compose(page);
