@@ -1,3 +1,4 @@
+import { live } from "lit/directives/live.js";
 import { html, nothing } from "lit";
 import { t } from "../i18n";
 import type { FeedbackMaterial, FeedbackPreview, FeedbackType } from "./feedback-model";
@@ -85,13 +86,18 @@ export function renderMaterials(
     ${sorted.map(
       (item) =>
         html`<div class="feedback-material">
-          <label
-            ><input
-              type="checkbox"
-              .checked=${selected.has(item.id)}
-              @change=${(event: Event) => onChange(item.id, (event.target as HTMLInputElement).checked)}
-            /><span>${t(item.label)}</span></label
-          >
+          <div class="feedback-file">
+            <label
+              ><input
+                type="checkbox"
+                .checked=${live(selected.has(item.id))}
+                @change=${(event: Event) => onChange(item.id, (event.target as HTMLInputElement).checked)}
+              /><span>${t(item.label)}</span></label
+            >
+            <label
+              >${t("Encrypt")} <input type="checkbox" class="switch" role="switch" checked disabled
+            /></label>
+          </div>
           ${item.text ? html`<pre>${item.text}</pre>` : nothing}
           ${item.imageDataUrl?.startsWith("data:image/png;base64,") ? html`<img src=${item.imageDataUrl} alt=${t("Captured region preview")} />` : nothing}
         </div>`,

@@ -1,4 +1,5 @@
 //! Immutable, locally previewed feedback snapshots. Only the main webview can request them.
+pub mod attachment;
 pub(crate) mod session_log;
 pub(crate) mod trace;
 
@@ -24,6 +25,7 @@ struct Material {
 #[serde(rename_all = "camelCase")]
 pub struct Preview {
     snapshot_id: String,
+    receiver_origin: String,
     version: &'static str,
     stages: Vec<Stage>,
     materials: Vec<Material>,
@@ -70,6 +72,9 @@ impl Preview {
         }
         Self {
             snapshot_id: uuid::Uuid::new_v4().to_string(),
+            receiver_origin: reqwest::Url::parse(crate::feedback_send::receiver_origin())
+                .map(|url| url.origin().ascii_serialization())
+                .unwrap_or_default(),
             version: env!("CARGO_PKG_VERSION"),
             stages,
             materials,
@@ -214,6 +219,19 @@ pub fn feedback_overlay_received(
         capture_id,
     });
     Ok(())
+}
+
+#[cfg(test)]
+pub(crate) fn preview_with_translation() -> String {
+    let mut preview = Preview::from_frame(None);
+    preview.materials.push(text_material(
+        "translation",
+        "Source and translation",
+        "Fictional line".into(),
+    ));
+    let id = preview.snapshot_id.clone();
+    crate::sync_utils::lock_or_recover(&PREVIEWS).save(Arc::new(preview), false);
+    id
 }
 
 #[cfg(test)]

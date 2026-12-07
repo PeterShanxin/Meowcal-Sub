@@ -8,6 +8,15 @@ export type Tone = "neutral" | "success" | "warning" | "danger";
 
 /** Glyphs drawn by `icons.ts`. */
 export type IconName =
+  | "heading"
+  | "bold"
+  | "italic"
+  | "quote"
+  | "code"
+  | "link"
+  | "list-bulleted"
+  | "list-numbered"
+  | "list-task"
   | "alert"
   | "area"
   | "arrow-right"
@@ -188,7 +197,7 @@ export interface UpdatesApi {
 }
 
 export interface TauriBridgeApi {
-  invoke<T = unknown>(command: string, args?: Record<string, unknown>): Promise<T>;
+  invoke<T = unknown>(command: string, args?: Record<string, unknown> | ArrayBuffer): Promise<T>;
   isBrowserMode(): boolean;
   showBrowserModeIndicator?(container: HTMLElement): void;
   /** The identifier from Tauri's merged config; browser mode returns null. */

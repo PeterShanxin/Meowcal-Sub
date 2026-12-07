@@ -21,7 +21,11 @@ function createController(
   const bridge: TauriBridgeApi = {
     invoke: (async (command, args) => {
       const result = await (args === undefined ? invoke(command) : invoke(command, args));
-      if (command === "request_area_selection" && result === undefined) {
+      if (
+        command === "request_area_selection" &&
+        !(args instanceof ArrayBuffer) &&
+        result === undefined
+      ) {
         return {
           requestId: args?.requestId,
           region: { x: 10, y: 800, width: 1200, height: 120 },

@@ -212,6 +212,12 @@ Unlinked private archives retain their 30-day deadline.
 See [ADR-0010](adr/0010-markdown-feedback.md) and the
 [receiver contract](../services/feedback/README.md#public-reports-unreleased).
 
+The unreleased Markdown composer sends a length-prefixed JSON header and binary file bytes to the main-window Rust command. The native file picker returns only the chosen basename and bounded contents. Public images are decoded and re-encoded locally. Rust validates names, media signatures, sizes, counts and references, then sends public metadata and file bytes followed by an optional age-encrypted ZIP to `POST /v3/reports`. The public encrypted-item count includes each selected diagnostic and each private attachment once. Archive filenames stay inside the ciphertext. An unchanged retry preserves the request ID, raw metadata and ordered public bytes. A changed draft (409) or expired upload (410) gets a fresh request ID on the next attempt. Connections have an 8-second timeout. The total upload deadline allows 40 seconds plus one second for each 64 KiB of payload, rounded up (about 10 minutes for a maximum-size report).
+
+Before confirmation, the composer counts the complete issue in Unicode code points, including expanded public URLs, attachment labels and the receiver-generated footer. It reserves three URL characters per UTF-8 filename byte. The client and receiver both enforce the 65,536-character issue limit.
+
+Deploy the v3 receiver before distributing a v3 client. Released clients keep their existing endpoints.
+
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.

@@ -1,0 +1,112 @@
+import { html, nothing } from "lit";
+import { t } from "../i18n";
+import type { FeedbackDraft } from "./feedback-draft";
+import { renderMarkdown, publicText } from "./feedback-markdown";
+import { feedbackTypes } from "./feedback-model";
+import { icon } from "./icons";
+
+const publicHeading = "Public · how it will look on GitHub";
+const encryptedLine = (n: number) => t("Encrypted for maintainers only: {count}", { count: n });
+
+export function renderPreview(
+  draft: FeedbackDraft,
+  version: string,
+  remove: (id: number, occurrence: number) => void,
+  open: (url: string) => void,
+  locked: boolean,
+) {
+  const { title, type, parsed, files, encrypted } = draft;
+  const listed = files.filter(
+    (f) =>
+      !f.encrypted &&
+      (!f.inline || parsed.referenced.has(f.id)) &&
+      !(f.url && parsed.embedded.has(f.id)),
+  );
+  return html`<section class="feedback-preview" aria-labelledby="feedback-preview-heading">
+    <h3 id="feedback-preview-heading">${t(publicHeading)}</h3>
+    <article>
+      <h2>${publicText(title.trim())}</h2>
+      ${type ? html`<span class="feedback-type-label">${t(feedbackTypes[type])}</span>` : nothing}
+      <div class="feedback-markdown">
+        ${renderMarkdown(parsed.tokens, files, remove, open, locked)}
+      </div>
+      ${
+        listed.length
+          ? html`<h4>${t("Attachments")}</h4>
+              <ul>
+                ${listed.map((f) => html`<li><span class="feedback-file-link">${publicText(f.publicFile!.name)}</span> (${t("{size} bytes", { size: f.publicFile!.size })})</li>`)}
+              </ul>`
+          : nothing
+      }
+      ${version ? html`<p class="feedback-muted">${t("App version: {version} · OS: Windows", { version })}</p>` : nothing}
+    </article>
+    ${encrypted ? html`<p class="feedback-private-count">${icon("shield")} ${encryptedLine(encrypted)}</p>` : nothing}
+  </section>`;
+}
+
+export function renderConfirm(
+  images: number,
+  files: number,
+  encrypted: number,
+  message: string,
+  sending: boolean,
+  cancel: () => void,
+  post: () => void,
+) {
+  return html`<dialog
+    class="feedback-confirm"
+    aria-labelledby="feedback-confirm-title"
+    @cancel=${(e: Event) => {
+      e.preventDefault();
+      if (!sending) cancel();
+    }}
+  >
+    <header class="feedback-header">
+      <span class="feedback-header-icon">${icon("feedback")}</span>
+      <h2 id="feedback-confirm-title">${t("Post this feedback?")}</h2>
+    </header>
+    <div class="feedback-confirm-body">
+      <p>
+        ${t("Your title and body will be public on GitHub. Inline images: {images}. Public files: {files}.", { images, files })}
+      </p>
+      ${encrypted ? html`<p>${encryptedLine(encrypted)}</p>` : nothing}
+      ${message ? html`<p role="alert" class="feedback-error-text">${t(message)}</p>` : nothing}
+    </div>
+    <footer>
+      <button autofocus class="secondary-button compact" ?disabled=${sending} @click=${cancel}>
+        ${t("Cancel")}
+      </button>
+      <button class="primary-button compact" ?disabled=${sending} @click=${post}>
+        ${t("Post")}
+      </button>
+    </footer>
+  </dialog>`;
+}
+
+export function renderReceipt(issue: number, copied: boolean, open: () => void, copy: () => void) {
+  return html`<div class="feedback-receipt" role="status" tabindex="-1">
+    ${icon("check-circle")}
+    <strong>${t("Posted as issue #{number}", { number: issue })}</strong>
+    <button type="button" class="secondary-button compact" @click=${open}>${t("Open")}</button>
+    <button type="button" class="secondary-button compact" @click=${copy}>
+      ${t(copied ? "Copied" : "Copy link")}
+    </button>
+  </div>`;
+}
+
+export function renderPaneSwitch(pane: string, select: (pane: string) => void) {
+  return html`<div class="feedback-pane-switch" role="group" aria-label=${t("Feedback view")}>
+    ${["write", "preview"].map(
+      (choice) =>
+        html`<button
+          type="button"
+          aria-pressed=${pane === choice}
+          @click=${() => {
+            select(choice);
+          }}
+        >
+          ${t(choice === "write" ? "Write" : "Preview")}
+        </button>`,
+    )}
+  </div>`;
+}
