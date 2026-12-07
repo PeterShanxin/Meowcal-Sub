@@ -140,7 +140,10 @@ export async function sendDraft(
   const length = new ArrayBuffer(4);
   new DataView(length).setUint32(0, header.length);
   const buffer = await new Blob([length, header, ...publicBytes, ...privateBytes]).arrayBuffer();
-  return window.TauriBridge.invoke<{ issueNumber: number }>("feedback_send", buffer);
+  return window.TauriBridge.invoke<{ issueNumber: number; savedToHistory: boolean }>(
+    "feedback_send",
+    buffer,
+  );
 }
 
 export function screenshotAlt(n: number) {

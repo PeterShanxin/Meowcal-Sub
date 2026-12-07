@@ -1,5 +1,6 @@
 //! Immutable, locally previewed feedback snapshots. Only the main webview can request them.
 pub mod attachment;
+pub mod history;
 pub(crate) mod session_log;
 pub(crate) mod trace;
 
@@ -153,6 +154,21 @@ pub(crate) fn require_main(window: &tauri::WebviewWindow) -> Result<(), String> 
     } else {
         Err("FEEDBACK_WINDOW_DENIED".into())
     }
+}
+
+pub(crate) fn valid_category(category: &str) -> bool {
+    matches!(
+        category,
+        "translation" | "ocr" | "subtitles" | "error" | "suggestion" | "other"
+    )
+}
+
+pub(crate) fn valid_title(title: &str) -> bool {
+    (1..=120).contains(&title.trim().chars().count()) && !title.chars().any(char::is_control)
+}
+
+pub(crate) fn valid_issue_number(number: u64) -> bool {
+    (1..=9_007_199_254_740_991).contains(&number)
 }
 
 fn error_frame(code: &str) -> Frame {

@@ -251,6 +251,13 @@
 .feedback-receipt strong {
   margin-right: auto;
 }
+.feedback-receipt-history {
+  flex-basis: 100%;
+  padding-inline-start: 26px;
+  margin-top: -4px;
+  color: var(--text-2);
+  font-size: 12px;
+}
 dialog.feedback-confirm {
   width: min(420px, calc(100vw - 28px));
 }

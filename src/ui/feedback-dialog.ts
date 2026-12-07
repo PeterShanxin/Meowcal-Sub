@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
-import type { FeedbackPreview, PreviewResult } from "./feedback-model";
+import { feedbackIssueUrl, type FeedbackPreview, type PreviewResult } from "./feedback-model";
 import { icon } from "./icons";
 import { FeedbackDraft } from "./feedback-draft";
 import { removeImageReference } from "./feedback-references";
@@ -10,6 +10,8 @@ import { renderEditor } from "./feedback-editor";
 import { renderAttachments } from "./feedback-attachments";
 import { feedbackErrors, isFeedbackImage, pickAttachment } from "./feedback-files";
 import { renderConfirm, renderPaneSwitch, renderPreview, renderReceipt } from "./feedback-review";
+import "./feedback-history";
+import type { FeedbackHistory } from "./feedback-history";
 
 @customElement("meowcal-feedback")
 export class FeedbackDialog extends LitElement {
@@ -20,6 +22,7 @@ export class FeedbackDialog extends LitElement {
   @state() private busy = false;
   @state() private sending = false;
   @state() private issue = 0;
+  @state() private savedToHistory = false;
   @state() private copied = false;
   @state() private message = "";
   @state() private pane = "write";
@@ -39,7 +42,7 @@ export class FeedbackDialog extends LitElement {
     return this.querySelector<HTMLDialogElement>(".feedback-confirm");
   }
   private get issueUrl() {
-    return `https://github.com/PeterShanxin/Meowcal-Sub/issues/${this.issue}`;
+    return feedbackIssueUrl(this.issue);
   }
 
   async open(code: string | null, preview: PreviewResult) {
@@ -48,6 +51,7 @@ export class FeedbackDialog extends LitElement {
     this.message = "";
     this.pane = "write";
     this.issue = 0;
+    this.savedToHistory = false;
     this.copied = false;
     this.sending = this.busy = this.confirming = false;
     this.preview = null;
@@ -62,6 +66,7 @@ export class FeedbackDialog extends LitElement {
     }
   }
   private clear() {
+    this.querySelector<FeedbackHistory>("meowcal-feedback-history")?.dismiss();
     this.draft.dispose();
     this.draft = new FeedbackDraft(null);
     this.preview = null;
@@ -167,10 +172,11 @@ export class FeedbackDialog extends LitElement {
     this.sending = true;
     this.message = "";
     try {
-      const { issueNumber } = await d.send(this.preview);
+      const { issueNumber, savedToHistory } = await d.send(this.preview);
       if (d !== this.draft) return;
       if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) throw Error("FEEDBACK_PENDING");
       this.issue = issueNumber;
+      this.savedToHistory = savedToHistory;
       this.confirmDialog?.close();
       this.confirming = false;
       await this.updateComplete;
@@ -235,6 +241,7 @@ export class FeedbackDialog extends LitElement {
       <header class="feedback-header">
         <span class="feedback-header-icon">${icon("feedback")}</span>
         <h2 id="feedback-heading">${t("Feedback")}</h2>
+        <meowcal-feedback-history></meowcal-feedback-history>
         <button
           type="button"
           class="toast-dismiss"
@@ -249,6 +256,7 @@ export class FeedbackDialog extends LitElement {
         this.issue
           ? renderReceipt(
               this.issue,
+              this.savedToHistory,
               this.copied,
               () => void this.openUrl(this.issueUrl),
               () => void this.copy(),
