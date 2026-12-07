@@ -300,7 +300,7 @@ test("v3 keeps Markdown formatting and neutralizes mentions in prose, labels, ex
   assert.ok(body.includes("_Italic_＠sample and ＠fixture or ＠group/team or ＠someone."));
   assert.ok(
     body.includes(
-      "[＠group/team](https://example.test/example_path/@path?q=a) and contact fixture@example.test",
+      "[＠group/team](https://example.test/example_path/＠path?q=a) and contact fixture@example.test",
     ),
   );
   assert.ok(body.includes("`＠code`") && body.includes("~~~\n\n＠fenced\n\n~~~"));

@@ -1,5 +1,6 @@
 import { fixture } from "./test-fixture.mjs";
 import "./v3.test.mjs";
+import "./markdown.test.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { installationToken } from "./github.mjs";

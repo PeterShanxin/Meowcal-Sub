@@ -1,13 +1,8 @@
 import { encodedName } from "./v3.mjs";
 
-// A fullwidth sign stays readable after GitHub decodes HTML entities. Treat
-// code examples conservatively too. Ordinary addresses and URL destinations
-// retain their spelling.
+// GitHub decodes HTML entities. Use a visible fullwidth sign even in URL-like prose.
 function neutralize(text) {
-  return text.replace(
-    /https?:\/\/(?:[a-z0-9:/?&=#%+.,@-]|(?<=[a-z0-9])_(?=[a-z0-9]))+|(?<![a-z0-9])@(?=[^\s@])|&commat;|&#(?:0*64(?!\d)|x0*40(?![a-f0-9]));?/gi,
-    (token) => (token.startsWith("@") || token.startsWith("&") ? "＠" : token),
-  );
+  return text.replace(/(?<![a-z0-9])@|&commat;|&#(?:0*64(?!\d)|x0*40(?![a-f0-9]));?/gi, "＠");
 }
 
 function fileLabel(name) {
@@ -43,23 +38,28 @@ function outsideFences(text, rewrite) {
 function rewriteParagraph(paragraph, files, embedded) {
   const labels = [];
   const tokens = [
-    ...paragraph.matchAll(/\\[\\!`[\]]|`+|!\[|\[|\]\(attachment:([^\s)]*)\)|\]|\battachment:\d+/g),
+    ...paragraph.matchAll(
+      /(\\*)(`+)|\\[\\![\]]|!\[|\[|\]\(attachment:([^\s)]*)\)|\]|\battachment:\d+/g,
+    ),
   ];
   // Pair equal-length backtick runs without rescanning a paragraph for each
   // unmatched opener. Keep literal examples out of the embedded-image set.
   const nextRun = new Map();
   const closes = new Map();
   for (let i = tokens.length - 1; i >= 0; i--) {
-    const token = tokens[i][0];
-    if (token[0] !== "`") continue;
-    if (nextRun.has(token)) closes.set(i, nextRun.get(token));
-    nextRun.set(token, i);
+    const [, slashes, run] = tokens[i];
+    if (!run) continue;
+    // Outside code an odd backslash escapes the first tick. Inside code the
+    // entire raw run can close a span, regardless of preceding slashes.
+    const openerLength = run.length - (slashes.length % 2);
+    if (nextRun.has(openerLength)) closes.set(i, nextRun.get(openerLength));
+    nextRun.set(run.length, i);
   }
   const pieces = [];
   let start = 0;
   for (let i = 0; i < tokens.length; i++) {
     const match = tokens[i];
-    const [token, index] = match;
+    const [token, , , index] = match;
     if (closes.has(i)) {
       i = closes.get(i);
       continue;
