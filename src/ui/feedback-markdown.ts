@@ -6,10 +6,7 @@ import { icon } from "./icons";
 
 export function publicText(text: string) {
   // GitHub renders a fullwidth sign without notifying the named account.
-  return text.replace(
-    /(?<=\]\()https?:\/\/[^\s<>()\\[\]]+(?=\))|https?:\/\/[^\s<>()\\[\]\x60*_~]+|(?<![a-z0-9])@(?=[^\s@])|&commat;|&#(?:0*64(?!\d)|x0*40(?![a-f0-9]));?/gi,
-    (match) => (match.startsWith("@") || match.startsWith("&") ? "＠" : match),
-  );
+  return text.replace(/(?<![a-z0-9])@|&commat;|&#(?:0*64(?!\d)|x0*40(?![a-f0-9]));?/gi, "＠");
 }
 
 export function parseBody(text: string) {

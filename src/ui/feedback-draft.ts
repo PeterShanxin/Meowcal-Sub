@@ -6,7 +6,7 @@ import {
   sendDraft,
   type DraftFile,
 } from "./feedback-files";
-import { indexReferences } from "./feedback-references";
+import { checkedDescription } from "./feedback-issue-length";
 import { parseBody } from "./feedback-markdown";
 import type { FeedbackPreview, FeedbackType } from "./feedback-model";
 
@@ -105,12 +105,15 @@ export class FeedbackDraft {
     if (f.url) URL.revokeObjectURL(f.url);
     this.files = files;
   }
-  check() {
+  check(preview: FeedbackPreview) {
     const plan = limits(this.files, this.parsed.referenced, this.selected.size);
-    return { ...plan, description: indexReferences(this.body.trim(), plan.publicFiles) };
+    return {
+      ...plan,
+      description: checkedDescription(this, plan.publicFiles, preview),
+    };
   }
   send(preview: FeedbackPreview) {
-    const { publicFiles, privateFiles, description } = this.check();
+    const { publicFiles, privateFiles, description } = this.check(preview);
     return sendDraft(
       {
         requestId: this.requestId,

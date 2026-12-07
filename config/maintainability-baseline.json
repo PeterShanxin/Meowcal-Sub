@@ -27,6 +27,7 @@
     "src/ui/automatic-profile.ts",
     "src/ui/engine-status-controller.ts",
     "src/ui/error-copy.ts",
+    "src/ui/feedback-wire-markdown.ts",
     "src/ui/home-state.ts",
     "src/ui/initial-setup.ts",
     "src/ui/languages.ts",

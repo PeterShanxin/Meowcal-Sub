@@ -145,7 +145,7 @@ export class FeedbackDialog extends LitElement {
       return;
     }
     try {
-      d.check();
+      d.check(this.preview);
     } catch (e) {
       this.error(e);
       return;
@@ -176,7 +176,11 @@ export class FeedbackDialog extends LitElement {
       await this.updateComplete;
       this.querySelector<HTMLElement>(".feedback-receipt")?.focus();
     } catch (e) {
-      if (d === this.draft) this.error(e);
+      if (d !== this.draft) return;
+      const code = e instanceof Error ? e.message : String(e);
+      if (code === "FEEDBACK_DRAFT_CHANGED" || code === "FEEDBACK_DRAFT_EXPIRED")
+        d.requestId = crypto.randomUUID();
+      this.error(code);
     } finally {
       if (d === this.draft) this.sending = false;
     }
@@ -269,6 +273,7 @@ export class FeedbackDialog extends LitElement {
             p
               ? renderAttachments({
                   busy: this.busy,
+                  posted: !!this.issue,
                   files: d.files,
                   preview: p,
                   type: d.type,

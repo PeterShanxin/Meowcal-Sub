@@ -40,7 +40,7 @@ export function renderPreview(
       }
       ${version ? html`<p class="feedback-muted">${t("App version: {version} · OS: Windows", { version })}</p>` : nothing}
     </article>
-    <p class="feedback-private-count">${icon("shield")} ${encryptedLine(encrypted)}</p>
+    ${encrypted ? html`<p class="feedback-private-count">${icon("shield")} ${encryptedLine(encrypted)}</p>` : nothing}
   </section>`;
 }
 
@@ -69,7 +69,7 @@ export function renderConfirm(
       <p>
         ${t("Your title and body will be public on GitHub. Inline images: {images}. Public files: {files}.", { images, files })}
       </p>
-      <p>${encryptedLine(encrypted)}</p>
+      ${encrypted ? html`<p>${encryptedLine(encrypted)}</p>` : nothing}
       ${message ? html`<p role="alert" class="feedback-error-text">${t(message)}</p>` : nothing}
     </div>
     <footer>

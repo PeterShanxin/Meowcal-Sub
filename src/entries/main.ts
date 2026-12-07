@@ -4,6 +4,12 @@ import "../scripts/overlay-appearance.js";
 import "../ui/meowcal-app";
 
 import { initializeLocale } from "../i18n/runtime";
+function preventFileNavigation(event: DragEvent) {
+  if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+}
+document.addEventListener("dragover", preventFileNavigation);
+document.addEventListener("drop", preventFileNavigation);
+
 void initializeLocale().then((dispose) =>
   window.addEventListener("pagehide", dispose, { once: true }),
 );

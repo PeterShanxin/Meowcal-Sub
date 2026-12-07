@@ -1,18 +1,23 @@
 import { html } from "lit";
+import { icon } from "./icons";
 import { t } from "../i18n";
 import { feedbackTypes, type FeedbackType } from "./feedback-model";
 
 const tools = [
-  ["Heading", "H", "### ", ""],
-  ["Bold", "B", "**", "**"],
-  ["Italic", "I", "_", "_"],
-  ["Quote", "❝", "> ", ""],
-  ["Code", "‹›", "`", "`"],
-  ["Link", "↗", "[", "](https://)"],
-  ["Bulleted list", "•", "- ", ""],
-  ["Numbered list", "1.", "1. ", ""],
-  ["Task list", "☑", "- [ ] ", ""],
+  ["Heading", "heading", "### ", "", ""],
+  ["Bold", "bold", "**", "**", "B"],
+  ["Italic", "italic", "_", "_", "I"],
+  ["Quote", "quote", "> ", "", ""],
+  ["Code", "code", "`", "`", ""],
+  ["Link", "link", "[", "](https://)", "K"],
+  ["Bulleted list", "list-bulleted", "- ", "", ""],
+  ["Numbered list", "list-numbered", "1. ", "", ""],
+  ["Task list", "list-task", "- [ ] ", "", ""],
 ] as const;
+
+function toolLabel([label, , , , key]: (typeof tools)[number]) {
+  return key ? `${t(label)} (Ctrl+${key})` : t(label);
+}
 
 function applyFormat(input: HTMLTextAreaElement, tool: (typeof tools)[number]) {
   let { selectionStart: start, selectionEnd: end } = input;
@@ -81,13 +86,12 @@ export function renderEditor(
             (tool) =>
               html`<button
                 type="button"
-                aria-label=${t(tool[0])}
-                title=${t(tool[0])}
-                data-tool=${tool[0]}
+                aria-label=${toolLabel(tool)}
+                title=${toolLabel(tool)}
                 @mousedown=${(e: Event) => e.preventDefault()}
                 @click=${(e: Event) => applyFormat((e.currentTarget as HTMLElement).closest(".feedback-editor")!.querySelector("textarea")!, tool)}
               >
-                ${tool[1]}
+                ${icon(tool[1])}
               </button>`,
           )}
         </div>
@@ -101,10 +105,10 @@ export function renderEditor(
           .value=${v.body}
           @keydown=${(e: KeyboardEvent) => {
             if (!e.ctrlKey || e.shiftKey || e.altKey) return;
-            const index = ["b", "i", "k"].indexOf(e.key.toLowerCase());
-            if (index >= 0) {
+            const tool = tools.find((item) => item[4] && item[4] === e.key.toUpperCase());
+            if (tool) {
               e.preventDefault();
-              applyFormat(e.currentTarget as HTMLTextAreaElement, tools[[1, 2, 5][index]]);
+              applyFormat(e.currentTarget as HTMLTextAreaElement, tool);
             }
           }}
           @input=${(e: Event) => {

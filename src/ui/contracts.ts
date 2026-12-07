@@ -8,6 +8,15 @@ export type Tone = "neutral" | "success" | "warning" | "danger";
 
 /** Glyphs drawn by `icons.ts`. */
 export type IconName =
+  | "heading"
+  | "bold"
+  | "italic"
+  | "quote"
+  | "code"
+  | "link"
+  | "list-bulleted"
+  | "list-numbered"
+  | "list-task"
   | "alert"
   | "area"
   | "arrow-right"

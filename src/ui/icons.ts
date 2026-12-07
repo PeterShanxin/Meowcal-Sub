@@ -4,6 +4,15 @@ import type { IconName } from "./contracts";
 // One stroke family for the whole interface: 24px grid, 1.8 stroke, round caps.
 // Inline so icons inherit `currentColor` and stay crisp at every DPI.
 const glyphs: Record<IconName, SVGTemplateResult> = {
+  heading: svg`<path d="M5 5v14M19 5v14M5 12h14" />`,
+  bold: svg`<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zm0 7h7a3.5 3.5 0 0 1 0 7H7z" />`,
+  italic: svg`<path d="M11 5h8M5 19h8M15 5 9 19" />`,
+  quote: svg`<path d="M5 5v14M10 8h10M10 12h7M10 16h9" />`,
+  code: svg`<path d="m8 7-5 5 5 5m8-10 5 5-5 5" />`,
+  link: svg`<path d="M10 13.5l4-4M8 10l-3 3a4 4 0 0 0 6 6l3-3m-4-8 3-3a4 4 0 0 1 6 6l-3 3" />`,
+  "list-bulleted": svg`<path d="M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11" />`,
+  "list-numbered": svg`<path d="m3 5 2-1v6m-2 0h4m-4 5c0-3 5-3 5 0 0 1-1 2-5 5h5m3-13h9m-9 10h9" />`,
+  "list-task": svg`<path d="m3 6 2 2 4-5M12 6h9M3.5 14h5v5h-5zM12 16.5h9" />`,
   "arrow-right": svg`<path d="M4.5 12h15M13.5 6l6 6-6 6" />`,
   "chevron-right": svg`<path d="M9.5 6l6 6-6 6" />`,
   area: svg`<rect x="3.5" y="6.5" width="17" height="11" rx="1.5" stroke-dasharray="3 2.4" />`,

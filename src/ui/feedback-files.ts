@@ -6,6 +6,12 @@ export const feedbackErrors: Record<string, string> = {
   FEEDBACK_NOT_CONFIGURED: "Feedback delivery is unavailable in this build.",
   FEEDBACK_RATE_LIMITED: "Too many reports were sent recently. Please try again later.",
   FEEDBACK_OFFLINE: "The service did not confirm delivery. Check your connection and send again.",
+  FEEDBACK_BODY_TOO_LONG:
+    "The GitHub issue would exceed 65,536 characters. Shorten the body or remove public files.",
+  FEEDBACK_PAYLOAD_TOO_LARGE: "The feedback upload is too large. Remove a file and send again.",
+  FEEDBACK_DRAFT_CHANGED: "This draft changed. Choose Post to send it again.",
+  FEEDBACK_DRAFT_EXPIRED:
+    "The uploaded files for this draft expired. Choose Post to send it again.",
   FEEDBACK_PENDING: "The service did not confirm delivery. Check your connection and send again.",
   FEEDBACK_FILE_NAME: "Use a filename of up to 120 characters without path or control characters.",
   FEEDBACK_FILE_TYPE: "Could not prepare this image for public posting.",

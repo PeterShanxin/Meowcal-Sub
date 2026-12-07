@@ -6,6 +6,7 @@ test.describe.configure({ mode: "parallel" });
 
 const preview: FeedbackPreview = {
   snapshotId: "fixture-snapshot",
+  receiverOrigin: "https://reports.example.test",
   version: "0.14.0",
   stages: [{ stage: "translation", status: "failed", elapsedMs: 1200, code: "TRANSLATION_FAILED" }],
   materials: [
@@ -28,7 +29,7 @@ declare global {
   }
 }
 
-async function start(page: Page, failOnce = false) {
+async function start(page: Page, failOnce: boolean | string = false) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     return route.fulfill({
@@ -84,7 +85,8 @@ async function start(page: Page, failOnce = false) {
             len = new DataView(buffer).getUint32(0);
           const header = JSON.parse(new TextDecoder().decode(buffer.slice(4, 4 + len)));
           window.feedbackRequests.push({ header, data: [...new Uint8Array(buffer, 4 + len)] });
-          if (failOnce && window.feedbackRequests.length === 1) throw Error("FEEDBACK_OFFLINE");
+          if (failOnce && window.feedbackRequests.length === 1)
+            throw Error(typeof failOnce === "string" ? failOnce : "FEEDBACK_OFFLINE");
           return { issueNumber: 482 } as T;
         }
         return original(command, args);
@@ -188,7 +190,7 @@ for (const narrow of [false, true]) {
       body = d.getByLabel("Body", { exact: true }),
       pub = d.locator(".feedback-preview");
     await body.evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(0, 13));
-    await d.getByRole("button", { name: "Bold", exact: true }).click();
+    await d.getByRole("button", { name: "Bold (Ctrl+B)", exact: true }).click();
     await expect(body).toHaveValue(/^\*\*The last line\*\*/);
     await body.press("Control+End");
     await image(page);
@@ -455,4 +457,165 @@ test("sharing an attached image strips PNG metadata and encrypting preserves the
   expect(data.subarray(0, 8)).toEqual(clean.subarray(0, 8));
   expect(data.subarray(0, publicSize).includes("fictional-metadata")).toBe(false);
   expect(data.subarray(publicSize)).toEqual(original);
+});
+
+const longBodyMessage =
+  "The GitHub issue would exceed 65,536 characters. Shorten the body or remove public files.";
+
+test("receiver limit counts the complete expanded issue in Unicode code points", async ({
+  page,
+}) => {
+  await start(page);
+  await compose(page);
+  const d = dialog(page),
+    body = d.getByLabel("Body", { exact: true });
+  const name = "星".repeat(24) + "_(a).bin";
+  await drop(page, name, 3);
+  await row(page, name).getByRole("switch").uncheck();
+  await drop(page, "private.txt", 2);
+  await d.getByLabel("Include app version and Windows").check();
+  const worstUrl =
+    preview.receiverOrigin +
+    "/v1/files/" +
+    "a".repeat(32) +
+    "/" +
+    "%FF".repeat(Buffer.byteLength(name));
+  const sourceLink = "![図](attachment:0)";
+  const issueLink = "![図](" + worstUrl + ")";
+  const suffix = [
+    "- [" + "星".repeat(24) + "\\_\\(a\\)\\.bin](" + worstUrl + ") (3 bytes)",
+    "App version: `0.14.0` · OS: Windows",
+    "[Encrypted diagnostics (maintainers only)](https://github.com/PeterShanxin/Meowcal-Sub/actions/workflows/open-feedback.yml) (1 item)",
+    "Feedback reference: `" + "0".repeat(36) + "`",
+  ].join("\n\n");
+  const room = 65536 - [...suffix].length - 2;
+  const n = Math.floor(room / [...issueLink].length);
+  const exact = sourceLink.repeat(n) + "🌙".repeat(room - n * [...issueLink].length);
+  await body.fill(exact);
+  await postButton(page).click();
+  await expect(confirm(page)).toBeVisible();
+  await confirm(page).getByRole("button", { name: "Cancel" }).click();
+  await body.fill(exact + "🌙");
+  await postButton(page).click();
+  await expect(d.getByRole("alert")).toHaveText(longBodyMessage);
+  await expect(confirm(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.feedbackRequests)).toHaveLength(0);
+  await d.getByLabel("Include app version and Windows").uncheck();
+  await postButton(page).click();
+  await expect(confirm(page)).toBeVisible();
+});
+
+for (const [code, message] of [
+  ["FEEDBACK_DRAFT_CHANGED", "This draft changed. Choose Post to send it again."],
+  [
+    "FEEDBACK_DRAFT_EXPIRED",
+    "The uploaded files for this draft expired. Choose Post to send it again.",
+  ],
+]) {
+  test(`receiver ${code} uses a fresh request ID on the next Post`, async ({ page }) => {
+    await start(page, code);
+    await compose(page);
+    await postButton(page).click();
+    const c = confirm(page),
+      post = c.getByRole("button", { name: "Post", exact: true });
+    await post.click();
+    await expect.soft(c.getByRole("alert")).toHaveText(message);
+    await post.click();
+    await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
+    const [first, second] = await page.evaluate(() => window.feedbackRequests.map((r) => r.header));
+    expect(second.requestId).not.toEqual(first.requestId);
+    expect({ ...second, requestId: first.requestId }).toEqual(first);
+  });
+}
+
+test("receiver body rejection explains how to shorten the draft", async ({ page }) => {
+  await start(page, "FEEDBACK_BODY_TOO_LONG");
+  await compose(page);
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText(longBodyMessage);
+});
+
+test("receiver mentions match in URLs, titles, filenames and code", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  const d = dialog(page),
+    pub = d.locator(".feedback-preview");
+  await d.getByLabel("Issue title").fill("@ @team a@b.com");
+  await d
+    .getByLabel("Body", { exact: true })
+    .fill("[@crew](https://example.org/@crew) `@@` a@b.com @");
+  await drop(page, "@_@.bin", 2);
+  await row(page, "@_@.bin").getByRole("switch").uncheck();
+  await expect.soft(pub.locator("article > h2")).toHaveText("＠ ＠team a@b.com");
+  await expect
+    .soft(pub.getByRole("link", { name: "＠crew" }))
+    .toHaveAttribute("href", "https://example.org/＠crew");
+  await expect.soft(pub.locator("code")).toHaveText("＠＠");
+  await expect.soft(pub).toContainText("a@b.com ＠");
+  await expect(pub).toContainText("＠_＠.bin");
+});
+
+test("zero encrypted items omit the private line in preview and confirmation", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  await expect.soft(dialog(page).locator(".feedback-private-count")).toHaveCount(0);
+  await postButton(page).click();
+  await expect(confirm(page).getByText(/Encrypted for maintainers/)).toHaveCount(0);
+});
+
+test("posted attachment rows retain visibility without editing controls", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  await drop(page, "notes.bin", 3);
+  await drop(page, "public.bin", 2);
+  await row(page, "public.bin").getByRole("switch").uncheck();
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
+  for (const name of ["notes.bin", "public.bin"]) {
+    const file = row(page, name);
+    await expect(file.getByRole("button")).toHaveCount(0);
+    await expect(file.getByRole("switch")).toHaveCount(0);
+  }
+  await expect(row(page, "notes.bin")).toContainText("Encrypted");
+  await expect(row(page, "public.bin")).toContainText("anyone can download");
+});
+
+test("toolbar uses stroke icons and exposes its supported keyboard shortcuts", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  const bar = dialog(page).getByRole("toolbar");
+  await expect
+    .soft(bar.locator('button svg[stroke="currentColor"][aria-hidden="true"]'))
+    .toHaveCount(9);
+  for (const [label, key] of [
+    ["Bold", "B"],
+    ["Italic", "I"],
+    ["Link", "K"],
+  ]) {
+    const button = bar.getByRole("button", { name: new RegExp(label) });
+    await expect.soft(button).toHaveAccessibleName(label + " (Ctrl+" + key + ")");
+    await expect.soft(button).toHaveAttribute("title", label + " (Ctrl+" + key + ")");
+  }
+});
+
+test("main window cancels file drops outside the composer and preserves text drag defaults", async ({
+  page,
+}) => {
+  await start(page);
+  const canceled = await page.evaluate(() => {
+    const target = document.querySelector("main")!;
+    return [true, false].flatMap((file) =>
+      ["dragover", "drop"].map((type) => {
+        const data = new DataTransfer();
+        if (file) data.items.add(new File(["x"], "fixture.txt"));
+        else data.setData("text/plain", "fixture");
+        const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      }),
+    );
+  });
+  expect(canceled).toEqual([true, true, false, false]);
 });

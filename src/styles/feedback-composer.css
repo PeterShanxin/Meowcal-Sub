@@ -52,11 +52,12 @@
   min-width: 27px;
   height: 28px;
   padding: 0 4px;
-  font: 600 14px var(--font-display);
+  display: grid;
+  place-items: center;
 }
-.feedback-toolbar button[data-tool="Italic"] {
-  font-style: italic;
-  font-family: Georgia, serif;
+.feedback-toolbar .icon {
+  width: 16px;
+  height: 16px;
 }
 .feedback-toolbar button:hover,
 .feedback-pane-switch button[aria-pressed="true"] {
