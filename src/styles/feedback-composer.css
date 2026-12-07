@@ -1,0 +1,56 @@
+.feedback-paste-hint {
+  margin: -6px 0 0;
+}
+.feedback-pasted-image {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-size: var(--type-caption);
+}
+.feedback-pasted-image img {
+  width: 66px;
+  max-height: 48px;
+  object-fit: contain;
+}
+.feedback-pasted-image button {
+  margin-inline-start: auto;
+}
+.feedback-private-options {
+  border-top: 1px solid var(--line);
+}
+.feedback-private-options summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 33px;
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: var(--type-caption);
+}
+.feedback-private-options summary .icon {
+  width: 15px;
+  height: 15px;
+}
+.feedback-private-options summary::after {
+  content: "+";
+  margin-inline-start: auto;
+}
+.feedback-private-options[open] summary::after {
+  content: "−";
+}
+.feedback-private-content {
+  display: grid;
+  gap: 8px;
+  padding-block-start: 8px;
+}
+.feedback-footer-row.feedback-footer-aligned {
+  justify-content: flex-end;
+}
+.feedback-issue-image {
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+}

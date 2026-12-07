@@ -141,19 +141,23 @@ export function renderFeedbackReview(
         </div>
       </article>
     </section>
-    <section class="feedback-review-panel" aria-labelledby="feedback-private-preview">
-      <h3 id="feedback-private-preview">
-        ${icon("shield")} ${t("Encrypted for maintainers only")}
-      </h3>
-      ${
-        selected.size || hasImage
-          ? html`<ul>
-              ${hasImage ? html`<li>${t("Attached image")}</li>` : nothing}
-              ${preview.materials.filter((item) => selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
-            </ul>`
-          : html`<p class="feedback-muted">${t("No private attachments selected.")}</p>`
-      }
-    </section>
+    ${
+      !preview.mayPublishImage || selected.size || hasImage
+        ? html`<section class="feedback-review-panel" aria-labelledby="feedback-private-preview">
+            <h3 id="feedback-private-preview">
+              ${icon("shield")} ${t("Encrypted for maintainers only")}
+            </h3>
+            ${
+              selected.size || hasImage
+                ? html`<ul>
+                    ${hasImage ? html`<li>${t("Attached image")}</li>` : nothing}
+                    ${preview.materials.filter((item) => selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
+                  </ul>`
+                : html`<p class="feedback-muted">${t("No private attachments selected.")}</p>`
+            }
+          </section>`
+        : nothing
+    }
   `;
 }
 

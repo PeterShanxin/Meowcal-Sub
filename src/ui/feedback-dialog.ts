@@ -9,18 +9,9 @@ import {
   type FeedbackPreview,
   type PreviewResult,
 } from "./feedback-model";
-import {
-  materialAdvice,
-  renderDiagnostics,
-  renderFeedbackReceipt,
-  renderFeedbackReview,
-  renderMaterials,
-} from "./feedback-materials";
-import {
-  feedbackImageFromPaste,
-  prepareFeedbackImage,
-  renderFeedbackImage,
-} from "./feedback-image";
+import { renderFeedbackReceipt, renderFeedbackReview } from "./feedback-materials";
+import { feedbackImageFromPaste, prepareFeedbackImage } from "./feedback-image";
+import { renderFeedbackDescription, renderPrivateMaterials } from "./feedback-composer";
 import { icon } from "./icons";
 
 const sendErrors: Record<string, string> = {
@@ -48,7 +39,7 @@ export class FeedbackDialog extends LitElement {
   @state() private issue = 0;
   @state() private message = "";
   @state() private image = "";
-  @state() private publicImage = false;
+  @state() private publicImage = "";
   @state() private preparingImage = false;
   @state() private copyState = "";
   private get issueUrl() {
@@ -74,7 +65,7 @@ export class FeedbackDialog extends LitElement {
     this.reviewing = false;
     this.selected = new Set();
     this.image = this.copyState = "";
-    this.publicImage = false;
+    this.publicImage = "";
     this.preparingImage = false;
     this.expanded = false;
     this.sending = false;
@@ -107,7 +98,7 @@ export class FeedbackDialog extends LitElement {
     this.preview = null;
     this.selected = new Set();
     this.image = this.copyState = "";
-    this.publicImage = false;
+    this.publicImage = "";
     this.preparingImage = false;
     this.dispatchEvent(new Event("feedback-closed"));
   }
@@ -117,7 +108,7 @@ export class FeedbackDialog extends LitElement {
     this.requestId = crypto.randomUUID();
   }
 
-  private async attachImage(file: File) {
+  private async attachImage(file: File, publish = false) {
     if (!this.preview || this.reviewing || this.sending || this.preparingImage) return;
     const generation = this.generation;
     this.preparingImage = true;
@@ -125,8 +116,8 @@ export class FeedbackDialog extends LitElement {
     try {
       const image = await prepareFeedbackImage(file);
       if (generation !== this.generation) return;
-      this.image = image;
-      this.publicImage = false;
+      if (publish) this.publicImage = image;
+      else this.image = image;
       this.edited();
     } catch {
       if (generation === this.generation) this.message = sendErrors.FEEDBACK_INVALID_IMAGE;
@@ -209,6 +200,31 @@ export class FeedbackDialog extends LitElement {
     this.querySelector<HTMLInputElement>('input[name="issue-title"]')?.focus();
   }
 
+  private renderPrivate(preview: FeedbackPreview) {
+    return renderPrivateMaterials({
+      preview,
+      logLevel: this.logLevel,
+      type: this.type,
+      image: this.image,
+      busy: this.preparingImage,
+      expanded: this.expanded,
+      selected: this.selected,
+      attach: (file) => void this.attachImage(file),
+      remove: () => {
+        this.image = "";
+        this.edited();
+      },
+      changeMaterial: (id, checked) => this.selectMaterial(id, checked),
+      changeExpanded: (expanded) => {
+        this.expanded = expanded;
+        if (!expanded && this.selected.size) {
+          this.selected = new Set();
+          this.edited();
+        }
+      },
+    });
+  }
+
   protected render() {
     const preview = this.preview;
     return html`<dialog
@@ -216,7 +232,15 @@ export class FeedbackDialog extends LitElement {
       aria-labelledby="feedback-heading"
       @close=${this.clearPreview}
       @paste=${(event: ClipboardEvent) => {
-        if (this.reviewing || !this.preview || this.sending || this.preparingImage) return;
+        if (
+          event.defaultPrevented ||
+          this.reviewing ||
+          !this.preview ||
+          this.preview.mayPublishImage ||
+          this.sending ||
+          this.preparingImage
+        )
+          return;
         const image = feedbackImageFromPaste(event);
         if (image) void this.attachImage(image);
       }}
@@ -255,8 +279,8 @@ export class FeedbackDialog extends LitElement {
                           this.description,
                           this.basic,
                           this.selected,
-                          !!this.image && !this.publicImage,
-                          this.publicImage ? this.image : "",
+                          !!this.image,
+                          this.publicImage,
                         )
                       : html`
                           <label class="field"
@@ -292,65 +316,23 @@ export class FeedbackDialog extends LitElement {
                               }}
                             />
                           </label>
-                          <label class="field">
-                            <span>${t("Description")}</span>
-                            <textarea
-                              rows="2"
-                              maxlength="4000"
-                              required
-                              placeholder=${t("What were you trying to do? What happened instead?")}
-                              .value=${this.description}
-                              @input=${(e: Event) => {
-                                const input = e.target as HTMLTextAreaElement;
-                                input.setCustomValidity("");
-                                this.description = input.value;
-                                this.edited();
-                              }}
-                            ></textarea>
-                          </label>
+                          ${renderFeedbackDescription({
+                            value: this.description,
+                            publicImage: this.publicImage,
+                            allowPaste: !!preview?.mayPublishImage,
+                            edit: (value) => {
+                              this.description = value;
+                              this.edited();
+                            },
+                            attach: (file) => void this.attachImage(file, true),
+                            remove: () => {
+                              this.publicImage = "";
+                              this.edited();
+                            },
+                          })}
                           ${
                             preview
                               ? html`
-                                  ${renderFeedbackImage(
-                                    this.image,
-                                    this.preparingImage,
-                                    (file) => void this.attachImage(file),
-                                    () => {
-                                      this.image = "";
-                                      this.publicImage = false;
-                                      this.edited();
-                                    },
-                                    this.image && preview.mayPublishImage
-                                      ? html`<fieldset class="feedback-image-visibility">
-                                          <legend>${t("Who can see the image?")}</legend>
-                                          <label>
-                                            <input
-                                              type="radio"
-                                              name="image-visibility"
-                                              .checked=${!this.publicImage}
-                                              @change=${() => {
-                                                this.publicImage = false;
-                                                this.edited();
-                                              }}
-                                            />
-                                            ${t("Maintainers only")}
-                                          </label>
-                                          <label>
-                                            <input
-                                              type="radio"
-                                              name="image-visibility"
-                                              .checked=${this.publicImage}
-                                              @change=${() => {
-                                                this.publicImage = true;
-                                                this.edited();
-                                              }}
-                                            />
-                                            ${t("Public on GitHub")}
-                                          </label>
-                                          ${this.publicImage ? html`<p class="feedback-muted">${t("Anyone can see and copy the image after you publish.")}</p>` : null}
-                                        </fieldset>`
-                                      : null,
-                                  )}
                                   <label class="feedback-basic">
                                     <input
                                       type="checkbox"
@@ -362,32 +344,7 @@ export class FeedbackDialog extends LitElement {
                                     />
                                     <span>${t("Include app version and operating system")}</span>
                                   </label>
-                                  ${
-                                    preview.materials.length
-                                      ? html`<div class="feedback-material-picker">
-                                          <label
-                                            ><span
-                                              >${t("Attach encrypted troubleshooting materials")}</span
-                                            ><input
-                                              role="switch"
-                                              type="checkbox"
-                                              class="switch"
-                                              .checked=${this.expanded}
-                                              @change=${(e: Event) => {
-                                                this.expanded = (
-                                                  e.target as HTMLInputElement
-                                                ).checked;
-                                                if (!this.expanded && this.selected.size) {
-                                                  this.selected = new Set();
-                                                  this.edited();
-                                                }
-                                              }}
-                                          /></label>
-                                          ${materialAdvice(preview.materials, this.type, this.logLevel)}
-                                          ${this.expanded ? html`<div class="feedback-material-options">${renderDiagnostics(preview, this.logLevel)}${renderMaterials(preview.materials, this.type, this.selected, (id, checked) => this.selectMaterial(id, checked))}</div>` : nothing}
-                                        </div>`
-                                      : materialAdvice(preview.materials, this.type, this.logLevel)
-                                  }
+                                  ${this.renderPrivate(preview)}
                                 `
                               : html`<p role="status" class="feedback-muted">
                                   ${this.loading ? t("Preparing local preview…") : t("The local preview is unavailable. Reopen feedback in the Windows app.")}
@@ -399,7 +356,9 @@ export class FeedbackDialog extends LitElement {
               </div>
               <footer class="feedback-footer">
                 ${this.message ? html`<p class="feedback-error-text" role="alert">${t(this.message)}</p>` : nothing}
-                <div class="feedback-footer-row">
+                <div
+                  class="feedback-footer-row ${preview?.mayPublishImage && !this.reviewing ? "feedback-footer-aligned" : ""}"
+                >
                   ${
                     this.reviewing
                       ? html`<button
@@ -410,11 +369,13 @@ export class FeedbackDialog extends LitElement {
                         >
                           ${t("Back")}
                         </button>`
-                      : html`<p>
-                          ${icon("shield")}<span
-                            >${t(this.publicImage ? "Your title, description, and selected image will be public. Logs remain encrypted." : "Your title and description are public. Images and logs are encrypted for maintainers only.")}</span
-                          >
-                        </p>`
+                      : preview?.mayPublishImage
+                        ? nothing
+                        : html`<p>
+                            ${icon("shield")}<span
+                              >${t("Your title and description are public. Images and logs are encrypted for maintainers only.")}</span
+                            >
+                          </p>`
                   }
                   <button
                     class="primary-button compact feedback-send"

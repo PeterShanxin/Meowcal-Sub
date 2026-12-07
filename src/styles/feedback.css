@@ -1,3 +1,5 @@
+@import "./feedback-composer.css";
+
 .feedback-entry {
   width: 40px;
   margin-inline-end: 3px;
@@ -208,29 +210,6 @@
   display: grid;
   gap: 8px;
   padding: 10px;
-}
-.feedback-image-visibility {
-  display: grid;
-  gap: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  color: var(--text-2);
-  font-size: var(--type-body);
-  padding: 8px 10px;
-  margin: 0;
-}
-.feedback-image-visibility legend {
-  color: var(--text-1);
-}
-.feedback-image-visibility input {
-  accent-color: var(--accent);
-}
-.feedback-image-visibility p {
-  margin: 0;
-}
-.feedback-issue-image {
-  max-width: 100%;
-  border-radius: var(--radius-sm);
 }
 .feedback-issue-archive {
   color: #8cbbfb;

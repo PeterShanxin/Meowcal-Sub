@@ -296,7 +296,7 @@ test("pick, remove, and paste a private image without publishing a filename", as
   );
 });
 
-test("public screenshot prototype requires explicit selection and resets for a new image", async ({
+test("pasting into the public description previews the image, but private uploads stay separate", async ({
   page,
 }) => {
   await start(page, { ...preview, mayPublishImage: true });
@@ -304,28 +304,37 @@ test("public screenshot prototype requires explicit selection and resets for a n
   const dialog = page.getByRole("dialog", { name: "Feedback" });
   await dialog.getByLabel("Feedback type").selectOption("ocr");
   await dialog.getByLabel("Issue title").fill("Test screenshot visibility");
-  await dialog.getByLabel("Description").fill("Synthetic description.");
+  const description = dialog.getByRole("textbox", { name: "Public description" });
+  await description.fill("Synthetic description.");
   const png = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
-  const attach = (name: string) =>
-    dialog.getByLabel("Attach an image").setInputFiles({
-      name,
-      mimeType: "image/png",
-      buffer: Buffer.from(png, "base64"),
-    });
-  await attach("fixture.png");
-  await expect(dialog.getByRole("radio", { name: "Maintainers only" })).toBeChecked();
-  await dialog.getByRole("radio", { name: "Public on GitHub" }).check();
-  await expect(
-    dialog.getByText("Anyone can see and copy the image after you publish."),
-  ).toBeVisible();
+  await description.evaluate((input, base64) => {
+    const clipboard = new DataTransfer();
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    clipboard.items.add(new File([bytes], "public.png", { type: "image/png" }));
+    input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clipboard, bubbles: true }));
+  }, png);
+  await expect(dialog.getByRole("img", { name: "Public image preview" })).toBeVisible();
+  const privateMaterials = dialog.getByText("Attach private materials", { exact: true });
+  await expect(dialog.getByLabel("Attach an image")).toBeHidden();
+  await privateMaterials.click();
+  await dialog.getByLabel("Attach an image").setInputFiles({
+    name: "private.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await expect(dialog.getByRole("img", { name: "Attached image" })).toBeVisible();
+  await privateMaterials.click();
   await dialog.getByRole("button", { name: "Review issue" }).click();
   const publicPanel = dialog.getByRole("region", { name: "Public on GitHub" });
+  const privatePanel = dialog.getByRole("region", { name: "Encrypted for maintainers only" });
   await expect(publicPanel.getByRole("img", { name: "Public image preview" })).toBeVisible();
+  await expect(publicPanel).not.toContainText("Attached image");
+  await expect(privatePanel).toContainText("Attached image");
   await expect(dialog.getByRole("button", { name: "Create issue" })).toBeDisabled();
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
-  await attach("replacement.png");
-  await expect(dialog.getByRole("radio", { name: "Maintainers only" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Remove image", exact: true }).click();
   await dialog.getByRole("button", { name: "Review issue" }).click();
   await expect(publicPanel.getByRole("img")).toHaveCount(0);
+  await expect(privatePanel).toContainText("Attached image");
   await expect(dialog.getByRole("button", { name: "Create issue" })).toBeEnabled();
 });
