@@ -665,7 +665,9 @@ test("receiver limit counts the complete expanded issue in Unicode code points",
   const name = "星".repeat(24) + "_(a).bin";
   await drop(page, name, 3);
   await row(page, name).getByRole("switch").uncheck();
+  await expect(row(page, name)).toContainText("Public (anyone can download)");
   await drop(page, "private.txt", 2);
+  await expect(row(page, "private.txt").getByRole("switch")).toBeChecked();
   await d.getByLabel("Include app version and Windows").check();
   const worstUrl =
     preview.receiverOrigin +
@@ -761,8 +763,10 @@ test("posted attachment rows retain visibility without editing controls", async 
   await start(page);
   await compose(page);
   await drop(page, "notes.bin", 3);
+  await expect(row(page, "notes.bin")).toBeVisible();
   await drop(page, "public.bin", 2);
   await row(page, "public.bin").getByRole("switch").uncheck();
+  await expect(row(page, "public.bin")).toContainText("anyone can download");
   await postButton(page).click();
   await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
   await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
