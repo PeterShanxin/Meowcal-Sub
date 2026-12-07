@@ -1,4 +1,5 @@
 //! The main window sends only frozen preview data to a build-owned destination.
+use crate::feedback::{history, valid_category, valid_issue_number, valid_title};
 use age::x25519::Recipient;
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
@@ -37,15 +38,9 @@ struct PublicReport {
 
 impl FeedbackRequest {
     fn validate(&self) -> Result<(), String> {
-        let known = matches!(
-            self.category.as_str(),
-            "translation" | "ocr" | "subtitles" | "error" | "suggestion" | "other"
-        );
-        if !known
+        if !valid_category(&self.category)
             || self.request_id.get_version() != Some(uuid::Version::Random)
-            || self.public_report.title.trim().is_empty()
-            || self.public_report.title.trim().chars().count() > 120
-            || self.public_report.title.chars().any(char::is_control)
+            || !valid_title(&self.public_report.title)
             || self.description.trim().is_empty()
             || self.description.trim().chars().count() > 10000
             || self.material_ids.len() > 32
@@ -62,6 +57,8 @@ impl FeedbackRequest {
 #[serde(rename_all = "camelCase")]
 pub struct Receipt {
     issue_number: u64,
+    #[serde(skip_deserializing)]
+    saved_to_history: bool,
 }
 
 pub(crate) fn receiver_origin() -> &'static str {
@@ -145,7 +142,7 @@ async fn upload(
     }
     let body = reply_body(res).await?;
     let receipt: Receipt = serde_json::from_slice(&body).map_err(|_| PENDING)?;
-    if !(1..=9_007_199_254_740_991).contains(&receipt.issue_number) {
+    if !valid_issue_number(receipt.issue_number) {
         return Err(PENDING.into());
     }
     Ok(receipt)
@@ -174,22 +171,31 @@ pub async fn feedback_send(
     if bytes.len() > payload::IPC_LIMIT {
         return Err(LARGE.into());
     }
-    deliver(bytes.clone()).await
+    deliver(&window, bytes.clone()).await
 }
 
-async fn deliver(bytes: Vec<u8>) -> Result<Receipt, String> {
+async fn deliver(window: &tauri::WebviewWindow, bytes: Vec<u8>) -> Result<Receipt, String> {
     let destination = Destination::new(
         receiver_origin(),
         option_env!("MEOWCAL_FEEDBACK_RECIPIENT").unwrap_or_default(),
     )?;
-    let (id, category, payload) = tokio::task::spawn_blocking(move || {
+    let (id, category, title, payload) = tokio::task::spawn_blocking(move || {
         let (req, data) = payload::decode(&bytes)?;
         let payload = payload::build(&req, data, &destination.recipient)?;
-        Ok::<_, String>((req.request_id, req.category, payload))
+        Ok::<_, String>((
+            req.request_id,
+            req.category,
+            req.public_report.title,
+            payload,
+        ))
     })
     .await
     .map_err(|_| "FEEDBACK_ENCRYPTION")??;
-    upload(destination.endpoint, id, &category, payload).await
+    let mut receipt = upload(destination.endpoint, id, &category, payload).await?;
+    receipt.saved_to_history = history::record(window, receipt.issue_number, title, category)
+        .await
+        .is_ok();
+    Ok(receipt)
 }
 
 #[cfg(test)]

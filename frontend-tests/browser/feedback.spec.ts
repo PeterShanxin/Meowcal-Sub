@@ -1,6 +1,6 @@
 import { crc32 } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
-import type { FeedbackPreview } from "../../src/ui/feedback-model";
+import type { FeedbackPreview, FeedbackType } from "../../src/ui/feedback-model";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -20,16 +20,50 @@ const preview: FeedbackPreview = {
   ],
 };
 
+interface HistoryFixture {
+  issueNumber: number;
+  title: string;
+  type: FeedbackType;
+  postedAt: number;
+}
+
+const historyFixtures: HistoryFixture[] = [
+  {
+    issueNumber: 487,
+    title:
+      "Moonrise subtitles disappear when two speakers trade lines during the observatory scene",
+    type: "subtitles",
+    postedAt: Date.UTC(2026, 11, 6, 12),
+  },
+  {
+    issueNumber: 461,
+    title: "Keep the last subtitle a little longer",
+    type: "suggestion",
+    postedAt: Date.UTC(2026, 11, 3, 12),
+  },
+  {
+    issueNumber: 432,
+    title: "Text recognition misses the station sign",
+    type: "ocr",
+    postedAt: Date.UTC(2026, 10, 27, 12),
+  },
+];
+
 declare global {
   interface Window {
     feedbackRequests: Array<{ header: Record<string, unknown>; data: number[] }>;
     feedbackPreviews: unknown[];
     feedbackOpened: string[];
     feedbackCopied: string[];
+    feedbackRemoved: number[];
   }
 }
 
-async function start(page: Page, failOnce: boolean | string = false) {
+async function start(
+  page: Page,
+  failOnce: boolean | string = false,
+  history: { records?: HistoryFixture[]; unavailable?: boolean } = {},
+) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     return route.fulfill({
@@ -46,12 +80,14 @@ async function start(page: Page, failOnce: boolean | string = false) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Let’s watch" })).toBeVisible();
   await page.evaluate(
-    ({ preview, failOnce }) => {
+    ({ preview, failOnce, history }) => {
       const original = window.TauriBridge.invoke;
+      let records = history.records ?? [];
       window.feedbackRequests = [];
       window.feedbackPreviews = [];
       window.feedbackOpened = [];
       window.feedbackCopied = [];
+      window.feedbackRemoved = [];
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
         value: {
@@ -80,6 +116,16 @@ async function start(page: Page, failOnce: boolean | string = false) {
           window.feedbackOpened.push((args as { url: string }).url);
           return undefined as T;
         }
+        if (command === "feedback_history_list") {
+          if (history.unavailable) throw Error("FEEDBACK_HISTORY_UNAVAILABLE");
+          return records as T;
+        }
+        if (command === "feedback_history_remove") {
+          const { issueNumber } = args as { issueNumber: number };
+          window.feedbackRemoved.push(issueNumber);
+          records = records.filter((row) => row.issueNumber !== issueNumber);
+          return records as T;
+        }
         if (command === "feedback_send") {
           const buffer = args as ArrayBuffer,
             len = new DataView(buffer).getUint32(0);
@@ -87,12 +133,24 @@ async function start(page: Page, failOnce: boolean | string = false) {
           window.feedbackRequests.push({ header, data: [...new Uint8Array(buffer, 4 + len)] });
           if (failOnce && window.feedbackRequests.length === 1)
             throw Error(typeof failOnce === "string" ? failOnce : "FEEDBACK_OFFLINE");
-          return { issueNumber: 482 } as T;
+          const issueNumber = 482;
+          if (!history.unavailable) {
+            records = [
+              {
+                issueNumber,
+                title: header.publicReport.title,
+                type: header.type,
+                postedAt: Date.now(),
+              },
+              ...records,
+            ];
+          }
+          return { issueNumber, savedToHistory: !history.unavailable } as T;
         }
         return original(command, args);
       };
     },
-    { preview, failOnce },
+    { preview, failOnce, history },
   );
 }
 const dialog = (p: Page) => p.getByRole("dialog", { name: "Feedback", exact: true });
@@ -169,6 +227,120 @@ async function drop(page: Page, name: string, size: number) {
 const row = (page: Page, name: string) =>
   dialog(page).locator(".feedback-file").filter({ hasText: name });
 const postButton = (page: Page) => dialog(page).getByRole("button", { name: "Post to GitHub" });
+const historyButton = (page: Page) => dialog(page).getByRole("button", { name: "My feedback" });
+const historyPanel = (page: Page) => dialog(page).getByRole("region", { name: "My feedback" });
+
+test("successful feedback appears in history after reopening the dialog", async ({ page }) => {
+  await start(page, true);
+  await compose(page);
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(confirm(page).getByRole("alert")).toBeVisible();
+  await confirm(page).getByRole("button", { name: "Cancel" }).click();
+  await historyButton(page).click();
+  await expect(historyPanel(page).getByText("No feedback saved yet.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(dialog(page).getByText("Saved to My feedback", { exact: true })).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await historyButton(page).click();
+  const record = historyPanel(page).getByRole("listitem");
+  await expect(record).toContainText("#482");
+  await expect(record).toContainText("Moonrise at the observatory");
+  await expect(record).toContainText("Translation quality");
+  await expect(record).not.toContainText("The last line");
+});
+
+test("a history storage error leaves the posted issue receipt available", async ({ page }) => {
+  await start(page, false, { unavailable: true });
+  await compose(page);
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
+  await expect(dialog(page).getByText("Could not save to My feedback.")).toBeVisible();
+  await historyButton(page).click();
+  await expect(historyPanel(page).getByRole("alert")).toHaveText("Could not load My feedback.");
+  await expect(historyPanel(page).getByText("No feedback saved yet.")).toHaveCount(0);
+});
+
+test("opens and copies an issue, then removes only its local record", async ({ page }, info) => {
+  const issueUrl = "https://github.com/PeterShanxin/Meowcal-Sub/issues/487";
+  await start(page, false, { records: historyFixtures.slice(0, 1) });
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await historyButton(page).click();
+  const panel = historyPanel(page);
+  await panel.getByRole("button", { name: "Open", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.feedbackOpened)).toEqual([issueUrl]);
+  await panel.getByRole("button", { name: "Copy link" }).click();
+  await expect(panel.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.feedbackCopied)).toEqual([issueUrl]);
+  await panel.getByRole("button", { name: "Remove from list" }).click();
+  await expect(panel.getByText("No feedback saved yet.")).toBeVisible();
+  await expect(historyButton(page)).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.feedbackRemoved)).toEqual([487]);
+  await historyButton(page).click();
+  await historyButton(page).click();
+  await expect(panel.getByText("No feedback saved yet.")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("history-empty.png"), animations: "disabled" });
+});
+
+for (const width of [1080, 380]) {
+  test(`feedback history fits at ${width}px and returns focus on Escape`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 800 });
+    await start(page, false, { records: historyFixtures });
+    await page.getByRole("button", { name: "Feedback", exact: true }).click();
+    const trigger = historyButton(page);
+    const panel = historyPanel(page);
+    await dialog(page).getByRole("button", { name: "Close", exact: true }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("listitem")).toHaveCount(3);
+    await expect(panel.locator(".feedback-history-title span")).toHaveText([
+      "#487",
+      "#461",
+      "#432",
+    ]);
+    await expect(panel.getByText("Saved on this computer only")).toBeVisible();
+    const expectedDate = await page.evaluate(
+      (postedAt) => new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(postedAt),
+      historyFixtures[0].postedAt,
+    );
+    await expect(panel.locator("time").first()).toHaveText(expectedDate);
+    const bounds = (await panel.boundingBox())!;
+    const header = (await dialog(page).locator(".feedback-header").boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(header.x);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(header.x + header.width);
+    expect(bounds.y).toBeGreaterThanOrEqual(header.y + header.height);
+    expect(await panel.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(
+      await panel.evaluate((element) => element.clientWidth),
+    );
+    const truncated = await panel
+      .locator("strong")
+      .first()
+      .evaluate(
+        (title) =>
+          title.scrollWidth > title.clientWidth &&
+          getComputedStyle(title).textOverflow === "ellipsis",
+      );
+    expect(truncated).toBe(true);
+    await page.screenshot({
+      path: info.outputPath(width === 380 ? "history-narrow.png" : "history-wide.png"),
+      animations: "disabled",
+    });
+    await page.keyboard.press("Tab");
+    await expect(panel.getByRole("button", { name: "Open", exact: true }).first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(dialog(page)).toBeVisible();
+  });
+}
+
 for (const narrow of [false, true]) {
   const size = narrow ? "narrow" : "wide";
   test(`${size} composer previews inline images and attachment visibility through to a receipt`, async ({

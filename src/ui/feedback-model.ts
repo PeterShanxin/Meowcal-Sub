@@ -9,6 +9,11 @@ export const feedbackTypes = {
   other: "Other",
 } as const;
 export type FeedbackType = keyof typeof feedbackTypes;
+
+export function feedbackIssueUrl(issue: number) {
+  return `https://github.com/PeterShanxin/Meowcal-Sub/issues/${issue}`;
+}
+
 export type MaterialKind = "translation" | "ocr" | "screenshot" | "log" | "path";
 
 export interface FeedbackMaterial {

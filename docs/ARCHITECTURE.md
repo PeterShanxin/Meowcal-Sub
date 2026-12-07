@@ -154,6 +154,7 @@ late results from an old generation are discarded in Rust and in the overlay.
 | Data | Location |
 | --- | --- |
 | Settings | `%APPDATA%\<identifier>\config.json`, with `config.bak.json` as the last known-good copy (`config_store.rs`, `config_save.rs`) |
+| My feedback (unreleased) | `%APPDATA%\<identifier>\feedback-history.json` (`feedback/history.rs`) |
 | Session logs | `%APPDATA%\<log identifier>\logs\meowcal-sub_<dev|prod>_<date>_<time>_<pid>.log`, one file per launch; `MEOWCAL_LOG_DIR` overrides the folder |
 | Core engines and models | `%LOCALAPPDATA%\Meowcal\Core\sub1\<profile>\<version>\<architecture>`; Store builds use the package `LocalCache` instead |
 | Band diagnostics | Only where `MEOWCAL_BAND_LOG` points |
@@ -215,6 +216,8 @@ See [ADR-0010](adr/0010-markdown-feedback.md) and the
 The unreleased Markdown composer sends a length-prefixed JSON header and binary file bytes to the main-window Rust command. The native file picker returns only the chosen basename and bounded contents. Public images are decoded and re-encoded locally. Rust validates names, media signatures, sizes, counts and references, then sends public metadata and file bytes followed by an optional age-encrypted ZIP to `POST /v3/reports`. The public encrypted-item count includes each selected diagnostic and each private attachment once. Archive filenames stay inside the ciphertext. An unchanged retry preserves the request ID, raw metadata and ordered public bytes. A changed draft (409) or expired upload (410) gets a fresh request ID on the next attempt. Connections have an 8-second timeout. The total upload deadline allows 40 seconds plus one second for each 64 KiB of payload, rounded up (about 10 minutes for a maximum-size report).
 
 Before confirmation, the composer counts the complete issue in Unicode code points, including expanded public URLs, attachment labels and the receiver-generated footer. It reserves three URL characters per UTF-8 filename byte. The client and receiver both enforce the 65,536-character issue limit.
+
+After a valid GitHub issue receipt, Rust records the issue number, submitted public title, type and receipt time. **My feedback** reads the latest 100 records from the app data directory for the current identifier. The main webview can list or remove records over IPC. Rust serializes changes with a local file lock and replaces the JSON atomically on a blocking worker. A missing file starts an empty history. An unreadable or corrupt file stays in place and the app logs the failure. A save failure leaves the GitHub receipt available.
 
 Deploy the v3 receiver before distributing a v3 client. Released clients keep their existing endpoints.
 

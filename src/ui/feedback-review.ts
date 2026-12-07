@@ -83,7 +83,13 @@ export function renderConfirm(
   </dialog>`;
 }
 
-export function renderReceipt(issue: number, copied: boolean, open: () => void, copy: () => void) {
+export function renderReceipt(
+  issue: number,
+  saved: boolean,
+  copied: boolean,
+  open: () => void,
+  copy: () => void,
+) {
   return html`<div class="feedback-receipt" role="status" tabindex="-1">
     ${icon("check-circle")}
     <strong>${t("Posted as issue #{number}", { number: issue })}</strong>
@@ -91,6 +97,9 @@ export function renderReceipt(issue: number, copied: boolean, open: () => void, 
     <button type="button" class="secondary-button compact" @click=${copy}>
       ${t(copied ? "Copied" : "Copy link")}
     </button>
+    <small class="feedback-receipt-history">
+      ${t(saved ? "Saved to My feedback" : "Could not save to My feedback.")}
+    </small>
   </div>`;
 }
 
