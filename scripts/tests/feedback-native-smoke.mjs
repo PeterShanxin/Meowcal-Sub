@@ -154,13 +154,17 @@ async function captureViews(page, configFile) {
   const dialog = page.getByRole("dialog", { name: "反馈" });
   await dialog.getByLabel("反馈类型").selectOption("suggestion");
   await dialog.getByLabel("问题标题").fill("调整字幕停留时间");
-  await dialog.getByRole("textbox", { name: "描述" }).fill("希望可以调整字幕的停留时间。");
-  await dialog.getByRole("checkbox", { name: "附上应用版本和操作系统" }).check();
-  await dialog.getByRole("button", { name: "预览 Issue" }).click();
-  await expect(dialog.getByRole("heading", { name: "在 GitHub 公开" })).toBeVisible();
+  await dialog.getByRole("textbox", { name: "正文" }).fill("希望可以调整字幕的停留时间。");
+  await dialog.getByRole("checkbox", { name: "附上应用版本和 Windows 信息" }).check();
+  const previewSwitch = dialog.getByRole("button", { name: "预览", exact: true });
+  if (await previewSwitch.isVisible()) await previewSwitch.click();
+  await expect(dialog.getByRole("heading", { name: "公开 · GitHub 上的显示效果" })).toBeVisible();
   await expect(dialog.getByText(new RegExp(version.replaceAll(".", "\\.")))).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "创建 Issue" })).toBeEnabled();
   await screenshot("03-feedback.png");
+  await dialog.getByRole("button", { name: "发布到 GitHub" }).click();
+  const confirm = page.getByRole("dialog", { name: "发布这条反馈？" });
+  await expect(confirm.getByRole("button", { name: "发布", exact: true })).toBeEnabled();
+  await confirm.getByRole("button", { name: "取消" }).click();
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
 
   // A read-only destination makes Windows reject the app's atomic rename.
@@ -174,7 +178,7 @@ async function captureViews(page, configFile) {
     await reportError.click();
     await expect(dialog.getByLabel("反馈类型")).toHaveValue("error");
     await expect(dialog.getByLabel("问题标题")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "预览 Issue", exact: true })).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "发布到 GitHub", exact: true })).toBeEnabled();
     await screenshot("05-error-report.png");
     await dialog.getByRole("button", { name: "关闭", exact: true }).click();
   } finally {

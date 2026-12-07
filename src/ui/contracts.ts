@@ -188,7 +188,7 @@ export interface UpdatesApi {
 }
 
 export interface TauriBridgeApi {
-  invoke<T = unknown>(command: string, args?: Record<string, unknown>): Promise<T>;
+  invoke<T = unknown>(command: string, args?: Record<string, unknown> | ArrayBuffer): Promise<T>;
   isBrowserMode(): boolean;
   showBrowserModeIndicator?(container: HTMLElement): void;
   /** The identifier from Tauri's merged config; browser mode returns null. */

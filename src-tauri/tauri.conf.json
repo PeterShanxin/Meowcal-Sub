@@ -15,6 +15,7 @@
       {
         "title": "Meowcal Sub",
         "label": "main",
+        "dragDropEnabled": false,
         "width": 680,
         "height": 500,
         "minWidth": 560,

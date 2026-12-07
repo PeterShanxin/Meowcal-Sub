@@ -2,40 +2,28 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
-import {
-  feedbackTypes,
-  type FeedbackType,
-  type FeedbackPreview,
-  type PreviewResult,
-} from "./feedback-model";
-import { materialAdvice, renderDiagnostics, renderMaterials } from "./feedback-materials";
+import type { FeedbackPreview, PreviewResult } from "./feedback-model";
 import { icon } from "./icons";
-
-const sendErrors: Record<string, string> = {
-  FEEDBACK_NOT_CONFIGURED: "Feedback delivery is unavailable in this build.",
-  FEEDBACK_TOO_LARGE: "The selected materials are too large. Remove an item and send again.",
-  FEEDBACK_RATE_LIMITED: "Too many reports were sent recently. Please try again later.",
-  FEEDBACK_OFFLINE: "The service did not confirm delivery. Check your connection and send again.",
-  FEEDBACK_PENDING: "The service did not confirm delivery. Check your connection and send again.",
-};
+import { FeedbackDraft } from "./feedback-draft";
+import { removeImageReference } from "./feedback-references";
+import { renderEditor } from "./feedback-editor";
+import { renderAttachments } from "./feedback-attachments";
+import { feedbackErrors, isFeedbackImage, pickAttachment } from "./feedback-files";
+import { renderConfirm, renderPaneSwitch, renderPreview, renderReceipt } from "./feedback-review";
 
 @customElement("meowcal-feedback")
 export class FeedbackDialog extends LitElement {
   @property({ attribute: false }) logLevel = "basic";
-  @state() private type: FeedbackType | "" = "";
-  @state() private description = "";
-  @state() private issueTitle = "";
-  @state() private basic = false;
-  @state() private reviewing = false;
+  @state() private draft = new FeedbackDraft(null);
   @state() private preview: FeedbackPreview | null = null;
   @state() private loading = false;
-  @state() private expanded = false;
-  @state() private selected = new Set<string>();
+  @state() private busy = false;
   @state() private sending = false;
   @state() private issue = 0;
+  @state() private copied = false;
   @state() private message = "";
-  private requestId = "";
-  private generation = 0;
+  @state() private pane = "write";
+  @state() private confirming = false;
 
   constructor() {
     super();
@@ -44,150 +32,198 @@ export class FeedbackDialog extends LitElement {
   protected createRenderRoot() {
     return this;
   }
+  private get dialog() {
+    return this.querySelector<HTMLDialogElement>(".feedback-dialog")!;
+  }
+  private get confirmDialog() {
+    return this.querySelector<HTMLDialogElement>(".feedback-confirm");
+  }
+  private get issueUrl() {
+    return `https://github.com/PeterShanxin/Meowcal-Sub/issues/${this.issue}`;
+  }
 
-  async open(faultCode: string | null, preview: PreviewResult): Promise<void> {
-    const generation = ++this.generation;
-    this.type = faultCode?.startsWith("OCR_") ? "ocr" : faultCode !== null ? "error" : "";
-    this.description = "";
-    this.issueTitle = "";
-    this.basic = false;
-    this.reviewing = false;
-    this.selected = new Set();
-    this.expanded = false;
-    this.sending = false;
-    this.issue = 0;
+  async open(code: string | null, preview: PreviewResult) {
+    this.draft.dispose();
+    const draft = (this.draft = new FeedbackDraft(code));
     this.message = "";
+    this.pane = "write";
+    this.issue = 0;
+    this.copied = false;
+    this.sending = this.busy = this.confirming = false;
     this.preview = null;
-    this.requestId = crypto.randomUUID();
     this.loading = true;
     await this.updateComplete;
-    if (generation !== this.generation) return;
-    const dialog = this.querySelector("dialog")!;
-    dialog.querySelector("textarea")?.setCustomValidity("");
-    if (!dialog.open) dialog.showModal();
+    if (draft !== this.draft) return;
+    if (!this.dialog.open) this.dialog.showModal();
     const result = await preview;
-    if (generation !== this.generation) return;
-    this.loading = false;
-    this.preview = result;
+    if (draft === this.draft) {
+      this.preview = result;
+      this.loading = false;
+    }
   }
-
-  private close() {
-    if (!this.sending) this.querySelector("dialog")?.close();
-  }
-
-  private clearPreview() {
-    ++this.generation;
-    this.description = "";
-    this.issueTitle = "";
-    this.basic = false;
-    this.reviewing = false;
+  private clear() {
+    this.draft.dispose();
+    this.draft = new FeedbackDraft(null);
     this.preview = null;
-    this.selected = new Set();
+    this.confirming = false;
     this.dispatchEvent(new Event("feedback-closed"));
   }
-
   private edited() {
+    this.draft.requestId = crypto.randomUUID();
     this.message = "";
-    this.requestId = crypto.randomUUID();
+    this.requestUpdate();
   }
-
-  private selectMaterial(id: string, checked: boolean) {
-    const selected = new Set(this.selected);
-    if (checked) selected.add(id);
-    else selected.delete(id);
-    this.selected = selected;
-    this.edited();
+  private error(e: unknown) {
+    this.message =
+      feedbackErrors[e instanceof Error ? e.message : String(e)] ??
+      "Feedback could not be sent. Your draft is still here.";
   }
-
-  private async send(event: SubmitEvent) {
-    event.preventDefault();
-    if (!this.type || !this.preview || this.sending || this.issue) return;
-    if (!this.reviewing && !this.issueTitle.trim()) {
-      const input = this.querySelector<HTMLInputElement>('input[name="issue-title"]')!;
-      input.setCustomValidity(t("Add a title before continuing."));
-      input.reportValidity();
-      return;
+  private async changeFiles(action: () => Promise<void>) {
+    if (this.busy || this.issue || this.confirming || this.sending) return;
+    const draft = this.draft;
+    this.busy = true;
+    this.message = "";
+    try {
+      await action();
+    } catch (e) {
+      if (this.draft === draft) this.error(e);
+    } finally {
+      if (this.draft === draft) this.busy = false;
     }
-    if (!this.reviewing && !this.description.trim()) {
-      const input = this.querySelector("textarea")!;
-      input.setCustomValidity(t("Describe what happened before sending."));
-      input.reportValidity();
-      return;
+  }
+  private async add(files: File[] | undefined, body: boolean) {
+    const draft = this.draft;
+    const input = this.querySelector("textarea")!;
+    let start = input.selectionStart,
+      end = input.selectionEnd;
+    await this.changeFiles(async () => {
+      if (!files) {
+        const file = await pickAttachment();
+        files = file ? [file] : [];
+      }
+      for (const file of files) {
+        if (draft !== this.draft) return;
+        const inline = body && (await isFeedbackImage(file));
+        const next = await draft.add(file, inline, start, end);
+        if (draft !== this.draft) return;
+        if (inline) start = end = next;
+        this.edited();
+      }
+    });
+    await this.updateComplete;
+    if (body && draft === this.draft) {
+      input.focus();
+      input.setSelectionRange(start, end);
     }
-    if (!this.reviewing) {
-      this.reviewing = true;
+  }
+  private async review() {
+    if (!this.preview || this.busy || this.issue || this.confirming) return;
+    const d = this.draft;
+    const invalid = !d.type
+      ? "select"
+      : !d.title.trim() || [...d.title.trim()].length > 120 || /\p{Cc}/u.test(d.title)
+        ? 'input[name="issue-title"]'
+        : !d.body.trim() || [...d.body.trim()].length > 10000
+          ? "textarea"
+          : "";
+    if (invalid) {
+      this.pane = "write";
       await this.updateComplete;
-      this.querySelector<HTMLElement>("#feedback-public-preview")?.focus();
+      const field = this.querySelector<HTMLInputElement>(invalid)!;
+      field.setCustomValidity(
+        invalid === "textarea"
+          ? t(
+              d.body.trim()
+                ? "Use at most 10,000 characters in the body."
+                : "Describe what happened before sending.",
+            )
+          : invalid === "select"
+            ? t("Choose a type")
+            : t("Enter a title of 1–120 characters without control characters."),
+      );
+      field.reportValidity();
       return;
     }
+    try {
+      d.check();
+    } catch (e) {
+      this.error(e);
+      return;
+    }
+    this.message = "";
+    this.confirming = true;
+    await this.updateComplete;
+    this.confirmDialog?.showModal();
+  }
+  private cancel() {
+    if (this.sending) return;
+    this.confirmDialog?.close();
+    this.confirming = false;
+    this.message = "";
+  }
+  private async post() {
+    if (!this.preview || !this.confirming || this.sending || this.issue) return;
+    const d = this.draft;
     this.sending = true;
     this.message = "";
-    const generation = this.generation;
     try {
-      const { issueNumber } = await window.TauriBridge.invoke<{ issueNumber: number }>(
-        "feedback_send",
-        {
-          request: {
-            requestId: this.requestId,
-            snapshotId: this.preview.snapshotId,
-            type: this.type,
-            description: this.description.trim(),
-            publicReport: { title: this.issueTitle.trim(), basic: this.basic },
-            materialIds: [...this.selected],
-          },
-        },
-      );
+      const { issueNumber } = await d.send(this.preview);
+      if (d !== this.draft) return;
       if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) throw Error("FEEDBACK_PENDING");
-      if (this.generation === generation) {
-        this.issue = issueNumber;
-        this.preview = null;
-        this.description = "";
-        this.selected = new Set();
-      }
-    } catch (error) {
-      const code = error instanceof Error ? error.message : String(error);
-      this.message = sendErrors[code] ?? "Feedback could not be sent. Your draft is still here.";
+      this.issue = issueNumber;
+      this.confirmDialog?.close();
+      this.confirming = false;
+      await this.updateComplete;
+      this.querySelector<HTMLElement>(".feedback-receipt")?.focus();
+    } catch (e) {
+      if (d === this.draft) this.error(e);
     } finally {
-      this.sending = false;
+      if (d === this.draft) this.sending = false;
     }
   }
-
-  private async backToDraft() {
-    this.reviewing = false;
-    this.message = "";
-    await this.updateComplete;
-    this.querySelector<HTMLInputElement>('input[name="issue-title"]')?.focus();
+  private async openUrl(url: string) {
+    try {
+      await window.TauriBridge.invoke("plugin:opener|open_url", { url });
+    } catch {
+      this.message = "Could not open the link.";
+    }
   }
-
-  private renderPublicPreview(preview: FeedbackPreview) {
-    return html`
-      <section class="feedback-review-panel" aria-labelledby="feedback-public-preview">
-        <h3 id="feedback-public-preview" tabindex="-1">${t("Public on GitHub")}</h3>
-        <strong>${this.issueTitle.trim()}</strong>
-        <p class="feedback-public-description">${this.description.trim()}</p>
-        ${this.basic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
-      </section>
-      <section class="feedback-review-panel" aria-labelledby="feedback-private-preview">
-        <h3 id="feedback-private-preview">
-          ${icon("shield")} ${t("Encrypted for maintainers only")}
-        </h3>
-        ${
-          this.selected.size
-            ? html`<ul>
-                ${preview.materials.filter((item) => this.selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
-              </ul>`
-            : html`<p class="feedback-muted">${t("No private attachments selected.")}</p>`
-        }
-      </section>
-    `;
+  private async copy() {
+    try {
+      await navigator.clipboard.writeText(this.issueUrl);
+      this.copied = true;
+    } catch {
+      this.message = "Could not copy the link.";
+    }
+  }
+  private keydown(e: KeyboardEvent) {
+    if (e.key === "Enter" && e.ctrlKey) {
+      e.preventDefault();
+      if (this.confirming) void this.post();
+      else void this.review();
+    }
   }
 
   protected render() {
-    const preview = this.preview;
+    const d = this.draft,
+      p = this.preview,
+      locked = !!this.issue || this.sending || this.busy;
     return html`<dialog
       class="feedback-dialog"
       aria-labelledby="feedback-heading"
-      @close=${this.clearPreview}
+      @close=${(e: Event) => {
+        if (e.target === this.dialog) this.clear();
+      }}
+      @dragover=${(e: DragEvent) => {
+        if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+      }}
+      @drop=${(e: DragEvent) => {
+        if (e.dataTransfer?.files.length) {
+          e.preventDefault();
+          void this.add(Array.from(e.dataTransfer.files), false);
+        }
+      }}
+      @keydown=${this.keydown}
       @cancel=${(e: Event) => {
         if (this.sending) e.preventDefault();
       }}
@@ -196,162 +232,120 @@ export class FeedbackDialog extends LitElement {
         <span class="feedback-header-icon">${icon("feedback")}</span>
         <h2 id="feedback-heading">${t("Feedback")}</h2>
         <button
-          class="toast-dismiss"
           type="button"
-          title=${t("Close")}
+          class="toast-dismiss"
           aria-label=${t("Close")}
           ?disabled=${this.sending}
-          @click=${this.close}
+          @click=${() => this.dialog.close()}
         >
           ${icon("close")}
         </button>
       </header>
       ${
         this.issue
-          ? html`<section class="feedback-receipt" role="status">
-              ${icon("check-circle")}
-              <h3>${t("Feedback sent")}</h3>
-              <a
-                href=${`https://github.com/PeterShanxin/Meowcal-Sub/issues/${this.issue}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                >${t("View issue #{number}", { number: this.issue })} ↗</a
-              >
-            </section>`
-          : html`<form @submit=${this.send}>
-              <div class="feedback-scroll">
-                <fieldset class="feedback-fields" ?disabled=${this.sending}>
-                  ${
-                    this.reviewing && preview
-                      ? this.renderPublicPreview(preview)
-                      : html`
-                          <label class="field"
-                            ><span>${t("Feedback type")}</span
-                            ><select
-                              class="select"
-                              required
-                              .value=${this.type}
-                              @change=${(e: Event) => {
-                                this.type = (e.target as HTMLSelectElement).value as FeedbackType;
-                                this.edited();
-                              }}
-                            >
-                              <option value="" disabled ?selected=${!this.type}>
-                                ${t("Choose a type")}
-                              </option>
-                              ${Object.entries(feedbackTypes).map(([key, label]) => html`<option value=${key} ?selected=${key === this.type}>${t(label)}</option>`)}
-                            </select></label
-                          >
-                          <label class="field">
-                            <span>${t("Issue title")}</span>
-                            <input
-                              class="feedback-title"
-                              name="issue-title"
-                              required
-                              maxlength="120"
-                              .value=${this.issueTitle}
-                              @input=${(e: Event) => {
-                                const input = e.target as HTMLInputElement;
-                                input.setCustomValidity("");
-                                this.issueTitle = input.value;
-                                this.edited();
-                              }}
-                            />
-                          </label>
-                          <label class="field">
-                            <span>${t("Description")}</span>
-                            <textarea
-                              rows="2"
-                              maxlength="4000"
-                              required
-                              placeholder=${t("What happened?")}
-                              .value=${this.description}
-                              @input=${(e: Event) => {
-                                const input = e.target as HTMLTextAreaElement;
-                                input.setCustomValidity("");
-                                this.description = input.value;
-                                this.edited();
-                              }}
-                            ></textarea>
-                          </label>
-                          ${
-                            preview
-                              ? html`
-                                  <label class="feedback-basic">
-                                    <input
-                                      type="checkbox"
-                                      .checked=${this.basic}
-                                      @change=${(e: Event) => {
-                                        this.basic = (e.target as HTMLInputElement).checked;
-                                        this.edited();
-                                      }}
-                                    />
-                                    <span>${t("Include app version and operating system")}</span>
-                                  </label>
-                                  ${
-                                    preview.materials.length
-                                      ? html`<div class="feedback-material-picker">
-                                          <label
-                                            ><span
-                                              >${t("Attach encrypted troubleshooting materials")}</span
-                                            ><input
-                                              role="switch"
-                                              type="checkbox"
-                                              class="switch"
-                                              .checked=${this.expanded}
-                                              @change=${(e: Event) => {
-                                                this.expanded = (
-                                                  e.target as HTMLInputElement
-                                                ).checked;
-                                                if (!this.expanded && this.selected.size) {
-                                                  this.selected = new Set();
-                                                  this.edited();
-                                                }
-                                              }}
-                                          /></label>
-                                          ${materialAdvice(preview.materials, this.type, this.logLevel)}
-                                          ${this.expanded ? html`<div class="feedback-material-options">${renderDiagnostics(preview, this.logLevel)}${renderMaterials(preview.materials, this.type, this.selected, (id, checked) => this.selectMaterial(id, checked))}</div>` : nothing}
-                                        </div>`
-                                      : materialAdvice(preview.materials, this.type, this.logLevel)
-                                  }
-                                `
-                              : html`<p role="status" class="feedback-muted">
-                                  ${this.loading ? t("Preparing local preview…") : t("The local preview is unavailable. Reopen feedback in the Windows app.")}
-                                </p>`
-                          }
-                        `
-                  }
-                </fieldset>
-              </div>
-              <footer class="feedback-footer">
-                ${this.message ? html`<p class="feedback-error-text" role="alert">${t(this.message)}</p>` : nothing}
-                <div class="feedback-footer-row">
-                  ${
-                    this.reviewing
-                      ? html`<button
-                          class="secondary-button compact"
-                          type="button"
-                          ?disabled=${this.sending}
-                          @click=${this.backToDraft}
-                        >
-                          ${t("Back")}
-                        </button>`
-                      : html`<p>
-                          ${icon("shield")}<span
-                            >${t("This feedback creates a public GitHub issue. Only maintainers can access attached diagnostics.")}</span
-                          >
-                        </p>`
-                  }
-                  <button
-                    class="primary-button compact feedback-send"
-                    type="submit"
-                    ?disabled=${!preview || this.sending}
-                  >
-                    ${this.sending ? icon("spinner", "spin") : nothing}${t(this.reviewing ? "Create issue" : "Review issue")}
-                  </button>
-                </div>
-              </footer>
-            </form>`
+          ? renderReceipt(
+              this.issue,
+              this.copied,
+              () => void this.openUrl(this.issueUrl),
+              () => void this.copy(),
+            )
+          : nothing
+      }
+      ${renderPaneSwitch(this.pane, (pane) => {
+        this.pane = pane;
+      })}
+      <div class="feedback-columns" data-pane=${this.pane}>
+        <fieldset
+          class="feedback-fields"
+          ?disabled=${locked}
+          @input=${(e: Event) => (e.target as HTMLInputElement).setCustomValidity?.("")}
+        >
+          ${renderEditor(
+            d,
+            () => this.edited(),
+            (files, body) => void this.add(files, body),
+          )}
+          ${
+            p
+              ? renderAttachments({
+                  busy: this.busy,
+                  files: d.files,
+                  preview: p,
+                  type: d.type,
+                  selected: d.selected,
+                  logLevel: this.logLevel,
+                  pick: () => void this.add(undefined, false),
+                  toggle: (f) =>
+                    void this.changeFiles(async () => {
+                      await d.toggle(f);
+                      if (d === this.draft) this.edited();
+                    }),
+                  remove: (f) => {
+                    d.remove(f);
+                    this.edited();
+                  },
+                  select: (id, checked) => {
+                    try {
+                      d.select(id, checked);
+                      this.edited();
+                    } catch (e) {
+                      this.error(e);
+                      this.requestUpdate();
+                    }
+                  },
+                })
+              : html`<p role="status" class="feedback-muted">
+                  ${t(this.loading ? "Preparing local preview…" : "The local preview is unavailable. Reopen feedback in the Windows app.")}
+                </p>`
+          }
+        </fieldset>
+        ${renderPreview(
+          d,
+          d.basic ? (p?.version ?? "") : "",
+          (id, occurrence) => {
+            d.body = removeImageReference(d.body, id, occurrence);
+            this.edited();
+          },
+          (url) => void this.openUrl(url),
+          locked,
+        )}
+      </div>
+      <footer class="feedback-footer">
+        ${this.message && !this.confirming ? html`<p role="alert" class="feedback-error-text">${t(this.message)}</p>` : nothing}
+        <div class="feedback-footer-row">
+          <label class="feedback-basic"
+            ><input
+              type="checkbox"
+              .checked=${d.basic}
+              ?disabled=${locked}
+              @change=${(e: Event) => {
+                d.basic = (e.target as HTMLInputElement).checked;
+                this.edited();
+              }}
+            />${t("Include app version and Windows")}</label
+          >
+          <button
+            type="button"
+            class="primary-button compact feedback-send"
+            ?disabled=${locked || !p}
+            @click=${this.review}
+          >
+            ${t("Post to GitHub")}
+          </button>
+        </div>
+      </footer>
+      ${
+        this.confirming
+          ? renderConfirm(
+              d.publicCounts.images,
+              d.publicCounts.files,
+              d.encrypted,
+              this.message,
+              this.sending,
+              () => this.cancel(),
+              () => void this.post(),
+            )
+          : nothing
       }
     </dialog>`;
   }

@@ -1,120 +1,334 @@
+import { crc32 } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import type { FeedbackPreview } from "../../src/ui/feedback-model";
 
+test.describe.configure({ mode: "parallel" });
+
 const preview: FeedbackPreview = {
-  snapshotId: "local-snapshot",
-  version: "0.10.0",
+  snapshotId: "fixture-snapshot",
+  version: "0.14.0",
   stages: [{ stage: "translation", status: "failed", elapsedMs: 1200, code: "TRANSLATION_FAILED" }],
   materials: [
     {
       id: "words",
       kind: "translation",
       label: "Source and translation",
-      text: "Fixture line\n示例译文",
+      text: "Moonrise at the observatory.\n天文台上空的月亮。",
     },
     { id: "folder", kind: "path", label: "Session log path", text: "C:\\fixture\\session.log" },
   ],
 };
 
-async function start(page: Page) {
+declare global {
+  interface Window {
+    feedbackRequests: Array<{ header: Record<string, unknown>; data: number[] }>;
+    feedbackPreviews: unknown[];
+    feedbackOpened: string[];
+    feedbackCopied: string[];
+  }
+}
+
+async function start(page: Page, failOnce = false) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
-    const response =
-      path === "/api/engine/status"
-        ? { phase: "ready" }
-        : path === "/api/settings"
-          ? { uiLanguage: "en" }
-          : path === "/api/ocr/languages"
-            ? ["en-US"]
-            : null;
-    return route.fulfill({ json: response });
+    return route.fulfill({
+      json:
+        path === "/api/engine/status"
+          ? { phase: "ready" }
+          : path === "/api/settings"
+            ? { uiLanguage: "en" }
+            : path === "/api/ocr/languages"
+              ? ["en-US"]
+              : null,
+    });
   });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Let’s watch" })).toBeVisible();
-  await page.evaluate((data) => {
-    const original = window.TauriBridge.invoke;
-    const requests: Array<Record<string, unknown>> = [];
-    const previews: Array<Record<string, unknown>> = [];
-    Object.assign(window, { feedbackRequests: requests, feedbackPreviews: previews });
-    window.TauriBridge.invoke = async <T>(
-      command: string,
-      args?: Record<string, unknown>,
-    ): Promise<T> => {
-      if (command === "feedback_preview") {
-        previews.push(structuredClone(args!));
-        return data as T;
-      }
-      if (command === "feedback_send") {
-        requests.push(structuredClone(args!.request as Record<string, unknown>));
-        if (requests.length === 1) throw new Error("FEEDBACK_OFFLINE");
-        return { issueNumber: 184 } as T;
-      }
-      return original<T>(command, args);
-    };
-  }, preview);
+  await page.evaluate(
+    ({ preview, failOnce }) => {
+      const original = window.TauriBridge.invoke;
+      window.feedbackRequests = [];
+      window.feedbackPreviews = [];
+      window.feedbackOpened = [];
+      window.feedbackCopied = [];
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => {
+            window.feedbackCopied.push(text);
+          },
+        },
+      });
+      window.TauriBridge.invoke = async <T>(
+        command: string,
+        args?: Record<string, unknown> | ArrayBuffer,
+      ): Promise<T> => {
+        if (command === "feedback_preview") {
+          window.feedbackPreviews.push(args);
+          return preview as T;
+        }
+        if (command === "feedback_pick_attachment") {
+          const name = new TextEncoder().encode("observation.txt");
+          const bytes = new Uint8Array(2 + name.length + 5);
+          new DataView(bytes.buffer).setUint16(0, name.length);
+          bytes.set(name, 2);
+          bytes.set(new TextEncoder().encode("night"), 2 + name.length);
+          return bytes.buffer as T;
+        }
+        if (command === "plugin:opener|open_url") {
+          window.feedbackOpened.push((args as { url: string }).url);
+          return undefined as T;
+        }
+        if (command === "feedback_send") {
+          const buffer = args as ArrayBuffer,
+            len = new DataView(buffer).getUint32(0);
+          const header = JSON.parse(new TextDecoder().decode(buffer.slice(4, 4 + len)));
+          window.feedbackRequests.push({ header, data: [...new Uint8Array(buffer, 4 + len)] });
+          if (failOnce && window.feedbackRequests.length === 1) throw Error("FEEDBACK_OFFLINE");
+          return { issueNumber: 482 } as T;
+        }
+        return original(command, args);
+      };
+    },
+    { preview, failOnce },
+  );
+}
+const dialog = (p: Page) => p.getByRole("dialog", { name: "Feedback", exact: true });
+const confirm = (p: Page) => p.getByRole("dialog", { name: "Post this feedback?" });
+async function compose(page: Page) {
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  const d = dialog(page);
+  await d.getByLabel("Feedback type").selectOption("translation");
+  await d.getByLabel("Issue title").fill("Moonrise at the observatory");
+  await d
+    .getByRole("textbox", { name: "Body", exact: true })
+    .fill("The last line of the moonrise scene appears twice.\n\n");
+}
+async function image(page: Page, event: "drop" | "paste" = "paste") {
+  await dialog(page)
+    .locator("textarea")
+    .evaluate(async (input, event) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 480;
+      canvas.height = 160;
+      const ctx = canvas.getContext("2d")!;
+      const sky = ctx.createLinearGradient(0, 0, 480, 160);
+      sky.addColorStop(0, "#152342");
+      sky.addColorStop(1, "#74658c");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 480, 160);
+      ctx.fillStyle = "#fbefd1";
+      ctx.beginPath();
+      ctx.arc(358, 54, 26, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = "#152334";
+      ctx.beginPath();
+      ctx.moveTo(0, 116);
+      ctx.lineTo(109, 65);
+      ctx.lineTo(250, 148);
+      ctx.lineTo(410, 85);
+      ctx.lineTo(480, 122);
+      ctx.lineTo(480, 160);
+      ctx.lineTo(0, 160);
+      ctx.fill();
+      ctx.fillStyle = "white";
+      ctx.font = "16px sans-serif";
+      ctx.fillText("The moon is rising.", 18, 142);
+      const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!)));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([blob], "scene.png", { type: "image/png" }));
+      input.dispatchEvent(
+        event === "paste"
+          ? new ClipboardEvent("paste", {
+              bubbles: true,
+              cancelable: true,
+              clipboardData: transfer,
+            })
+          : new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
+    }, event);
+}
+async function drop(page: Page, name: string, size: number) {
+  await dialog(page)
+    .locator("textarea")
+    .evaluate(
+      (input, { name, size }) => {
+        const transfer = new DataTransfer();
+        transfer.items.add(
+          new File([new Uint8Array(size)], name, { type: "application/octet-stream" }),
+        );
+        input.dispatchEvent(
+          new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }),
+        );
+      },
+      { name, size },
+    );
+}
+const row = (page: Page, name: string) =>
+  dialog(page).locator(".feedback-file").filter({ hasText: name });
+const postButton = (page: Page) => dialog(page).getByRole("button", { name: "Post to GitHub" });
+for (const narrow of [false, true]) {
+  const size = narrow ? "narrow" : "wide";
+  test(`${size} composer previews inline images and attachment visibility through to a receipt`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: narrow ? 380 : 1080, height: narrow ? 820 : 800 });
+    const shot = async (name: string) =>
+      page.screenshot({ path: info.outputPath(`${size}-${name}.png`), animations: "disabled" });
+    await start(page, true);
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const entry = page.getByRole("button", { name: "Feedback", exact: true });
+    await entry.click();
+    await expect(dialog(page).getByText("Add attachment")).toBeVisible();
+    await shot("empty");
+    await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
+    await expect(entry).toBeFocused();
+    await compose(page);
+    const d = dialog(page),
+      body = d.getByLabel("Body", { exact: true }),
+      pub = d.locator(".feedback-preview");
+    await body.evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(0, 13));
+    await d.getByRole("button", { name: "Bold", exact: true }).click();
+    await expect(body).toHaveValue(/^\*\*The last line\*\*/);
+    await body.press("Control+End");
+    await image(page);
+    await expect(body).toHaveValue(/!\[Screenshot 1\]\(attachment:0\)$/);
+    if (narrow) await d.getByRole("button", { name: "Preview", exact: true }).click();
+    await expect(pub.locator("strong")).toHaveText("The last line");
+    await expect(pub.getByRole("img", { name: "Screenshot 1" })).toBeVisible();
+    await shot("paste");
+    if (narrow) await d.getByRole("button", { name: "Write", exact: true }).click();
+    await d.getByRole("button", { name: "Add attachment" }).click();
+    await expect(row(page, "observation.txt").getByRole("switch")).toBeChecked();
+    await row(page, "observation.txt").getByRole("switch").uncheck();
+    await expect(row(page, "observation.txt")).toContainText("Public (anyone can download)");
+    await drop(page, "session-notes.txt", 18);
+    await expect(row(page, "session-notes.txt").getByRole("switch")).toBeChecked();
+    await d.getByLabel("Include app version and Windows").check();
+    await shot("attachments");
+    await d.getByText("Suggested diagnostics").click();
+    await expect(d.getByLabel("Source and translation")).not.toBeChecked();
+    await d.getByLabel("Source and translation").check();
+    await expect(row(page, "Source and translation").getByRole("switch")).toBeDisabled();
+    if (narrow) await d.getByRole("button", { name: "Preview", exact: true }).click();
+    await expect(pub).toContainText("observation.txt");
+    await expect(pub).not.toContainText("session-notes.txt");
+    await expect(pub).not.toContainText("天文台");
+    await expect(pub).toContainText("0.14.0");
+    await expect(pub).toContainText("Encrypted for maintainers only: 2");
+    await postButton(page).focus();
+    await page.keyboard.press("Control+Enter");
+    const c = confirm(page);
+    await expect(c).toContainText("Inline images: 1. Public files: 1.");
+    await expect(c).toContainText("Encrypted for maintainers only: 2");
+    await shot("confirm");
+    await c.getByRole("button", { name: "Cancel" }).click();
+    await postButton(page).click();
+    await c.getByRole("button", { name: "Post", exact: true }).click();
+    await expect(c.getByRole("alert")).toContainText("did not confirm");
+    await c.getByRole("button", { name: "Post", exact: true }).click();
+    await expect(d.getByText("Posted as issue #482")).toBeVisible();
+    await expect(postButton(page)).toBeDisabled();
+    await shot("success");
+    await d.getByRole("button", { name: "Open", exact: true }).click();
+    await d.getByRole("button", { name: "Copy link" }).click();
+    await expect(d.getByRole("button", { name: "Copied" })).toBeVisible();
+    const result = await page.evaluate(() => ({
+      requests: window.feedbackRequests,
+      opened: window.feedbackOpened,
+      copied: window.feedbackCopied,
+    }));
+    expect(result.requests).toHaveLength(2);
+    expect(result.requests[0]).toEqual(result.requests[1]);
+    expect(result.requests[0].header).toMatchObject({
+      materialIds: ["words"],
+      files: [{ name: "screenshot-1.png", type: "image/png" }, { name: "observation.txt" }],
+      privateFiles: [{ name: "session-notes.txt" }],
+      publicReport: { title: "Moonrise at the observatory", basic: true },
+    });
+    expect(result.opened).toEqual(["https://github.com/PeterShanxin/Meowcal-Sub/issues/482"]);
+    expect(result.copied).toEqual(result.opened);
+  });
 }
 
-test("feedback previews public text, keeps evidence private and retries one immutable request", async ({
+test("removed inline images stay local and remaining references are renumbered", async ({
   page,
 }) => {
   await start(page);
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const entry = page.getByRole("button", { name: "Feedback", exact: true });
-  await entry.click();
-  const dialog = page.getByRole("dialog", { name: "Feedback" });
-  await expect(dialog.locator("footer p")).toHaveText(
-    "This feedback creates a public GitHub issue. Only maintainers can access attached diagnostics.",
-  );
-  await dialog.getByLabel("Feedback type").selectOption("translation");
-  await dialog.getByLabel("Issue title").fill("Incorrect wording");
-  await dialog.getByLabel("Description").fill("A fixture translation reverses the meaning.");
-  await dialog
-    .getByRole("checkbox", { name: "Include app version and operating system", exact: true })
-    .check();
-  await expect(dialog.getByText("Fixture line", { exact: false })).toHaveCount(0);
-  const materials = dialog.getByRole("switch", {
-    name: "Attach encrypted troubleshooting materials",
-  });
-  await expect(materials).not.toBeChecked();
-  await materials.check();
-  await expect(dialog.locator("pre").first()).toHaveText("Fixture line\n示例译文");
-  await dialog.getByRole("checkbox", { name: "Source and translation" }).check();
-  await expect(dialog.getByRole("checkbox", { name: "Session log path" })).not.toBeChecked();
-  await dialog.getByRole("button", { name: "Review issue" }).click();
-  const publicPreview = dialog.getByRole("region", { name: "Public on GitHub" });
-  await expect(publicPreview).toContainText("A fixture translation reverses the meaning.");
-  await expect(publicPreview).toContainText("0.10.0");
-  await expect(publicPreview).not.toContainText("Fixture line");
-  await expect(
-    dialog.getByRole("region", { name: "Encrypted for maintainers only" }),
-  ).toContainText("Source and translation");
-  const send = dialog.getByRole("button", { name: "Create issue", exact: true });
-  await send.click();
-  await expect(dialog.getByRole("alert")).toBeVisible();
-  await send.click();
-  await expect(dialog.getByRole("link", { name: /View issue #184/ })).toHaveAttribute(
-    "href",
-    "https://github.com/PeterShanxin/Meowcal-Sub/issues/184",
-  );
-  const requests = await page.evaluate(
-    () =>
-      (window as unknown as { feedbackRequests: Array<Record<string, unknown>> }).feedbackRequests,
-  );
-  expect(requests).toHaveLength(2);
-  expect(requests[1]).toEqual(requests[0]);
-  expect(requests[0]).toMatchObject({
-    materialIds: ["words"],
-    publicReport: { title: "Incorrect wording", basic: true },
-    snapshotId: "local-snapshot",
-    type: "translation",
-  });
-  await page.keyboard.press("Escape");
-  await expect(dialog).not.toBeVisible();
-  await expect(entry).toBeFocused();
+  await compose(page);
+  const d = dialog(page);
+  const body = d.getByLabel("Body", { exact: true });
+  await body.fill("Before after");
+  await body.evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(7, 7));
+  await image(page);
+  await expect(body).toHaveValue("Before ![Screenshot 1](attachment:0)after");
+  await body.press("Control+End");
+  await image(page, "drop");
+  await expect(d.locator(".feedback-inline-image")).toHaveCount(2);
+  await d.getByRole("button", { name: "Remove image" }).first().click();
+  await expect(body).toHaveValue("Before after![Screenshot 2](attachment:1)");
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(d.getByText("Posted as issue #482")).toBeVisible();
+  const { header } = await page.evaluate(() => window.feedbackRequests[0]);
+  expect(header.description).toBe("Before after![Screenshot 2](attachment:0)");
+  expect(header.files).toEqual([
+    { name: "screenshot-2.png", type: "image/png", size: expect.any(Number) },
+  ]);
 });
 
-test("a capture error opens a prepared draft and still needs public text", async ({ page }) => {
+test("body HTML is inert and preview links open via the external opener", async ({ page }) => {
   await start(page);
+  await compose(page);
+  const d = dialog(page);
+  await d
+    .getByLabel("Body", { exact: true })
+    .fill(
+      '<img src=x onerror="document.title=1">\n\n[Orbit](https://example.org/orbit)\n\n[unsafe](javascript:void(0))',
+    );
+  const pub = d.locator(".feedback-markdown");
+  await expect(pub).toContainText("<img src=x");
+  await expect(pub.locator("img,script,[onerror]")).toHaveCount(0);
+  await expect(pub.getByRole("link")).toHaveCount(1);
+  const local = page.url();
+  await pub.getByRole("link", { name: "Orbit" }).click();
+  expect(page.url()).toBe(local);
+  expect(await page.evaluate(() => window.feedbackOpened)).toEqual(["https://example.org/orbit"]);
+});
+
+test("size, count and reference limits keep the draft editable", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  const d = dialog(page),
+    alert = d.getByRole("alert");
+  await drop(page, "large.bin", (10 << 20) + 1);
+  await row(page, "large.bin").getByRole("switch").click();
+  await expect(alert).toContainText("10 MiB");
+  await expect(row(page, "large.bin").getByRole("switch")).toBeChecked();
+  await drop(page, "another.bin", 6 << 20);
+  await expect(alert).toContainText("16 MiB");
+  await d.getByRole("button", { name: "Remove large.bin" }).click();
+  for (let i = 0; i < 9; i++) {
+    const name = `file-${i}.bin`;
+    await drop(page, name, 1);
+    await row(page, name).getByRole("switch").click();
+    if (i < 8) await expect(row(page, name)).toContainText("anyone can download");
+  }
+  await expect(alert).toContainText("8 public files");
+  await d.getByLabel("Body", { exact: true }).fill("![missing](attachment:1000)");
+  await postButton(page).click();
+  await expect(alert).toContainText("missing or private");
+  await expect(confirm(page)).toHaveCount(0);
+});
+
+test("a capture error starts a fresh draft after an invalid body", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  const d = dialog(page);
+  await d.getByLabel("Body", { exact: true }).fill("   ");
+  await postButton(page).click();
+  await expect(d.getByLabel("Body", { exact: true })).toBeFocused();
+  await d.getByRole("button", { name: "Close", exact: true }).click();
   await page.evaluate(() =>
     window.TauriBridge.event.emit("capture-status", {
       isError: true,
@@ -124,102 +338,121 @@ test("a capture error opens a prepared draft and still needs public text", async
     }),
   );
   await page.getByRole("button", { name: "Report error" }).click();
-  const dialog = page.getByRole("dialog");
-  const previews = await page.evaluate(
-    () =>
-      (window as unknown as { feedbackPreviews: Array<Record<string, unknown>> }).feedbackPreviews,
-  );
-  expect(previews).toEqual([{ faultCode: "CAPTURE_FAILED", faultToken: "17/5" }]);
-  await expect(dialog.getByLabel("Feedback type")).toHaveValue("error");
-  await expect(dialog.getByLabel("Description")).toHaveAttribute("required", "");
-  await dialog.getByLabel("Issue title").fill("Capture failure");
-  await dialog.getByLabel("Description").fill("The screen capture stopped.");
-  await dialog.getByRole("button", { name: "Review issue" }).click();
-  await dialog.getByRole("button", { name: "Create issue" }).click();
-  await expect(dialog.getByRole("alert")).toBeVisible();
-  await dialog.getByRole("button", { name: "Create issue" }).click();
-  await expect(dialog.getByText("Feedback sent", { exact: true })).toBeVisible();
-});
-
-test("turning attachments off removes every selection from the sent draft", async ({ page }) => {
-  await start(page);
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Feedback type").selectOption("ocr");
-  await expect(
-    dialog.getByText(/To include the captured region and recognized text/),
-  ).toBeVisible();
-  await dialog.getByLabel("Issue title").fill("Test issue");
-  await dialog.getByLabel("Description").fill("Fixture");
-  const toggle = dialog.getByRole("switch");
-  const version = dialog.getByRole("checkbox", {
-    name: "Include app version and operating system",
+  await expect(d.getByLabel("Feedback type")).toHaveValue("error");
+  expect(await page.evaluate(() => window.feedbackPreviews.at(-1))).toEqual({
+    faultCode: "CAPTURE_FAILED",
+    faultToken: "17/5",
   });
-  await version.check();
-  await expect(toggle).not.toBeChecked();
-  await toggle.check();
-  await expect(dialog.getByText("Diagnostic details", { exact: true })).toBeVisible();
-  await dialog.getByText("Diagnostic details", { exact: true }).click();
-  await expect(dialog.getByText("TRANSLATION_FAILED")).toBeVisible();
-  await dialog.getByRole("checkbox", { name: "Session log path" }).check();
-  await toggle.uncheck();
-  await expect(version).toBeChecked();
-  await expect(dialog.getByText("Diagnostic details", { exact: true })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Review issue" }).click();
-  await expect(dialog.getByText("No private attachments selected.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Create issue" }).click();
-  await expect(dialog.getByRole("alert")).toBeVisible();
-  const requests = await page.evaluate(
-    () =>
-      (window as unknown as { feedbackRequests: Array<Record<string, unknown>> }).feedbackRequests,
-  );
-  expect(requests[0]).toMatchObject({ materialIds: [], publicReport: { basic: true } });
+  await d.getByLabel("Issue title").fill("Capture failure");
+  await d.getByLabel("Body", { exact: true }).fill("The fictional scene froze.");
+  await postButton(page).click();
+  await expect(confirm(page)).toBeVisible();
 });
 
-test("an invalid description from a closed draft does not block reporting an error", async ({
+test("removing a repeated image preserves its other references and code examples", async ({
   page,
 }) => {
   await start(page);
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Feedback type").selectOption("other");
-  await dialog.getByLabel("Issue title").fill("A test");
-  await dialog.getByLabel("Description").fill("   ");
-  await dialog.getByRole("button", { name: "Review issue" }).click();
-  await expect(dialog.getByLabel("Description")).toBeFocused();
-  await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  await page.evaluate(() =>
-    window.TauriBridge.event.emit("capture-status", {
-      isError: true,
-      message: "Screen capture failed",
-    }),
-  );
-  await page.getByRole("button", { name: "Report error" }).click();
-  await dialog.getByLabel("Issue title").fill("New title");
-  await dialog.getByLabel("Description").fill("A new description.");
-  await dialog.getByRole("button", { name: "Review issue" }).click();
-  await dialog.getByRole("button", { name: "Create issue" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("The service did not confirm delivery");
+  await compose(page);
+  const d = dialog(page),
+    body = d.getByLabel("Body", { exact: true });
+  await image(page);
+  await expect(d.locator(".feedback-inline-image")).toHaveCount(1);
+  const ref = "![Screenshot 1](attachment:0)";
+  await body.fill("`" + ref + "`\n\nFirst " + ref + "\n\nSecond " + ref);
+  await expect(d.locator(".feedback-inline-image")).toHaveCount(2);
+  await d.getByRole("button", { name: "Remove image" }).nth(1).click();
+  await expect(body).toHaveValue("`" + ref + "`\n\nFirst " + ref + "\n\nSecond ");
 });
 
-test("feedback actions fit at a narrow window width", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 540 });
+test("keyboard formatting preserves selected words, and editing after a failed post starts a new request", async ({
+  page,
+}) => {
+  await start(page, true);
+  await compose(page);
+  const d = dialog(page),
+    body = d.getByLabel("Body", { exact: true });
+  for (const [key, expected] of [
+    ["b", "**Moon**"],
+    ["i", "_Moon_"],
+    ["k", "[Moon](https://)"],
+  ]) {
+    await body.fill("Moon");
+    await body.press("Control+a");
+    await body.press("Control+" + key);
+    await expect(body).toHaveValue(expected);
+  }
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(confirm(page).getByRole("alert")).toBeVisible();
+  await confirm(page).getByRole("button", { name: "Cancel" }).click();
+  await body.fill("A clearer description.");
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(d.getByText("Posted as issue #482")).toBeVisible();
+  const ids = await page.evaluate(() => window.feedbackRequests.map((r) => r.header.requestId));
+  expect(ids[0]).not.toEqual(ids[1]);
+});
+
+test("public attachment total includes every file", async ({ page }) => {
   await start(page);
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Feedback" });
-  await dialog.getByLabel("Feedback type").selectOption("other");
-  await dialog.getByLabel("Issue title").fill("A narrow-window report");
-  await dialog.getByLabel("Description").fill("A fixture report.");
-  const review = dialog.getByRole("button", { name: "Review issue", exact: true });
-  await expect(review).toBeVisible();
-  const padding = await review.evaluate((button) => {
-    const label = document.createRange();
-    label.selectNodeContents(button);
-    const text = label.getBoundingClientRect();
-    const bounds = button.getBoundingClientRect();
-    return Math.min(text.left - bounds.left, bounds.right - text.right);
-  });
-  expect(padding).toBeGreaterThanOrEqual(8);
-  await review.click();
-  await expect(dialog.getByRole("button", { name: "Create issue", exact: true })).toBeVisible();
+  await compose(page);
+  for (const [i, size] of [10 << 20, 10 << 20, 1].entries()) {
+    const name = "part-" + i + ".bin";
+    await drop(page, name, size);
+    await row(page, name).getByRole("switch").click();
+    if (i < 2) await expect(row(page, name)).toContainText("anyone can download");
+  }
+  await expect(dialog(page).getByRole("alert")).toContainText("20 MiB");
+  await expect(row(page, "part-2.bin").getByRole("switch")).toBeChecked();
+});
+
+test("sharing an attached image strips PNG metadata and encrypting preserves the original", async ({
+  page,
+}) => {
+  await start(page);
+  await compose(page);
+  const d = dialog(page);
+  const clean = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 8;
+      canvas.height = 6;
+      return canvas.toDataURL().split(",")[1];
+    }),
+    "base64",
+  );
+  const text = Buffer.from("Comment\0fictional-metadata");
+  const chunk = Buffer.alloc(12 + text.length);
+  chunk.writeUInt32BE(text.length);
+  chunk.write("tEXt", 4);
+  text.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
+  const original = Buffer.concat([clean.subarray(0, -12), chunk, clean.subarray(-12)]);
+  for (const name of ["public.png", "private.png"]) {
+    await d.locator(".feedback-attachments").evaluate(
+      (section, { data, name }) => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([new Uint8Array(data)], name, { type: "image/png" }));
+        section.dispatchEvent(
+          new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }),
+        );
+      },
+      { data: [...original], name },
+    );
+    await expect(row(page, name).getByRole("switch")).toBeChecked();
+    if (name === "public.png") {
+      await row(page, name).getByRole("switch").uncheck();
+      await expect(row(page, name)).toContainText("anyone can download");
+    }
+  }
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(d.getByText("Posted as issue #482")).toBeVisible();
+  const sent = await page.evaluate(() => window.feedbackRequests[0]);
+  const publicSize = (sent.header.files as { size: number }[])[0].size;
+  const data = Buffer.from(sent.data);
+  expect(data.subarray(0, 8)).toEqual(clean.subarray(0, 8));
+  expect(data.subarray(0, publicSize).includes("fictional-metadata")).toBe(false);
+  expect(data.subarray(publicSize)).toEqual(original);
 });
