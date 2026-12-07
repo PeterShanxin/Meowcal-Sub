@@ -14,6 +14,7 @@
     "src/scripts/overlay-diagnostics.js",
     "src/scripts/overlay-geometry.js",
     "src/scripts/subtitle-pin.ts",
+    "src/scripts/selector-subtitle-space.ts",
     "src/scripts/overlay-hit-bounds.js",
     "src/scripts/overlay-liveness.js",
     "src/scripts/overlay-settings-menu.js",
