@@ -1,6 +1,6 @@
 # ADR-0009: Public feedback preview and encrypted evidence
 
-**Status:** Proposed
+**Status:** Superseded by [ADR-0010](0010-markdown-feedback.md)
 
 **Date:** 2026-12-02
 

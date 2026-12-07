@@ -196,13 +196,21 @@ The desktop feedback form previews a local snapshot. The main webview may
 submit the snapshot ID and selected material IDs. Rust resolves these IDs
 against the frozen preview, writes a ZIP in memory, and encrypts it to the
 build's age recipient before sending it to the configured HTTPS origin. The
-browser development server does not expose these commands. Public issue metadata
+browser development server does not expose these commands. For v1, public issue metadata
 is restricted to category, product version, and report identifier. The receiver
 deletes the encrypted archive when its linked issue has been closed for 30 days. See
 [ADR-0008](adr/0008-encrypted-feedback.md) for the reader and transport boundaries.
 
-Unreleased: [ADR-0009](adr/0009-public-feedback-preview.md) separates explicit
-public report text from optional encrypted evidence. Legacy intake stays private.
+The v2 receiver accepts reviewed plain text and optional encrypted evidence.
+The unreleased v3 receiver accepts reviewed Markdown, public files and an optional
+encrypted archive. The ledger binds retries to the metadata and ordered public
+file digests. Public file URLs read a separate R2 bucket. The authenticated archive
+route reads only the private bucket. Both buckets share the closure-history check and 30-day linked
+retention. Unlinked public objects expire after one day unless issue creation
+may have succeeded. In that case the ledger reconciles the issue first.
+Unlinked private archives retain their 30-day deadline.
+See [ADR-0010](adr/0010-markdown-feedback.md) and the
+[receiver contract](../services/feedback/README.md#public-reports-unreleased).
 
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
