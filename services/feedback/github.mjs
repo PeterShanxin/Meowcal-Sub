@@ -178,6 +178,13 @@ function timestamp(value) {
   return time;
 }
 
+// GraphQL resolves a deleted and a transferred issue alike to null; only
+// REST answers 410 for a deletion, which cannot be undone.
+async function issueDeleted(number, token) {
+  const response = await githubRequest("/repos/" + REPOSITORY + "/issues/" + number, token);
+  return response.status === 410;
+}
+
 export async function issueHistory(number, cursor, token) {
   const response = await githubRequest("/graphql", token, {
     method: "POST",
@@ -186,6 +193,7 @@ export async function issueHistory(number, cursor, token) {
   if (!response.ok) throw new Error("Issue state unavailable");
   const result = await response.json();
   const issue = result.data?.repository?.issue;
+  if (issue === null && (await issueDeleted(number, token))) return { deleted: true };
   const items = issue?.timelineItems;
   const info = items?.pageInfo;
   if (

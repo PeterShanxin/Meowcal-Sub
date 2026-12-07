@@ -53,6 +53,11 @@ export function fixture(t, beforeMigration) {
     if (url.endsWith("/graphql")) {
       const { variables } = JSON.parse(opts.body);
       queries.push(variables);
+      if (service.issueGone)
+        return Response.json({
+          data: { repository: { issue: null } },
+          errors: [{ type: "NOT_FOUND", path: ["repository", "issue"] }],
+        });
       const start = Number(variables.after ?? 0);
       const nodes = transitions.slice(start, start + 50);
       const last = transitions.at(-1);
@@ -91,6 +96,7 @@ export function fixture(t, beforeMigration) {
       return Response.json({ number: issues.length }, { status: 201 });
     }
     const number = Number(new URL(url).pathname.split("/").at(-1));
+    if (service.issueGone) return Response.json({}, { status: service.issueGone });
     assert.ok(issues[number - 1]);
     // GitHub leaves performed_via_github_app empty on issues an App creates itself.
     return Response.json({
