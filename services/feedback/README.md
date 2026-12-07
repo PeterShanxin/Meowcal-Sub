@@ -1,6 +1,6 @@
 # Feedback intake and maintainer access
 
-The desktop app encrypts a ZIP for the team's age recipient before submission. The Worker stores the ciphertext in a private R2 bucket. A singleton SQLite-backed Durable Object associates each submission with one public issue in `PeterShanxin/Meowcal-Sub`. Its GitHub App creates the issue with a fixed title, app version, random feedback reference and the `source:app` label.
+For private evidence, the desktop app encrypts a ZIP for the team's age recipient before submission. The Worker stores the ciphertext in a private R2 bucket. A singleton SQLite-backed Durable Object associates each submission with one public issue in `PeterShanxin/Meowcal-Sub`. Its GitHub App adds the feedback reference and the `source:app` label. The report version determines which other fields enter the issue.
 
 ## Prepare the service
 
@@ -27,16 +27,61 @@ By default the script writes the ZIP to `%LOCALAPPDATA%\meowcal-sub\feedback\fee
 
 ## Public reports (unreleased)
 
-New clients use `POST /v2/reports` with the same receipt headers and rate limits.
-The body is a 4-byte unsigned big-endian metadata length, UTF-8 JSON with exactly
-`title`, `description`, and boolean `basic`, then an optional age archive.
-Only explicitly reviewed text and the opt-in app version and Windows label
-enter GitHub. When there is an archive, the issue links to the existing protected
-workflow; GitHub does not host the attachment. The Worker stores only the
-ciphertext and a digest that binds retries to the approved public preview.
-Reports without an attachment create no R2 object. `/v1/reports` remains private,
-and earlier issues are unchanged. Deploy the receiver before distributing a
-client that uses `/v2/reports`.
+Deploy the v3 receiver before distributing a client that sends Markdown. V1
+accepts an encrypted archive. V2 accepts reviewed plain text and an optional
+archive. V3 publishes reviewed Markdown and the files the user marks public.
+
+**Provision public storage.** Create the R2 bucket `meowcal-feedback-public-files`
+and bind it as `PUBLIC_FILES` as shown in `wrangler.toml`. Keep direct public
+access disabled on both buckets. Leave the public bucket without an expiration
+rule. The Worker serves its objects through the public file route. The 30-day
+archive job uses only `ARCHIVES`.
+
+**Send a report.** Use `POST /v3/reports` with the v1 receipt headers, exact
+content length and upload quotas. Start with a four-byte big-endian metadata
+length (1–65,536 bytes), followed by that many bytes of UTF-8 JSON. Include
+exactly these fields:
+
+| Field | Value |
+| --- | --- |
+| `title` | 1–120 characters after trimming, without control characters |
+| `description` | 1–10,000 characters of Markdown after trimming |
+| `basic` | Boolean. If true, publish the app version and Windows label. |
+| `encrypted` | Client-reported count of private items, 0–64. Use zero only when there is no archive. |
+| `files` | Up to eight public files, each with only `name`, `type` and integer byte `size`. |
+
+Append the public file bytes in order, then the optional age archive (up to
+16 MiB). Each public file can contain 1 byte to 10 MiB, up to 20 MiB combined.
+Use a filename of 1–120 characters without control characters or Windows
+filename separators and reserved punctuation. The names `.` and `..` are invalid.
+PNG, JPEG, WebP and GIF files must match their declared image signature. Send
+other files as `application/octet-stream`. The client re-encodes public images
+to remove metadata. The receiver checks signatures and serves the supplied bytes.
+
+Use `![label](attachment:0)` or `[label](attachment:0)` for the first public
+file. The receiver expands the destination to an HTTPS URL. It lists files
+outside inline images with their names and byte sizes. A protected retrieval
+link gives the client-reported encrypted count. User and team mentions use a
+fullwidth `＠` sign, including mentions in link labels. If the complete body
+exceeds 65,536 Unicode characters, the receiver returns HTTP 413 with
+`{"error":"FEEDBACK_BODY_TOO_LONG"}` before writing any file.
+
+Reuse the same report ID, metadata bytes and public file bytes for a retry.
+The ledger records a digest and random file IDs. A changed draft needs a new
+report ID. The first stored ciphertext remains available through protected retrieval.
+
+**Remove a public file.** Copy the 32-character file ID following `/v1/files/`
+from the issue link. Delete the object with that exact key in
+`meowcal-feedback-public-files`. Remove the link from the issue. If an issue
+is deleted, remove its public objects too. Closing an issue does not remove
+public files. The origin returns 404 for a deleted object. Browsers and image
+proxies can retain cached copies, and recipients can keep downloads.
+
+Public uploads can contain harmful content and consume storage after an issue
+closes. Before enabling v3, assign a maintainer to handle removal requests and
+monitor bucket usage. At the daily cap, public uploads can add 2,400 MiB per
+UTC day. If delivery stops after a partial upload, use the ledger's file IDs to
+locate the objects. Confirm the issue and delivery state before removing them.
 
 ## Delivery and recovery
 
@@ -56,4 +101,4 @@ At 30 days, cleanup can delete an unlinked upload if no issue creation was attem
 
 Run `node --test services/feedback/worker.test.mjs` from the repository root for the intake, privacy, authorization, concurrency and retry tests. With Wrangler 4.165.0, `wrangler deploy --dry-run` from this directory verifies the bundle and binding declarations locally.
 
-On Linux, run `npm ci --ignore-scripts` followed by `npm test` in this directory to also exercise the Worker in workerd. The test uses real local R2 and Durable Object bindings and substitutes a local response for GitHub. It checks the public issue fields, repeat delivery, and authenticated retrieval of the exact ciphertext.
+On Linux, run `npm ci --ignore-scripts` followed by `npm test` in this directory to also exercise the Worker in workerd. The test uses real local R2 and Durable Object bindings and substitutes a local response for GitHub. It checks v1 and v3 delivery, public downloads, authenticated archive retrieval, retention and the largest permitted v3 upload.
