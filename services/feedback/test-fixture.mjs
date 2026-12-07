@@ -47,6 +47,7 @@ export function fixture(t, beforeMigration) {
   beforeMigration?.(db);
   const ledger = new ReportLedger({ storage: { sql } }, env);
   ledger.token = async () => "test-token";
+  ledger.botLogin = async () => "meowcal-sub-feedback[bot]";
   t.mock.method(globalThis, "fetch", async (url, opts) => {
     if (!service.githubOnline) return Response.json({}, { status: 503 });
     if (url.endsWith("/graphql")) {
@@ -91,7 +92,13 @@ export function fixture(t, beforeMigration) {
     }
     const number = Number(new URL(url).pathname.split("/").at(-1));
     assert.ok(issues[number - 1]);
-    return Response.json({ ...issues[number - 1], number, performed_via_github_app: { id: 123 } });
+    // GitHub leaves performed_via_github_app empty on issues an App creates itself.
+    return Response.json({
+      user: { login: "meowcal-sub-feedback[bot]", type: "Bot" },
+      ...issues[number - 1],
+      number,
+      performed_via_github_app: null,
+    });
   });
   env.REPORTS = {
     idFromName: () => 1,

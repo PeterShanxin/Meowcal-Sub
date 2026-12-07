@@ -1,7 +1,14 @@
 import { markdownIssue } from "./markdown.mjs";
 import { newFileId, readPublicFile, storePublicFiles } from "./v3.mjs";
 import { isPublic, isV3, minBytes, maxBytes, readSubmission } from "./submission.mjs";
-import { createIssue, issuePayload, findIssue, installationToken, validType } from "./github.mjs";
+import {
+  appBotLogin,
+  createIssue,
+  issuePayload,
+  findIssue,
+  installationToken,
+  validType,
+} from "./github.mjs";
 import {
   ARCHIVE_GRACE,
   PUBLIC_ORPHAN_GRACE,
@@ -278,8 +285,12 @@ export class ReportLedger {
     return createIssue(payload, token);
   }
 
+  botLogin() {
+    return appBotLogin(this.env);
+  }
+
   lookup(report, token) {
-    return findIssue(report, token, this.env.GITHUB_APP_ID);
+    return findIssue(report, token, () => this.botLogin());
   }
 
   receipt(id, number) {

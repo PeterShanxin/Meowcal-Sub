@@ -4,7 +4,7 @@ import "./public-retention.test.mjs";
 import "./markdown.test.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { installationToken } from "./github.mjs";
+import { appBotLogin, installationToken } from "./github.mjs";
 
 const privateSample = "synthetic-subtitle-only-for-tests";
 const requestId = "93fbdec5-1c22-4efd-8926-c547809064b3";
@@ -270,7 +270,7 @@ test("the signed installation credential is scoped to the target repository and 
   const key = Buffer.from(await crypto.subtle.exportKey("pkcs8", keys.privateKey)).toString(
     "base64",
   );
-  t.mock.method(globalThis, "fetch", async (url, options) => {
+  const github = t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url, "https://api.github.com/app/installations/246/access_tokens");
     assert.deepEqual(JSON.parse(options.body), {
       repositories: ["Meowcal-Sub"],
@@ -288,12 +288,19 @@ test("the signed installation credential is scoped to the target repository and 
     );
     return Response.json({ token: "installation-token" });
   });
-  const token = await installationToken({
+  const env = {
     GITHUB_APP_ID: "123",
     GITHUB_INSTALLATION_ID: "246",
     GITHUB_APP_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\n" + key + "\n-----END PRIVATE KEY-----",
+  };
+  assert.equal(await installationToken(env), "installation-token");
+  github.mock.mockImplementation(async (url, options) => {
+    assert.equal(url, "https://api.github.com/app");
+    const [, claims] = options.headers.Authorization.slice(7).split(".");
+    assert.equal(JSON.parse(Buffer.from(claims, "base64url")).iss, "123");
+    return Response.json({ slug: "meowcal-sub-feedback" });
   });
-  assert.equal(token, "installation-token");
+  assert.equal(await appBotLogin(env), "meowcal-sub-feedback[bot]");
 });
 
 function submitPublic(issue, archive = "", id = requestId) {
