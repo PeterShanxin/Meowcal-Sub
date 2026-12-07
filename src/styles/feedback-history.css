@@ -39,7 +39,7 @@ meowcal-feedback-history:has(:popover-open) .feedback-history-button,
   top: calc(anchor(--feedback-header bottom) + 6px);
   right: calc(anchor(--feedback-header right) + 12px);
   width: min(376px, calc(100vw - 56px));
-  max-height: min(360px, 58dvh);
+  max-height: min(480px, calc(100dvh - 110px));
   margin: 0;
   padding: 10px 12px;
   color: var(--text-1);

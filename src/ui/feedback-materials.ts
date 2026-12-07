@@ -94,9 +94,7 @@ export function renderMaterials(
                 @change=${(event: Event) => onChange(item.id, (event.target as HTMLInputElement).checked)}
               /><span>${t(item.label)}</span></label
             >
-            <label
-              >${t("Encrypt")} <input type="checkbox" class="switch" role="switch" checked disabled
-            /></label>
+            <small class="feedback-material-lock">${t("Always encrypted")}</small>
           </div>
           ${item.text ? html`<pre>${item.text}</pre>` : nothing}
           ${item.imageDataUrl?.startsWith("data:image/png;base64,") ? html`<img src=${item.imageDataUrl} alt=${t("Captured region preview")} />` : nothing}

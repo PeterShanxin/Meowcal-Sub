@@ -423,6 +423,7 @@
   "Add attachment": "添加附件",
   "Public (anyone can download)": "公开（任何人可下载）",
   "Encrypt": "加密",
+  "Always encrypted": "始终加密",
   "Remove {name}": "移除 {name}",
   "Suggested diagnostics": "建议附上的诊断资料",
   "Public · how it will look on GitHub": "公开 · GitHub 上的显示效果",

@@ -341,6 +341,20 @@ for (const width of [1080, 380]) {
   });
 }
 
+test("task list items preview as checkboxes without bullets", async ({ page }) => {
+  await start(page);
+  await compose(page);
+  await dialog(page)
+    .getByLabel("Body", { exact: true })
+    .fill("- [ ] Restarted the app\n- [x] Reinstalled");
+  const items = dialog(page).locator(".feedback-preview li");
+  await expect(items.getByRole("checkbox")).toHaveCount(2);
+  await expect(items.getByRole("checkbox").nth(1)).toBeChecked();
+  expect(
+    await items.evaluateAll((li) => li.map((el) => getComputedStyle(el).listStyleType)),
+  ).toEqual(["none", "none"]);
+});
+
 for (const narrow of [false, true]) {
   const size = narrow ? "narrow" : "wide";
   test(`${size} composer previews inline images and attachment visibility through to a receipt`, async ({
@@ -383,8 +397,11 @@ for (const narrow of [false, true]) {
     await d.getByText("Suggested diagnostics").click();
     await expect(d.getByLabel("Source and translation")).not.toBeChecked();
     await d.getByLabel("Source and translation").check();
-    await expect(row(page, "Source and translation").getByRole("switch")).toBeDisabled();
+    await expect(row(page, "Source and translation")).toContainText("Always encrypted");
+    await expect(row(page, "Source and translation").getByRole("switch")).toHaveCount(0);
+    const writeHeight = (await d.boundingBox())!.height;
     if (narrow) await d.getByRole("button", { name: "Preview", exact: true }).click();
+    expect((await d.boundingBox())!.height).toBe(writeHeight);
     await expect(pub).toContainText("observation.txt");
     await expect(pub).not.toContainText("session-notes.txt");
     await expect(pub).not.toContainText("天文台");
@@ -396,6 +413,10 @@ for (const narrow of [false, true]) {
     await expect(c).toContainText("Inline images: 1. Public files: 1.");
     await expect(c).toContainText("Encrypted for maintainers only: 2");
     await shot("confirm");
+    const heights = await c
+      .locator("footer button")
+      .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().height));
+    expect(heights).toEqual([heights[1], heights[1]]);
     await c.getByRole("button", { name: "Cancel" }).click();
     await postButton(page).click();
     await c.getByRole("button", { name: "Post", exact: true }).click();

@@ -90,7 +90,9 @@ export function renderMarkdown(
               ${children(token.items)}
             </ul>`;
       case "list_item":
-        return html`<li>${children(token.tokens)}</li>`;
+        return token.task
+          ? html`<li class="task-list-item">${children(token.tokens)}</li>`
+          : html`<li>${children(token.tokens)}</li>`;
       case "checkbox":
         return html`<input
           aria-label=${t("Task")}
