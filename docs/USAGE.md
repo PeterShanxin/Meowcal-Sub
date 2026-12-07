@@ -372,7 +372,11 @@ Review the basic diagnostics and select any additional evidence you want the
 maintainers to see. A selected screenshot or subtitle can reveal what you watched.
 Logging Off still allows a written report. Opening the form does not change your log level.
 
-**Unreleased:** Enter a title and description, then choose **Review issue**. The preview separates content anyone can read on GitHub from selected diagnostics only maintainers can open. App version and the Windows label are public only if you opt in. Choose **Create issue** to publish. Earlier feedback stays private.
+**Unreleased.** Choose a feedback type, enter an issue title, and write the body in Markdown. Paste a screenshot into the body or drop it there. The public preview shows where it will appear on GitHub. Remove it from the preview or delete its Markdown reference to leave it out. Public screenshots and image attachments are shared as static PNGs with the original metadata removed. In a narrow window, switch between **Write** and **Preview**.
+
+Choose **Add attachment** or drop a file. Attachments start with **Encrypt** on. Turn it off to make that file downloadable by anyone. Selected diagnostics are always encrypted for maintainers. You can share up to 8 public files, including inline screenshots, at most 10 MiB each and 20 MiB in total. The encrypted archive can hold up to 64 selected items and must fit in 16 MiB.
+
+Select **Include app version and Windows** to share those details publicly. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. After posting, choose **Open** to view the issue or **Copy link** to share it.
 
 The service deletes its copy of any encrypted diagnostic files after the issue
 has been closed for 30 days. The public issue remains visible.

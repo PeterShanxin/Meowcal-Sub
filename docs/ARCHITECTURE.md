@@ -201,8 +201,9 @@ is restricted to category, product version, and report identifier. The receiver
 deletes the encrypted archive when its linked issue has been closed for 30 days. See
 [ADR-0008](adr/0008-encrypted-feedback.md) for the reader and transport boundaries.
 
-Unreleased: [ADR-0009](adr/0009-public-feedback-preview.md) separates explicit
-public report text from optional encrypted evidence. Legacy intake stays private.
+The unreleased Markdown composer sends a length-prefixed JSON header and binary file bytes to the main-window Rust command. The native file picker returns only the chosen basename and bounded contents. Public images are decoded and re-encoded locally. Rust validates names, media signatures, sizes, counts and references, then sends public metadata and file bytes followed by an optional age-encrypted ZIP to `POST /v3/reports`. The public encrypted-item count includes each selected diagnostic and each private attachment once. Archive filenames stay inside the ciphertext. An unchanged draft retains its request ID across retries.
+
+Deploy the v3 receiver before distributing a v3 client. Released clients keep their existing endpoints.
 
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
