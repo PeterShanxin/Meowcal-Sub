@@ -166,8 +166,15 @@ export class ReportRetention {
       for (const row of rows) {
         try {
           await this.review(row, getToken);
-        } catch {
+        } catch (error) {
           failure = true;
+          // Observability is disabled, so this reaches only a live `wrangler tail`.
+          // The report ID is already public in the issue footer; no report content is logged.
+          console.error("Retention review failed", {
+            report: row.id,
+            issue: row.issue ?? null,
+            reason: error instanceof Error ? error.message : String(error),
+          });
         }
       }
       if (failure) throw new Error("Archive sweep will retry");
