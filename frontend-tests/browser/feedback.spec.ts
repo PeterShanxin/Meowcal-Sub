@@ -16,7 +16,7 @@ const preview: FeedbackPreview = {
   ],
 };
 
-async function start(page: Page) {
+async function start(page: Page, data = preview) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     const response =
@@ -51,7 +51,7 @@ async function start(page: Page) {
       }
       return original<T>(command, args);
     };
-  }, preview);
+  }, data);
 }
 
 test("feedback previews public text, keeps evidence private and retries one immutable request", async ({
@@ -294,4 +294,38 @@ test("pick, remove, and paste a private image without publishing a filename", as
   expect(await page.evaluate(() => Reflect.get(window, "copiedFeedbackLink"))).toBe(
     "https://github.com/PeterShanxin/Meowcal-Sub/issues/184",
   );
+});
+
+test("public screenshot prototype requires explicit selection and resets for a new image", async ({
+  page,
+}) => {
+  await start(page, { ...preview, mayPublishImage: true });
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Feedback" });
+  await dialog.getByLabel("Feedback type").selectOption("ocr");
+  await dialog.getByLabel("Issue title").fill("Test screenshot visibility");
+  await dialog.getByLabel("Description").fill("Synthetic description.");
+  const png = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
+  const attach = (name: string) =>
+    dialog.getByLabel("Attach an image").setInputFiles({
+      name,
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    });
+  await attach("fixture.png");
+  await expect(dialog.getByRole("radio", { name: "Maintainers only" })).toBeChecked();
+  await dialog.getByRole("radio", { name: "Public on GitHub" }).check();
+  await expect(
+    dialog.getByText("Anyone can see and copy the image after you publish."),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Review issue" }).click();
+  const publicPanel = dialog.getByRole("region", { name: "Public on GitHub" });
+  await expect(publicPanel.getByRole("img", { name: "Public image preview" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Create issue" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await attach("replacement.png");
+  await expect(dialog.getByRole("radio", { name: "Maintainers only" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Review issue" }).click();
+  await expect(publicPanel.getByRole("img")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Create issue" })).toBeEnabled();
 });

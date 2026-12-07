@@ -114,6 +114,7 @@ export function renderFeedbackReview(
   includeBasic: boolean,
   selected: ReadonlySet<string>,
   hasImage: boolean,
+  publicImage = "",
 ) {
   return html`
     <section class="feedback-review-panel" aria-labelledby="feedback-public-preview">
@@ -133,6 +134,7 @@ export function renderFeedbackReview(
           </div>
           <div class="feedback-issue-body">
             <p class="feedback-public-description">${description.trim()}</p>
+            ${publicImage ? html`<img class="feedback-issue-image" src=${publicImage} alt=${t("Public image preview")} />` : nothing}
             ${includeBasic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
             ${selected.size || hasImage ? html`<p class="feedback-issue-archive">${t("Encrypted diagnostics (maintainers only)")}</p>` : nothing}
           </div>

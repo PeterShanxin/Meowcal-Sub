@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, type TemplateResult } from "lit";
 import { t } from "../i18n";
 
 const maxInputBytes = 12 * 1024 * 1024;
@@ -31,6 +31,7 @@ export function renderFeedbackImage(
   busy: boolean,
   choose: (file: File) => void,
   remove: () => void,
+  visibility: TemplateResult | null = null,
 ) {
   return html`<div class="feedback-image-picker">
     <label class="field">
@@ -47,7 +48,10 @@ export function renderFeedbackImage(
         }}
       />
     </label>
-    <p class="feedback-muted">${t("You can also paste a screenshot. Images are private.")}</p>
+    <p class="feedback-muted">
+      ${t(visibility ? "You can also paste a screenshot." : "You can also paste a screenshot. Images are private.")}
+    </p>
+    ${visibility}
     ${
       image
         ? html`<img src=${image} alt=${t("Attached image")} />

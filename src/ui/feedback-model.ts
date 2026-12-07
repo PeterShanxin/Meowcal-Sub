@@ -24,6 +24,7 @@ export interface FeedbackMaterial {
 
 export interface FeedbackPreview {
   snapshotId: string;
+  mayPublishImage?: boolean;
   version: string;
   stages: Array<{ stage: string; status: string; elapsedMs: number | null; code: string | null }>;
   materials: FeedbackMaterial[];
