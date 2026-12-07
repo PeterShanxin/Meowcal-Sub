@@ -50,6 +50,12 @@ fn matches_type(bytes: &[u8], mime: &str) -> bool {
 
 fn check_refs(description: &str, count: usize) -> bool {
     description.match_indices("attachment:").all(|(i, prefix)| {
+        if i > 0 {
+            let before = description.as_bytes()[i - 1];
+            if before.is_ascii_alphanumeric() || before == b'_' {
+                return true;
+            }
+        }
         let suffix = &description[i + prefix.len()..];
         let digits = suffix.bytes().take_while(u8::is_ascii_digit).count();
         digits == 0 || suffix[..digits].parse::<usize>().is_ok_and(|n| n < count)

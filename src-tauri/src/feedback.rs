@@ -218,6 +218,19 @@ pub fn feedback_overlay_received(
 }
 
 #[cfg(test)]
+pub(crate) fn preview_with_translation() -> String {
+    let mut preview = Preview::from_frame(None);
+    preview.materials.push(text_material(
+        "translation",
+        "Source and translation",
+        "Fictional line".into(),
+    ));
+    let id = preview.snapshot_id.clone();
+    crate::sync_utils::lock_or_recover(&PREVIEWS).save(Arc::new(preview), false);
+    id
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]

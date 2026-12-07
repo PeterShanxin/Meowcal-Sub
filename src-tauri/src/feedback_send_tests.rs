@@ -186,3 +186,31 @@ fn attachment_limits_and_untrusted_ipc_are_checked_before_upload() {
     assert_eq!(encode(&req, &vec![0; 16 << 20], &key).unwrap_err(), LARGE);
     assert!(payload::decode(&[0, 1, 0, 0]).is_err());
 }
+
+#[test]
+fn encrypted_count_includes_selected_materials_but_excludes_generated_zip_metadata() {
+    let team = age::x25519::Identity::generate();
+    let mut req = draft();
+    req["materialIds"] = json!(["translation"]);
+    req["snapshotId"] = json!(crate::feedback::preview_with_translation());
+    req["privateFiles"] = json!([file("night.txt", "application/octet-stream", 1)]);
+    let body = encode(&req, b"x", &team.to_public()).unwrap();
+    let end = 4 + u32::from_be_bytes(body[..4].try_into().unwrap()) as usize;
+    let meta: Value = serde_json::from_slice(&body[4..end]).unwrap();
+    assert_eq!(meta["encrypted"], 2);
+    let mut zip =
+        zip::ZipArchive::new(Cursor::new(age::decrypt(&team, &body[end..]).unwrap())).unwrap();
+    assert_eq!(zip.len(), 3);
+    for member in [
+        "translation.txt",
+        "diagnostics.json",
+        "attachments/1/night.txt",
+    ] {
+        assert!(zip.by_name(member).is_ok());
+    }
+    req["materialIds"] = json!(["translation", "translation"]);
+    assert_eq!(
+        encode(&req, b"x", &team.to_public()).unwrap_err(),
+        "FEEDBACK_INVALID_SELECTION"
+    );
+}

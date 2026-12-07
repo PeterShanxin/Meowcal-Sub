@@ -16,7 +16,7 @@ const PENDING: &str = "FEEDBACK_PENDING";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct FeedbackRequest {
+struct FeedbackRequest {
     request_id: Uuid,
     snapshot_id: String,
     #[serde(rename = "type")]
@@ -44,7 +44,7 @@ impl FeedbackRequest {
         if !known
             || self.request_id.get_version() != Some(uuid::Version::Random)
             || self.public_report.title.trim().is_empty()
-            || self.public_report.title.chars().count() > 120
+            || self.public_report.title.trim().chars().count() > 120
             || self.public_report.title.chars().any(char::is_control)
             || self.description.trim().is_empty()
             || self.description.trim().chars().count() > 10000
@@ -147,7 +147,10 @@ pub async fn feedback_send(
     if bytes.len() > payload::IPC_LIMIT {
         return Err(LARGE.into());
     }
-    let bytes = bytes.clone();
+    deliver(bytes.clone()).await
+}
+
+async fn deliver(bytes: Vec<u8>) -> Result<Receipt, String> {
     let destination = Destination::new(
         option_env!("MEOWCAL_FEEDBACK_URL").unwrap_or_default(),
         option_env!("MEOWCAL_FEEDBACK_RECIPIENT").unwrap_or_default(),
