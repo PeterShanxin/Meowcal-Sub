@@ -125,8 +125,8 @@ export function createIssue(payload, token) {
   });
 }
 
-// A lost create response leaves a durable reservation. A matching issue from this
-// installation is proof of delivery; an empty search is never proof of failure.
+// A lost create response leaves a durable reservation. A matching issue authored by
+// the App's bot account is proof of delivery; an empty search is never proof of failure.
 export async function findIssue(report, token, botLogin) {
   const q = "repo:" + REPOSITORY + ' is:issue in:body "' + report.id + '"';
   const search = await githubRequest("/search/issues?q=" + encodeURIComponent(q), token);
