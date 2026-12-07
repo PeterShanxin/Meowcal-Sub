@@ -45,6 +45,15 @@ fn encode(draft: &Value, data: &[u8], recipient: &Recipient) -> Result<Vec<u8>, 
     payload::build(&request, data, recipient)
 }
 
+async fn serve(app: Router) -> (Url, tokio::task::JoinHandle<()>) {
+    let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url: Url = format!("http://{}/v3/reports", socket.local_addr().unwrap())
+        .parse()
+        .unwrap();
+    let server = tokio::spawn(async move { axum::serve(socket, app).await.unwrap() });
+    (url, server)
+}
+
 #[tokio::test]
 async fn upload_delivers_public_bytes_and_a_separate_encrypted_zip() {
     let team = age::x25519::Identity::generate();
@@ -101,11 +110,7 @@ async fn upload_delivers_public_bytes_and_a_separate_encrypted_zip() {
             Json(json!({"issueNumber":184}))
         }),
     );
-    let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}/v3/reports", socket.local_addr().unwrap())
-        .parse()
-        .unwrap();
-    let server = tokio::spawn(async move { axum::serve(socket, app).await.unwrap() });
+    let (url, server) = serve(app).await;
     assert_eq!(
         upload(url, id, "translation", payload)
             .await
@@ -213,4 +218,106 @@ fn encrypted_count_includes_selected_materials_but_excludes_generated_zip_metada
         encode(&req, b"x", &team.to_public()).unwrap_err(),
         "FEEDBACK_INVALID_SELECTION"
     );
+}
+
+#[test]
+fn upload_budget_allows_a_full_report_on_a_512_kibibit_uplink() {
+    let max = (36 << 20) + 65536 + 4;
+    assert_eq!(upload_timeout(0), Duration::from_secs(40));
+    assert!(upload_timeout(max) >= Duration::from_secs((max as u64).div_ceil(64 << 10) + 40));
+}
+
+async fn upload_error(status: StatusCode, body: &'static str) -> String {
+    let app = Router::new().route("/v3/reports", post(move || async move { (status, body) }));
+    let (url, server) = serve(app).await;
+    let error = upload(url, Uuid::new_v4(), "other", vec![1])
+        .await
+        .err()
+        .unwrap();
+    server.abort();
+    error
+}
+
+#[tokio::test]
+async fn receiver_conflict_starts_a_new_draft() {
+    assert_eq!(
+        upload_error(StatusCode::CONFLICT, "{}").await,
+        "FEEDBACK_DRAFT_CHANGED"
+    );
+}
+#[tokio::test]
+async fn receiver_expiration_starts_a_new_draft() {
+    assert_eq!(
+        upload_error(StatusCode::GONE, "{}").await,
+        "FEEDBACK_DRAFT_EXPIRED"
+    );
+}
+#[tokio::test]
+async fn receiver_413_distinguishes_issue_length_from_upload_size() {
+    assert_eq!(
+        upload_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            r#"{"error":"FEEDBACK_BODY_TOO_LONG"}"#
+        )
+        .await,
+        "FEEDBACK_BODY_TOO_LONG"
+    );
+    assert_eq!(
+        upload_error(StatusCode::PAYLOAD_TOO_LARGE, "Payload too large").await,
+        "FEEDBACK_PAYLOAD_TOO_LARGE"
+    );
+}
+
+#[tokio::test]
+async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
+    let key = age::x25519::Identity::generate().to_public();
+    let mut request = draft();
+    let id: Uuid = serde_json::from_value(request["requestId"].clone()).unwrap();
+    request["files"] = json!([
+        file("a.dat", "application/octet-stream", 2),
+        file("b.dat", "application/octet-stream", 3)
+    ]);
+    request["privateFiles"] = json!([file("notes", "application/octet-stream", 1)]);
+    let attempts = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let received = attempts.clone();
+    let app = Router::new().route(
+        "/v3/reports",
+        post(move |headers: HeaderMap, body: Bytes| {
+            let received = received.clone();
+            async move {
+                assert_eq!(headers["x-report-id"], id.to_string());
+                let end = 4 + u32::from_be_bytes(body[..4].try_into().unwrap()) as usize + 5;
+                assert_eq!(&body[end - 5..end], b"12abc");
+                assert!(body[end..].starts_with(b"age-encryption.org/v1"));
+                let mut received = received.lock().unwrap();
+                received.push(body.slice(..end));
+                if received.len() == 1 {
+                    (StatusCode::SERVICE_UNAVAILABLE, Json(json!({})))
+                } else {
+                    (StatusCode::OK, Json(json!({"issueNumber":184})))
+                }
+            }
+        }),
+    );
+    let (url, server) = serve(app).await;
+    let first = encode(&request, b"12abc!", &key).unwrap();
+    assert_eq!(
+        upload(url.clone(), id, "translation", first)
+            .await
+            .err()
+            .unwrap(),
+        PENDING
+    );
+    let retry = encode(&request, b"12abc!", &key).unwrap();
+    assert_eq!(
+        upload(url, id, "translation", retry)
+            .await
+            .unwrap()
+            .issue_number,
+        184
+    );
+    server.abort();
+    let attempts = attempts.lock().unwrap();
+    assert_eq!(attempts.len(), 2);
+    assert_eq!(attempts[0], attempts[1]);
 }

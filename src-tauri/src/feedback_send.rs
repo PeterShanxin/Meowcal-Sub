@@ -64,6 +64,10 @@ pub struct Receipt {
     issue_number: u64,
 }
 
+pub(crate) fn receiver_origin() -> &'static str {
+    option_env!("MEOWCAL_FEEDBACK_URL").unwrap_or_default()
+}
+
 struct Destination {
     endpoint: Url,
     recipient: Recipient,
@@ -90,6 +94,10 @@ impl Destination {
     }
 }
 
+fn upload_timeout(bytes: usize) -> Duration {
+    Duration::from_secs(40 + (bytes as u64).div_ceil(64 * 1024))
+}
+
 async fn upload(
     endpoint: Url,
     req_id: Uuid,
@@ -99,10 +107,10 @@ async fn upload(
     let client = Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(8))
-        .timeout(Duration::from_secs(40))
+        .timeout(upload_timeout(payload.len()))
         .build()
         .map_err(|_| OFFLINE)?;
-    let mut res = client
+    let res = client
         .post(endpoint)
         .header("content-type", "application/octet-stream")
         .header("x-report-id", req_id.to_string())
@@ -115,12 +123,35 @@ async fn upload(
     match res.status() {
         StatusCode::OK | StatusCode::CREATED => {}
         StatusCode::TOO_MANY_REQUESTS => return Err("FEEDBACK_RATE_LIMITED".into()),
-        StatusCode::PAYLOAD_TOO_LARGE => return Err(LARGE.into()),
+        StatusCode::CONFLICT => return Err("FEEDBACK_DRAFT_CHANGED".into()),
+        StatusCode::GONE => return Err("FEEDBACK_DRAFT_EXPIRED".into()),
+        StatusCode::PAYLOAD_TOO_LARGE => {
+            #[derive(Deserialize)]
+            struct Rejection {
+                error: String,
+            }
+            let body = reply_body(res).await.unwrap_or_default();
+            let rejection = serde_json::from_slice::<Rejection>(&body).ok();
+            return Err(match rejection.as_ref().map(|r| r.error.as_str()) {
+                Some("FEEDBACK_BODY_TOO_LONG") => "FEEDBACK_BODY_TOO_LONG",
+                _ => "FEEDBACK_PAYLOAD_TOO_LARGE",
+            }
+            .into());
+        }
         status if status.is_server_error() || status == StatusCode::ACCEPTED => {
             return Err(PENDING.into())
         }
         _ => return Err(INVALID.into()),
     }
+    let body = reply_body(res).await?;
+    let receipt: Receipt = serde_json::from_slice(&body).map_err(|_| PENDING)?;
+    if !(1..=9_007_199_254_740_991).contains(&receipt.issue_number) {
+        return Err(PENDING.into());
+    }
+    Ok(receipt)
+}
+
+async fn reply_body(mut res: reqwest::Response) -> Result<Vec<u8>, String> {
     let mut body = Vec::new();
     while let Some(chunk) = res.chunk().await.map_err(|_| OFFLINE)? {
         if body.len() + chunk.len() > 1024 {
@@ -128,11 +159,7 @@ async fn upload(
         }
         body.extend_from_slice(&chunk);
     }
-    let receipt: Receipt = serde_json::from_slice(&body).map_err(|_| PENDING)?;
-    if !(1..=9_007_199_254_740_991).contains(&receipt.issue_number) {
-        return Err(PENDING.into());
-    }
-    Ok(receipt)
+    Ok(body)
 }
 
 #[tauri::command]
@@ -152,7 +179,7 @@ pub async fn feedback_send(
 
 async fn deliver(bytes: Vec<u8>) -> Result<Receipt, String> {
     let destination = Destination::new(
-        option_env!("MEOWCAL_FEEDBACK_URL").unwrap_or_default(),
+        receiver_origin(),
         option_env!("MEOWCAL_FEEDBACK_RECIPIENT").unwrap_or_default(),
     )?;
     let (id, category, payload) = tokio::task::spawn_blocking(move || {

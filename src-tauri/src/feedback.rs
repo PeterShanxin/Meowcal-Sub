@@ -25,6 +25,7 @@ struct Material {
 #[serde(rename_all = "camelCase")]
 pub struct Preview {
     snapshot_id: String,
+    receiver_origin: String,
     version: &'static str,
     stages: Vec<Stage>,
     materials: Vec<Material>,
@@ -71,6 +72,9 @@ impl Preview {
         }
         Self {
             snapshot_id: uuid::Uuid::new_v4().to_string(),
+            receiver_origin: reqwest::Url::parse(crate::feedback_send::receiver_origin())
+                .map(|url| url.origin().ascii_serialization())
+                .unwrap_or_default(),
             version: env!("CARGO_PKG_VERSION"),
             stages,
             materials,
