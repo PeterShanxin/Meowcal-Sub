@@ -94,6 +94,9 @@ pub enum OverlayEdit {
     LightBackground {
         value: bool,
     },
+    ScreenCaptureVisibility {
+        value: bool,
+    },
 }
 
 impl OverlayEdit {
@@ -104,6 +107,7 @@ impl OverlayEdit {
             }
             Self::FontSize { value } => config.font_size = *value,
             Self::LightBackground { value } => config.light_background = *value,
+            Self::ScreenCaptureVisibility { value } => config.show_in_screen_capture = *value,
         }
     }
 
@@ -176,6 +180,26 @@ mod tests {
             serde_json::to_value(enabled).unwrap()["showInScreenCapture"],
             true
         );
+    }
+
+    #[test]
+    fn selector_update_only_changes_screen_capture_visibility() {
+        let mut config = OverlayConfig {
+            font_size: 36,
+            light_background: true,
+            show_in_screen_capture: true,
+            ..OverlayConfig::default()
+        };
+        let edit: OverlayEdit = serde_json::from_value(serde_json::json!({
+            "kind": "screenCaptureVisibility",
+            "value": false
+        }))
+        .unwrap();
+        edit.validate(None).unwrap();
+        edit.apply(&mut config);
+        assert!(!config.show_in_screen_capture);
+        assert_eq!(config.font_size, 36);
+        assert!(config.light_background);
     }
 
     #[test]

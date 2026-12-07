@@ -57,6 +57,17 @@
 
     <!-- Actions, placed beside the selection once there is one -->
     <div class="action-buttons" id="action-buttons">
+        <div class="subtitle-space" id="subtitle-space" hidden>
+            <div class="subtitle-space-copy">
+                <strong data-i18n="selector.subtitleSpaceTitle"></strong>
+                <span data-i18n="selector.subtitleSpaceHint"></span>
+            </div>
+            <button type="button" class="subtitle-space-switch" id="subtitle-space-switch" role="switch" aria-checked="true">
+                <span data-i18n="Show overlay in recordings and streams"></span>
+                <i aria-hidden="true"></i>
+            </button>
+            <span class="subtitle-space-error" id="subtitle-space-error" role="status" hidden data-i18n="selector.subtitleSpaceSaveFailed"></span>
+        </div>
         <button class="primary-button compact" id="confirm-btn" type="button">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
             <span data-confirm-label>Use this area</span>

@@ -4,6 +4,7 @@ import {
   clampPin,
   overlaps,
   outsideCapture,
+  placeDefaultSubtitle,
   resetCrossesRegion,
   resetTipPlacement,
 } from "../../src/scripts/subtitle-pin";
@@ -76,4 +77,15 @@ it("the safe fallback clears both the live crop and the region being edited", ()
   expect(safe).toBeTruthy();
   expect(overlaps(safe!, preview, 1.25)).toBe(false);
   expect(overlaps(safe!, native, 1.25)).toBe(false);
+});
+
+it("a near-full selection only uses the bottom inside on confirmed exclusion", () => {
+  const viewport = { width: 1280, height: 720 };
+  const region = { x: 8, y: 8, width: 1264, height: 704 };
+  const desired = { x: 8, y: 722, width: 1264, height: 56 };
+  expect(placeDefaultSubtitle(desired, [region], viewport, 1.25, false)).toBeNull();
+  expect(placeDefaultSubtitle(desired, [region], viewport, 1.25, true)).toEqual({
+    ...desired,
+    y: 640,
+  });
 });

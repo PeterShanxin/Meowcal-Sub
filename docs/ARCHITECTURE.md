@@ -495,12 +495,16 @@ Shared contracts have one owner before parallel decomposition begins:
   At the next translation start, the persisted `overlay.showInScreenCapture`
   preference can select `WDA_NONE` instead. The default is off. This applies to
   the entire overlay: the subtitle plate, frame and translation island.
+  The selector can persist this field alone through the overlay edit path when
+  it predicts there is no outside position. A successful edit updates Home.
 - `get_subtitle_plate` returns the read-only `captureExcluded` result alongside
   the monitor and preferences. When the overlay is not excluded, the plate
   stays outside the crop. During capture-frame
   edits it clears both the preview and the last committed crop, using
   device-pixel rounding and one pixel of clearance. If no space fits, the
-  plate stays hidden until space becomes available.
+  plate stays hidden until space becomes available. An excluded overlay can
+  place the unpinned plate inside the bottom of the selection when no outside
+  position fits. The saved visibility preference alone never permits overlap.
 - Overlay liveness: `overlay-ready` and `overlay-heartbeat` are emitted by the
   overlay frontend and owned by `overlay/liveness.rs`, which distinguishes a
   live native window from a renderer still consuming events. A stale renderer

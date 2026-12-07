@@ -5,6 +5,7 @@ import {
   resetCrossesRegion,
   resetTipPlacement,
   outsideCapture,
+  placeDefaultSubtitle,
 } from "./subtitle-pin";
 import type { Point } from "./subtitle-pin";
 
@@ -96,7 +97,9 @@ export function setupSubtitlePlate(options: Options) {
     const crops = committed && committed !== region ? [region, committed] : [region];
     const position = (rect: CaptureRegion) =>
       captureExcluded ? rect : outsideCapture(rect, crops, viewport, scale);
-    placed = position(desired);
+    placed = pin
+      ? position(desired)
+      : placeDefaultSubtitle(desired, crops, viewport, scale, captureExcluded);
 
     tip.hidden = !tipTimer || !placed;
     if (tipTimer && placed) {

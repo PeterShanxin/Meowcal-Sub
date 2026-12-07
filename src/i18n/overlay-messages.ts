@@ -124,6 +124,18 @@ export const overlayMessages = {
   "selector.redraw": { en: "Redraw", "zh-CN": "重新框选" },
   "selector.saveExit": { en: "Save and exit", "zh-CN": "保存并退出" },
   "selector.exit": { en: "Exit", "zh-CN": "退出" },
+  "selector.subtitleSpaceTitle": {
+    en: "No room outside the selection for subtitles",
+    "zh-CN": "选区外没有足够空间显示译文",
+  },
+  "selector.subtitleSpaceHint": {
+    en: "Leave some room above or below, or turn off the switch to show subtitles inside the selection.",
+    "zh-CN": "缩小选区，在上方或下方给译文留点空间。也可以关闭下方开关，让译文显示在选区底部。",
+  },
+  "selector.subtitleSpaceSaveFailed": {
+    en: "Couldn’t change the setting. Try again or make the selection smaller.",
+    "zh-CN": "无法更改设置。请重试，或缩小选区。",
+  },
   "selector.tooSmall": {
     en: "Area too small. Drag across one full line of subtitles.",
     "zh-CN": "区域太小，请框选完整的一行字幕。",

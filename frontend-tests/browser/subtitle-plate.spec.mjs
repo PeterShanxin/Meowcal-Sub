@@ -346,3 +346,24 @@ test("a visible session notice moves out of the way of a dragged plate", async (
   await expect.poll(overlaps).toBe(false);
   await page.mouse.up();
 });
+
+for (const captureExcluded of [true, false]) {
+  test(`near-full crop uses a visible in-region plate only when exclusion succeeded (${captureExcluded})`, async ({
+    page,
+  }) => {
+    const { width, height } = page.viewportSize();
+    const region = { x: 8, y: 8, width: width - 16, height: height - 16 };
+    await openOverlay(page, region, "en", captureExcluded);
+    await page.evaluate(() => window.overlayTest.line());
+    const plate = page.locator("#subtitle-container");
+    if (!captureExcluded) {
+      await expect(plate).toBeHidden();
+      return;
+    }
+    await expect(plate).toBeInViewport({ ratio: 1 });
+    await expect(plate).toContainText("A subtitle");
+    const bounds = await plate.boundingBox();
+    expect(bounds.y).toBeGreaterThan(region.y + region.height / 2);
+    expect(bounds.y + bounds.height).toBeLessThan(region.y + region.height);
+  });
+}

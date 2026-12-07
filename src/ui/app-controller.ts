@@ -22,7 +22,6 @@ import { EngineStatusController } from "./engine-status-controller";
 import { SessionStatusController } from "./session-status-controller";
 import { DisplayController } from "./display-controller";
 import { InitialSetup } from "./initial-setup";
-
 const NOTICE_DURATION_MS = 4000;
 
 export class AppController {
@@ -146,6 +145,7 @@ export class AppController {
     this.unlisten.push(
       ...sessionUnlisten,
       wizardUnlisten,
+      await this.settingsWriter.listenCaptureVisibility(this),
       await window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
       await this.preparation.listen(),
       await this.automatic.listen(),

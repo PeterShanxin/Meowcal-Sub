@@ -26,7 +26,8 @@ export function clampPin(point: Point, size: Size, viewport: Size): CaptureRegio
     return Math.round(Math.max(edge, Math.min(value, limit - length - edge)));
   };
   return {
-    ...size,
+    width: size.width,
+    height: size.height,
     x: inset(point.x, size.width, viewport.width),
     y: inset(point.y, size.height, viewport.height),
   };
@@ -40,14 +41,45 @@ export function outsideCapture(
   scale: number,
 ): CaptureRegion | null {
   const clear = (p: CaptureRegion) => crops.every((crop) => !overlaps(p, crop, scale));
-  if (clear(plate)) return plate;
+  if (fitsViewport(plate, viewport) && clear(plate)) return plate;
   const candidates = crops.flatMap((region) => [
     { x: plate.x, y: region.y + region.height + margin },
     { x: plate.x, y: region.y - plate.height - margin },
     { x: region.x + region.width + margin, y: plate.y },
     { x: region.x - plate.width - margin, y: plate.y },
   ]);
-  return candidates.map((p) => clampPin(p, plate, viewport)).find(clear) ?? null;
+  return (
+    candidates
+      .map((p) => clampPin(p, plate, viewport))
+      .find((p) => fitsViewport(p, viewport) && clear(p)) ?? null
+  );
+}
+
+function fitsViewport(plate: CaptureRegion, viewport: Size) {
+  return (
+    plate.x >= 0 &&
+    plate.y >= 0 &&
+    plate.x + plate.width <= viewport.width &&
+    plate.y + plate.height <= viewport.height
+  );
+}
+
+export function placeDefaultSubtitle(
+  desired: CaptureRegion,
+  crops: CaptureRegion[],
+  viewport: Size,
+  scale: number,
+  captureExcluded: boolean,
+): CaptureRegion | null {
+  const outside = outsideCapture(desired, crops, viewport, scale);
+  if (outside || !captureExcluded) return outside;
+
+  const region = crops[0];
+  return clampPin(
+    { x: region.x, y: region.y + region.height - desired.height - 16 },
+    desired,
+    viewport,
+  );
 }
 
 export function resetCrossesRegion(

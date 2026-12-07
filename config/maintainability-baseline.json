@@ -78,6 +78,6 @@
     "src-tauri/src/llm/manager.rs": 692,
     "src-tauri/src/llm/prompt_router.rs": 471,
     "src/scripts/overlay.js": 875,
-    "src/scripts/selector.js": 604
+    "src/scripts/selector.js": 601
   }
 }
