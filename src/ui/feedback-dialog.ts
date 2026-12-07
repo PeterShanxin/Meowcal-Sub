@@ -229,6 +229,7 @@ export class FeedbackDialog extends LitElement {
     const preview = this.preview;
     return html`<dialog
       class="feedback-dialog"
+      ?data-review=${this.reviewing && !this.issue}
       aria-labelledby="feedback-heading"
       @close=${this.clearPreview}
       @paste=${(event: ClipboardEvent) => {
@@ -250,8 +251,9 @@ export class FeedbackDialog extends LitElement {
     >
       <header class="feedback-header">
         <span class="feedback-header-icon">${icon("feedback")}</span>
-        <h2 id="feedback-heading">${t("Feedback")}</h2>
-        ${this.reviewing && !this.issue ? html`<span class="feedback-preview-badge">${t("Preview")}</span>` : nothing}
+        <h2 id="feedback-heading">
+          ${t(this.reviewing && !this.issue ? "Preview feedback" : "Feedback")}
+        </h2>
         <button
           class="toast-dismiss"
           type="button"
@@ -367,7 +369,7 @@ export class FeedbackDialog extends LitElement {
                           ?disabled=${this.sending}
                           @click=${this.backToDraft}
                         >
-                          ${t("Back")}
+                          ${t("Back to editing")}
                         </button>`
                       : preview?.mayPublishImage
                         ? nothing

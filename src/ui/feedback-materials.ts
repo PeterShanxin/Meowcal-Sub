@@ -2,7 +2,6 @@ import { html, nothing } from "lit";
 import { t } from "../i18n";
 import {
   feedbackRepository,
-  feedbackSourceLabel,
   type FeedbackMaterial,
   type FeedbackPreview,
   type FeedbackType,
@@ -116,45 +115,29 @@ export function renderFeedbackReview(
   hasImage: boolean,
   publicImage = "",
 ) {
+  const hasPrivate = selected.size > 0 || hasImage;
   return html`
-    <section class="feedback-review-panel" aria-labelledby="feedback-public-preview">
-      <h3 id="feedback-public-preview" tabindex="-1">${t("Public on GitHub")}</h3>
-      <p class="feedback-muted">
-        ${t("Anyone can read this title and description. Do not include personal information.")}
-      </p>
-      <article class="feedback-issue-preview" aria-labelledby="feedback-issue-title">
-        <div class="feedback-issue-heading">
-          <span class="feedback-issue-repo">${feedbackRepository.replace("/", " / ")}</span>
-          <h4 id="feedback-issue-title">${title.trim()}</h4>
-        </div>
-        <div class="feedback-issue-comment">
-          <div class="feedback-issue-byline">
-            <span>${t("Issue body")}</span>
-            <span class="feedback-issue-label">${feedbackSourceLabel}</span>
-          </div>
-          <div class="feedback-issue-body">
-            <p class="feedback-public-description">${description.trim()}</p>
-            ${publicImage ? html`<img class="feedback-issue-image" src=${publicImage} alt=${t("Public image preview")} />` : nothing}
-            ${includeBasic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
-            ${selected.size || hasImage ? html`<p class="feedback-issue-archive">${t("Encrypted diagnostics (maintainers only)")}</p>` : nothing}
-          </div>
-        </div>
-      </article>
+    <section class="feedback-public-review" aria-labelledby="feedback-public-preview">
+      <div class="feedback-review-destination">
+        <span class="feedback-issue-repo">${feedbackRepository.replace("/", " / ")}</span>
+        <h3 id="feedback-public-preview" tabindex="-1">${t("Public on GitHub")}</h3>
+      </div>
+      <h4 class="feedback-review-title">${title.trim()}</h4>
+      <p class="feedback-public-description">${description.trim()}</p>
+      ${publicImage ? html`<img class="feedback-issue-image" src=${publicImage} alt=${t("Public image preview")} />` : nothing}
+      ${includeBasic ? html`<p class="feedback-muted">${t("App version: {version} · Windows", { version: preview.version })}</p>` : nothing}
     </section>
     ${
-      !preview.mayPublishImage || selected.size || hasImage
-        ? html`<section class="feedback-review-panel" aria-labelledby="feedback-private-preview">
+      hasPrivate
+        ? html`<section class="feedback-private-review" aria-labelledby="feedback-private-preview">
             <h3 id="feedback-private-preview">
-              ${icon("shield")} ${t("Encrypted for maintainers only")}
+              ${icon("shield")} ${t("Only maintainers can see these")}
             </h3>
-            ${
-              selected.size || hasImage
-                ? html`<ul>
-                    ${hasImage ? html`<li>${t("Attached image")}</li>` : nothing}
-                    ${preview.materials.filter((item) => selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
-                  </ul>`
-                : html`<p class="feedback-muted">${t("No private attachments selected.")}</p>`
-            }
+            <ul>
+              ${hasImage ? html`<li>${t("Attached image")}</li>` : nothing}
+              ${preview.materials.filter((item) => selected.has(item.id)).map((item) => html`<li>${t(item.label)}</li>`)}
+            </ul>
+            <p class="feedback-muted">${t("Encrypted on send. Not visible on GitHub.")}</p>
           </section>`
         : nothing
     }
