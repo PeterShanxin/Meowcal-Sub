@@ -29,7 +29,8 @@ The receiver hosts public files because the GitHub issue-creation API accepts
 text. A separate R2 bucket isolates public downloads from protected archives
 and supports removal of an individual file. The scheduled sweep deletes public
 files 30 days after verified issue closure. Reopening before expiry resets the
-clock. Old issues can show broken images.
+clock. When GitHub confirms that the linked issue was deleted, the sweep removes
+the report's public files and ciphertext at once. Old issues can show broken images.
 
 An unlinked public upload expires after one day if issue creation was never
 attempted or was definitively rejected. If creation may have succeeded, the

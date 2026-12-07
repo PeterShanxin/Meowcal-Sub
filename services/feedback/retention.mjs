@@ -113,6 +113,7 @@ export class ReportRetention {
       row = this.ledger.one("SELECT * FROM reports WHERE id=?", row.id);
     }
     const page = await issueHistory(row.issue, row.history_cursor, await getToken());
+    if (page.deleted) return this.purge(row, true);
     let closed = row.closed_at;
     for (const event of page.events) {
       if (event.type === "ClosedEvent" && closed === null) {

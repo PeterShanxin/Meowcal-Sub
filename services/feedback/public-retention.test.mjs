@@ -51,6 +51,22 @@ test("public-only files follow verified closures and reopenings, including GitHu
   assert.equal(f.publicFiles.size, 0);
 });
 
+test("a deleted issue clears its archive and public files at once; a moved one is kept", async (t) => {
+  const f = fixture(t);
+  assert.equal((await report(f, true)).status, 200);
+  f.service.issueGone = 301;
+  f.db.exec("UPDATE reports SET next_check=0");
+  await assert.rejects(f.sweep());
+  assert.equal(f.publicFiles.size, 2);
+  assert.equal(f.stored.size, 1);
+  f.service.issueGone = 410;
+  f.db.exec("UPDATE reports SET next_check=0");
+  await f.sweep();
+  assert.equal(f.publicFiles.size, 0);
+  assert.equal(f.stored.size, 0);
+  assert.equal((await f.read()).status, 404);
+});
+
 for (const failure of ["never attempted", "definitively rejected"]) {
   test("one-day orphan expiry preserves private ciphertext until day 30: " + failure, async (t) => {
     const f = fixture(t);
