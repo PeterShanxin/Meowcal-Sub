@@ -14,7 +14,7 @@ test("workerd persists one private archive and publishes only issue metadata", a
   const events = [];
   const runtime = new Miniflare(
     convertV4MiniflareOptions({
-      modules: ["worker.mjs", "github.mjs", "retention.mjs"].map((name) => ({
+      modules: ["worker.mjs", "github.mjs", "retention.mjs", "submission.mjs"].map((name) => ({
         type: "ESModule",
         path: join(root, name),
       })),

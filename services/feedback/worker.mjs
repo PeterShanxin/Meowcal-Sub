@@ -1,10 +1,8 @@
+import { isPublic, minBytes, maxBytes, readSubmission } from "./submission.mjs";
 import { createIssue, findIssue, installationToken, validType } from "./github.mjs";
 import { ARCHIVE_GRACE, ArchiveRetention, migrateRetention } from "./retention.mjs";
 
-const MAX_BYTES = 16 * 1024 * 1024;
 const DAILY_REPORTS = 120;
-const MAX_PUBLIC_BYTES = 25_000;
-const AGE_HEADER = new TextEncoder().encode("age-encryption.org/v1\n");
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const VERSION = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/;
 
@@ -19,91 +17,6 @@ function metadata(request) {
   const type = request.headers.get("X-Report-Type");
   const version = request.headers.get("X-App-Version");
   return UUID.test(id) && validType(type) && VERSION.test(version) ? { id, type, version } : null;
-}
-
-const isPublic = (request) => new URL(request.url).pathname === "/v2/reports";
-const minBytes = (request) => (isPublic(request) ? 6 : 100);
-const maxBytes = (request) => MAX_BYTES + (isPublic(request) ? 4 + MAX_PUBLIC_BYTES : 0);
-
-async function readReportBytes(request) {
-  const size = Number(request.headers.get("Content-Length"));
-  if (
-    !Number.isSafeInteger(size) ||
-    size < minBytes(request) ||
-    size > maxBytes(request) ||
-    !request.body
-  )
-    return null;
-  const reader = request.body.getReader();
-  const bytes = new Uint8Array(size);
-  let written = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (written + value.length > size) {
-        await reader.cancel();
-        return null;
-      }
-      bytes.set(value, written);
-      written += value.length;
-    }
-    return written === size ? bytes : null;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-function isCiphertext(bytes) {
-  return (
-    bytes.length >= 100 && bytes.length <= MAX_BYTES && AGE_HEADER.every((b, i) => bytes[i] === b)
-  );
-}
-
-async function readSubmission(request) {
-  const bytes = await readReportBytes(request);
-  if (!bytes) return null;
-  if (!isPublic(request)) return isCiphertext(bytes) ? { ciphertext: bytes, digest: null } : null;
-
-  const length = new DataView(bytes.buffer).getUint32(0);
-  if (!length || length > MAX_PUBLIC_BYTES || bytes.length < length + 4) return null;
-  const prefix = bytes.subarray(4, length + 4);
-  const ciphertext = bytes.subarray(length + 4);
-  if (ciphertext.length && !isCiphertext(ciphertext)) return null;
-  let issue;
-  try {
-    issue = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(prefix));
-  } catch {
-    return null;
-  }
-  if (
-    !issue ||
-    typeof issue !== "object" ||
-    Object.keys(issue).length !== 3 ||
-    typeof issue.title !== "string" ||
-    !issue.title.trim() ||
-    [...issue.title].length > 120 ||
-    /[\x00-\x1f\x7f-\x9f]/.test(issue.title) ||
-    typeof issue.description !== "string" ||
-    !issue.description.trim() ||
-    [...issue.description].length > 4000 ||
-    typeof issue.basic !== "boolean"
-  )
-    return null;
-  issue = {
-    title: issue.title.trim(),
-    description: issue.description.trim(),
-    basic: issue.basic,
-    attached: !!ciphertext.length,
-  };
-  // Do not retain public prose in the service. Bind retry to the approved preview,
-  // without hashing the randomized archive encryption or storing the prose itself.
-  const hash = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(JSON.stringify(issue)),
-  );
-  const digest = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
-  return { ciphertext, issue, digest };
 }
 
 async function mayDownload(request, env) {
