@@ -1,5 +1,7 @@
-import { isPublic, minBytes, maxBytes, readSubmission } from "./submission.mjs";
-import { createIssue, findIssue, installationToken, validType } from "./github.mjs";
+import { markdownIssue } from "./markdown.mjs";
+import { newFileId, readPublicFile, storePublicFiles } from "./v3.mjs";
+import { isPublic, isV3, minBytes, maxBytes, readSubmission } from "./submission.mjs";
+import { createIssue, issuePayload, findIssue, installationToken, validType } from "./github.mjs";
 import { ARCHIVE_GRACE, ArchiveRetention, migrateRetention } from "./retention.mjs";
 
 const DAILY_REPORTS = 120;
@@ -44,13 +46,20 @@ export default {
     try {
       const { pathname, search, protocol } = new URL(request.url);
       if (search || protocol !== "https:") return reply(404);
-      if (request.method === "POST" && (pathname === "/v1/reports" || pathname === "/v2/reports")) {
+      if (request.method === "GET" && pathname.startsWith("/v1/files/"))
+        return await readPublicFile(env.PUBLIC_FILES, pathname);
+      if (
+        request.method === "POST" &&
+        ["/v1/reports", "/v2/reports", "/v3/reports"].includes(pathname)
+      ) {
         if (
           !metadata(request) ||
           request.headers.get("Content-Type") !== "application/octet-stream"
         )
           return reply(400);
-        const size = Number(request.headers.get("Content-Length"));
+        const length = request.headers.get("Content-Length");
+        if (isV3(request) && !/^\d+$/.test(length)) return reply(413);
+        const size = Number(length);
         if (!Number.isSafeInteger(size) || size < minBytes(request) || size > maxBytes(request))
           return reply(413);
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -91,6 +100,7 @@ export class ReportLedger {
       this.sql.exec("ALTER TABLE reports ADD COLUMN public_digest TEXT");
     if (!columns.has("has_archive"))
       this.sql.exec("ALTER TABLE reports ADD COLUMN has_archive INTEGER NOT NULL DEFAULT 1");
+    if (!columns.has("file_ids")) this.sql.exec("ALTER TABLE reports ADD COLUMN file_ids TEXT");
     this.retention = new ArchiveRetention(this);
   }
 
@@ -126,52 +136,79 @@ export class ReportLedger {
     if (!report) return reply(400);
     const { id, type, version } = report;
     const existing = this.one("SELECT * FROM reports WHERE id=?", id);
+    const expired =
+      existing &&
+      !existing.issue &&
+      (existing.archive_state || Date.now() >= existing.created + ARCHIVE_GRACE);
     if (existing) {
       if (
         existing.version !== version ||
         existing.type !== type ||
-        isPublic(request) !== !!existing.public_digest
+        isPublic(request) !== !!existing.public_digest ||
+        isV3(request) !== !!existing.public_digest?.startsWith("v3:")
       )
         return reply(409);
       if (existing.issue && !isPublic(request)) return reply(200, { issueNumber: existing.issue });
-      if (
-        !existing.issue &&
-        (existing.archive_state || Date.now() >= existing.created + ARCHIVE_GRACE)
-      ) {
-        await this.retention.review(existing, () => this.token());
-        const resolved = this.one("SELECT issue,archive_state FROM reports WHERE id=?", id);
-        if (resolved.issue) return reply(200, { issueNumber: resolved.issue });
-        return reply(resolved.archive_state ? 410 : 503);
-      }
+      if (expired && !isV3(request)) return this.expiredReceipt(existing);
     }
     // One isolate also serves downloads. Keep aggregate buffered upload memory bounded.
-    if (this.uploading.size >= 2 || this.uploading.has(id) || this.retention.active.has(id))
+    if (
+      this.largeUpload ||
+      (isV3(request) && this.uploading.size) ||
+      this.uploading.size >= 2 ||
+      this.uploading.has(id) ||
+      this.retention.active.has(id)
+    )
       return reply(503);
     this.uploading.add(id);
+    if (isV3(request)) this.largeUpload = true;
     try {
       const submission =
         !existing?.attempted || isPublic(request) ? await readSubmission(request) : null;
       if ((!existing?.attempted || isPublic(request)) && !submission) return reply(400);
       if (existing && isPublic(request) && existing.public_digest !== submission.digest)
         return reply(409);
+      if (expired) {
+        this.uploading.delete(id);
+        return await this.expiredReceipt(existing);
+      }
       if (existing?.issue) return reply(200, { issueNumber: existing.issue });
       if (existing?.attempted) {
         if (Date.now() - existing.attempted < 30000) return reply(503);
         return this.receipt(id, await this.lookup(report, await this.token()));
       }
-      return await this.submit(report, submission);
+      const ids = existing?.file_ids
+        ? JSON.parse(existing.file_ids)
+        : submission.files?.map(newFileId);
+      const issue = ids
+        ? markdownIssue(submission.issue, new URL(request.url).origin, ids)
+        : submission.issue;
+      if (ids && !issue) return reply(400);
+      const payload = issuePayload({ ...report, publicIssue: issue });
+      if (ids && [...payload.body].length > 65536)
+        return reply(413, { error: "FEEDBACK_BODY_TOO_LONG" });
+      return await this.submit(report, submission, ids, payload);
     } finally {
+      if (isV3(request)) this.largeUpload = false;
       this.uploading.delete(id);
     }
   }
 
-  async submit(report, { ciphertext, issue, digest }) {
+  async expiredReceipt(existing) {
+    await this.retention.review(existing, () => this.token());
+    const row = this.one("SELECT issue,archive_state FROM reports WHERE id=?", existing.id);
+    return row.issue
+      ? reply(200, { issueNumber: row.issue })
+      : reply(row.archive_state ? 410 : 503);
+  }
+
+  async submit(report, { ciphertext, files, digest }, ids, payload) {
     const { id, version, type } = report;
     const now = Date.now();
     const today = now - (now % 86400000);
     this.sql.exec(
-      `INSERT OR IGNORE INTO reports (id,type,version,created,next_check,public_digest,has_archive)
-      SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM reports WHERE created>=?)<?`,
+      `INSERT OR IGNORE INTO reports (id,type,version,created,next_check,public_digest,has_archive,file_ids)
+      SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM reports WHERE created>=?)<?`,
       id,
       type,
       version,
@@ -179,6 +216,7 @@ export class ReportLedger {
       now + ARCHIVE_GRACE,
       digest,
       Number(!!ciphertext.length),
+      ids ? JSON.stringify(ids) : null,
       today,
       DAILY_REPORTS,
     );
@@ -192,6 +230,7 @@ export class ReportLedger {
         onlyIf: new Headers({ "If-None-Match": "*" }),
       });
     }
+    if (ids?.length) await storePublicFiles(this.env.PUBLIC_FILES, files, ids);
     const token = await this.token();
     const owned = this.one(
       "UPDATE reports SET attempted=? WHERE id=? AND attempted IS NULL AND issue IS NULL RETURNING id",
@@ -199,7 +238,7 @@ export class ReportLedger {
       id,
     );
     if (!owned) return reply(503);
-    const created = await this.create({ ...report, publicIssue: issue }, token);
+    const created = await this.create(payload, token);
     if (!created.ok) {
       // GitHub rejected this request before creating an issue. A network or 5xx
       // error is ambiguous and keeps the reservation for reconciliation.
@@ -215,8 +254,8 @@ export class ReportLedger {
   token() {
     return installationToken(this.env);
   }
-  create(report, token) {
-    return createIssue(report, token);
+  create(payload, token) {
+    return createIssue(payload, token);
   }
 
   lookup(report, token) {

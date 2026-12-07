@@ -7,21 +7,28 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
-test("workerd persists one private archive and publishes only issue metadata", async (t) => {
+function fixture(t) {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const token = randomBytes(32).toString("hex");
   const issues = [];
   const events = [];
   const runtime = new Miniflare(
     convertV4MiniflareOptions({
-      modules: ["worker.mjs", "github.mjs", "retention.mjs", "submission.mjs"].map((name) => ({
+      modules: [
+        "worker.mjs",
+        "github.mjs",
+        "retention.mjs",
+        "submission.mjs",
+        "v3.mjs",
+        "markdown.mjs",
+      ].map((name) => ({
         type: "ESModule",
         path: join(root, name),
       })),
       modulesRoot: root,
       compatibilityDate: "2026-05-01",
       durableObjects: { REPORTS: { className: "ReportLedger", useSQLite: true } },
-      r2Buckets: ["ARCHIVES"],
+      r2Buckets: ["ARCHIVES", "PUBLIC_FILES"],
       ratelimits: { INTAKE_LIMIT: { namespace_id: "340", simple: { limit: 6, period: 60 } } },
       bindings: {
         GITHUB_APP_ID: "123",
@@ -66,6 +73,11 @@ test("workerd persists one private archive and publishes only issue metadata", a
     }),
   );
   t.after(() => runtime.dispose());
+  return { runtime, issues, events, token };
+}
+
+test("workerd persists one private archive and publishes only issue metadata", async (t) => {
+  const { runtime, issues, events, token } = fixture(t);
   const id = randomUUID();
   // The receiver treats the payload after the protocol header as opaque.
   const bytes = Buffer.concat([Buffer.from("age-encryption.org/v1\n"), randomBytes(256)]);
@@ -117,4 +129,107 @@ test("workerd persists one private archive and publishes only issue metadata", a
   const entry = await runtime.getWorker();
   await entry.scheduled();
   assert.equal(await bucket.get("reports/" + second), null);
+});
+
+test("workerd keeps v3 file URLs stable and serves only public bytes without credentials", async (t) => {
+  const { runtime, issues, events, token } = fixture(t);
+  const id = randomUUID();
+  const files = [Buffer.from("GIF89a"), Buffer.from([15, 42])];
+  const archive = Buffer.concat([Buffer.from("age-encryption.org/v1\n"), randomBytes(100)]);
+  const meta = Buffer.from(
+    JSON.stringify({
+      title: "Example",
+      description: "![example](attachment:0)",
+      basic: false,
+      encrypted: 2,
+      files: [
+        { name: "图 (1).gif", type: "image/gif", size: 6 },
+        { name: "example.bin", type: "application/octet-stream", size: 2 },
+      ],
+    }),
+  );
+  const prefix = Buffer.alloc(4);
+  prefix.writeUInt32BE(meta.length);
+  const send = async (binary = files[1]) => {
+    const body = Buffer.concat([prefix, meta, files[0], binary, archive]);
+    return runtime.dispatchFetch("https://feedback.test/v3/reports", {
+      method: "POST",
+      body,
+      headers: {
+        "X-Report-Id": id,
+        "X-App-Version": "0.12.2",
+        "X-Report-Type": "other",
+        "Content-Type": "application/octet-stream",
+        "Content-Length": String(body.length),
+      },
+    });
+  };
+  assert.deepEqual(await (await send()).json(), { issueNumber: 184 });
+  assert.deepEqual(await (await send()).json(), { issueNumber: 184 });
+  assert.equal((await send(Buffer.from([15, 43]))).status, 409);
+  assert.equal(issues.length, 1);
+  const urls = issues[0].body.match(/https:\/\/feedback\.test\/v1\/files\/[^)\s]+/g);
+  assert.equal(urls.length, 2);
+  const pub = await runtime.getR2Bucket("PUBLIC_FILES");
+  assert.equal((await pub.list()).objects.length, 2);
+  const url = "https://feedback.test/v1/issues/184/archive";
+  assert.equal((await runtime.dispatchFetch(url)).status, 404);
+  const auth = { headers: { Authorization: "Bearer " + token } };
+  assert.deepEqual(
+    Buffer.from(await (await runtime.dispatchFetch(url, auth)).arrayBuffer()),
+    archive,
+  );
+  events.push({
+    __typename: "ClosedEvent",
+    createdAt: new Date(Date.now() - 31 * 86400000).toISOString(),
+  });
+  assert.equal((await runtime.dispatchFetch(url, auth)).status, 404);
+  for (const [i, url] of urls.entries()) {
+    const response = await runtime.dispatchFetch(url);
+    assert.equal(response.status, 200);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), files[i]);
+    assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(
+      response.headers.get("Content-Type"),
+      i ? "application/octet-stream" : "image/gif",
+    );
+  }
+  const removedId = new URL(urls[0]).pathname.split("/")[3];
+  await pub.delete(removedId);
+  assert.equal((await runtime.dispatchFetch(urls[0])).status, 404);
+  assert.deepEqual(await (await send()).json(), { issueNumber: 184 });
+  assert.equal(await pub.get(removedId), null);
+});
+
+test("workerd accepts a v3 upload at all three byte ceilings", async (t) => {
+  const { runtime } = fixture(t);
+  const MiB = 1024 * 1024;
+  const body = Buffer.alloc(4 + 65536 + 36 * MiB);
+  body.writeUInt32BE(65536);
+  body.fill(32, 4, 4 + 65536);
+  const file = { name: "example.bin", size: 10 * MiB, type: "application/octet-stream" };
+  body.write(
+    JSON.stringify({
+      title: "Byte limits",
+      description: "Two example files",
+      basic: false,
+      encrypted: 1,
+      files: [file, file],
+    }),
+    4,
+  );
+  body.write("age-encryption.org/v1\n", 4 + 65536 + 20 * MiB);
+  const response = await runtime.dispatchFetch("https://feedback.test/v3/reports", {
+    method: "POST",
+    body,
+    headers: {
+      "X-Report-Id": randomUUID(),
+      "X-App-Version": "0.12.2",
+      "X-Report-Type": "other",
+      "Content-Type": "application/octet-stream",
+      "Content-Length": String(body.length),
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { issueNumber: 184 });
 });

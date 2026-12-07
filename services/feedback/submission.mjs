@@ -1,10 +1,16 @@
+import { MAX_METADATA, MAX_PUBLIC_FILE_BYTES, parseV3 } from "./v3.mjs";
+
 const MAX_BYTES = 16 * 1024 * 1024;
 const MAX_PUBLIC_BYTES = 25_000;
 const AGE_HEADER = new TextEncoder().encode("age-encryption.org/v1\n");
 
-export const isPublic = (request) => new URL(request.url).pathname === "/v2/reports";
+export const isV3 = (request) => new URL(request.url).pathname === "/v3/reports";
+export const isPublic = (request) => new URL(request.url).pathname !== "/v1/reports";
 export const minBytes = (request) => (isPublic(request) ? 6 : 100);
-export const maxBytes = (request) => MAX_BYTES + (isPublic(request) ? 4 + MAX_PUBLIC_BYTES : 0);
+export const maxBytes = (request) =>
+  isV3(request)
+    ? 4 + MAX_METADATA + MAX_PUBLIC_FILE_BYTES + MAX_BYTES
+    : MAX_BYTES + (isPublic(request) ? 4 + MAX_PUBLIC_BYTES : 0);
 
 async function readReportBytes(request) {
   const size = Number(request.headers.get("Content-Length"));
@@ -47,16 +53,22 @@ export async function readSubmission(request) {
   if (!isPublic(request)) return isCiphertext(bytes) ? { ciphertext: bytes, digest: null } : null;
 
   const length = new DataView(bytes.buffer).getUint32(0);
-  if (!length || length > MAX_PUBLIC_BYTES || bytes.length < length + 4) return null;
+  if (
+    !length ||
+    length > (isV3(request) ? MAX_METADATA : MAX_PUBLIC_BYTES) ||
+    bytes.length < length + 4
+  )
+    return null;
   const prefix = bytes.subarray(4, length + 4);
   const ciphertext = bytes.subarray(length + 4);
-  if (ciphertext.length && !isCiphertext(ciphertext)) return null;
   let issue;
   try {
     issue = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(prefix));
   } catch {
     return null;
   }
+  if (isV3(request)) return parseV3(issue, prefix, ciphertext, isCiphertext);
+  if (ciphertext.length && !isCiphertext(ciphertext)) return null;
   if (
     !issue ||
     typeof issue !== "object" ||

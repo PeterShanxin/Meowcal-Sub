@@ -24,16 +24,19 @@ function plainText(value) {
     .replace(/[\\`*_{}\[\]()!|~]/g, "\\$&");
 }
 
-function publicIssue(report) {
+export function issuePayload(report) {
   const issue = report.publicIssue;
   if (issue) {
-    const sections = [plainText(issue.description)];
+    const sections = [issue.markdown ?? plainText(issue.description)];
     if (issue.basic) sections.push("App version: `" + report.version + "` · OS: Windows");
     if (issue.attached) {
       sections.push(
         "[Encrypted diagnostics (maintainers only)](https://github.com/" +
           REPOSITORY +
-          "/actions/workflows/open-feedback.yml)",
+          "/actions/workflows/open-feedback.yml)" +
+          (issue.encrypted
+            ? " (" + issue.encrypted + (issue.encrypted === 1 ? " item)" : " items)")
+            : ""),
       );
     }
     sections.push("Feedback reference: `" + report.id + "`");
@@ -101,10 +104,10 @@ export async function installationToken(env) {
   return (await response.json()).token;
 }
 
-export function createIssue(report, token) {
+export function createIssue(payload, token) {
   return githubRequest("/repos/" + REPOSITORY + "/issues", token, {
     method: "POST",
-    body: JSON.stringify(publicIssue(report)),
+    body: JSON.stringify(payload),
   });
 }
 
@@ -115,11 +118,15 @@ export async function findIssue(report, token, appId) {
   const search = await githubRequest("/search/issues?q=" + encodeURIComponent(q), token);
   if (!search.ok) throw new Error("Issue search unavailable");
   const reference = "Feedback reference: `" + report.id + "`";
+  // A Markdown report can quote an older receipt. Only the last receipt line
+  // belongs to the generated footer; maintainers may append unrelated text.
+  const matchesReceipt = (body) =>
+    body?.match(/^Feedback reference: `[a-f0-9-]{36}`$/gm)?.at(-1) === reference;
   const { items, incomplete_results: incomplete, total_count: total } = await search.json();
   if (!Array.isArray(items) || incomplete !== false || total !== items.length)
     throw new Error("Incomplete issue search");
   const candidates = items.filter(
-    (item) => item.body?.includes(reference) && Number.isSafeInteger(item.number),
+    (item) => matchesReceipt(item.body) && Number.isSafeInteger(item.number),
   );
   // Ambiguous matches require a later retry or operator investigation. Bound
   // per-upload lookup work even when someone copies a reference into issues.
@@ -128,10 +135,7 @@ export async function findIssue(report, token, appId) {
     const full = await githubRequest("/repos/" + REPOSITORY + "/issues/" + item.number, token);
     if (!full.ok) throw new Error("Issue metadata unavailable");
     const issue = await full.json();
-    if (
-      String(issue.performed_via_github_app?.id) === String(appId) &&
-      issue.body?.includes(reference)
-    )
+    if (String(issue.performed_via_github_app?.id) === String(appId) && matchesReceipt(issue.body))
       return issue.number;
   }
   return null;
