@@ -165,11 +165,12 @@ test("failed settings edits can be retried and survive reload", async ({ page })
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Translation", exact: true }).click();
   const continuity = page.getByRole("switch", { name: /^Keep names consistent/ });
   await continuity.check();
   await expect(page.getByRole("alert")).toContainText("Changes aren’t saved");
   const message = await page.getByRole("alert").boundingBox();
-  const navigation = await page.getByRole("navigation").boundingBox();
+  const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
   expect(message!.y + message!.height).toBeLessThan(navigation!.y);
   await page.getByRole("button", { name: "About", exact: true }).click({ trial: true });
   failSave = false;
@@ -178,6 +179,7 @@ test("failed settings edits can be retried and survive reload", async ({ page })
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Translation", exact: true }).click();
   await expect(continuity).toBeChecked();
 });
 
@@ -202,7 +204,7 @@ for (const width of [320, 390, 560, 1000]) {
       const overflow = await page.locator("main").evaluate((el) => el.scrollWidth > el.clientWidth);
       expect(overflow).toBe(false);
       const badge = await page.locator("#browser-mode-indicator").boundingBox();
-      const nav = await page.getByRole("navigation").boundingBox();
+      const nav = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
       expect(badge!.y + badge!.height).toBeLessThan(nav!.y);
     }
     await page.goto("/wizard.html");
@@ -220,6 +222,7 @@ for (const phase of ["busy", "preparing"]) {
     await page.route("**/api/engine/status", (route) => route.fulfill({ json: { phase } }));
     await page.goto("/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: "Engine and updates" }).click();
     const engine = page.locator(".list-row", { hasText: "Translation engine" });
     await expect(engine.locator(".status-chip")).toHaveCount(0);
     await expect(engine).toContainText(phase === "busy" ? "Busy" : "Preparing");
@@ -244,6 +247,7 @@ for (const width of [400, 900]) {
       await page.route("**/api/engine/status", (route) => route.fulfill({ json: { phase } }));
       await page.goto("/");
       await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("button", { name: "Engine and updates" }).click();
       const engine = page.locator(".list-row", { hasText: "Translation engine" });
       await expect(engine.locator("small")).toHaveText(label);
       await expect(engine.locator(".status-chip")).toHaveCount(0);
@@ -252,17 +256,69 @@ for (const width of [400, 900]) {
         enabled: phase === "ready",
       });
       await page.getByRole("button", { name: "About", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "About" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "About", exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await expect(page.getByRole("heading", { name: "Meowcal Sub", level: 2 })).toBeVisible();
       await expect(page.getByRole("link", { name: "Meowcal Sub on GitHub" })).toHaveAttribute(
         "href",
         "https://github.com/PeterShanxin/Meowcal-Sub",
       );
       await expect(page.getByText(/Not affiliated with/)).toBeVisible();
-      await page.getByRole("button", { name: "Settings", exact: true }).first().click();
-      await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
       expect(await page.locator(".page").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
         true,
       );
     });
   }
 }
+
+test("the Settings section list switches content, sits beside the pane, and wraps above it when narrow", async ({
+  page,
+}) => {
+  await mockSettings(page);
+  await page.setViewportSize({ width: 680, height: 500 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const list = page.getByRole("navigation", { name: "Settings sections" });
+  const sections = list.getByRole("button");
+  await expect(sections).toHaveText([
+    "General",
+    "Translation",
+    "Engine and updates",
+    "Logs",
+    "About",
+  ]);
+  const current = list.locator('[aria-current="page"]');
+  await expect(current).toHaveText("General");
+  await expect(page.getByRole("combobox", { name: /^App language/ })).toBeVisible();
+
+  await list.getByRole("button", { name: "Translation", exact: true }).click();
+  await expect(current).toHaveText("Translation");
+  await expect(page.getByRole("switch", { name: /^Translate any text/ })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /^App language/ })).toHaveCount(0);
+
+  const pane = page.locator(".settings-pane");
+  const wide = { list: await list.boundingBox(), pane: await pane.boundingBox() };
+  expect(wide.list!.x + wide.list!.width).toBeLessThanOrEqual(wide.pane!.x);
+
+  await page.setViewportSize({ width: 600, height: 500 });
+  const narrow = { list: await list.boundingBox(), pane: await pane.boundingBox() };
+  expect(narrow.list!.y + narrow.list!.height).toBeLessThanOrEqual(narrow.pane!.y);
+
+  await expect(list.locator(".nav-indicator")).toHaveCount(0);
+  await page.evaluate(() => {
+    type App = { controller: { publish(patch: unknown): void } };
+    (document.querySelector("meowcal-app") as unknown as App).controller.publish({
+      update: { kind: "available", version: "0.9.1", notes: "New fixes" },
+    });
+  });
+  await expect(
+    list.getByRole("button", { name: /^Engine and updates/ }).locator(".nav-indicator"),
+  ).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Engine and updates/ })).toHaveAccessibleName(
+    "Engine and updates · Update available",
+  );
+  await expect(page.locator(".settings-pane")).toHaveAccessibleName("Translation");
+});

@@ -108,7 +108,7 @@ Home** on a failure message still returns to Home.
 While Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
 opens the selector on the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
 starts with the saved area on that screen. If there is no valid saved area,
-it opens the selector instead. Open **Settings** → **Global shortcuts** to turn
+it opens the selector instead. Open **Settings** → **Shortcuts** to turn
 them off or focus either field and press a new combination.
 **Unreleased:** while translation is running, the saved-area shortcut stops it.
 Home shows the active shortcut on **Stop translation**.
@@ -125,8 +125,8 @@ larger steps. The capture area stays put. The plate keeps the capture area's wid
 its position across restarts on the same screen, with the same bounds and scaling.
 To put it back, double-click the subtitles or point at the plate and click the
 reset button in its top-right corner. By default, Windows hides the overlay from
-supported screenshots, recordings and streams. The unreleased **Settings → Show
-overlay in recordings and streams** option changes this the next time you start
+supported screenshots, recordings and streams. The unreleased **Settings → Translation →
+Show overlay in recordings and streams** option changes this the next time you start
 translation. When Windows does not exclude the overlay, Meowcal keeps translated
 subtitles outside the OCR region to avoid reading its own output.
 
@@ -179,7 +179,7 @@ Home is on that screen.
 
 ## App language
 
-In **Settings → App language**, choose **System default**,
+In **Settings → General → App language**, choose **System default**,
 **English**, or **简体中文**. System default uses Simplified Chinese for a Chinese
 system language, and English for other system languages. Changes apply immediately
 and the preference is saved for the next launch. The Chinese interface shows
@@ -191,6 +191,10 @@ into English. Changing the interface language leaves the subtitle language pair
 and captured or translated text unchanged.
 
 ## Settings
+
+**Unreleased — Settings sections.** Settings lists its sections on the left:
+General, Translation, Shortcuts, Engine and updates, Logs, and About. A narrow
+window shows them as tabs above the selected section.
 
 **Settings → About** shows the app version,
 provider, project link, and model license and usage terms. The first-time setup
@@ -346,7 +350,7 @@ app. The Download and install action is unchanged.
 With logging enabled, the app writes one session log per launch and removes
 `.log` files older than seven days at startup.
 
-**Settings > Local logs** offers three levels:
+**Settings → Logs** offers three levels:
 
 - **Off** stops new diagnostic events and capture evidence after settings load.
 - **Basic** (default) records operational diagnostics, without capture images or
@@ -377,9 +381,9 @@ translations. Still read a log before you share it.
 Two diagnostics can expose screen content, so use them only for local
 investigation:
 
-- **Settings → Developer options → Developer mode → Show subtitle diagnostics**
-  adds recognition details beside the live subtitles. Screenshots taken while
-  it is on show that detail.
+- **Settings → Logs → Developer options → Developer mode → Show subtitle
+  diagnostics** adds recognition details beside the live subtitles. Screenshots
+  taken while it is on show that detail.
 - The environment variable `MEOWCAL_BAND_LOG` writes a local JSONL file of
   subtitle-area decisions without text. Adding `MEOWCAL_BAND_LOG_TEXT=1`
   records the **verbatim recognized text** as well. Never publish those files.
@@ -471,9 +475,9 @@ translation triggers one CPU retry within the existing startup deadline. A
 discrete GPU without a working Vulkan driver can still run on CPU while the
 app shows GPU.
 
-**On either architecture**, **Settings → Advanced → Run the engine on CPU only**
-(part of the **Compatibility** profile) starts the engine without GPU offload.
-Changing it restarts the engine. Translation can be slower on CPU.
+**On either architecture**, **Settings → Translation → Advanced → Run the engine
+on CPU only** (part of the **Compatibility** profile) starts the engine without
+GPU offload. Changing it restarts the engine. Translation can be slower on CPU.
 
 Both paths require the system RAM listed above. See
 [Core performance evidence](CORE_PERFORMANCE.md) for scoped measurements, not

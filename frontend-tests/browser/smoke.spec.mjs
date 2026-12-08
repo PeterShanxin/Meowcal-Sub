@@ -92,6 +92,7 @@ test("offline browser explains how to check the desktop app", async ({ page }) =
   ).toBeDisabled();
 
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Engine and updates" }).click();
   const engine = page.locator(".list-row", { hasText: "Translation engine" });
   await expect(engine).toContainText("Backend offline");
   await engine.getByRole("button", { name: "Check & Repair" }).click();
@@ -138,7 +139,11 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
   await expect(page.getByText("Keep running in the tray")).toHaveCount(0);
   await expect(page.getByText("Start with Windows")).toHaveCount(0);
   await page.getByRole("button", { name: "About", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "About" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "About", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("heading", { name: "Meowcal Sub", level: 2 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Meowcal Sub on GitHub" })).toHaveAttribute(
     "href",
     "https://github.com/PeterShanxin/Meowcal-Sub",
@@ -150,8 +155,14 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
   await modelTerms.click();
   await expect(page.getByLabel("Tencent HY Community License Agreement")).toBeVisible();
   await modelTerms.click();
-  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeFocused();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeFocused();
+  await expect(page.getByRole("button", { name: "About", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("button", { name: "Engine and updates" }).click();
   const autoCheckInput = page.getByLabel(/Automatically check for updates/i);
   await expect(autoCheckInput).toBeVisible();
   await expect(autoCheckInput).toBeChecked();
@@ -161,19 +172,25 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
   await expect(autoCheckInput).toBeChecked();
 
   // Settings nav indicator appears when update is available and clears when not
-  await expect(page.locator(".nav-indicator")).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).locator(".nav-indicator"),
+  ).toHaveCount(0);
   await page.evaluate(() => {
     const app = document.querySelector("meowcal-app");
     app.controller.publish({
       update: { kind: "available", version: "0.6.10", notes: "New fixes" },
     });
   });
-  await expect(page.locator(".nav-indicator")).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).locator(".nav-indicator"),
+  ).toBeVisible();
   await page.evaluate(() => {
     const app = document.querySelector("meowcal-app");
     app.controller.publish({ update: { kind: "upToDate" } });
   });
-  await expect(page.locator(".nav-indicator")).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).locator(".nav-indicator"),
+  ).toHaveCount(0);
 
   await page.goto("/wizard.html");
   await expect(page.getByRole("heading", { name: "Welcome to Meowcal Sub" })).toBeVisible();

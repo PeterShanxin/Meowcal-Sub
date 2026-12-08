@@ -14,6 +14,7 @@ test("Settings shows three formatted highlights and a version-specific full note
 }, testInfo) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Engine and updates" }).click();
   await page.evaluate((notes) => {
     document.querySelector("meowcal-app").controller.publish({
       update: { kind: "available", version: "0.9.1", notes },
@@ -82,6 +83,7 @@ test("Settings formats inline emphasis in the shipped update and expands actual 
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Engine and updates" }).click();
   const raw = readFileSync(new URL("../../docs/releases/v0.11.0.md", import.meta.url), "utf8");
   const legacy =
     "- **Send a report from the app.** Choose a feedback type, describe what happened and select **Send**.\n" +
@@ -130,6 +132,7 @@ test("the Store update row checks the Store and opens its listing instead of ins
 }, testInfo) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Engine and updates" }).click();
   await page.evaluate(async () => {
     const bridge = window.TauriBridge;
     const originalInvoke = bridge.invoke;
@@ -152,7 +155,9 @@ test("the Store update row checks the Store and opens its listing instead of ins
   await expect(page.getByText("An update is available", { exact: false })).toBeVisible();
   await expect(page.locator(".update-available-row")).toContainText("An update is available");
   await expect(page.locator(".update-badge")).toHaveText("New");
-  await expect(page.locator(".nav-indicator")).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).locator(".nav-indicator"),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Download and install" })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("store-update-available.png") });
   await page.getByRole("button", { name: "Open Microsoft Store", exact: true }).click();
@@ -170,7 +175,9 @@ test("the Store update row checks the Store and opens its listing instead of ins
     document.querySelector("meowcal-app").controller.publish({ update: { kind: "upToDate" } });
   });
   await expect(page.locator(".update-available-row")).toHaveCount(0);
-  await expect(page.locator(".nav-indicator")).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).locator(".nav-indicator"),
+  ).toHaveCount(0);
 });
 
 test("the updater limits metadata checks while downloads keep their own lifetime", async ({

@@ -30,6 +30,7 @@ test("settings edits wait for the saved profile and recover from a failed read",
   const source = page.getByRole("button", { name: "Translation languages" });
   await expect(source).toBeDisabled();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Translation", exact: true }).click();
   const edit = page.getByRole("switch", { name: /^Translate any text/ });
   await expect(edit).toBeDisabled();
   release();

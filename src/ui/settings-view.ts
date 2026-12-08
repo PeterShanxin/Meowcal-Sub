@@ -1,25 +1,29 @@
 import { t, getUiLanguage, type UiLanguage } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
-import { ref } from "lit/directives/ref.js";
-import { morphWidth } from "./motion";
 import type { LogLevel, OcrEngine, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
-import { backendUnavailablePhase } from "./home-state";
-import { deriveUpdatePresentation, isUpdateAvailable } from "./update-state";
-import { renderUpdateNotes } from "./update-notes-view";
-import { renderAutomaticSettings } from "./automatic-settings-view";
+import { isUpdateAvailable } from "./update-state";
 import { renderLogging } from "./logging-view";
 import { renderShortcutSettings, type ShortcutConfig } from "./shortcut-settings";
 import { profileOf, type Profile } from "./recognition";
 import type { AppearancePreferences } from "./theme";
 import { renderThemeSettings } from "./theme-settings-view";
+import { renderAbout } from "./about-view";
+import { renderEngineAndUpdates } from "./engine-settings-view";
+import { switchRow } from "./switch-row";
+import {
+  availableSections,
+  renderSettingsNav,
+  sectionLabel,
+  type SettingsSection,
+} from "./settings-sections";
 
 type Recognition = "fast" | "balanced" | "accurate";
 
-interface SettingsActions {
+export interface SettingsActions {
   onUiLanguage(value: UiLanguage): void;
   onAppearance(next: AppearancePreferences): void;
-  onAbout(): void;
+  onSection(section: SettingsSection): void;
   onLogLevel(level: LogLevel): void;
   onTranslationShortcuts(config: ShortcutConfig): void;
   onRecognition(value: Recognition): void;
@@ -39,155 +43,11 @@ interface SettingsActions {
   onCpuOnly(enabled: boolean): void;
 }
 
-interface EngineRow {
-  chip: string;
-  actionIsPrimary: boolean;
-  canTest: boolean;
-}
-
 function recognition(snapshot: UiSnapshot): Recognition {
   const config = snapshot.settings.translation.ocr;
   if (config.enableMultiPass || config.validationStrictness === "strict") return "accurate";
   if (!config.preprocessingEnabled || config.validationStrictness === "permissive") return "fast";
   return "balanced";
-}
-
-function engineRow(snapshot: UiSnapshot): EngineRow {
-  const phase = snapshot.engine?.phase ?? "unknown";
-  if (snapshot.busy === "loading" || phase === "preparing" || phase === "busy") {
-    const chip =
-      snapshot.busy === "loading" ? t("Checking") : phase === "busy" ? t("Busy") : t("Preparing");
-    return {
-      chip,
-      actionIsPrimary: false,
-      canTest: false,
-    };
-  }
-  if (phase === "ready" || phase === "notRunning" || phase === "notrunning") {
-    return {
-      chip: t("Ready"),
-      actionIsPrimary: false,
-      canTest: true,
-    };
-  }
-  if (phase === backendUnavailablePhase) {
-    return {
-      chip: t("Backend offline"),
-      actionIsPrimary: false,
-      canTest: false,
-    };
-  }
-  if (phase === "notInstalled" || phase === "notinstalled") {
-    return {
-      chip: t("Not installed"),
-      actionIsPrimary: true,
-      canTest: false,
-    };
-  }
-  return {
-    chip: t("Needs repair"),
-    actionIsPrimary: true,
-    canTest: false,
-  };
-}
-
-/** The Test button tells its own story: Test → Testing… → ✓ 312 ms. */
-function testLabel({ busy, notice, noticeParameters }: UiSnapshot): TemplateResult {
-  if (busy === "saving" && notice === "Running a private sample translation…")
-    return html`${icon("spinner", "spin")}<span>${t("Testing…")}</span>`;
-  if (notice === "Sample passed{latency}")
-    return html`${icon("check")}<span
-        >${String(noticeParameters?.latency ?? "").replace(/^ · /, "")}</span
-      >`;
-  return html`<span>${t("Test")}</span>`;
-}
-
-function switchRow(
-  title: string,
-  detail: string,
-  checked: boolean,
-  onChange: (checked: boolean) => void,
-  hint?: string,
-): TemplateResult {
-  return html`
-    <label class="list-row">
-      <span
-        ><strong
-          >${title}${hint ? html` <span class="info-hint" tabindex="0" role="img" aria-label=${hint} title=${hint}>${icon("info")}</span>` : nothing}</strong
-        ><small>${detail}</small></span
-      >
-      <input
-        class="switch"
-        type="checkbox"
-        role="switch"
-        .checked=${checked}
-        @change=${(event: Event) => onChange((event.target as HTMLInputElement).checked)}
-      />
-    </label>
-  `;
-}
-
-function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
-  const engine = engineRow(snapshot);
-  const update = deriveUpdatePresentation(snapshot.update, snapshot.appVersion);
-  const hasUpdate = isUpdateAvailable(snapshot.update);
-  const runUpdate = update.action === "install" ? actions.onInstallUpdate : actions.onCheckUpdates;
-  return html`
-    <h2 class="group-label">${t("Engine and updates")}</h2>
-    <div class="list">
-      <div class="list-row">
-        <span><strong>${t("Translation engine")}</strong><small>${engine.chip}</small></span>
-        <span class="row-end">
-          <button
-            class="secondary-button engine-test"
-            type="button"
-            aria-label=${t("Test")}
-            title=${engine.canTest ? nothing : t("Available once the engine is ready")}
-            @click=${actions.onTest}
-            ?disabled=${snapshot.settingsRead !== "ready" || !engine.canTest || snapshot.busy !== "idle"}
-            ${ref(morphWidth)}
-          >
-            ${testLabel(snapshot)}
-          </button>
-          <button
-            class=${engine.actionIsPrimary ? "primary-button compact" : "secondary-button"}
-            type="button"
-            @click=${actions.onRepair}
-            ?disabled=${snapshot.running || snapshot.busy !== "idle" || ["preparing", "busy"].includes(snapshot.engine?.phase ?? "")}
-          >
-            ${icon("wrench")}${t("Check & Repair")}
-          </button>
-        </span>
-      </div>
-      <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
-        ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
-        ${switchRow(
-          t("Automatically check for updates"),
-          t("At most once a day, after startup"),
-          snapshot.settings.autoCheckUpdates !== false,
-          actions.onAutoCheckUpdates,
-        )}
-        <div class=${hasUpdate ? "list-row update-available-row" : "list-row"}>
-          <span
-            ><strong
-              >${update.headline}${hasUpdate ? html`<span class="update-badge" aria-hidden="true">${t("New")}</span>` : nothing}</strong
-            ><small>${update.detail}</small></span
-          >
-          <button
-            class=${hasUpdate ? "primary-button compact" : "secondary-button"}
-            type="button"
-            @click=${() => {
-              if (update.action !== "none") runUpdate();
-            }}
-            ?disabled=${update.actionDisabled}
-          >
-            ${icon(update.action === "install" ? "download" : "update")}${update.actionLabel}
-          </button>
-        </div>
-      </fieldset>
-    </div>
-    ${snapshot.update.kind === "available" ? renderUpdateNotes(snapshot.update.version, update.notes) : nothing}
-  `;
 }
 
 function renderDeveloper(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
@@ -313,82 +173,123 @@ function renderAdvanced(snapshot: UiSnapshot, actions: SettingsActions): Templat
   `;
 }
 
-export function renderSettings(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
+function renderGeneral(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
+  return html`
+    <div class="list">
+      <label class="list-row">
+        <span
+          ><strong>${t("App language")}</strong
+          ><small>${t("Applies immediately. Subtitle languages stay unchanged.")}</small></span
+        >
+        <select
+          class="select compact"
+          aria-label=${t("App language")}
+          ?disabled=${snapshot.busy === "loading"}
+          .value=${getUiLanguage()}
+          @change=${(event: Event) => actions.onUiLanguage((event.target as HTMLSelectElement).value as UiLanguage)}
+        >
+          <option value="system" ?selected=${getUiLanguage() === "system"}>
+            ${t("System default")}
+          </option>
+          <option value="en" lang="en" ?selected=${getUiLanguage() === "en"}>English</option>
+          <option value="zh-CN" lang="zh-CN" ?selected=${getUiLanguage() === "zh-CN"}>
+            简体中文
+          </option>
+        </select>
+      </label>
+    </div>
+    ${renderThemeSettings(snapshot.settings.appearance, actions.onAppearance)}
+  `;
+}
+
+function renderTranslation(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
+  return html`
+    <div class="list">
+      ${switchRow(
+        t("Translate any text"),
+        t("Pages, apps, and games, not just subtitles"),
+        snapshot.settings.translation.translateAllOcrText,
+        actions.onTranslateAllOcrText,
+      )}
+      ${switchRow(
+        t("Keep names consistent"),
+        t("Remembers names and terms across nearby lines"),
+        snapshot.settings.translation.enableContextAware,
+        actions.onContinuity,
+      )}
+      ${renderProfile(snapshot, actions)}
+    </div>
+    <h2 class="group-label">${t("Capture overlay")}</h2>
+    <div class="list">
+      ${switchRow(
+        t("Show overlay in recordings and streams"),
+        t("Applies the next time you start translation"),
+        snapshot.settings.overlay.showInScreenCapture === true,
+        actions.onShowInScreenCapture,
+        t(
+          "When enabled, the overlay can appear in supported recordings and streams. To avoid translating its own output, Meowcal keeps the subtitle box outside the OCR region.",
+        ),
+      )}
+    </div>
+    ${renderAdvanced(snapshot, actions)}
+  `;
+}
+
+function renderSection(
+  snapshot: UiSnapshot,
+  section: SettingsSection,
+  actions: SettingsActions,
+): TemplateResult {
+  const locked = snapshot.settingsRead !== "ready";
+  const controls = (content: TemplateResult) =>
+    html`<fieldset class="settings-controls" ?disabled=${locked}>${content}</fieldset>`;
+  switch (section) {
+    case "general":
+      return controls(renderGeneral(snapshot, actions));
+    case "translation":
+      return controls(renderTranslation(snapshot, actions));
+    case "shortcuts":
+      return snapshot.shortcuts
+        ? controls(
+            renderShortcutSettings(
+              snapshot.shortcuts,
+              snapshot.shortcutError,
+              snapshot.shortcutSaving ?? false,
+              actions.onTranslationShortcuts,
+            ),
+          )
+        : html``;
+    case "engine":
+      return renderEngineAndUpdates(snapshot, actions);
+    case "logs":
+      return controls(
+        html`${renderLogging(snapshot.settings.logging.level, actions.onLogLevel)}
+        ${renderDeveloper(snapshot, actions)}`,
+      );
+    case "about":
+      return renderAbout(snapshot.appVersion);
+  }
+}
+
+export function renderSettings(
+  snapshot: UiSnapshot,
+  section: SettingsSection,
+  actions: SettingsActions,
+): TemplateResult {
+  const sections = availableSections(Boolean(snapshot.shortcuts));
+  const shown = sections.includes(section) ? section : "general";
   return html`
     <main class="screen" aria-labelledby="settings-title">
-      <div class="page">
-        <header class="page-head">
-          <h1 id="settings-title" tabindex="-1">${t("Settings")}</h1>
-        </header>
-
-        <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
-          <div class="list">
-            <label class="list-row">
-              <span
-                ><strong>${t("App language")}</strong
-                ><small
-                  >${t("Applies immediately. Subtitle languages stay unchanged.")}</small
-                ></span
-              >
-              <select
-                class="select compact"
-                aria-label=${t("App language")}
-                ?disabled=${snapshot.busy === "loading"}
-                .value=${getUiLanguage()}
-                @change=${(event: Event) => actions.onUiLanguage((event.target as HTMLSelectElement).value as UiLanguage)}
-              >
-                <option value="system" ?selected=${getUiLanguage() === "system"}>
-                  ${t("System default")}
-                </option>
-                <option value="en" lang="en" ?selected=${getUiLanguage() === "en"}>English</option>
-                <option value="zh-CN" lang="zh-CN" ?selected=${getUiLanguage() === "zh-CN"}>
-                  简体中文
-                </option>
-              </select>
-            </label>
-          </div>
-          ${renderThemeSettings(snapshot.settings.appearance, actions.onAppearance)}
-          <h2 class="group-label">${t("Translation")}</h2>
-          <div class="list">
-            ${switchRow(
-              t("Translate any text"),
-              t("Pages, apps, and games, not just subtitles"),
-              snapshot.settings.translation.translateAllOcrText,
-              actions.onTranslateAllOcrText,
-            )}
-            ${switchRow(
-              t("Keep names consistent"),
-              t("Remembers names and terms across nearby lines"),
-              snapshot.settings.translation.enableContextAware,
-              actions.onContinuity,
-            )}
-            ${renderProfile(snapshot, actions)}
-          </div>
-          <h2 class="group-label">${t("Capture overlay")}</h2>
-          <div class="list">
-            ${switchRow(
-              t("Show overlay in recordings and streams"),
-              t("Applies the next time you start translation"),
-              snapshot.settings.overlay.showInScreenCapture === true,
-              actions.onShowInScreenCapture,
-              t(
-                "When enabled, the overlay can appear in supported recordings and streams. To avoid translating its own output, Meowcal keeps the subtitle box outside the OCR region.",
-              ),
-            )}
-          </div>
-          ${snapshot.shortcuts ? renderShortcutSettings(snapshot.shortcuts, snapshot.shortcutError, snapshot.shortcutSaving ?? false, actions.onTranslationShortcuts) : nothing}
-          ${renderAdvanced(snapshot, actions)}
-        </fieldset>
-        ${renderEngineAndUpdates(snapshot, actions)}
-        <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
-          ${renderLogging(snapshot.settings.logging.level, actions.onLogLevel)}
-          ${renderDeveloper(snapshot, actions)}
-        </fieldset>
-        <div class="list">
-          <button class="list-row about-entry" type="button" @click=${actions.onAbout}>
-            <strong>${t("About")}</strong>${icon("chevron-right")}
-          </button>
+      <div class="page settings-page">
+        <div class="settings-side">
+          <header class="page-head">
+            <h1 id="settings-title" tabindex="-1">${t("Settings")}</h1>
+          </header>
+          ${renderSettingsNav(sections, shown, isUpdateAvailable(snapshot.update), actions.onSection)}
         </div>
+        <section class="settings-pane" aria-label=${sectionLabel(shown)}>
+          ${renderSection(snapshot, shown, actions)}
+        </section>
       </div>
     </main>
   `;
