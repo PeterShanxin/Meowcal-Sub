@@ -24,9 +24,7 @@
   background: var(--dialog-bg);
   border: 1px solid color-mix(in srgb, var(--text-3) 32%, transparent);
   border-radius: 14px;
-  box-shadow:
-    0 24px 80px var(--shadow-deep),
-    var(--inset-highlight);
+  box-shadow: 0 24px 80px var(--shadow-deep);
 }
 .feedback-dialog[open] {
   display: flex;

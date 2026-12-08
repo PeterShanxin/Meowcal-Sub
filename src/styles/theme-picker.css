@@ -33,7 +33,7 @@
 
 .theme-swatch {
   display: flex;
-  height: 52px;
+  height: 58px;
   overflow: hidden;
   border-radius: var(--radius-lg);
   box-shadow: 0 0 0 1px var(--line);
@@ -45,14 +45,12 @@
 }
 
 .theme-choice:has(:checked) .theme-swatch {
-  box-shadow:
-    0 0 0 2px var(--bg),
-    0 0 0 4px var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .theme-choice:has(:focus-visible) .theme-swatch {
   outline: 2px solid var(--focus);
-  outline-offset: 5px;
+  outline-offset: 4px;
 }
 
 .theme-swatch-pane {

@@ -11,7 +11,7 @@ body {
   margin: 0;
   overflow: hidden;
   color: var(--text-1);
-  background: radial-gradient(120% 70% at 50% -10%, var(--bg-glow), transparent 62%), var(--bg);
+  background: var(--bg);
   font-size: var(--type-body);
   line-height: 20px;
   -webkit-font-smoothing: antialiased;
@@ -77,7 +77,7 @@ meowcal-setup {
 }
 
 .app-frame {
-  grid-template-rows: 32px minmax(0, 1fr) 44px;
+  grid-template-rows: 32px minmax(0, 1fr) 60px;
 }
 
 /* =============================================================================
@@ -90,8 +90,7 @@ meowcal-setup {
   align-items: center;
   height: 32px;
   padding-left: 12px;
-  background: var(--chrome);
-  border-bottom: 1px solid var(--chrome-line);
+  border-bottom: 1px solid var(--line);
   user-select: none;
 }
 
@@ -174,45 +173,46 @@ meowcal-setup {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  background: var(--nav-fill);
   border-top: 1px solid var(--line);
+}
+
+.nav-track {
+  display: flex;
+  padding: 4px;
+  background: var(--surface);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 .nav-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 14px;
+  min-width: 108px;
+  height: 36px;
+  padding: 0 16px;
   color: var(--text-2);
   background: transparent;
   border: 0;
-  border-radius: var(--radius-md);
-  font-size: 13px;
+  border-radius: 999px;
+  font-size: 13.5px;
   cursor: pointer;
-  transition:
-    background-color var(--motion-fast),
-    color var(--motion-fast);
+  transition: color 200ms var(--ease-out);
 }
 
-.nav-button:hover {
+.nav-button:hover,
+.nav-button.selected {
   color: var(--text-1);
-  background: var(--surface-raised);
 }
 
 .nav-button.selected {
-  color: var(--text-1);
-  background: var(--accent-soft);
+  background: var(--segment-on);
 }
 
 /* Once the sliding pill is measured it carries the selection instead. */
 .app-nav.has-pill .nav-button.selected {
   background: transparent;
-}
-
-.nav-button.selected .icon {
-  color: var(--accent);
 }
 
 .nav-indicator {
@@ -253,7 +253,7 @@ meowcal-setup {
 }
 
 .app-frame:has(.toast) {
-  grid-template-rows: 32px minmax(0, 1fr) auto 44px;
+  grid-template-rows: 32px minmax(0, 1fr) auto 60px;
 }
 
 .app-frame:has(.toast) .app-nav {
@@ -308,11 +308,35 @@ meowcal-setup {
   outline: none;
 }
 
+/* Short windows give the page the height a full-size nav would take. */
+@media (max-height: 470px) {
+  .app-frame {
+    grid-template-rows: 32px minmax(0, 1fr) 46px;
+  }
+
+  .app-frame:has(.toast) {
+    grid-template-rows: 32px minmax(0, 1fr) auto 46px;
+  }
+
+  .nav-track {
+    padding: 3px;
+  }
+
+  .nav-button,
+  .nav-pill {
+    height: 32px;
+  }
+
+  .nav-pill {
+    top: 3px;
+  }
+}
+
 @media (max-width: 559px) {
   .nav-button {
     gap: 5px;
-    height: 40px;
-    padding-inline: 9px;
-    font-size: 12px;
+    min-width: 0;
+    padding-inline: 12px;
+    font-size: 12.5px;
   }
 }

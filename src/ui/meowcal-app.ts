@@ -324,10 +324,12 @@ export class MeowcalApp extends LitElement {
         ${this.renderScreen()}
 
         <nav class="app-nav" aria-label=${t("Main navigation")}>
-          <span class="nav-pill" aria-hidden="true"></span>
-          ${this.navButton("home", t("Home"), "home")}
-          ${this.navButton("appearance", t("Subtitle style"), "subtitles")}
-          ${this.navButton("settings", t("Settings"), "gear", isUpdateAvailable(this.snapshot.update))}
+          <div class="nav-track">
+            <span class="nav-pill" aria-hidden="true"></span>
+            ${this.navButton("home", t("Home"), "home")}
+            ${this.navButton("appearance", t("Subtitle style"), "subtitles")}
+            ${this.navButton("settings", t("Settings"), "gear", isUpdateAvailable(this.snapshot.update))}
+          </div>
         </nav>
 
         ${this.renderMessage()}

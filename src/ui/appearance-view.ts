@@ -29,7 +29,6 @@ export function renderAppearance(
         </header>
 
         <section class="subtitle-preview" aria-label=${t("Subtitle preview")}>
-          <span class="preview-tag">${t("Preview")}</span>
           <span
             class=${light ? "subtitle-plate light" : "subtitle-plate"}
             style=${`font-size:${fontSize}px;--plate-alpha:${opacity / 100}`}

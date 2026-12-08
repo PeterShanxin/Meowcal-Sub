@@ -50,20 +50,19 @@
 [data-theme="midnight"] {
   color-scheme: dark;
 
-  --bg: #07090f;
-  --bg-glow: rgba(190, 205, 230, 0.1);
-  --surface: rgba(255, 255, 255, 0.035);
+  --bg: #0b0d12;
+  --surface: #12151c;
+  --surface-2: #1b1f29;
   --surface-raised: rgba(255, 255, 255, 0.05);
   --surface-hover: rgba(255, 255, 255, 0.08);
   --surface-menu: #0e1118;
-  --line: rgba(255, 255, 255, 0.09);
+  --line: rgba(255, 255, 255, 0.08);
   /* Interactive boundaries need 3:1 against the ground; panel hairlines do not. */
   --line-control: rgba(255, 255, 255, 0.36);
-  --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 
-  --text-1: #f5f7ff;
-  --text-2: #c0c9dc;
-  --text-3: #8d9ab4;
+  --text-1: #f3f5fa;
+  --text-2: #b3bccd;
+  --text-3: #8590a6;
   --accent: #e8eef7;
   --accent-soft: rgba(232, 238, 247, 0.12);
   --focus: #e8eef7;
@@ -72,22 +71,17 @@
   --warning: #f5bc57;
   --danger: #ff7b8e;
 
-  --primary-fill: linear-gradient(180deg, #f4f7fc, #d9e1ee);
-  --primary-fill-hover: linear-gradient(180deg, #ffffff, #e3e9f3);
-  --primary-ink: #0a0e16;
-  --primary-shadow: 0 12px 32px rgba(220, 232, 248, 0.22), inset 0 1px 0 #ffffff;
-  --primary-shadow-compact: 0 6px 16px rgba(220, 232, 248, 0.12), inset 0 1px 0 #ffffff;
-  --switch-on: linear-gradient(180deg, #e8eef7, #c2cfe2);
-  --switch-knob-on: #10141d;
+  --primary-fill: #e8eef7;
+  --primary-fill-hover: #f7f9fc;
+  --primary-ink: #0b0d12;
+  --switch-on: #e8eef7;
+  --switch-knob-on: #0b0d12;
 
-  --chrome: rgba(255, 255, 255, 0.025);
-  --chrome-line: rgba(255, 255, 255, 0.05);
-  --nav-fill: rgba(255, 255, 255, 0.02);
   --scrollbar: rgba(141, 154, 180, 0.45);
   --shadow-deep: rgba(0, 0, 0, 0.6);
   --well: rgba(0, 0, 0, 0.25);
   --fill-disabled: rgba(255, 255, 255, 0.1);
-  --segment-on: rgba(232, 238, 247, 0.16);
+  --segment-on: rgba(255, 255, 255, 0.1);
   --track: rgba(255, 255, 255, 0.14);
   --thumb: #ffffff;
   --thumb-ring: rgba(255, 255, 255, 0.4);
@@ -113,14 +107,13 @@
   color-scheme: light;
 
   --bg: #f5f5f2;
-  --bg-glow: rgba(255, 255, 255, 0.8);
   --surface: #ffffff;
+  --surface-2: #ebebe7;
   --surface-raised: #ffffff;
   --surface-hover: rgba(20, 22, 28, 0.05);
   --surface-menu: #ffffff;
-  --line: rgba(20, 22, 28, 0.09);
+  --line: rgba(20, 22, 28, 0.08);
   --line-control: rgba(20, 22, 28, 0.42);
-  --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.6);
 
   --text-1: #15171d;
   --text-2: #4b505c;
@@ -134,23 +127,17 @@
   --warning: #a8650a;
   --danger: #c8283f;
 
-  --primary-fill: linear-gradient(180deg, #2b2f3a, #16181f);
-  --primary-fill-hover: linear-gradient(180deg, #363b48, #1d2029);
+  --primary-fill: #1b1e26;
+  --primary-fill-hover: #2e323d;
   --primary-ink: #ffffff;
-  --primary-shadow: 0 10px 26px rgba(20, 22, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --primary-shadow-compact:
-    0 5px 14px rgba(20, 22, 28, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --switch-on: linear-gradient(180deg, #2b2f3a, #16181f);
+  --switch-on: #1b1e26;
   --switch-knob-on: #ffffff;
 
-  --chrome: rgba(255, 255, 255, 0.55);
-  --chrome-line: rgba(20, 22, 28, 0.07);
-  --nav-fill: rgba(255, 255, 255, 0.5);
   --scrollbar: rgba(99, 105, 120, 0.45);
   --shadow-deep: rgba(20, 22, 28, 0.18);
   --well: rgba(20, 22, 28, 0.05);
   --fill-disabled: rgba(20, 22, 28, 0.08);
-  --segment-on: rgba(20, 22, 28, 0.09);
+  --segment-on: rgba(20, 22, 28, 0.07);
   --track: rgba(20, 22, 28, 0.14);
   --thumb: #ffffff;
   --thumb-ring: rgba(20, 22, 28, 0.35);
@@ -176,14 +163,13 @@
   color-scheme: dark;
 
   --bg: #100e1b;
-  --bg-glow: rgba(160, 146, 243, 0.14);
-  --surface: rgba(200, 190, 255, 0.04);
+  --surface: #17142a;
+  --surface-2: #221e3a;
   --surface-raised: rgba(200, 190, 255, 0.06);
   --surface-hover: rgba(200, 190, 255, 0.1);
   --surface-menu: #17142a;
   --line: rgba(200, 190, 255, 0.1);
   --line-control: rgba(200, 190, 255, 0.38);
-  --inset-highlight: inset 0 1px 0 rgba(230, 225, 255, 0.07);
 
   --text-1: #f2f0ff;
   --text-2: #bdb7dc;
@@ -196,23 +182,17 @@
   --warning: #f5bc57;
   --danger: #ff7b8e;
 
-  --primary-fill: linear-gradient(180deg, #b6abf7, #9686ef);
-  --primary-fill-hover: linear-gradient(180deg, #c2b8f9, #a294f2);
+  --primary-fill: #ab9ff6;
+  --primary-fill-hover: #bab0f8;
   --primary-ink: #130f26;
-  --primary-shadow: 0 12px 32px rgba(150, 130, 240, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  --primary-shadow-compact:
-    0 6px 16px rgba(150, 130, 240, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  --switch-on: linear-gradient(180deg, #b6abf7, #9686ef);
+  --switch-on: #ab9ff6;
   --switch-knob-on: #130f26;
 
-  --chrome: rgba(200, 190, 255, 0.03);
-  --chrome-line: rgba(200, 190, 255, 0.07);
-  --nav-fill: rgba(200, 190, 255, 0.025);
   --scrollbar: rgba(143, 137, 178, 0.45);
   --shadow-deep: rgba(4, 2, 12, 0.6);
   --well: rgba(0, 0, 0, 0.25);
   --fill-disabled: rgba(200, 190, 255, 0.1);
-  --segment-on: rgba(171, 159, 246, 0.2);
+  --segment-on: rgba(160, 146, 243, 0.18);
   --track: rgba(200, 190, 255, 0.16);
   --thumb: #f2f0ff;
   --thumb-ring: rgba(200, 190, 255, 0.4);
@@ -238,14 +218,13 @@
   color-scheme: dark;
 
   --bg: #100e0b;
-  --bg-glow: rgba(216, 179, 117, 0.1);
-  --surface: rgba(255, 225, 170, 0.035);
+  --surface: #1a1610;
+  --surface-2: #251f16;
   --surface-raised: rgba(255, 225, 170, 0.05);
   --surface-hover: rgba(255, 225, 170, 0.08);
   --surface-menu: #1a1610;
   --line: rgba(255, 225, 170, 0.09);
   --line-control: rgba(255, 225, 170, 0.36);
-  --inset-highlight: inset 0 1px 0 rgba(255, 240, 210, 0.06);
 
   --text-1: #f7f0e3;
   --text-2: #c9bea9;
@@ -258,23 +237,17 @@
   --warning: #f5bc57;
   --danger: #ff7b8e;
 
-  --primary-fill: linear-gradient(180deg, #e4c58f, #caa25e);
-  --primary-fill-hover: linear-gradient(180deg, #ecd09f, #d4ad6c);
+  --primary-fill: #d8b375;
+  --primary-fill-hover: #e2c38d;
   --primary-ink: #1a1408;
-  --primary-shadow: 0 12px 32px rgba(216, 179, 117, 0.22), inset 0 1px 0 rgba(255, 245, 220, 0.6);
-  --primary-shadow-compact:
-    0 6px 16px rgba(216, 179, 117, 0.12), inset 0 1px 0 rgba(255, 245, 220, 0.6);
-  --switch-on: linear-gradient(180deg, #e4c58f, #caa25e);
+  --switch-on: #d8b375;
   --switch-knob-on: #1a1408;
 
-  --chrome: rgba(255, 225, 170, 0.025);
-  --chrome-line: rgba(255, 225, 170, 0.06);
-  --nav-fill: rgba(255, 225, 170, 0.02);
   --scrollbar: rgba(155, 144, 124, 0.45);
   --shadow-deep: rgba(0, 0, 0, 0.6);
   --well: rgba(0, 0, 0, 0.25);
   --fill-disabled: rgba(255, 225, 170, 0.1);
-  --segment-on: rgba(216, 179, 117, 0.2);
+  --segment-on: rgba(216, 179, 117, 0.16);
   --track: rgba(255, 225, 170, 0.14);
   --thumb: #f7f0e3;
   --thumb-ring: rgba(255, 225, 170, 0.4);
