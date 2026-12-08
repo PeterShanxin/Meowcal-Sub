@@ -5,8 +5,7 @@
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--inset-highlight);
+  border-radius: 14px;
   list-style: none;
 }
 
@@ -15,8 +14,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
   align-items: center;
-  min-height: 42px;
-  padding: 4px 14px;
+  min-height: 50px;
+  padding: 10px 16px;
 }
 
 .list-row + .list-row,
@@ -30,9 +29,9 @@ label.list-row {
 
 .list-row strong {
   display: block;
-  font-size: 13.5px;
+  font-size: var(--type-body);
   font-weight: 600;
-  line-height: 18px;
+  line-height: 20px;
 }
 
 .info-hint {
@@ -50,8 +49,8 @@ label.list-row {
 .list-row small {
   display: block;
   color: var(--text-3);
-  font-size: var(--type-label);
-  line-height: 16px;
+  font-size: var(--type-caption);
+  line-height: 18px;
 }
 
 .row-end {
@@ -163,8 +162,7 @@ label.list-row {
   padding: 0 8px;
   border: 1px solid var(--line-control);
   border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  box-shadow: var(--inset-highlight);
+  background: transparent;
   color: var(--text-1);
   font: inherit;
   font-size: 13px;

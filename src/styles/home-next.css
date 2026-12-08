@@ -21,7 +21,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-size: 32px;
-  font-weight: 700;
+  font-weight: 650;
   line-height: 38px;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -86,18 +86,33 @@
   margin-top: 20px;
 }
 
+.home-actions .primary-button {
+  height: 48px;
+  border-radius: 14px;
+}
+
 .home-action {
   flex: none;
 }
 
 .home-actions.has-saved-area {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
 }
 
 .has-saved-area .primary-button {
   min-width: 0;
   padding-inline: 12px;
+}
+
+/* Beside the saved-area start, choosing a new area is the lesser action. */
+.has-saved-area .home-action {
+  color: var(--text-1);
+  background: var(--surface-2);
+}
+
+.has-saved-area .home-action:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface-2) 82%, var(--text-1));
 }
 
 @media (min-width: 560px) {
@@ -194,18 +209,19 @@ meowcal-language-pair {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
-  box-shadow: var(--inset-highlight);
 }
 
-/* The label sits above the pair so long language names keep the full width. */
+/* One line when the pair fits beside its label; otherwise the pair wraps below
+   it and keeps the full width, so long or enlarged names are never cut. */
 .language-pill {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px 14px;
   width: 100%;
-  min-height: 60px;
-  padding: 9px 18px;
+  min-height: 58px;
+  padding: 9px 48px 9px 18px;
   color: var(--text-1);
   background: transparent;
   border: 0;
@@ -230,11 +246,13 @@ meowcal-language-pair {
 .language-pill-label {
   color: var(--text-3);
   font-size: var(--type-caption);
+  /* Wrapped, the two lines still fill exactly the one-line height. */
+  line-height: 18px;
 }
 
 .language-pill-pair {
   display: flex;
-  flex: 1;
+  flex: 1 1 max-content;
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -258,7 +276,9 @@ meowcal-language-pair {
 }
 
 .language-chevron {
-  grid-area: 1 / 2 / 3;
+  position: absolute;
+  top: calc(50% - 8px);
+  right: 18px;
   transition: transform var(--motion-collapse) var(--ease-collapse);
 }
 

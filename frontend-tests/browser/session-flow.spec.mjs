@@ -181,11 +181,16 @@ for (const width of [320, 900]) {
     await openMain(page);
     const select = await page.getByRole("button", { name: "Select subtitle area" }).boundingBox();
     const start = await page.getByRole("button", { name: "Start with saved area" }).boundingBox();
-    expect(Math.abs(select.width - start.width)).toBeLessThan(1);
     expect(select.x).toBeGreaterThanOrEqual(0);
     expect(start.x + start.width).toBeLessThanOrEqual(width);
-    if (width === 320) expect(start.y).toBeGreaterThanOrEqual(select.y + select.height);
-    else expect(start.y).toBe(select.y);
+    if (width === 320) {
+      expect(Math.abs(select.width - start.width)).toBeLessThan(1);
+      expect(start.y).toBeGreaterThanOrEqual(select.y + select.height);
+    } else {
+      // Side by side, the saved-area start is the wider, primary action.
+      expect(start.width).toBeGreaterThan(select.width);
+      expect(start.y).toBe(select.y);
+    }
   });
 }
 

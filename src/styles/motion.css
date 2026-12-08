@@ -13,19 +13,19 @@
   }
 }
 
-.app-nav {
+.nav-track {
   position: relative;
 }
 
 .nav-pill {
   position: absolute;
-  top: 50%;
+  top: 4px;
   left: 0;
   width: var(--pill-width, 0);
-  height: 32px;
-  border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  transform: translate(var(--pill-x, 0), -50%);
+  height: 36px;
+  border-radius: 999px;
+  background: var(--segment-on);
+  transform: translateX(var(--pill-x, 0));
   pointer-events: none;
 }
 
