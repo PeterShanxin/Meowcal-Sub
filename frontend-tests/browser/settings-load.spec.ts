@@ -27,7 +27,7 @@ test("settings edits wait for the saved profile and recover from a failed read",
     route.fulfill({ json: { phase: "ready" } }),
   );
   await page.goto("/");
-  const source = page.getByRole("combobox", { name: "Original subtitle language" });
+  const source = page.getByRole("button", { name: "Translation languages" });
   await expect(source).toBeDisabled();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const edit = page.getByRole("switch", { name: /^Translate any text/ });
@@ -35,7 +35,8 @@ test("settings edits wait for the saved profile and recover from a failed read",
   release();
   await expect(page.getByRole("alert")).toContainText("Couldn’t load settings");
   await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
-  await expect(page.getByRole("slider")).toBeDisabled();
+  await expect(page.getByRole("slider", { name: "Text size" })).toBeDisabled();
+  await expect(page.getByRole("slider", { name: "Background opacity" })).toBeDisabled();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.locator(".home-action")).toBeDisabled();
   await page.getByRole("button", { name: "Try again" }).click();
@@ -43,7 +44,7 @@ test("settings edits wait for the saved profile and recover from a failed read",
   expect(writes).toBe(0);
   fail = false;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(source).toHaveValue("ja-JP");
+  await expect(source).toContainText("Japanese");
   await expect(source).toBeEnabled();
   await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeEnabled();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();

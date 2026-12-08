@@ -142,8 +142,8 @@ body {
 
     background: var(--plate-dark);
     border-radius: var(--radius-lg);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    box-shadow: var(--inset-highlight);
+    border: 1px solid var(--plate-edge);
+    box-shadow: inset 0 1px 0 var(--plate-sheen);
 
     pointer-events: auto;
 

@@ -144,7 +144,7 @@ try {
     };
     const { page, errors } = await openApp(settings);
     await expect(
-      page.getByRole("heading", { name: zh ? "开始观看吧" : "Let’s watch" }),
+      page.getByRole("button", { name: zh ? "翻译语言" : "Translation languages" }),
     ).toBeVisible();
     await expect(page.locator(".titlebar-identity")).not.toContainText("Dev");
     await expect(page.locator("#browser-mode-indicator")).toHaveCount(0);

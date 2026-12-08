@@ -3,7 +3,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: clamp(24px, 15vh, 100px) clamp(24px, 9vw, 64px) 16px;
+  /* Centres the heading-to-actions block (about 250px) between the title bar and
+     navigation from the window height alone, so toasts, notes and longer headings
+     never move it. */
+  padding: max(24px, calc(50vh - 163px)) clamp(24px, 9vw, 64px) 24px;
   text-align: left;
 }
 
@@ -24,12 +27,34 @@
   text-wrap: balance;
 }
 
+.home-title,
+.home-description-slot {
+  align-self: stretch;
+  max-height: 120px;
+  overflow: hidden;
+  transition:
+    max-height var(--motion-collapse) var(--ease-collapse),
+    opacity 200ms ease;
+}
+
+/* Two lines, filled from the bottom: a longer greeting grows upward and leaves
+   the language pair and actions where they are. */
 .home-title {
-  min-height: 38px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 76px;
 }
 
 .home-description-slot {
   min-height: 40px;
+}
+
+/* While the language lists are open the heading steps aside so both fit. */
+.home-content:has(.language-card[data-open]) :is(.home-title, .home-description-slot) {
+  min-height: 0;
+  max-height: 0;
+  opacity: 0;
 }
 
 @media (max-width: 750px) {
@@ -46,6 +71,7 @@
 
 .session-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   width: min(100%, 552px);
   margin-top: 8px;
@@ -82,8 +108,12 @@
 }
 
 @media (max-width: 559px) {
+  .home-screen {
+    padding-top: max(24px, calc(50vh - 200px));
+  }
+  /* The longest greeting wraps to three lines at the narrowest width. */
   .home-title {
-    min-height: 76px;
+    min-height: 114px;
   }
   .home-description-slot {
     min-height: 60px;
@@ -97,6 +127,15 @@
   .home-screen {
     padding-top: 24px;
   }
+
+  .home-screen h1 {
+    font-size: 26px;
+    line-height: 32px;
+  }
+
+  .home-title {
+    min-height: 64px;
+  }
 }
 
 /* The minimum 560x430 window leaves about 546x422 for the page after its resize borders. */
@@ -108,11 +147,6 @@
   .home-title,
   .home-description-slot {
     min-height: 0;
-  }
-
-  .language-pair .field {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
-    align-items: center;
   }
 
   .home-actions {
@@ -144,4 +178,191 @@
   font-size: 0.75em;
   opacity: 0.78;
   white-space: nowrap;
+}
+
+/* =============================================================================
+   LANGUAGE PAIR - one line that opens in place into both lists
+   ============================================================================= */
+
+meowcal-language-pair {
+  display: block;
+  width: 100%;
+}
+
+.language-card {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--inset-highlight);
+}
+
+/* The label sits above the pair so long language names keep the full width. */
+.language-pill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 18px;
+  color: var(--text-1);
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out);
+}
+
+.language-pill:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.language-pill:focus-visible {
+  outline-offset: -2px;
+  border-radius: 16px;
+}
+
+.language-pill:disabled {
+  color: var(--text-2);
+}
+
+.language-pill-label {
+  color: var(--text-3);
+  font-size: var(--type-caption);
+}
+
+.language-pill-pair {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.language-pill-pair > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.language-pill-pair .icon,
+.language-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+}
+
+.language-chevron {
+  grid-area: 1 / 2 / 3;
+  transition: transform var(--motion-collapse) var(--ease-collapse);
+}
+
+.language-card[data-open] .language-chevron {
+  transform: rotate(180deg);
+  transition: transform var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out));
+}
+
+.language-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+  animation: language-lists-in 200ms var(--ease-out) 70ms both;
+}
+
+@keyframes language-lists-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.language-column {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.language-column > span {
+  margin: 0 0 4px 10px;
+  color: var(--text-3);
+  font-size: var(--type-label);
+}
+
+.language-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 10px;
+  color: var(--text-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+
+.language-option:hover {
+  color: var(--text-1);
+  background: var(--surface-hover);
+}
+
+.language-option:has(:checked) {
+  color: var(--text-1);
+  background: var(--segment-on);
+}
+
+.language-option:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.language-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.language-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+
+.language-option:has(:checked) .language-check {
+  opacity: 1;
+}
+
+.language-swap {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 32px;
+  margin-top: 24px;
+  padding: 0;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.language-swap:hover {
+  color: var(--text-1);
+  background: var(--surface-hover);
+}
+
+.language-swap .icon {
+  width: 16px;
+  height: 16px;
 }

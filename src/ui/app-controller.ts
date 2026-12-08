@@ -362,11 +362,11 @@ export class AppController {
   async setShowInScreenCapture(enabled: boolean): Promise<void> {
     await this.editSettings((settings) => (settings.overlay.showInScreenCapture = enabled));
   }
-  async updatePreference(
-    kind: "minimizeToTray" | "autoCheckUpdates",
-    enabled: boolean,
+  async updatePreference<K extends "minimizeToTray" | "autoCheckUpdates" | "appearance">(
+    kind: K,
+    value: AppSettings[K],
   ): Promise<void> {
-    await this.editSettings((settings) => (settings[kind] = enabled));
+    await this.editSettings((settings) => (settings[kind] = value));
   }
   async testTranslation(): Promise<void> {
     await runSampleTest(this, () => this.engines.ready());

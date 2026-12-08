@@ -1,6 +1,7 @@
 import { normalizePreference } from "../i18n";
 import type { AppSettings, OcrConfig } from "./contracts";
 import { ensureDistinctLanguagePair } from "./languages";
+import { defaultAppearance, normalizeAppearance } from "./theme";
 
 type RecognitionPreset = Omit<OcrConfig, "engine">;
 
@@ -47,6 +48,7 @@ export const defaultSettings: AppSettings = {
     showDiagnostics: false,
     showInScreenCapture: false,
     lightBackground: false,
+    plateOpacity: 78,
   },
   translation: {
     enableLocalEngine: true,
@@ -65,6 +67,7 @@ export const defaultSettings: AppSettings = {
     ocr: defaultOcr,
   },
   minimizeToTray: true,
+  appearance: defaultAppearance,
   autoCheckUpdates: true,
   lastUpdateCheckTimeMs: null,
 };
@@ -77,6 +80,7 @@ export function mergeSettings(value: Partial<AppSettings> | null): AppSettings {
     ...structuredClone(defaultSettings),
     ...value,
     uiLanguage: normalizePreference(value.uiLanguage),
+    appearance: normalizeAppearance(value.appearance),
     autoCheckUpdates: value.autoCheckUpdates !== false,
     lastUpdateCheckTimeMs:
       typeof lastCheck === "number" && Number.isFinite(lastCheck) ? lastCheck : null,

@@ -23,17 +23,11 @@ test("the preview badge leaves the feedback button visible", async ({ page }) =>
   await expect(page.getByRole("dialog", { name: "Feedback" })).toBeVisible();
 });
 
-test("the selected subtitle language fits beside its arrow", async ({ page }) => {
-  const select = page.getByRole("combobox", { name: "Original subtitle language" });
-  const widths = await select.evaluate((element: HTMLSelectElement) => {
-    const style = getComputedStyle(element);
-    const context = document.createElement("canvas").getContext("2d")!;
-    context.font = style.font;
-    return {
-      label: context.measureText(element.selectedOptions[0].text.trim()).width,
-      available:
-        element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-    };
-  });
-  expect(widths.label).toBeLessThanOrEqual(widths.available);
+test("both language names fit in the pill without truncation", async ({ page }) => {
+  const names = page.locator(".language-pill-pair > span");
+  await expect(names).toHaveCount(2);
+  const truncated = await names.evaluateAll((spans) =>
+    spans.filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent),
+  );
+  expect(truncated).toEqual([]);
 });

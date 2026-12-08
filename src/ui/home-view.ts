@@ -3,44 +3,15 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { HomePresentation, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import { isSessionLocked } from "./home-state";
-import { languages } from "./languages";
+import "./language-pair-picker";
+import type { LanguageSide } from "./language-pair-picker";
 
 interface HomeActions {
-  onSource(value: string): void;
-  onTarget(value: string): void;
+  onLanguage(side: LanguageSide, value: string): void;
   onPrimary(): void;
   onStartSaved(): void;
   onReport(): void;
   onStopAndRepair(): void;
-}
-
-function languageSelect(
-  label: string,
-  accessibleName: string,
-  value: string,
-  disabled: boolean,
-  onChange: (value: string) => void,
-): TemplateResult {
-  return html`
-    <label class="field">
-      <span>${label}</span>
-      <select
-        class="select"
-        aria-label=${accessibleName}
-        .value=${value}
-        @change=${(event: Event) => onChange((event.target as HTMLSelectElement).value)}
-        ?disabled=${disabled}
-      >
-        ${languages.map(
-          (language) => html`
-            <option value=${language.value} ?selected=${language.value === value}>
-              ${t(language.label)}
-            </option>
-          `,
-        )}
-      </select>
-    </label>
-  `;
 }
 
 export function renderHome(
@@ -82,23 +53,12 @@ export function renderHome(
         </div>
 
         <section class="session-panel" aria-label=${t("Subtitle session")}>
-          <div class="language-pair">
-            ${languageSelect(
-              t("Original subtitles"),
-              t("Original subtitle language"),
-              snapshot.settings.sourceLanguage,
-              locked,
-              actions.onSource,
-            )}
-            ${icon("arrow-right", "language-arrow")}
-            ${languageSelect(
-              t("Translate into"),
-              t("Translation language"),
-              snapshot.settings.targetLanguage,
-              locked,
-              actions.onTarget,
-            )}
-          </div>
+          <meowcal-language-pair
+            .source=${snapshot.settings.sourceLanguage}
+            .target=${snapshot.settings.targetLanguage}
+            ?disabled=${locked}
+            .onPick=${actions.onLanguage}
+          ></meowcal-language-pair>
         </section>
         <div class=${hasSavedArea ? "home-actions has-saved-area" : "home-actions"}>
           <button

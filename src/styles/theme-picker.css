@@ -1,0 +1,97 @@
+/* Settings → Appearance: each choice is a small window painted in its own theme. */
+
+.theme-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-block: 12px;
+}
+
+.theme-choices {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-choice {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--type-label);
+  cursor: pointer;
+}
+
+.theme-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theme-choice:has(:checked) {
+  color: var(--text-1);
+}
+
+.theme-swatch {
+  display: flex;
+  height: 52px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px var(--line);
+  transition: box-shadow 200ms var(--ease-out);
+}
+
+.theme-choice:hover .theme-swatch {
+  box-shadow: 0 0 0 1px var(--line-control);
+}
+
+.theme-choice:has(:checked) .theme-swatch {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--accent);
+}
+
+.theme-choice:has(:focus-visible) .theme-swatch {
+  outline: 2px solid var(--focus);
+  outline-offset: 5px;
+}
+
+.theme-swatch-pane {
+  position: relative;
+  flex: 1;
+  background: var(--bg);
+}
+
+.theme-swatch-pane i {
+  position: absolute;
+  border-radius: 4px;
+}
+
+.theme-swatch-bar {
+  inset: 7px 7px auto;
+  height: 14px;
+  background: var(--surface-hover);
+}
+
+.theme-swatch-accent {
+  bottom: 7px;
+  left: 7px;
+  width: 26px;
+  height: 10px;
+  background: var(--accent);
+}
+
+.theme-swatch-pane .theme-swatch-island {
+  right: 7px;
+  bottom: 7px;
+  width: 20px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--island-bg);
+  box-shadow: 0 0 0 1px var(--island-ring);
+}
+
+@media (max-width: 559px) {
+  .theme-choices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

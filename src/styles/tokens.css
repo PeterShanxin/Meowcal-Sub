@@ -1,9 +1,54 @@
-/* Obsidian Ceramic design tokens (#72). Every window links this file, so it
-   holds custom properties only; each page owns its own base rules. */
+/* Design tokens (#72). Every window links this file, so it holds custom
+   properties and the theme fade only; each page owns its own base rules.
+   Colours come in themes selected by `data-theme`: the main window sets it on
+   <html>, the overlay on the translation island only, so the capture frame and
+   subtitle plates keep their own colours over any video. */
 :root {
-  color-scheme: dark;
   font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
   font-synthesis: none;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+
+  --control-lg: 44px;
+  --control-md: 40px;
+  --control-sm: 30px;
+
+  --type-title: 24px;
+  --type-page: 20px;
+  --type-body: 14px;
+  --type-caption: 12.5px;
+  --type-label: 12px;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+
+  /* Growth uses the island's spring, installed at runtime as `--ease-spring`
+     and `--motion-spring`; shrinking is quicker and plain. */
+  --motion-fast: 120ms;
+  --motion-collapse: 260ms;
+  --ease-collapse: cubic-bezier(0.4, 0, 0.6, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Subtitle plates are independent of the theme. These are recomputed on each
+   plate, whose `--plate-alpha` carries the user's opacity; the text stays
+   opaque, and the edges fade with the plate so a clear plate leaves only text. */
+:root,
+.subtitle-container,
+.subtitle-plate {
+  --plate-dark: rgb(11 11 11 / var(--plate-alpha, 0.78));
+  --plate-light: rgb(245 247 250 / var(--plate-alpha, 0.78));
+  --plate-light-ink: #101820;
+  --plate-edge: rgb(255 255 255 / calc(0.115 * var(--plate-alpha, 0.78)));
+  --plate-sheen: rgb(255 255 255 / calc(0.09 * var(--plate-alpha, 0.78)));
+  --plate-light-edge: rgb(0 0 0 / calc(0.1 * var(--plate-alpha, 0.78)));
+}
+
+/* Midnight, the default: the Obsidian Ceramic palette. */
+:root,
+[data-theme="midnight"] {
+  color-scheme: dark;
 
   --bg: #07090f;
   --bg-glow: rgba(190, 205, 230, 0.1);
@@ -35,26 +80,229 @@
   --switch-on: linear-gradient(180deg, #e8eef7, #c2cfe2);
   --switch-knob-on: #10141d;
 
-  /* Subtitle plates let about a fifth of the video through; their text stays opaque. */
-  --plate-dark: rgb(11 11 11 / 0.784);
-  --plate-light: rgb(245 247 250 / 0.784);
-  --plate-light-ink: #101820;
+  --chrome: rgba(255, 255, 255, 0.025);
+  --chrome-line: rgba(255, 255, 255, 0.05);
+  --nav-fill: rgba(255, 255, 255, 0.02);
+  --scrollbar: rgba(141, 154, 180, 0.45);
+  --shadow-deep: rgba(0, 0, 0, 0.6);
+  --well: rgba(0, 0, 0, 0.25);
+  --fill-disabled: rgba(255, 255, 255, 0.1);
+  --segment-on: rgba(232, 238, 247, 0.16);
+  --track: rgba(255, 255, 255, 0.14);
+  --thumb: #ffffff;
+  --thumb-ring: rgba(255, 255, 255, 0.4);
+  --option-bg: #151922;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c0c9dc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --dialog-bg: #141820;
+  --backdrop: rgb(4 6 10 / 76%);
+  --tag-ink: #d5c9f2;
+  --tag-fill: #b5a4e51a;
+  --tag-line: #b5a4e52d;
+  --link: #c6b7f4;
+  --float-bg: #171923e6;
+  --float-ink: #ffffff;
+  --success-soft: #55d69910;
+  --step-dot: rgba(255, 255, 255, 0.22);
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
+  --island-bg: #05070b;
+  --island-ring: rgb(255 255 255 / 11%);
+  --island-shadow: rgb(0 0 0 / 70%);
+}
 
-  --control-lg: 44px;
-  --control-md: 40px;
-  --control-sm: 30px;
+[data-theme="porcelain"] {
+  color-scheme: light;
 
-  --type-title: 24px;
-  --type-page: 20px;
-  --type-body: 14px;
-  --type-caption: 12.5px;
-  --type-label: 12px;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", sans-serif;
-  --font-mono: "Cascadia Mono", Consolas, monospace;
+  --bg: #f5f5f2;
+  --bg-glow: rgba(255, 255, 255, 0.8);
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-hover: rgba(20, 22, 28, 0.05);
+  --surface-menu: #ffffff;
+  --line: rgba(20, 22, 28, 0.09);
+  --line-control: rgba(20, 22, 28, 0.42);
+  --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.6);
 
-  --motion-fast: 120ms;
+  --text-1: #15171d;
+  --text-2: #4b505c;
+  --text-3: #636978;
+  --accent: #1b1e26;
+  --accent-soft: rgba(27, 30, 38, 0.08);
+  --focus: #1b1e26;
+
+  /* The shared status hues, darkened until they read on a light ground. */
+  --success: #17864f;
+  --warning: #a8650a;
+  --danger: #c8283f;
+
+  --primary-fill: linear-gradient(180deg, #2b2f3a, #16181f);
+  --primary-fill-hover: linear-gradient(180deg, #363b48, #1d2029);
+  --primary-ink: #ffffff;
+  --primary-shadow: 0 10px 26px rgba(20, 22, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --primary-shadow-compact:
+    0 5px 14px rgba(20, 22, 28, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --switch-on: linear-gradient(180deg, #2b2f3a, #16181f);
+  --switch-knob-on: #ffffff;
+
+  --chrome: rgba(255, 255, 255, 0.55);
+  --chrome-line: rgba(20, 22, 28, 0.07);
+  --nav-fill: rgba(255, 255, 255, 0.5);
+  --scrollbar: rgba(99, 105, 120, 0.45);
+  --shadow-deep: rgba(20, 22, 28, 0.18);
+  --well: rgba(20, 22, 28, 0.05);
+  --fill-disabled: rgba(20, 22, 28, 0.08);
+  --segment-on: rgba(20, 22, 28, 0.09);
+  --track: rgba(20, 22, 28, 0.14);
+  --thumb: #ffffff;
+  --thumb-ring: rgba(20, 22, 28, 0.35);
+  --option-bg: #ffffff;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b505c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --dialog-bg: #fbfbf9;
+  --backdrop: rgb(20 22 28 / 35%);
+  --tag-ink: #5b4a9a;
+  --tag-fill: #6b56c714;
+  --tag-line: #6b56c733;
+  --link: #5a46b0;
+  --float-bg: rgba(255, 255, 255, 0.94);
+  --float-ink: #15171d;
+  --success-soft: #17864f14;
+  --step-dot: rgba(20, 22, 28, 0.2);
+
+  --island-bg: #fbfbf9;
+  --island-ring: rgb(20 22 28 / 12%);
+  --island-shadow: rgb(20 22 28 / 22%);
+}
+
+[data-theme="aurora"] {
+  color-scheme: dark;
+
+  --bg: #100e1b;
+  --bg-glow: rgba(160, 146, 243, 0.14);
+  --surface: rgba(200, 190, 255, 0.04);
+  --surface-raised: rgba(200, 190, 255, 0.06);
+  --surface-hover: rgba(200, 190, 255, 0.1);
+  --surface-menu: #17142a;
+  --line: rgba(200, 190, 255, 0.1);
+  --line-control: rgba(200, 190, 255, 0.38);
+  --inset-highlight: inset 0 1px 0 rgba(230, 225, 255, 0.07);
+
+  --text-1: #f2f0ff;
+  --text-2: #bdb7dc;
+  --text-3: #8f89b2;
+  --accent: #ab9ff6;
+  --accent-soft: rgba(160, 146, 243, 0.18);
+  --focus: #ab9ff6;
+
+  --success: #55d699;
+  --warning: #f5bc57;
+  --danger: #ff7b8e;
+
+  --primary-fill: linear-gradient(180deg, #b6abf7, #9686ef);
+  --primary-fill-hover: linear-gradient(180deg, #c2b8f9, #a294f2);
+  --primary-ink: #130f26;
+  --primary-shadow: 0 12px 32px rgba(150, 130, 240, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  --primary-shadow-compact:
+    0 6px 16px rgba(150, 130, 240, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  --switch-on: linear-gradient(180deg, #b6abf7, #9686ef);
+  --switch-knob-on: #130f26;
+
+  --chrome: rgba(200, 190, 255, 0.03);
+  --chrome-line: rgba(200, 190, 255, 0.07);
+  --nav-fill: rgba(200, 190, 255, 0.025);
+  --scrollbar: rgba(143, 137, 178, 0.45);
+  --shadow-deep: rgba(4, 2, 12, 0.6);
+  --well: rgba(0, 0, 0, 0.25);
+  --fill-disabled: rgba(200, 190, 255, 0.1);
+  --segment-on: rgba(171, 159, 246, 0.2);
+  --track: rgba(200, 190, 255, 0.16);
+  --thumb: #f2f0ff;
+  --thumb-ring: rgba(200, 190, 255, 0.4);
+  --option-bg: #17142a;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdb7dc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --dialog-bg: #17142a;
+  --backdrop: rgb(8 6 16 / 76%);
+  --tag-ink: #d5c9f2;
+  --tag-fill: #b5a4e51a;
+  --tag-line: #b5a4e52d;
+  --link: #c6b7f4;
+  --float-bg: #1d1930e6;
+  --float-ink: #ffffff;
+  --success-soft: #55d69910;
+  --step-dot: rgba(200, 190, 255, 0.25);
+
+  --island-bg: #0c0a17;
+  --island-ring: rgb(200 190 255 / 18%);
+  --island-shadow: rgb(0 0 0 / 70%);
+}
+
+[data-theme="cinema"] {
+  color-scheme: dark;
+
+  --bg: #100e0b;
+  --bg-glow: rgba(216, 179, 117, 0.1);
+  --surface: rgba(255, 225, 170, 0.035);
+  --surface-raised: rgba(255, 225, 170, 0.05);
+  --surface-hover: rgba(255, 225, 170, 0.08);
+  --surface-menu: #1a1610;
+  --line: rgba(255, 225, 170, 0.09);
+  --line-control: rgba(255, 225, 170, 0.36);
+  --inset-highlight: inset 0 1px 0 rgba(255, 240, 210, 0.06);
+
+  --text-1: #f7f0e3;
+  --text-2: #c9bea9;
+  --text-3: #9b907c;
+  --accent: #d8b375;
+  --accent-soft: rgba(216, 179, 117, 0.16);
+  --focus: #d8b375;
+
+  --success: #55d699;
+  --warning: #f5bc57;
+  --danger: #ff7b8e;
+
+  --primary-fill: linear-gradient(180deg, #e4c58f, #caa25e);
+  --primary-fill-hover: linear-gradient(180deg, #ecd09f, #d4ad6c);
+  --primary-ink: #1a1408;
+  --primary-shadow: 0 12px 32px rgba(216, 179, 117, 0.22), inset 0 1px 0 rgba(255, 245, 220, 0.6);
+  --primary-shadow-compact:
+    0 6px 16px rgba(216, 179, 117, 0.12), inset 0 1px 0 rgba(255, 245, 220, 0.6);
+  --switch-on: linear-gradient(180deg, #e4c58f, #caa25e);
+  --switch-knob-on: #1a1408;
+
+  --chrome: rgba(255, 225, 170, 0.025);
+  --chrome-line: rgba(255, 225, 170, 0.06);
+  --nav-fill: rgba(255, 225, 170, 0.02);
+  --scrollbar: rgba(155, 144, 124, 0.45);
+  --shadow-deep: rgba(0, 0, 0, 0.6);
+  --well: rgba(0, 0, 0, 0.25);
+  --fill-disabled: rgba(255, 225, 170, 0.1);
+  --segment-on: rgba(216, 179, 117, 0.2);
+  --track: rgba(255, 225, 170, 0.14);
+  --thumb: #f7f0e3;
+  --thumb-ring: rgba(255, 225, 170, 0.4);
+  --option-bg: #1a1610;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9bea9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  --dialog-bg: #1a1610;
+  --backdrop: rgb(8 6 4 / 76%);
+  --tag-ink: #e6d2ab;
+  --tag-fill: #d8b3751a;
+  --tag-line: #d8b3752d;
+  --link: #e0c38e;
+  --float-bg: #1f1a12e6;
+  --float-ink: #ffffff;
+  --success-soft: #55d69910;
+  --step-dot: rgba(255, 225, 170, 0.22);
+
+  --island-bg: #0b0906;
+  --island-ring: rgb(255 225 170 / 15%);
+  --island-shadow: rgb(0 0 0 / 70%);
+}
+
+.theme-fading,
+.theme-fading * {
+  transition:
+    background-color 360ms ease,
+    color 360ms ease,
+    border-color 360ms ease,
+    fill 360ms ease,
+    stroke 360ms ease,
+    box-shadow 360ms ease !important;
 }

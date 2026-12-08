@@ -119,7 +119,7 @@ describe("translation island", () => {
     await first;
     expect(calls).toEqual([1, 2]);
     expect(island.view(0).kind).toBe("picker");
-    island.closePicker();
+    island.closePanel();
     expect(island.view(0)).toMatchObject({ kind: "controls", target: "es-ES", latency: undefined });
     expect(island.takeFlash()).toBe(true);
     expect(island.takeFlash()).toBe(false);
@@ -162,12 +162,28 @@ describe("translation island", () => {
     island.translation(line(1, 100));
     island.openPicker(0);
     island.activity({ sessionId: 1, captureId: 2, state: "waiting" });
-    island.closePicker();
+    island.closePanel();
     expect(island.view(0).kind).toBe("waiting");
     island.activity({ sessionId: 1, captureId: 3, state: "active" });
     expect(island.view(0).kind).toBe("controls");
   });
 
+  it("opens subtitle style from the gear in place, and the fading frame closes it", () => {
+    const island = preparing();
+    island.openStyle(0);
+    expect(island.view(0).kind).toBe("preparing");
+    island.start(session, 0);
+    island.openStyle(0);
+    expect(island.view(0)).toEqual({ kind: "style" });
+    island.closePanel();
+    expect(island.view(0).kind).toBe("started");
+    island.translation(line(1, 100));
+    island.openStyle(3000);
+    island.frameFade(true);
+    expect(island.view(3000, true).kind).toBe("hidden");
+    island.frameFade(false);
+    expect(island.view(3000).kind).toBe("controls");
+  });
   it("uses only the latest five translated lines and retires old session ids", () => {
     const island = started();
     [50, 100, 800, 500, 900, 1000].forEach((ms, i) => island.translation(line(i, ms)));

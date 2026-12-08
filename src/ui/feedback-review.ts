@@ -77,7 +77,7 @@ export function renderConfirm(
         ${t("Cancel")}
       </button>
       <button class="primary-button compact" ?disabled=${sending} @click=${post}>
-        ${t("Post")}
+        ${sending ? html`${icon("spinner", "spin")}${t("Posting…")}` : t("Post")}
       </button>
     </footer>
   </dialog>`;

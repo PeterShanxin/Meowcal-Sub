@@ -246,6 +246,12 @@ Ordinary `save_settings` calls preserve the live language preference, so a stale
 setup or overlay snapshot cannot undo a newer language choice. Failed writes
 do not publish a saved preference.
 
+The `appearance` preference (`{ theme, reduceMotion }`) is a frontend-only
+settings field that Core stores without modelling it. The main window applies it
+and emits `ui-appearance-changed`, which the overlay uses to theme the
+translation island; subtitle plates take only the overlay's own style fields,
+including `plateOpacity`.
+
 `SettingsWriter` queues settings and language edits separately. Only explicit
 Retry repeats unrelated failed writes; their unsaved errors remain visible
 after another field saves successfully.

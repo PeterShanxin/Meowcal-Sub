@@ -1,5 +1,7 @@
 import { t, getUiLanguage, type UiLanguage } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
+import { morphWidth } from "./motion";
 import type { LogLevel, OcrEngine, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import { backendUnavailablePhase } from "./home-state";
@@ -9,11 +11,14 @@ import { renderAutomaticSettings } from "./automatic-settings-view";
 import { renderLogging } from "./logging-view";
 import { renderShortcutSettings, type ShortcutConfig } from "./shortcut-settings";
 import { profileOf, type Profile } from "./recognition";
+import type { AppearancePreferences } from "./theme";
+import { renderThemeSettings } from "./theme-settings-view";
 
 type Recognition = "fast" | "balanced" | "accurate";
 
 interface SettingsActions {
   onUiLanguage(value: UiLanguage): void;
+  onAppearance(next: AppearancePreferences): void;
   onAbout(): void;
   onLogLevel(level: LogLevel): void;
   onTranslationShortcuts(config: ShortcutConfig): void;
@@ -86,6 +91,17 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
   };
 }
 
+/** The Test button tells its own story: Test → Testing… → ✓ 312 ms. */
+function testLabel({ busy, notice, noticeParameters }: UiSnapshot): TemplateResult {
+  if (busy === "saving" && notice === "Running a private sample translation…")
+    return html`${icon("spinner", "spin")}<span>${t("Testing…")}</span>`;
+  if (notice === "Sample passed{latency}")
+    return html`${icon("check")}<span
+        >${String(noticeParameters?.latency ?? "").replace(/^ · /, "")}</span
+      >`;
+  return html`<span>${t("Test")}</span>`;
+}
+
 function switchRow(
   title: string,
   detail: string,
@@ -123,13 +139,15 @@ function renderEngineAndUpdates(snapshot: UiSnapshot, actions: SettingsActions):
         <span><strong>${t("Translation engine")}</strong><small>${engine.chip}</small></span>
         <span class="row-end">
           <button
-            class="secondary-button"
+            class="secondary-button engine-test"
             type="button"
+            aria-label=${t("Test")}
             title=${engine.canTest ? nothing : t("Available once the engine is ready")}
             @click=${actions.onTest}
             ?disabled=${snapshot.settingsRead !== "ready" || !engine.canTest || snapshot.busy !== "idle"}
+            ${ref(morphWidth)}
           >
-            ${t("Test")}
+            ${testLabel(snapshot)}
           </button>
           <button
             class=${engine.actionIsPrimary ? "primary-button compact" : "secondary-button"}
@@ -329,6 +347,7 @@ export function renderSettings(snapshot: UiSnapshot, actions: SettingsActions): 
               </select>
             </label>
           </div>
+          ${renderThemeSettings(snapshot.settings.appearance, actions.onAppearance)}
           <h2 class="group-label">${t("Translation")}</h2>
           <div class="list">
             ${switchRow(

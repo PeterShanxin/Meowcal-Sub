@@ -50,6 +50,16 @@ input:disabled {
   }
 }
 
+/* The Settings switch does the same as the Windows preference. */
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
 meowcal-app,
 meowcal-setup {
   display: block;
@@ -80,8 +90,8 @@ meowcal-setup {
   align-items: center;
   height: 32px;
   padding-left: 12px;
-  background: rgba(255, 255, 255, 0.025);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--chrome);
+  border-bottom: 1px solid var(--chrome-line);
   user-select: none;
 }
 
@@ -153,7 +163,7 @@ meowcal-setup {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  scrollbar-color: rgba(141, 154, 180, 0.45) transparent;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 
 /* =============================================================================
@@ -165,7 +175,7 @@ meowcal-setup {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--nav-fill);
   border-top: 1px solid var(--line);
 }
 
@@ -194,6 +204,11 @@ meowcal-setup {
 .nav-button.selected {
   color: var(--text-1);
   background: var(--accent-soft);
+}
+
+/* Once the sliding pill is measured it carries the selection instead. */
+.app-nav.has-pill .nav-button.selected {
+  background: transparent;
 }
 
 .nav-button.selected .icon {
@@ -227,7 +242,7 @@ meowcal-setup {
   background: var(--surface-menu);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 10px 26px -10px var(--shadow-deep);
   font-size: 13px;
 }
 

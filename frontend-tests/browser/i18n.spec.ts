@@ -45,7 +45,7 @@ test("language changes immediately, saves, survives reload, and leaves the subti
   expect(backend.stored()).toMatchObject({ sourceLanguage: "ja-JP", targetLanguage: "en-US" });
   expect(backend.settingsWrites()).toBe(0);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "开始观看吧" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "翻译语言" })).toBeVisible();
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("combobox", { name: "界面语言", exact: true }).selectOption("en");
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
@@ -71,7 +71,7 @@ test.describe("Chinese system language", () => {
   test("detects system language and honors an English override", async ({ page }) => {
     await settingsBackend(page);
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "开始观看吧" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "翻译语言" })).toBeVisible();
     await page.getByRole("button", { name: "设置", exact: true }).click();
     await page.getByRole("combobox", { name: "界面语言", exact: true }).selectOption("en");
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();

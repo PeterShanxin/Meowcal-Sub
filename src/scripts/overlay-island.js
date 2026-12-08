@@ -4,61 +4,20 @@ import { languageLabel } from "../ui/languages";
 import { TranslationIsland } from "./translation-island";
 import { cancelPreparation, listenOverlaySession, needsRepair } from "./overlay-session";
 import { setupLanguagePicker } from "./island-language-picker";
-import { islandDimensions as dimensions, islandTiming } from "./island-motion";
+import { setupStylePanel } from "./island-style-panel";
+import {
+  islandDimensions as dimensions,
+  islandTiming,
+  prefersReducedMotion,
+} from "./island-motion";
 import { playFarewell } from "./island-farewell";
-
-export function controlsActive(frame) {
-  return (
-    frame.classList.contains("visible") &&
-    !["hidden", "faded", "exiting"].some((name) => frame.classList.contains(name))
-  );
-}
+import { anchor } from "./island-anchor";
 
 const dot = { width: 12, height: 12 };
 
 // Repositioning and cursor polling must not repeat a live-region announcement.
 function setText(element, value) {
   if (element.textContent !== value) element.textContent = value;
-}
-
-function anchor(surface, region, size) {
-  const viewport = { width: innerWidth, height: innerHeight };
-  const place = (bounds) => window.OverlayGeometry.resolveToolbarPlacement(bounds, viewport, size);
-  let position = place(region);
-  const plate = document.getElementById("subtitle-container");
-  if (position && plate.classList.contains("visible")) {
-    const rect = plate.getBoundingClientRect();
-    if (
-      position.left < rect.right &&
-      position.left + size.width > rect.left &&
-      position.top < rect.bottom &&
-      position.top + size.height > rect.top
-    ) {
-      const x = Math.min(rect.x, region.x),
-        y = Math.min(rect.y, region.y);
-      position =
-        place({
-          x,
-          y,
-          width: Math.max(rect.right, region.x + region.width) - x,
-          height: Math.max(rect.bottom, region.y + region.height) - y,
-        }) ?? position;
-    }
-  }
-  if (!position) return false;
-  const { left, top } = position;
-  // Grow away from the capture on side and below-frame fallbacks, including spring overshoot.
-  const growRight = left >= region.x + region.width;
-  const growDown = top >= region.y + region.height;
-  Object.assign(surface.style, {
-    left: growRight ? `${left}px` : "auto",
-    right: growRight ? "auto" : `${innerWidth - left - size.width}px`,
-    top: growDown ? `${top}px` : "auto",
-    bottom: growDown ? "auto" : `${innerHeight - top - size.height}px`,
-    maxWidth: `${growRight ? innerWidth - left : left + size.width}px`,
-    maxHeight: `${growDown ? innerHeight - top : top + size.height}px`,
-  });
-  return true;
 }
 
 export async function setupIsland({
@@ -69,6 +28,7 @@ export async function setupIsland({
   scheduleFade,
   renderPlate,
   clearPlate,
+  subtitleStyle,
 }) {
   const model = new TranslationIsland();
   const surface = document.getElementById("translation-island");
@@ -97,14 +57,17 @@ export async function setupIsland({
   function changedLanguages(session) {
     if (model.replace(session)) clearPlate();
   }
-  const paintPicker = setupLanguagePicker(face, model, render, changedLanguages);
+  const paintPanels = [
+    setupLanguagePicker(face, model, render, changedLanguages),
+    setupStylePanel(face, model, render, subtitleStyle),
+  ];
   function paint(view) {
     const kind = view.kind;
     const stacked = ["failed", "interrupted", "engineStopped"].includes(kind);
     const tools = ["started", "controls", "waiting"].includes(kind);
     face.dataset.kind = kind;
-    paintPicker(view);
-    find(".island-row").hidden = kind === "picker";
+    paintPanels.forEach((paintPanel) => paintPanel(view));
+    find(".island-row").hidden = kind === "picker" || kind === "style";
     face.classList.toggle("stacked", stacked);
     find(".island-orbit").style.display = kind === "preparing" ? "" : "none";
     find(".island-row > .island-arrow").style.display = kind === "started" ? "" : "none";
@@ -180,7 +143,9 @@ export async function setupIsland({
         ? document.activeElement
         : null;
     const old =
-      changed && !surface.hidden && !face.hidden && !reduced.matches ? face.cloneNode(true) : null;
+      changed && !surface.hidden && !face.hidden && !prefersReducedMotion()
+        ? face.cloneNode(true)
+        : null;
     face.hidden = kind === "hidden";
     let next = dot;
     if (!face.hidden) {
@@ -227,7 +192,7 @@ export async function setupIsland({
         () => old.remove(),
       );
     }
-    if (changed && !face.hidden && !reduced.matches) {
+    if (changed && !face.hidden && !prefersReducedMotion()) {
       face.getAnimations().forEach((a) => a.cancel());
       face.animate(
         [
@@ -241,7 +206,7 @@ export async function setupIsland({
       cancelAnimationFrame(hitFrame);
       resize?.cancel();
       Object.assign(surface.style, dimensions(next));
-      const motion = islandTiming(reduced.matches, face.hidden);
+      const motion = islandTiming(prefersReducedMotion(), face.hidden);
       if (motion.duration) {
         resize = surface.animate([dimensions(from), dimensions(next)], motion);
         hitFrame = requestAnimationFrame(trackMorph);
@@ -315,7 +280,7 @@ export async function setupIsland({
   });
   const handlers = {
     "overlay-exit-requested": () => leave(),
-    "overlay-focus-lost": () => model.closePicker(),
+    "overlay-focus-lost": () => model.closePanel(),
     "overlay-preparing": (p) => {
       model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0));
       frame.classList.remove("faded");
@@ -380,7 +345,7 @@ export async function setupIsland({
         farewell.stop();
         endFarewell();
       }
-      if (!visible && exiting && !returnHome && !reduced.matches && !surface.hidden) {
+      if (!visible && exiting && !returnHome && !prefersReducedMotion() && !surface.hidden) {
         resize?.cancel();
         const place = (line) => getRegion() && anchor(surface, getRegion(), line);
         const current = (farewell = playFarewell(surface, face, note, place));

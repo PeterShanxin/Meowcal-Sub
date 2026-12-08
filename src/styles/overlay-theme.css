@@ -7,7 +7,7 @@
 
 .subtitle-container.light {
   background: var(--plate-light);
-  border-color: rgba(0, 0, 0, 0.08);
+  border-color: var(--plate-light-edge);
   box-shadow: none;
 }
 

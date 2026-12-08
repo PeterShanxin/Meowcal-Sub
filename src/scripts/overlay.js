@@ -1,4 +1,4 @@
-import { setupIsland, controlsActive } from "./overlay-island";
+import { setupIsland } from "./overlay-island";
 import { setupSubtitlePlate } from "./subtitle-plate";
 import { t, subscribeLocale } from "../i18n/index";
 
@@ -13,12 +13,11 @@ let island;
 let subtitlePlate;
 let lastDiagnostics = null;
 const { resolveSubtitleSurface } = window.OverlaySubtitleSurface;
-const { setupSettingsMenu } = window.OverlaySettingsMenu;
 const { pointInBounds, rectToPhysicalBounds, regionToPhysicalBounds } = window.OverlayHitBounds;
 const { buildDiagnosticsText } = window.OverlayDiagnostics;
 const { frameScaleTokens, resolveSubtitlePlacement } = window.OverlayGeometry;
 const { moveRegion, resizeRegion } = window.RegionGeometry;
-const { DEFAULT_APPEARANCE, FONT_SIZE_MAX, FONT_SIZE_MIN, hydrateAppearance, patchAppearance } = window.OverlayAppearance;
+const { DEFAULT_APPEARANCE, hydrateAppearance, patchAppearance } = window.OverlayAppearance;
 const { createTimerOwner } = window.OverlayTimers;
 
 // Smallest capture region that leaves room for the resize handles.
@@ -173,11 +172,6 @@ function getRevealBoundsPhysical(scaleFactor) {
         bounds.push(rectToPhysicalBounds(subtitleContainer.getBoundingClientRect(), origin, scaleFactor));
     }
 
-    const settingsMenu = document.getElementById('settings-menu');
-    if (settingsMenu && settingsMenu.classList.contains('visible')) {
-        bounds.push(rectToPhysicalBounds(settingsMenu.getBoundingClientRect(), origin, scaleFactor));
-    }
-
     return bounds;
 }
 
@@ -201,9 +195,11 @@ function isOverInteractiveSurface(cursor, scaleFactor) {
     const plateTakesPointer = subtitleContainer.classList.contains('visible') && !subtitleContainer.classList.contains('exiting');
     if (plateTakesPointer && hits(subtitleContainer)) return true;
 
-    if (island?.hit((cursor.x - origin.x) / scaleFactor, (cursor.y - origin.y) / scaleFactor)) return true;
+    return Boolean(island?.hit((cursor.x - origin.x) / scaleFactor, (cursor.y - origin.y) / scaleFactor));
+}
 
-    return overlayState.settingsOpen && hits(document.getElementById('settings-menu'));
+function controlsActive(frame) {
+    return frame.classList.contains('visible') && !['hidden', 'faded', 'exiting'].some((name) => frame.classList.contains(name));
 }
 
 function frameMoveBand(captureFrame) {
@@ -324,8 +320,6 @@ async function initOverlay() {
     const subtitleText = document.getElementById('subtitle-text');
     const debugRegion = document.getElementById('debug-region');
     const debugStatus = document.getElementById('debug-status');
-    const settingsButton = document.getElementById('settings-button');
-    const settingsMenu = document.getElementById('settings-menu');
 
     if (debugStatus) { debugStatus.dataset.i18n = 'overlay.settingUp'; debugStatus.textContent = t('overlay.settingUp'); }
 
@@ -348,7 +342,6 @@ async function initOverlay() {
 
     setupHoverDetection(captureFrame, subtitleContainer);
 
-    setupSettingsButton(settingsButton, settingsMenu, subtitleText, subtitleContainer);
     island = await setupIsland({
         frame: captureFrame,
         onInteraction: () => { setHoveringState(true); void updateClickThroughState(); },
@@ -357,6 +350,7 @@ async function initOverlay() {
         scheduleFade: scheduleFadeOut,
         renderPlate: () => subtitlePlate.render(),
         clearPlate: () => clearLine(subtitleText),
+        subtitleStyle,
     });
 
     await setupEventListeners({
@@ -661,7 +655,7 @@ async function setupEventListeners(elements) {
                 await subtitlePlate.restore(session);
             } else {
                 // Fade everything out (Rust will hide the window after a short delay).
-                settingsMenuControls?.close();
+                overlayState.settingsOpen = false;
                 // Keep `visible` during the fade so the frame animates out.
                 captureFrame.classList.remove('entering');
                 captureFrame.classList.remove('faded');
@@ -700,9 +694,6 @@ async function setupEventListeners(elements) {
 
             const { applied, next } = patchAppearance(overlayState, payload);
             Object.assign(overlayState, next);
-
-            if (applied.includes('fontSize')) settingsMenuControls?.syncFontSize(overlayState.fontSize);
-            if (applied.includes('lightBackground')) settingsMenuControls?.syncPlate(overlayState.lightBackground);
 
             // Apply all styles to subtitle elements
             applyOverlayStyles();
@@ -807,6 +798,7 @@ function applyOverlayStyles() {
         // Never write an inline background here: the plate colour belongs to
         // the CSS theme classes.
         subtitleContainer.classList.toggle('light', overlayState.lightBackground === true);
+        subtitleContainer.style.setProperty('--plate-alpha', String(overlayState.plateOpacity / 100));
     }
 
     console.log('🎨 Applied overlay styles:', overlayState.fontSize, overlayState.fontFamily);
@@ -833,40 +825,21 @@ async function saveOverlaySettings(overlayEdit) {
     }
 }
 
-// Lets a change made in the main window move the popup's own controls.
-let settingsMenuControls = null;
-
-function setupSettingsButton(button, menu, subtitleText, subtitleContainer) {
-    const fontSizeSlider = document.getElementById('font-size-slider');
-    if (fontSizeSlider) Object.assign(fontSizeSlider, { min: FONT_SIZE_MIN, max: FONT_SIZE_MAX });
-    settingsMenuControls = setupSettingsMenu({
-        button,
-        menu,
-        closeButton: document.getElementById('settings-close'),
-        fontSizeSlider,
-        fontSizeDisplay: document.getElementById('font-size-display'),
-        plateInputs: [...document.querySelectorAll('input[name="subtitle-plate"]')],
-        initialFontSize: overlayState.fontSize,
-        initialLight: overlayState.lightBackground,
-        onLight: (on) => { overlayState.lightBackground = on; applyOverlayStyles(); },
-        onOpenChange: (open) => {
-            overlayState.settingsOpen = open;
-            if (open) {
-                showCaptureFrame();
-            } else {
-                scheduleFadeOut();
-            }
-        },
-        onFontSize: (newSize) => {
-            overlayState.fontSize = newSize;
-            if (subtitleText) subtitleText.style.fontSize = `${newSize}px`;
-            if (overlayState.region && subtitleContainer) {
-                subtitlePlate.render();
-            }
-        },
-        onCommit: saveOverlaySettings,
-    });
-}
+// The island's subtitle style face edits what the main window's Subtitle style page does.
+const subtitleStyle = {
+    read: () => overlayState,
+    preview({ kind, value }) {
+        overlayState[kind] = value;
+        applyOverlayStyles();
+        if (overlayState.region) subtitlePlate.render();
+    },
+    commit: saveOverlaySettings,
+    openChanged(open) {
+        overlayState.settingsOpen = open;
+        if (open) showCaptureFrame();
+        else scheduleFadeOut();
+    },
+};
 
 // EXPORTS
 

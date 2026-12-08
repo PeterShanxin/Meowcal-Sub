@@ -8,10 +8,10 @@ import "../scripts/selector-geometry.js";
 import "../scripts/overlay-geometry.js";
 import "../scripts/overlay-appearance.js";
 import "../scripts/overlay-timers.js";
-import "../scripts/overlay-settings-menu.js";
 import "../scripts/overlay-diagnostics.js";
 import "../scripts/overlay.js";
 import "../scripts/tauri-bridge.js";
+import "../scripts/island-theme";
 
 import { initializeOverlayLocale } from "../scripts/overlay-i18n.js";
 document.addEventListener("DOMContentLoaded", initializeOverlayLocale);

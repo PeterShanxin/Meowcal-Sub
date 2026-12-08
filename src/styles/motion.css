@@ -1,0 +1,152 @@
+/* Main-window motion. Things that grow use the island's spring; things that
+   leave or shrink use the quicker collapse curve. */
+
+/* A page arrives after the nav pill starts moving. */
+.screen {
+  animation: screen-in 240ms var(--ease-out) 40ms both;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.app-nav {
+  position: relative;
+}
+
+.nav-pill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--pill-width, 0);
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  transform: translate(var(--pill-x, 0), -50%);
+  pointer-events: none;
+}
+
+.app-nav.has-pill .nav-pill {
+  transition:
+    transform var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out)),
+    width var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out));
+}
+
+.nav-button {
+  position: relative;
+}
+
+/* Dialogs grow out of the control that opened them (`showModalFrom` sets the
+   origin) and fold away on the quicker curve. */
+.feedback-dialog,
+.feedback-confirm,
+.feedback-dialog::backdrop,
+.feedback-confirm::backdrop {
+  transition:
+    opacity var(--motion-collapse) var(--ease-collapse),
+    scale var(--motion-collapse) var(--ease-collapse),
+    display var(--motion-collapse) allow-discrete,
+    overlay var(--motion-collapse) allow-discrete;
+}
+
+.feedback-dialog:not([open]),
+.feedback-confirm:not([open]) {
+  opacity: 0;
+  scale: 0.96;
+}
+
+.feedback-dialog:not([open])::backdrop,
+.feedback-confirm:not([open])::backdrop {
+  opacity: 0;
+}
+
+.feedback-dialog[open],
+.feedback-confirm[open] {
+  transition:
+    opacity 200ms var(--ease-out),
+    scale var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out)),
+    display var(--motion-spring, 560ms) allow-discrete,
+    overlay var(--motion-spring, 560ms) allow-discrete;
+}
+
+@starting-style {
+  .feedback-dialog[open],
+  .feedback-confirm[open] {
+    opacity: 0;
+    scale: 0.88;
+  }
+
+  .feedback-dialog[open]::backdrop,
+  .feedback-confirm[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.feedback-history-popover {
+  transform-origin: top right;
+  transition:
+    opacity 200ms var(--ease-out),
+    scale var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out)),
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+}
+
+.feedback-history-popover:not(:popover-open) {
+  opacity: 0;
+  scale: 0.96;
+}
+
+@starting-style {
+  .feedback-history-popover:popover-open {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+/* A posted issue lands with its check drawn in. */
+.feedback-receipt {
+  transform-origin: left center;
+  animation: receipt-in var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out)) both;
+}
+
+.feedback-receipt > .icon path {
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  animation: check-draw 320ms var(--ease-out) 160ms forwards;
+}
+
+@keyframes receipt-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+@keyframes check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.engine-test {
+  overflow: hidden;
+}
+
+.engine-test .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.engine-test > :is(span, .icon) {
+  animation: label-in 200ms var(--ease-out) 70ms both;
+}
+
+@keyframes label-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}

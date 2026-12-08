@@ -32,3 +32,11 @@ export function islandTiming(reduced: boolean, collapse: boolean) {
   if (reduced) return { duration: 0, easing: "linear" };
   return collapse ? { duration: 260, easing: "cubic-bezier(.4,0,.6,1)" } : spring;
 }
+
+/** Reduced motion is on when Windows asks for it or the app setting does. */
+export function prefersReducedMotion(): boolean {
+  return (
+    document.documentElement.dataset.reduceMotion === "true" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}

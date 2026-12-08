@@ -72,8 +72,9 @@ for (const scale of [1, 1.25, 1.5, 2]) {
       const toolbar = page.locator("#translation-island");
       const style = page.getByRole("button", { name: "Subtitle style", exact: true });
       await style.click();
-      await expect(style).toHaveAttribute("aria-expanded", "true");
-      await expect(page.getByRole("dialog")).toBeVisible();
+      // The panel takes the island's place, so the gear is out of view until it closes.
+      await expect(page.getByRole("dialog", { name: "Subtitle style" })).toBeVisible();
+      await expect(page.locator("#island-font-size")).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(style).toBeFocused();
@@ -164,11 +165,11 @@ test("only painted controls take the pointer, also while the style menu is open"
   await expectAt({ x: 275, y: 230 }, true); // capture area
   await expectAt({ x: 900, y: 600 }, true); // elsewhere on screen
   await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
-  const menu = page.getByRole("dialog");
-  await expect(menu).toBeVisible();
-  await expectAt(await center(menu), false);
-  // In a small viewport the menu can cover part of the capture area.
-  const box = await menu.boundingBox();
+  const panel = page.locator("#island-style");
+  await expect(panel).toBeVisible();
+  await expectAt(await center(panel), false);
+  // In a small viewport the panel can cover part of the capture area.
+  const box = await panel.boundingBox();
   const uncovered = [
     { x: 110, y: 190 },
     { x: 440, y: 190 },
@@ -177,7 +178,7 @@ test("only painted controls take the pointer, also while the style menu is open"
   ].find(({ x, y }) => x < box.x || x > box.x + box.width || y < box.y || y > box.y + box.height);
   await expectAt(uncovered, true);
   await expectAt({ x: 900, y: 600 }, true);
-  await expect(menu).toBeVisible();
+  await expect(panel).toBeVisible();
 });
 
 test("controls fit a small region at the screen edge and fade without leaving click targets", async ({
