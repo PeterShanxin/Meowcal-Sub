@@ -138,6 +138,23 @@
   }
 }
 
+/* A larger window gets a larger Home rather than wider margins. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .home-content,
+  .session-panel {
+    width: min(100%, 640px);
+  }
+
+  .home-screen h1 {
+    font-size: 36px;
+    line-height: 42px;
+  }
+
+  .home-title {
+    min-height: 84px;
+  }
+}
+
 @media (max-height: 470px) {
   .home-screen {
     padding-top: 24px;
@@ -167,13 +184,6 @@
   .home-actions {
     margin-top: 10px;
   }
-}
-
-.display-notice {
-  margin: 8px 0 0;
-  color: var(--text-3);
-  font-size: 12px;
-  line-height: 18px;
 }
 
 .support-line {

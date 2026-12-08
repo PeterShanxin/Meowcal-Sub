@@ -88,7 +88,6 @@ export function renderHome(
               </p>`
             : nothing
         }
-        ${snapshot.multipleDisplays ? html`<p class="display-notice" role="status">${snapshot.running ? t("The selected screen stays in use during translation.") : t("Multiple displays detected. The screen containing this window will be used.")}</p>` : nothing}
       </div>
     </main>
   `;

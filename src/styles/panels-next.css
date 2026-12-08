@@ -47,7 +47,8 @@ fieldset.list {
   position: relative;
   display: grid;
   place-items: end center;
-  min-height: 132px;
+  /* The preview takes the height a larger window spares, as a screen would. */
+  min-height: clamp(132px, 100vh - 400px, 45vh);
   padding: 16px 16px 18px;
   overflow: hidden;
   border-radius: 14px;

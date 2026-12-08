@@ -81,7 +81,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
             };
           if (command === "save_settings") app.pointerDisplay = "display-b";
           if (command === "get_display_context")
-            return { multipleDisplays: app.multipleDisplays ?? false, region: app.region };
+            return { multipleDisplays: false, region: app.region };
           if (command === "is_translation_running") return app.running;
           if (["get_engine_status", "refresh_engine_status", "make_engine_ready"].includes(command))
             return { phase: "ready" };
@@ -230,7 +230,6 @@ for (const width of [320, 560, 900]) {
       [{ engine: { phase: "preparing" } }, "Warming up translation"],
       [{ engine: { phase: "error" }, error: "Engine check failed" }, "Translation needs a repair"],
       [{ engine: { phase: "backendUnavailable" } }, "Start the browser backend"],
-      [{ multipleDisplays: true }, greeting],
       [{ settings: ocrSettings, ocrLanguages: [] }, "Install the recognition language"],
     ];
     for (const [patch, title] of cases) {
@@ -242,7 +241,6 @@ for (const width of [320, 560, 900]) {
           running: false,
           notice: null,
           error: null,
-          multipleDisplays: false,
           engine: { phase: "ready" },
           ...next,
         });
@@ -423,21 +421,9 @@ test("an interrupted startup preserves its recovery instruction and offers Start
   await expect(page.getByRole("alert")).toContainText("Switch to the Compatibility profile");
 });
 
-test("display targeting notice survives confirmation and invalidation still stops the session", async ({
-  page,
-}) => {
+test("display invalidation stops a running session", async ({ page }) => {
   await openMain(page);
-  await page.evaluate(() => {
-    window.sessionTest.multipleDisplays = true;
-    window.sessionTest.emit("display-context-changed", null);
-  });
-  await expect(page.locator(".display-notice")).toHaveText(
-    "Multiple displays detected. The screen containing this window will be used.",
-  );
   await startConfirmed(page);
-  await expect(page.locator(".display-notice")).toHaveText(
-    "The selected screen stays in use during translation.",
-  );
   await page.evaluate(() => {
     window.sessionTest.running = false;
     window.sessionTest.region = null;

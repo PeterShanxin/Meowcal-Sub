@@ -1,5 +1,6 @@
 import { t, subscribeLocale } from "../i18n/index";
 import { createSubtitleSpaceNotice } from "./selector-subtitle-space";
+import { showScreenHint } from "./selector-screen-hint";
 
 const {
     actionBarTop,
@@ -101,7 +102,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     window.addEventListener("pagehide", unsubscribeLocale, { once: true });
 
-    // Set up event listeners
     setupEventListeners();
 
     // Dim the entire screen until the user makes a selection.
@@ -152,7 +152,7 @@ async function setupSelectorSnapshotBackground() {
 
 async function loadSelectionRequest() {
     applySelectionRequest(await window.TauriBridge.invoke('get_area_selection_request'));
-    await subtitleSpace.load();
+    await Promise.all([subtitleSpace.load(), showScreenHint(window.TauriBridge.invoke)]);
 }
 
 function applySelectionRequest(request) {

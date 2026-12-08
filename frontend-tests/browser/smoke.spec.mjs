@@ -44,37 +44,6 @@ test("status notices do not intercept the primary action in a compact window", a
     .click({ trial: true });
 });
 
-test("the multi-display hint is quiet, fits a compact Home and explains session pinning", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 544, height: 400 });
-  await page.goto("/");
-  await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
-  await expect(page.locator(".display-notice")).toHaveCount(0);
-  await page.evaluate(() => {
-    const app = document.querySelector("meowcal-app");
-    app.snapshot = {
-      ...app.snapshot,
-      multipleDisplays: true,
-      engine: { phase: "ready" },
-      region: { x: 100, y: 200, width: 600, height: 80 },
-    };
-  });
-  await expect(page.locator(".display-notice")).toHaveText(
-    "Multiple displays detected. The screen containing this window will be used.",
-  );
-  await page
-    .getByRole("button", { name: "Select subtitle area", exact: true })
-    .click({ trial: true });
-  await page.evaluate(() => {
-    const app = document.querySelector("meowcal-app");
-    app.snapshot = { ...app.snapshot, running: true };
-  });
-  await expect(page.locator(".display-notice")).toHaveText(
-    "The selected screen stays in use during translation.",
-  );
-});
-
 test("browser bridge reads backend health, settings, and readiness", async ({ page, request }) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));

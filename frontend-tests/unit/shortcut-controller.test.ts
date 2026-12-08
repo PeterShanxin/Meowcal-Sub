@@ -35,7 +35,6 @@ function setup() {
     busy: "idle",
     settings: structuredClone(defaultSettings),
     region: saved,
-    multipleDisplays: true,
     engine: { phase: "ready" },
     ocrLanguages: new Set(),
     running: false,

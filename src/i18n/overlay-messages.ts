@@ -122,6 +122,10 @@ export const overlayMessages = {
   "selector.start": { en: "Confirm and start", "zh-CN": "确认并开始" },
   "selector.cancel": { en: "Cancel", "zh-CN": "取消" },
   "selector.cancelHint": { en: "Cancel (Esc)", "zh-CN": "取消（Esc）" },
+  "selector.otherScreen": {
+    en: "Video on another screen? Press Esc, move Meowcal Sub there, and select again.",
+    "zh-CN": "视频在另一块屏幕上？按 Esc，把妙影窗口移过去，再重新选择。",
+  },
   "selector.redraw": { en: "Redraw", "zh-CN": "重新框选" },
   "selector.saveExit": { en: "Save and exit", "zh-CN": "保存并退出" },
   "selector.exit": { en: "Exit", "zh-CN": "退出" },
