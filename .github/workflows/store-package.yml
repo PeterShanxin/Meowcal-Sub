@@ -62,6 +62,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   package:
@@ -107,6 +108,36 @@ jobs:
           npm run version:check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/tests/store-package.Tests.ps1
+      - name: Download tested patched ARM64 Core
+        if: inputs.architecture == 'arm64'
+        uses: actions/download-artifact@v7
+        with:
+          name: meowcal-core-arm64
+          path: ${{ runner.temp }}/patched-core
+          run-id: 47983748386
+          github-token: ${{ github.token }}
+      - name: Build patched x64 Core
+        if: inputs.architecture == 'x64'
+        shell: pwsh
+        run: |
+          ./scripts/package-core.ps1 -Architecture x64 -OutputDirectory "$env:RUNNER_TEMP/patched-core" -CargoTargetDir "$env:RUNNER_TEMP/patched-core-target"
+      - name: Pin patched local Core for the Store build
+        shell: pwsh
+        env:
+          PACKAGE_ARCHITECTURE: ${{ inputs.architecture }}
+        run: |
+          $lockPath = "config/meowcal-core.lock.json"
+          $lock = Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json -AsHashtable
+          $arch = $lock.architectures[$env:PACKAGE_ARCHITECTURE]
+          $archive = Join-Path "$env:RUNNER_TEMP/patched-core" $arch.asset
+          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -eq $arch.sha256) { throw "Stock Core unexpectedly selected." }
+          $record = Get-Content -LiteralPath "$archive.sha256" -Raw
+          if (($record.Trim() -split '\s+')[0].ToLowerInvariant() -ne $hash) { throw "Core artifact checksum mismatch." }
+          $arch.sha256 = $hash
+          $lock | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $lockPath -Encoding utf8
+          "MEOWCAL_CORE_ARCHIVE=$archive" >> $env:GITHUB_ENV
+          Write-Host "Pinned $($env:PACKAGE_ARCHITECTURE) Core archive $hash"
       - name: Build unsigned Store package
         shell: pwsh
         env:
