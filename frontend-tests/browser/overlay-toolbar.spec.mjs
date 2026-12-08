@@ -72,8 +72,9 @@ for (const scale of [1, 1.25, 1.5, 2]) {
       const toolbar = page.locator("#translation-island");
       const style = page.getByRole("button", { name: "Subtitle style", exact: true });
       await style.click();
-      await expect(style).toHaveAttribute("aria-expanded", "true");
-      await expect(page.getByRole("dialog")).toBeVisible();
+      // The panel takes the island's place, so the gear is out of view until it closes.
+      await expect(page.getByRole("dialog", { name: "Subtitle style" })).toBeVisible();
+      await expect(page.locator("#island-font-size")).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(style).toBeFocused();
@@ -164,11 +165,11 @@ test("only painted controls take the pointer, also while the style menu is open"
   await expectAt({ x: 275, y: 230 }, true); // capture area
   await expectAt({ x: 900, y: 600 }, true); // elsewhere on screen
   await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
-  const menu = page.getByRole("dialog");
-  await expect(menu).toBeVisible();
-  await expectAt(await center(menu), false);
-  // In a small viewport the menu can cover part of the capture area.
-  const box = await menu.boundingBox();
+  const panel = page.locator("#island-style");
+  await expect(panel).toBeVisible();
+  await expectAt(await center(panel), false);
+  // In a small viewport the panel can cover part of the capture area.
+  const box = await panel.boundingBox();
   const uncovered = [
     { x: 110, y: 190 },
     { x: 440, y: 190 },
@@ -177,7 +178,7 @@ test("only painted controls take the pointer, also while the style menu is open"
   ].find(({ x, y }) => x < box.x || x > box.x + box.width || y < box.y || y > box.y + box.height);
   await expectAt(uncovered, true);
   await expectAt({ x: 900, y: 600 }, true);
-  await expect(menu).toBeVisible();
+  await expect(panel).toBeVisible();
 });
 
 test("controls fit a small region at the screen edge and fade without leaving click targets", async ({
@@ -651,6 +652,40 @@ test("reduced motion swaps immediately and measures elapsed time without rotatin
   await page.clock.runFor(2400);
   await expect(island.locator(".island-time")).toHaveText("0.8 秒");
   await expect(island.locator(".island-time")).toHaveAttribute("aria-label", /耗时中位数/);
+});
+
+test("the app's Reduce motion stops overlay motion while Windows animations stay on", async ({
+  page,
+}) => {
+  await openOverlay(page, undefined, "en", true, false);
+  await page.evaluate(() => window.overlayTest.emit("overlay-preparing", { requestId: "one" }));
+  const orbit = page.locator("#translation-island .island-orbit");
+  await expect(orbit).not.toHaveCSS("animation-name", "none");
+  await page.evaluate(() =>
+    window.overlayTest.emit("ui-appearance-changed", { theme: "midnight", reduceMotion: true }),
+  );
+  await expect(orbit).toHaveCSS("animation-name", "none");
+  await expect(page.locator("#capture-frame")).toHaveCSS(
+    "transition-duration",
+    /^1e-05s|0\.00001s/,
+  );
+});
+
+test("subtitle style stays reachable when the panel cannot sit beside a wide capture", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openOverlay(page, { x: 0, y: 100, width: 1280, height: 520 });
+  const style = page.getByRole("button", { name: "Subtitle style", exact: true });
+  await style.click();
+  const panel = page.getByRole("dialog", { name: "Subtitle style" });
+  const island = page.locator("#translation-island");
+  await expect(island).toBeVisible();
+  if (await panel.isVisible()) {
+    await expect(island).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+  }
+  await expect(style).toBeVisible();
 });
 
 test("long startup errors keep the recovery action outside a full-width crop", async ({ page }) => {

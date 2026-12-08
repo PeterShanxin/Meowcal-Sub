@@ -1,4 +1,5 @@
 import type { UiLanguage } from "../i18n";
+import type { AppearancePreferences } from "./theme";
 import type { DownloadEvent, UpdateStatus } from "./update-state";
 
 export type AppScreen = "home" | "appearance" | "settings";
@@ -23,6 +24,7 @@ export type IconName =
   | "check"
   | "check-circle"
   | "chevron-right"
+  | "chevron-down"
   | "clock"
   | "close"
   | "copy"
@@ -38,6 +40,7 @@ export type IconName =
   | "spinner"
   | "stop"
   | "subtitles"
+  | "swap"
   | "text"
   | "update"
   | "wrench";
@@ -85,6 +88,8 @@ export interface OverlayConfig {
   showInScreenCapture: boolean;
   /** Light plate with dark text instead of the default dark plate. */
   lightBackground: boolean;
+  /** Plate opacity in percent, 0-100. */
+  plateOpacity: number;
 }
 
 export interface TranslationConfig {
@@ -116,6 +121,7 @@ export interface AppSettings {
   translation: TranslationConfig;
   lastCaptureRegion?: CaptureRegion | null;
   minimizeToTray: boolean;
+  appearance: AppearancePreferences;
   autoCheckUpdates?: boolean;
   lastUpdateCheckTimeMs?: number | null;
   [key: string]: unknown;
@@ -229,6 +235,7 @@ declare global {
       FONT_SIZE_MIN: number;
       FONT_SIZE_MAX: number;
       clampFontSize(value: number): number;
+      clampPlateOpacity(value: number): number;
     };
   }
 }

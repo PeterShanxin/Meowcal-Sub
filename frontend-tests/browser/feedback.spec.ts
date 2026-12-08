@@ -78,7 +78,7 @@ async function start(
     });
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Let’s watch" })).toBeVisible();
+  await expect(page.locator("#home-title")).toBeVisible();
   await page.evaluate(
     ({ preview, failOnce, history }) => {
       const original = window.TauriBridge.invoke;

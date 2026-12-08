@@ -46,7 +46,7 @@ meowcal-feedback-history:has(:popover-open) .feedback-history-button,
   background: var(--surface-menu);
   border: 1px solid var(--line-control);
   border-radius: var(--radius-lg);
-  box-shadow: 0 12px 28px #0008;
+  box-shadow: 0 12px 28px var(--shadow-deep);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;

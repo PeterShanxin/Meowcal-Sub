@@ -22,12 +22,19 @@
     fontFamily: "Segoe UI",
     textColor: "#FFFFFF",
     lightBackground: false,
+    plateOpacity: 78,
     showDiagnostics: false,
   });
 
   function clampFontSize(value) {
     if (!Number.isFinite(value)) return DEFAULT_APPEARANCE.fontSize;
     return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(value)));
+  }
+
+  // Percent of the plate behind the text; the text itself stays opaque.
+  function clampPlateOpacity(value) {
+    if (!Number.isFinite(value)) return DEFAULT_APPEARANCE.plateOpacity;
+    return Math.min(100, Math.max(0, Math.round(value)));
   }
 
   // Startup: a missing or falsy value takes the default, and the two toggles
@@ -40,6 +47,7 @@
       fontFamily: settings.fontFamily || DEFAULT_APPEARANCE.fontFamily,
       textColor: settings.textColor || DEFAULT_APPEARANCE.textColor,
       lightBackground: settings.lightBackground === true,
+      plateOpacity: clampPlateOpacity(settings.plateOpacity ?? DEFAULT_APPEARANCE.plateOpacity),
       showDiagnostics: settings.showDiagnostics === true,
     };
   }
@@ -54,6 +62,7 @@
       fontFamily: current.fontFamily,
       textColor: current.textColor,
       lightBackground: current.lightBackground,
+      plateOpacity: current.plateOpacity,
       showDiagnostics: current.showDiagnostics,
     };
     const applied = [];
@@ -68,8 +77,10 @@
     take("fontFamily", "string");
     take("textColor", "string");
     take("lightBackground", "boolean");
+    take("plateOpacity", "number");
     take("showDiagnostics", "boolean");
     next.fontSize = clampFontSize(next.fontSize);
+    next.plateOpacity = clampPlateOpacity(next.plateOpacity);
 
     return { applied, next };
   }
@@ -79,6 +90,7 @@
     FONT_SIZE_MAX,
     FONT_SIZE_MIN,
     clampFontSize,
+    clampPlateOpacity,
     hydrateAppearance,
     patchAppearance,
   };

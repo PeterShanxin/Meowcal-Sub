@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import { feedbackIssueUrl, type FeedbackPreview, type PreviewResult } from "./feedback-model";
 import { icon } from "./icons";
+import { showModalFrom } from "./motion";
 import { FeedbackDraft } from "./feedback-draft";
 import { removeImageReference } from "./feedback-references";
 import { renderEditor } from "./feedback-editor";
@@ -48,6 +49,7 @@ export class FeedbackDialog extends LitElement {
   }
 
   async open(code: string | null, preview: PreviewResult) {
+    const origin = document.activeElement;
     this.draft.dispose();
     const draft = (this.draft = new FeedbackDraft(code));
     this.message = "";
@@ -62,7 +64,7 @@ export class FeedbackDialog extends LitElement {
     this.loading = true;
     await this.updateComplete;
     if (draft !== this.draft) return;
-    if (!this.dialog.open) this.dialog.showModal();
+    if (!this.dialog.open) showModalFrom(this.dialog, origin);
     const result = await preview;
     if (draft === this.draft) {
       this.preview = result;
@@ -163,7 +165,7 @@ export class FeedbackDialog extends LitElement {
     this.message = "";
     this.confirming = true;
     await this.updateComplete;
-    this.confirmDialog?.showModal();
+    if (this.confirmDialog) showModalFrom(this.confirmDialog, this.querySelector(".feedback-send"));
   }
   private cancel() {
     if (this.sending) return;

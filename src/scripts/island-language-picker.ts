@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { languages, languageLabel, type LanguagePair } from "../ui/languages";
 import { recognitionReady } from "../ui/recognition";
+import { prefersReducedMotion } from "./island-motion";
 import type { Session, TranslationIsland } from "./translation-island";
 
 type Side = keyof LanguagePair;
@@ -129,7 +130,7 @@ export function setupLanguagePicker(
   function close(restoreFocus: boolean) {
     if (picker.hidden) return;
     ++opening;
-    model.closePicker();
+    model.closePanel();
     render();
     if (restoreFocus && !pairButton.hidden) pairButton.focus({ preventScroll: true });
   }
@@ -162,8 +163,7 @@ export function setupLanguagePicker(
       pairButton.firstElementChild!.textContent = source;
       pairButton.lastElementChild!.textContent = target;
       pairButton.setAttribute("aria-label", t("overlay.languagePair", { source, target }));
-      if (model.takeFlash() && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-        pairButton.classList.add("flash");
+      if (model.takeFlash() && !prefersReducedMotion()) pairButton.classList.add("flash");
       return;
     }
     const pair = model.pair();

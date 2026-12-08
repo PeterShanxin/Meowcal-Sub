@@ -49,7 +49,7 @@
                 <button id="island-cancel" class="overlay-tool-button" type="button" data-i18n-title="selector.cancel" data-i18n-aria-label="selector.cancel">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
                 </button>
-                <button id="settings-button" class="overlay-tool-button" type="button" title="Subtitle style" data-i18n-title="overlay.style" aria-label="Subtitle style" data-i18n-aria-label="overlay.style" aria-expanded="false" aria-controls="settings-menu" aria-haspopup="dialog">
+                <button id="settings-button" class="overlay-tool-button" type="button" title="Subtitle style" data-i18n-title="overlay.style" aria-label="Subtitle style" data-i18n-aria-label="overlay.style" aria-expanded="false" aria-controls="island-style">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="3"/>
                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -84,6 +84,31 @@
                     <small role="status"></small>
                 </div>
             </div>
+            <div id="island-style" class="island-style" role="dialog" aria-labelledby="island-style-title" hidden>
+                <div class="picker-head">
+                    <strong id="island-style-title" data-i18n="overlay.style">Subtitle style</strong>
+                    <button id="island-style-close" class="overlay-tool-button" type="button" data-i18n-aria-label="overlay.closeStyle">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+                    </button>
+                </div>
+                <label class="style-row">
+                    <span data-i18n="overlay.textSize">Text size</span>
+                    <input id="island-font-size" class="slider" type="range" step="1">
+                    <output id="island-font-size-value"></output>
+                </label>
+                <div class="style-row">
+                    <span id="island-plate-label" data-i18n="overlay.background">Background</span>
+                    <div class="style-plates" role="radiogroup" aria-labelledby="island-plate-label">
+                        <label><input type="radio" name="island-plate" value="dark"><span data-i18n="overlay.dark">Dark</span></label>
+                        <label><input type="radio" name="island-plate" value="light"><span data-i18n="overlay.light">Light</span></label>
+                    </div>
+                </div>
+                <label class="style-row">
+                    <span data-i18n="overlay.opacity">Opacity</span>
+                    <input id="island-plate-opacity" class="slider" type="range" min="0" max="100" step="1">
+                    <output id="island-plate-opacity-value"></output>
+                </label>
+            </div>
             <button id="island-home" class="island-home" type="button">Exit to Home</button>
             <p id="island-exit-error" class="island-exit-error" role="alert" hidden></p>
         </div>
@@ -108,30 +133,6 @@
             <svg viewBox="0 0 16 22" aria-hidden="true"><rect x="2" y="1" width="12" height="20" rx="6" fill="none" stroke="currentColor"/><path d="M3 10V7a5 5 0 0 1 4-5v8z" fill="currentColor"/></svg>
             <span data-i18n="overlay.doubleClickTip">Double-click the subtitles to reset</span>
         </span>
-    </div>
-
-    <!-- Quick subtitle style popup -->
-    <div id="settings-menu" class="settings-menu hidden" role="dialog" aria-label="Subtitle style" data-i18n-aria-label="overlay.style">
-        <div class="settings-menu-title">
-            <span data-i18n="overlay.style">Subtitle style</span>
-            <button id="settings-close" class="settings-close" type="button" aria-label="Close subtitle style" data-i18n-aria-label="overlay.closeStyle">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-            </button>
-        </div>
-        <div class="settings-item">
-            <div class="settings-label-row">
-                <label for="font-size-slider" data-i18n="overlay.textSize">Text size</label>
-                <span id="font-size-display" class="settings-value"></span>
-            </div>
-            <input type="range" id="font-size-slider" class="slider" step="1">
-        </div>
-        <div class="settings-item">
-            <span id="plate-label" class="settings-label" data-i18n="overlay.background">Background</span>
-            <div class="plate-choice" role="radiogroup" aria-labelledby="plate-label">
-                <label><input type="radio" name="subtitle-plate" value="dark"><span data-i18n="overlay.dark">Dark</span></label>
-                <label><input type="radio" name="subtitle-plate" value="light"><span data-i18n="overlay.light">Light</span></label>
-            </div>
-        </div>
     </div>
 
     <!-- Diagnostics panel (bottom-right, turned on from Developer options) -->

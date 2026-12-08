@@ -38,8 +38,8 @@ export class TranslationIsland {
   private engineStopped = false;
   private interrupted = false;
   private totals: number[] = [];
-  private picker = false;
-  private pickerFaded = false;
+  private panel: "picker" | "style" | null = null;
+  private panelFaded = false;
   private changed = false;
   private pending?: LanguagePair;
   private editGeneration = 0;
@@ -48,19 +48,24 @@ export class TranslationIsland {
 
   openPicker(now: number) {
     if (!["controls", "waiting"].includes(this.view(now).kind)) return;
-    this.picker = true;
+    this.panel = "picker";
     this.changeError = "";
   }
 
-  closePicker() {
-    this.picker = false;
+  /** Subtitle style opens wherever the island shows its gear. */
+  openStyle(now: number) {
+    if (["started", "controls", "waiting"].includes(this.view(now).kind)) this.panel = "style";
+  }
+
+  closePanel() {
+    this.panel = null;
   }
 
   frameFade(faded: boolean) {
-    if (!faded) this.pickerFaded = false;
-    else if (this.picker) {
-      this.pickerFaded = true;
-      this.closePicker();
+    if (!faded) this.panelFaded = false;
+    else if (this.panel) {
+      this.panelFaded = true;
+      this.closePanel();
     }
   }
 
@@ -97,7 +102,7 @@ export class TranslationIsland {
     onCommit: (session: Session) => void,
     render: () => void,
   ) {
-    if (!this.session || !this.picker || this.interrupted) return;
+    if (!this.session || this.panel !== "picker" || this.interrupted) return;
     this.pending = pair;
     this.changeError = "";
     render();
@@ -133,7 +138,8 @@ export class TranslationIsland {
 
   visibility(visible: boolean) {
     ++this.editGeneration;
-    this.pickerFaded = this.picker = this.applying = this.changed = false;
+    this.panelFaded = this.applying = this.changed = false;
+    this.panel = null;
     this.pending = undefined;
     this.changeError = "";
     this.visible = visible;
@@ -219,7 +225,7 @@ export class TranslationIsland {
   interrupt(sessionId: number) {
     if (this.session?.sessionId !== sessionId) return false;
     this.interrupted = true;
-    this.closePicker();
+    this.closePanel();
     return true;
   }
 
@@ -238,6 +244,7 @@ export class TranslationIsland {
     if (this.captureFailed === "recognition") return { kind: "interrupted", repair: true } as const;
     if (this.interrupted || this.captureFailed) return { kind: "interrupted" } as const;
     if (this.engineStopped) return { kind: "engineStopped" } as const;
+    if (this.panel === "style" && !faded) return { kind: "style" } as const;
     const remaining = this.startedAt + PAIR_MS - now;
     if (remaining > 0)
       return {
@@ -246,9 +253,9 @@ export class TranslationIsland {
         target: this.session.targetLanguage,
         nextTick: remaining,
       } as const;
-    if (this.picker && !faded)
+    if (this.panel === "picker" && !faded)
       return { kind: "picker", ocrEngine: this.session.ocrEngine } as const;
-    if (faded && this.pickerFaded) return { kind: "hidden" } as const;
+    if (faded && this.panelFaded) return { kind: "hidden" } as const;
     if (this.waiting || !this.hasLine)
       return {
         kind: "waiting",

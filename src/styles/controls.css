@@ -41,7 +41,7 @@
 .primary-button:disabled,
 .primary-button.compact:disabled {
   color: var(--text-3);
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--fill-disabled);
   box-shadow: var(--inset-highlight);
 }
 
@@ -151,8 +151,7 @@
   padding: 0 36px 0 12px;
   color: var(--text-1);
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c0c9dc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E")
-      right 12px center / 14px no-repeat,
+    var(--select-arrow) right 12px center / 14px no-repeat,
     var(--surface-raised);
   border: 1px solid var(--line-control);
   border-radius: var(--radius-md);
@@ -168,7 +167,7 @@
 
 .select option {
   color: var(--text-1);
-  background: #151922;
+  background: var(--option-bg);
 }
 
 .select.compact {
@@ -181,19 +180,6 @@
     0 0;
   border-radius: var(--radius-sm);
   font-size: 13px;
-}
-
-.language-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
-  gap: 8px;
-  align-items: end;
-}
-
-.language-arrow {
-  justify-self: center;
-  margin-bottom: 12px;
-  color: var(--text-3);
 }
 
 .switch {
@@ -218,7 +204,9 @@
   content: "";
   background: var(--text-2);
   border-radius: 50%;
-  transition: transform var(--motion-fast);
+  transition:
+    transform var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out)),
+    background-color 200ms var(--ease-out);
 }
 
 .switch:checked {
@@ -235,7 +223,7 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--well);
   border: 1px solid var(--line-control);
   border-radius: var(--radius-md);
 }
@@ -257,7 +245,7 @@
 
 .segmented button[aria-pressed="true"] {
   color: var(--text-1);
-  background: rgba(232, 238, 247, 0.16);
+  background: var(--segment-on);
 }
 
 /* `--ratio` (0-1) paints the filled part of the track up to the thumb centre. */
@@ -275,7 +263,7 @@
   background:
     linear-gradient(var(--accent), var(--accent)) 0 0 / calc(7px + (100% - 14px) * var(--ratio, 0))
       100% no-repeat,
-    rgba(255, 255, 255, 0.14);
+    var(--track);
   border-radius: 4px;
 }
 
@@ -283,25 +271,15 @@
   width: 14px;
   height: 14px;
   margin-top: -5px;
-  background: #ffffff;
+  background: var(--thumb);
   border-radius: 50%;
   box-shadow:
     0 0 0 2px var(--bg),
-    0 0 0 3px rgba(255, 255, 255, 0.4);
+    0 0 0 3px var(--thumb-ring);
   appearance: none;
 }
 
 .slider:focus-visible {
   outline-offset: 4px;
   border-radius: 12px;
-}
-
-@media (max-width: 559px) {
-  .language-pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .language-arrow {
-    display: none;
-  }
 }

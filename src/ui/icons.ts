@@ -15,6 +15,8 @@ const glyphs: Record<IconName, SVGTemplateResult> = {
   "list-task": svg`<path d="m3 6 2 2 4-5M12 6h9M3.5 14h5v5h-5zM12 16.5h9" />`,
   "arrow-right": svg`<path d="M4.5 12h15M13.5 6l6 6-6 6" />`,
   "chevron-right": svg`<path d="M9.5 6l6 6-6 6" />`,
+  "chevron-down": svg`<path d="M6 9.5l6 6 6-6" />`,
+  swap: svg`<path d="M7 7h13m-4-4 4 4-4 4M17 17H4m4-4-4 4 4 4" />`,
   area: svg`<rect x="3.5" y="6.5" width="17" height="11" rx="1.5" stroke-dasharray="3 2.4" />`,
   feedback: svg`<path d="M5 4.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5.5 3v-3H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z"/><path d="M7.5 9h9M7.5 13h5"/>`,
   play: svg`<path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none" />`,

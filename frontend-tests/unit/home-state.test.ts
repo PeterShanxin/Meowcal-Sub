@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { UiSnapshot } from "../../src/ui/contracts";
+import { homeGreeting } from "../../src/ui/home-greeting";
 import { deriveHomePresentation, isSessionLocked } from "../../src/ui/home-state";
 
 vi.stubGlobal("window", {
@@ -43,6 +44,7 @@ function snapshot(patch: Partial<UiSnapshot> = {}): UiSnapshot {
         showDiagnostics: false,
         showInScreenCapture: false,
         lightBackground: false,
+        plateOpacity: 78,
       },
       translation: {
         enableLocalEngine: true,
@@ -71,6 +73,7 @@ function snapshot(patch: Partial<UiSnapshot> = {}): UiSnapshot {
         },
       },
       minimizeToTray: true,
+      appearance: { theme: "midnight", reduceMotion: false },
     },
     region: { x: 0, y: 0, width: 1000, height: 120 },
     engine: { phase: "ready", serviceRunning: true },
@@ -204,7 +207,7 @@ describe("deriveHomePresentation", () => {
         state: "ready",
         action: "start",
         statusLabel: "Ready",
-        title: "Let’s watch",
+        title: homeGreeting(),
         description: "",
       });
     },

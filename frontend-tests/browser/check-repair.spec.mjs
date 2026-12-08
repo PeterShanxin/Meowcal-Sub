@@ -95,6 +95,8 @@ test("repair shows measured file progress, clears it during a trial, and reports
 test("a skipped acceleration offer stays installable in Repair and retries without reinstalling other files", async ({
   page,
 }) => {
+  // The layout checks below measure the dialog at rest, not while it grows in.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
   await page.evaluate(() => {

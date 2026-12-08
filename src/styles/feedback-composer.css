@@ -148,15 +148,15 @@
 }
 .feedback-preview a,
 .feedback-file-link {
-  color: #c6b7f4;
+  color: var(--link);
   text-decoration: underline;
 }
 .feedback-type-label {
   display: inline-block;
   font-size: 11px;
   padding: 2px 7px;
-  color: #d7cafa;
-  border: 1px solid #b5a4e53b;
+  color: var(--tag-ink);
+  border: 1px solid var(--tag-line);
   border-radius: 20px;
 }
 .feedback-markdown {
@@ -179,7 +179,7 @@
 }
 .feedback-markdown pre {
   white-space: pre-wrap;
-  background: #0003;
+  background: var(--well);
   padding: 8px;
 }
 .feedback-markdown .task-list-item {
@@ -219,8 +219,8 @@
   height: 26px;
   border: 0;
   border-radius: 5px;
-  background: #171923e6;
-  color: white;
+  background: var(--float-bg);
+  color: var(--float-ink);
   cursor: pointer;
 }
 .feedback-inline-image .icon {
@@ -247,7 +247,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 10px 18px;
-  background: #55d69910;
+  background: var(--success-soft);
   color: var(--success);
   font-size: 13px;
 }

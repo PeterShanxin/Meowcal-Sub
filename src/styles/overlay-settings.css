@@ -17,7 +17,7 @@
 .overlay-tool-button:hover,
 .overlay-tool-button[aria-expanded="true"] {
   color: var(--accent);
-  background: rgba(232, 238, 247, 0.12);
+  background: var(--accent-soft);
 }
 
 .overlay-tool-button:focus-visible {
@@ -43,142 +43,86 @@
 }
 
 /* =============================================================================
-   SETTINGS MENU - Quick subtitle style popup
+   SUBTITLE STYLE - the island's own face for size, plate and opacity
    ============================================================================= */
 
-.settings-menu {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-
-  width: 260px;
-  padding: 10px 12px 12px;
-
-  /* No backdrop-filter: the page cannot see what is behind the window. */
-  color: var(--text-1);
-  background: var(--surface-menu);
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.75);
-  font-size: 13px;
-
-  z-index: 10000;
-
-  transition: opacity 0.2s ease;
-  pointer-events: auto;
+.island-face[data-kind="style"] {
+  width: 292px;
+  max-height: calc(100vh - 16px);
+  padding: 10px 12px 12px 14px;
+  overflow-y: auto;
 }
 
-.settings-menu.hidden {
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.settings-menu.visible {
-  visibility: visible;
-  opacity: 1;
-}
-
-.settings-menu-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-  font-weight: 600;
-}
-
-/* The overlay window is click-through outside its interactive surfaces, so the
-   popup needs its own close control - a click on the desktop never reaches it. */
-.settings-close {
+.style-row {
   display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  color: var(--text-2);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.settings-close:hover {
-  color: var(--text-1);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.settings-close svg {
-  width: 14px;
-  height: 14px;
-}
-
-.settings-item + .settings-item {
-  margin-top: 12px;
-}
-
-.settings-label-row,
-.settings-label {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 6px;
+  grid-template-columns: 76px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
   color: var(--text-2);
   font-size: var(--type-caption);
 }
 
-.settings-value {
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-menu .slider {
+.style-row .slider {
   width: 100%;
 }
 
-.plate-choice {
+.style-row output {
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.style-plates {
+  grid-column: 2 / -1;
   display: flex;
   gap: 2px;
   padding: 2px;
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--well);
   border: 1px solid var(--line-control);
   border-radius: var(--radius-md);
 }
 
-.plate-choice label {
+.style-plates label {
   flex: 1;
 }
 
-.plate-choice input {
+.style-plates input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.plate-choice span {
+.style-plates span {
   display: block;
-  height: 26px;
+  height: 24px;
   color: var(--text-2);
   border-radius: var(--radius-sm);
-  font-size: var(--type-caption);
-  line-height: 26px;
+  line-height: 24px;
   text-align: center;
   cursor: pointer;
+  transition:
+    background-color 200ms var(--ease-out),
+    color 200ms var(--ease-out);
 }
 
-.plate-choice input:checked + span {
+.style-plates input:checked + span {
   color: var(--text-1);
-  background: rgba(232, 238, 247, 0.16);
+  background: var(--segment-on);
 }
 
-.plate-choice input:focus-visible + span {
+.style-plates input:focus-visible + span {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .overlay-tool-button,
-  .settings-menu {
+  .style-plates span {
     transition-duration: 0.01ms;
   }
+}
+
+[data-reduce-motion="true"] :is(.overlay-tool-button, .style-plates span) {
+  transition-duration: 0.01ms;
 }

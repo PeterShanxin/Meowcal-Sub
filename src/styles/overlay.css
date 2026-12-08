@@ -142,8 +142,8 @@ body {
 
     background: var(--plate-dark);
     border-radius: var(--radius-lg);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    box-shadow: var(--inset-highlight);
+    border: 1px solid var(--plate-edge);
+    box-shadow: inset 0 1px 0 var(--plate-sheen);
 
     pointer-events: auto;
 
@@ -195,6 +195,15 @@ body {
         transition-duration: 0.01ms;
     }
 
+}
+
+/* The app's Reduce motion setting, for when Windows animations stay on. */
+[data-reduce-motion="true"] .capture-frame,
+[data-reduce-motion="true"] .resize-handle,
+[data-reduce-motion="true"] .resize-handle::after,
+[data-reduce-motion="true"] .subtitle-container,
+[data-reduce-motion="true"] .subtitle-text {
+    transition-duration: 0.01ms;
 }
 
 /* =============================================================================

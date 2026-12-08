@@ -7,6 +7,7 @@ const {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   clampFontSize,
+  clampPlateOpacity,
   hydrateAppearance,
   patchAppearance,
 } = require("../../src/scripts/overlay-appearance.js");
@@ -48,6 +49,7 @@ describe("overlay appearance hydration", () => {
         fontFamily: "Cascadia Code",
         textColor: "#00FF00",
         lightBackground: true,
+        plateOpacity: 40,
         showDiagnostics: true,
       }),
     ).toEqual({
@@ -55,8 +57,17 @@ describe("overlay appearance hydration", () => {
       fontFamily: "Cascadia Code",
       textColor: "#00FF00",
       lightBackground: true,
+      plateOpacity: 40,
       showDiagnostics: true,
     });
+  });
+
+  it("keeps a fully transparent plate and caps opacity at full", () => {
+    expect(hydrateAppearance({ plateOpacity: 0 }).plateOpacity).toBe(0);
+    expect(hydrateAppearance({ plateOpacity: 250 }).plateOpacity).toBe(100);
+    expect(clampPlateOpacity(Number.NaN)).toBe(DEFAULT_APPEARANCE.plateOpacity);
+    expect(clampPlateOpacity(-5)).toBe(0);
+    expect(clampPlateOpacity(41.6)).toBe(42);
   });
 
   it("treats a falsy stored size or colour as absent", () => {
@@ -86,6 +97,7 @@ describe("overlay appearance patching", () => {
     fontFamily: "Segoe UI",
     textColor: "#FFFFFF",
     lightBackground: false,
+    plateOpacity: 78,
     showDiagnostics: false,
   });
 
@@ -107,6 +119,7 @@ describe("overlay appearance patching", () => {
         fontSize: "30",
         fontFamily: 12,
         lightBackground: "true",
+        plateOpacity: "50",
         showDiagnostics: null,
       }),
     ).toEqual({ applied: [], next: { ...current } });
@@ -118,6 +131,13 @@ describe("overlay appearance patching", () => {
     expect(patchAppearance(on, { lightBackground: false, showDiagnostics: false })).toEqual({
       applied: ["lightBackground", "showDiagnostics"],
       next: { ...current },
+    });
+  });
+
+  it("clamps a live opacity change", () => {
+    expect(patchAppearance(current, { plateOpacity: 140 })).toEqual({
+      applied: ["plateOpacity"],
+      next: { ...current, plateOpacity: 100 },
     });
   });
 

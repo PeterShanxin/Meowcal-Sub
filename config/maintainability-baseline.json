@@ -17,7 +17,6 @@
     "src/scripts/selector-subtitle-space.ts",
     "src/scripts/overlay-hit-bounds.js",
     "src/scripts/overlay-liveness.js",
-    "src/scripts/overlay-settings-menu.js",
     "src/scripts/overlay-subtitle-surface.js",
     "src/scripts/overlay-timers.js",
     "src/scripts/pipeline-update.ts",
@@ -40,6 +39,8 @@
     "src/ui/update-controller.ts",
     "src/ui/update-state.ts",
     "src/ui/update-notes.ts",
+    "src/ui/home-greeting.ts",
+    "src/ui/theme.ts",
     "scripts/allocate-port.mjs",
     "scripts/build-updater-manifest.mjs",
     "scripts/commit-contract.mjs",
@@ -79,7 +80,7 @@
     "src-tauri/src/llm/foundry_local.rs": 1557,
     "src-tauri/src/llm/manager.rs": 692,
     "src-tauri/src/llm/prompt_router.rs": 471,
-    "src/scripts/overlay.js": 875,
+    "src/scripts/overlay.js": 848,
     "src/scripts/selector.js": 601
   }
 }

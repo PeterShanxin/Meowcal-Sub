@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import type { HomePresentation, UiSnapshot } from "./contracts";
 import { describeCaptureWarning } from "./error-copy";
+import { homeGreeting } from "./home-greeting";
 import { recognitionReady } from "./recognition";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
@@ -173,7 +174,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
   return {
     state: "ready",
     statusLabel: t("Ready"),
-    title: t("Let’s watch"),
+    title: homeGreeting(),
     description: "",
     action: "start",
     actionLabel: t("Select subtitle area"),

@@ -54,7 +54,7 @@ async function captureHome(browser, defaultSettings, language, path) {
   );
   await page.goto(server.resolvedUrls.local[0]);
   await expect(
-    page.getByRole("heading", { name: language === "en" ? "Let’s watch" : "开始观看吧" }),
+    page.getByRole("button", { name: language === "en" ? "Translation languages" : "翻译语言" }),
   ).toBeVisible();
   await expect(page.locator(".home-saved-action")).toBeEnabled();
   await expect(page.locator(".titlebar-identity")).not.toContainText("Dev");

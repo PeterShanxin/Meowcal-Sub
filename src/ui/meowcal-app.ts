@@ -19,12 +19,19 @@ import "./repair-dialog";
 import type { RepairDialog } from "./repair-dialog";
 import type { FeedbackDialog } from "./feedback-dialog";
 import { currentFault, requestPreview, type PreviewResult } from "./feedback-model";
+import { AppearanceController, GreetingController, NavPillController } from "./shell-controllers";
+import { APPEARANCE_EVENT } from "./theme";
 
 @customElement("meowcal-app")
 export class MeowcalApp extends LitElement {
   constructor() {
     super();
     new LocaleController(this);
+    new AppearanceController(this, () =>
+      this.snapshot?.settingsRead === "ready" ? this.snapshot.settings.appearance : null,
+    );
+    new NavPillController(this);
+    new GreetingController(this);
   }
   @state() private snapshot!: UiSnapshot;
   @state() private aboutOpen = false;
@@ -127,6 +134,7 @@ export class MeowcalApp extends LitElement {
         onFontSize: (fontSize) => void this.controller.updateOverlay({ fontSize }),
         onLightBackground: (lightBackground) =>
           void this.controller.updateOverlay({ lightBackground }),
+        onPlateOpacity: (plateOpacity) => void this.controller.updateOverlay({ plateOpacity }),
       });
     }
     if (snapshot.screen === "settings") {
@@ -150,6 +158,10 @@ export class MeowcalApp extends LitElement {
         onCheckUpdates: () => void this.controller.checkForUpdates(),
         onInstallUpdate: () => void this.controller.installUpdate(),
         onCpuOnly: (enabled) => void this.controller.setCpuOnly(enabled),
+        onAppearance: (appearance) => {
+          void this.controller.updatePreference("appearance", appearance);
+          void window.TauriBridge.event.emit(APPEARANCE_EVENT, appearance);
+        },
         onAutoCheckUpdates: (enabled) =>
           void this.controller.updatePreference("autoCheckUpdates", enabled),
       });
@@ -157,8 +169,7 @@ export class MeowcalApp extends LitElement {
 
     const presentation = deriveHomePresentation(snapshot);
     return renderHome(snapshot, presentation, {
-      onSource: (value) => void this.controller.setLanguage("source", value),
-      onTarget: (value) => void this.controller.setLanguage("target", value),
+      onLanguage: (side, value) => void this.controller.setLanguage(side, value),
       onPrimary: () => void this.runPrimary(presentation),
       onStartSaved: () => void this.controller.start(true),
       onReport: () => this.showFeedback(true),
@@ -313,6 +324,7 @@ export class MeowcalApp extends LitElement {
         ${this.renderScreen()}
 
         <nav class="app-nav" aria-label=${t("Main navigation")}>
+          <span class="nav-pill" aria-hidden="true"></span>
           ${this.navButton("home", t("Home"), "home")}
           ${this.navButton("appearance", t("Subtitle style"), "subtitles")}
           ${this.navButton("settings", t("Settings"), "gear", isUpdateAvailable(this.snapshot.update))}

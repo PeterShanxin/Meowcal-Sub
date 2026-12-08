@@ -21,11 +21,11 @@
   padding: 0;
   overflow: hidden;
   color: var(--text-1);
-  background: #141820;
+  background: var(--dialog-bg);
   border: 1px solid color-mix(in srgb, var(--text-3) 32%, transparent);
   border-radius: 14px;
   box-shadow:
-    0 24px 80px #0008,
+    0 24px 80px var(--shadow-deep),
     var(--inset-highlight);
 }
 .feedback-dialog[open] {
@@ -45,7 +45,7 @@
 }
 .feedback-confirm::backdrop,
 .feedback-dialog::backdrop {
-  background: rgb(4 6 10 / 76%);
+  background: var(--backdrop);
 }
 .feedback-header {
   display: flex;
@@ -60,9 +60,9 @@
   place-items: center;
   width: 29px;
   height: 29px;
-  color: #d5c9f2;
-  background: #b5a4e51a;
-  border: 1px solid #b5a4e52d;
+  color: var(--tag-ink);
+  background: var(--tag-fill);
+  border: 1px solid var(--tag-line);
   border-radius: 8px;
 }
 .feedback-header h2 {

@@ -85,9 +85,9 @@ fieldset.list {
   padding: 8px 20px 10px;
   color: #ffffff;
   background: var(--plate-dark);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--plate-edge);
   border-radius: var(--radius-lg);
-  box-shadow: var(--inset-highlight);
+  box-shadow: inset 0 1px 0 var(--plate-sheen);
   font-weight: 500;
   line-height: 1.4;
   text-align: center;
@@ -97,7 +97,7 @@ fieldset.list {
 .subtitle-plate.light {
   color: var(--plate-light-ink);
   background: var(--plate-light);
-  border-color: rgba(0, 0, 0, 0.08);
+  border-color: var(--plate-light-edge);
   box-shadow: none;
 }
 

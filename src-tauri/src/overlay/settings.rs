@@ -30,6 +30,9 @@ pub struct OverlayConfig {
 
     pub light_background: bool,
 
+    /// Subtitle plate opacity in percent, 0-100; the text stays opaque.
+    pub plate_opacity: u8,
+
     pub show_in_screen_capture: bool,
 
     #[serde(flatten, default)]
@@ -48,6 +51,7 @@ impl Default for OverlayConfig {
             show_diagnostics: false,           // Off by default
             subtitle_plate: PlatePreferences::default(),
             light_background: false,
+            plate_opacity: 78,
             show_in_screen_capture: false,
             unmodelled: serde_json::Map::new(),
         }
@@ -94,6 +98,9 @@ pub enum OverlayEdit {
     LightBackground {
         value: bool,
     },
+    PlateOpacity {
+        value: u8,
+    },
     ScreenCaptureVisibility {
         value: bool,
     },
@@ -107,6 +114,7 @@ impl OverlayEdit {
             }
             Self::FontSize { value } => config.font_size = *value,
             Self::LightBackground { value } => config.light_background = *value,
+            Self::PlateOpacity { value } => config.plate_opacity = (*value).min(100),
             Self::ScreenCaptureVisibility { value } => config.show_in_screen_capture = *value,
         }
     }
@@ -200,6 +208,23 @@ mod tests {
         assert!(!config.show_in_screen_capture);
         assert_eq!(config.font_size, 36);
         assert!(config.light_background);
+    }
+
+    #[test]
+    fn plate_opacity_defaults_for_old_configs_and_edits_cap_at_full() {
+        let legacy: OverlayConfig = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert_eq!(legacy.plate_opacity, 78);
+        let mut config = OverlayConfig::default();
+        for (value, stored) in [(40, 40), (0, 0), (180, 100)] {
+            let edit: OverlayEdit = serde_json::from_value(serde_json::json!({
+                "kind": "plateOpacity",
+                "value": value
+            }))
+            .unwrap();
+            edit.apply(&mut config);
+            assert_eq!(config.plate_opacity, stored);
+        }
+        assert_eq!(serde_json::to_value(&config).unwrap()["plateOpacity"], 100);
     }
 
     #[test]

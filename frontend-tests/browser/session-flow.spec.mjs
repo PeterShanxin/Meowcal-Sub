@@ -12,6 +12,8 @@ const test = base.extend({
 
 // The native selector and capture are mocked; the main page, controller and bridge are real.
 async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100 }) {
+  // These tests measure resting geometry, not the screen and dialog transitions.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript((savedRegion) => {
     localStorage.setItem("meowcal.setupAcknowledged", "true");
     const listeners = new Map();
@@ -138,7 +140,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
     page.getByRole("button", { name: "Select subtitle area", exact: true }),
   ).toBeEnabled();
   await expect(page.locator(".status-pill, .home-screen .dot, .support-line")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Let’s watch", exact: true })).toBeVisible();
+  await expect(page.locator("#home-title")).not.toBeEmpty();
   await expect(page.locator(".home-description")).toHaveCount(0);
   await expect(page.getByText("Select subtitle area to start")).toHaveCount(0);
 }
@@ -165,10 +167,7 @@ test("saved area can start directly while selecting remains available", async ({
 test("the first area selection fits the zoomed minimum window", async ({ page }) => {
   await page.setViewportSize({ width: 373, height: 287 });
   await openMain(page, null);
-  await expect(page.getByRole("combobox", { name: "Original subtitle language" })).toBeInViewport({
-    ratio: 1,
-  });
-  await expect(page.getByRole("combobox", { name: "Translation language" })).toBeInViewport({
+  await expect(page.getByRole("button", { name: "Translation languages" })).toBeInViewport({
     ratio: 1,
   });
   await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeInViewport({
@@ -197,13 +196,14 @@ for (const width of [320, 560, 900]) {
     await page.setViewportSize({ width, height: 700 });
     await openMain(page);
     const coordinates = () =>
-      page.locator(".home-title, .language-pair, .home-actions").evaluateAll((elements) =>
+      page.locator(".home-title, .language-card, .home-actions").evaluateAll((elements) =>
         elements.map((element) => {
           const { x, y } = element.getBoundingClientRect();
           return { x, y };
         }),
       );
     const baseline = await coordinates();
+    const greeting = await page.locator("#home-title").textContent();
     const ocrSettings = await page.evaluate(() => {
       const settings = structuredClone(
         document.querySelector("meowcal-app").controller.current().settings,
@@ -214,18 +214,18 @@ for (const width of [320, 560, 900]) {
     });
     const cases = [
       [{ busy: "loading" }, "Getting things ready"],
-      [{ busy: "selecting" }, "Let’s watch"],
+      [{ busy: "selecting" }, greeting],
       [{ busy: "warming" }, "Starting translation"],
       [{ busy: "starting" }, "Starting translation"],
       [{ running: true, notice: "Translation started" }, "Subtitles are live"],
       [{ running: true, busy: "stopping" }, "Subtitles are live"],
-      [{ notice: "Translation stopped" }, "Let’s watch"],
+      [{ notice: "Translation stopped" }, greeting],
       [{ engine: { phase: "notInstalled" } }, "Set up private translation"],
       [{ engine: { phase: "busy" } }, "Waiting for the engine"],
       [{ engine: { phase: "preparing" } }, "Warming up translation"],
       [{ engine: { phase: "error" }, error: "Engine check failed" }, "Translation needs a repair"],
       [{ engine: { phase: "backendUnavailable" } }, "Start the browser backend"],
-      [{ multipleDisplays: true }, "Let’s watch"],
+      [{ multipleDisplays: true }, greeting],
       [{ settings: ocrSettings, ocrLanguages: [] }, "Install the recognition language"],
     ];
     for (const [patch, title] of cases) {
@@ -302,7 +302,7 @@ for (const region of [null, { x: 100, y: 180, width: 350, height: 100 }]) {
     await openMain(page, region);
     const home = page.locator(".home-screen");
     const boxes = () =>
-      page.locator("#home-title, .language-pair, .home-actions").evaluateAll((elements) =>
+      page.locator("#home-title, .language-card, .home-actions").evaluateAll((elements) =>
         elements.map((element) => {
           const { x, y, width, height } = element.getBoundingClientRect();
           return { x, y, width, height };

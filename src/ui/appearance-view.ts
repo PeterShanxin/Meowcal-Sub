@@ -5,6 +5,7 @@ import type { OverlayConfig } from "./contracts";
 interface SubtitleStyleActions {
   onFontSize(value: number): void;
   onLightBackground(light: boolean): void;
+  onPlateOpacity(percent: number): void;
 }
 
 export function renderAppearance(
@@ -12,10 +13,12 @@ export function renderAppearance(
   disabled: boolean,
   actions: SubtitleStyleActions,
 ): TemplateResult {
-  const { FONT_SIZE_MIN, FONT_SIZE_MAX, clampFontSize } = window.OverlayAppearance;
+  const { FONT_SIZE_MIN, FONT_SIZE_MAX, clampFontSize, clampPlateOpacity } =
+    window.OverlayAppearance;
   const fontSize = clampFontSize(config.fontSize);
   const ratio = (fontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN);
   const light = config.lightBackground === true;
+  const opacity = clampPlateOpacity(config.plateOpacity);
 
   return html`
     <main class="screen" aria-labelledby="appearance-title">
@@ -29,7 +32,7 @@ export function renderAppearance(
           <span class="preview-tag">${t("Preview")}</span>
           <span
             class=${light ? "subtitle-plate light" : "subtitle-plate"}
-            style=${`font-size:${fontSize}px`}
+            style=${`font-size:${fontSize}px;--plate-alpha:${opacity / 100}`}
           >
             ${t("Let’s not talk about the clock tower for now.")}
           </span>
@@ -75,6 +78,23 @@ export function renderAppearance(
               </button>
             </div>
           </div>
+          <label class="list-row">
+            <strong>${t("Background opacity")}</strong>
+            <span class="slider-control">
+              <input
+                class="slider"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                style=${`--ratio:${opacity / 100}`}
+                .value=${String(opacity)}
+                @input=${(event: Event) =>
+                  actions.onPlateOpacity(Number((event.target as HTMLInputElement).value))}
+              />
+              <output>${opacity}%</output>
+            </span>
+          </label>
         </fieldset>
       </div>
     </main>

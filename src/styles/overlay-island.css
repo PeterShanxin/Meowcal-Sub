@@ -2,11 +2,11 @@
   position: fixed;
   contain: layout paint;
   overflow: hidden;
-  background: #05070b;
+  background: var(--island-bg);
   color: var(--text-1);
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 11%),
-    0 10px 28px -8px rgb(0 0 0 / 70%);
+    0 0 0 1px var(--island-ring),
+    0 10px 28px -8px var(--island-shadow);
   font-size: 13px;
   line-height: 18px;
   pointer-events: auto;
@@ -58,7 +58,7 @@
 }
 .island-orbit circle {
   fill: none;
-  stroke: rgb(255 255 255 / 16%);
+  stroke: var(--track);
   stroke-width: 2;
   stroke-linecap: round;
 }
@@ -127,6 +127,9 @@
     animation: none;
   }
 }
+[data-reduce-motion="true"] .island-orbit {
+  animation: none;
+}
 
 .island-pair {
   display: inline-flex;
@@ -142,7 +145,7 @@
   cursor: pointer;
 }
 .island-pair:hover {
-  background: rgb(232 238 247 / 12%);
+  background: var(--accent-soft);
 }
 .island-pair:focus-visible,
 .picker-columns label:has(:focus-visible) {
@@ -154,7 +157,7 @@
 }
 @keyframes island-pair-flash {
   from {
-    background: rgb(232 238 247 / 28%);
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
   }
   to {
     background: transparent;
@@ -164,6 +167,9 @@
   .island-pair.flash {
     animation: none;
   }
+}
+[data-reduce-motion="true"] .island-pair.flash {
+  animation: none;
 }
 .island-face[data-kind="picker"] {
   padding: 10px 10px 12px 14px;
@@ -204,10 +210,10 @@
   cursor: pointer;
 }
 .picker-columns label:hover {
-  background: rgb(232 238 247 / 8%);
+  background: var(--surface-hover);
 }
 .picker-columns label:has(:checked) {
-  background: rgb(232 238 247 / 16%);
+  background: var(--segment-on);
   color: var(--text-1);
 }
 .picker-columns label:has(:disabled) {
@@ -253,7 +259,6 @@
   align-items: center;
 }
 .picker-pack-hint select {
-  color-scheme: dark;
   font: inherit;
 }
 .picker-pack-hint small:not(:empty) {
