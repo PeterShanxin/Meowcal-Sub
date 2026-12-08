@@ -79,6 +79,7 @@
 }
 
 .home-actions {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -133,9 +134,6 @@
   }
   .home-description-slot {
     min-height: 60px;
-  }
-  .has-saved-area .primary-button {
-    flex-basis: 100%;
   }
 }
 
@@ -195,15 +193,6 @@
   margin-top: 10px;
   color: var(--text-3);
   font-size: var(--type-caption);
-}
-
-.home-shortcut {
-  flex: none;
-  padding-inline: 0.25rem;
-  font: inherit;
-  font-size: 0.75em;
-  opacity: 0.78;
-  white-space: nowrap;
 }
 
 /* =============================================================================
