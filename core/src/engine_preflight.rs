@@ -4,7 +4,7 @@ use std::path::Path;
 #[derive(Debug, Clone, Copy)]
 struct SystemSnapshot {
     windows_build: u32,
-    total_ram_bytes: u64,
+    capacity_ram_bytes: u64,
     free_disk_bytes: u64,
 }
 
@@ -42,7 +42,7 @@ fn validate(
             requirements.minimum_windows_build, snapshot.windows_build
         ));
     }
-    if snapshot.total_ram_bytes < requirements.minimum_ram_bytes {
+    if snapshot.capacity_ram_bytes < requirements.minimum_ram_bytes {
         return Err(format!(
             "ENGINE_INCOMPATIBLE: at least {} GB RAM is required",
             requirements.minimum_ram_bytes / 1024 / 1024 / 1024
@@ -57,13 +57,31 @@ fn validate(
     Ok(())
 }
 
+#[cfg(any(windows, test))]
+fn ram_capacity_bytes(
+    installed_kib: Option<u64>,
+    os_visible_bytes: impl FnOnce() -> Result<u64, String>,
+) -> Result<u64, String> {
+    match installed_kib
+        .filter(|&kib| kib != 0)
+        .and_then(|kib| kib.checked_mul(1024))
+    {
+        Some(bytes) => Ok(bytes),
+        // Some guests do not expose valid SMBIOS memory data. Preserve the
+        // previous, conservative check instead of bypassing the minimum.
+        None => os_visible_bytes(),
+    }
+}
+
 #[cfg(windows)]
 fn snapshot(path: &Path) -> Result<SystemSnapshot, String> {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use windows::core::PCWSTR;
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
-    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    use windows::Win32::System::SystemInformation::{
+        GetPhysicallyInstalledSystemMemory, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+    };
 
     let wide_path: Vec<u16> = OsStr::new(path)
         .encode_wide()
@@ -80,18 +98,26 @@ fn snapshot(path: &Path) -> Result<SystemSnapshot, String> {
         .map_err(|error| format!("ENGINE_DISK_SPACE: {error}"))?;
     }
 
-    let mut memory = MEMORYSTATUSEX {
-        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
-        ..MEMORYSTATUSEX::default()
-    };
-    unsafe {
-        GlobalMemoryStatusEx(&mut memory)
-            .map_err(|error| format!("ENGINE_INCOMPATIBLE: memory query failed: {error}"))?;
-    }
+    // Hardware reservations can make an 8 GiB machine appear smaller to Windows.
+    let mut installed_kib = 0;
+    let installed_kib = unsafe { GetPhysicallyInstalledSystemMemory(&mut installed_kib) }
+        .ok()
+        .map(|()| installed_kib);
+    let capacity_ram_bytes = ram_capacity_bytes(installed_kib, || {
+        let mut memory = MEMORYSTATUSEX {
+            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+            ..MEMORYSTATUSEX::default()
+        };
+        unsafe {
+            GlobalMemoryStatusEx(&mut memory)
+                .map_err(|error| format!("ENGINE_INCOMPATIBLE: memory query failed: {error}"))?;
+        }
+        Ok(memory.ullTotalPhys)
+    })?;
 
     Ok(SystemSnapshot {
         windows_build: windows_version::OsVersion::current().build,
-        total_ram_bytes: memory.ullTotalPhys,
+        capacity_ram_bytes,
         free_disk_bytes,
     })
 }
@@ -118,7 +144,7 @@ mod tests {
         let requirements = requirements();
         let base = SystemSnapshot {
             windows_build: 22_000,
-            total_ram_bytes: requirements.minimum_ram_bytes,
+            capacity_ram_bytes: requirements.minimum_ram_bytes,
             free_disk_bytes: requirements.minimum_free_disk_bytes,
         };
         assert!(validate(
@@ -133,7 +159,7 @@ mod tests {
         .starts_with("ENGINE_INCOMPATIBLE"));
         assert!(validate(
             SystemSnapshot {
-                total_ram_bytes: requirements.minimum_ram_bytes - 1,
+                capacity_ram_bytes: requirements.minimum_ram_bytes - 1,
                 ..base
             },
             &requirements,
@@ -153,12 +179,66 @@ mod tests {
     }
 
     #[test]
+    fn accepts_eight_gib_installed_even_when_windows_sees_less() {
+        let requirements = requirements();
+        let os_visible_bytes = requirements.minimum_ram_bytes - 256 * 1024 * 1024;
+        let capacity_ram_bytes =
+            ram_capacity_bytes(Some(8 * 1024 * 1024), || Ok(os_visible_bytes)).unwrap();
+        assert!(validate(
+            SystemSnapshot {
+                windows_build: requirements.minimum_windows_build,
+                capacity_ram_bytes,
+                free_disk_bytes: requirements.minimum_free_disk_bytes,
+            },
+            &requirements,
+            true,
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn still_rejects_six_gib_with_or_without_installed_memory_data() {
+        let requirements = requirements();
+        let six_gib_bytes = 6 * 1024 * 1024 * 1024;
+        for installed_kib in [Some(6 * 1024 * 1024), None, Some(0), Some(u64::MAX)] {
+            let capacity_ram_bytes =
+                ram_capacity_bytes(installed_kib, || Ok(six_gib_bytes)).unwrap();
+            assert!(validate(
+                SystemSnapshot {
+                    windows_build: requirements.minimum_windows_build,
+                    capacity_ram_bytes,
+                    free_disk_bytes: requirements.minimum_free_disk_bytes,
+                },
+                &requirements,
+                true,
+            )
+            .unwrap_err()
+            .starts_with("ENGINE_INCOMPATIBLE: at least 8 GB RAM"));
+        }
+    }
+
+    #[test]
+    fn falls_back_to_visible_memory_or_preserves_its_error() {
+        let eight_gib_bytes = requirements().minimum_ram_bytes;
+        assert_eq!(
+            ram_capacity_bytes(None, || Ok(eight_gib_bytes)),
+            Ok(eight_gib_bytes)
+        );
+        assert_eq!(
+            ram_capacity_bytes(None, || Err(
+                "ENGINE_INCOMPATIBLE: memory query failed".into()
+            )),
+            Err("ENGINE_INCOMPATIBLE: memory query failed".into())
+        );
+    }
+
+    #[test]
     fn adoption_does_not_require_install_headroom() {
         let requirements = requirements();
         assert!(validate(
             SystemSnapshot {
                 windows_build: 22_000,
-                total_ram_bytes: requirements.minimum_ram_bytes,
+                capacity_ram_bytes: requirements.minimum_ram_bytes,
                 free_disk_bytes: 0,
             },
             &requirements,
