@@ -112,3 +112,12 @@
     animation: none;
   }
 }
+[data-reduce-motion="true"] .subtitle-container.plate-glide {
+  transition: none;
+}
+[data-reduce-motion="true"] #plate-tip path {
+  opacity: 1;
+}
+[data-reduce-motion="true"] :is(#plate-tip > span, #plate-tip path) {
+  animation: none;
+}

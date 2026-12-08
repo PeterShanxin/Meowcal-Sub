@@ -197,6 +197,15 @@ body {
 
 }
 
+/* The app's Reduce motion setting, for when Windows animations stay on. */
+[data-reduce-motion="true"] .capture-frame,
+[data-reduce-motion="true"] .resize-handle,
+[data-reduce-motion="true"] .resize-handle::after,
+[data-reduce-motion="true"] .subtitle-container,
+[data-reduce-motion="true"] .subtitle-text {
+    transition-duration: 0.01ms;
+}
+
 /* =============================================================================
    DEBUG INFO (diagnostics panel)
    ============================================================================= */

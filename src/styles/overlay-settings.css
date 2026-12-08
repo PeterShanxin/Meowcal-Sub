@@ -48,7 +48,9 @@
 
 .island-face[data-kind="style"] {
   width: 292px;
+  max-height: calc(100vh - 16px);
   padding: 10px 12px 12px 14px;
+  overflow-y: auto;
 }
 
 .style-row {

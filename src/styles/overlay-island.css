@@ -127,6 +127,9 @@
     animation: none;
   }
 }
+[data-reduce-motion="true"] .island-orbit {
+  animation: none;
+}
 
 .island-pair {
   display: inline-flex;
@@ -164,6 +167,9 @@
   .island-pair.flash {
     animation: none;
   }
+}
+[data-reduce-motion="true"] .island-pair.flash {
+  animation: none;
 }
 .island-face[data-kind="picker"] {
   padding: 10px 10px 12px 14px;

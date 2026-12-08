@@ -152,7 +152,7 @@ export async function setupIsland({
       paint(view);
       surface.hidden = false;
       face.style.maxHeight = "";
-      if (kind === "picker" && getRegion()) {
+      if ((kind === "picker" || kind === "style") && getRegion()) {
         const r = getRegion();
         if (Math.max(r.x, innerWidth - r.x - r.width) < face.offsetWidth + 22) {
           face.style.maxHeight = `${Math.max(42, r.y - 18, innerHeight - r.y - r.height - 22)}px`;
@@ -160,6 +160,11 @@ export async function setupIsland({
       }
       next = { width: face.offsetWidth, height: face.offsetHeight };
       if (!getRegion() || !anchor(surface, getRegion(), next)) {
+        // A panel that cannot be placed gives way to the controls that opened it.
+        if (kind === "style" && getRegion()) {
+          model.closePanel();
+          return render();
+        }
         resize?.cancel();
         surface.hidden = true;
         surface.dataset.state = "hidden";

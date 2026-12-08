@@ -654,6 +654,40 @@ test("reduced motion swaps immediately and measures elapsed time without rotatin
   await expect(island.locator(".island-time")).toHaveAttribute("aria-label", /耗时中位数/);
 });
 
+test("the app's Reduce motion stops overlay motion while Windows animations stay on", async ({
+  page,
+}) => {
+  await openOverlay(page, undefined, "en", true, false);
+  await page.evaluate(() => window.overlayTest.emit("overlay-preparing", { requestId: "one" }));
+  const orbit = page.locator("#translation-island .island-orbit");
+  await expect(orbit).not.toHaveCSS("animation-name", "none");
+  await page.evaluate(() =>
+    window.overlayTest.emit("ui-appearance-changed", { theme: "midnight", reduceMotion: true }),
+  );
+  await expect(orbit).toHaveCSS("animation-name", "none");
+  await expect(page.locator("#capture-frame")).toHaveCSS(
+    "transition-duration",
+    /^1e-05s|0\.00001s/,
+  );
+});
+
+test("subtitle style stays reachable when the panel cannot sit beside a wide capture", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openOverlay(page, { x: 0, y: 100, width: 1280, height: 520 });
+  const style = page.getByRole("button", { name: "Subtitle style", exact: true });
+  await style.click();
+  const panel = page.getByRole("dialog", { name: "Subtitle style" });
+  const island = page.locator("#translation-island");
+  await expect(island).toBeVisible();
+  if (await panel.isVisible()) {
+    await expect(island).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+  }
+  await expect(style).toBeVisible();
+});
+
 test("long startup errors keep the recovery action outside a full-width crop", async ({ page }) => {
   await openOverlay(
     page,

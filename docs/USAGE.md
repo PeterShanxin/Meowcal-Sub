@@ -62,8 +62,7 @@ and verification replace the estimate.
 
 1. Complete the setup wizard, or choose **Set up translation** on Home. Let
    setup download and test the local engine.
-2. On Home, open **Translation languages** and choose **Original subtitles**
-   and **Translate into**. The swap button between the lists exchanges them.
+2. On Home, choose **Original subtitles** and **Translate into**.
 3. Move the Home window onto the screen that plays the video.
 4. Choose **Select subtitle area**. The subtitle-area selector opens.
 5. Drag across the original subtitles, or press <kbd>Enter</kbd> to place a
@@ -75,16 +74,23 @@ and verification replace the estimate.
    box again. **Exit** or <kbd>Esc</kbd> returns to Home without starting; before
    a box is drawn, use **Cancel**.
 
+**Unreleased — language pill.** Home shows both languages in one
+**Translation languages** control. Open it to choose **Original subtitles** and
+**Translate into**; the button between the lists swaps them.
+
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
 
 The first start takes longer while the model warms up. Translations appear in a
 floating overlay near the selected area. The overlay has two controls; when
 they have faded, point at the overlay or switch to it with
-<kbd>Alt</kbd>+<kbd>Tab</kbd>. **Subtitle style** opens in the island itself
-and sets text size, a Dark or Light plate, and the plate's opacity;
-**Exit translation** stops and returns to Home. **Stop translation** on Home
+<kbd>Alt</kbd>+<kbd>Tab</kbd>. **Subtitle style** sets text size and a Dark or
+Light plate, and **Exit translation** stops and returns to Home. **Stop translation** on Home
 also ends the session.
+
+**Unreleased — subtitle style in the island.** **Subtitle style** opens inside
+the island and also sets the plate's opacity. The **Subtitle style** page in the
+main window has the same **Background opacity** slider.
 
 **Unreleased — idle model release.** After you stop or exit translation, the app keeps the model ready for a quick restart. Five minutes without translation activity releases its inference resources. Your downloaded model and Automatic calibration stay on disk. The next session loads the model again.
 
@@ -135,15 +141,17 @@ Home shows readiness through the primary button: preparation disables it and
 shows a spinner; **Select subtitle area**
 opens the selector when ready. The selector offers **Confirm and start**,
 **Redraw**, **Save and exit**, and **Exit**. The mouse can move or resize a
-selection; arrow-key movement and resizing are not available. When ready, Home
-greets you with a short line that changes each time the window opens. If a
-valid area is saved for the current display,
+selection; arrow-key movement and resizing are not available. Home shows
+**Let’s watch** when ready (unreleased: a short greeting that changes each time
+the window opens). If a valid area is saved for the current display,
 **Start with saved area** starts without reopening the selector. Repair instructions
 and other actionable messages remain visible when needed.
 
 To choose or adjust the area without starting, choose **Select subtitle area**,
 then **Save and exit**. To reuse it directly, choose **Start with saved area**.
 
+Short, zoomed windows place each language
+label beside its selector so the first area selection stays within reach.
 Session notices appear above the navigation and leave room for the running
 status and **Stop translation**.
 
@@ -190,8 +198,8 @@ languages, subtitle style, and other preferences before editing.
 
 | Setting | What it does | When to change it |
 | --- | --- | --- |
-| **Appearance → Theme** | **Follow system**, **Midnight** (default), **Porcelain**, **Aurora**, or **Cinema**. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style. | Pick what suits the room. **Follow system** switches between Porcelain and Midnight with Windows. |
-| **Appearance → Reduce motion** | Replaces springs, slides, and fades with instant changes. Windows' own reduce-motion setting has the same effect. | Turn it on if movement distracts you. |
+| **Appearance → Theme** | **Follow system**, **Midnight** (default), **Porcelain**, **Aurora**, or **Cinema**. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style (upcoming release). | Pick what suits the room. **Follow system** switches between Porcelain and Midnight with Windows. |
+| **Appearance → Reduce motion** | Replaces springs, slides, and fades with instant changes. Windows' own reduce-motion setting has the same effect (upcoming release). | Turn it on if movement distracts you. |
 | **Translate any text** | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default. | Turn it on for slides or apps. Keep it off for video: it also admits watermarks, timers, and scene text. |
 | **Keep names consistent** | Sends recent lines as context so names and terms stay consistent. Off by default. | Leave it off unless names change between lines; context can make the model repeat an earlier line. |
 | **Profile → Automatic** | Reads with PP-OCRv6. A calibration-capable Core measures the available translation backends on your PC. | The default for most PCs. |
