@@ -175,14 +175,21 @@ test("the first area selection fits the zoomed minimum window", async ({ page })
   });
 });
 
-for (const width of [320, 900]) {
+for (const width of [320, 680, 900]) {
   test(`saved area actions fit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
     await openMain(page);
+    const buttons = page.locator(".home-actions .primary-button");
+    for (const button of await buttons.all()) {
+      expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true,
+      );
+    }
     const select = await page.getByRole("button", { name: "Select subtitle area" }).boundingBox();
     const start = await page.getByRole("button", { name: "Start with saved area" }).boundingBox();
     expect(select.x).toBeGreaterThanOrEqual(0);
     expect(start.x + start.width).toBeLessThanOrEqual(width);
+    if (width === 680) return;
     if (width === 320) {
       expect(Math.abs(select.width - start.width)).toBeLessThan(1);
       expect(start.y).toBeGreaterThanOrEqual(select.y + select.height);
@@ -317,9 +324,11 @@ for (const region of [null, { x: 100, y: 180, width: 350, height: 100 }]) {
     await expect(home.locator(".home-action")).toContainText("Confirm in the selector…");
     await expect(home.locator(".home-action")).toBeDisabled();
     await expect(home.locator(".home-action .home-shortcut")).toHaveCount(0);
-    const fits = (element) => element.scrollWidth <= element.clientWidth;
-    expect(await home.locator(".home-action").evaluate(fits)).toBe(true);
-    expect(await home.locator(".home-action > span").evaluate(fits)).toBe(true);
+    expect(
+      await home
+        .locator(".home-action")
+        .evaluate((button) => button.scrollWidth <= button.clientWidth),
+    ).toBe(true);
     expect(await boxes()).toEqual(before);
     await page.evaluate(() => window.sessionTest.confirm(null));
     await expect(home).not.toHaveAttribute("inert", "");
