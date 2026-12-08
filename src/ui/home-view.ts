@@ -25,7 +25,7 @@ export function renderHome(
   const hasSavedArea = presentation.action === "start" && snapshot.region !== null;
   const shortcuts = snapshot.shortcuts?.active ? snapshot.shortcuts.config : null;
   const primaryShortcut =
-    presentation.action === "start"
+    presentation.action === "start" && !selecting
       ? shortcuts?.selectArea
       : presentation.action === "stop"
         ? shortcuts?.startSaved

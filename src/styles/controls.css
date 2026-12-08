@@ -33,6 +33,13 @@
   cursor: pointer;
 }
 
+/* A label that outgrows a narrow button truncates instead of spilling past its edge. */
+.primary-button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .primary-button:hover:not(:disabled) {
   background: var(--primary-fill-hover);
 }

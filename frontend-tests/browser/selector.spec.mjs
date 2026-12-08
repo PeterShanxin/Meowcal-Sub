@@ -7,15 +7,16 @@ async function openSelector(
   uiLanguage = "en",
   savedRegion = null,
   showInScreenCapture = false,
+  multipleDisplays = false,
 ) {
   await page.addInitScript(
-    ({ dpi, correlated, uiLanguage, savedRegion, showInScreenCapture }) => {
+    ({ dpi, correlated, uiLanguage, savedRegion, showInScreenCapture, multipleDisplays }) => {
       const listeners = new Map();
       window.selectorTest = {
         calls: [],
         failure: null,
         request: correlated ? { requestId: "request-17", startTranslation: true } : null,
-        multipleDisplays: false,
+        multipleDisplays,
         emit(name, payload) {
           listeners.get(name)?.({ payload });
         },
@@ -62,7 +63,7 @@ async function openSelector(
         },
       };
     },
-    { dpi: scale, correlated, uiLanguage, savedRegion, showInScreenCapture },
+    { dpi: scale, correlated, uiLanguage, savedRegion, showInScreenCapture, multipleDisplays },
   );
   await page.goto("/selector.html");
   await expect.poll(() => page.locator("body").getAttribute("tabindex")).toBe("-1");
@@ -356,9 +357,7 @@ test("normal selection does not show the stream visibility switch", async ({ pag
   await expect(page.getByRole("switch")).toBeHidden();
 });
 
-test("on several screens the hint to move the window shows only while drawing", async ({
-  page,
-}) => {
+test("on several screens the hint to move the window stays up after drawing", async ({ page }) => {
   await openSelector(page, 1);
   const hint = page.locator("#screen-hint");
   await expect(hint).toBeHidden();
@@ -374,5 +373,15 @@ test("on several screens the hint to move the window shows only while drawing", 
   await page.mouse.down();
   await page.mouse.move(700, 360);
   await page.mouse.up();
-  await expect(hint).toBeHidden();
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "adjust");
+  await expect(hint).toBeVisible();
+});
+
+test("on several screens a remembered area still shows the hint to move the window", async ({
+  page,
+}) => {
+  const region = { x: 100, y: 180, width: 300, height: 75 };
+  await openSelector(page, 1, true, "en", region, false, true);
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "adjust");
+  await expect(page.locator("#screen-hint")).toBeVisible();
 });

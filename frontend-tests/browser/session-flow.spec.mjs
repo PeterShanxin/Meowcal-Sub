@@ -316,6 +316,10 @@ for (const region of [null, { x: 100, y: 180, width: 350, height: 100 }]) {
     await expect(home).toHaveAttribute("inert", "");
     await expect(home.locator(".home-action")).toContainText("Confirm in the selector…");
     await expect(home.locator(".home-action")).toBeDisabled();
+    await expect(home.locator(".home-action .home-shortcut")).toHaveCount(0);
+    const fits = (element) => element.scrollWidth <= element.clientWidth;
+    expect(await home.locator(".home-action").evaluate(fits)).toBe(true);
+    expect(await home.locator(".home-action > span").evaluate(fits)).toBe(true);
     expect(await boxes()).toEqual(before);
     await page.evaluate(() => window.sessionTest.confirm(null));
     await expect(home).not.toHaveAttribute("inert", "");

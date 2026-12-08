@@ -96,9 +96,8 @@ body[data-phase="error"] .hint-error {
     display: inline-flex;
 }
 
-/* Only while drawing: once a box is placed, the screen has been accepted. */
+/* A remembered area opens straight into adjusting, so the hint stays up in every phase. */
 .screen-hint {
-    display: none;
     position: fixed;
     top: 74px;
     left: 50%;
@@ -113,10 +112,6 @@ body[data-phase="error"] .hint-error {
     white-space: nowrap;
     pointer-events: none;
     z-index: 100;
-}
-
-body[data-phase="draw"] .screen-hint:not([hidden]) {
-    display: block;
 }
 
 .hint .icon {

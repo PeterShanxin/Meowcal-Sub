@@ -167,9 +167,9 @@ move Home. To switch screens, stop translation, move Home, and select the area
 again.
 
 **Unreleased — screen hint in the selector.** Home no longer shows the notice.
-With multiple displays, the area selector shows a hint while you draw: if the
-video is on another screen, press <kbd>Esc</kbd>, move Meowcal Sub there, and
-select again.
+With multiple displays, the area selector shows a hint, including when it opens
+on a remembered area: if the video is on another screen, press <kbd>Esc</kbd>,
+move Meowcal Sub there, and select again.
 
 If the capture screen disconnects, or its position, resolution, or scaling
 changes, translation stops and the overlay hides. Reconnecting does not resume
