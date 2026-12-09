@@ -9,7 +9,14 @@ it("measures Core source and rejects a file above the production ceiling", () =>
   const root = mkdtempSync(path.join(tmpdir(), "meowcal-core-ratchet-"));
   const source = fileURLToPath(new URL("../../scripts/", import.meta.url));
   try {
-    for (const directory of ["scripts", "config", "src", "src-tauri/src", "core/src", "services/feedback"]) {
+    for (const directory of [
+      "scripts",
+      "config",
+      "src",
+      "src-tauri/src",
+      "core/src",
+      "services/feedback",
+    ]) {
       mkdirSync(path.join(root, directory), { recursive: true });
     }
     for (const file of ["check-maintainability.mjs", "maintainability-ratchet.mjs"]) {
