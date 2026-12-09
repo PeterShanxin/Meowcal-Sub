@@ -2,39 +2,39 @@
 
 .instructions,
 .screen-hint {
-  animation: bar-drop 260ms var(--ease-out) both;
+  animation: bar-drop 340ms var(--ease-out) both;
 }
 
 .screen-hint {
-  animation-delay: 70ms;
+  animation-delay: 90ms;
 }
 
 .hint {
-  animation: hint-in 180ms var(--ease-out) both;
+  animation: hint-in 240ms var(--ease-out) both;
 }
 
 .action-buttons.visible {
-  animation: bar-rise 220ms var(--ease-out) both;
+  animation: bar-rise 320ms var(--ease-out) 40ms both;
 }
 
 @keyframes bar-drop {
   from {
     opacity: 0;
-    transform: translate(-50%, -8px);
+    transform: translate(-50%, -16px) scale(0.96);
   }
 }
 
 @keyframes bar-rise {
   from {
     opacity: 0;
-    transform: translate(-50%, 6px);
+    transform: translate(-50%, 14px) scale(0.96);
   }
 }
 
 @keyframes hint-in {
   from {
     opacity: 0;
-    transform: translateY(2px);
+    transform: translateY(5px);
   }
 }
 

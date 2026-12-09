@@ -293,6 +293,11 @@ kbd {
     background: var(--surface-menu);
 }
 
+/* The bar floats over any picture, so hover stays opaque too. */
+.action-buttons .secondary-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text-1) 8%, var(--surface-menu));
+}
+
 /* The bar scales with the hint at the top, so both read at one size on any display. */
 .action-buttons {
     font-size: var(--hint-font);
