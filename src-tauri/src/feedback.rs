@@ -28,8 +28,19 @@ pub struct Preview {
     snapshot_id: String,
     receiver_origin: String,
     version: &'static str,
+    windows: String,
     stages: Vec<Stage>,
     materials: Vec<Material>,
+}
+
+/// The public Windows label for the running OS, e.g. `Windows 11 (build 26300)`.
+pub(crate) fn windows_label() -> String {
+    windows_label_for(windows_version::OsVersion::current().build)
+}
+
+fn windows_label_for(build: u32) -> String {
+    let name = if build >= 22000 { "11" } else { "10" };
+    format!("Windows {name} (build {build})")
 }
 
 fn text_material(kind: &'static str, label: &'static str, text: String) -> Material {
@@ -77,6 +88,7 @@ impl Preview {
                 .map(|url| url.origin().ascii_serialization())
                 .unwrap_or_default(),
             version: env!("CARGO_PKG_VERSION"),
+            windows: windows_label(),
             stages,
             materials,
         }
@@ -252,6 +264,14 @@ pub(crate) fn preview_with_translation() -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_label_names_the_generation_by_build() {
+        assert_eq!(super::windows_label_for(19045), "Windows 10 (build 19045)");
+        assert_eq!(super::windows_label_for(21999), "Windows 10 (build 21999)");
+        assert_eq!(super::windows_label_for(22000), "Windows 11 (build 22000)");
+        assert_eq!(super::windows_label_for(26300), "Windows 11 (build 26300)");
+    }
+
     use super::*;
     #[test]
     fn unrelated_reports_cannot_evict_the_current_fault() {

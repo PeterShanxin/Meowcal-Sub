@@ -18,6 +18,7 @@ import {
 
 const DAILY_REPORTS = 120;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const WINDOWS = /^Windows (10|11) \(build \d{4,6}\)$/;
 const VERSION = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/;
 
 const reply = (status, fields = {}) =>
@@ -30,7 +31,10 @@ function metadata(request) {
   const id = request.headers.get("X-Report-Id");
   const type = request.headers.get("X-Report-Type");
   const version = request.headers.get("X-App-Version");
-  return UUID.test(id) && validType(type) && VERSION.test(version) ? { id, type, version } : null;
+  const windows = request.headers.get("X-App-Windows");
+  return UUID.test(id) && validType(type) && VERSION.test(version)
+    ? { id, type, version, ...(WINDOWS.test(windows) ? { windows } : {}) }
+    : null;
 }
 
 async function mayDownload(request, env) {

@@ -26,9 +26,11 @@
   border-radius: 14px;
   box-shadow: 0 24px 80px var(--shadow-deep);
 }
+.feedback-dialog {
+  flex-direction: column;
+}
 .feedback-dialog[open] {
   display: flex;
-  flex-direction: column;
 }
 @media (max-width: 671px) {
   .feedback-dialog[open] {

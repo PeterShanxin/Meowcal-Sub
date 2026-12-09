@@ -5,7 +5,7 @@ import "./public-boundary.test.mjs";
 import "./markdown.test.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appBotLogin, installationToken } from "./github.mjs";
+import { appBotLogin, installationToken, issuePayload } from "./github.mjs";
 
 const privateSample = "synthetic-subtitle-only-for-tests";
 const requestId = "93fbdec5-1c22-4efd-8926-c547809064b3";
@@ -337,7 +337,7 @@ test("public report and encrypted evidence stay in separate destinations", async
   });
   assert.equal(f.issues[0].title, publicIssue.title);
   assert.match(f.issues[0].body, /Add a delay slider for CJK\. &#64;fixture &#35;12/);
-  assert.match(f.issues[0].body, /App version: `0.12.2` · OS: Windows/);
+  assert.match(f.issues[0].body, /App version: `0.12.2`/);
   assert.match(f.issues[0].body, /Encrypted diagnostics \(maintainers only\)/);
   assert.ok(!f.issues[0].body.includes(privateSample));
   assert.deepEqual([...f.stored.values()][0], new TextEncoder().encode(archive));
@@ -347,6 +347,20 @@ test("public report and encrypted evidence stay in separate destinations", async
     409,
   );
   assert.equal(f.issues.length, 1);
+});
+
+test("public issue appends the Windows label only when the app sent one", () => {
+  const report = {
+    id: requestId,
+    version: "0.12.2",
+    publicIssue: { title: "t", description: "d", basic: true },
+  };
+  const body = (extra) => issuePayload({ ...report, ...extra }).body;
+  assert.match(
+    body({ windows: "Windows 11 (build 26300)" }),
+    /App version: `0.12.2` · Windows 11 \(build 26300\)/,
+  );
+  assert.ok(!body({}).includes("Windows"));
 });
 
 test("public text-only report creates no archive and opt-out omits system details", async (t) => {

@@ -69,6 +69,7 @@ export function renderEditor(
       ><span>${t("Issue title")}</span
       ><input
         name="issue-title"
+        autocomplete="off"
         maxlength="240"
         class="feedback-title"
         required
@@ -97,6 +98,7 @@ export function renderEditor(
         </div>
         <textarea
           id="feedback-body"
+          autocomplete="off"
           maxlength="20000"
           rows="5"
           required

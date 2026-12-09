@@ -71,6 +71,14 @@ export class FeedbackDialog extends LitElement {
       this.loading = false;
     }
   }
+  /** The draft stays rendered until the close transition ends so the fading panel keeps its layout. */
+  private async clearAfterClose() {
+    const draft = this.draft;
+    const dialog = this.dialog;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished));
+    if (draft === this.draft && !dialog.open) this.clear();
+  }
   private clear() {
     this.querySelector<FeedbackHistory>("meowcal-feedback-history")?.dismiss();
     this.draft.dispose();
@@ -229,7 +237,7 @@ export class FeedbackDialog extends LitElement {
       class="feedback-dialog"
       aria-labelledby="feedback-heading"
       @close=${(e: Event) => {
-        if (e.target === this.dialog) this.clear();
+        if (e.target === this.dialog) void this.clearAfterClose();
       }}
       @dragover=${(e: DragEvent) => {
         if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
@@ -322,6 +330,7 @@ export class FeedbackDialog extends LitElement {
         ${renderPreview(
           d,
           d.basic ? (p?.version ?? "") : "",
+          p?.windows ?? "",
           (id, occurrence) => {
             d.body = removeImageReference(d.body, id, occurrence);
             this.edited();
@@ -342,7 +351,7 @@ export class FeedbackDialog extends LitElement {
                 d.basic = (e.target as HTMLInputElement).checked;
                 this.edited();
               }}
-            />${t("Include app version and Windows")}</label
+            />${t("Include app and Windows version")}</label
           >
           <button
             type="button"

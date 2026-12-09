@@ -112,6 +112,7 @@ async fn upload(
         .header("content-type", "application/octet-stream")
         .header("x-report-id", req_id.to_string())
         .header("x-app-version", env!("CARGO_PKG_VERSION"))
+        .header("x-app-windows", crate::feedback::windows_label())
         .header("x-report-type", category)
         .body(payload)
         .send()

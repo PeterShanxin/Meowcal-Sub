@@ -139,7 +139,7 @@ and translations stored only on this PC, capped at 256 MiB. Treat those files as
 Once the engine and recognition language are installed, OCR and translation
 can run offline; online video playback may still need its own connection.
 
-**Unreleased.** Feedback previews your public Markdown, inline screenshots, and files you choose to share. Other attachments and selected diagnostics are encrypted for maintainers. App version and Windows details are opt-in.
+**Unreleased.** Feedback previews your public Markdown, inline screenshots, and files you choose to share. Other attachments and selected diagnostics are encrypted for maintainers. The app and Windows versions are included in the public issue unless you clear them.
 
 Update checks run on app startup at most once a day, or when you choose
 **Settings → Engine and updates → Check for updates**. An application update is

@@ -28,7 +28,10 @@ export function issuePayload(report) {
   const issue = report.publicIssue;
   if (issue) {
     const sections = [issue.markdown ?? plainText(issue.description)];
-    if (issue.basic) sections.push("App version: `" + report.version + "` · OS: Windows");
+    if (issue.basic)
+      sections.push(
+        "App version: `" + report.version + "`" + (report.windows ? " · " + report.windows : ""),
+      );
     if (issue.attached) {
       sections.push(
         "[Encrypted diagnostics (maintainers only)](https://github.com/" +

@@ -19,6 +19,7 @@ meowcal-feedback-history {
   cursor: pointer;
 }
 .feedback-history-button {
+  anchor-name: --feedback-history-button;
   min-height: 30px;
   gap: 5px;
   white-space: nowrap;
@@ -37,20 +38,29 @@ meowcal-feedback-history:has(:popover-open) .feedback-history-button,
   position: fixed;
   inset: auto;
   top: calc(anchor(--feedback-header bottom) + 6px);
-  right: calc(anchor(--feedback-header right) + 12px);
+  right: anchor(--feedback-history-button right);
   width: min(376px, calc(100vw - 56px));
   max-height: min(480px, calc(100dvh - 110px));
   margin: 0;
   padding: 10px 12px;
   color: var(--text-1);
   background: var(--surface-menu);
-  border: 1px solid var(--line-control);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  box-shadow: 0 12px 28px var(--shadow-deep);
+  box-shadow: 0 10px 26px -10px var(--shadow-deep);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   font-size: 13px;
+}
+@media (max-width: 480px) {
+  .feedback-history-popover {
+    right: calc(anchor(--feedback-header right) + 12px);
+  }
+}
+.feedback-history-popover:not(:has(ul)) {
+  width: max-content;
+  min-width: 200px;
 }
 .feedback-history-popover p {
   margin: 4px 0;

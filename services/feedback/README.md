@@ -49,7 +49,7 @@ exactly these fields:
 | --- | --- |
 | `title` | 1–120 characters after trimming, without control characters |
 | `description` | 1–10,000 characters of Markdown after trimming |
-| `basic` | Boolean. If true, publish the app version and Windows label. |
+| `basic` | Boolean. If true, publish the app version and the Windows label from `X-App-Windows`, when valid. |
 | `encrypted` | Client-reported count of private items, 0–64. Use zero only when there is no archive. |
 | `files` | Up to eight public files, each with only `name`, `type` and integer byte `size`. |
 
@@ -88,7 +88,7 @@ locate the objects. Confirm the issue and delivery state before removing them.
 
 ## Delivery and recovery
 
-`POST /v1/reports` accepts binary age v1 data with a known content length, `Content-Type: application/octet-stream`, a random v4 UUID in `X-Report-Id`, a three-part release version in `X-App-Version`, and a category in `X-Report-Type`. A confirmed delivery returns `{"issueNumber":184}`. Editing a draft creates a new ID. Retrying an unchanged draft keeps its ID and first accepted ciphertext.
+`POST /v1/reports` accepts binary age v1 data with a known content length, `Content-Type: application/octet-stream`, a random v4 UUID in `X-Report-Id`, a three-part release version in `X-App-Version`, an optional label such as `Windows 11 (build 26300)` in `X-App-Windows`, and a category in `X-Report-Type`. A confirmed delivery returns `{"issueNumber":184}`. Editing a draft creates a new ID. Retrying an unchanged draft keeps its ID and first accepted ciphertext.
 
 The ledger reserves issuance before calling GitHub. If GitHub confirms rejection, the next user retry may create the issue. If GitHub might have accepted the request, the service keeps the reservation and looks up the fixed feedback reference on retry after 30 seconds. Only an issue authored by this GitHub App's bot account can complete recovery; the Worker reads the App's slug from GitHub to identify it. Search indexing delay can keep a report pending. If delivery remains uncertain, inspect the app's issue history and the ledger before clearing a reservation. A second create request could duplicate the report.
 

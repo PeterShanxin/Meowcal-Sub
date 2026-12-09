@@ -11,6 +11,7 @@ const encryptedLine = (n: number) => t("Encrypted for maintainers only: {count}"
 export function renderPreview(
   draft: FeedbackDraft,
   version: string,
+  windows: string,
   remove: (id: number, occurrence: number) => void,
   open: (url: string) => void,
   locked: boolean,
@@ -38,7 +39,7 @@ export function renderPreview(
               </ul>`
           : nothing
       }
-      ${version ? html`<p class="feedback-muted">${t("App version: {version} · OS: Windows", { version })}</p>` : nothing}
+      ${version ? html`<p class="feedback-muted">${t("App version: {version} · {windows}", { version, windows })}</p>` : nothing}
     </article>
     ${encrypted ? html`<p class="feedback-private-count">${icon("shield")} ${encryptedLine(encrypted)}</p>` : nothing}
   </section>`;
