@@ -23,6 +23,7 @@ use tracing::info;
 // Import our custom modules
 use meowcal_sub::app_state::AppState;
 use meowcal_sub::commands;
+use meowcal_sub::selector_window;
 use meowcal_sub::sync_utils::lock_or_recover;
 use meowcal_sub::{http_server, legacy_translate_locally};
 
@@ -137,6 +138,12 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .register_uri_scheme_protocol(selector_window::SNAPSHOT_SCHEME, |ctx, request| {
+            selector_window::snapshot_response(
+                &ctx.app_handle().state::<AppState>().selector_snapshot,
+                request.uri().path(),
+            )
+        })
         .manage(meowcal_sub::translation_shortcuts::ShortcutRuntime::default())
         .on_page_load(meowcal_sub::window_lifecycle::handle_page_load)
         // Set up the system tray icon

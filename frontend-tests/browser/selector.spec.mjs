@@ -28,7 +28,7 @@ async function openSelector(
           async invoke(command, args) {
             window.selectorTest.calls.push({ command, args });
             if (command === "get_selector_snapshot")
-              return { selectionId: 17, width: 3120, height: 2080, dataUrl: "" };
+              return { selectionId: 17, width: 3120, height: 2080, imageUrl: "" };
             if (command === "get_capture_region") return savedRegion;
             if (command === "get_settings")
               return { uiLanguage, overlay: { showInScreenCapture, fontSize: 28 } };
@@ -139,7 +139,7 @@ test("reopening the selector replaces its token and clears an unavailable screen
       selectionId: 18,
       width: 3120,
       height: 2080,
-      dataUrl: "",
+      imageUrl: "",
     }),
   );
   await expect(page.locator("#desktop-snapshot")).not.toHaveAttribute("src");

@@ -44,7 +44,7 @@ async function openApp(settings, url = "/", desktop = false, snapshot = null) {
         get_capture_region: region,
         get_display_context: { multipleDisplays: false, region },
         get_area_selection_request: { startTranslation: true },
-        get_selector_snapshot: snapshot ? { dataUrl: snapshot, selectionId: 1 } : null,
+        get_selector_snapshot: snapshot ? { imageUrl: snapshot, selectionId: 1 } : null,
         is_translation_running: false,
         show_main_after_setup: null,
         set_overlay_click_through: null,
