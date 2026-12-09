@@ -1,0 +1,52 @@
+/* Selector motion: the bars settle in from where they sit, and a new hint fades up. */
+
+.instructions,
+.screen-hint {
+  animation: bar-drop 260ms var(--ease-out) both;
+}
+
+.screen-hint {
+  animation-delay: 70ms;
+}
+
+.hint {
+  animation: hint-in 180ms var(--ease-out) both;
+}
+
+.action-buttons.visible {
+  animation: bar-rise 220ms var(--ease-out) both;
+}
+
+@keyframes bar-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+@keyframes bar-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .instructions,
+  .screen-hint,
+  .hint,
+  .action-buttons.visible {
+    animation: none;
+  }
+}
+
+[data-reduce-motion="true"] :is(.instructions, .screen-hint, .hint, .action-buttons.visible) {
+  animation: none;
+}
