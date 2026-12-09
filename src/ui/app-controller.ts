@@ -17,7 +17,7 @@ import { ShortcutController, type ShortcutMonitor as Monitor } from "./shortcut-
 import { defaultSettings, mergeSettings, recognitionPresets } from "./settings-defaults";
 import { UpdateController } from "./update-controller";
 import { SettingsWriter } from "./settings-writer";
-import { settingsAfterRefresh, settingsSaveFeedback } from "./settings-feedback";
+import { settingsAfterRefresh } from "./settings-feedback";
 import { EngineStatusController } from "./engine-status-controller";
 import { SessionStatusController } from "./session-status-controller";
 import { DisplayController } from "./display-controller";
@@ -61,9 +61,7 @@ export class AppController {
   readonly automatic = new AutomaticProfile(this);
   readonly shortcuts = new ShortcutController(this);
   private updates = new UpdateController((patch) => this.publish(patch));
-  private settingsWriter = new SettingsWriter((save) =>
-    this.publish(settingsSaveFeedback(this.snapshot, save)),
-  );
+  private settingsWriter = new SettingsWriter((save) => this.publish({ settingsSave: save }));
 
   constructor(
     private readonly subscriber: (snapshot: UiSnapshot) => void,
@@ -307,10 +305,8 @@ export class AppController {
     if (this.snapshot.settingsRead === "error")
       throw new Error("Couldn’t load settings. Check the app connection and try again.");
     if (silent) return this.settingsWriter.save(this.snapshot.settings);
-    await this.settingsWriter.retry().then(
-      () => this.publish({ notice: "Settings saved" }),
-      () => {}, // The writer already published the error and retained the edit.
-    );
+    // The writer already published the error and retained the edit.
+    await this.settingsWriter.retry().catch(() => {});
   }
   private async editSettings(edit: (settings: AppSettings) => void): Promise<void> {
     const settings = structuredClone(this.snapshot.settings);

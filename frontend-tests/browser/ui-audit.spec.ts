@@ -175,8 +175,8 @@ test("failed settings edits can be retried and survive reload", async ({ page })
   await page.getByRole("button", { name: "About", exact: true }).click({ trial: true });
   failSave = false;
   await page.getByRole("button", { name: "Retry save" }).click();
-  await expect(page.getByRole("status")).toContainText("Settings saved");
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Translation", exact: true }).click();

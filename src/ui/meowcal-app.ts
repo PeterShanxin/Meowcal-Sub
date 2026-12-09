@@ -249,20 +249,17 @@ export class MeowcalApp extends LitElement {
       </div>`;
     }
     const unsaved = !error && settingsSave.kind === "error";
-    const saving = !error && settingsSave.kind === "saving";
-    if (!error && !notice && !unsaved && !saving) return nothing;
+    if (!error && !notice && !unsaved) return nothing;
     const message: MessagePresentation = error
       ? describeError(error)
       : {
           text: unsaved
             ? t("Changes aren’t saved. Retry to keep your settings.")
-            : saving
-              ? t("Saving settings…")
-              : t(notice ?? "", this.snapshot.noticeParameters),
+            : t(notice ?? "", this.snapshot.noticeParameters),
           action: null,
         };
     // A notice published while work is still running describes that work.
-    const working = saving || (!error && this.snapshot.busy !== "idle");
+    const working = !error && this.snapshot.busy !== "idle";
     const failed = Boolean(error || unsaved);
     const glyph = failed ? icon("alert") : working ? icon("spinner", "spin") : icon("check-circle");
     return html`
@@ -294,7 +291,7 @@ export class MeowcalApp extends LitElement {
             : nothing
         }
         ${
-          !unsaved && !saving
+          !unsaved
             ? html`<button
                 type="button"
                 class="toast-dismiss"

@@ -116,20 +116,12 @@ describe("AppController settings persistence", () => {
     }
   });
 
-  it("keeps successful settings feedback visible for 4 seconds", async () => {
-    vi.useFakeTimers();
+  it("publishes no notice for a successful settings save", async () => {
     const { controller } = createController(vi.fn().mockResolvedValue(undefined));
     await controller.initialize();
     controller.setScreen("settings");
     await controller.setLogLevel("off");
-    expect(controller.current()).toMatchObject({
-      settingsSave: { kind: "idle" },
-      notice: "Settings saved",
-    });
-    await vi.advanceTimersByTimeAsync(3999);
-    expect(controller.current().notice).toBe("Settings saved");
-    await vi.advanceTimersByTimeAsync(1);
-    expect(controller.current().notice).toBeNull();
+    expect(controller.current()).toMatchObject({ settingsSave: { kind: "idle" }, notice: null });
     controller.dispose();
   });
 
@@ -844,10 +836,10 @@ describe("AppController settings persistence", () => {
 
     await controller.stop();
     await vi.advanceTimersByTimeAsync(3000);
-    await controller.saveSettings();
+    await controller.stop();
     await vi.advanceTimersByTimeAsync(3000);
 
-    expect(controller.current().notice).toBe("Settings saved");
+    expect(controller.current().notice).toBe("Translation stopped");
     controller.dispose();
   });
 
@@ -1345,7 +1337,7 @@ describe("settings write recovery", () => {
     expect(controller.current().settings.translation.enableContextAware).toBe(true);
     await controller.saveSettings();
     expect(controller.current().settingsSave).toEqual({ kind: "idle" });
-    expect(controller.current().notice).toBe("Settings saved");
+    expect(controller.current().notice).toBeNull();
     expect(invoke.mock.calls.at(-1)?.[1]?.settings.translation.enableContextAware).toBe(true);
     controller.dispose();
   });
