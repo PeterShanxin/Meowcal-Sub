@@ -390,14 +390,20 @@ investigation:
 
 ## Report a problem safely
 
-Open **Feedback** in the main title bar or **Report error** beside
-an error. Choose a type and enter a description. The error entry includes the
-available diagnostics for the fault. A suggestion only needs a description.
-You can leave the description empty when
-using **Report error**, even if a previous draft had an invalid description.
-Review the basic diagnostics and select any additional evidence you want the
-maintainers to see. A selected screenshot or subtitle can reveal what you watched.
-Logging Off still allows a written report. Opening the form does not change your log level.
+In v0.14.0, open **Feedback** in the main title bar or **Report error** beside
+an error. Check the public preview before you send. Anyone can see the title and
+description on GitHub. Your app version and Windows details are public only if
+you choose to share them. Remove anything you want to keep private.
+
+The app encrypts the screenshots, subtitles, and other diagnostics you choose
+to send. Only maintainers can open them. The service deletes its encrypted
+copy 30 days after the issue closes. The public issue stays on GitHub.
+You can send written feedback even with logging off. Opening the form does not
+change your log level. If sending fails, the app keeps your draft.
+
+In the older encrypted form, the public issue shows only the report type,
+app version, and report number. The title and description of old reports are
+not republished when you update.
 
 **Unreleased.** Choose a feedback type, enter an issue title, and write the body in Markdown. Paste a screenshot into the body or drop it there. The public preview shows where it will appear on GitHub. Remove it from the preview or delete its Markdown reference to leave it out. Public screenshots and image attachments are shared as static PNGs with the original metadata removed. In a narrow window, switch between **Write** and **Preview**.
 
@@ -406,16 +412,6 @@ Choose **Add attachment** or drop a file. Attachments start with **Encrypt** on.
 Select **Include app version and Windows** to share those details publicly. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. If the issue would exceed 65,536 characters including public links and the footer, shorten the body or remove public files. If the app reports a changed draft or expired upload, choose **Post** again. After posting, choose **Open** to view the issue or **Copy link** to share it.
 
 **Unreleased.** In the feedback header, choose **My feedback** to see up to 100 issues you posted from this app profile on this computer. The list stores only the issue number, title, type and posting date. Choose **Open** or **Copy link** to revisit or share an issue. **Remove from list** removes the record from this computer and leaves the issue on GitHub.
-
-The service deletes its copy of any encrypted diagnostic files after the issue
-has been closed for 30 days. The public issue remains visible.
-
-In the released form, choose **Send** to encrypt and submit the description, diagnostics, and selected
-materials. The public GitHub issue shows the type, version, and report number.
-Only the team maintaining the app can see your report and attachments.
-We automatically delete them 30 days after we close your feedback.
-The public issue remains visible.
-If sending fails, the form keeps your draft for another attempt.
 
 1. Note the app version (**Settings → About**), Windows build
    (`winver`), and whether the PC is x64 or ARM64.
