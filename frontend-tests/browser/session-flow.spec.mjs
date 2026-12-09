@@ -81,7 +81,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
             };
           if (command === "save_settings") app.pointerDisplay = "display-b";
           if (command === "get_display_context")
-            return { multipleDisplays: app.multipleDisplays ?? false, region: app.region };
+            return { multipleDisplays: false, region: app.region };
           if (command === "is_translation_running") return app.running;
           if (["get_engine_status", "refresh_engine_status", "make_engine_ready"].includes(command))
             return { phase: "ready" };
@@ -175,14 +175,21 @@ test("the first area selection fits the zoomed minimum window", async ({ page })
   });
 });
 
-for (const width of [320, 900]) {
+for (const width of [320, 680, 900]) {
   test(`saved area actions fit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
     await openMain(page);
+    const buttons = page.locator(".home-actions .primary-button");
+    for (const button of await buttons.all()) {
+      expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true,
+      );
+    }
     const select = await page.getByRole("button", { name: "Select subtitle area" }).boundingBox();
     const start = await page.getByRole("button", { name: "Start with saved area" }).boundingBox();
     expect(select.x).toBeGreaterThanOrEqual(0);
     expect(start.x + start.width).toBeLessThanOrEqual(width);
+    if (width === 680) return;
     if (width === 320) {
       expect(Math.abs(select.width - start.width)).toBeLessThan(1);
       expect(start.y).toBeGreaterThanOrEqual(select.y + select.height);
@@ -230,7 +237,6 @@ for (const width of [320, 560, 900]) {
       [{ engine: { phase: "preparing" } }, "Warming up translation"],
       [{ engine: { phase: "error" }, error: "Engine check failed" }, "Translation needs a repair"],
       [{ engine: { phase: "backendUnavailable" } }, "Start the browser backend"],
-      [{ multipleDisplays: true }, greeting],
       [{ settings: ocrSettings, ocrLanguages: [] }, "Install the recognition language"],
     ];
     for (const [patch, title] of cases) {
@@ -242,7 +248,6 @@ for (const width of [320, 560, 900]) {
           running: false,
           notice: null,
           error: null,
-          multipleDisplays: false,
           engine: { phase: "ready" },
           ...next,
         });
@@ -318,6 +323,12 @@ for (const region of [null, { x: 100, y: 180, width: 350, height: 100 }]) {
     await expect(home).toHaveAttribute("inert", "");
     await expect(home.locator(".home-action")).toContainText("Confirm in the selector…");
     await expect(home.locator(".home-action")).toBeDisabled();
+    await expect(home.locator(".home-action .home-shortcut")).toHaveCount(0);
+    expect(
+      await home
+        .locator(".home-action")
+        .evaluate((button) => button.scrollWidth <= button.clientWidth),
+    ).toBe(true);
     expect(await boxes()).toEqual(before);
     await page.evaluate(() => window.sessionTest.confirm(null));
     await expect(home).not.toHaveAttribute("inert", "");
@@ -423,21 +434,9 @@ test("an interrupted startup preserves its recovery instruction and offers Start
   await expect(page.getByRole("alert")).toContainText("Switch to the Compatibility profile");
 });
 
-test("display targeting notice survives confirmation and invalidation still stops the session", async ({
-  page,
-}) => {
+test("display invalidation stops a running session", async ({ page }) => {
   await openMain(page);
-  await page.evaluate(() => {
-    window.sessionTest.multipleDisplays = true;
-    window.sessionTest.emit("display-context-changed", null);
-  });
-  await expect(page.locator(".display-notice")).toHaveText(
-    "Multiple displays detected. The screen containing this window will be used.",
-  );
   await startConfirmed(page);
-  await expect(page.locator(".display-notice")).toHaveText(
-    "The selected screen stays in use during translation.",
-  );
   await page.evaluate(() => {
     window.sessionTest.running = false;
     window.sessionTest.region = null;

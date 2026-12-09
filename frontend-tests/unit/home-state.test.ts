@@ -27,7 +27,6 @@ function snapshot(patch: Partial<UiSnapshot> = {}): UiSnapshot {
     settingsSave: { kind: "idle" },
     screen: "home",
     busy: "idle",
-    multipleDisplays: false,
     settings: {
       logging: { level: "basic" },
       sourceLanguage: "zh-CN",

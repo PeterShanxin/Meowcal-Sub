@@ -7,14 +7,16 @@ async function openSelector(
   uiLanguage = "en",
   savedRegion = null,
   showInScreenCapture = false,
+  multipleDisplays = false,
 ) {
   await page.addInitScript(
-    ({ dpi, correlated, uiLanguage, savedRegion, showInScreenCapture }) => {
+    ({ dpi, correlated, uiLanguage, savedRegion, showInScreenCapture, multipleDisplays }) => {
       const listeners = new Map();
       window.selectorTest = {
         calls: [],
         failure: null,
         request: correlated ? { requestId: "request-17", startTranslation: true } : null,
+        multipleDisplays,
         emit(name, payload) {
           listeners.get(name)?.({ payload });
         },
@@ -35,6 +37,8 @@ async function openSelector(
               showInScreenCapture = args.overlayEdit.value;
             }
             if (command === "get_area_selection_request") return window.selectorTest.request;
+            if (command === "get_display_context")
+              return { multipleDisplays: window.selectorTest.multipleDisplays, region: null };
             if (
               ["set_capture_region", "complete_area_selection"].includes(command) &&
               window.selectorTest.failure
@@ -59,7 +63,7 @@ async function openSelector(
         },
       };
     },
-    { dpi: scale, correlated, uiLanguage, savedRegion, showInScreenCapture },
+    { dpi: scale, correlated, uiLanguage, savedRegion, showInScreenCapture, multipleDisplays },
   );
   await page.goto("/selector.html");
   await expect.poll(() => page.locator("body").getAttribute("tabindex")).toBe("-1");
@@ -351,4 +355,33 @@ test("a large selection can turn off stream visibility without changing the crop
 test("normal selection does not show the stream visibility switch", async ({ page }) => {
   await openSelector(page, 1, true, "en", { x: 100, y: 180, width: 300, height: 75 }, true);
   await expect(page.getByRole("switch")).toBeHidden();
+});
+
+test("on several screens the hint to move the window stays up after drawing", async ({ page }) => {
+  await openSelector(page, 1);
+  const hint = page.locator("#screen-hint");
+  await expect(hint).toBeHidden();
+  await page.evaluate(() => {
+    window.selectorTest.multipleDisplays = true;
+    window.selectorTest.emit("selector-opened", null);
+  });
+  await expect(hint).toHaveText(
+    "Video on another screen? Press Esc, move Meowcal Sub there, and select again.",
+  );
+  await expect(hint).toBeVisible();
+  await page.mouse.move(200, 300);
+  await page.mouse.down();
+  await page.mouse.move(700, 360);
+  await page.mouse.up();
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "adjust");
+  await expect(hint).toBeVisible();
+});
+
+test("on several screens a remembered area still shows the hint to move the window", async ({
+  page,
+}) => {
+  const region = { x: 100, y: 180, width: 300, height: 75 };
+  await openSelector(page, 1, true, "en", region, false, true);
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "adjust");
+  await expect(page.locator("#screen-hint")).toBeVisible();
 });

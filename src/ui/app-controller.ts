@@ -40,7 +40,6 @@ export class AppController {
     busy: "loading",
     settings: structuredClone(defaultSettings),
     region: null,
-    multipleDisplays: false,
     engine: null,
     ocrLanguages: new Set(),
     running: false,

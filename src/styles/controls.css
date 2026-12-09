@@ -48,8 +48,25 @@
 }
 
 .primary-button .icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+}
+
+/* Keys shown inside Home's primary buttons. */
+.home-shortcut {
+  flex: none;
+  padding-inline: 0.25rem;
+  font: inherit;
+  font-size: 0.75em;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+
+/* A row too narrow for label and keys alike keeps the label whole. */
+@container (max-width: 279px) {
+  .home-shortcut {
+    display: none;
+  }
 }
 
 .primary-button.compact {

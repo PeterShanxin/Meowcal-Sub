@@ -79,6 +79,7 @@
 }
 
 .home-actions {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -95,14 +96,15 @@
   flex: none;
 }
 
-.home-actions.has-saved-area {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+/* Side by side at 1 : 1.2 while both labels fit in full; otherwise one per row. */
+.has-saved-area .primary-button {
+  flex: 1 1 0;
+  min-width: max-content;
+  padding-inline: 12px;
 }
 
-.has-saved-area .primary-button {
-  min-width: 0;
-  padding-inline: 12px;
+.has-saved-area .home-saved-action {
+  flex-grow: 1.2;
 }
 
 /* Beside the saved-area start, choosing a new area is the lesser action. */
@@ -133,8 +135,22 @@
   .home-description-slot {
     min-height: 60px;
   }
-  .home-actions.has-saved-area {
-    grid-template-columns: minmax(0, 1fr);
+}
+
+/* A larger window gets a larger Home rather than wider margins. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .home-content,
+  .session-panel {
+    width: min(100%, 640px);
+  }
+
+  .home-screen h1 {
+    font-size: 36px;
+    line-height: 42px;
+  }
+
+  .home-title {
+    min-height: 84px;
   }
 }
 
@@ -169,13 +185,6 @@
   }
 }
 
-.display-notice {
-  margin: 8px 0 0;
-  color: var(--text-3);
-  font-size: 12px;
-  line-height: 18px;
-}
-
 .support-line {
   display: inline-flex;
   align-items: center;
@@ -184,15 +193,6 @@
   margin-top: 10px;
   color: var(--text-3);
   font-size: var(--type-caption);
-}
-
-.home-shortcut {
-  flex: none;
-  padding-inline: 0.25rem;
-  font: inherit;
-  font-size: 0.75em;
-  opacity: 0.78;
-  white-space: nowrap;
 }
 
 /* =============================================================================

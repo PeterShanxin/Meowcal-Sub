@@ -25,7 +25,7 @@ export function renderHome(
   const hasSavedArea = presentation.action === "start" && snapshot.region !== null;
   const shortcuts = snapshot.shortcuts?.active ? snapshot.shortcuts.config : null;
   const primaryShortcut =
-    presentation.action === "start"
+    presentation.action === "start" && !selecting
       ? shortcuts?.selectArea
       : presentation.action === "stop"
         ? shortcuts?.startSaved
@@ -88,7 +88,6 @@ export function renderHome(
               </p>`
             : nothing
         }
-        ${snapshot.multipleDisplays ? html`<p class="display-notice" role="status">${snapshot.running ? t("The selected screen stays in use during translation.") : t("Multiple displays detected. The screen containing this window will be used.")}</p>` : nothing}
       </div>
     </main>
   `;

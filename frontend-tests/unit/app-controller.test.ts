@@ -1393,7 +1393,7 @@ describe("AppController display-aware area confirmation", () => {
     });
     const { controller } = createController(invoke as TauriBridgeApi["invoke"], undefined, false);
     await controller.initialize();
-    expect(controller.current()).toMatchObject({ region: null, multipleDisplays: true });
+    expect(controller.current()).toMatchObject({ region: null });
     controller.dispose();
   });
 
@@ -1418,7 +1418,7 @@ describe("AppController display-aware area confirmation", () => {
     displayRegion = null;
     listeners.get("display-context-changed")?.({ payload: null });
     await vi.advanceTimersByTimeAsync(150);
-    expect(controller.current()).toMatchObject({ region: null, multipleDisplays: true });
+    expect(controller.current()).toMatchObject({ region: null });
     listeners.get("display-context-changed")?.({ payload: null });
     const reads = invoke.mock.calls.filter(([command]) => command === "get_display_context").length;
     controller.dispose();

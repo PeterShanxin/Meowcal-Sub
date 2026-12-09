@@ -64,6 +64,11 @@ button {
 }
 
 /* --- Hint bar: one phase at a time --- */
+/* Sized to the screen: 13px on a 1440px-wide display, up to 20px on a large TV. */
+body {
+    --hint-font: clamp(13px, 0.9vw, 20px);
+}
+
 .instructions {
     position: fixed;
     top: 24px;
@@ -71,13 +76,14 @@ button {
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: 12px;
-    height: 40px;
-    padding: 0 5px 0 16px;
+    gap: 0.92em;
+    height: 3.08em;
+    padding: 0 0.4em 0 1.23em;
     background: var(--surface-menu);
     border: 1px solid var(--line);
     border-radius: 999px;
     box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.7);
+    font-size: var(--hint-font);
     white-space: nowrap;
     cursor: default;
     z-index: 100;
@@ -86,8 +92,7 @@ button {
 .hint {
     display: none;
     align-items: center;
-    gap: 8px;
-    font-size: 13px;
+    gap: 0.6em;
 }
 
 body[data-phase="draw"] .hint-draw,
@@ -96,7 +101,27 @@ body[data-phase="error"] .hint-error {
     display: inline-flex;
 }
 
+/* A remembered area opens straight into adjusting, so the hint stays up in every phase. */
+.screen-hint {
+    position: fixed;
+    top: calc(34px + var(--hint-font) * 40 / 13);
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 0.48em 1.1em;
+    color: var(--text-2);
+    background: var(--surface-menu);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: calc(var(--hint-font) * 0.96);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 100;
+}
+
 .hint .icon {
+    width: 1.23em;
+    height: 1.23em;
     color: var(--accent);
 }
 
@@ -109,25 +134,24 @@ body[data-phase="error"] .hint-error {
 }
 
 kbd {
-    padding: 0 6px;
+    padding: 0 0.5em;
     color: var(--text-1);
     border: 1px solid var(--line-control);
-    border-radius: 4px;
-    font: 600 11.5px/18px "Segoe UI", sans-serif;
+    border-radius: 0.3em;
+    font: 600 0.88em/1.55 "Segoe UI", sans-serif;
 }
 
 .cancel-btn {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    height: 30px;
-    padding: 0 12px;
+    gap: 0.6em;
+    height: 2.3em;
+    padding: 0 0.92em;
     color: var(--text-2);
     background: transparent;
     border: 0;
     border-radius: 999px;
     font: inherit;
-    font-size: 13px;
     cursor: pointer;
 }
 
