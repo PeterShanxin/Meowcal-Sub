@@ -278,6 +278,17 @@ kbd {
     display: flex;
 }
 
+/* The bar floats over the user's screen, so the confirm needs an opaque fill. */
+.action-buttons .primary-button.compact:not(:disabled) {
+    color: var(--primary-ink);
+    background: var(--primary-fill);
+    border-color: transparent;
+}
+
+.action-buttons .primary-button.compact:hover:not(:disabled) {
+    background: var(--primary-fill-hover);
+}
+
 .action-buttons .secondary-button {
     height: 36px;
     padding: 0 14px;

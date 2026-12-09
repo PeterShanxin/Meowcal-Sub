@@ -21,6 +21,17 @@
   justify-self: end;
 }
 
+/* The wizard's forward action is the one main action of its screen. */
+.wizard-footer .primary-button.compact:not(:disabled) {
+  color: var(--primary-ink);
+  background: var(--primary-fill);
+  border-color: transparent;
+}
+
+.wizard-footer .primary-button.compact:hover:not(:disabled) {
+  background: var(--primary-fill-hover);
+}
+
 .step-indicator {
   display: flex;
   align-items: center;

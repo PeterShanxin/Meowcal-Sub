@@ -71,8 +71,8 @@
   --warning: #f5bc57;
   --danger: #ff7b8e;
 
-  --primary-fill: #e8eef7;
-  --primary-fill-hover: #f7f9fc;
+  --primary-fill: #b9c6dd;
+  --primary-fill-hover: #c9d4e6;
   --primary-ink: #0b0d12;
   --switch-on: #e8eef7;
   --switch-knob-on: #0b0d12;
@@ -80,7 +80,6 @@
   --scrollbar: rgba(141, 154, 180, 0.45);
   --shadow-deep: rgba(0, 0, 0, 0.6);
   --well: rgba(0, 0, 0, 0.25);
-  --fill-disabled: rgba(255, 255, 255, 0.1);
   --segment-on: rgba(255, 255, 255, 0.1);
   --track: rgba(255, 255, 255, 0.14);
   --thumb: #ffffff;
@@ -136,7 +135,6 @@
   --scrollbar: rgba(99, 105, 120, 0.45);
   --shadow-deep: rgba(20, 22, 28, 0.18);
   --well: rgba(20, 22, 28, 0.05);
-  --fill-disabled: rgba(20, 22, 28, 0.08);
   --segment-on: rgba(20, 22, 28, 0.07);
   --track: rgba(20, 22, 28, 0.14);
   --thumb: #ffffff;
@@ -191,7 +189,6 @@
   --scrollbar: rgba(143, 137, 178, 0.45);
   --shadow-deep: rgba(4, 2, 12, 0.6);
   --well: rgba(0, 0, 0, 0.25);
-  --fill-disabled: rgba(200, 190, 255, 0.1);
   --segment-on: rgba(160, 146, 243, 0.18);
   --track: rgba(200, 190, 255, 0.16);
   --thumb: #f2f0ff;
@@ -246,7 +243,6 @@
   --scrollbar: rgba(155, 144, 124, 0.45);
   --shadow-deep: rgba(0, 0, 0, 0.6);
   --well: rgba(0, 0, 0, 0.25);
-  --fill-disabled: rgba(255, 225, 170, 0.1);
   --segment-on: rgba(216, 179, 117, 0.16);
   --track: rgba(255, 225, 170, 0.14);
   --thumb: #f7f0e3;

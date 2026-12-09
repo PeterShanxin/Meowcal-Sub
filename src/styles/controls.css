@@ -25,7 +25,7 @@
   padding: 0 22px;
   color: var(--primary-ink);
   background: var(--primary-fill);
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 12px;
   font-size: 15px;
   font-weight: 600;
@@ -40,7 +40,8 @@
 .primary-button:disabled,
 .primary-button.compact:disabled {
   color: var(--text-3);
-  background: var(--fill-disabled);
+  background: transparent;
+  border-color: var(--line);
 }
 
 .primary-button:focus-visible {
@@ -81,6 +82,18 @@
 .primary-button.compact .icon {
   width: 16px;
   height: 16px;
+}
+
+/* Confirms inside dialogs and panels are tonal; the one main action of a
+   screen stays a solid fill. */
+.primary-button.compact {
+  color: var(--text-1);
+  background: color-mix(in srgb, var(--primary-fill) 14%, transparent);
+  border-color: color-mix(in srgb, var(--primary-fill) 28%, transparent);
+}
+
+.primary-button.compact:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary-fill) 22%, transparent);
 }
 
 .secondary-button {
