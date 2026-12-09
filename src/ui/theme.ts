@@ -57,12 +57,16 @@ export async function followAppAppearance(target: HTMLElement): Promise<void> {
     current = next;
     applyAppearance(target, next);
   };
+  let changes = 0;
   followSystemTheme(() => paint(current));
-  await window.TauriBridge.event.listen(APPEARANCE_EVENT, (event) =>
-    paint(normalizeAppearance(event.payload)),
-  );
+  await window.TauriBridge.event.listen(APPEARANCE_EVENT, (event) => {
+    changes += 1;
+    paint(normalizeAppearance(event.payload));
+  });
+  // A change broadcast while the saved choice is being read is newer than that read.
+  const changesBeforeRead = changes;
   const settings = await window.TauriBridge.invoke<{ appearance?: unknown }>("get_settings");
-  paint(normalizeAppearance(settings?.appearance));
+  if (changes === changesBeforeRead) paint(normalizeAppearance(settings?.appearance));
 }
 
 /** Publishes the island's spring to CSS as `--ease-spring` and `--motion-spring`. */

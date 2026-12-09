@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyAppearance,
+  followAppAppearance,
   followSystemTheme,
   installMotionTokens,
   normalizeAppearance,
@@ -119,5 +120,50 @@ describe("painting a theme", () => {
     installMotionTokens();
     expect(root.properties.get("--ease-spring")).toMatch(/^linear\(/);
     expect(root.properties.get("--motion-spring")).toMatch(/^\d+ms$/);
+  });
+});
+
+describe("following the main window's appearance", () => {
+  function bridge() {
+    let changed: (event: { payload: unknown }) => void = () => {};
+    let answer: (settings: unknown) => void = () => {};
+    const stub = {
+      event: {
+        listen: async (_: string, handler: typeof changed) => {
+          changed = handler;
+          return () => {};
+        },
+      },
+      invoke: () => new Promise((resolve) => (answer = resolve)),
+    };
+    return {
+      stub,
+      change: (payload: unknown) => changed({ payload }),
+      answer: (s: unknown) => answer(s),
+    };
+  }
+
+  it("keeps a change that arrives while the saved choice is still being read", async () => {
+    const tauri = bridge();
+    vi.stubGlobal("window", { ...window, TauriBridge: tauri.stub });
+    const island = element();
+    const following = followAppAppearance(island as unknown as HTMLElement);
+    await Promise.resolve();
+    tauri.change({ theme: "porcelain", reduceMotion: true });
+    tauri.answer({ appearance: { theme: "midnight", reduceMotion: false } });
+    await following;
+    expect(island.dataset.theme).toBe("porcelain");
+    expect(root.dataset.reduceMotion).toBe("true");
+  });
+
+  it("paints the saved choice when nothing changed meanwhile", async () => {
+    const tauri = bridge();
+    vi.stubGlobal("window", { ...window, TauriBridge: tauri.stub });
+    const island = element();
+    const following = followAppAppearance(island as unknown as HTMLElement);
+    await Promise.resolve();
+    tauri.answer({ appearance: { theme: "cinema", reduceMotion: false } });
+    await following;
+    expect(island.dataset.theme).toBe("cinema");
   });
 });
