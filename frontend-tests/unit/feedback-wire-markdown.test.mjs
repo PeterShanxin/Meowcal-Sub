@@ -9,19 +9,15 @@ describe("receiver Markdown destinations", () => {
     const example = "![example](attachment:0)";
     const literal = "~~~markdown\n" + example + "\n~~~~\n\n`" + example + "\\`";
     const wire = indexReferences(literal + "\n\n[moon](attachment:6)", files);
-    expect(wire.description).toBe(literal + "\n\n[moon](attachment:0)");
-    expect(wire.occurrences).toEqual([1, 0]);
-    expect(wire.imageReferences.size).toBe(0);
+    expect(wire).toBe(literal + "\n\n[moon](attachment:0)");
   });
 
-  it("counts image and link destinations inside raw HTML blocks", () => {
+  it("indexes image and link destinations inside raw HTML blocks", () => {
     const wire = indexReferences(
       "<div>\n![moon](attachment:6)\n[log](attachment:9)\n</div>",
       files,
     );
-    expect(wire.description).toBe("<div>\n![moon](attachment:0)\n[log](attachment:1)\n</div>");
-    expect(wire.occurrences).toEqual([1, 1]);
-    expect([...wire.imageReferences]).toEqual([0]);
+    expect(wire).toBe("<div>\n![moon](attachment:0)\n[log](attachment:1)\n</div>");
   });
 
   it("rejects out-of-range literal examples and destinations without a label", () => {
@@ -51,14 +47,10 @@ const drafts = [
 it.each(drafts)("indexes and expands the same destinations after %s", (_name, prefix) => {
   const source = prefix + "![screen](attachment:6) [again](attachment:6) [notes](attachment:9)";
   const wire = indexReferences(source, files);
-  expect(wire.description).toBe(
-    prefix + "![screen](attachment:0) [again](attachment:0) [notes](attachment:1)",
-  );
-  expect(wire.occurrences).toEqual([2, 1]);
-  expect([...wire.imageReferences]).toEqual([0]);
+  expect(wire).toBe(prefix + "![screen](attachment:0) [again](attachment:0) [notes](attachment:1)");
 
   const issue = markdownIssue(
-    { title: "Draft", description: wire.description, files: publicFiles },
+    { title: "Draft", description: wire, files: publicFiles },
     origin,
     ids,
   );

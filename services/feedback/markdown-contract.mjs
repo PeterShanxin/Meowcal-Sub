@@ -1,3 +1,6 @@
+export const REPOSITORY = "PeterShanxin/Meowcal-Sub";
+export const MAX_ISSUE_BODY = 65536;
+
 // Fences delimit literal examples. Only pass the intervening Markdown to the
 // inline destination rewriter. A closing fence can be longer than its opener.
 export function rewriteReferences(text, destination) {
@@ -87,4 +90,58 @@ export function encodedName(name) {
     /[!'()*]/g,
     (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
   );
+}
+
+// GitHub decodes HTML entities. Use a visible fullwidth sign even in URL-like prose.
+export function publicText(text) {
+  return text.replace(/(?<![a-z0-9])@|&commat;|&#(?:0*64(?!\d)|x0*40(?![a-f0-9]));?/gi, "＠");
+}
+
+function fileLabel(name) {
+  return publicText(name)
+    .replaceAll("&", "&amp;")
+    .replace(/[\\!`#()*+.[\]_^~|-]/g, "\\$&");
+}
+
+export function attachmentMarkdown(description, attachments, origin, ids) {
+  const files = attachments.map(({ name, type, size }, i) => ({
+    name,
+    type,
+    size,
+    url: origin + "/v1/files/" + ids[i] + "/" + encodedName(name),
+  }));
+  const embedded = new Set();
+  const source = publicText(description.trim());
+  for (const match of source.matchAll(/\battachment:(\d+)/g)) {
+    if (Number(match[1]) >= files.length) return null;
+  }
+  const rewritten = rewriteReferences(source, (index, image) => {
+    const file = files[index];
+    if (!file) return null;
+    if (image && file.type.startsWith("image/")) embedded.add(index);
+    return file.url;
+  });
+  if (rewritten === null) return null;
+
+  const list = files.flatMap((file, i) =>
+    embedded.has(i)
+      ? []
+      : ["- [" + fileLabel(file.name) + "](" + file.url + ") (" + file.size + " bytes)"],
+  );
+  return [rewritten, list.join("\n")].filter(Boolean).join("\n\n");
+}
+
+export function publicIssueBody(markdown, { basic, attached, encrypted, id, version, windows }) {
+  const sections = [markdown];
+  if (basic) sections.push("App version: `" + version + "`" + (windows ? " · " + windows : ""));
+  if (attached) {
+    sections.push(
+      "[Encrypted diagnostics (maintainers only)](https://github.com/" +
+        REPOSITORY +
+        "/actions/workflows/open-feedback.yml)" +
+        (encrypted ? " (" + encrypted + (encrypted === 1 ? " item)" : " items)") : ""),
+    );
+  }
+  sections.push("Feedback reference: `" + id + "`");
+  return sections.join("\n\n");
 }
