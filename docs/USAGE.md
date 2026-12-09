@@ -397,7 +397,7 @@ you choose to share them. Remove anything you want to keep private.
 
 The app encrypts the screenshots, subtitles, and other diagnostics you choose
 to send. Only maintainers can open them. The service deletes its encrypted
-copy 30 days after the issue closes. The public issue stays on GitHub.
+copy 30 days after the issue closes.
 You can send written feedback even with logging off. Opening the form does not
 change your log level. If sending fails, the app keeps your draft.
 

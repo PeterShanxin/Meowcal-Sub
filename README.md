@@ -131,7 +131,7 @@ Capture, recognition, and translation run locally. In v0.14.0, the feedback form
 shows what will go into a public GitHub issue before you send it, including the
 title and description. Only maintainers can open the encrypted diagnostics you
 choose to send. The service deletes its encrypted copy 30 days after the issue
-closes. The public issue stays on GitHub.
+closes.
 
 Production logs record support codes, timings, and counts, not subtitle text by default.
 The Local logs setting can opt into Verbose capture images, OCR text,
