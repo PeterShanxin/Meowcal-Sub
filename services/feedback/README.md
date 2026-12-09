@@ -34,7 +34,10 @@ archive. V3 publishes reviewed Markdown and the files the user marks public.
 **Provision public storage.** Create the R2 bucket `meowcal-feedback-public-files`
 and bind it as `PUBLIC_FILES` as shown in `wrangler.toml`. Keep direct public
 access disabled on both buckets. Leave the public bucket without an expiration
-rule. The Worker serves its objects through the public file route. The scheduled
+rule. The Worker serves its objects through the public file route only after the
+ledger confirms the linked issue and while public retention is active. Both
+successful and missing-file responses use `Cache-Control: no-store`. A pending
+receipt may temporarily leave an issue image unavailable until recovery. The scheduled
 job deletes public objects from this bucket and ciphertext from `ARCHIVES`.
 
 **Send a report.** Use `POST /v3/reports` with the v1 receipt headers, exact

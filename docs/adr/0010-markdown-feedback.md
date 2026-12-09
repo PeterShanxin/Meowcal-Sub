@@ -27,7 +27,10 @@ This supersedes the plain-text and public-image restrictions in
 
 The receiver hosts public files because the GitHub issue-creation API accepts
 text. A separate R2 bucket isolates public downloads from protected archives
-and supports removal of an individual file. The scheduled sweep deletes public
+and supports removal of an individual file. Staged files remain inaccessible
+until the ledger confirms the linked issue. Reads stop when deletion is
+recorded, even if object deletion must retry. The file route sends `no-store`
+for both successful and missing-file responses. The scheduled sweep deletes public
 files 30 days after verified issue closure. Reopening before expiry resets the
 clock. When GitHub confirms that the linked issue was deleted, the sweep removes
 the report's public files and ciphertext at once. Old issues can show broken images.

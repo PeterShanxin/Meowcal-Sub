@@ -45,7 +45,7 @@ test("v3 publishes Markdown and public bytes, and keeps the archive behind authe
     assert.equal(response.headers.get("Content-Type"), type);
     assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
     assert.equal(response.headers.get("Content-Security-Policy"), "default-src 'none'; sandbox");
-    assert.match(response.headers.get("Cache-Control"), /immutable/);
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
     assert.equal(
       response.headers.get("Content-Disposition")?.split(";")[0] ?? null,
       type === image.type ? null : "attachment",
