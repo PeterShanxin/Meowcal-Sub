@@ -1,3 +1,4 @@
+use crate::automatic::Backend;
 use crate::config::ManagedLocalRuntimeConfig;
 use crate::engine_gpu_gate::{effective_launch_policy, LaunchPolicy};
 use crate::engine_launch::Schedule;
@@ -27,8 +28,8 @@ static OWNED_RUNTIME: OnceLock<Mutex<Option<OwnedRuntime>>> = OnceLock::new();
 
 // Measured GPU readiness: 3-6 s idle, ~11 s under load, 19 to 30+ s under memory pressure (#107).
 const GPU_STARTUP_MAX: Duration = Duration::from_secs(45);
-fn readiness_deadline(overall: Instant, now: Instant, gpu_active: bool) -> Instant {
-    if !gpu_active {
+fn readiness_deadline(overall: Instant, now: Instant, backend: Backend) -> Instant {
+    if backend != Backend::Gpu {
         return overall;
     }
     now + std::cmp::min(GPU_STARTUP_MAX, overall.saturating_duration_since(now) / 2)
@@ -48,7 +49,7 @@ struct OwnedRuntime {
     child: Child,
     config: ManagedLocalRuntimeConfig,
     port: u16,
-    acceleration: &'static str,
+    backend: Backend,
 }
 
 pub fn endpoint_url(runtime: &ManagedLocalRuntimeConfig) -> String {
@@ -111,11 +112,11 @@ pub(crate) fn launch_arguments(
         "-c".to_string(),
         manifest.launch.context_size.to_string(),
         "-ngl".to_string(),
-        policy.gpu_layers.to_string(),
+        policy.offload_layers.to_string(),
     ];
     arguments.extend(crate::engine_launch::launch_args(
         &manifest.launch.extra_args,
-        if schedule == Schedule::Gpu {
+        if schedule == Schedule::Offload {
             crate::engine_launch::available_cores()
         } else {
             crate::engine_launch::cpu_parallelism()
@@ -147,6 +148,14 @@ fn start_with_policy(
     start_owned_backend(runtime, manifest, policy, None)
 }
 
+fn launch_schedule(policy: &LaunchPolicy) -> Schedule {
+    if policy.offload_layers > 0 {
+        Schedule::Offload
+    } else {
+        Schedule::Cpu
+    }
+}
+
 fn start_owned_backend(
     runtime: &ManagedLocalRuntimeConfig,
     manifest: &EngineManifest,
@@ -166,13 +175,6 @@ fn start_owned_backend(
     let executable = npu_executable
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(&runtime.executable_path));
-    let acceleration = if npu_executable.is_some() {
-        "npu"
-    } else if policy.gpu_active {
-        "gpu"
-    } else {
-        "cpu"
-    };
     let model = PathBuf::from(&runtime.model_path);
     if !executable.is_file() {
         return Err(format!(
@@ -194,7 +196,7 @@ fn start_owned_backend(
             .try_wait()
             .map_err(|error| format!("ENGINE_RUNTIME_STATUS: {error}"))?
             .is_none();
-        if running && same_runtime(&active.config, runtime) && active.acceleration == acceleration {
+        if running && same_runtime(&active.config, runtime) && active.backend == policy.backend {
             return Ok(format!("http://127.0.0.1:{}", active.port));
         }
         if running {
@@ -206,11 +208,7 @@ fn start_owned_backend(
     #[cfg(target_os = "windows")]
     crate::process_lifetime::reap_orphans(&executable);
     let selected_port = select_loopback_port(runtime.port)?;
-    let schedule = if policy.gpu_active {
-        Schedule::Gpu
-    } else {
-        Schedule::Cpu
-    };
+    let schedule = launch_schedule(policy);
     let args = launch_arguments(
         runtime,
         manifest,
@@ -218,13 +216,13 @@ fn start_owned_backend(
         &selected_port.to_string(),
         schedule,
     );
-    info!("HY-MT launch policy: {acceleration}");
-    let child = spawn_backend(&executable, args, npu_executable.is_some())?;
+    info!("HY-MT launch policy: {}", policy.backend.as_str());
+    let child = spawn_backend(&executable, args, policy.backend == Backend::Npu)?;
     *owned = Some(OwnedRuntime {
         child,
         config: runtime.clone(),
         port: selected_port,
-        acceleration,
+        backend: policy.backend,
     });
     Ok(format!("http://127.0.0.1:{selected_port}"))
 }
@@ -305,11 +303,11 @@ pub fn owned_pid() -> Option<u32> {
         .and_then(|owned| owned.as_ref().map(|active| active.child.id()))
 }
 
-pub fn owned_acceleration() -> Option<&'static str> {
+pub(crate) fn owned_backend() -> Option<Backend> {
     let mut owned = OWNED_RUNTIME.get()?.lock().ok()?;
     let active = owned.as_mut()?;
     match active.child.try_wait() {
-        Ok(None) => Some(active.acceleration),
+        Ok(None) => Some(active.backend),
         Ok(Some(_)) => {
             *owned = None;
             None

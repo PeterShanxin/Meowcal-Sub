@@ -356,7 +356,8 @@ Shared contracts have one owner before parallel decomposition begins:
   compatibility checks. UI modules never infer readiness from process names,
   ports, or model IDs.
 - Engine execution policy: the embedded manifest selects acceleration per
-  architecture. ARM64 runs the Adreno OpenCL path with full layer offload and
+  architecture. Core records the running backend separately from the launch
+  policy's layer offload. ARM64 runs the Adreno OpenCL path with full layer offload and
   the KV cache pinned to the CPU (`gpuLayers: 99` + `--no-kv-offload`); x64
   requests Vulkan offload (`gpuLayers: 99`). The pairing is mandatory: on the tested
   llama.cpp b10155 + Qualcomm Adreno/OpenCL driver combination, offloading

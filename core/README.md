@@ -59,6 +59,8 @@ The sample uses only bytes written during the current uninterrupted transfer.
 `Verifying the HY-MT model...` replace download progress during those stages.
 Optional acceleration uses `Acceleration download waiting for data.` and
 `Acceleration download reconnecting.` without a part number.
+The API 1 status field `acceleration` reports `cpu`, `gpu`, or `npu` for
+the running translation worker. It is `null` when Core has no running worker.
 Consumers verify version, API, required capabilities, IDs, and reply shape.
 
 | Method             | Parameters                                                                                            | Result                                                                                     |

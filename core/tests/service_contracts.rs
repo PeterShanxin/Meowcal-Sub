@@ -130,6 +130,7 @@ async fn initialization_is_versioned_and_status_never_installs_or_starts() {
         .unwrap();
     assert_eq!(status["installed"], false);
     assert_eq!(status["ready"], false);
+    assert_eq!(status.get("acceleration"), Some(&Value::Null));
     assert!(!base.exists());
     assert!(service
         .handle(request("ready", json!({})), &|_| {})
