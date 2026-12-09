@@ -139,7 +139,7 @@ export default {
               "Engine and model downloads for setup or repair",
               "Windows recognition-language installation when needed",
               "Application update checks and downloads",
-              "Sending encrypted feedback from the app. Only the team maintaining the app can see your report and attachments. We automatically delete them 30 days after we close your feedback.",
+              "Before sending feedback, the app shows what anyone can see on GitHub. Only maintainers can open encrypted diagnostics. The service deletes its encrypted copy 30 days after the issue closes.",
             ],
           },
         ],

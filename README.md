@@ -127,11 +127,12 @@ architecture, choose **Settings → Translation → Profile → Compatibility**.
 | --- | --- |
 | Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, Windows recognition-language installation when needed, and application update checks/downloads |
 
-Capture, recognition, and translation run locally. In the feedback
-form, pressing **Send** shares an encrypted report. You can preview and select
-individual subtitle samples or images. The public issue contains only the type,
-app version, and report identifier. Only the team maintaining the app can see your report and attachments.
-We automatically delete them 30 days after we close your feedback.
+Capture, recognition, and translation run locally. In v0.14.0, the feedback form
+shows what will go into a public GitHub issue before you send it, including the
+title and description. Only maintainers can open the encrypted diagnostics you
+choose to send. The service deletes its encrypted copy 30 days after the issue
+closes.
+
 Production logs record support codes, timings, and counts, not subtitle text by default.
 The Local logs setting can opt into Verbose capture images, OCR text,
 and translations stored only on this PC, capped at 256 MiB. Treat those files as private.
