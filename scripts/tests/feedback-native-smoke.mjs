@@ -171,6 +171,10 @@ async function captureViews(page, configFile) {
   // This produces a real save error without installing a model or sending data.
   await chmod(configFile, 0o444);
   try {
+    await page
+      .getByRole("navigation", { name: "设置分类" })
+      .getByRole("button", { name: "翻译", exact: true })
+      .click();
     await page.getByRole("switch", { name: /保持名称一致/ }).click();
     const reportError = page.getByRole("alert").getByRole("button", { name: "报告错误" });
     await expect(reportError).toBeVisible();

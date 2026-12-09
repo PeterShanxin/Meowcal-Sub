@@ -39,6 +39,10 @@ export async function verifyNativeUpdateNotes(page, output, installedVersion) {
   const notes = formatUpdateFeedNotes(readFileSync(release, "utf8"));
   const [major, minor, patch] = installedVersion.split(/[.+-]/, 3).map(Number);
   const version = `${major}.${minor}.${patch + 1}`;
+  await page
+    .getByRole("navigation", { name: "设置分类" })
+    .getByRole("button", { name: /^引擎与更新/ })
+    .click();
   const autoCheck = page.getByRole("switch", { name: /自动检查更新/ });
   if (await autoCheck.isChecked()) await autoCheck.click();
   await expect(autoCheck).not.toBeChecked();
