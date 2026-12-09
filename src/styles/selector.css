@@ -265,7 +265,7 @@ kbd {
     left: 50%;
     transform: translateX(-50%);
     display: none;
-    gap: 8px;
+    gap: 0.6em;
     width: max-content;
     max-width: calc(100vw - 24px);
     flex-wrap: wrap;
@@ -290,10 +290,25 @@ kbd {
 }
 
 .action-buttons .secondary-button {
-    height: 36px;
-    padding: 0 14px;
     background: var(--surface-menu);
-    font-size: 14px;
+}
+
+/* The bar scales with the hint at the top, so both read at one size on any display. */
+.action-buttons {
+    font-size: var(--hint-font);
+}
+
+.action-buttons :is(.primary-button.compact, .secondary-button) {
+    gap: 0.6em;
+    height: 2.6em;
+    padding: 0 1.1em;
+    border-radius: 0.75em;
+    font-size: 1em;
+}
+
+.action-buttons :is(.primary-button.compact, .secondary-button) .icon {
+    width: 1.15em;
+    height: 1.15em;
 }
 
 .action-buttons:has(.subtitle-space:not([hidden])) {
@@ -309,6 +324,7 @@ kbd {
     border: 1px solid var(--line-control);
     background: var(--surface-menu);
     color: var(--text-1);
+    font-size: 14px;
     text-align: start;
 }
 .subtitle-space[hidden] { display: none; }
