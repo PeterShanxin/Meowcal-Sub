@@ -60,6 +60,11 @@
   place-items: center;
   color: var(--text-2);
 }
+
+.feedback-header-icon .icon {
+  width: 22px;
+  height: 22px;
+}
 .feedback-header h2 {
   margin: 0;
   font: 600 19px/1.35 var(--font-display);
