@@ -180,6 +180,9 @@ meowcal-setup {
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  /* Reserved on both sides so a page that starts to scroll keeps its width and
+     its margins stay even. */
+  scrollbar-gutter: stable both-edges;
   scrollbar-color: var(--scrollbar) transparent;
 }
 

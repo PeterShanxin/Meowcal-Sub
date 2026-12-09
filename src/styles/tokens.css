@@ -74,7 +74,7 @@
   --primary-fill: #b9c6dd;
   --primary-fill-hover: #c9d4e6;
   --primary-ink: #0b0d12;
-  --switch-on: #e8eef7;
+  --switch-on: #b9c6dd;
   --switch-knob-on: #0b0d12;
 
   --scrollbar: rgba(141, 154, 180, 0.45);
@@ -126,10 +126,10 @@
   --warning: #a8650a;
   --danger: #c8283f;
 
-  --primary-fill: #1b1e26;
-  --primary-fill-hover: #2e323d;
+  --primary-fill: #4a5263;
+  --primary-fill-hover: #5a6376;
   --primary-ink: #ffffff;
-  --switch-on: #1b1e26;
+  --switch-on: #4a5263;
   --switch-knob-on: #ffffff;
 
   --scrollbar: rgba(99, 105, 120, 0.45);

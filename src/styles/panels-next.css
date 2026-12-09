@@ -57,11 +57,19 @@ fieldset.list {
   isolation: isolate;
 }
 
-/* The three rows and the preview fit the default 680x500 window without scrolling. */
+/* Every page fits the default 680x500 window without scrolling for nothing. */
 @media (max-height: 560px) {
-  .appearance-page {
-    gap: 8px;
-    padding-block: 12px;
+  .page {
+    gap: 6px;
+    padding-block: 10px;
+  }
+
+  .settings-pane {
+    gap: 6px;
+  }
+
+  .settings-side {
+    top: 10px;
   }
 }
 
