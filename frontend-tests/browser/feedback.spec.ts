@@ -8,6 +8,7 @@ const preview: FeedbackPreview = {
   snapshotId: "fixture-snapshot",
   receiverOrigin: "https://reports.example.test",
   version: "0.14.0",
+  windows: "Windows 11 (build 26300)",
   stages: [{ stage: "translation", status: "failed", elapsedMs: 1200, code: "TRANSLATION_FAILED" }],
   materials: [
     {
@@ -392,7 +393,7 @@ for (const narrow of [false, true]) {
     await expect(row(page, "observation.txt")).toContainText("Public (anyone can download)");
     await drop(page, "session-notes.txt", 18);
     await expect(row(page, "session-notes.txt").getByRole("switch")).toBeChecked();
-    await d.getByLabel("Include app version and Windows").check();
+    await d.getByLabel("Include app and Windows version").check();
     await shot("attachments");
     await d.getByText("Suggested diagnostics").click();
     await expect(d.getByLabel("Source and translation")).not.toBeChecked();
@@ -410,7 +411,9 @@ for (const narrow of [false, true]) {
     await postButton(page).focus();
     await page.keyboard.press("Control+Enter");
     const c = confirm(page);
-    await expect(c).toContainText("Inline images: 1. Public files: 1.");
+    await expect(c).toContainText("Your title and body will be public on GitHub.");
+    await expect(c).toContainText("1 image");
+    await expect(c).toContainText("1 file");
     await expect(c).toContainText("Encrypted for maintainers only: 2");
     await shot("confirm");
     const heights = await c
@@ -668,7 +671,7 @@ test("receiver limit counts the complete expanded issue in Unicode code points",
   await expect(row(page, name)).toContainText("Public (anyone can download)");
   await drop(page, "private.txt", 2);
   await expect(row(page, "private.txt").getByRole("switch")).toBeChecked();
-  await d.getByLabel("Include app version and Windows").check();
+  await d.getByLabel("Include app and Windows version").check();
   const worstUrl =
     preview.receiverOrigin +
     "/v1/files/" +
@@ -679,7 +682,7 @@ test("receiver limit counts the complete expanded issue in Unicode code points",
   const issueLink = "![図](" + worstUrl + ")";
   const suffix = [
     "- [" + "星".repeat(24) + "\\_\\(a\\)\\.bin](" + worstUrl + ") (3 bytes)",
-    "App version: `0.14.0` · OS: Windows",
+    "App version: `0.14.0` · Windows 11 (build 26300)",
     "[Encrypted diagnostics (maintainers only)](https://github.com/PeterShanxin/Meowcal-Sub/actions/workflows/open-feedback.yml) (1 item)",
     "Feedback reference: `" + "0".repeat(36) + "`",
   ].join("\n\n");
@@ -695,7 +698,7 @@ test("receiver limit counts the complete expanded issue in Unicode code points",
   await expect(d.getByRole("alert")).toHaveText(longBodyMessage);
   await expect(confirm(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.feedbackRequests)).toHaveLength(0);
-  await d.getByLabel("Include app version and Windows").uncheck();
+  await d.getByLabel("Include app and Windows version").uncheck();
   await postButton(page).click();
   await expect(confirm(page)).toBeVisible();
 });

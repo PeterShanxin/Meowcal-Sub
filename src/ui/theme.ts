@@ -47,6 +47,24 @@ export function applyAppearance(target: HTMLElement, preferences: AppearancePref
   target.dataset.theme = theme;
 }
 
+/**
+ * Keeps `target` in the main window's theme from a window of its own: reads the
+ * saved choice, then follows the main window's changes and Windows light/dark.
+ */
+export async function followAppAppearance(target: HTMLElement): Promise<void> {
+  let current = normalizeAppearance(null);
+  const paint = (next: AppearancePreferences) => {
+    current = next;
+    applyAppearance(target, next);
+  };
+  followSystemTheme(() => paint(current));
+  await window.TauriBridge.event.listen(APPEARANCE_EVENT, (event) =>
+    paint(normalizeAppearance(event.payload)),
+  );
+  const settings = await window.TauriBridge.invoke<{ appearance?: unknown }>("get_settings");
+  paint(normalizeAppearance(settings?.appearance));
+}
+
 /** Publishes the island's spring to CSS as `--ease-spring` and `--motion-spring`. */
 export function installMotionTokens(): void {
   const { duration, easing } = springCurve();

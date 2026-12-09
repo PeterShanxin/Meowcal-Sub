@@ -5,4 +5,63 @@ import "../scripts/tauri-bridge.js";
 import "../scripts/selector.js";
 
 import { initializeOverlayLocale } from "../scripts/overlay-i18n.js";
+import { followAppAppearance, installMotionTokens } from "../ui/theme";
+installMotionTokens();
 document.addEventListener("DOMContentLoaded", initializeOverlayLocale);
+document.addEventListener("DOMContentLoaded", () => void followAppAppearance(document.body));
+
+const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
+
+/* Resolves once two frames in a row arrive on time, so an animation started
+   afterwards is not eaten by the first paint of the full-screen snapshot. */
+async function framesSettled(limitMs = 700): Promise<void> {
+  const start = performance.now();
+  let last = await frame();
+  let smooth = 0;
+  while (smooth < 2 && last - start < limitMs) {
+    const now = await frame();
+    smooth = now - last < 24 ? smooth + 1 : 0;
+    last = now;
+  }
+}
+
+const LEAVE_MS = 140;
+
+declare global {
+  interface Window {
+    selectorLeave<T>(close: () => Promise<T>): Promise<T>;
+  }
+}
+
+/* The window is hidden and reused, and it shows its last frame when it opens
+   again. The bars play out before every close, so that frame has none and the
+   next open eases them in once instead of jumping from the old state. */
+window.selectorLeave = async (close) => {
+  document.body.classList.add("selector-leaving");
+  await new Promise((done) => setTimeout(done, LEAVE_MS));
+  await frame();
+  try {
+    return await close();
+  } catch (error) {
+    document.body.classList.remove("selector-leaving");
+    throw error;
+  }
+};
+
+// Each open eases the bars in once the desktop snapshot has decoded and painted.
+async function replayEntrance(): Promise<void> {
+  document.body.classList.remove("selector-leaving");
+  const bars = [...document.querySelectorAll(".instructions, .screen-hint")];
+  const animations = bars.flatMap((bar) => bar.getAnimations({ subtree: true }));
+  for (const animation of animations) {
+    animation.pause();
+    animation.currentTime = 0;
+  }
+  const snapshot = document.querySelector<HTMLImageElement>("#desktop-snapshot");
+  await snapshot?.decode().catch(() => undefined);
+  await framesSettled();
+  for (const animation of animations) animation.play();
+}
+document.addEventListener("DOMContentLoaded", () => {
+  void window.TauriBridge.event.listen("selector-opened", () => void replayEntrance());
+});

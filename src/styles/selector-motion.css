@@ -1,0 +1,128 @@
+/* Selector motion. The top bars arrive like the translation island: a dot
+   drops in with a small bounce, snaps open sideways, stretches a touch past its
+   width and settles, then shows its text. */
+
+.instructions,
+.screen-hint {
+  --dot: 1.375em;
+  --delay: 0ms;
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+  animation:
+    bar-drop 240ms var(--ease-bounce) var(--delay) both,
+    bar-open 300ms var(--ease-snap) calc(var(--delay) + 80ms) backwards,
+    bar-stretch 260ms var(--ease-out) calc(var(--delay) + 200ms),
+    content-in 160ms var(--ease-out) calc(var(--delay) + 240ms) both;
+}
+
+.screen-hint {
+  --dot: 1.2em;
+  --delay: 120ms;
+}
+
+/* The text waits until the bar has opened. */
+@property --content {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.instructions > * {
+  opacity: var(--content);
+}
+
+.screen-hint {
+  color: color-mix(in srgb, var(--text-2) calc(var(--content) * 100%), transparent);
+}
+
+.hint {
+  animation: hint-in 240ms var(--ease-out) both;
+}
+
+.action-buttons.visible {
+  animation: bar-rise 320ms var(--ease-out) 40ms both;
+}
+
+/* Before the window hides, the bars play out so its last frame is empty. */
+.selector-leaving :is(.instructions, .screen-hint) {
+  opacity: 0;
+  animation: bar-lift 140ms var(--ease-collapse) both;
+}
+
+.selector-leaving .action-buttons.visible {
+  opacity: 0;
+  animation: bar-sink 140ms var(--ease-collapse) both;
+}
+
+@keyframes bar-lift {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+
+@keyframes bar-sink {
+  to {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+
+@keyframes bar-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -16px);
+  }
+}
+
+@keyframes bar-open {
+  from {
+    clip-path: inset(0 calc(50% - var(--dot)) round 999px);
+  }
+  to {
+    clip-path: inset(0 0 round 999px);
+  }
+}
+
+@keyframes bar-stretch {
+  40% {
+    scale: 1.035 0.97;
+  }
+}
+
+@keyframes content-in {
+  from {
+    --content: 0;
+  }
+}
+
+@keyframes bar-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .instructions,
+  .screen-hint,
+  .hint,
+  .action-buttons.visible,
+  .selector-leaving :is(.instructions, .screen-hint, .action-buttons.visible) {
+    animation: none;
+  }
+}
+
+[data-reduce-motion="true"] :is(.instructions, .screen-hint, .hint, .action-buttons.visible),
+[data-reduce-motion="true"]
+  .selector-leaving
+  :is(.instructions, .screen-hint, .action-buttons.visible) {
+  animation: none;
+}

@@ -152,12 +152,9 @@
   text-decoration: underline;
 }
 .feedback-type-label {
-  display: inline-block;
-  font-size: 11px;
-  padding: 2px 7px;
-  color: var(--tag-ink);
-  border: 1px solid var(--tag-line);
-  border-radius: 20px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--type-caption);
 }
 .feedback-markdown {
   font-size: 14px;
@@ -269,11 +266,40 @@ dialog.feedback-confirm {
   width: min(420px, calc(100vw - 28px));
 }
 .feedback-confirm-body {
-  padding: 14px 20px;
+  padding: 14px 20px 18px;
   font-size: 14px;
+}
+.feedback-confirm-body > :last-child {
+  margin-bottom: 0;
 }
 .feedback-confirm-body p {
   margin: 4px 0 10px;
+}
+.feedback-confirm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.feedback-confirm-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  color: var(--text-2);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+}
+.feedback-confirm-private {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: 12px;
 }
 .feedback-confirm footer {
   display: flex;

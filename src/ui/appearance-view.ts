@@ -22,7 +22,7 @@ export function renderAppearance(
 
   return html`
     <main class="screen" aria-labelledby="appearance-title">
-      <div class="page">
+      <div class="page appearance-page">
         <header class="page-head">
           <h1 id="appearance-title" tabindex="-1">${t("Subtitle style")}</h1>
           <p>${t("Changes apply to live subtitles right away.")}</p>

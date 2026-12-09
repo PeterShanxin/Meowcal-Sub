@@ -2,9 +2,12 @@
   display: grid;
   align-content: start;
   gap: 14px;
-  width: min(100%, 680px);
+  /* Home, Subtitle style and Settings share one content column, at most 640px
+     wide. With the screen's ~14px scrollbar gutter on each side, 34px of
+     padding puts it about 48px in from the window edge. */
+  width: min(100%, 708px);
   margin-inline: auto;
-  padding: 22px 32px 24px;
+  padding: 22px 34px 24px;
 }
 
 .page-head {
@@ -47,12 +50,28 @@ fieldset.list {
   position: relative;
   display: grid;
   place-items: end center;
-  /* The preview takes the height a larger window spares, as a screen would. */
-  min-height: clamp(132px, 100vh - 400px, 45vh);
+  /* A taller window grows the preview a little, never past the rows below it. */
+  min-height: clamp(132px, 100vh - 400px, 200px);
   padding: 16px 16px 18px;
   overflow: hidden;
   border-radius: 14px;
   isolation: isolate;
+}
+
+/* Every page fits the default 680x500 window without scrolling for nothing. */
+@media (max-height: 560px) {
+  .page {
+    gap: 6px;
+    padding-block: 10px;
+  }
+
+  .settings-pane {
+    gap: 6px;
+  }
+
+  .settings-side {
+    top: 10px;
+  }
 }
 
 .subtitle-preview::before {
@@ -60,8 +79,7 @@ fieldset.list {
   inset: 0;
   z-index: -1;
   content: "";
-  background: url("../assets/cinematic-background.png") center 62% / cover no-repeat;
-  filter: brightness(0.85);
+  background: url("../assets/subtitle-preview-scene.webp") center 40% / cover no-repeat;
 }
 
 /* Painted like the live overlay plate, in one of the same two schemes. */
@@ -113,10 +131,13 @@ fieldset.list {
 }
 
 .settings-page {
-  grid-template-columns: 160px minmax(0, 1fr);
-  column-gap: 28px;
+  grid-template-columns: 150px minmax(0, 1fr);
+  column-gap: 20px;
   align-items: start;
-  width: min(100%, 880px);
+}
+
+.settings-page > .page-head {
+  grid-column: 1 / -1;
 }
 
 /* The section list stays in view while a long section scrolls. */
@@ -190,53 +211,6 @@ fieldset.list {
     min-height: 30px;
     border-radius: 999px;
   }
-}
-
-.about-identity {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  margin: 18px 0 30px;
-}
-
-.about-identity h2 {
-  margin: 0;
-  color: var(--text-1);
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 600;
-}
-
-.about-identity a {
-  margin-top: 6px;
-  color: var(--text-2);
-  font-size: var(--type-caption);
-  text-decoration: none;
-}
-
-.about-identity a:hover {
-  text-decoration: underline;
-}
-
-.about-version {
-  color: var(--text-3);
-  font-size: var(--type-caption);
-}
-
-.about-content {
-  max-width: 520px;
-  margin: 0 auto;
-  color: var(--text-2);
-  font-size: var(--type-caption);
-  line-height: 1.6;
-}
-
-.about-content a {
-  color: var(--accent);
-}
-
-.about-content > p {
-  margin-bottom: 18px;
 }
 
 .update-notes {

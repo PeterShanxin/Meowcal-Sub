@@ -17,7 +17,9 @@ test("v3 publishes Markdown and public bytes, and keeps the archive behind authe
     encrypted: 2,
     files: [image, binary],
   };
-  const result = await send(f, meta, [png, bin, archive]);
+  const result = await send(f, meta, [png, bin, archive], {
+    headers: { "X-App-Windows": "Windows 11 (build 26300)" },
+  });
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), { issueNumber: 1 });
   const { title, body } = f.issues[0];
@@ -33,7 +35,11 @@ test("v3 publishes Markdown and public bytes, and keeps the archive behind authe
   );
   assert.ok(body.includes("**Frame** ![screen](" + urls[0] + ")"));
   assert.ok(body.includes("[＠org/team](" + urls[1] + ")"));
-  assert.ok(body.includes("3 bytes") && body.includes("0.12.2") && body.includes("Windows"));
+  assert.ok(
+    body.includes("3 bytes") &&
+      body.includes("0.12.2") &&
+      body.includes("Windows 11 (build 26300)"),
+  );
   assert.match(body, /Encrypted.*2 items/);
   assert.ok(!body.includes("fixturefixture"));
   for (const [url, type, bytes] of [

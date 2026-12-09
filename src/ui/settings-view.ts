@@ -24,6 +24,7 @@ export interface SettingsActions {
   onUiLanguage(value: UiLanguage): void;
   onAppearance(next: AppearancePreferences): void;
   onSection(section: SettingsSection): void;
+  onFeedback(): void;
   onLogLevel(level: LogLevel): void;
   onTranslationShortcuts(config: ShortcutConfig): void;
   onRecognition(value: Recognition): void;
@@ -267,7 +268,7 @@ function renderSection(
         ${renderDeveloper(snapshot, actions)}`,
       );
     case "about":
-      return renderAbout(snapshot.appVersion);
+      return renderAbout(snapshot.appVersion, actions);
   }
 }
 
@@ -281,10 +282,10 @@ export function renderSettings(
   return html`
     <main class="screen" aria-labelledby="settings-title">
       <div class="page settings-page">
+        <header class="page-head">
+          <h1 id="settings-title" tabindex="-1">${t("Settings")}</h1>
+        </header>
         <div class="settings-side">
-          <header class="page-head">
-            <h1 id="settings-title" tabindex="-1">${t("Settings")}</h1>
-          </header>
           ${renderSettingsNav(sections, shown, isUpdateAvailable(snapshot.update), actions.onSection)}
         </div>
         <section class="settings-pane" aria-label=${sectionLabel(shown)}>

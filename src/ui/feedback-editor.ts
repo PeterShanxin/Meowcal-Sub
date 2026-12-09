@@ -61,7 +61,7 @@ export function renderEditor(
           edited();
         }}
       >
-        <option value="" disabled ?selected=${!v.type}>${t("Choose a type")}</option>
+        <option value="" disabled hidden ?selected=${!v.type}>${t("Choose a type")}</option>
         ${Object.entries(feedbackTypes).map(([k, label]) => html`<option value=${k} ?selected=${v.type === k}>${t(label)}</option>`)}
       </select></label
     >
@@ -69,6 +69,7 @@ export function renderEditor(
       ><span>${t("Issue title")}</span
       ><input
         name="issue-title"
+        autocomplete="off"
         maxlength="240"
         class="feedback-title"
         required
@@ -97,6 +98,7 @@ export function renderEditor(
         </div>
         <textarea
           id="feedback-body"
+          autocomplete="off"
           maxlength="20000"
           rows="5"
           required

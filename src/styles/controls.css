@@ -25,7 +25,7 @@
   padding: 0 22px;
   color: var(--primary-ink);
   background: var(--primary-fill);
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 12px;
   font-size: 15px;
   font-weight: 600;
@@ -40,7 +40,8 @@
 .primary-button:disabled,
 .primary-button.compact:disabled {
   color: var(--text-3);
-  background: var(--fill-disabled);
+  background: transparent;
+  border-color: var(--line);
 }
 
 .primary-button:focus-visible {
@@ -81,6 +82,19 @@
 .primary-button.compact .icon {
   width: 16px;
   height: 16px;
+}
+
+/* Confirms inside dialogs and panels are tonal; the one main action of a
+   screen stays a solid fill. A light theme can opt back into the solid fill
+   through the --confirm-* tokens, where a tonal grey reads as disabled. */
+.primary-button.compact {
+  color: var(--confirm-ink, var(--text-1));
+  background: var(--confirm-fill, color-mix(in srgb, var(--primary-fill) 14%, transparent));
+  border-color: var(--confirm-line, color-mix(in srgb, var(--primary-fill) 28%, transparent));
+}
+
+.primary-button.compact:hover:not(:disabled) {
+  background: var(--confirm-fill-hover, color-mix(in srgb, var(--primary-fill) 22%, transparent));
 }
 
 .secondary-button {

@@ -52,6 +52,7 @@ function fixture({
     t,
     window: {
       TauriBridge: { invoke },
+      selectorLeave: (close) => close(),
       __TAURI__: {
         core: { invoke: coreInvoke },
         window: {

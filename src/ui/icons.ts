@@ -32,6 +32,9 @@ const glyphs: Record<IconName, SVGTemplateResult> = {
   ring: svg`<circle cx="12" cy="12" r="8.5" />`,
   spinner: svg`<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5" />`,
   shield: svg`<path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z" /><path d="M9 12l2 2 4-4" />`,
+  image: svg`<rect x="3.5" y="5" width="17" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.5" /><path d="m4 17 5-4.5 3.5 3L15 13l5 4.5" />`,
+  lock: svg`<rect x="5" y="10.5" width="14" height="9.5" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />`,
+  paperclip: svg`<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14 7.5" />`,
   clock: svg`<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.2 2" />`,
   info: svg`<circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.8v.1" />`,
   text: svg`<path d="M3.5 18L8 6h1l4.5 12M5.2 14h6.6M16.5 18v-5.8M16.5 12.8c.6-1 1.5-1.5 2.6-1.5 1.3 0 2.4 1 2.4 2.6V18" />`,
@@ -73,7 +76,7 @@ export function brandLogo(): TemplateResult {
       width="16"
       height="11.5"
       rx="2.5"
-      fill="#191b21"
+      style="fill: var(--logo-card, #191b21)"
       stroke="currentColor"
       stroke-width="1.6"
     />

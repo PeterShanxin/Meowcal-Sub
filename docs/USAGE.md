@@ -392,8 +392,9 @@ investigation:
 
 In v0.14.0, open **Feedback** in the main title bar or **Report error** beside
 an error. Check the public preview before you send. Anyone can see the title and
-description on GitHub. Your app version and Windows details are public only if
-you choose to share them. Remove anything you want to keep private.
+description on GitHub. The app and Windows versions are added to the public
+issue unless you clear **Include app and Windows version**. Remove anything you
+want to keep private.
 
 The app encrypts the screenshots, subtitles, and other diagnostics you choose
 to send. Only maintainers can open them. The service deletes its encrypted
@@ -409,7 +410,7 @@ not republished when you update.
 
 Choose **Add attachment** or drop a file. Attachments start with **Encrypt** on. Turn it off to make that file downloadable by anyone. Selected diagnostics are always encrypted for maintainers. You can share up to 8 public files, including inline screenshots, at most 10 MiB each and 20 MiB in total. The encrypted archive can hold up to 64 selected items and must fit in 16 MiB.
 
-Select **Include app version and Windows** to share those details publicly. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. If the issue would exceed 65,536 characters including public links and the footer, shorten the body or remove public files. If the app reports a changed draft or expired upload, choose **Post** again. After posting, choose **Open** to view the issue or **Copy link** to share it.
+**Include app and Windows version** is on by default and adds both to the public issue; clear it to leave it out. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. If the issue would exceed 65,536 characters including public links and the footer, shorten the body or remove public files. If the app reports a changed draft or expired upload, choose **Post** again. After posting, choose **Open** to view the issue or **Copy link** to share it.
 
 **Unreleased.** In the feedback header, choose **My feedback** to see up to 100 issues you posted from this app profile on this computer. The list stores only the issue number, title, type and posting date. Choose **Open** or **Copy link** to revisit or share an issue. **Remove from list** removes the record from this computer and leaves the issue on GitHub.
 

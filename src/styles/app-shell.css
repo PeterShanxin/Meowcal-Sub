@@ -29,8 +29,26 @@ input {
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 1.5px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Chromium shows the ring after a click as soon as any key is pressed; the
+   last input device decides instead. Text fields keep their own focus style. */
+[data-input="pointer"]
+  :is(button, input:is([type="range"], [type="checkbox"], [type="radio"]), a):focus-visible {
+  outline: none;
+}
+
+[data-input="pointer"] .theme-choice:has(:focus-visible) .theme-swatch,
+[data-input="pointer"] .language-option:has(:focus-visible) {
+  outline: none;
+}
+
+/* Containers and headings take focus from script, not from the keyboard. */
+dialog:focus-visible,
+[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
 button:disabled,
@@ -162,6 +180,9 @@ meowcal-setup {
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  /* Reserved on both sides so a page that starts to scroll keeps its width and
+     its margins stay even. */
+  scrollbar-gutter: stable both-edges;
   scrollbar-color: var(--scrollbar) transparent;
 }
 
@@ -226,17 +247,22 @@ meowcal-setup {
    MESSAGES
    ============================================================================= */
 
+/* Floats above the page, clear of the navigation, so showing it never reflows
+   the content underneath. */
 .toast {
-  grid-row: 3;
+  position: absolute;
+  z-index: 20;
+  right: 12px;
+  bottom: 68px;
+  left: 12px;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: calc(100% - 24px);
   max-width: 640px;
   min-height: 44px;
   max-height: 40dvh;
   overflow: auto;
-  margin: 6px auto;
+  margin: 0 auto;
   padding: 6px 8px 6px 12px;
   color: var(--text-1);
   background: var(--surface-menu);
@@ -250,14 +276,6 @@ meowcal-setup {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.app-frame:has(.toast) {
-  grid-template-rows: 32px minmax(0, 1fr) auto 60px;
-}
-
-.app-frame:has(.toast) .app-nav {
-  grid-row: 4;
 }
 
 .toast.error {
@@ -314,8 +332,8 @@ meowcal-setup {
     grid-template-rows: 32px minmax(0, 1fr) 46px;
   }
 
-  .app-frame:has(.toast) {
-    grid-template-rows: 32px minmax(0, 1fr) auto 46px;
+  .toast {
+    bottom: 54px;
   }
 
   .nav-track {

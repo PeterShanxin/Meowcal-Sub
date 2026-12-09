@@ -23,7 +23,9 @@ test("the audit preview keeps app language across a stale settings save and relo
   await page.goto(origin);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("combobox", { name: "App language" }).selectOption("zh-CN");
-  await expect(page.getByRole("status")).toContainText("设置已保存");
+  await expect
+    .poll(async () => (await (await request.get(settingsUrl)).json()).uiLanguage)
+    .toBe("zh-CN");
   await request.post(settingsUrl, { data: { ...previous, sourceLanguage: "ja-JP" } });
   await page.reload();
   await expect(page.getByRole("button", { name: "翻译语言" })).toContainText("日语");

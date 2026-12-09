@@ -28,6 +28,7 @@ export interface FeedbackPreview {
   snapshotId: string;
   receiverOrigin: string;
   version: string;
+  windows: string;
   stages: Array<{ stage: string; status: string; elapsedMs: number | null; code: string | null }>;
   materials: FeedbackMaterial[];
 }

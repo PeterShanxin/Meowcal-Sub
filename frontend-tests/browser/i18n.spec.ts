@@ -62,7 +62,7 @@ test("an unsaved language remains explicit and can be retried", async ({ page })
   backend.allowSave();
   await page.getByRole("button", { name: "重新保存" }).click();
   await expect.poll(() => backend.stored().uiLanguage).toBe("zh-CN");
-  await expect(page.getByRole("status")).toContainText("设置已保存");
+  await expect(page.getByRole("alert")).toHaveCount(0);
   expect(backend.settingsWrites()).toBe(0);
 });
 

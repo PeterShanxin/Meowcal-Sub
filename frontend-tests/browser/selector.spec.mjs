@@ -18,7 +18,7 @@ async function openSelector(
         request: correlated ? { requestId: "request-17", startTranslation: true } : null,
         multipleDisplays,
         emit(name, payload) {
-          listeners.get(name)?.({ payload });
+          for (const callback of listeners.get(name) ?? []) callback({ payload });
         },
       };
       Object.defineProperty(window, "screenX", { value: -1560 });
@@ -48,7 +48,7 @@ async function openSelector(
         },
         event: {
           async listen(name, callback) {
-            listeners.set(name, callback);
+            listeners.set(name, [...(listeners.get(name) ?? []), callback]);
             return () => {};
           },
           async emit() {},

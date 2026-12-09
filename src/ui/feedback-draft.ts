@@ -14,7 +14,7 @@ export class FeedbackDraft {
   type: FeedbackType | "";
   title = "";
   body = "";
-  basic = false;
+  basic = true;
   files: DraftFile[] = [];
   selected = new Set<string>();
   requestId = crypto.randomUUID();

@@ -35,7 +35,7 @@ export function checkedDescription(
   }
   const sections = [];
   if (list.length) sections.push(list.join("\n"));
-  if (draft.basic) sections.push("App version: `" + preview.version + "` · OS: Windows");
+  if (draft.basic) sections.push("App version: `" + preview.version + "` · " + preview.windows);
   if (encrypted)
     sections.push(
       `[Encrypted diagnostics (maintainers only)](${diagnosticsUrl}) (${encrypted} ${encrypted === 1 ? "item" : "items"})`,

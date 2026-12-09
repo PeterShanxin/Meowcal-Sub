@@ -466,9 +466,9 @@ async function confirmSelection(startTranslation = Boolean(state.request?.startT
     try {
         if (state.request) {
             const { scaleFactor: scale, ...region } = regionData;
-            await window.TauriBridge.invoke('complete_area_selection', {
+            await window.selectorLeave(() => window.TauriBridge.invoke('complete_area_selection', {
                 requestId: state.request.requestId, region, scaleFactor: scale, selectionId: state.selectionId, startTranslation,
-            });
+            }));
         } else {
             await window.__TAURI__.core.invoke('set_capture_region', { ...regionData, selectionId: state.selectionId });
             await closeWindow();
@@ -504,9 +504,9 @@ async function cancelSelection() {
     state.isSaving = true;
     try {
         if (state.request) {
-            await window.TauriBridge.invoke('complete_area_selection', {
+            await window.selectorLeave(() => window.TauriBridge.invoke('complete_area_selection', {
                 requestId: state.request.requestId, region: null,
-            });
+            }));
         } else await closeWindow();
         resetSelection();
     } catch (error) {
@@ -518,7 +518,7 @@ async function cancelSelection() {
 }
 
 async function closeWindow() {
-    await window.TauriBridge.invoke('close_area_selector');
+    await window.selectorLeave(() => window.TauriBridge.invoke('close_area_selector'));
 }
 
 

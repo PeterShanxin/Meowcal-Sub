@@ -30,11 +30,11 @@
   text-underline-offset: 0.15em;
 }
 
-.model-license details p {
+.model-terms p {
   margin-block: 8px;
 }
 
-.model-license pre {
+.model-terms pre {
   max-height: 220px;
   overflow: auto;
   white-space: pre-wrap;
