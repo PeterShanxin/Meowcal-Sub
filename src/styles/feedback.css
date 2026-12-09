@@ -58,12 +58,7 @@
 .feedback-header-icon {
   display: grid;
   place-items: center;
-  width: 29px;
-  height: 29px;
-  color: var(--tag-ink);
-  background: var(--tag-fill);
-  border: 1px solid var(--tag-line);
-  border-radius: 8px;
+  color: var(--text-2);
 }
 .feedback-header h2 {
   margin: 0;
