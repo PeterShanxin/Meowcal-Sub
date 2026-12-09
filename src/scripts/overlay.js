@@ -120,10 +120,10 @@ async function getScaleFactor() {
 async function setOverlayClickThrough(ignore) {
     if (!overlayState.clickThroughEnabled) return;
     if (overlayState.isClickThrough === ignore) return;
-    if (!window.__TAURI__?.core?.invoke) return;
+    if (!window.TauriBridge.isTauri) return;
 
     try {
-        await window.__TAURI__.core.invoke('set_overlay_click_through', { ignore });
+        await window.TauriBridge.invoke('set_overlay_click_through', { ignore });
         overlayState.isClickThrough = ignore;
     } catch (e) {
         console.warn('Failed to set overlay click-through:', e);
@@ -361,7 +361,7 @@ async function initOverlay() {
     });
 
     try {
-        const region = await window.__TAURI__.core.invoke('get_capture_region');
+        const region = await window.TauriBridge.invoke('get_capture_region');
         if (region && !overlayState.region) applyRegionToOverlay(region);
     } catch (e) {
         console.error('Failed to get initial region:', e);
@@ -554,7 +554,7 @@ async function saveRegionToBackend() {
     try {
         const { x, y, width, height } = overlayState.region;
         const scaleFactor = await refreshScaleFactor();
-        await window.__TAURI__.core.invoke('set_capture_region', {
+        await window.TauriBridge.invoke('set_capture_region', {
             x, y, width, height, scaleFactor
         });
         overlayState.committedRegion = { x, y, width, height };
@@ -562,7 +562,7 @@ async function saveRegionToBackend() {
         console.log('💾 Region saved:', overlayState.region);
     } catch (e) {
         console.error('Failed to save region:', e);
-        const saved = await window.__TAURI__.core.invoke('get_capture_region').catch(error => console.warn('Failed to restore capture frame:', error));
+        const saved = await window.TauriBridge.invoke('get_capture_region').catch(error => console.warn('Failed to restore capture frame:', error));
         if (saved) applyRegionToOverlay(saved);
     }
 }
@@ -579,7 +579,7 @@ async function setupEventListeners(elements) {
 
     try {
         // Region updates
-        await window.__TAURI__.event.listen('overlay-update-region', (event) => {
+        await window.TauriBridge.event.listen('overlay-update-region', (event) => {
             const region = event.payload;
             console.log('📍 Region update:', region);
 
@@ -601,7 +601,7 @@ async function setupEventListeners(elements) {
             const surface = resolveSubtitleSurface(presentation, translated, overlayState.currentText);
             if (surface.mode === 'text') {
                 updateSubtitleText(subtitleText, translated);
-                void window.__TAURI__.core.invoke('feedback_overlay_received', {sessionId: payload.sessionId, captureId: payload.captureId}).catch(() => {});
+                void window.TauriBridge.invoke('feedback_overlay_received', {sessionId: payload.sessionId, captureId: payload.captureId}).catch(() => {});
             } else if (surface.mode === 'clear') {
                 clearLine(subtitleText);
             } else {
@@ -688,7 +688,7 @@ async function setupEventListeners(elements) {
         await island.connectSession({ visibility, paintLine, region: applyRegionToOverlay });
 
         // Listen for settings updates from main UI
-        await window.__TAURI__.event.listen('overlay-settings-updated', async (event) => {
+        await window.TauriBridge.event.listen('overlay-settings-updated', async (event) => {
             const payload = event.payload || {};
             console.log('⚙️ Overlay settings updated from main UI:', payload);
 
@@ -768,7 +768,7 @@ function updateSubtitleText(textElement, newText) {
 
 async function loadOverlaySettings() {
     try {
-        const settings = await window.__TAURI__.core.invoke('get_settings');
+        const settings = await window.TauriBridge.invoke('get_settings');
         if (settings?.overlay) {
             Object.assign(overlayState, hydrateAppearance(settings.overlay));
 

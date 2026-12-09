@@ -124,26 +124,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 // DESKTOP SNAPSHOT BACKGROUND (TRANSPARENCY WORKAROUND)
 
 async function setupSelectorSnapshotBackground() {
-    if (!window.__TAURI__?.core?.invoke || !desktopSnapshot) return;
+    if (!window.TauriBridge.isTauri || !desktopSnapshot) return;
 
     // A reused selector receives its background before the selector-opened event.
     try {
-        if (window.__TAURI__?.event?.listen) {
-            await window.__TAURI__.event.listen('selector-background-snapshot', (event) => {
-                applySelectorSnapshot(event.payload);
-            });
-            await window.__TAURI__.event.listen('selector-opened', async () => {
-                await loadSelectionRequest();
-                resetSelection();
-                await restoreExistingSelection();
-            });
-        }
+        await window.TauriBridge.event.listen('selector-background-snapshot', (event) => {
+            applySelectorSnapshot(event.payload);
+        });
+        await window.TauriBridge.event.listen('selector-opened', async () => {
+            await loadSelectionRequest();
+            resetSelection();
+            await restoreExistingSelection();
+        });
     } catch (e) {
         console.warn('Failed to listen for selector background snapshot events:', e);
     }
 
     try {
-        const snapshot = await window.__TAURI__.core.invoke('get_selector_snapshot');
+        const snapshot = await window.TauriBridge.invoke('get_selector_snapshot');
         applySelectorSnapshot(snapshot);
     } catch (e) {
         console.warn('Failed to load selector background snapshot:', e);
@@ -250,10 +248,10 @@ function setupEventListeners() {
 
 
 async function restoreExistingSelection() {
-    if (!window.__TAURI__?.core?.invoke) return;
+    if (!window.TauriBridge.isTauri) return;
 
     try {
-        const existing = await window.__TAURI__.core.invoke('get_capture_region');
+        const existing = await window.TauriBridge.invoke('get_capture_region');
         if (!existing) return;
         if (!Number.isFinite(existing.width) || existing.width <= 0) return;
         if (!Number.isFinite(existing.height) || existing.height <= 0) return;
@@ -470,9 +468,9 @@ async function confirmSelection(startTranslation = Boolean(state.request?.startT
                 requestId: state.request.requestId, region, scaleFactor: scale, selectionId: state.selectionId, startTranslation,
             }));
         } else {
-            await window.__TAURI__.core.invoke('set_capture_region', { ...regionData, selectionId: state.selectionId });
+            await window.TauriBridge.invoke('set_capture_region', { ...regionData, selectionId: state.selectionId });
             await closeWindow();
-            await window.__TAURI__.event.emit('region-selected', regionData);
+            await window.TauriBridge.event.emit('region-selected', regionData);
         }
         resetSelection();
     } catch (error) {

@@ -96,10 +96,10 @@ decomposition-owned hotspots are:
 | ------------------------------------ | ------: | ----------------- |
 | `src-tauri/src/llm/foundry_local.rs` | 1,557 | #32               |
 | `src-tauri/src/commands.rs`          | 783 | #31 / #32 surface |
-| `src/scripts/overlay.js`             | 876 | #34               |
+| `src/scripts/overlay.js`             | 848 | #34               |
 | `src-tauri/src/llm/context.rs`       | 620 | #32               |
 | `src-tauri/src/llm/manager.rs`       | 692 | #32               |
-| `src/scripts/selector.js`            | 604 | #34               |
+| `src/scripts/selector.js`            | 599 | #34               |
 | `src-tauri/src/config.rs`            | 426 | #31               |
 
 `main.rs` left the legacy list in the #31 lifecycle wave. `http_server.rs`
