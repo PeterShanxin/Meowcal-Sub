@@ -223,35 +223,40 @@ test("v3 resumes partial R2 writes with the same object IDs and creates one issu
   assert.equal(f.issues.length, 1);
 });
 
-test("v3 measures the complete Markdown in code points before any R2 write", async (t) => {
-  const f = fixture(t);
-  const name = "图".repeat(116) + ".png";
-  const imageRef = "![x](attachment:0)";
-  const meta = { files: [{ ...image, name }], encrypted: 1, basic: true, description: imageRef };
-  const parts = [png, archive];
-  assert.equal((await send(f, meta, parts)).status, 200);
-  const first = f.issues[0].body;
-  const rewritten = first.split("\n\n")[0];
-  const count = Math.floor((65536 - (first.length - rewritten.length)) / rewritten.length);
-  const padding = 65536 - (first.length - rewritten.length + count * rewritten.length);
-  const description = imageRef.repeat(count) + "😀".repeat(padding);
-  assert.equal(
-    (await send(f, { ...meta, description }, parts, { id: crypto.randomUUID() })).status,
-    200,
-  );
-  assert.equal([...f.issues[1].body].length, 65536);
-  let writes = 0;
-  f.env.PUBLIC_FILES.put = f.env.ARCHIVES.put = async () => {
-    writes++;
-  };
-  const response = await send(f, { ...meta, description: description + "x" }, parts, {
-    id: crypto.randomUUID(),
+for (const [kind, name] of [
+  ["ASCII", "a".repeat(116) + ".png"],
+  ["Chinese", "图".repeat(116) + ".png"],
+  ["parentheses and spaces", "frame (1) ".repeat(11) + "frame.png"],
+]) {
+  test("v3 checks the complete Markdown for " + kind + " filenames before R2 writes", async (t) => {
+    const f = fixture(t);
+    const imageRef = "![x](attachment:0)";
+    const meta = { files: [{ ...image, name }], encrypted: 1, basic: true, description: imageRef };
+    const parts = [png, archive];
+    assert.equal((await send(f, meta, parts)).status, 200);
+    const first = f.issues[0].body;
+    const rewritten = first.split("\n\n")[0];
+    const count = Math.floor((65536 - (first.length - rewritten.length)) / rewritten.length);
+    const padding = 65536 - (first.length - rewritten.length + count * rewritten.length);
+    const description = imageRef.repeat(count) + "😀".repeat(padding);
+    assert.equal(
+      (await send(f, { ...meta, description }, parts, { id: crypto.randomUUID() })).status,
+      200,
+    );
+    assert.equal([...f.issues[1].body].length, 65536);
+    let writes = 0;
+    f.env.PUBLIC_FILES.put = f.env.ARCHIVES.put = async () => {
+      writes++;
+    };
+    const response = await send(f, { ...meta, description: description + "x" }, parts, {
+      id: crypto.randomUUID(),
+    });
+    assert.equal(response.status, 413);
+    assert.deepEqual(await response.json(), { error: "FEEDBACK_BODY_TOO_LONG" });
+    assert.equal(writes, 0);
+    assert.equal(f.issues.length, 2);
   });
-  assert.equal(response.status, 413);
-  assert.deepEqual(await response.json(), { error: "FEEDBACK_BODY_TOO_LONG" });
-  assert.equal(writes, 0);
-  assert.equal(f.issues.length, 2);
-});
+}
 
 test("v3 keeps Markdown formatting and neutralizes mentions in prose, labels, examples and filenames", async (t) => {
   const f = fixture(t);

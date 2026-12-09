@@ -21,6 +21,7 @@ function fixture(t) {
         "submission.mjs",
         "v3.mjs",
         "markdown.mjs",
+        "markdown-contract.mjs",
       ].map((name) => ({
         type: "ESModule",
         path: join(root, name),

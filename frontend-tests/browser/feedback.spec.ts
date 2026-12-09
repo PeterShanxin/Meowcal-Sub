@@ -658,50 +658,56 @@ test("sharing an attached image strips PNG metadata and encrypting preserves the
 const longBodyMessage =
   "The GitHub issue would exceed 65,536 characters. Shorten the body or remove public files.";
 
-test("receiver limit counts the complete expanded issue in Unicode code points", async ({
-  page,
-}) => {
-  await start(page);
-  await compose(page);
-  const d = dialog(page),
-    body = d.getByLabel("Body", { exact: true });
-  const name = "星".repeat(24) + "_(a).bin";
-  await drop(page, name, 3);
-  await row(page, name).getByRole("switch").uncheck();
-  await expect(row(page, name)).toContainText("Public (anyone can download)");
-  await drop(page, "private.txt", 2);
-  await expect(row(page, "private.txt").getByRole("switch")).toBeChecked();
-  await d.getByLabel("Include app and Windows version").check();
-  const worstUrl =
-    preview.receiverOrigin +
-    "/v1/files/" +
-    "a".repeat(32) +
-    "/" +
-    "%FF".repeat(Buffer.byteLength(name));
-  const sourceLink = "![図](attachment:0)";
-  const issueLink = "![図](" + worstUrl + ")";
-  const suffix = [
-    "- [" + "星".repeat(24) + "\\_\\(a\\)\\.bin](" + worstUrl + ") (3 bytes)",
-    "App version: `0.14.0` · Windows 11 (build 26300)",
-    "[Encrypted diagnostics (maintainers only)](https://github.com/PeterShanxin/Meowcal-Sub/actions/workflows/open-feedback.yml) (1 item)",
-    "Feedback reference: `" + "0".repeat(36) + "`",
-  ].join("\n\n");
-  const room = 65536 - [...suffix].length - 2;
-  const n = Math.floor(room / [...issueLink].length);
-  const exact = sourceLink.repeat(n) + "🌙".repeat(room - n * [...issueLink].length);
-  await body.fill(exact);
-  await postButton(page).click();
-  await expect(confirm(page)).toBeVisible();
-  await confirm(page).getByRole("button", { name: "Cancel" }).click();
-  await body.fill(exact + "🌙");
-  await postButton(page).click();
-  await expect(d.getByRole("alert")).toHaveText(longBodyMessage);
-  await expect(confirm(page)).toHaveCount(0);
-  expect(await page.evaluate(() => window.feedbackRequests)).toHaveLength(0);
-  await d.getByLabel("Include app and Windows version").uncheck();
-  await postButton(page).click();
-  await expect(confirm(page)).toBeVisible();
-});
+for (const [filename, stem, encodedStem, labelStem] of [
+  ["ASCII", "a".repeat(116), "a".repeat(116), "a".repeat(116)],
+  ["Chinese", "星".repeat(24), "%E6%98%9F".repeat(24), "星".repeat(24)],
+  [
+    "parentheses and spaces",
+    "frame (1) ".repeat(11) + "frame",
+    "frame%20%281%29%20".repeat(11) + "frame",
+    "frame \\(1\\) ".repeat(11) + "frame",
+  ],
+]) {
+  test(`receiver limit counts the complete expanded issue for ${filename} filenames`, async ({
+    page,
+  }) => {
+    await start(page);
+    await compose(page);
+    const d = dialog(page),
+      body = d.getByLabel("Body", { exact: true });
+    const name = stem + ".bin";
+    await drop(page, name, 3);
+    await row(page, name).getByRole("switch").uncheck();
+    await expect(row(page, name)).toContainText("Public (anyone can download)");
+    await drop(page, "private.txt", 2);
+    await expect(row(page, "private.txt").getByRole("switch")).toBeChecked();
+    await d.getByLabel("Include app and Windows version").check();
+    const url = preview.receiverOrigin + "/v1/files/" + "a".repeat(32) + "/" + encodedStem + ".bin";
+    const sourceLink = "![図](attachment:0)";
+    const issueLink = "![図](" + url + ")";
+    const suffix = [
+      "- [" + labelStem + "\\.bin](" + url + ") (3 bytes)",
+      "App version: `0.14.0` · Windows 11 (build 26300)",
+      "[Encrypted diagnostics (maintainers only)](https://github.com/PeterShanxin/Meowcal-Sub/actions/workflows/open-feedback.yml) (1 item)",
+      "Feedback reference: `" + "0".repeat(36) + "`",
+    ].join("\n\n");
+    const room = 65536 - [...suffix].length - 2;
+    const n = Math.floor(room / [...issueLink].length);
+    const exact = sourceLink.repeat(n) + "🌙".repeat(room - n * [...issueLink].length);
+    await body.fill(exact);
+    await postButton(page).click();
+    await expect(confirm(page)).toBeVisible();
+    await confirm(page).getByRole("button", { name: "Cancel" }).click();
+    await body.fill(exact + "🌙");
+    await postButton(page).click();
+    await expect(d.getByRole("alert")).toHaveText(longBodyMessage);
+    await expect(confirm(page)).toHaveCount(0);
+    expect(await page.evaluate(() => window.feedbackRequests)).toHaveLength(0);
+    await d.getByLabel("Include app and Windows version").uncheck();
+    await postButton(page).click();
+    await expect(confirm(page)).toBeVisible();
+  });
+}
 
 for (const [code, message] of [
   ["FEEDBACK_DRAFT_CHANGED", "This draft changed. Choose Post to send it again."],
