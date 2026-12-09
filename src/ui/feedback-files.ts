@@ -12,6 +12,9 @@ export const feedbackErrors: Record<string, string> = {
   FEEDBACK_DRAFT_CHANGED: "This draft changed. Choose Post to send it again.",
   FEEDBACK_DRAFT_EXPIRED:
     "The uploaded files for this draft expired. Choose Post to send it again.",
+  FEEDBACK_PREVIOUS_PENDING: "Check the previous submission before posting another one.",
+  FEEDBACK_LOCAL_STORAGE: "Couldn’t save or restore this draft on this computer.",
+  FEEDBACK_NO_PENDING: "There’s no previous submission to check.",
   FEEDBACK_PENDING: "The service did not confirm delivery. Check your connection and send again.",
   FEEDBACK_FILE_NAME: "Use a filename of up to 120 characters without path or control characters.",
   FEEDBACK_FILE_TYPE: "Could not prepare this image for public posting.",

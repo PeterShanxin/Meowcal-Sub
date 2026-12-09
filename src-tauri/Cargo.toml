@@ -133,6 +133,7 @@ windows = { version = "0.61", features = [
     
     # Security APIs for buffer handling
     "Security_Cryptography",
+    "Win32_Security_Cryptography", # User-scoped protection for local feedback drafts
 
     # File system APIs (disk space detection for wizard)
     "Win32_Storage_FileSystem",

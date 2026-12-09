@@ -8,6 +8,7 @@ import {
 } from "./feedback-files";
 import { checkedDescription } from "./feedback-issue-length";
 import { parseBody } from "./feedback-markdown";
+import type { RestoredDraft } from "./feedback-draft-storage";
 import type { FeedbackPreview, FeedbackType } from "./feedback-model";
 
 export class FeedbackDraft {
@@ -24,8 +25,18 @@ export class FeedbackDraft {
   private parsedBody = parseBody("");
   private parsedText = "";
 
-  constructor(faultCode: string | null) {
+  constructor(readonly faultCode: string | null) {
     this.type = faultCode?.startsWith("OCR_") ? "ocr" : faultCode !== null ? "error" : "";
+  }
+
+  restore(saved: RestoredDraft) {
+    Object.assign(this, saved);
+    this.nextId = Math.max(-1, ...saved.files.map((file) => file.id)) + 1;
+    this.screenshots = this.nextId;
+    for (const file of this.files) {
+      if (file.publicFile?.type.startsWith("image/"))
+        file.url = URL.createObjectURL(file.publicFile);
+    }
   }
 
   get parsed() {

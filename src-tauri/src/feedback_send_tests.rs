@@ -112,7 +112,7 @@ async fn upload_delivers_public_bytes_and_a_separate_encrypted_zip() {
     );
     let (url, server) = serve(app).await;
     assert_eq!(
-        upload(url, id, "translation", payload)
+        upload(url, id, "translation", payload, env!("CARGO_PKG_VERSION"))
             .await
             .unwrap()
             .issue_number,
@@ -230,10 +230,16 @@ fn upload_budget_allows_a_full_report_on_a_512_kibibit_uplink() {
 async fn upload_error(status: StatusCode, body: &'static str) -> String {
     let app = Router::new().route("/v3/reports", post(move || async move { (status, body) }));
     let (url, server) = serve(app).await;
-    let error = upload(url, Uuid::new_v4(), "other", vec![1])
-        .await
-        .err()
-        .unwrap();
+    let error = upload(
+        url,
+        Uuid::new_v4(),
+        "other",
+        vec![1],
+        env!("CARGO_PKG_VERSION"),
+    )
+    .await
+    .err()
+    .unwrap();
     server.abort();
     error
 }
@@ -302,15 +308,21 @@ async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
     let (url, server) = serve(app).await;
     let first = encode(&request, b"12abc!", &key).unwrap();
     assert_eq!(
-        upload(url.clone(), id, "translation", first)
-            .await
-            .err()
-            .unwrap(),
+        upload(
+            url.clone(),
+            id,
+            "translation",
+            first,
+            env!("CARGO_PKG_VERSION")
+        )
+        .await
+        .err()
+        .unwrap(),
         PENDING
     );
     let retry = encode(&request, b"12abc!", &key).unwrap();
     assert_eq!(
-        upload(url, id, "translation", retry)
+        upload(url, id, "translation", retry, env!("CARGO_PKG_VERSION"))
             .await
             .unwrap()
             .issue_number,

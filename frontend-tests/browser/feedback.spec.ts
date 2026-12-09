@@ -62,7 +62,7 @@ declare global {
 async function start(
   page: Page,
   failOnce: boolean | string = false,
-  history: { records?: HistoryFixture[]; unavailable?: boolean } = {},
+  history: { records?: HistoryFixture[]; unavailable?: boolean; persistDraft?: boolean } = {},
 ) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -83,6 +83,13 @@ async function start(
     ({ preview, failOnce, history }) => {
       const original = window.TauriBridge.invoke;
       let records = history.records ?? [];
+      const draftKey = "fixture-feedback-draft";
+      const attemptKey = "fixture-feedback-attempt";
+      let draftBytes = new ArrayBuffer(0);
+      let attempt = JSON.parse(sessionStorage.getItem(attemptKey) ?? "null");
+      if (history.persistDraft) {
+        draftBytes = Uint8Array.from(JSON.parse(sessionStorage.getItem(draftKey) ?? "[]")).buffer;
+      }
       window.feedbackRequests = [];
       window.feedbackPreviews = [];
       window.feedbackOpened = [];
@@ -126,13 +133,43 @@ async function start(
           records = records.filter((row) => row.issueNumber !== issueNumber);
           return records as T;
         }
+        if (command === "feedback_draft_load") return draftBytes as T;
+        if (command === "feedback_draft_save") {
+          draftBytes = (args as ArrayBuffer).slice(0);
+          if (history.persistDraft)
+            sessionStorage.setItem(draftKey, JSON.stringify([...new Uint8Array(draftBytes)]));
+          return undefined as T;
+        }
+        if (command === "feedback_pending_status") return attempt as T;
+        if (command === "feedback_pending_retry") {
+          const { id } = args as { id: string };
+          if (id !== attempt?.id) throw Error("Wrong original request ID");
+          records.push(attempt.record);
+          attempt = null;
+          sessionStorage.removeItem(attemptKey);
+          return { issueNumber: 482, savedToHistory: true } as T;
+        }
         if (command === "feedback_send") {
           const buffer = args as ArrayBuffer,
             len = new DataView(buffer).getUint32(0);
           const header = JSON.parse(new TextDecoder().decode(buffer.slice(4, 4 + len)));
           window.feedbackRequests.push({ header, data: [...new Uint8Array(buffer, 4 + len)] });
-          if (failOnce && window.feedbackRequests.length === 1)
+          if (failOnce && window.feedbackRequests.length === 1) {
+            if (history.persistDraft) {
+              attempt = {
+                id: header.requestId,
+                title: header.publicReport.title,
+                record: {
+                  issueNumber: 482,
+                  title: header.publicReport.title,
+                  type: header.type,
+                  postedAt: Date.now(),
+                },
+              };
+              sessionStorage.setItem(attemptKey, JSON.stringify(attempt));
+            }
             throw Error(typeof failOnce === "string" ? failOnce : "FEEDBACK_OFFLINE");
+          }
           const issueNumber = 482;
           if (!history.unavailable) {
             records = [
@@ -235,13 +272,7 @@ test("successful feedback appears in history after reopening the dialog", async 
   await compose(page);
   await postButton(page).click();
   await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
-  await expect(confirm(page).getByRole("alert")).toBeVisible();
-  await confirm(page).getByRole("button", { name: "Cancel" }).click();
-  await historyButton(page).click();
-  await expect(historyPanel(page).getByText("No feedback saved yet.")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await postButton(page).click();
-  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(confirm(page).getByText("Still trying to confirm your feedback…")).toBeVisible();
   await expect(dialog(page).getByText("Saved to My feedback", { exact: true })).toBeVisible();
   await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Feedback", exact: true }).click();
@@ -420,8 +451,7 @@ for (const narrow of [false, true]) {
     await c.getByRole("button", { name: "Cancel" }).click();
     await postButton(page).click();
     await c.getByRole("button", { name: "Post", exact: true }).click();
-    await expect(c.getByRole("alert")).toContainText("did not confirm");
-    await c.getByRole("button", { name: "Post", exact: true }).click();
+    await expect(c.getByText("Still trying to confirm your feedback…")).toBeVisible();
     await expect(d.getByText("Posted as issue #482")).toBeVisible();
     await expect(postButton(page)).toBeDisabled();
     await shot("success");
@@ -516,7 +546,7 @@ test("size, count and reference limits keep the draft editable", async ({ page }
   await expect(confirm(page)).toHaveCount(0);
 });
 
-test("a capture error starts a fresh draft after an invalid body", async ({ page }) => {
+test("opening a capture error preserves the draft until the user discards it", async ({ page }) => {
   await start(page);
   await compose(page);
   const d = dialog(page);
@@ -533,6 +563,8 @@ test("a capture error starts a fresh draft after an invalid body", async ({ page
     }),
   );
   await page.getByRole("button", { name: "Report error" }).click();
+  await expect(d.getByLabel("Issue title")).toHaveValue("Moonrise at the observatory");
+  await d.getByRole("button", { name: "Discard draft" }).click();
   await expect(d.getByLabel("Feedback type")).toHaveValue("error");
   expect(await page.evaluate(() => window.feedbackPreviews.at(-1))).toEqual({
     faultCode: "CAPTURE_FAILED",
@@ -563,7 +595,8 @@ test("removing a repeated image preserves its other references and code examples
 test("keyboard formatting preserves selected words, and editing after a failed post starts a new request", async ({
   page,
 }) => {
-  await start(page, true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page, "FEEDBACK_BODY_TOO_LONG");
   await compose(page);
   const d = dialog(page),
     body = d.getByLabel("Body", { exact: true });
@@ -581,6 +614,7 @@ test("keyboard formatting preserves selected words, and editing after a failed p
   await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
   await expect(confirm(page).getByRole("alert")).toBeVisible();
   await confirm(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm(page)).toHaveCount(0);
   await body.fill("A clearer description.");
   await postButton(page).click();
   await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
@@ -854,3 +888,63 @@ test("main window cancels file drops outside the composer and preserves text dra
   });
   expect(canceled).toEqual([true, true, false, false]);
 });
+
+test("reopening restores an unsent draft and file visibility without posting", async ({ page }) => {
+  await start(page, false, { persistDraft: true });
+  await compose(page);
+  await drop(page, "private-example.txt", 12);
+  await expect(row(page, "private-example.txt").getByRole("switch")).toBeChecked();
+  await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("fixture-feedback-draft")))
+    .not.toBeNull();
+  await start(page, false, { persistDraft: true });
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await expect(dialog(page).getByLabel("Issue title")).toHaveValue("Moonrise at the observatory");
+  await expect(row(page, "private-example.txt").getByRole("switch")).toBeChecked();
+  expect(await page.evaluate(() => window.feedbackRequests)).toHaveLength(0);
+  await dialog(page).getByRole("button", { name: "Discard draft" }).click();
+  await expect(dialog(page).getByLabel("Issue title")).toHaveValue("");
+  await expect(row(page, "private-example.txt")).toHaveCount(0);
+});
+
+for (const edited of [false, true]) {
+  test(`restarts after a lost receipt and finds the original ticket${edited ? " without sending edits" : ""}`, async ({
+    page,
+  }) => {
+    await start(page, "FEEDBACK_PENDING:120", { persistDraft: true });
+    await compose(page);
+    await postButton(page).click();
+    await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+    await expect(
+      confirm(page).getByRole("button", { name: "Try again", exact: true }),
+    ).toBeVisible();
+    await start(page, false, { persistDraft: true });
+    await page.getByRole("button", { name: "Feedback", exact: true }).click();
+    const d = dialog(page);
+    await expect(d.getByLabel("Issue title")).toHaveValue("Moonrise at the observatory");
+    await expect(d.getByText("A previous submission hasn’t been confirmed.")).toBeVisible();
+    expect(await page.evaluate(() => window.feedbackRequests)).toHaveLength(0);
+    if (edited) {
+      await d.getByLabel("Issue title").fill("Revised report");
+      await postButton(page).click();
+      await expect(d.getByRole("alert")).toContainText("previous submission");
+    }
+    await d.getByRole("button", { name: "Retry previous submission" }).click();
+    expect(await page.evaluate(() => window.feedbackRequests)).toHaveLength(0);
+    if (edited) {
+      await expect(d.getByLabel("Issue title")).toHaveValue("Revised report");
+      await expect(
+        d.getByRole("link", { name: "Previous feedback confirmed: #482" }),
+      ).toBeVisible();
+      await postButton(page).click();
+      await expect(confirm(page)).toBeVisible();
+      expect(await page.evaluate(() => window.feedbackRequests)).toHaveLength(0);
+      await confirm(page).getByRole("button", { name: "Cancel" }).click();
+    } else {
+      await expect(d.getByText("Posted as issue #482")).toBeVisible();
+    }
+    await historyButton(page).click();
+    await expect(historyPanel(page).getByRole("listitem")).toHaveCount(1);
+  });
+}

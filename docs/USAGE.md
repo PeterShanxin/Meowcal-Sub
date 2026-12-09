@@ -411,6 +411,8 @@ Choose **Add attachment** or drop a file. Attachments start with **Encrypt** on.
 
 Select **Include app version and Windows** to share those details publicly. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. If the issue would exceed 65,536 characters including public links and the footer, shorten the body or remove public files. If the app reports a changed draft or expired upload, choose **Post** again. After posting, choose **Open** to view the issue or **Copy link** to share it.
 
+**Unreleased.** Feedback saves a draft, including the attachments you added, on this computer. To include suggested diagnostics, select them again after reopening. Choose **Discard draft** to clear the editor. Brief connection problems are retried automatically; if delivery is still unconfirmed, choose **Try again**. After reopening, **Retry previous submission** checks or retries the original report without creating a second issue for that attempt. Editing a new draft does not change or send the previous one.
+
 **Unreleased.** In the feedback header, choose **My feedback** to see up to 100 issues you posted from this app profile on this computer. The list stores only the issue number, title, type and posting date. Choose **Open** or **Copy link** to revisit or share an issue. **Remove from list** removes the record from this computer and leaves the issue on GitHub.
 
 1. Note the app version (**Settings → About**), Windows build

@@ -50,6 +50,8 @@ export function renderConfirm(
   encrypted: number,
   message: string,
   sending: boolean,
+  retrying: boolean,
+  failedDelivery: boolean,
   cancel: () => void,
   post: () => void,
 ) {
@@ -70,6 +72,7 @@ export function renderConfirm(
         ${t("Your title and body will be public on GitHub. Inline images: {images}. Public files: {files}.", { images, files })}
       </p>
       ${encrypted ? html`<p>${encryptedLine(encrypted)}</p>` : nothing}
+      ${retrying ? html`<p role="status">${t("Still trying to confirm your feedback…")}</p>` : nothing}
       ${message ? html`<p role="alert" class="feedback-error-text">${t(message)}</p>` : nothing}
     </div>
     <footer>
@@ -77,7 +80,7 @@ export function renderConfirm(
         ${t("Cancel")}
       </button>
       <button class="primary-button compact" ?disabled=${sending} @click=${post}>
-        ${sending ? html`${icon("spinner", "spin")}${t("Posting…")}` : t("Post")}
+        ${sending ? html`${icon("spinner", "spin")}${t("Posting…")}` : failedDelivery ? t("Try again") : t("Post")}
       </button>
     </footer>
   </dialog>`;
