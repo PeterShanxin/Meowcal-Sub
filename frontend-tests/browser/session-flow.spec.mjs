@@ -434,9 +434,7 @@ test("an interrupted startup preserves its recovery instruction and offers Start
   await expect(page.getByRole("alert")).toContainText("Switch to the Compatibility profile");
 });
 
-test("exiting from the overlay leaves the main window on its current screen", async ({
-  page,
-}) => {
+test("exiting from the overlay leaves the main window on its current screen", async ({ page }) => {
   await openMain(page);
   await startConfirmed(page);
   await page
