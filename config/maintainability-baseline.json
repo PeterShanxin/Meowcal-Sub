@@ -28,6 +28,7 @@
     "src/ui/engine-status-controller.ts",
     "src/ui/error-copy.ts",
     "src/ui/feedback-wire-markdown.ts",
+    "services/feedback/markdown-contract.mjs",
     "src/ui/home-state.ts",
     "src/ui/initial-setup.ts",
     "src/ui/languages.ts",
