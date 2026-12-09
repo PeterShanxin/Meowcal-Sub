@@ -342,7 +342,7 @@ meowcal-language-pair {
 }
 
 .language-option:has(:focus-visible) {
-  outline: 2px solid var(--focus);
+  outline: 1.5px solid var(--accent);
   outline-offset: -2px;
 }
 

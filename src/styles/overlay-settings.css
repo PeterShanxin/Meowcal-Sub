@@ -21,7 +21,7 @@
 }
 
 .overlay-tool-button:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 1.5px solid var(--accent);
   outline-offset: 0;
 }
 
@@ -112,7 +112,7 @@
 }
 
 .style-plates input:focus-visible + span {
-  outline: 2px solid var(--focus);
+  outline: 1.5px solid var(--accent);
   outline-offset: 1px;
 }
 
