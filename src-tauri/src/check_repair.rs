@@ -35,6 +35,8 @@ pub async fn check_repair(
             .map(|_| ())
             .map_err(|error| error.to_string())
     };
+    // Keep the idle interval from starting while the recognition check runs.
+    let _activity = core_client::idle::activity();
     let (translation, recognition) = tokio::join!(
         async {
             let result = core_client::check_repair(require, allow_download, progress).await;
@@ -62,7 +64,5 @@ pub async fn check_repair(
         }
         Err(detail) => json!({"state":"failed", "detail":detail}),
     };
-    // Repair can start a worker before the user has ever started capture.
-    core_client::idle::capture_stopped();
     Ok(report)
 }

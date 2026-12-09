@@ -403,6 +403,10 @@ Shared contracts have one owner before parallel decomposition begins:
   preparation before refreshing readiness. Restored areas and cancelled selectors
   do not trigger prewarming. This moves model loading earlier, including its memory
   use; capture and translation still wait for Start.
+  `core_client_idle.rs` releases only the translation process after five quiet
+  minutes following Stop, Check & Repair, manual calibration, or accelerator
+  download. The interval starts when the last consumer finishes. Start cancels
+  the deadline. Prewarming alone does not enable idle release.
   Focus refresh preserves the stopped state during owned preparation so Start
   stays available. A speculative preparation failure reports its error while
   retaining the stopped state for retry. An engine already reporting `preparing`
