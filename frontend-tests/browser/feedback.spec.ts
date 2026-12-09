@@ -571,6 +571,7 @@ test("opening a capture error preserves the draft until the user discards it", a
   );
   await page.getByRole("button", { name: "Report error" }).click();
   await expect(d.getByLabel("Issue title")).toHaveValue("Moonrise at the observatory");
+  await expect(d.getByLabel("Feedback type")).toHaveValue("error");
   await d.getByRole("button", { name: "Discard draft" }).click();
   await expect(d.getByLabel("Feedback type")).toHaveValue("error");
   expect(await page.evaluate(() => window.feedbackPreviews.at(-1))).toEqual({

@@ -30,7 +30,14 @@ export class FeedbackDraft {
   }
 
   restore(saved: RestoredDraft) {
+    const entryType = this.type;
     Object.assign(this, saved);
+    // An explicit error entry sets the category without losing the draft's
+    // contents or changing the identity of any previous confirmed attempt.
+    if (this.faultCode !== null && this.type !== entryType) {
+      this.type = entryType;
+      this.requestId = crypto.randomUUID();
+    }
     this.nextId = Math.max(-1, ...saved.files.map((file) => file.id)) + 1;
     this.screenshots = this.nextId;
     for (const file of this.files) {
