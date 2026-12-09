@@ -98,14 +98,15 @@ export class SessionStatusController {
           error: this.captureError,
         });
       }),
-      window.TauriBridge.event.listen("translation-exited", () => {
+      window.TauriBridge.event.listen("translation-exited", ({ payload }) => {
+        const returnHome = (payload as { returnHome?: unknown } | null)?.returnHome === true;
         this.onExit();
         const snapshot = this.current();
         const error =
           !snapshot.running && snapshot.error === this.captureError ? this.captureError : null;
         this.reset();
         this.publish({
-          screen: "home",
+          ...(returnHome ? { screen: "home" as const } : {}),
           running: false,
           busy: "idle",
           error,

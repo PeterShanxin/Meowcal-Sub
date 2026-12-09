@@ -109,12 +109,17 @@ pub fn handle_page_load(webview: &Webview, payload: &PageLoadPayload<'_>) {
     }
 }
 
-pub fn announce_exit(app: &AppHandle) -> Result<WebviewWindow, String> {
+/// `return_home` tells the main window to switch to Home; a plain exit leaves
+/// it on whatever screen the user has open.
+pub fn announce_exit(app: &AppHandle, return_home: bool) -> Result<WebviewWindow, String> {
     let window = app
         .get_webview_window("main")
         .ok_or("Main window not found")?;
     window
-        .emit("translation-exited", ())
+        .emit(
+            "translation-exited",
+            serde_json::json!({ "returnHome": return_home }),
+        )
         .map_err(|e| e.to_string())?;
     Ok(window)
 }

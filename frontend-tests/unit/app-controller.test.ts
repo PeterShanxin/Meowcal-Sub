@@ -125,7 +125,7 @@ describe("AppController settings persistence", () => {
     controller.dispose();
   });
 
-  it("returns to Home with a stopped session when translation is exited from the overlay", async () => {
+  it("stops the session in place when translation is exited from the overlay", async () => {
     const invoke = vi.fn(async (command: string) =>
       ["get_engine_status", "refresh_engine_status", "make_engine_ready"].includes(command)
         ? { phase: "ready" }
@@ -137,10 +137,10 @@ describe("AppController settings persistence", () => {
     expect(controller.current().running).toBe(true);
     controller.setScreen("settings");
 
-    listeners.get("translation-exited")?.({ payload: null });
+    listeners.get("translation-exited")?.({ payload: { returnHome: false } });
 
     expect(controller.current()).toMatchObject({
-      screen: "home",
+      screen: "settings",
       running: false,
       busy: "idle",
       captureWarning: null,

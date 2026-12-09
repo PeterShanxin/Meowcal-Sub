@@ -427,11 +427,30 @@ test("an interrupted startup preserves its recovery instruction and offers Start
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: "Settings", exact: true })
     .click();
-  await page.evaluate(() => window.sessionTest.emit("translation-exited", null));
+  await page.evaluate(() => window.sessionTest.emit("translation-exited", { returnHome: true }));
   await expect(
     page.getByRole("button", { name: "Select subtitle area", exact: true }),
   ).toBeEnabled();
   await expect(page.getByRole("alert")).toContainText("Switch to the Compatibility profile");
+});
+
+test("exiting from the overlay leaves the main window on its current screen", async ({
+  page,
+}) => {
+  await openMain(page);
+  await startConfirmed(page);
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Settings", exact: true })
+    .click();
+  await expect(page.locator("#settings-title")).toBeVisible();
+  await page.evaluate(() => {
+    window.sessionTest.running = false;
+    window.sessionTest.emit("translation-exited", { returnHome: false });
+  });
+  await expect(page.getByRole("status")).toContainText("Translation stopped");
+  await expect(page.locator("#settings-title")).toBeVisible();
+  await expect(page.locator(".home-screen")).toHaveCount(0);
 });
 
 test("display invalidation stops a running session", async ({ page }) => {
