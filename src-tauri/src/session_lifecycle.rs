@@ -13,7 +13,7 @@ struct CaptureTask {
     done: watch::Receiver<bool>,
 }
 
-/// Serializes session transitions through capture cleanup and overlay hiding.
+/// Serializes session transitions and engine maintenance.
 #[derive(Default)]
 pub struct SessionLifecycle {
     pub control: tokio::sync::Mutex<Preparation>,
@@ -21,6 +21,17 @@ pub struct SessionLifecycle {
 }
 
 impl SessionLifecycle {
+    pub(crate) fn try_lock_for_maintenance(
+        &self,
+        running: impl FnOnce() -> bool,
+    ) -> Result<MutexGuard<'_, Preparation>, &'static str> {
+        let guard = self.control.try_lock().map_err(|_| "TRANSLATION_ACTIVE")?;
+        if !matches!(*guard, Preparation::Idle | Preparation::Failed { .. }) || running() {
+            return Err("TRANSLATION_ACTIVE");
+        }
+        Ok(guard)
+    }
+
     pub async fn lock_for_start(
         &self,
         request_id: Option<&str>,
@@ -107,6 +118,52 @@ mod tests {
         atomic::{AtomicBool, Ordering},
         Arc,
     };
+
+    #[tokio::test]
+    async fn start_waits_for_maintenance_to_release_the_transition() {
+        let lifecycle = SessionLifecycle::default();
+        let gate = StartupGate::default();
+        gate.mark_ready();
+        let maintenance = lifecycle.try_lock_for_maintenance(|| false).unwrap();
+        let start = lifecycle.lock_for_start(None, &gate);
+        tokio::pin!(start);
+        tokio::select! {
+            biased;
+            _ = &mut start => panic!("Start entered during maintenance"),
+            () = std::future::ready(()) => (),
+        }
+        drop(maintenance);
+        let _start = start.await.unwrap();
+        assert_eq!(
+            lifecycle.try_lock_for_maintenance(|| false).err(),
+            Some("TRANSLATION_ACTIVE")
+        );
+    }
+
+    #[tokio::test]
+    async fn maintenance_rejects_start_preparation_and_active_capture() {
+        let lifecycle = SessionLifecycle::default();
+        assert_eq!(
+            lifecycle.try_lock_for_maintenance(|| true).err(),
+            Some("TRANSLATION_ACTIVE")
+        );
+        *lifecycle.control.lock().await = Preparation::Opening("start".into());
+        assert_eq!(
+            lifecycle.try_lock_for_maintenance(|| false).err(),
+            Some("TRANSLATION_ACTIVE")
+        );
+        *lifecycle.control.lock().await = Preparation::Failed {
+            id: "start".into(),
+            region: crate::config::CaptureRegion {
+                x: 0,
+                y: 0,
+                width: 32,
+                height: 32,
+            },
+            message: "Engine setup failed".into(),
+        };
+        assert!(lifecycle.try_lock_for_maintenance(|| false).is_ok());
+    }
 
     #[tokio::test]
     async fn stop_waits_for_delayed_ocr_to_drop_and_old_cleanup_to_finish() {

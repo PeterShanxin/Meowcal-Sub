@@ -10,17 +10,9 @@ pub async fn check_repair(
     state: State<'_, AppState>,
     allow_download: bool,
 ) -> Result<Value, String> {
-    use crate::overlay::preparation::Preparation;
-    let guard = state
+    let _maintenance = state
         .session_lifecycle
-        .control
-        .try_lock()
-        .map_err(|_| "TRANSLATION_ACTIVE")?;
-    if !matches!(*guard, Preparation::Idle | Preparation::Failed { .. })
-        || state.is_translation_running()
-    {
-        return Err("TRANSLATION_ACTIVE".into());
-    }
+        .try_lock_for_maintenance(|| state.is_translation_running())?;
     let config = state.loaded_config().await?;
     let source = config.source_language;
     let engine = ocr::session_engine(config.translation.ocr.engine, &source);

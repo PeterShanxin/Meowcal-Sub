@@ -435,6 +435,10 @@ Shared contracts have one owner before parallel decomposition begins:
   from session start, waiting, controls, interruption and failure. Only translated lines from the bound session
   contribute to the five-line median of `totalMs`.
 - Start preparation: Rust owns the request under `SessionLifecycle.control`.
+  Check & Repair, manual calibration and accelerator download reserve the same
+  lock through completion. Maintenance requires idle or failed preparation and
+  inactive capture. An admitted maintenance operation makes Start wait for the
+  lock. Maintenance rejects a contested lock with `TRANSLATION_ACTIVE`.
   `prepare_translation(requestId, shortcutMonitor?)` reserves the request before
   waiting for startup settings. Only the current reservation may then show its
   capture region and emit `overlay-preparing`. Home saves settings and warms Core

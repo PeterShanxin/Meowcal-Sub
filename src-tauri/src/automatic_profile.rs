@@ -9,28 +9,17 @@ pub async fn automatic_profile(
     state: State<'_, AppState>,
     action: Option<String>,
 ) -> Result<Value, String> {
-    // Serialize reconfiguration with native Start from every window.
-    let reservation = if matches!(action.as_deref(), Some("download" | "calibrate")) {
+    let _maintenance = if matches!(action.as_deref(), Some("download" | "calibrate")) {
         Some(
             state
                 .session_lifecycle
-                .control
-                .try_lock()
-                .map_err(|_| "TRANSLATION_ACTIVE")?,
+                .try_lock_for_maintenance(|| state.is_translation_running())?,
         )
+    } else if action.is_some() && state.is_translation_running() {
+        return Err("TRANSLATION_ACTIVE".into());
     } else {
         None
     };
-    if reservation.as_ref().is_some_and(|guard| {
-        !matches!(
-            **guard,
-            crate::overlay::preparation::Preparation::Idle
-                | crate::overlay::preparation::Preparation::Failed { .. }
-        )
-    }) || (action.is_some() && state.is_translation_running())
-    {
-        return Err("TRANSLATION_ACTIVE".into());
-    }
     let progress_app = app.clone();
     let progress = Arc::new(move |line: String| {
         let _ = progress_app.emit_to("main", "automatic-progress", line);
