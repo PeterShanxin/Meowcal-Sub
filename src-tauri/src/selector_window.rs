@@ -66,9 +66,9 @@ pub(crate) async fn open(
             Ok(Ok((mut snapshot, used_fallback))) => {
                 snapshot.selection_id = selection_id;
                 if used_fallback {
-                    warn!("Area selector snapshot: Graphics Capture failed, used GDI fallback");
+                    warn!("Area selector snapshot: GDI failed, used Graphics Capture fallback");
                 } else {
-                    info!("Area selector snapshot: captured via Graphics Capture");
+                    info!("Area selector snapshot: captured via GDI");
                 }
 
                 snapshot
@@ -125,7 +125,12 @@ fn set_transitions_disabled(window: &tauri::WebviewWindow, disabled: bool) -> Re
 
 /// Screenshot the selected screen for the selector background.
 ///
-/// Returns the snapshot and whether the GDI fallback produced it.
+/// GDI comes first because the selector waits for this frame: one BitBlt of
+/// the composed desktop takes about 25 ms at 2560x1440, while a Graphics
+/// Capture session started for a single frame takes 80-135 ms, and its frame
+/// also carries the mouse cursor, which would sit frozen in the background.
+///
+/// Returns the snapshot and whether the Graphics Capture fallback produced it.
 fn capture_desktop_snapshot(monitor: &CaptureMonitor) -> Result<(SelectorSnapshot, bool), String> {
     let (width, height) = (monitor.bounds.width, monitor.bounds.height);
     if width <= 0 || height <= 0 {
@@ -133,8 +138,16 @@ fn capture_desktop_snapshot(monitor: &CaptureMonitor) -> Result<(SelectorSnapsho
     }
 
     let region = CaptureRegion::new(0, 0, width, height);
-    let (capture, used_fallback) =
-        capture::smart_capture(monitor, &region).map_err(|e| format!("{}", e))?;
+    let desktop_region = monitor.desktop_region(region).map_err(|e| e.to_string())?;
+    let (capture, used_fallback) = match capture::capture_region(&desktop_region) {
+        Ok(capture) => (capture, false),
+        Err(gdi_error) => {
+            warn!(%gdi_error, "GDI desktop snapshot failed, trying Graphics Capture");
+            let capture = capture::capture_region_graphics(monitor, &region)
+                .map_err(|e| format!("GDI: {gdi_error}. Graphics Capture: {e}"))?;
+            (capture, true)
+        }
+    };
 
     Ok((encode_snapshot(capture, width, height)?, used_fallback))
 }
