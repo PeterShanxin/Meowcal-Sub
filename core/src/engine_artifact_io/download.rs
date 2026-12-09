@@ -12,27 +12,62 @@ const DOWNLOAD_IDLE_TIMEOUT: Duration = Duration::from_secs(45);
 const DOWNLOAD_ATTEMPTS: usize = 3;
 const MODEL_STALL_NOTICE: Duration = Duration::from_secs(5);
 
+#[derive(Clone, Copy)]
+pub(crate) enum ArtifactKind {
+    Runtime,
+    Model,
+    Acceleration { part: usize, total: usize },
+}
+
+impl ArtifactKind {
+    fn timeouts(self) -> (Duration, Duration) {
+        // Optional upgrades run on the Start path with a working local engine.
+        match self {
+            Self::Acceleration { .. } => (Duration::from_secs(5), Duration::from_secs(10)),
+            Self::Runtime | Self::Model => (DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_IDLE_TIMEOUT),
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Runtime => "Runtime",
+            Self::Model => "Model",
+            Self::Acceleration { .. } => "Acceleration",
+        }
+    }
+
+    fn reports_estimate(self) -> bool {
+        matches!(self, Self::Model | Self::Acceleration { .. })
+    }
+
+    fn progress_line(self, percent: u64, eta: Option<u64>) -> String {
+        let label = self.label();
+        let mut line = match self {
+            Self::Acceleration { part, total } => format!("{label} {part}/{total}: {percent}%"),
+            _ => format!("{label}: {percent}%"),
+        };
+        if let Some(seconds) = eta {
+            line.push_str(&format!(" (ETA: {seconds}s)"));
+        }
+        line
+    }
+}
+
 enum DownloadError {
     Retry(String),
     Stop(String),
 }
 
-pub async fn download_file(
+pub(crate) async fn download_file(
     progress: &(dyn Fn(String) + Send + Sync),
     url: &str,
     target: &Path,
     expected_size: Option<u64>,
-    label: &str,
+    kind: ArtifactKind,
 ) -> Result<(), String> {
-    // An optional upgrade sits on the Start path with a working local engine.
-    // Keep resumable retries, but give back control promptly on a stalled CDN.
-    let (connect, idle) = if label == "Acceleration" {
-        (Duration::from_secs(5), Duration::from_secs(10))
-    } else {
-        (DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_IDLE_TIMEOUT)
-    };
+    let (connect, idle) = kind.timeouts();
     let client = download_client(connect, idle)?;
-    download_with_client(&client, progress, url, target, expected_size, label).await
+    download_with_client(&client, progress, url, target, expected_size, kind).await
 }
 
 pub(super) fn download_client(connect: Duration, idle: Duration) -> Result<Client, String> {
@@ -51,8 +86,9 @@ pub(super) async fn download_with_client(
     url: &str,
     target: &Path,
     expected_size: Option<u64>,
-    label: &str,
+    kind: ArtifactKind,
 ) -> Result<(), String> {
+    let label = kind.label();
     let part = target.with_extension("download.part");
     let mut last_bucket = None;
     for attempt in 1..=DOWNLOAD_ATTEMPTS {
@@ -62,14 +98,14 @@ pub(super) async fn download_with_client(
             url,
             &part,
             expected_size,
-            label,
+            kind,
             &mut last_bucket,
         )
         .await
         {
             Ok(()) => break,
             Err(DownloadError::Retry(_)) if attempt < DOWNLOAD_ATTEMPTS => {
-                if matches!(label, "Model" | "Acceleration") {
+                if kind.reports_estimate() {
                     progress(format!("{label} download reconnecting."));
                 }
                 tokio::time::sleep(Duration::from_millis(500 * attempt as u64)).await;
@@ -96,10 +132,12 @@ async fn download_attempt(
     url: &str,
     part: &Path,
     expected_size: Option<u64>,
-    label: &str,
+    kind: ArtifactKind,
     last_bucket: &mut Option<u64>,
 ) -> Result<(), DownloadError> {
     use reqwest::{header, StatusCode};
+
+    let label = kind.label();
 
     let mut existing = match fs::metadata(part).await {
         Ok(metadata) => metadata.len(),
@@ -178,11 +216,11 @@ async fn download_attempt(
         .await
         .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_OPEN: {error}")))?;
     let mut written = existing;
-    let with_estimate = matches!(label, "Model" | "Acceleration");
+    let with_estimate = kind.reports_estimate();
     let mut estimate = DownloadEstimate::new(written, Instant::now());
     if with_estimate {
         *last_bucket = None;
-        report_progress(label, progress, total, written, None, last_bucket, true);
+        report_progress(kind, progress, total, written, None, last_bucket, true);
     }
     loop {
         let mut stalled = false;
@@ -229,7 +267,7 @@ async fn download_attempt(
             }
             let sampled = estimate.sample(written, now);
             report_progress(
-                label,
+                kind,
                 progress,
                 total,
                 written,
@@ -237,12 +275,8 @@ async fn download_attempt(
                 last_bucket,
                 stalled || sampled,
             );
-        } else if let Some(total) = total.filter(|total| *total > 0) {
-            let percent = written.saturating_mul(100) / total;
-            if *last_bucket != Some(percent / 5) {
-                progress(format!("{label}: {percent}%"));
-                *last_bucket = Some(percent / 5);
-            }
+        } else {
+            report_progress(kind, progress, total, written, None, last_bucket, false);
         }
     }
     file.flush()
@@ -257,7 +291,7 @@ async fn download_attempt(
 }
 
 fn report_progress(
-    label: &str,
+    kind: ArtifactKind,
     progress: &(dyn Fn(String) + Send + Sync),
     total: Option<u64>,
     written: u64,
@@ -269,11 +303,7 @@ fn report_progress(
         let percent = written.saturating_mul(100) / total;
         let bucket = percent / 5;
         if force || *last_bucket != Some(bucket) {
-            let line = match eta {
-                Some(seconds) => format!("{label}: {percent}% (ETA: {seconds}s)"),
-                None => format!("{label}: {percent}%"),
-            };
-            progress(line);
+            progress(kind.progress_line(percent, eta));
             *last_bucket = Some(bucket);
         }
     } else if force && last_bucket.is_none() {
@@ -312,4 +342,43 @@ fn resumed_size(response: &reqwest::Response, offset: u64, expected: Option<u64>
         return None;
     }
     Some(total)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn download_kinds_preserve_api_1_policy_and_progress() {
+        for (kind, connect, idle, plain, estimated) in [
+            (ArtifactKind::Runtime, 20, 45, "Runtime: 42%", None),
+            (
+                ArtifactKind::Model,
+                20,
+                45,
+                "Model: 42%",
+                Some("Model: 42% (ETA: 168s)"),
+            ),
+            (
+                ArtifactKind::Acceleration { part: 2, total: 3 },
+                5,
+                10,
+                "Acceleration 2/3: 42%",
+                Some("Acceleration 2/3: 42% (ETA: 168s)"),
+            ),
+        ] {
+            assert_eq!(
+                kind.timeouts(),
+                (Duration::from_secs(connect), Duration::from_secs(idle))
+            );
+            assert_eq!(kind.progress_line(42, None).as_bytes(), plain.as_bytes());
+            assert_eq!(kind.reports_estimate(), estimated.is_some());
+            if let Some(expected) = estimated {
+                assert_eq!(
+                    kind.progress_line(42, Some(168)).as_bytes(),
+                    expected.as_bytes()
+                );
+            }
+        }
+    }
 }

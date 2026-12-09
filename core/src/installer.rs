@@ -1,5 +1,5 @@
 use crate::engine_artifact_io::{
-    download_file, extract_zip, file_matches, verify_download, verify_executable,
+    download_file, extract_zip, file_matches, verify_download, verify_executable, ArtifactKind,
 };
 use crate::engine_install_transaction::{
     promote_assets, record_active, recover_active, recover_pending_asset, reset_candidate,
@@ -130,7 +130,7 @@ async fn install_candidate(
                 &runtime.archive.url,
                 &paths.runtime_archive,
                 Some(runtime.archive.size_bytes),
-                "Runtime",
+                ArtifactKind::Runtime,
             )
             .await?;
             verify_download(&paths.runtime_archive, &runtime.archive, "RUNTIME").await?;
@@ -162,7 +162,7 @@ async fn install_candidate(
             &manifest.model.artifact.url,
             &candidate_model,
             Some(manifest.model.artifact.size_bytes),
-            "Model",
+            ArtifactKind::Model,
         )
         .await?;
         emit_progress(progress, "Verifying the HY-MT model...");
