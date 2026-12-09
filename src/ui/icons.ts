@@ -76,7 +76,7 @@ export function brandLogo(): TemplateResult {
       width="16"
       height="11.5"
       rx="2.5"
-      fill="#191b21"
+      style="fill: var(--logo-card, #191b21)"
       stroke="currentColor"
       stroke-width="1.6"
     />

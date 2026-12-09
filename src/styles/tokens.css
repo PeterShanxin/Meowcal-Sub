@@ -105,18 +105,20 @@
 [data-theme="porcelain"] {
   color-scheme: light;
 
-  --bg: #f5f5f2;
-  --surface: #ffffff;
-  --surface-2: #ebebe7;
-  --surface-raised: #ffffff;
+  /* A porcelain ground a step below white, so cards don't glare. */
+
+  --bg: #ecebe6;
+  --surface: #f7f6f2;
+  --surface-2: #e2e1db;
+  --surface-raised: #f7f6f2;
   --surface-hover: rgba(20, 22, 28, 0.05);
-  --surface-menu: #ffffff;
-  --line: rgba(20, 22, 28, 0.08);
+  --surface-menu: #f7f6f2;
+  --line: rgba(30, 32, 38, 0.1);
   --line-control: rgba(20, 22, 28, 0.42);
 
-  --text-1: #15171d;
-  --text-2: #4b505c;
-  --text-3: #636978;
+  --text-1: #262931;
+  --text-2: #525764;
+  --text-3: #5d6270;
   --accent: #1b1e26;
   --accent-soft: rgba(27, 30, 38, 0.08);
   --focus: #1b1e26;
@@ -131,6 +133,7 @@
   --primary-ink: #ffffff;
   --switch-on: #4a5263;
   --switch-knob-on: #ffffff;
+  --logo-card: #f7f6f2;
 
   --scrollbar: rgba(99, 105, 120, 0.45);
   --shadow-deep: rgba(20, 22, 28, 0.18);
@@ -139,16 +142,16 @@
   --track: rgba(20, 22, 28, 0.14);
   --thumb: #ffffff;
   --thumb-ring: rgba(20, 22, 28, 0.35);
-  --option-bg: #ffffff;
+  --option-bg: #f7f6f2;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b505c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
-  --dialog-bg: #fbfbf9;
+  --dialog-bg: #f5f4f0;
   --backdrop: rgb(20 22 28 / 35%);
   --tag-ink: #5b4a9a;
   --tag-fill: #6b56c714;
   --tag-line: #6b56c733;
   --link: #5a46b0;
-  --float-bg: rgba(255, 255, 255, 0.94);
-  --float-ink: #15171d;
+  --float-bg: rgba(247, 246, 242, 0.94);
+  --float-ink: #262931;
   --success-soft: #17864f14;
   --step-dot: rgba(20, 22, 28, 0.2);
 
