@@ -114,15 +114,16 @@ export async function storePublicFiles(bucket, files, ids) {
   }
 }
 
-export async function readPublicFile(bucket, pathname) {
+export async function readPublicFile(bucket, pathname, isPublished) {
   const match = /^\/v1\/files\/([a-f0-9]{32})\/([^/]+)$/.exec(pathname);
-  const object = match && (await bucket.get(match[1]));
+  const object = match && isPublished(match[1]) && (await bucket.get(match[1]));
   const headers = {
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",
-    "Cache-Control": "public, max-age=31536000, immutable",
+    "Cache-Control": "no-store",
   };
-  if (!object || match[2] !== object.customMetadata?.name)
+  // Recheck after R2 I/O: a retention decision may have been persisted meanwhile.
+  if (!object || match[2] !== object.customMetadata?.name || !isPublished(match[1]))
     return new Response(null, { status: 404, headers });
   headers["Content-Type"] = object.httpMetadata.contentType;
   if (headers["Content-Type"] === "application/octet-stream")

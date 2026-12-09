@@ -59,7 +59,7 @@ export default {
       const { pathname, search, protocol } = new URL(request.url);
       if (search || protocol !== "https:") return reply(404);
       if (request.method === "GET" && pathname.startsWith("/v1/files/"))
-        return await readPublicFile(env.PUBLIC_FILES, pathname);
+        return await env.REPORTS.get(env.REPORTS.idFromName("repository")).fetch(request);
       if (
         request.method === "POST" &&
         ["/v1/reports", "/v2/reports", "/v3/reports"].includes(pathname)
@@ -126,7 +126,17 @@ export class ReportLedger {
       return reply(200);
     }
     if (request.method === "GET") {
-      const number = Number(new URL(request.url).pathname.split("/")[3]);
+      const pathname = new URL(request.url).pathname;
+      if (pathname.startsWith("/v1/files/")) {
+        return readPublicFile(this.env.PUBLIC_FILES, pathname, (id) =>
+          this.one(
+            `SELECT 1 FROM reports, json_each(reports.file_ids) AS file
+             WHERE reports.issue IS NOT NULL AND reports.public_state=0 AND file.value=? LIMIT 1`,
+            id,
+          ),
+        );
+      }
+      const number = Number(pathname.split("/")[3]);
       const row = this.one("SELECT * FROM reports WHERE issue=?", number);
       if (!row || !row.has_archive || row.archive_state === 2) return reply(404);
       let token;
