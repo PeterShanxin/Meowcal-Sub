@@ -1,12 +1,35 @@
-/* Selector motion: the bars settle in from where they sit, and a new hint fades up. */
+/* Selector motion. The top bars arrive like the translation island: a dot
+   drops in, opens sideways on the island's spring, then shows its text. */
 
 .instructions,
 .screen-hint {
-  animation: bar-drop 340ms var(--ease-out) both;
+  --dot: 1.375em;
+  --delay: 0ms;
+  animation:
+    bar-drop 220ms var(--ease-out) var(--delay) both,
+    bar-open var(--motion-spring, 420ms) var(--ease-spring, var(--ease-out))
+      calc(var(--delay) + 140ms) backwards,
+    content-in 200ms var(--ease-out) calc(var(--delay) + 320ms) both;
 }
 
 .screen-hint {
-  animation-delay: 90ms;
+  --dot: 1.2em;
+  --delay: 120ms;
+}
+
+/* The text waits until the bar has opened. */
+@property --content {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.instructions > * {
+  opacity: var(--content);
+}
+
+.screen-hint {
+  color: color-mix(in srgb, var(--text-2) calc(var(--content) * 100%), transparent);
 }
 
 .hint {
@@ -45,7 +68,22 @@
 @keyframes bar-drop {
   from {
     opacity: 0;
-    transform: translate(-50%, -14px);
+    transform: translate(-50%, -18px);
+  }
+}
+
+@keyframes bar-open {
+  from {
+    clip-path: inset(0 calc(50% - var(--dot)) round 999px);
+  }
+  to {
+    clip-path: inset(0 0 round 999px);
+  }
+}
+
+@keyframes content-in {
+  from {
+    --content: 0;
   }
 }
 

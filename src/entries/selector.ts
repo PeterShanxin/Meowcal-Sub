@@ -5,7 +5,8 @@ import "../scripts/tauri-bridge.js";
 import "../scripts/selector.js";
 
 import { initializeOverlayLocale } from "../scripts/overlay-i18n.js";
-import { followAppAppearance } from "../ui/theme";
+import { followAppAppearance, installMotionTokens } from "../ui/theme";
+installMotionTokens();
 document.addEventListener("DOMContentLoaded", initializeOverlayLocale);
 document.addEventListener("DOMContentLoaded", () => void followAppAppearance(document.body));
 
@@ -51,7 +52,7 @@ window.selectorLeave = async (close) => {
 async function replayEntrance(): Promise<void> {
   document.body.classList.remove("selector-leaving");
   const bars = [...document.querySelectorAll(".instructions, .screen-hint")];
-  const animations = bars.flatMap((bar) => bar.getAnimations());
+  const animations = bars.flatMap((bar) => bar.getAnimations({ subtree: true }));
   for (const animation of animations) {
     animation.pause();
     animation.currentTime = 0;
