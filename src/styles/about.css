@@ -1,0 +1,120 @@
+.about {
+  display: grid;
+  gap: 14px;
+}
+
+.about-identity {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.about-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "tile name" "tile version";
+  column-gap: 14px;
+  align-items: center;
+}
+
+.about-tile {
+  grid-area: tile;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  color: var(--text-1);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.about-tile .logo {
+  width: 30px;
+  height: 30px;
+}
+
+.about-heading h2 {
+  grid-area: name;
+  margin: 0;
+  color: var(--text-1);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.about-version {
+  grid-area: version;
+  color: var(--text-3);
+  font-size: var(--type-caption);
+}
+
+.about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.about-actions a {
+  text-decoration: none;
+}
+
+.about-list {
+  overflow: hidden;
+}
+
+.about-list > * + * {
+  border-top: 1px solid var(--line);
+}
+
+.about-row {
+  width: 100%;
+  color: var(--text-1);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  list-style: none;
+  cursor: pointer;
+}
+
+.about-row::-webkit-details-marker {
+  display: none;
+}
+
+.about-row:hover {
+  background: var(--surface-hover);
+}
+
+.about-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.about-row .icon {
+  color: var(--text-3);
+  transition: transform var(--motion-fast);
+}
+
+.about-terms[open] .about-row .icon {
+  transform: rotate(90deg);
+}
+
+.about-terms-body {
+  padding: 4px 16px 14px;
+  color: var(--text-2);
+  font-size: var(--type-caption);
+  line-height: 1.6;
+}
+
+.about-terms-body p {
+  margin: 8px 0;
+}
+
+.about-provider {
+  color: var(--text-3);
+  font-size: var(--type-caption);
+}
+
+.about-provider a {
+  color: inherit;
+  text-underline-offset: 0.15em;
+}

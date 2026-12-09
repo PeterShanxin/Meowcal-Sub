@@ -200,53 +200,6 @@ fieldset.list {
   }
 }
 
-.about-identity {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  margin: 18px 0 30px;
-}
-
-.about-identity h2 {
-  margin: 0;
-  color: var(--text-1);
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 600;
-}
-
-.about-identity a {
-  margin-top: 6px;
-  color: var(--text-2);
-  font-size: var(--type-caption);
-  text-decoration: none;
-}
-
-.about-identity a:hover {
-  text-decoration: underline;
-}
-
-.about-version {
-  color: var(--text-3);
-  font-size: var(--type-caption);
-}
-
-.about-content {
-  max-width: 520px;
-  margin: 0 auto;
-  color: var(--text-2);
-  font-size: var(--type-caption);
-  line-height: 1.6;
-}
-
-.about-content a {
-  color: var(--accent);
-}
-
-.about-content > p {
-  margin-bottom: 18px;
-}
-
 .update-notes {
   margin-top: 10px;
   padding: 12px 16px;

@@ -149,10 +149,11 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
     "https://github.com/PeterShanxin/Meowcal-Sub",
   );
   await expect(page.getByRole("link", { name: "Shanxin Li (@PeterShanxin)" })).toBeVisible();
-  await expect(page.getByText(/Not affiliated with/)).toBeVisible();
-  const modelTerms = page.locator(".model-license summary");
+  await expect(page.getByText(/Not affiliated with/)).toBeHidden();
+  const modelTerms = page.locator(".about-terms summary");
   await expect(page.getByText(/The model license excludes use/)).toBeHidden();
   await modelTerms.click();
+  await expect(page.getByText(/Not affiliated with/)).toBeVisible();
   await expect(page.getByLabel("Tencent HY Community License Agreement")).toBeVisible();
   await modelTerms.click();
   await page.getByRole("button", { name: "Home", exact: true }).click();
@@ -162,7 +163,11 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
     "aria-current",
     "page",
   );
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "Check for updates" }).click();
+  await expect(page.getByRole("button", { name: "Engine and updates" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const autoCheckInput = page.getByLabel(/Automatically check for updates/i);
   await expect(autoCheckInput).toBeVisible();
   await expect(autoCheckInput).toBeChecked();

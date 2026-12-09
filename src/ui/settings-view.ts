@@ -24,6 +24,7 @@ export interface SettingsActions {
   onUiLanguage(value: UiLanguage): void;
   onAppearance(next: AppearancePreferences): void;
   onSection(section: SettingsSection): void;
+  onFeedback(): void;
   onLogLevel(level: LogLevel): void;
   onTranslationShortcuts(config: ShortcutConfig): void;
   onRecognition(value: Recognition): void;
@@ -267,7 +268,7 @@ function renderSection(
         ${renderDeveloper(snapshot, actions)}`,
       );
     case "about":
-      return renderAbout(snapshot.appVersion);
+      return renderAbout(snapshot.appVersion, actions);
   }
 }
 

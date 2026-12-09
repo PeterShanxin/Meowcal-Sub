@@ -141,6 +141,7 @@ export class MeowcalApp extends LitElement {
       return renderSettings(snapshot, this.settingsSection, {
         onUiLanguage: (value) => void this.controller.setUiLanguage(value),
         onSection: (section) => (this.settingsSection = section),
+        onFeedback: () => this.showFeedback(false),
         onLogLevel: (level) => void this.controller.setLogLevel(level),
         onTranslationShortcuts: (config) => void this.controller.shortcuts.save(config),
         onRecognition: (value) => void this.controller.setRecognitionPreset(value),

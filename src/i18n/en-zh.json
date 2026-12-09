@@ -255,6 +255,7 @@
   "Installing…": "正在安装…",
   "Update check failed": "更新检查失败",
   "Check for updates": "检查更新",
+  "Send feedback": "发送反馈",
   "Cannot reach the update service right now. Try again.": "暂时无法连接更新服务，请重试。",
   "Sample passed{latency}": "示例测试通过{latency}",
   "The sample translation did not return text.": "示例翻译未返回文字，请重试。",

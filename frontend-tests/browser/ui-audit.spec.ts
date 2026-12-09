@@ -265,6 +265,8 @@ for (const width of [400, 900]) {
         "href",
         "https://github.com/PeterShanxin/Meowcal-Sub",
       );
+      await expect(page.getByRole("link", { name: "Shanxin Li (@PeterShanxin)" })).toBeVisible();
+      await page.locator(".about-terms summary").click();
       await expect(page.getByText(/Not affiliated with/)).toBeVisible();
       await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
       expect(await page.locator(".page").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
