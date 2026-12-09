@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsWriter, type SettingsSaveState } from "../../src/ui/settings-writer";
+import type { UiSnapshot } from "../../src/ui/contracts";
 import { defaultSettings } from "../../src/ui/settings-defaults";
 import { acceptSavedUiLanguage, getLocale, previewUiLanguage } from "../../src/i18n/index";
 
@@ -84,6 +85,39 @@ describe("SettingsWriter", () => {
       undefined,
     ]);
     expect(invoke.mock.calls[2][1].settings.overlay.fontSize).toBe(42);
+  });
+  it("lets the selector's capture visibility win over a queued Home edit of the same field", async () => {
+    let finish!: () => void;
+    let onCaptureVisibility!: (event: { payload: unknown }) => void;
+    const invoke = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
+      .mockResolvedValue(undefined);
+    const listen = vi.fn(async (_event: string, handler: typeof onCaptureVisibility) => {
+      onCaptureVisibility = handler;
+      return () => {};
+    });
+    vi.stubGlobal("window", { TauriBridge: { invoke, event: { listen } } });
+    const writer = new SettingsWriter(() => {});
+    let snapshot = { settings: structuredClone(defaultSettings) } as UiSnapshot;
+    await writer.listenCaptureVisibility({
+      current: () => snapshot,
+      publish: (patch) => (snapshot = { ...snapshot, ...patch }),
+    });
+    const settings = structuredClone(defaultSettings);
+    settings.overlay.fontSize = 30;
+    writer.markPending({ fontSize: 30 });
+    const first = writer.save(settings);
+    await Promise.resolve();
+    settings.overlay.showInScreenCapture = true;
+    writer.markPending({ showInScreenCapture: true });
+    const second = writer.save(settings);
+    onCaptureVisibility({ payload: false });
+    finish();
+    await Promise.all([first, second]);
+    expect(invoke.mock.calls[1][1].editedOverlayFields).toBeUndefined();
+    expect(invoke.mock.calls[1][1].settings.overlay.showInScreenCapture).toBe(false);
+    expect(snapshot.settings.overlay.showInScreenCapture).toBe(false);
   });
 
   it("does not replay a stale subtitle pair when only the UI language changes", async () => {

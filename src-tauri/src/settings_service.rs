@@ -316,8 +316,6 @@ pub(crate) fn merge_home_settings(
         updated.unmodelled.remove(LAST_UPDATE_CHECK);
     }
 
-    updated.translation.enable_foundry_local = live.translation.enable_foundry_local;
-    updated.translation.allow_mock_fallback = live.translation.allow_mock_fallback;
     let engine = &mut updated.translation.foundry_local;
     engine.preserve_managed_runtime_from(&live.translation.foundry_local);
     engine

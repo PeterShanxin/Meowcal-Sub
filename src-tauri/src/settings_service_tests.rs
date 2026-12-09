@@ -143,8 +143,6 @@ fn an_installed_engine_survives_settings_that_do_not_mention_it() {
     live.translation.foundry_local.engine_cache_root = Some(r"D:\Meowcal".into());
     let mut stale = AppConfig::default();
     stale.translation.foundry_local.engine_cache_root = Some(r"E:\Meowcal".into());
-    stale.translation.enable_foundry_local = false;
-    stale.translation.allow_mock_fallback = true;
 
     let merged = merge_app_owned_state(stale, None, None, &live, false, &[]);
 
@@ -161,8 +159,6 @@ fn an_installed_engine_survives_settings_that_do_not_mention_it() {
         merged.translation.foundry_local.engine_cache_root,
         live.translation.foundry_local.engine_cache_root
     );
-    assert!(merged.translation.enable_foundry_local);
-    assert!(!merged.translation.allow_mock_fallback);
 }
 
 #[test]
