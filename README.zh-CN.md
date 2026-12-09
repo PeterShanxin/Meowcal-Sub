@@ -66,7 +66,7 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 
 ## 开始使用
 
-**界面语言：** 在 **设置 → 界面语言** 中选择 **跟随系统**、
+**界面语言：** 在 **设置 → 通用 → 界面语言** 中选择 **跟随系统**、
 **English** 或 **简体中文**，立即生效并保存。界面语言不影响原字幕和目标语言。
 以下步骤使用中文界面。详见[使用指南](docs/USAGE.zh-CN.md#界面语言)。
 
@@ -107,7 +107,7 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 
 **当前发行版的 GPU 支持因架构而异。** ARM64 的 Adreno 加速仅对已验证的硬件／驱动组合启用，
 GPU 就绪检查超时后可尝试 CPU 回退。x64 版只在有独立显卡时使用 Vulkan，否则在 CPU 上运行；GPU 就绪检查超时后同样可尝试 CPU 回退。
-无论哪种架构，如果 GPU 翻译出现异常，可以选择 **Settings → Profile → Compatibility**。
+无论哪种架构，如果 GPU 翻译出现异常，可以选择 **Settings → Translation → Profile → Compatibility**。
 [GPU 兼容性说明 →](docs/USAGE.zh-CN.md#不同架构的-gpu-支持有何区别)
 
 ## 隐私与联网

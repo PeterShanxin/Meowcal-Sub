@@ -460,6 +460,7 @@ test("display invalidation stops a running session", async ({ page }) => {
 test("logging is opt-in and shows the captured-content warning", async ({ page }) => {
   await openMain(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Logs", exact: true }).click();
   const level = page.getByRole("combobox", { name: "Log level", exact: true });
   await expect(level).toHaveValue("basic");
   await expect(page.locator("#logging-privacy")).toContainText("Operational diagnostics only.");
@@ -551,6 +552,7 @@ test("the shortcuts can be remapped and disabled without replacing an occupied b
 }) => {
   await openMain(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Shortcuts", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Select subtitle area", exact: true });
   await expect(input).toHaveValue("Ctrl+Alt+R");
   await expect(input).toHaveCSS("background-image", "none");

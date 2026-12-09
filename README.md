@@ -69,7 +69,7 @@ SHA-256 with the release checksums; do not disable Windows security globally.
 
 ## Quick start
 
-**App language:** In **Settings → App language**, choose
+**App language:** In **Settings → General → App language**, choose
 **System default**, **English**, or **简体中文**. The choice applies immediately
 and is saved independently of subtitle languages. The steps below use the English
 interface. See [App language](docs/USAGE.md#app-language).
@@ -118,7 +118,7 @@ With the upcoming Core, Automatic measures two short translations on each eligib
 validated hardware/drivers and can retry on CPU after a GPU readiness timeout.
 The x64 build uses Vulkan only on a discrete GPU, runs on CPU otherwise, and can
 also retry on CPU after a GPU readiness timeout. If GPU translation misbehaves on either
-architecture, choose **Settings → Profile → Compatibility**.
+architecture, choose **Settings → Translation → Profile → Compatibility**.
 [GPU compatibility details →](docs/USAGE.md#how-does-gpu-support-differ-by-architecture)
 
 ## Privacy, without the fine-print surprise

@@ -12,7 +12,7 @@ import { icon } from "./icons";
 import { profiles } from "./recognition";
 import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
-import { renderAbout } from "./about-view";
+import type { SettingsSection } from "./settings-sections";
 import "./meowcal-titlebar";
 import "./feedback-dialog";
 import "./repair-dialog";
@@ -34,7 +34,7 @@ export class MeowcalApp extends LitElement {
     new GreetingController(this);
   }
   @state() private snapshot!: UiSnapshot;
-  @state() private aboutOpen = false;
+  @state() private settingsSection: SettingsSection = "general";
   @state() private retryingSettings = false;
   private editingFeedback = false;
   private fault: {
@@ -82,7 +82,7 @@ export class MeowcalApp extends LitElement {
     if (offer && this.snapshot.accelerationOffer !== undefined && !offer.open) offer.showModal();
     else if (offer?.open && this.snapshot.accelerationOffer === undefined) offer.close();
     const previous = changed.get("snapshot") as UiSnapshot | undefined;
-    if ((previous && previous.screen !== this.snapshot.screen) || changed.has("aboutOpen")) {
+    if (previous && previous.screen !== this.snapshot.screen) {
       this.querySelector<HTMLElement>("h1")?.focus();
     }
   }
@@ -138,10 +138,9 @@ export class MeowcalApp extends LitElement {
       });
     }
     if (snapshot.screen === "settings") {
-      if (this.aboutOpen) return renderAbout(snapshot.appVersion, () => (this.aboutOpen = false));
-      return renderSettings(snapshot, {
+      return renderSettings(snapshot, this.settingsSection, {
         onUiLanguage: (value) => void this.controller.setUiLanguage(value),
-        onAbout: () => (this.aboutOpen = true),
+        onSection: (section) => (this.settingsSection = section),
         onLogLevel: (level) => void this.controller.setLogLevel(level),
         onTranslationShortcuts: (config) => void this.controller.shortcuts.save(config),
         onRecognition: (value) => void this.controller.setRecognitionPreset(value),
@@ -184,10 +183,7 @@ export class MeowcalApp extends LitElement {
         type="button"
         class=${selected ? "nav-button selected" : "nav-button"}
         aria-current=${selected ? "page" : nothing}
-        @click=${() => {
-          this.aboutOpen = false;
-          this.controller.setScreen(screen);
-        }}
+        @click=${() => this.controller.setScreen(screen)}
       >
         ${icon(glyph)}<span>${label}</span>
         ${

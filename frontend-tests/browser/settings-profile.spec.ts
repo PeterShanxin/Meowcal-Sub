@@ -13,6 +13,7 @@ test("a profile sets the advanced recognition choices, and a manual change is cu
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Translation", exact: true }).click();
 
   const profile = page.getByRole("combobox", { name: /^Profile/ });
   await expect(profile).toHaveValue("automatic");

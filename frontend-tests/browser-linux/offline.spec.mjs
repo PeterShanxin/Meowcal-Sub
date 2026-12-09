@@ -30,6 +30,7 @@ test("main navigation remains usable with an offline backend", async ({ page }) 
   await page.keyboard.press("Enter");
   await expect(settings).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Engine and updates" }).click();
   const engine = page.locator(".list-row", { hasText: "Translation engine" });
   await expect(engine).toContainText("Backend offline");
   await expect(engine.getByRole("button", { name: "Test", exact: true })).toBeDisabled();
