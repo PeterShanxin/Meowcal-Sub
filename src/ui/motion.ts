@@ -42,5 +42,8 @@ const resizes = new ResizeObserver((entries) => {
  * e.g. Test → Testing… → ✓ 312 ms. Use as a Lit `ref` callback.
  */
 export function morphWidth(element: Element | undefined): void {
-  if (element) resizes.observe(element);
+  if (!element) return;
+  resizes.observe(element);
+  // Labels animate only when they change, not when the control first appears.
+  requestAnimationFrame(() => element.setAttribute("data-morph-ready", ""));
 }

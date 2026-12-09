@@ -140,7 +140,7 @@
   height: 15px;
 }
 
-.engine-test > :is(span, .icon) {
+.engine-test[data-morph-ready] > :is(span, .icon) {
   animation: label-in 200ms var(--ease-out) 70ms both;
 }
 
