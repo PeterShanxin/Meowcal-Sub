@@ -25,6 +25,7 @@ function fixture({
     if (command === "get_selector_snapshot") return snapshot;
   });
   const listen = vi.fn();
+  const emit = vi.fn();
   const labels = [{ textContent: "" }, { textContent: "" }];
   class TestElement {
     constructor() {
@@ -53,7 +54,7 @@ function fixture({
   const context = {
     t,
     window: {
-      TauriBridge: { invoke, isTauri: true, event: { listen } },
+      TauriBridge: { invoke, isTauri: true, event: { listen, emit } },
       selectorLeave: (close) => close(),
       __TAURI__: {
         window: {
@@ -120,7 +121,7 @@ function fixture({
       preventDefault() {},
       ...options,
     });
-  return { invoke, listen, snapshot, actions, labels, context, box, mouse, key, TestElement };
+  return { invoke, listen, emit, snapshot, actions, labels, context, box, mouse, key, TestElement };
 }
 
 describe("selector confirmation adapter", () => {
@@ -175,6 +176,18 @@ describe("selector confirmation adapter", () => {
       selectionId: 17,
       startTranslation: false,
     });
+  });
+
+  it("saves and closes a standalone selector without broadcasting an event", async () => {
+    const { actions, invoke, emit, context } = fixture();
+    actions.applySelectionRequest(null);
+    await actions.confirmSelection();
+    expect(invoke.mock.calls).toEqual([
+      ["set_capture_region", { ...region, scaleFactor: 1.5, selectionId: 17 }],
+      ["close_area_selector"],
+    ]);
+    expect(emit).not.toHaveBeenCalled();
+    expect(context.document.body.dataset.phase).toBe("draw");
   });
 
   it("ignores duplicate confirmation and cancellation while saving", async () => {

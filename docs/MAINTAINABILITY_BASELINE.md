@@ -99,7 +99,7 @@ decomposition-owned hotspots are:
 | `src/scripts/overlay.js`             | 848 | #34               |
 | `src-tauri/src/llm/context.rs`       | 620 | #32               |
 | `src-tauri/src/llm/manager.rs`       | 692 | #32               |
-| `src/scripts/selector.js`            | 599 | #34               |
+| `src/scripts/selector.js`            | 598 | #34               |
 | `src-tauri/src/config.rs`            | 426 | #31               |
 
 `main.rs` left the legacy list in the #31 lifecycle wave. `http_server.rs`

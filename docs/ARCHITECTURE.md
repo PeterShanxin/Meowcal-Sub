@@ -471,10 +471,13 @@ Shared contracts have one owner before parallel decomposition begins:
   Home updates both selects and preserves the live pair on unrelated saves.
   Picker dismissal uses overlay pointer-down, focus loss, Escape or frame fade.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
-  explicit selector confirmation or cancellation. It delegates display validation
-  and persistence to the display-session owner. An unchanged rectangle confirms
-  normally; cancellation preserves the committed selection. Capture starts only
-  after the selector is hidden and the confirmed selection has been saved.
+  explicit selector confirmation or cancellation. `complete_area_selection`
+  resolves the pending `request_area_selection` call with its outcome. The
+  display-session owner validates and persists the selection. An unchanged
+  rectangle confirms normally. Cancellation preserves the committed selection.
+  Capture starts only after the selector is hidden and the confirmed selection
+  is saved. A standalone selector saves through `set_capture_region` and closes.
+  The overlay also uses `set_capture_region` to save frame adjustments.
 - Display targeting: `capture_target.rs` owns monitor identity, local geometry,
   pending selector tokens and restore validation. `display_monitor.rs` combines
   Tauri physical bounds/DPI with the Windows monitor device interface identity.

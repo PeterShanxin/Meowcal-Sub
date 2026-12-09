@@ -470,7 +470,6 @@ async function confirmSelection(startTranslation = Boolean(state.request?.startT
         } else {
             await window.TauriBridge.invoke('set_capture_region', { ...regionData, selectionId: state.selectionId });
             await closeWindow();
-            await window.TauriBridge.event.emit('region-selected', regionData);
         }
         resetSelection();
     } catch (error) {
