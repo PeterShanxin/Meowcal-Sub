@@ -64,9 +64,9 @@ button {
 }
 
 /* --- Hint bar: one phase at a time --- */
-/* Sized to the screen: 13px on a 1440px-wide display, up to 20px on a large TV. */
+/* Sized to the screen: 13px up to a 1780px-wide display, 14px at 1920px, at most 18px on a large TV. */
 body {
-    --hint-font: clamp(13px, 0.9vw, 20px);
+    --hint-font: clamp(13px, 0.73vw, 18px);
 }
 
 .instructions {
@@ -76,9 +76,9 @@ body {
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: 0.92em;
-    height: 3.08em;
-    padding: 0 0.4em 0 1.23em;
+    gap: 0.75em;
+    height: 2.75em;
+    padding: 0 0.3em 0 1.1em;
     background: var(--surface-menu);
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -104,7 +104,7 @@ body[data-phase="error"] .hint-error {
 /* A remembered area opens straight into adjusting, so the hint stays up in every phase. */
 .screen-hint {
     position: fixed;
-    top: calc(34px + var(--hint-font) * 40 / 13);
+    top: calc(32px + var(--hint-font) * 2.75);
     left: 50%;
     transform: translateX(-50%);
     margin: 0;
@@ -138,15 +138,15 @@ kbd {
     color: var(--text-1);
     border: 1px solid var(--line-control);
     border-radius: 0.3em;
-    font: 600 0.88em/1.55 "Segoe UI", sans-serif;
+    font: 500 0.86em/1.5 "Segoe UI", sans-serif;
 }
 
 .cancel-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.6em;
-    height: 2.3em;
-    padding: 0 0.92em;
+    gap: 0.5em;
+    height: 2.15em;
+    padding: 0 0.8em;
     color: var(--text-2);
     background: transparent;
     border: 0;
@@ -300,9 +300,9 @@ kbd {
 
 .action-buttons :is(.primary-button.compact, .secondary-button) {
     gap: 0.6em;
-    height: 2.6em;
-    padding: 0 1.1em;
-    border-radius: 0.75em;
+    height: 2.55em;
+    padding: 0 1em;
+    border-radius: 0.72em;
     font-size: 1em;
 }
 
@@ -371,9 +371,59 @@ body.selection-ready {
     cursor: default;
 }
 
+/* --- Motion: the bars settle in from where they sit, and a new hint fades up. --- */
+.instructions,
+.screen-hint {
+    animation: bar-drop 260ms var(--ease-out) both;
+}
+
+.screen-hint {
+    animation-delay: 70ms;
+}
+
+.hint {
+    animation: hint-in 180ms var(--ease-out) both;
+}
+
+.action-buttons.visible {
+    animation: bar-rise 220ms var(--ease-out) both;
+}
+
+@keyframes bar-drop {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -8px);
+    }
+}
+
+@keyframes bar-rise {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 6px);
+    }
+}
+
+@keyframes hint-in {
+    from {
+        opacity: 0;
+        transform: translateY(2px);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .resize-handle,
     .resize-handle::after {
         transition: none;
     }
+
+    .instructions,
+    .screen-hint,
+    .hint,
+    .action-buttons.visible {
+        animation: none;
+    }
+}
+
+[data-reduce-motion="true"] :is(.instructions, .screen-hint, .hint, .action-buttons.visible) {
+    animation: none;
 }
