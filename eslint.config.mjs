@@ -8,7 +8,14 @@ const recommendedWarnings = Object.fromEntries(
 
 export default [
   {
-    ignores: ["node_modules/**", "src-tauri/**", "test-results/**", "playwright-report/**"],
+    ignores: [
+      "node_modules/**",
+      "src-tauri/**",
+      "test-results/**",
+      "playwright-report/**",
+      "services/feedback/*.test.mjs",
+      "services/feedback/test-fixture.mjs",
+    ],
   },
   {
     files: ["src/**/*.ts", "frontend-tests/**/*.ts", "vite.config.mts"],
@@ -67,6 +74,11 @@ export default [
     rules: {
       ...js.configs.recommended.rules,
     },
+  },
+  {
+    files: ["services/feedback/*.mjs"],
+    languageOptions: { globals: globals.worker },
+    rules: { ...js.configs.recommended.rules },
   },
   {
     files: ["frontend-tests/browser/**/*.mjs"],

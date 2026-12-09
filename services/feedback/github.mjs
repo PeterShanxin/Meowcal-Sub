@@ -22,7 +22,7 @@ function plainText(value) {
     .replaceAll(">", "&gt;")
     .replaceAll("#", "&#35;")
     .replaceAll("@", "&#64;")
-    .replace(/[\\`*_{}\[\]()!|~]/g, "\\$&");
+    .replace(/[\\`*_{}[\]()!|~]/g, "\\$&");
 }
 
 export function issuePayload(report) {

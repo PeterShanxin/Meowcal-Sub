@@ -76,6 +76,20 @@ for (const [metric, minimum] of Object.entries(baseline.frontendCoverageMinimum)
 }
 
 const productionFiles = (await Promise.all(productionRoots.map(listProductionFiles))).flat();
+const feedbackDirectory = "services/feedback";
+const feedbackEntries = await readdir(path.join(repositoryRoot, feedbackDirectory), {
+  withFileTypes: true,
+});
+for (const entry of feedbackEntries) {
+  if (
+    entry.isFile() &&
+    entry.name.endsWith(".mjs") &&
+    !entry.name.endsWith(".test.mjs") &&
+    entry.name !== "test-fixture.mjs"
+  ) {
+    productionFiles.push(`${feedbackDirectory}/${entry.name}`);
+  }
+}
 const measuredFiles = new Map();
 // The ratchet stays pure; the filesystem question - does this scoped module
 // still exist? - is answered here, so a deleted module can leave the scope while
