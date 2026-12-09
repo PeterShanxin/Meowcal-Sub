@@ -282,10 +282,10 @@ export function renderSettings(
   return html`
     <main class="screen" aria-labelledby="settings-title">
       <div class="page settings-page">
+        <header class="page-head">
+          <h1 id="settings-title" tabindex="-1">${t("Settings")}</h1>
+        </header>
         <div class="settings-side">
-          <header class="page-head">
-            <h1 id="settings-title" tabindex="-1">${t("Settings")}</h1>
-          </header>
           ${renderSettingsNav(sections, shown, isUpdateAvailable(snapshot.update), actions.onSection)}
         </div>
         <section class="settings-pane" aria-label=${sectionLabel(shown)}>

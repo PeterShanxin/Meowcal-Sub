@@ -2,9 +2,11 @@
   display: grid;
   align-content: start;
   gap: 14px;
-  width: min(100%, 680px);
+  /* Home, Subtitle style and Settings share one content column: 48px in from
+     the window edge, at most 640px wide. */
+  width: min(100%, 736px);
   margin-inline: auto;
-  padding: 22px 32px 24px;
+  padding: 22px 48px 24px;
 }
 
 .page-head {
@@ -47,8 +49,8 @@ fieldset.list {
   position: relative;
   display: grid;
   place-items: end center;
-  /* The preview takes the height a larger window spares, as a screen would. */
-  min-height: clamp(132px, 100vh - 400px, 45vh);
+  /* A taller window grows the preview a little, never past the rows below it. */
+  min-height: clamp(132px, 100vh - 400px, 200px);
   padding: 16px 16px 18px;
   overflow: hidden;
   border-radius: 14px;
@@ -121,10 +123,13 @@ fieldset.list {
 }
 
 .settings-page {
-  grid-template-columns: 160px minmax(0, 1fr);
-  column-gap: 28px;
+  grid-template-columns: 150px minmax(0, 1fr);
+  column-gap: 20px;
   align-items: start;
-  width: min(100%, 880px);
+}
+
+.settings-page > .page-head {
+  grid-column: 1 / -1;
 }
 
 /* The section list stays in view while a long section scrolls. */
