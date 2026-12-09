@@ -24,9 +24,32 @@ async function framesSettled(limitMs = 700): Promise<void> {
   }
 }
 
-// The window is reused, so its bars ease in again each time it opens, once the
-// desktop snapshot has decoded and painted.
+const LEAVE_MS = 140;
+
+declare global {
+  interface Window {
+    selectorLeave<T>(close: () => Promise<T>): Promise<T>;
+  }
+}
+
+/* The window is hidden and reused, and it shows its last frame when it opens
+   again. The bars play out before every close, so that frame has none and the
+   next open eases them in once instead of jumping from the old state. */
+window.selectorLeave = async (close) => {
+  document.body.classList.add("selector-leaving");
+  await new Promise((done) => setTimeout(done, LEAVE_MS));
+  await frame();
+  try {
+    return await close();
+  } catch (error) {
+    document.body.classList.remove("selector-leaving");
+    throw error;
+  }
+};
+
+// Each open eases the bars in once the desktop snapshot has decoded and painted.
 async function replayEntrance(): Promise<void> {
+  document.body.classList.remove("selector-leaving");
   const bars = [...document.querySelectorAll(".instructions, .screen-hint")];
   const animations = bars.flatMap((bar) => bar.getAnimations());
   for (const animation of animations) {

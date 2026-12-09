@@ -17,6 +17,31 @@
   animation: bar-rise 320ms var(--ease-out) 40ms both;
 }
 
+/* Before the window hides, the bars play out so its last frame is empty. */
+.selector-leaving :is(.instructions, .screen-hint) {
+  opacity: 0;
+  animation: bar-lift 140ms var(--ease-collapse) both;
+}
+
+.selector-leaving .action-buttons.visible {
+  opacity: 0;
+  animation: bar-sink 140ms var(--ease-collapse) both;
+}
+
+@keyframes bar-lift {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+
+@keyframes bar-sink {
+  to {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+
 @keyframes bar-drop {
   from {
     opacity: 0;
@@ -42,11 +67,15 @@
   .instructions,
   .screen-hint,
   .hint,
-  .action-buttons.visible {
+  .action-buttons.visible,
+  .selector-leaving :is(.instructions, .screen-hint, .action-buttons.visible) {
     animation: none;
   }
 }
 
-[data-reduce-motion="true"] :is(.instructions, .screen-hint, .hint, .action-buttons.visible) {
+[data-reduce-motion="true"] :is(.instructions, .screen-hint, .hint, .action-buttons.visible),
+[data-reduce-motion="true"]
+  .selector-leaving
+  :is(.instructions, .screen-hint, .action-buttons.visible) {
   animation: none;
 }
