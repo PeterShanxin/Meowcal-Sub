@@ -2,11 +2,12 @@
   display: grid;
   align-content: start;
   gap: 14px;
-  /* Home, Subtitle style and Settings share one content column: 48px in from
-     the window edge, at most 640px wide. */
-  width: min(100%, 736px);
+  /* Home, Subtitle style and Settings share one content column, at most 640px
+     wide. With the screen's ~14px scrollbar gutter on each side, 34px of
+     padding puts it about 48px in from the window edge. */
+  width: min(100%, 708px);
   margin-inline: auto;
-  padding: 22px 48px 24px;
+  padding: 22px 34px 24px;
 }
 
 .page-head {

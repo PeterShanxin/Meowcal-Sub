@@ -119,8 +119,8 @@
 
 @media (min-width: 560px) {
   .home-screen {
-    /* The shared page column's 48px margin, narrower only for enlarged language names. */
-    padding-inline: clamp(16px, 50% - 24ch, 48px);
+    /* The shared page column's margin (see .page), narrower only for enlarged language names. */
+    padding-inline: clamp(16px, 50% - 24ch, 34px);
   }
 }
 
