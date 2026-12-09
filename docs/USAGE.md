@@ -392,8 +392,9 @@ investigation:
 
 In v0.14.0, open **Feedback** in the main title bar or **Report error** beside
 an error. Check the public preview before you send. Anyone can see the title and
-description on GitHub. The app and Windows versions are added to the public issue unless you clear
-**Include app and Windows version**. Remove anything you want to keep private.
+description on GitHub. The app and Windows versions are added to the public
+issue unless you clear **Include app and Windows version**. Remove anything you
+want to keep private.
 
 The app encrypts the screenshots, subtitles, and other diagnostics you choose
 to send. Only maintainers can open them. The service deletes its encrypted
