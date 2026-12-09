@@ -163,7 +163,11 @@
 
         // Handle special response transformations
         const requestBody = command === 'save_settings' && args.settings
-            ? args.settings
+            ? {
+                ...args.settings,
+                editedOverlayFields: args.editedOverlayFields ?? [],
+                preserveLanguages: args.preserveLanguages,
+            }
             : args;
         let result = await httpRequest(
             mapping.method,

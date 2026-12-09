@@ -15,7 +15,7 @@ fn background_update_clock_leaves_engine_preferences_and_newer_settings_intact()
     // clear the app-owned clock.
     let mut stale = AppConfig::default();
     set_last_update_check(&mut stale, 100);
-    let merged = merge_app_owned_state(stale, None, None, &live, false);
+    let merged = merge_app_owned_state(stale, None, None, &live, false, &[]);
     assert_eq!(merged.unmodelled[LAST_UPDATE_CHECK], 12345);
 }
 
@@ -79,6 +79,7 @@ fn the_live_region_monitor_and_scale_replace_whatever_was_submitted() {
         None,
         &AppConfig::default(),
         false,
+        &[],
     );
 
     assert_eq!(merged.last_capture_region, Some(region));
@@ -94,7 +95,7 @@ fn no_selected_region_clears_the_stored_one() {
         ..AppConfig::default()
     };
 
-    let merged = merge_app_owned_state(submitted, None, None, &AppConfig::default(), false);
+    let merged = merge_app_owned_state(submitted, None, None, &AppConfig::default(), false, &[]);
 
     assert_eq!(merged.last_capture_region, None);
     assert_eq!(merged.last_capture_monitor, None);
@@ -114,6 +115,7 @@ fn measured_window_geometry_replaces_the_submitted_geometry() {
         Some(preferences(1280)),
         &AppConfig::default(),
         false,
+        &[],
     );
 
     assert_eq!(merged.window_preferences.width, Some(1280));
@@ -128,7 +130,7 @@ fn geometry_is_left_alone_when_there_is_no_window_to_measure() {
         ..AppConfig::default()
     };
 
-    let merged = merge_app_owned_state(submitted, None, None, &AppConfig::default(), false);
+    let merged = merge_app_owned_state(submitted, None, None, &AppConfig::default(), false, &[]);
 
     assert_eq!(merged.window_preferences.width, Some(100));
 }
@@ -137,9 +139,14 @@ fn geometry_is_left_alone_when_there_is_no_window_to_measure() {
 /// about it must not be able to erase a working install (#69).
 #[test]
 fn an_installed_engine_survives_settings_that_do_not_mention_it() {
-    let live = installed_engine();
+    let mut live = installed_engine();
+    live.translation.foundry_local.engine_cache_root = Some(r"D:\Meowcal".into());
+    let mut stale = AppConfig::default();
+    stale.translation.foundry_local.engine_cache_root = Some(r"E:\Meowcal".into());
+    stale.translation.enable_foundry_local = false;
+    stale.translation.allow_mock_fallback = true;
 
-    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live, false);
+    let merged = merge_app_owned_state(stale, None, None, &live, false, &[]);
 
     assert_eq!(
         merged.translation.foundry_local.model,
@@ -150,6 +157,12 @@ fn an_installed_engine_survives_settings_that_do_not_mention_it() {
         live.translation.foundry_local.endpoint_url
     );
     assert!(merged.translation.foundry_local.managed_runtime.is_some());
+    assert_eq!(
+        merged.translation.foundry_local.engine_cache_root,
+        live.translation.foundry_local.engine_cache_root
+    );
+    assert!(merged.translation.enable_foundry_local);
+    assert!(!merged.translation.allow_mock_fallback);
 }
 
 #[test]
@@ -160,7 +173,7 @@ fn user_editable_settings_still_come_from_the_submitted_config() {
         ..AppConfig::default()
     };
 
-    let merged = merge_app_owned_state(submitted, None, None, &installed_engine(), false);
+    let merged = merge_app_owned_state(submitted, None, None, &installed_engine(), false, &[]);
 
     assert_eq!(merged.target_language, "ja-JP");
     assert_eq!(merged.capture_interval_ms, 1234);
@@ -178,7 +191,7 @@ fn stale_window_settings_cannot_replace_the_live_interface_language() {
         target_language: "ja-JP".into(),
         ..AppConfig::default()
     };
-    let merged = merge_app_owned_state(submitted, None, None, &live, false);
+    let merged = merge_app_owned_state(submitted, None, None, &live, false, &[]);
     assert_eq!(merged.ui_language, UiLanguage::SimplifiedChinese);
     assert_eq!(merged.target_language, "ja-JP");
 }
@@ -187,8 +200,8 @@ fn stale_window_settings_cannot_replace_the_live_interface_language() {
 fn stale_home_save_preserves_the_plate_and_overlay_edits_preserve_home_settings() {
     use crate::overlay::settings::OverlayEdit;
     let mut live = installed_engine();
-    let preferences = serde_json::json!({"pin": null});
     let monitor = selected(CaptureRegion::new(50, 50, 200, 50)).monitor;
+    let preferences = serde_json::json!({"pin": {"monitor": monitor, "x": 50, "y": 75}});
     let edit: OverlayEdit = serde_json::from_value(serde_json::json!({
         "kind": "plate", "monitor": monitor, "preferences": preferences
     }))
@@ -199,7 +212,7 @@ fn stale_home_save_preserves_the_plate_and_overlay_edits_preserve_home_settings(
     edit.apply(&mut live.overlay);
     assert_eq!(live.overlay.font_size, 36);
     assert!(live.translation.foundry_local.managed_runtime.is_some());
-    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live, false);
+    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live, false, &[]);
     assert_eq!(
         serde_json::to_value(merged.overlay.subtitle_plate).unwrap(),
         preferences
@@ -219,7 +232,7 @@ fn an_unrelated_home_save_cannot_revert_a_pair_written_by_the_island() {
         capture_interval_ms: 350,
         ..AppConfig::default()
     };
-    let merged = merge_app_owned_state(stale, None, None, &live, true);
+    let merged = merge_app_owned_state(stale, None, None, &live, true, &[]);
     assert_eq!(merged.source_language, live.source_language);
     assert_eq!(merged.target_language, live.target_language);
     assert_eq!(merged.capture_interval_ms, 350);
@@ -236,4 +249,56 @@ fn an_explicit_home_edit_racing_start_must_write_its_pair_or_report_failure() {
     assert!(!home_pair_policy(&submitted, &live, false, Some(false)).unwrap());
     assert!(home_pair_policy(&submitted, &live, true, Some(true)).unwrap());
     assert!(!home_pair_policy(&live, &live, true, Some(false)).unwrap());
+}
+
+#[test]
+fn unrelated_home_save_keeps_other_windows_edits_on_disk() {
+    check_interleaved_saves(&[], 36);
+}
+
+#[test]
+fn pending_home_font_size_and_island_opacity_both_survive_on_disk() {
+    check_interleaved_saves(&[HomeOverlayField::FontSize], 42);
+}
+
+fn check_interleaved_saves(fields: &[HomeOverlayField], expected_size: u32) {
+    use crate::config_save::{save_to, update_live, Provenance};
+    use crate::config_store::{read_from, LoadOutcome};
+    use crate::logging_settings::LogLevel;
+    use crate::overlay::settings::OverlayEdit;
+    let dir = std::env::temp_dir().join(format!("meowcal-settings-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir(&dir).unwrap();
+    let path = dir.join("config.json");
+    let persist = |config: &AppConfig| save_to(&path, config, Provenance::Authoritative);
+    let live = std::sync::Mutex::new(AppConfig::default());
+    let mut home = live.lock().unwrap().clone();
+    if !fields.is_empty() {
+        home.overlay.font_size = expected_size;
+    }
+    for edit in [
+        OverlayEdit::PlateOpacity { value: 40 },
+        OverlayEdit::FontSize { value: 36 },
+        OverlayEdit::LightBackground { value: true },
+        OverlayEdit::ScreenCaptureVisibility { value: true },
+    ] {
+        update_live(&live, |config| edit.apply(&mut config.overlay), persist).unwrap();
+    }
+    home.logging.level = LogLevel::Verbose;
+    update_live(
+        &live,
+        |config| {
+            *config = merge_app_owned_state(home, None, None, config, true, fields);
+        },
+        persist,
+    )
+    .unwrap();
+    let LoadOutcome::Loaded(saved) = read_from(&path) else {
+        panic!("expected saved settings")
+    };
+    std::fs::remove_dir_all(dir).unwrap();
+    assert_eq!(saved.logging.level, LogLevel::Verbose);
+    assert_eq!(saved.overlay.plate_opacity, 40);
+    assert_eq!(saved.overlay.font_size, expected_size);
+    assert!(saved.overlay.light_background);
+    assert!(saved.overlay.show_in_screen_capture);
 }

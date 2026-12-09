@@ -2,6 +2,13 @@ import type { AppSettings, UiSnapshot } from "./contracts";
 import { confirmUiLanguage, type UiLanguage } from "../i18n";
 
 export type SettingsSaveState = { kind: "idle" | "saving" } | { kind: "error"; message: string };
+export type HomeOverlayPatch = Partial<
+  Pick<
+    AppSettings["overlay"],
+    "fontSize" | "plateOpacity" | "lightBackground" | "showInScreenCapture" | "showDiagnostics"
+  >
+>;
+type SettingsWrite = Pending<AppSettings> & { overlayRevision: number };
 type Pending<T> = { value: T; saved: boolean; error?: string };
 
 /** Order explicit settings and language edits without turning a locale edit into a full save. */
@@ -9,7 +16,8 @@ export class SettingsWriter {
   private tail: Promise<void> = Promise.resolve();
   private revision = 0;
   private deferredSettings = false;
-  private settings?: Pending<AppSettings>;
+  private settings?: SettingsWrite;
+  private overlayEdits = new Map<string, number>();
   private editedPair?: Pick<AppSettings, "sourceLanguage" | "targetLanguage">;
   private language?: Pending<UiLanguage>;
 
@@ -21,6 +29,7 @@ export class SettingsWriter {
   }): Promise<() => void> {
     return window.TauriBridge.event.listen("overlay-screen-capture-changed", ({ payload }) => {
       if (typeof payload !== "boolean") return;
+      this.overlayEdits.delete("showInScreenCapture");
       if (this.settings && !this.settings.saved)
         this.settings.value.overlay.showInScreenCapture = payload;
       const { settings } = app.current();
@@ -30,9 +39,10 @@ export class SettingsWriter {
     });
   }
 
-  markPending(): void {
+  markPending(patch: HomeOverlayPatch): void {
     this.deferredSettings = true;
     ++this.revision;
+    for (const field of Object.keys(patch)) this.overlayEdits.set(field, this.revision);
     this.publish({ kind: "saving" });
   }
 
@@ -42,7 +52,11 @@ export class SettingsWriter {
       const { sourceLanguage, targetLanguage } = settings;
       this.editedPair = { sourceLanguage, targetLanguage };
     }
-    this.settings = { value: structuredClone(settings), saved: false };
+    this.settings = {
+      value: structuredClone(settings),
+      saved: false,
+      overlayRevision: this.revision,
+    };
     return this.enqueue(this.settings);
   }
 
@@ -59,7 +73,7 @@ export class SettingsWriter {
     return this.enqueue(this.settings, this.language);
   }
 
-  private enqueue(settings?: Pending<AppSettings>, language?: Pending<UiLanguage>): Promise<void> {
+  private enqueue(settings?: SettingsWrite, language?: Pending<UiLanguage>): Promise<void> {
     const revision = ++this.revision;
     this.publish({ kind: "saving" });
     const write = this.tail.then(async () => {
@@ -71,10 +85,18 @@ export class SettingsWriter {
           const editsPair =
             edit?.sourceLanguage === settings.value.sourceLanguage &&
             edit.targetLanguage === settings.value.targetLanguage;
+          const edits = [...this.overlayEdits].filter(
+            ([, revision]) => revision <= settings.overlayRevision,
+          );
           await window.TauriBridge.invoke("save_settings", {
+            ...(edits.length && {
+              editedOverlayFields: edits.map(([field]) => field),
+            }),
             settings: settings.value,
             preserveLanguages: !editsPair,
           });
+          for (const [field, revision] of edits)
+            if (this.overlayEdits.get(field) === revision) this.overlayEdits.delete(field);
           if (editsPair && edit === this.editedPair) this.editedPair = undefined;
           settings.saved = true;
         }

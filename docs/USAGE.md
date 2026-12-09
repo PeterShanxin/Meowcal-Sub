@@ -90,7 +90,9 @@ also ends the session.
 
 **Unreleased — subtitle style in the island.** **Subtitle style** opens inside
 the island and also sets the plate's opacity. The **Subtitle style** page in the
-main window has the same **Background opacity** slider.
+main window has the same **Background opacity** slider. You can change the text
+size in one window and the opacity in the other. Both changes are saved.
+Changing another setting also keeps the screen-capture choice from the area selector.
 
 **Unreleased — idle model release.** After you stop or exit translation, the app keeps the model ready for a quick restart. Five minutes without translation activity releases its inference resources. Your downloaded model and Automatic calibration stay on disk. The next session loads the model again.
 

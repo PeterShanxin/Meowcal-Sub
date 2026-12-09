@@ -8,8 +8,8 @@ test("setup advances after the install command completes", async ({ page }) => {
   await page.evaluate(() => {
     const original = window.TauriBridge.invoke;
     window.TauriBridge.invoke = (async (command: string, args?: Record<string, unknown>) => {
-      if (["save_settings", "wizard_install_engine", "wizard_start_service"].includes(command))
-        return undefined;
+      if (command === "save_settings") throw new Error("Setup must preserve Home edits");
+      if (["wizard_install_engine", "wizard_start_service"].includes(command)) return undefined;
       if (command === "refresh_engine_status") return { phase: "ready", serviceRunning: true };
       if (command === "wizard_test_translation") return { translatedText: "Hello" };
       return original(command, args);
@@ -323,4 +323,46 @@ test("the Settings section list switches content, sits beside the pane, and wrap
     "Engine and updates · Update available",
   );
   await expect(page.locator(".settings-pane")).toHaveAccessibleName("Translation");
+});
+
+test("Home saves its subtitle edit without reverting island and selector edits", async ({
+  page,
+}) => {
+  await mockSettings(page);
+  const stored = structuredClone(defaultSettings);
+  await page.route("**/api/settings", (route) => {
+    if (route.request().method() === "POST") {
+      const {
+        overlay,
+        editedOverlayFields = Object.keys(overlay),
+        logging,
+      } = route.request().postDataJSON();
+      Object.assign(
+        stored.overlay,
+        Object.fromEntries(editedOverlayFields.map((field: string) => [field, overlay[field]])),
+      );
+      stored.logging = logging;
+    }
+    return route.fulfill({ json: stored });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
+  const size = page.getByRole("slider", { name: "Text size" });
+  await expect(size).toHaveValue("28");
+  await size.press("ArrowRight");
+  stored.overlay.plateOpacity = 40;
+  await expect.poll(() => stored.overlay.fontSize).toBe(29);
+  expect(stored.overlay.plateOpacity).toBe(40);
+
+  stored.overlay.showInScreenCapture = true;
+  stored.overlay.fontSize = 36;
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Logs", exact: true }).click();
+  await page.getByRole("combobox", { name: "Log level" }).selectOption("verbose");
+  await expect.poll(() => stored.logging.level).toBe("verbose");
+  expect(stored.overlay.showInScreenCapture).toBe(true);
+  await page.reload();
+  await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
+  await expect(size).toHaveValue("36");
+  await expect(page.getByRole("slider", { name: "Background opacity" })).toHaveValue("40");
 });
