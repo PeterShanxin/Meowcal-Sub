@@ -61,7 +61,7 @@ export function renderEditor(
           edited();
         }}
       >
-        <option value="" disabled ?selected=${!v.type}>${t("Choose a type")}</option>
+        <option value="" disabled hidden ?selected=${!v.type}>${t("Choose a type")}</option>
         ${Object.entries(feedbackTypes).map(([k, label]) => html`<option value=${k} ?selected=${v.type === k}>${t(label)}</option>`)}
       </select></label
     >

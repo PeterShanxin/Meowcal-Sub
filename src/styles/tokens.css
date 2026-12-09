@@ -134,6 +134,10 @@
   --switch-on: #4a5263;
   --switch-knob-on: #ffffff;
   --logo-card: #f7f6f2;
+  --confirm-fill: var(--primary-fill);
+  --confirm-fill-hover: var(--primary-fill-hover);
+  --confirm-ink: var(--primary-ink);
+  --confirm-line: transparent;
 
   --scrollbar: rgba(99, 105, 120, 0.45);
   --shadow-deep: rgba(20, 22, 28, 0.18);
