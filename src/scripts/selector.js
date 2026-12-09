@@ -165,7 +165,7 @@ function applySelectionRequest(request) {
 function applySelectorSnapshot(snapshot) {
     if (!desktopSnapshot) return;
     state.selectionId = snapshot?.selectionId ?? null;
-    if (snapshot?.dataUrl) desktopSnapshot.src = snapshot.dataUrl;
+    if (snapshot?.imageUrl) desktopSnapshot.src = snapshot.imageUrl;
     else desktopSnapshot.removeAttribute('src');
 }
 

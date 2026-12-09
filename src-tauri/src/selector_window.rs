@@ -5,9 +5,10 @@
 //! regresses to opaque grey, which would hide the desktop the user is
 //! selecting from.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
+use tauri::http::{header, HeaderValue, Response, StatusCode};
 use tauri::{async_runtime, AppHandle, Emitter, Manager};
 use tracing::{info, warn};
 
@@ -21,20 +22,46 @@ use crate::sync_utils::lock_or_recover;
 /// module's payload type, and this module does not name `AppState`.
 pub type SnapshotSlot = Mutex<Option<SelectorSnapshot>>;
 
+/// The URI scheme that serves the held snapshot to the selector webview.
+pub const SNAPSHOT_SCHEME: &str = "selector-snapshot";
+
 /// A full-screen "desktop snapshot" for the area selector background.
 ///
 /// This is a workaround for transparency regressions: instead of relying on the webview
 /// to be truly transparent, we render a screenshot behind the selection UI.
+///
+/// The PNG stays in Rust and the webview loads it from `image_url`, so the IPC
+/// payload is a few bytes instead of a base64 copy of the image.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SelectorSnapshot {
     pub selection_id: u64,
-    /// `data:image/png;base64,...`
-    pub data_url: String,
+    /// This selection's snapshot on [`SNAPSHOT_SCHEME`], or empty when there is no image.
+    pub image_url: String,
     /// Snapshot width in physical pixels.
     pub width: i32,
     /// Snapshot height in physical pixels.
     pub height: i32,
+    #[serde(skip)]
+    png: Arc<[u8]>,
+}
+
+impl SelectorSnapshot {
+    fn new(selection_id: u64, png: Vec<u8>, width: i32, height: i32) -> Self {
+        let image_url = if png.is_empty() {
+            String::new()
+        } else {
+            // WebView2 reaches custom schemes as http://<scheme>.localhost.
+            format!("http://{SNAPSHOT_SCHEME}.localhost/{selection_id}.png")
+        };
+        Self {
+            selection_id,
+            image_url,
+            width,
+            height,
+            png: png.into(),
+        }
+    }
 }
 
 /// Open the selector for the display and selection token owned by the caller.
@@ -59,39 +86,33 @@ pub(crate) async fn open(
     //
     // This is best-effort: if capture fails, we still show the selector (it will just be grey).
     let snapshot_monitor = monitor.clone();
-    let snapshot =
+    let png =
         match async_runtime::spawn_blocking(move || capture_desktop_snapshot(&snapshot_monitor))
             .await
         {
-            Ok(Ok((mut snapshot, used_fallback))) => {
-                snapshot.selection_id = selection_id;
+            Ok(Ok((png, used_fallback))) => {
                 if used_fallback {
                     warn!("Area selector snapshot: GDI failed, used Graphics Capture fallback");
                 } else {
                     info!("Area selector snapshot: captured via GDI");
                 }
-
-                snapshot
+                png
             }
             Ok(Err(e)) => {
                 warn!("Area selector snapshot capture failed: {}", e);
-                SelectorSnapshot {
-                    selection_id,
-                    data_url: String::new(),
-                    width: monitor.bounds.width,
-                    height: monitor.bounds.height,
-                }
+                Vec::new()
             }
             Err(join_err) => {
                 warn!("Area selector snapshot task failed: {}", join_err);
-                SelectorSnapshot {
-                    selection_id,
-                    data_url: String::new(),
-                    width: monitor.bounds.width,
-                    height: monitor.bounds.height,
-                }
+                Vec::new()
             }
         };
+    let snapshot = SelectorSnapshot::new(
+        selection_id,
+        png,
+        monitor.bounds.width,
+        monitor.bounds.height,
+    );
     crate::display_monitor::require_present(&app, monitor)?;
     *lock_or_recover(snapshot_slot) = Some(snapshot.clone());
     let _ = window.emit("selector-background-snapshot", snapshot);
@@ -130,8 +151,8 @@ fn set_transitions_disabled(window: &tauri::WebviewWindow, disabled: bool) -> Re
 /// Capture session started for a single frame takes 80-135 ms, and its frame
 /// also carries the mouse cursor, which would sit frozen in the background.
 ///
-/// Returns the snapshot and whether the Graphics Capture fallback produced it.
-fn capture_desktop_snapshot(monitor: &CaptureMonitor) -> Result<(SelectorSnapshot, bool), String> {
+/// Returns the PNG and whether the Graphics Capture fallback produced it.
+fn capture_desktop_snapshot(monitor: &CaptureMonitor) -> Result<(Vec<u8>, bool), String> {
     let (width, height) = (monitor.bounds.width, monitor.bounds.height);
     if width <= 0 || height <= 0 {
         return Err(format!("Invalid screen dimensions: {}x{}", width, height));
@@ -149,17 +170,11 @@ fn capture_desktop_snapshot(monitor: &CaptureMonitor) -> Result<(SelectorSnapsho
         }
     };
 
-    Ok((encode_snapshot(capture, width, height)?, used_fallback))
+    Ok((encode_snapshot(capture)?, used_fallback))
 }
 
-/// Turn a captured frame into the `data:` URL the selector webview renders.
-fn encode_snapshot(
-    capture: CaptureResult,
-    width: i32,
-    height: i32,
-) -> Result<SelectorSnapshot, String> {
-    use base64::Engine;
-
+/// Turn a captured frame into the PNG the selector webview renders.
+fn encode_snapshot(capture: CaptureResult) -> Result<Vec<u8>, String> {
     // The capture backends return BGRA to match the Windows APIs. The snapshot
     // is written as opaque RGB: a screenshot has nothing behind it to show
     // through, and a quarter fewer bytes shortens both encoding and the
@@ -186,16 +201,7 @@ fn encode_snapshot(
             .write_image_data(&rgb)
             .map_err(|e| format!("PNG encoding failed: {}", e))?;
     }
-
-    // Base64 encode for the webview (<img src="data:...">).
-    let b64 = base64::engine::general_purpose::STANDARD.encode(&png_bytes);
-
-    Ok(SelectorSnapshot {
-        selection_id: 0,
-        data_url: format!("data:image/png;base64,{}", b64),
-        width,
-        height,
-    })
+    Ok(png_bytes)
 }
 
 /// Repack BGRA pixels as RGB in place. Each pixel's write position is at or
@@ -215,6 +221,26 @@ pub fn snapshot(snapshot_slot: &SnapshotSlot) -> Option<SelectorSnapshot> {
     lock_or_recover(snapshot_slot).clone()
 }
 
+/// Answer a [`SNAPSHOT_SCHEME`] request: the held PNG for the current
+/// selection's path, 404 for anything else, so a stale page cannot load an
+/// earlier selection's image.
+pub fn snapshot_response(snapshot_slot: &SnapshotSlot, path: &str) -> Response<Vec<u8>> {
+    let png = lock_or_recover(snapshot_slot)
+        .as_ref()
+        .filter(|held| !held.png.is_empty() && path == format!("/{}.png", held.selection_id))
+        .map(|held| held.png.to_vec());
+    let Some(png) = png else {
+        let mut response = Response::new(Vec::new());
+        *response.status_mut() = StatusCode::NOT_FOUND;
+        return response;
+    };
+    let mut response = Response::new(png);
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
 /// Close the area selector overlay window.
 pub fn close(app: &AppHandle, snapshot_slot: &SnapshotSlot) -> Result<(), String> {
     info!("Closing area selector...");
@@ -227,7 +253,7 @@ pub fn close(app: &AppHandle, snapshot_slot: &SnapshotSlot) -> Result<(), String
         warn!(%error, "Could not disable selector window transitions");
     }
     window.hide().map_err(|e| e.to_string())?;
-    // Drop the snapshot to avoid holding a huge base64 string in memory.
+    // Drop the snapshot so a closed selector does not hold a screen-sized PNG.
     *lock_or_recover(snapshot_slot) = None;
     info!("✅ Area selector closed!");
 
