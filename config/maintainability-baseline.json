@@ -70,7 +70,11 @@
     "scripts/site/content.en.mjs",
     "scripts/site/content.zh-CN.mjs",
     "scripts/site/guides.en.mjs",
-    "scripts/site/guides.zh-CN.mjs"
+    "scripts/site/guides.zh-CN.mjs",
+    "src/ui/feedback-draft-storage.ts",
+    "src/ui/feedback-files.ts",
+    "src/ui/feedback-model.ts",
+    "src/ui/feedback-retry.ts"
   ],
   "legacyFileMaxLines": {
     "src-tauri/src/capture/graphics_capture.rs": 469,

@@ -62,7 +62,12 @@ declare global {
 async function start(
   page: Page,
   failOnce: boolean | string = false,
-  history: { records?: HistoryFixture[]; unavailable?: boolean; persistDraft?: boolean } = {},
+  history: {
+    records?: HistoryFixture[];
+    unavailable?: boolean;
+    persistDraft?: boolean;
+    retryFailure?: string;
+  } = {},
 ) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -144,9 +149,11 @@ async function start(
         if (command === "feedback_pending_retry") {
           const { id } = args as { id: string };
           if (id !== attempt?.id) throw Error("Wrong original request ID");
-          records.push(attempt.record);
+          const record = attempt.record;
           attempt = null;
           sessionStorage.removeItem(attemptKey);
+          if (history.retryFailure) throw Error(history.retryFailure);
+          records.push(record);
           return { issueNumber: 482, savedToHistory: true } as T;
         }
         if (command === "feedback_send") {
@@ -636,10 +643,10 @@ test("public attachment total includes every file", async ({ page }) => {
   await expect(row(page, "part-2.bin").getByRole("switch")).toBeChecked();
 });
 
-test("sharing an attached image strips PNG metadata and encrypting preserves the original", async ({
+test("reopening public image drafts preserves original bytes when encrypted again", async ({
   page,
 }) => {
-  await start(page);
+  await start(page, false, { persistDraft: true });
   await compose(page);
   const d = dialog(page);
   const clean = Buffer.from(
@@ -670,11 +677,19 @@ test("sharing an attached image strips PNG metadata and encrypting preserves the
       { data: [...original], name },
     );
     await expect(row(page, name).getByRole("switch")).toBeChecked();
-    if (name === "public.png") {
-      await row(page, name).getByRole("switch").uncheck();
-      await expect(row(page, name)).toContainText("anyone can download");
-    }
+    await row(page, name).getByRole("switch").uncheck();
+    await expect(row(page, name)).toContainText("anyone can download");
   }
+  await d.getByRole("button", { name: "Close", exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("fixture-feedback-draft")))
+    .not.toBeNull();
+  await start(page, false, { persistDraft: true });
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await expect(row(page, "public.png")).toContainText("anyone can download");
+  await expect(row(page, "private.png")).toContainText("anyone can download");
+  await row(page, "private.png").getByRole("switch").check();
+  await expect(row(page, "private.png").getByRole("switch")).toBeChecked();
   await postButton(page).click();
   await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
   await expect(d.getByText("Posted as issue #482")).toBeVisible();
@@ -948,3 +963,29 @@ for (const edited of [false, true]) {
     await expect(historyPanel(page).getByRole("listitem")).toHaveCount(1);
   });
 }
+
+test("retrying an expired previous submission persists a new request ID before posting again", async ({
+  page,
+}) => {
+  await start(page, "FEEDBACK_PENDING:120", { persistDraft: true });
+  await compose(page);
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(confirm(page).getByRole("button", { name: "Try again" })).toBeVisible();
+  const [original] = await page.evaluate(() => window.feedbackRequests);
+  await start(page, false, { persistDraft: true, retryFailure: "FEEDBACK_DRAFT_EXPIRED" });
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await dialog(page).getByRole("button", { name: "Retry previous submission" }).click();
+  await expect(dialog(page).getByRole("alert")).toContainText(
+    "uploaded files for this draft expired",
+  );
+  expect(await page.evaluate(() => window.feedbackRequests)).toHaveLength(0);
+  await start(page, false, { persistDraft: true });
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
+  const [retried] = await page.evaluate(() => window.feedbackRequests);
+  expect(retried.header.requestId).not.toBe(original.header.requestId);
+  expect({ ...retried.header, requestId: original.header.requestId }).toEqual(original.header);
+});

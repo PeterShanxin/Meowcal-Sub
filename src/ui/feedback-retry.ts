@@ -35,3 +35,7 @@ export async function postWithRetry<T>(
     }
   }
 }
+
+export function needsFreshFeedbackId(code: string): boolean {
+  return code === "FEEDBACK_DRAFT_CHANGED" || code === "FEEDBACK_DRAFT_EXPIRED";
+}

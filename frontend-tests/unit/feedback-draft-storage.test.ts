@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { packDraft, unpackDraft, type RestoredDraft } from "../../src/ui/feedback-draft-storage";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  DraftStorage,
+  packDraft,
+  unpackDraft,
+  type RestoredDraft,
+} from "../../src/ui/feedback-draft-storage";
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("local feedback draft", () => {
   const draft: RestoredDraft = {
@@ -12,7 +19,7 @@ describe("local feedback draft", () => {
       { id: 1, original: new File(["private"], "private.txt"), encrypted: true, inline: false },
       {
         id: 4,
-        original: new File(["original"], "example.png"),
+        original: new File(["original"], "example.jpg", { type: "image/jpeg" }),
         publicFile: new File(["normalized"], "example.png", { type: "image/png" }),
         encrypted: false,
         inline: true,
@@ -34,6 +41,9 @@ describe("local feedback draft", () => {
     ]);
     expect(await restored.files[0].original.text()).toBe("private");
     expect(await restored.files[1].publicFile?.text()).toBe("normalized");
+    expect(restored.files[1].original.name).toBe("example.jpg");
+    expect(restored.files[1].original.type).toBe("image/jpeg");
+    expect(await restored.files[1].original.text()).toBe("original");
     expect(Object.keys(restored)).not.toContain("selected");
   });
   it("rejects corrupt, truncated or out-of-bound data", async () => {
@@ -41,5 +51,25 @@ describe("local feedback draft", () => {
     expect(() => unpackDraft(packed.slice(0, -1))).toThrow();
     expect(() => unpackDraft(packed.slice(0, 3))).toThrow();
     expect(unpackDraft(new ArrayBuffer(0))).toBeNull();
+  });
+  it("flushes only the latest edit and clears saved data explicitly", async () => {
+    let saved = new ArrayBuffer(0);
+    const invoke = vi.fn((command: string, data?: ArrayBuffer) => {
+      if (command === "feedback_draft_save" && data) saved = data.slice(0);
+      return Promise.resolve(saved);
+    });
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const report = vi.fn();
+    const storage = new DraftStorage(report);
+    storage.queue({ ...draft, title: "older" });
+    storage.queue({ ...draft, title: "latest" });
+    expect((await storage.read())?.title).toBe("latest");
+    expect(invoke.mock.calls.filter(([command]) => command === "feedback_draft_save")).toHaveLength(
+      1,
+    );
+    storage.queue(null);
+    await storage.flush();
+    expect(await storage.read()).toBeNull();
+    expect(report).not.toHaveBeenCalled();
   });
 });

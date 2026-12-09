@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import { feedbackIssueUrl, type FeedbackPreview, type PreviewResult } from "./feedback-model";
 import { showModalFrom } from "./motion";
-import { feedbackFailure, postWithRetry } from "./feedback-retry";
+import { feedbackFailure, needsFreshFeedbackId, postWithRetry } from "./feedback-retry";
 import { DraftStorage } from "./feedback-draft-storage";
 import { FeedbackDraft } from "./feedback-draft";
 import { feedbackErrors, isFeedbackImage, pickAttachment } from "./feedback-files";
@@ -60,7 +60,6 @@ export class FeedbackDialog extends LitElement {
   private get issueUrl() {
     return feedbackIssueUrl(this.issue);
   }
-
   async open(code: string | null, preview: PreviewResult) {
     const origin = document.activeElement;
     this.draft.dispose();
@@ -118,7 +117,6 @@ export class FeedbackDialog extends LitElement {
     this.draftStorage.queue(null);
     void this.draftStorage.flush();
   }
-
   private recordReceipt(issueNumber: number, savedToHistory: boolean, currentDraft: boolean) {
     if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) throw Error("FEEDBACK_PENDING");
     this.priorAttempt = null;
@@ -131,7 +129,6 @@ export class FeedbackDialog extends LitElement {
       this.priorIssue = issueNumber;
     }
   }
-
   private async retryPrevious() {
     const draft = this.draft;
     const attempt = this.priorAttempt;
@@ -155,14 +152,19 @@ export class FeedbackDialog extends LitElement {
       }
     } catch (error) {
       if (draft === this.draft) {
+        const { code } = feedbackFailure(error);
+        if (attempt.id === draft.requestId && needsFreshFeedbackId(code)) {
+          draft.requestId = crypto.randomUUID();
+          this.draftStorage.queue(draft);
+          await this.draftStorage.flush();
+        }
         this.priorAttempt = await pendingFeedbackStatus();
-        this.error(feedbackFailure(error).code);
+        this.error(code);
       }
     } finally {
       if (draft === this.draft) this.sending = this.retrying = false;
     }
   }
-
   private error(e: unknown) {
     this.message =
       feedbackErrors[e instanceof Error ? e.message : String(e)] ??
@@ -266,7 +268,7 @@ export class FeedbackDialog extends LitElement {
       if (d !== this.draft) return;
       const { code, temporary } = feedbackFailure(e);
       this.failedDelivery = temporary;
-      if (code === "FEEDBACK_DRAFT_CHANGED" || code === "FEEDBACK_DRAFT_EXPIRED") {
+      if (needsFreshFeedbackId(code)) {
         d.requestId = crypto.randomUUID();
         this.draftStorage.queue(d);
       }
@@ -297,7 +299,6 @@ export class FeedbackDialog extends LitElement {
       else void this.review();
     }
   }
-
   private get locked() {
     return !!this.issue || this.sending || this.busy || this.restoring;
   }

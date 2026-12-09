@@ -8,9 +8,19 @@ use tauri::{Manager, WebviewWindow};
 use uuid::Uuid;
 
 const MAX_PLAIN_BYTES: usize = 38 << 20;
-const MAX_SEALED_BYTES: usize = MAX_PLAIN_BYTES + (1 << 20);
+// Drafts can include both eight original images and their public copies.
+const MAX_DRAFT_BYTES: usize = 165 << 20;
+const SEALED_OVERHEAD: usize = 1 << 20;
 const STORAGE: &str = "FEEDBACK_LOCAL_STORAGE";
 const DRAFT: &str = "feedback-draft-v1.bin";
+
+fn plain_limit(name: &str) -> usize {
+    if name == DRAFT {
+        MAX_DRAFT_BYTES
+    } else {
+        MAX_PLAIN_BYTES
+    }
+}
 
 pub(crate) fn read(dir: &Path, name: &str) -> Result<Option<Vec<u8>>, String> {
     let file = match File::open(dir.join(name)) {
@@ -18,22 +28,24 @@ pub(crate) fn read(dir: &Path, name: &str) -> Result<Option<Vec<u8>>, String> {
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(_) => return Err(STORAGE.into()),
     };
+    let limit = plain_limit(name);
+    let sealed_limit = limit + SEALED_OVERHEAD;
     let mut sealed = Vec::new();
-    file.take((MAX_SEALED_BYTES + 1) as u64)
+    file.take((sealed_limit + 1) as u64)
         .read_to_end(&mut sealed)
         .map_err(|_| STORAGE)?;
-    if sealed.is_empty() || sealed.len() > MAX_SEALED_BYTES {
+    if sealed.is_empty() || sealed.len() > sealed_limit {
         return Err(STORAGE.into());
     }
     let plain = protect(&sealed, false)?;
-    if plain.len() > MAX_PLAIN_BYTES {
+    if plain.len() > limit {
         return Err(STORAGE.into());
     }
     Ok(Some(plain))
 }
 
 pub(crate) fn write(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
-    if bytes.is_empty() || bytes.len() > MAX_PLAIN_BYTES {
+    if bytes.is_empty() || bytes.len() > plain_limit(name) {
         return Err(STORAGE.into());
     }
     let sealed = protect(bytes, true)?;
@@ -145,7 +157,7 @@ fn protect(bytes: &[u8], encrypt: bool) -> Result<Vec<u8>, String> {
     let allocation = scopeguard::guard(out.pbData, |ptr| unsafe {
         let _ = LocalFree(Some(HLOCAL(ptr.cast())));
     });
-    if out.cbData as usize > MAX_SEALED_BYTES {
+    if out.cbData as usize > MAX_DRAFT_BYTES + SEALED_OVERHEAD {
         return Err(STORAGE.into());
     }
     // DPAPI allocated exactly cbData bytes and the guard still holds it.
@@ -173,7 +185,7 @@ pub async fn feedback_draft_save(
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err(STORAGE.into());
     };
-    if bytes.len() > MAX_PLAIN_BYTES {
+    if bytes.len() > MAX_DRAFT_BYTES {
         return Err(STORAGE.into());
     }
     let bytes = bytes.clone();
