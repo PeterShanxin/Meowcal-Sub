@@ -4,6 +4,9 @@ import "../scripts/overlay-appearance.js";
 import "../ui/meowcal-app";
 
 import { initializeLocale } from "../i18n/runtime";
+import { trackInputModality } from "../ui/input-modality";
+
+trackInputModality(document, document.documentElement);
 function preventFileNavigation(event: DragEvent) {
   if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
 }

@@ -33,6 +33,18 @@ input {
   outline-offset: 2px;
 }
 
+/* Chromium shows the ring after a click as soon as any key is pressed; the
+   last input device decides instead. Text fields keep their own focus style. */
+[data-input="pointer"]
+  :is(button, input:is([type="range"], [type="checkbox"], [type="radio"]), a):focus-visible {
+  outline: none;
+}
+
+[data-input="pointer"] .theme-choice:has(:focus-visible) .theme-swatch,
+[data-input="pointer"] .language-option:has(:focus-visible) {
+  outline: none;
+}
+
 /* Containers and headings take focus from script, not from the keyboard. */
 dialog:focus-visible,
 [tabindex="-1"]:focus-visible {

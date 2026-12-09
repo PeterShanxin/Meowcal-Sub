@@ -40,6 +40,7 @@
     "src/ui/update-state.ts",
     "src/ui/update-notes.ts",
     "src/ui/home-greeting.ts",
+    "src/ui/input-modality.ts",
     "src/ui/theme.ts",
     "scripts/allocate-port.mjs",
     "scripts/build-updater-manifest.mjs",
