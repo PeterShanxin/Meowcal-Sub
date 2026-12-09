@@ -485,5 +485,6 @@
   "Translation languages": "翻译语言",
   "Swap languages": "互换语言",
   "Testing…": "正在测试…",
-  "Posting…": "正在发布…"
+  "Posting…": "正在发布…",
+  "Label: {type}": "标签：{type}"
 }

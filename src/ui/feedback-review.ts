@@ -27,7 +27,7 @@ export function renderPreview(
     <h3 id="feedback-preview-heading">${t(publicHeading)}</h3>
     <article>
       <h2>${publicText(title.trim())}</h2>
-      ${type ? html`<span class="feedback-type-label">${t(feedbackTypes[type])}</span>` : nothing}
+      ${type ? html`<p class="feedback-type-label">${t("Label: {type}", { type: t(feedbackTypes[type]) })}</p>` : nothing}
       <div class="feedback-markdown">
         ${renderMarkdown(parsed.tokens, files, remove, open, locked)}
       </div>

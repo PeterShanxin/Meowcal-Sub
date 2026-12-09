@@ -152,12 +152,9 @@
   text-decoration: underline;
 }
 .feedback-type-label {
-  display: inline-block;
-  font-size: 11px;
-  padding: 2px 7px;
-  color: var(--tag-ink);
-  border: 1px solid var(--tag-line);
-  border-radius: 20px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--type-caption);
 }
 .feedback-markdown {
   font-size: 14px;
