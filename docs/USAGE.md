@@ -201,6 +201,9 @@ provider, project link, and model license and usage terms. The first-time setup
 still presents the provider disclosure and requires agreement to the model terms.
 Settings changes save automatically, with a four-second success notice.
 
+**Unreleased — settings saves.** Successful saves are silent. If a save fails,
+the app shows an error with a **Retry save** button.
+
 Settings can be edited once the saved
 profile loads. If reading fails, choose **Try again** to recover the saved
 languages, subtitle style, and other preferences before editing.
