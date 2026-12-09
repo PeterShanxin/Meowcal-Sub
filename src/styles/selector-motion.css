@@ -1,15 +1,18 @@
 /* Selector motion. The top bars arrive like the translation island: a dot
-   drops in, opens sideways on the island's spring, then shows its text. */
+   drops in with a small bounce, snaps open sideways, stretches a touch past its
+   width and settles, then shows its text. */
 
 .instructions,
 .screen-hint {
   --dot: 1.375em;
   --delay: 0ms;
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
   animation:
-    bar-drop 220ms var(--ease-out) var(--delay) both,
-    bar-open var(--motion-spring, 420ms) var(--ease-spring, var(--ease-out))
-      calc(var(--delay) + 140ms) backwards,
-    content-in 200ms var(--ease-out) calc(var(--delay) + 320ms) both;
+    bar-drop 240ms var(--ease-bounce) var(--delay) both,
+    bar-open 300ms var(--ease-snap) calc(var(--delay) + 80ms) backwards,
+    bar-stretch 260ms var(--ease-out) calc(var(--delay) + 200ms),
+    content-in 160ms var(--ease-out) calc(var(--delay) + 240ms) both;
 }
 
 .screen-hint {
@@ -68,7 +71,7 @@
 @keyframes bar-drop {
   from {
     opacity: 0;
-    transform: translate(-50%, -18px);
+    transform: translate(-50%, -16px);
   }
 }
 
@@ -78,6 +81,12 @@
   }
   to {
     clip-path: inset(0 0 round 999px);
+  }
+}
+
+@keyframes bar-stretch {
+  40% {
+    scale: 1.035 0.97;
   }
 }
 
