@@ -55,6 +55,14 @@ fieldset.list {
   isolation: isolate;
 }
 
+/* The three rows and the preview fit the default 680x500 window without scrolling. */
+@media (max-height: 560px) {
+  .appearance-page {
+    gap: 10px;
+    padding-block: 14px;
+  }
+}
+
 .subtitle-preview::before {
   position: absolute;
   inset: 0;
