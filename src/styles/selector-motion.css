@@ -20,14 +20,14 @@
 @keyframes bar-drop {
   from {
     opacity: 0;
-    transform: translate(-50%, -16px) scale(0.96);
+    transform: translate(-50%, -14px);
   }
 }
 
 @keyframes bar-rise {
   from {
     opacity: 0;
-    transform: translate(-50%, 14px) scale(0.96);
+    transform: translate(-50%, 12px);
   }
 }
 
