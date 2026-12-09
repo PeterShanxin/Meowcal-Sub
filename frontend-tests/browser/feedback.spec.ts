@@ -410,7 +410,9 @@ for (const narrow of [false, true]) {
     await postButton(page).focus();
     await page.keyboard.press("Control+Enter");
     const c = confirm(page);
-    await expect(c).toContainText("Inline images: 1. Public files: 1.");
+    await expect(c).toContainText("Your title and body will be public on GitHub.");
+    await expect(c).toContainText("1 image");
+    await expect(c).toContainText("1 file");
     await expect(c).toContainText("Encrypted for maintainers only: 2");
     await shot("confirm");
     const heights = await c

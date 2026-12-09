@@ -66,10 +66,16 @@ export function renderConfirm(
       <h2 id="feedback-confirm-title">${t("Post this feedback?")}</h2>
     </header>
     <div class="feedback-confirm-body">
-      <p>
-        ${t("Your title and body will be public on GitHub. Inline images: {images}. Public files: {files}.", { images, files })}
-      </p>
-      ${encrypted ? html`<p>${encryptedLine(encrypted)}</p>` : nothing}
+      <p>${t("Your title and body will be public on GitHub.")}</p>
+      ${
+        images || files
+          ? html`<ul class="feedback-confirm-chips">
+              ${images ? html`<li>${icon("image")}${t(images === 1 ? "{count} image" : "{count} images", { count: images })}</li>` : nothing}
+              ${files ? html`<li>${icon("paperclip")}${t(files === 1 ? "{count} file" : "{count} files", { count: files })}</li>` : nothing}
+            </ul>`
+          : nothing
+      }
+      ${encrypted ? html`<p class="feedback-confirm-private">${icon("lock")}${encryptedLine(encrypted)}</p>` : nothing}
       ${message ? html`<p role="alert" class="feedback-error-text">${t(message)}</p>` : nothing}
     </div>
     <footer>
