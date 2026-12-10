@@ -1,5 +1,5 @@
-//! Only an explicit session stop enables idle release. Consumers hold the model
-//! through queueing, execution and draining a response after caller cancellation.
+//! Session stop and standalone maintenance enable idle release. Consumers hold
+//! the model through queueing, execution and draining after caller cancellation.
 use std::sync::{LazyLock, Mutex, Once};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -10,7 +10,7 @@ static WINDOW: LazyLock<IdleWindow> = LazyLock::new(IdleWindow::default);
 
 #[derive(Default)]
 struct State {
-    stopped: bool,
+    release_enabled: bool,
     consumers: usize,
     deadline: Option<Instant>,
 }
@@ -21,15 +21,15 @@ struct IdleWindow {
 }
 
 impl IdleWindow {
-    fn set_stopped(&self, stopped: bool) {
+    fn set_release_enabled(&self, enabled: bool) {
         self.state.send_if_modified(|state| {
             // Repeated Stop must not extend the same quiet interval.
-            if state.stopped == stopped {
+            if state.release_enabled == enabled {
                 return false;
             }
-            state.stopped = stopped;
+            state.release_enabled = enabled;
             state.deadline =
-                (stopped && state.consumers == 0).then(|| Instant::now() + WARM_INTERVAL);
+                (enabled && state.consumers == 0).then(|| Instant::now() + WARM_INTERVAL);
             true
         });
     }
@@ -59,7 +59,7 @@ impl Drop for Activity<'_> {
     fn drop(&mut self) {
         self.0.state.send_if_modified(|state| {
             state.consumers -= 1;
-            if state.stopped && state.consumers == 0 {
+            if state.release_enabled && state.consumers == 0 {
                 state.deadline = Some(Instant::now() + WARM_INTERVAL);
                 return true;
             }
@@ -72,18 +72,31 @@ pub(crate) fn activity() -> Activity<'static> {
     WINDOW.using()
 }
 
-pub(super) fn request_uses_model(method: &str, action: Option<&str>) -> bool {
-    matches!(
-        method,
-        "complete" | "ready" | "install" | "checkRepair" | "recoverInference"
-    ) || (method == "configureAutomatic" && matches!(action, Some("download" | "calibrate")))
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum ModelUse {
+    Consumer,
+    Maintenance,
+}
+
+pub(super) fn request_model_use(method: &str, action: Option<&str>) -> Option<ModelUse> {
+    match (method, action) {
+        ("checkRepair", _) | ("configureAutomatic", Some("download" | "calibrate")) => {
+            Some(ModelUse::Maintenance)
+        }
+        ("complete" | "ready" | "install" | "recoverInference", _) => Some(ModelUse::Consumer),
+        _ => None,
+    }
 }
 
 pub(crate) fn capture_started() {
-    WINDOW.set_stopped(false);
+    WINDOW.set_release_enabled(false);
 }
 
 pub(crate) fn capture_stopped() {
+    arm_release();
+}
+
+pub(super) fn arm_release() {
     static START: Once = Once::new();
     START.call_once(|| {
         let mut changes = WINDOW.state.subscribe();
@@ -96,7 +109,7 @@ pub(crate) fn capture_stopped() {
             }
         });
     });
-    WINDOW.set_stopped(true);
+    WINDOW.set_release_enabled(true);
 }
 
 async fn next_deadline(changes: &mut watch::Receiver<State>) -> Option<Instant> {
@@ -131,6 +144,45 @@ mod tests {
     use super::*;
     use tokio::time::{advance, timeout};
 
+    #[cfg(windows)]
+    #[tokio::test(start_paused = true)]
+    #[ignore = "requires reviewed Core and an empty private MEOWCAL_CORE_TEST_STORAGE; run alone"]
+    async fn first_calibration_request_releases_only_translation() {
+        use super::super::{
+            automatic_profile, ocr_languages_blocking, owned_pid, register_headless,
+        };
+        let storage = std::env::var_os("MEOWCAL_CORE_TEST_STORAGE").expect("test storage");
+        register_headless(Some(storage.into()), Vec::new()).expect("register Core");
+        let _shutdown = scopeguard::guard((), |_| super::super::shutdown_owned());
+        ocr_languages_blocking().expect("independent OCR process");
+        let ocr_pid = || {
+            super::super::OCR
+                .get()
+                .and_then(|slot| slot.lock().ok()?.as_ref().map(super::super::Transport::pid))
+        };
+        let ocr = ocr_pid().expect("OCR PID");
+        automatic_profile(Some("calibrate"), std::sync::Arc::new(|_| {}))
+            .await
+            .expect("calibration request completed");
+        let finished = Instant::now();
+        let translation = owned_pid().expect("translation PID");
+        assert_ne!(translation, ocr);
+        assert_eq!(
+            WINDOW.state.borrow().deadline,
+            Some(finished + WARM_INTERVAL),
+            "first calibration must arm idle release"
+        );
+        advance(WARM_INTERVAL).await;
+        timeout(Duration::from_secs(5), async {
+            while owned_pid().is_some() {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .expect("idle translation process exits");
+        assert_eq!(ocr_pid(), Some(ocr));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_quiet_capture_and_a_restarted_capture_stay_warm() {
         let window = IdleWindow::default();
@@ -140,11 +192,11 @@ mod tests {
                 .await
                 .is_err()
         );
-        window.set_stopped(true);
+        window.set_release_enabled(true);
         let old = Instant::now() + Duration::from_secs(300);
         advance(Duration::from_secs(299)).await;
         assert!(!window.claim(old));
-        window.set_stopped(false);
+        window.set_release_enabled(false);
         assert!(
             timeout(Duration::from_secs(301), next_deadline(&mut changes))
                 .await
@@ -152,10 +204,10 @@ mod tests {
         );
         assert!(!window.claim(old));
 
-        window.set_stopped(true);
+        window.set_release_enabled(true);
         let stop = Instant::now();
         advance(Duration::from_secs(299)).await;
-        window.set_stopped(true);
+        window.set_release_enabled(true);
         let due = next_deadline(&mut changes).await.unwrap();
         assert_eq!(due.duration_since(stop), Duration::from_secs(300));
         assert!(window.claim(due));
@@ -167,7 +219,7 @@ mod tests {
         let window = IdleWindow::default();
         let mut changes = window.state.subscribe();
         let draining = window.using();
-        window.set_stopped(true);
+        window.set_release_enabled(true);
         assert!(
             timeout(Duration::from_secs(301), next_deadline(&mut changes))
                 .await
@@ -199,22 +251,59 @@ mod tests {
     #[test]
     fn status_and_profile_queries_do_not_extend_residency() {
         for method in ["status", "automaticProfile", "ocrRecognizeBgra"] {
-            assert!(!request_uses_model(method, None), "{method}");
+            assert_eq!(request_model_use(method, None), None, "{method}");
         }
         for method in ["complete", "ready", "install", "recoverInference"] {
-            assert!(request_uses_model(method, None), "{method}");
+            assert_eq!(request_model_use(method, None), Some(ModelUse::Consumer));
         }
-        for (action, consumes) in [
-            ("claim", false),
-            ("skip", false),
-            ("download", true),
-            ("calibrate", true),
-        ] {
+        assert_eq!(
+            request_model_use("checkRepair", None),
+            Some(ModelUse::Maintenance)
+        );
+        for action in ["claim", "skip"] {
+            assert_eq!(request_model_use("configureAutomatic", Some(action)), None);
+        }
+        for action in ["download", "calibrate"] {
             assert_eq!(
-                request_uses_model("configureAutomatic", Some(action)),
-                consumes,
-                "{action}"
+                request_model_use("configureAutomatic", Some(action)),
+                Some(ModelUse::Maintenance)
             );
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn confirming_an_area_and_prewarming_before_start_does_not_arm_release() {
+        let window = IdleWindow::default();
+        let mut changes = window.state.subscribe();
+        let selecting = window.using();
+        drop(selecting);
+        let prewarm = window.using();
+        drop(prewarm);
+        assert!(timeout(
+            WARM_INTERVAL + Duration::from_secs(1),
+            next_deadline(&mut changes)
+        )
+        .await
+        .is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn first_repair_arms_after_all_work_finishes_and_start_clears_the_deadline() {
+        let window = IdleWindow::default();
+        let repair = window.using();
+        let translation = window.using();
+        drop(translation);
+        window.set_release_enabled(true);
+        assert_eq!(window.state.borrow().deadline, None);
+        advance(Duration::from_secs(15)).await;
+        drop(repair);
+        let due = Instant::now() + WARM_INTERVAL;
+        assert_eq!(window.state.borrow().deadline, Some(due));
+        advance(WARM_INTERVAL - Duration::from_secs(1)).await;
+        assert!(!window.claim(due));
+        window.set_release_enabled(false);
+        advance(Duration::from_secs(1)).await;
+        assert!(!window.claim(due));
+        assert_eq!(window.state.borrow().deadline, None);
     }
 }
