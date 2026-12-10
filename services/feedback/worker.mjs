@@ -1,3 +1,4 @@
+import { MAX_ISSUE_BODY } from "./markdown-contract.mjs";
 import { markdownIssue } from "./markdown.mjs";
 import { newFileId, readPublicFile, storePublicFiles } from "./v3.mjs";
 import { isPublic, isV3, minBytes, maxBytes, readSubmission } from "./submission.mjs";
@@ -222,7 +223,7 @@ export class ReportLedger {
         : submission.issue;
       if (ids && !issue) return reply(400);
       const payload = issuePayload({ ...report, publicIssue: issue });
-      if (ids && [...payload.body].length > 65536)
+      if (ids && [...payload.body].length > MAX_ISSUE_BODY)
         return reply(413, { error: "FEEDBACK_BODY_TOO_LONG" });
       return await this.submit(report, submission, ids, payload);
     } finally {

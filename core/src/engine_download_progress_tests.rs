@@ -36,7 +36,7 @@ async fn a_paused_model_stream_reports_waiting_then_returns_to_progress() {
         &url,
         &file,
         Some(8),
-        "Model",
+        ArtifactKind::Model,
     )
     .await
     .unwrap();
@@ -52,4 +52,56 @@ async fn a_paused_model_stream_reports_waiting_then_returns_to_progress() {
     );
     assert_eq!(fs::read(&file).await.unwrap(), b"abcdefgh");
     fs::remove_dir_all(root).await.unwrap();
+}
+
+#[tokio::test]
+async fn interrupted_download_resumes_without_fetching_completed_bytes() {
+    for (kind, expected) in [
+        (
+            ArtifactKind::Runtime,
+            &["Runtime: 50%", "Runtime: 100%"][..],
+        ),
+        (
+            ArtifactKind::Model,
+            &[
+                "Model: 0%",
+                "Model: 50%",
+                "Model download reconnecting.",
+                "Model: 50%",
+                "Model: 100%",
+            ][..],
+        ),
+        (
+            ArtifactKind::Acceleration { part: 1, total: 2 },
+            &[
+                "Acceleration 1/2: 0%",
+                "Acceleration 1/2: 50%",
+                "Acceleration download reconnecting.",
+                "Acceleration 1/2: 50%",
+                "Acceleration 1/2: 100%",
+            ][..],
+        ),
+    ] {
+        let root = fixture_path("download-resume", "dir");
+        fs::create_dir_all(&root).await.unwrap();
+        let file = root.join("asset.bin");
+        let (url, server) = local_download_server(vec![
+            ("", "HTTP/1.1 200 OK\r\ncontent-length: 8", "abcd"),
+            (
+                "bytes=4-",
+                "HTTP/1.1 206 Partial Content\r\ncontent-length: 4\r\ncontent-range: bytes 4-7/8",
+                "efgh",
+            ),
+        ]);
+        let progress = std::sync::Mutex::new(Vec::new());
+        let report = |line| progress.lock().unwrap().push(line);
+        download_file(&report, &url, &file, Some(8), kind)
+            .await
+            .unwrap();
+        server.join().unwrap();
+        assert_eq!(progress.into_inner().unwrap(), expected);
+        assert_eq!(fs::read(&file).await.unwrap(), b"abcdefgh");
+        assert!(!file.with_extension("download.part").exists());
+        fs::remove_dir_all(root).await.unwrap();
+    }
 }

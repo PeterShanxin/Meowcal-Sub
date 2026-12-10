@@ -13,7 +13,7 @@ mod context_leakage;
 mod context_summarization;
 mod core_translation;
 mod display_state;
-mod foundry_local;
+mod local_engine;
 mod manager;
 mod mock;
 pub(crate) mod output_validation;
@@ -27,9 +27,9 @@ mod transport_errors;
 mod transport_http;
 
 pub use context::*;
-pub(crate) use context_summarization::{ContextCompressionScheduler, FoundryContextSummarizer};
+pub(crate) use context_summarization::{ContextCompressionScheduler, LocalEngineContextSummarizer};
 pub(crate) use display_state::retryable_cue;
-pub use foundry_local::*;
+pub use local_engine::*;
 pub use manager::*;
 pub use mock::*;
 pub use prompt_router::*;
@@ -76,15 +76,13 @@ impl LlmError {
 /// Known translation backend identifiers.
 ///
 /// The wire names are the product contract: `localEngine` in camelCase payloads
-/// and `local_engine` in diagnostics keys, warnings, and display strings. The
-/// Rust variant name keeps the legacy `FoundryLocal` spelling because it is an
-/// internal identifier; `from_str` still accepts the old Foundry spellings so
-/// persisted and developer-mode inputs keep parsing.
+/// and `local_engine` in diagnostics keys, warnings, and display strings.
+/// `from_str` also accepts legacy Foundry spellings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BackendId {
     #[serde(rename = "localEngine")]
-    FoundryLocal,
+    LocalEngine,
     Mock,
 }
 
@@ -92,7 +90,7 @@ impl BackendId {
     /// Canonical string id for logs and config
     pub fn as_str(&self) -> &'static str {
         match self {
-            BackendId::FoundryLocal => "local_engine",
+            BackendId::LocalEngine => "local_engine",
             BackendId::Mock => "mock",
         }
     }
@@ -102,11 +100,11 @@ impl BackendId {
     pub fn from_str(value: &str) -> Option<Self> {
         match value.trim().to_lowercase().as_str() {
             "local_engine" | "localengine" | "local-engine" | "engine" => {
-                Some(BackendId::FoundryLocal)
+                Some(BackendId::LocalEngine)
             }
             // Legacy Foundry spellings, retained as a compatibility parser.
             "foundry_local" | "foundrylocal" | "foundry-local" | "foundry" => {
-                Some(BackendId::FoundryLocal)
+                Some(BackendId::LocalEngine)
             }
             "mock" | "passthrough" | "none" => Some(BackendId::Mock),
             _ => None,
@@ -142,17 +140,17 @@ pub enum ReadyState {
     Error,
 }
 
-/// Foundry Local-specific status phases (more granular than generic ReadyState).
+/// Local engine status phases (more granular than generic ReadyState).
 ///
-/// These phases provide detailed insight into Foundry Local's operational state,
+/// These phases provide detailed insight into the local engine's operational state,
 /// distinguishing between installation issues, service state, model availability,
 /// and warmup status (especially important for NPU models).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum FoundryLocalPhase {
-    /// Foundry CLI not found on the system
+pub enum LocalEnginePhase {
+    /// Translation runtime is missing
     NotInstalled,
-    /// Foundry CLI exists but service is not running
+    /// Runtime is present but the service is stopped
     NotRunning,
     /// Service running but no models are cached
     NoModels,
@@ -170,32 +168,32 @@ pub enum FoundryLocalPhase {
     Error,
 }
 
-impl FoundryLocalPhase {
+impl LocalEnginePhase {
     /// Convert to the generic ReadyState for backward compatibility
     pub fn to_ready_state(&self) -> ReadyState {
         match self {
-            FoundryLocalPhase::Ready => ReadyState::Ready,
-            FoundryLocalPhase::NotInstalled => ReadyState::NotSupported,
-            FoundryLocalPhase::NotRunning
-            | FoundryLocalPhase::NoModels
-            | FoundryLocalPhase::Unchecked
-            | FoundryLocalPhase::Preparing
-            | FoundryLocalPhase::Busy => ReadyState::NotReady,
-            FoundryLocalPhase::Error => ReadyState::Error,
+            LocalEnginePhase::Ready => ReadyState::Ready,
+            LocalEnginePhase::NotInstalled => ReadyState::NotSupported,
+            LocalEnginePhase::NotRunning
+            | LocalEnginePhase::NoModels
+            | LocalEnginePhase::Unchecked
+            | LocalEnginePhase::Preparing
+            | LocalEnginePhase::Busy => ReadyState::NotReady,
+            LocalEnginePhase::Error => ReadyState::Error,
         }
     }
 
     /// Get a human-readable label for UI display
     pub fn label(&self) -> &'static str {
         match self {
-            FoundryLocalPhase::NotInstalled => "Not Installed",
-            FoundryLocalPhase::NotRunning => "Not Running",
-            FoundryLocalPhase::NoModels => "No Models",
-            FoundryLocalPhase::Unchecked => "Not Checked",
-            FoundryLocalPhase::Preparing => "Preparing",
-            FoundryLocalPhase::Busy => "Busy",
-            FoundryLocalPhase::Ready => "Ready",
-            FoundryLocalPhase::Error => "Error",
+            LocalEnginePhase::NotInstalled => "Not Installed",
+            LocalEnginePhase::NotRunning => "Not Running",
+            LocalEnginePhase::NoModels => "No Models",
+            LocalEnginePhase::Unchecked => "Not Checked",
+            LocalEnginePhase::Preparing => "Preparing",
+            LocalEnginePhase::Busy => "Busy",
+            LocalEnginePhase::Ready => "Ready",
+            LocalEnginePhase::Error => "Error",
         }
     }
 }
@@ -209,9 +207,9 @@ pub struct BackendInfo {
     pub available: bool,
     pub ready_state: ReadyState,
     pub notes: String,
-    /// Optional granular phase (currently only used by Foundry Local)
+    /// Optional granular phase (used by the local engine)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub phase: Option<FoundryLocalPhase>,
+    pub phase: Option<LocalEnginePhase>,
 }
 
 /// Result returned by translation manager

@@ -90,9 +90,11 @@ also ends the session.
 
 **Unreleased — subtitle style in the island.** **Subtitle style** opens inside
 the island and also sets the plate's opacity. The **Subtitle style** page in the
-main window has the same **Background opacity** slider.
+main window has the same **Background opacity** slider. You can change the text
+size in one window and the opacity in the other. Both changes are saved.
+Changing another setting also keeps the screen-capture choice from the area selector.
 
-**Unreleased — idle model release.** After you stop or exit translation, the app keeps the model ready for a quick restart. Five minutes without translation activity releases its inference resources. Your downloaded model and Automatic calibration stay on disk. The next session loads the model again.
+**Unreleased — idle model release.** After you stop or exit translation, finish Check & Repair, recalibrate, or download the accelerator, the app keeps the model ready for five quiet minutes. It then releases the model's inference resources. Your downloaded model and Automatic calibration stay on disk. The next session loads the model again.
 
 **Unreleased — overlay in the window switcher.** The overlay no longer appears
 in the taskbar, Task View, or <kbd>Alt</kbd>+<kbd>Tab</kbd>. Point at it to show
@@ -200,6 +202,9 @@ window shows them as tabs above the selected section.
 provider, project link, and model license and usage terms. The first-time setup
 still presents the provider disclosure and requires agreement to the model terms.
 Settings changes save automatically, with a four-second success notice.
+
+**Unreleased — settings saves.** Successful saves are silent. If a save fails,
+the app shows an error with a **Retry save** button.
 
 Settings can be edited once the saved
 profile loads. If reading fails, choose **Try again** to recover the saved
@@ -410,7 +415,7 @@ not republished when you update.
 
 Choose **Add attachment** or drop a file. Attachments start with **Encrypt** on. Turn it off to make that file downloadable by anyone. Selected diagnostics are always encrypted for maintainers. You can share up to 8 public files, including inline screenshots, at most 10 MiB each and 20 MiB in total. The encrypted archive can hold up to 64 selected items and must fit in 16 MiB.
 
-**Include app and Windows version** is on by default and adds both to the public issue; clear it to leave it out. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. If the issue would exceed 65,536 characters including public links and the footer, shorten the body or remove public files. If the app reports a changed draft or expired upload, choose **Post** again. After posting, choose **Open** to view the issue or **Copy link** to share it.
+**Include app and Windows version** is on by default and adds both to the public issue; clear it to leave it out. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. The app checks the 65,536-character limit after expanding public links and adding the attachment list and footer. If the issue is too long, shorten the body or remove public files. If the app reports a changed draft or expired upload, choose **Post** again. After posting, choose **Open** to view the issue or **Copy link** to share it.
 
 **Unreleased.** In the feedback header, choose **My feedback** to see up to 100 issues you posted from this app profile on this computer. The list stores only the issue number, title, type and posting date. Choose **Open** or **Copy link** to revisit or share an issue. **Remove from list** removes the record from this computer and leaves the issue on GitHub.
 
@@ -458,6 +463,11 @@ translate** to install and calibrate it, or **Skip and translate** to use the
 installed engine immediately. To revisit the choice, open **Settings → Engine
 and updates → Automatic acceleration**. Compatibility runs translation on CPU.
 The current release pin determines which controls appear.
+
+**Unreleased — lighter Automatic choice.** When several backends translate
+fast enough for subtitles, Automatic picks the one that uses the least CPU and
+memory, so a Snapdragon PC usually translates on the NPU. After updating,
+Automatic measures again once.
 
 Earlier Core packages use the following GPU rules.
 

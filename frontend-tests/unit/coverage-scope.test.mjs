@@ -160,7 +160,9 @@ describe("frontend coverage scope", () => {
 
   it("names every listed file with a repository-relative path", () => {
     for (const module of coverageScope) {
-      expect(module, `${module} should be repository-relative`).toMatch(/^(?:src|scripts)\//);
+      expect(module, `${module} should be repository-relative`).toMatch(
+        /^(?:src|scripts|services\/feedback)\//,
+      );
       expect(module.includes("\\"), `${module} should use forward slashes`).toBe(false);
     }
   });

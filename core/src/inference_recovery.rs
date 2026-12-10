@@ -1,4 +1,5 @@
 use super::Session;
+use crate::automatic::Backend;
 use crate::inference_health::{Report, CPU_LOCK_EVENT};
 use crate::{completion, hy_mt_runtime, protocol::Error};
 use serde_json::Value;
@@ -87,14 +88,14 @@ impl Session {
         };
         if self.endpoint.is_some() {
             // Keep the producing engine's policy even if it exited before the probe.
-            if self.acceleration == Some("npu") {
+            if self.backend == Some(Backend::Npu) {
                 if repeated || !self.sample().await {
                     self.reject_npu();
                     self.stop();
                     self.ready(progress).await?;
                 }
             } else {
-                recover(self, self.acceleration == Some("gpu"), repeated, progress).await?;
+                recover(self, self.backend == Some(Backend::Gpu), repeated, progress).await?;
             }
         }
         Ok(self.status().await)

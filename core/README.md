@@ -52,9 +52,15 @@ Replies are `{"id":1,"result":{...}}` or
 `{"id":1,"error":{"code":"...","message":"..."}}`. Install progress uses
 `{"id":1,"event":"progress","message":"..."}` before the final reply. HY-MT reports model bytes as label and percentage
 (`Model: 42%`) and adds ` (ETA: 168s)` once it has a throughput sample.
+Runtime archives report `Runtime: 42%`. Optional acceleration files report
+`Acceleration 2/3: 42%` with the same optional ETA suffix as the model.
 The sample uses only bytes written during the current uninterrupted transfer.
 `Model download waiting for data.`, `Model download reconnecting.`, and
 `Verifying the HY-MT model...` replace download progress during those stages.
+Optional acceleration uses `Acceleration download waiting for data.` and
+`Acceleration download reconnecting.` without a part number.
+The API 1 status field `acceleration` reports `cpu`, `gpu`, or `npu` for
+the running translation worker. It is `null` when Core has no running worker.
 Consumers verify version, API, required capabilities, IDs, and reply shape.
 
 | Method             | Parameters                                                                                            | Result                                                                                     |
@@ -160,9 +166,11 @@ Handle errors by their effect on the process:
 An API 1 Core advertising `automaticProfile` measures two fixed Chinese-to-English
 subtitle translations on each eligible installed backend, sequentially. Setup
 and the first uncached offline `ready` use the same GGUF and prompts. The Core
-limits the comparison to 45 seconds. Candidates must finish both translations
-with plausible meaning and a clean stop. It considers the slower cue, then
-worker CPU time and private commit for candidates within 15% of the fastest.
+limits the comparison to 45 seconds. Each candidate first translates one
+unscored warm-up cue. Candidates must then finish both scored translations
+with plausible meaning and a clean stop. Among candidates whose slower scored
+cue is within 50% of the fastest, it prefers lower worker CPU time, then lower
+private commit, then lower latency.
 Low system headroom defers measurement. Compatibility selects CPU directly.
 
 The partition's `automatic-profile.v1.json` holds only the authored probe
@@ -219,10 +227,13 @@ running halfway through its budget prompts Core to prepare a separate,
 single-threaded slot using the same mapped model. Only an actual completion
 timeout sends the next request to that slot. Waiting for readiness and translating share
 the new request's deadline. After that recovery attempt, ordinary requests return to the primary engine. A
-failed or timed-out recovery retires the auxiliary process. A primary completion in the first half of
-its budget releases the auxiliary process, as does session shutdown. Both
-explicit CPU selection and GPU fallback use this policy. Each engine tracks
-its own inference receipts. [ARM64 release measurements](../docs/evidence/2026-12-04-arm64-adaptive-cpu.md)
+failed or timed-out recovery retires the auxiliary process, as does a primary
+completion in the first half of its budget. Core reaps retired processes on a
+blocking task while returning the completion response. The recovery slot stays
+occupied until reap finishes. The `shutdown` request waits for recovery process
+exit before releasing the asset lease. Both explicit CPU selection and GPU
+fallback use this policy. Each engine tracks its own inference receipts.
+[ARM64 release measurements](../docs/evidence/2026-12-04-arm64-adaptive-cpu.md)
 
 Confirmed GPU failure emits the progress message `inferenceCpuLocked` before
 stopping the owned runtime, then loads and validates CPU. Status includes

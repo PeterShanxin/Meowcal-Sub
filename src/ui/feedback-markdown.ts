@@ -1,13 +1,11 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { marked, type Token, type MarkedToken } from "marked";
+import { publicText } from "../../services/feedback/markdown-contract.mjs";
 import { t } from "../i18n";
 import type { DraftFile } from "./feedback-files";
 import { icon } from "./icons";
 
-export function publicText(text: string) {
-  // GitHub renders a fullwidth sign without notifying the named account.
-  return text.replace(/(?<![a-z0-9])@|&commat;|&#(?:0*64(?!\d)|x0*40(?![a-f0-9]));?/gi, "＠");
-}
+export { publicText };
 
 export function parseBody(text: string) {
   const tokens = marked.lexer(publicText(text), { gfm: true, breaks: true });

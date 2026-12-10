@@ -26,7 +26,7 @@
         ? window.__MEOWCAL_API_BASE__
         : 'http://localhost:3001/api';
 
-    // Commands that are not available in browser mode (require Tauri window APIs)
+    // Commands that require the native app and have no browser implementation.
     const TAURI_ONLY_COMMANDS = [
         'check_repair',
         'get_display_context',
@@ -35,6 +35,7 @@
         'get_system_ui_language',
         'request_area_selection',
         'get_area_selection_request',
+        'get_selector_snapshot',
         'complete_area_selection',
         'close_area_selector',
         'prepare_translation',
@@ -46,6 +47,8 @@
         'stop_translation',
         'exit_translation',
         'get_subtitle_plate',
+        'set_overlay_click_through',
+        'feedback_overlay_received',
         'record_update_check',
         'record_automatic_update_check',
         'check_store_update',
@@ -53,10 +56,6 @@
         'open_portable_update',
         'open_store_listing',
     ];
-
-    // =============================================================================
-    // COMMAND ROUTING
-    // =============================================================================
 
     /**
      * Map Tauri command names to HTTP endpoints for browser dev mode.
@@ -163,7 +162,7 @@
 
         // Handle special response transformations
         const requestBody = command === 'save_settings' && args.settings
-            ? args.settings
+            ? { ...args.settings, editedOverlayFields: args.editedOverlayFields ?? [], preserveLanguages: args.preserveLanguages }
             : args;
         let result = await httpRequest(
             mapping.method,

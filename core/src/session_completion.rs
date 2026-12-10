@@ -35,7 +35,7 @@ impl Session {
             }
         })
         .await;
-        if self.acceleration == Some("npu") && !matches!(result, Ok(Ok(_))) {
+        if self.backend == Some(Backend::Npu) && !matches!(result, Ok(Ok(_))) {
             if result.is_err() && !self.npu_timed_out {
                 // A single expired subtitle deadline can occur on a healthy device.
                 self.npu_timed_out = true;
@@ -52,7 +52,7 @@ impl Session {
         }
         self.npu_timed_out = false;
         match worker_disposition(recovery, &result) {
-            WorkerDisposition::Discard => self.cpu_worker = None,
+            WorkerDisposition::Discard => self.retire_cpu_worker(),
             disposition => {
                 if let Some(worker) = &mut self.cpu_worker {
                     worker.use_for_next_cue = disposition == WorkerDisposition::RecoverNextCue;
@@ -73,7 +73,7 @@ impl Session {
             return Err(Error::new("INVALID_RESPONSE", "Expected completion object"));
         }
         if !recovery && Instant::now() < prepare_at {
-            self.cpu_worker = None;
+            self.retire_cpu_worker();
         }
         let inference = self
             .cpu_worker
@@ -83,6 +83,12 @@ impl Session {
             .unwrap_or(&mut self.inference);
         inference.record(&params.request, &mut response);
         Ok(response)
+    }
+
+    fn retire_cpu_worker(&mut self) {
+        if let Some(worker) = self.cpu_worker.take() {
+            self.cpu_worker_reap = Some(hy_mt_runtime::RecoveryWorkerReap::start(worker));
+        }
     }
 
     async fn primary_completion(
@@ -104,7 +110,7 @@ impl Session {
         let request = completion::request(endpoint, params);
         tokio::pin!(request);
         if cfg!(target_arch = "aarch64")
-            && self.acceleration == Some("cpu")
+            && self.backend == Some(Backend::Cpu)
             && self.cpu_worker.is_none()
             && !self
                 .manifest
@@ -119,6 +125,9 @@ impl Session {
                 biased;
                 result = &mut request => return result,
                 _ = sleep_until(prepare_at) => {
+                    if self.cpu_worker_reap.as_ref().is_some_and(|reap| !reap.is_finished()) {
+                        return request.await;
+                    }
                     match hy_mt_runtime::RecoveryWorker::start(&runtime, &self.manifest) {
                         Ok(worker) => self.cpu_worker = Some(worker),
                         Err(error) => {
@@ -135,6 +144,84 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn slow_exit_child() {
+        if std::env::var_os("MEOWCAL_TEST_RECOVERY_CHILD").is_some() {
+            // The parent controls when the owned child can exit.
+            std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink()).unwrap();
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn completion_returns_before_the_recovery_child_is_reaped() {
+        use std::process::{Command, Stdio};
+        use std::sync::mpsc;
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut service = Service::default();
+        service
+            .hello(
+                serde_json::from_value(json!({
+                    "client": "sub1", "profile": "development", "expectedVersion": CORE_VERSION,
+                    "storageRoot": std::env::temp_dir()
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+        let session = service.session.as_mut().unwrap();
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "service::session_completion::tests::slow_exit_child",
+            ])
+            .env("MEOWCAL_TEST_RECOVERY_CHILD", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let stdin = child.stdin.take().unwrap();
+        let (reaped, exit_status) = mpsc::channel();
+        session.cpu_worker = Some(hy_mt_runtime::RecoveryWorker::with_cooperative_exit(
+            child,
+            format!("http://{}", listener.local_addr().unwrap()),
+            reaped,
+        ));
+        let (returned, response) = mpsc::channel();
+        let release_child = std::thread::spawn(move || {
+            let returned = response.recv_timeout(Duration::from_secs(2)).is_ok();
+            drop(stdin);
+            returned
+        });
+
+        let result = session
+            .complete(&CompletionParams {
+                request: json!({}),
+                timeout_ms: 1,
+            })
+            .await;
+        let reaping = session
+            .cpu_worker_reap
+            .as_ref()
+            .is_some_and(|reap| !reap.is_finished());
+        let _ = returned.send(());
+        let returned_before_exit = release_child.join().unwrap();
+        assert!(exit_status
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap()
+            .unwrap()
+            .success());
+        assert_eq!(result.unwrap_err().code, "TRANSPORT_ERROR");
+        assert!(
+            returned_before_exit,
+            "completion waited for the recovery child"
+        );
+        assert!(session.cpu_worker.is_none());
+        assert!(
+            reaping,
+            "the recovery slot stays occupied until reap finishes"
+        );
+    }
 
     #[tokio::test(start_paused = true)]
     async fn consecutive_timeouts_discard_recovery_worker() {

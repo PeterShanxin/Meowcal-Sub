@@ -19,10 +19,13 @@ function fixture({
   height = 1080,
   cached = region,
 } = {}) {
-  const invoke = vi.fn().mockResolvedValue(undefined);
-  const coreInvoke = vi
-    .fn()
-    .mockImplementation(async (command) => (command === "get_capture_region" ? cached : undefined));
+  const snapshot = { selectionId: 18, imageUrl: "http://selector-snapshot.localhost/18.png" };
+  const invoke = vi.fn(async (command) => {
+    if (command === "get_capture_region") return cached;
+    if (command === "get_selector_snapshot") return snapshot;
+  });
+  const listen = vi.fn();
+  const emit = vi.fn();
   const labels = [{ textContent: "" }, { textContent: "" }];
   class TestElement {
     constructor() {
@@ -51,10 +54,9 @@ function fixture({
   const context = {
     t,
     window: {
-      TauriBridge: { invoke },
+      TauriBridge: { invoke, isTauri: true, event: { listen, emit } },
       selectorLeave: (close) => close(),
       __TAURI__: {
-        core: { invoke: coreInvoke },
         window: {
           getCurrentWindow: () => ({
             scaleFactor: async () => scale,
@@ -85,12 +87,14 @@ function fixture({
     source +
       `
     selectionBox = box;
+    desktopSnapshot = {};
     actionButtons = buttons;
     subtitleSpace = { render: () => false, saving: () => false };
     [overlayTop, overlayLeft, overlayRight, overlayBottom] = dimSegments;
     errorText = {};
     globalThis.actions = {state, confirmSelection, cancelSelection, applySelectionRequest, errorText,
-      restoreExistingSelection, resetSelection, handleMouseDown, handleMouseMove, handleMouseUp,
+      setupSelectorSnapshotBackground, desktopSnapshot, restoreExistingSelection, resetSelection,
+      handleMouseDown, handleMouseMove, handleMouseUp,
       handleDragStart, handleResizeStart, handleKeyDown};
   `,
     context,
@@ -117,10 +121,26 @@ function fixture({
       preventDefault() {},
       ...options,
     });
-  return { invoke, actions, labels, context, box, mouse, key, TestElement };
+  return { invoke, listen, emit, snapshot, actions, labels, context, box, mouse, key, TestElement };
 }
 
 describe("selector confirmation adapter", () => {
+  it("loads and follows desktop snapshots through the bridge", async () => {
+    const { actions, listen, snapshot } = fixture();
+    await actions.setupSelectorSnapshotBackground();
+    expect(actions.desktopSnapshot.src).toBe(snapshot.imageUrl);
+    expect(actions.state.selectionId).toBe(snapshot.selectionId);
+    expect(listen).toHaveBeenCalledWith("selector-opened", expect.any(Function));
+    const [, updateSnapshot] = listen.mock.calls.find(
+      ([name]) => name === "selector-background-snapshot",
+    );
+    updateSnapshot({
+      payload: { selectionId: 19, imageUrl: "http://selector-snapshot.localhost/19.png" },
+    });
+    expect(actions.state.selectionId).toBe(19);
+    expect(actions.desktopSnapshot.src).toBe("http://selector-snapshot.localhost/19.png");
+  });
+
   it("confirms a cached rectangle with request identity and current DPI", async () => {
     const { invoke, actions, labels } = fixture();
     expect(labels.map((label) => label.textContent)).toEqual([
@@ -156,6 +176,18 @@ describe("selector confirmation adapter", () => {
       selectionId: 17,
       startTranslation: false,
     });
+  });
+
+  it("saves and closes a standalone selector without broadcasting an event", async () => {
+    const { actions, invoke, emit, context } = fixture();
+    actions.applySelectionRequest(null);
+    await actions.confirmSelection();
+    expect(invoke.mock.calls).toEqual([
+      ["set_capture_region", { ...region, scaleFactor: 1.5, selectionId: 17 }],
+      ["close_area_selector"],
+    ]);
+    expect(emit).not.toHaveBeenCalled();
+    expect(context.document.body.dataset.phase).toBe("draw");
   });
 
   it("ignores duplicate confirmation and cancellation while saving", async () => {
@@ -230,6 +262,8 @@ for (const display of [
       expect(box.style.left).toBe("100px");
       expect(box.style.top).toBe("550px");
       expect(context.dimSegments[0].style.height).toBe("550px");
+      expect(invoke).toHaveBeenCalledExactlyOnceWith("get_capture_region");
+      invoke.mockClear();
       await actions.confirmSelection();
       expect(invoke).toHaveBeenCalledExactlyOnceWith("complete_area_selection", {
         requestId: "current",

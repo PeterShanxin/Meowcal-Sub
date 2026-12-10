@@ -1,7 +1,7 @@
 use super::chat_wire::{ChatCompletionRequest, ChatCompletionResponse};
 use super::{LlmError, ReadyState};
 
-pub(super) fn runs_on_cpu(config: &crate::config::FoundryLocalConfig) -> bool {
+pub(super) fn runs_on_cpu(config: &crate::config::LocalEngineConfig) -> bool {
     config.managed_runtime.is_some()
         && (config.cpu_only
             || crate::core_client::cached_status().is_some_and(|status| {
@@ -88,7 +88,7 @@ pub(super) async fn complete(
 
 pub(super) async fn complete_translation(
     request: &ChatCompletionRequest,
-    config: &crate::config::FoundryLocalConfig,
+    config: &crate::config::LocalEngineConfig,
     deadline: Option<std::time::Instant>,
     text: &str,
     languages: (&str, &str),

@@ -1,4 +1,5 @@
-const REPOSITORY = "PeterShanxin/Meowcal-Sub";
+import { publicIssueBody, REPOSITORY } from "./markdown-contract.mjs";
+
 const API = "https://api.github.com";
 const titles = Object.freeze({
   translation: "Translation quality",
@@ -21,29 +22,19 @@ function plainText(value) {
     .replaceAll(">", "&gt;")
     .replaceAll("#", "&#35;")
     .replaceAll("@", "&#64;")
-    .replace(/[\\`*_{}\[\]()!|~]/g, "\\$&");
+    .replace(/[\\`*_{}[\]()!|~]/g, "\\$&");
 }
 
 export function issuePayload(report) {
   const issue = report.publicIssue;
   if (issue) {
-    const sections = [issue.markdown ?? plainText(issue.description)];
-    if (issue.basic)
-      sections.push(
-        "App version: `" + report.version + "`" + (report.windows ? " · " + report.windows : ""),
-      );
-    if (issue.attached) {
-      sections.push(
-        "[Encrypted diagnostics (maintainers only)](https://github.com/" +
-          REPOSITORY +
-          "/actions/workflows/open-feedback.yml)" +
-          (issue.encrypted
-            ? " (" + issue.encrypted + (issue.encrypted === 1 ? " item)" : " items)")
-            : ""),
-      );
-    }
-    sections.push("Feedback reference: `" + report.id + "`");
-    return { title: issue.title, body: sections.join("\n\n"), labels: ["source:app"] };
+    const body = publicIssueBody(issue.markdown ?? plainText(issue.description), {
+      ...report,
+      basic: issue.basic,
+      attached: issue.attached,
+      encrypted: issue.encrypted,
+    });
+    return { title: issue.title, body, labels: ["source:app"] };
   }
   return {
     title: "App feedback · " + titles[report.type],

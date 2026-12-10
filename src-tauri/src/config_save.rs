@@ -157,11 +157,11 @@ pub fn save_to(path: &Path, config: &AppConfig, provenance: Provenance) -> Resul
 /// path, which reads the live region and geometry - still overwrites what is on
 /// disk, because moving the capture region has to be savable.
 fn preserve_app_owned(on_disk: &AppConfig, config: &mut AppConfig) {
-    if config.translation.foundry_local.managed_runtime.is_none() {
+    if config.translation.local_engine.managed_runtime.is_none() {
         config
             .translation
-            .foundry_local
-            .preserve_managed_runtime_from(&on_disk.translation.foundry_local);
+            .local_engine
+            .preserve_managed_runtime_from(&on_disk.translation.local_engine);
     }
     if config.last_capture_region.is_none() {
         config.last_capture_region = on_disk.last_capture_region;

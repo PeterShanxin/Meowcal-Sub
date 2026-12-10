@@ -8,8 +8,9 @@ ratchets. Machine-readable values live in
 
 The baseline enforces:
 
-- production files under `src/`, `src-tauri/src/`, and `core/src/`;
-- 400 lines maximum for a new `.rs`, `.js`, `.ts`, `.html`, or `.css` production file;
+- production files under `src/`, `src-tauri/src/`, and `core/src/`, plus the
+  production `.mjs` modules under `services/feedback/`;
+- 400 lines maximum for a new production file in scope;
 - 9 explicit legacy files above that ceiling;
 - 1 existing ESLint warning, with zero allowed errors;
 - frontend coverage floors of 88% statements, 81% branches, 90% functions, and
@@ -88,19 +89,19 @@ about here.
 
 ## Legacy hotspot ceilings
 
-Every production file over 400 lines is listed with its measured ceiling in the
-machine-readable baseline, which is authoritative. The largest and
-decomposition-owned hotspots are:
+`legacyFileMaxLines` in the [machine-readable baseline](../config/maintainability-baseline.json)
+records the enforced per-file ceilings. The largest and decomposition-owned
+hotspots are:
 
-| File                                 | Ceiling | Reduction owner   |
-| ------------------------------------ | ------: | ----------------- |
-| `src-tauri/src/llm/foundry_local.rs` | 1,557 | #32               |
-| `src-tauri/src/commands.rs`          | 783 | #31 / #32 surface |
-| `src/scripts/overlay.js`             | 876 | #34               |
-| `src-tauri/src/llm/context.rs`       | 620 | #32               |
-| `src-tauri/src/llm/manager.rs`       | 692 | #32               |
-| `src/scripts/selector.js`            | 604 | #34               |
-| `src-tauri/src/config.rs`            | 426 | #31               |
+| File                               | Reduction owner   |
+| ---------------------------------- | ----------------- |
+| `src-tauri/src/llm/local_engine.rs` | #32               |
+| `src-tauri/src/commands.rs`         | #31 / #32 surface |
+| `src/scripts/overlay.js`           | #34               |
+| `src-tauri/src/llm/context.rs`      | #32               |
+| `src-tauri/src/llm/manager.rs`      | #32               |
+| `src/scripts/selector.js`          | #34               |
+| `src-tauri/src/config.rs`          | #31               |
 
 `main.rs` left the legacy list in the #31 lifecycle wave. `http_server.rs`
 left it in the #32 engine-status wave (now under the 400-line new-file

@@ -33,8 +33,8 @@ fn temp_dir(name: &str) -> PathBuf {
 
 fn registered() -> AppConfig {
     let mut config = AppConfig::default();
-    config.translation.foundry_local.model = Some("HY-MT1.5-1.8B-Q4_K_M".to_string());
-    config.translation.foundry_local.managed_runtime = Some(ManagedLocalRuntimeConfig {
+    config.translation.local_engine.model = Some("HY-MT1.5-1.8B-Q4_K_M".to_string());
+    config.translation.local_engine.managed_runtime = Some(ManagedLocalRuntimeConfig {
         kind: "hy-mt".to_string(),
         executable_path: r"D:\engine\llama-server.exe".to_string(),
         model_path: r"D:\engine\HY-MT.gguf".to_string(),
@@ -73,7 +73,7 @@ fn a_config_the_dev_server_cannot_parse_is_recovered_rather_than_reset() {
     assert_eq!(
         loaded
             .translation
-            .foundry_local
+            .local_engine
             .managed_runtime
             .map(|runtime| runtime.port),
         Some(11_436),
@@ -100,7 +100,7 @@ fn a_dev_mode_save_keeps_an_engine_registration_that_is_only_on_disk() {
     };
     assert_eq!(on_disk.target_language, "ja-JP", "the edit should land");
     assert!(
-        on_disk.translation.foundry_local.managed_runtime.is_some(),
+        on_disk.translation.local_engine.managed_runtime.is_some(),
         "the registration should not be written away by a save that never had it"
     );
 }
@@ -156,7 +156,7 @@ fn a_fallback_dev_session_does_not_overwrite_a_config_that_recovered() {
         panic!("the untouched config should still load");
     };
     assert!(
-        on_disk.translation.foundry_local.managed_runtime.is_some(),
+        on_disk.translation.local_engine.managed_runtime.is_some(),
         "the config on disk should be exactly as it was"
     );
 }

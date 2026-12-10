@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::{ContextLevel, FoundryLocalConfig, OcrConfig, TranslationConfig};
+use crate::config::{ContextLevel, LocalEngineConfig, OcrConfig, TranslationConfig};
 use crate::llm::{TranslationDiagnosticsState, TranslationManager};
 use async_trait::async_trait;
 use std::collections::VecDeque;
@@ -18,7 +18,7 @@ pub(super) const DRAINED_TOKENS: usize = 3 * LINE_TOKENS;
 
 pub(super) fn test_config() -> TranslationConfig {
     TranslationConfig {
-        enable_foundry_local: true,
+        enable_local_engine: true,
         allow_mock_fallback: true,
         enable_context_aware: true,
         context_level: ContextLevel::MemoryAndRecent,
@@ -29,7 +29,7 @@ pub(super) fn test_config() -> TranslationConfig {
         prompt_max_context_chars: 600,
         context_buffer_size: 12,
         context_reset_gap_ms: 60_000,
-        foundry_local: FoundryLocalConfig::default(),
+        local_engine: LocalEngineConfig::default(),
         translate_all_ocr_text: false,
         ocr: OcrConfig::default(),
     }

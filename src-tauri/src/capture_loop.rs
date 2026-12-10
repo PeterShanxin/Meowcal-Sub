@@ -3,7 +3,7 @@ use crate::capture;
 use crate::capture_target::CaptureSelection;
 use crate::config::{AppConfig, CaptureRegion};
 use crate::event_payloads::TranslationPayload;
-use crate::llm::{ContextCompressionScheduler, FoundryContextSummarizer, TranslationManager};
+use crate::llm::{ContextCompressionScheduler, LocalEngineContextSummarizer, TranslationManager};
 use crate::pipeline_capture::{try_capture, CaptureAttemptResult, CaptureSessionState};
 use crate::pipeline_status::SessionStatus;
 use crate::session_lifecycle::sleep_until_stopped;
@@ -68,7 +68,7 @@ pub(crate) fn launch(
     let summarizer_config = translation_config_for_summary.clone();
     let context_compression = Arc::new(ContextCompressionScheduler::new(
         Arc::clone(&translation_manager),
-        move || Arc::new(FoundryContextSummarizer::new(summarizer_config.clone())),
+        move || Arc::new(LocalEngineContextSummarizer::new(summarizer_config.clone())),
         Arc::clone(&context_generation),
         translation_config_for_summary.context_summary_cooldown_ms as u64,
     ));

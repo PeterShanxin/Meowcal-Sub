@@ -130,7 +130,7 @@ async fn the_attempt_cap_honors_whether_context_is_used() {
     policy.uncontexted_attempt_cap_ms = 800;
 
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Hang],
     ));
     let diagnostics = Arc::new(Mutex::new(TranslationDiagnosticsState::default()));
@@ -160,7 +160,7 @@ async fn the_attempt_cap_honors_whether_context_is_used() {
     assert_eq!(backend.calls.load(Ordering::SeqCst), 1);
 
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Hang],
     ));
     let diagnostics = Arc::new(Mutex::new(TranslationDiagnosticsState::default()));
@@ -183,7 +183,7 @@ async fn the_attempt_cap_honors_whether_context_is_used() {
         "the uncontexted attempt still runs past 700ms toward its 800ms cap"
     );
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Hang],
     ));
     let diagnostics = Arc::new(Mutex::new(TranslationDiagnosticsState::default()));
@@ -219,7 +219,7 @@ async fn prompt_router_options_mirror_the_request_and_policy() {
     policy.prompt_max_context_chars = 777;
     policy.prompt_max_source_chars = 333;
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Ok("hello world".to_string())],
     ));
     let diagnostics = Arc::new(Mutex::new(TranslationDiagnosticsState::default()));

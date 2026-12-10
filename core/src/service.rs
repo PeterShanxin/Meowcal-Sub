@@ -1,3 +1,4 @@
+use crate::automatic::Backend;
 use crate::completion::{self, CompletionParams};
 use crate::engine_manifest::EngineManifest;
 use crate::hy_mt_runtime::{self, HyMtInstallPaths};
@@ -27,12 +28,13 @@ struct Session {
     legacy_roots: Vec<PathBuf>,
     lease: Option<Lease>,
     endpoint: Option<String>,
-    acceleration: Option<&'static str>,
+    backend: Option<Backend>,
     npu_timed_out: bool,
     offline_scan: Option<tokio::task::JoinHandle<bool>>,
     inference: crate::inference_health::InferenceHealth,
     reclaimed: bool,
     cpu_worker: Option<hy_mt_runtime::RecoveryWorker>,
+    cpu_worker_reap: Option<hy_mt_runtime::RecoveryWorkerReap>,
 }
 
 #[derive(Default)]
@@ -170,12 +172,13 @@ impl Service {
             legacy_roots: hello.legacy_roots,
             lease: None,
             endpoint: None,
-            acceleration: None,
+            backend: None,
             npu_timed_out: false,
             offline_scan: None,
             inference: Default::default(),
             reclaimed: false,
             cpu_worker: None,
+            cpu_worker_reap: None,
         });
         Ok(result)
     }
@@ -196,7 +199,7 @@ impl Drop for Service {
 
 impl Session {
     fn reject_npu(&self) {
-        if self.acceleration == Some("npu") {
+        if self.backend == Some(Backend::Npu) {
             crate::snapdragon::quarantine(&self.paths);
         }
     }
@@ -206,7 +209,10 @@ impl Session {
         self.inference.reset_engine();
         self.endpoint = None;
         self.cpu_worker = None;
-        self.acceleration = None;
+        if let Some(reap) = self.cpu_worker_reap.take() {
+            reap.finish();
+        }
+        self.backend = None;
         self.npu_timed_out = false;
         self.lease = None;
     }
@@ -267,7 +273,7 @@ impl Session {
                         ));
                     }
                 }
-                self.acceleration = hy_mt_runtime::owned_acceleration();
+                self.backend = hy_mt_runtime::owned_backend();
                 self.endpoint = Some(endpoint);
                 if !std::mem::replace(&mut self.reclaimed, true) {
                     let (paths, manifest) = (self.paths.clone(), self.manifest.clone());
@@ -325,7 +331,7 @@ impl Session {
         }
         json!({"installed":installed,"ready":ready,"model":self.manifest.model.id,"version":CORE_VERSION,
             "storageRoot":self.paths.root,"managedConfig":config,"installPaths":self.paths,
-            "acceleration":hy_mt_runtime::owned_acceleration(),"cpuLocked":hy_mt_runtime::cpu_locked()})
+            "acceleration":hy_mt_runtime::owned_backend(),"cpuLocked":hy_mt_runtime::cpu_locked()})
     }
 }
 

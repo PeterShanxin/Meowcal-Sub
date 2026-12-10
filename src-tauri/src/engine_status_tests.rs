@@ -1,11 +1,11 @@
 use super::*;
-use crate::config::{FoundryLocalConfig, ManagedLocalRuntimeConfig};
+use crate::config::{LocalEngineConfig, ManagedLocalRuntimeConfig};
 use crate::core_client::CoreStatus;
-use crate::llm::{FoundryLocalPhase, SLOW_PROBE_TIMEOUT_MS};
+use crate::llm::{LocalEnginePhase, SLOW_PROBE_TIMEOUT_MS};
 use std::path::PathBuf;
 
-fn managed_config() -> FoundryLocalConfig {
-    FoundryLocalConfig {
+fn managed_config() -> LocalEngineConfig {
+    LocalEngineConfig {
         model: Some("legacy-model".to_string()),
         managed_runtime: Some(ManagedLocalRuntimeConfig {
             kind: "hy-mt".to_string(),
@@ -13,7 +13,7 @@ fn managed_config() -> FoundryLocalConfig {
             model_path: r"D:\old\model.gguf".to_string(),
             port: 11_436,
         }),
-        ..FoundryLocalConfig::default()
+        ..LocalEngineConfig::default()
     }
 }
 
@@ -35,7 +35,7 @@ fn core_status(installed: bool, ready: bool) -> CoreStatus {
 fn managed_snapshot_uses_core_as_the_status_authority() {
     let config = managed_config();
     let stopped = managed_snapshot(&config, core_status(true, false));
-    assert_eq!(stopped.phase, FoundryLocalPhase::NotRunning);
+    assert_eq!(stopped.phase, LocalEnginePhase::NotRunning);
     assert!(stopped.cli_available);
     assert!(!stopped.service_running);
     assert!(stopped.service_url.is_none());
@@ -45,7 +45,7 @@ fn managed_snapshot_uses_core_as_the_status_authority() {
     );
 
     let missing = managed_snapshot(&config, core_status(false, false));
-    assert_eq!(missing.phase, FoundryLocalPhase::NotInstalled);
+    assert_eq!(missing.phase, LocalEnginePhase::NotInstalled);
     assert!(!missing.cli_available);
     assert!(missing.models.is_empty());
 }
@@ -56,7 +56,7 @@ fn a_cpu_start_explains_whether_the_setting_or_a_gpu_failure_caused_it() {
         cpu_locked: true,
         ..core_status(true, true)
     };
-    let requested = FoundryLocalConfig {
+    let requested = LocalEngineConfig {
         cpu_only: true,
         ..managed_config()
     };
@@ -88,7 +88,7 @@ fn steady_probe_timeout_clamps_like_both_adapters() {
 #[test]
 fn busy_core_without_ready_evidence_does_not_request_preparation() {
     let snapshot = busy_snapshot(&managed_config(), Some(core_status(true, false)));
-    assert_eq!(snapshot.phase, FoundryLocalPhase::Busy);
+    assert_eq!(snapshot.phase, LocalEnginePhase::Busy);
     assert!(!snapshot.service_running);
     assert!(snapshot.models.is_empty());
     assert!(snapshot.selected_model.is_none());
@@ -99,10 +99,10 @@ fn busy_core_without_ready_evidence_does_not_request_preparation() {
 #[test]
 fn a_busy_ready_engine_keeps_its_last_confirmed_readiness() {
     let snapshot = busy_snapshot(&managed_config(), Some(core_status(true, true)));
-    assert_eq!(snapshot.phase, FoundryLocalPhase::Ready);
+    assert_eq!(snapshot.phase, LocalEnginePhase::Ready);
     assert!(snapshot.service_running);
     assert_eq!(
         busy_snapshot(&managed_config(), None).phase,
-        FoundryLocalPhase::Busy
+        LocalEnginePhase::Busy
     );
 }

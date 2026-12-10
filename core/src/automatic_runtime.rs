@@ -1,5 +1,5 @@
 use super::*;
-use crate::automatic::{self, Backend, ResultSet, Trial};
+use crate::automatic::{self, ResultSet, Trial};
 use tokio::time::{sleep, timeout_at};
 
 fn gpu_candidate(manifest: &EngineManifest) -> bool {
@@ -14,6 +14,37 @@ fn gpu_candidate(manifest: &EngineManifest) -> bool {
     }
 }
 
+pub(super) fn automatic_launch_policy(
+    spec: &crate::engine_manifest::RuntimeSpec,
+    lane: Backend,
+) -> LaunchPolicy {
+    if lane == Backend::Npu {
+        return LaunchPolicy {
+            backend: Backend::Npu,
+            offload_layers: 99,
+            launch_args: [
+                "--device",
+                "HTP0",
+                "--fit",
+                "off",
+                "--offline",
+                "--cors-origins",
+                "localhost",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        };
+    }
+    let mut policy = effective_launch_policy(spec, lane != Backend::Cpu, lane == Backend::Cpu);
+    if lane == Backend::Gpu && spec.id == crate::engine_manifest::VULKAN_X64_B10155_RUNTIME_ID {
+        // A driver-less Vulkan build can silently run on the CPU unless a device is named.
+        policy
+            .launch_args
+            .extend(["--device".into(), "Vulkan0".into()]);
+    }
+    policy
+}
+
 async fn launch(
     paths: &HyMtInstallPaths,
     runtime: &ManagedLocalRuntimeConfig,
@@ -23,38 +54,17 @@ async fn launch(
     let spec = manifest
         .runtime_for_current_arch()
         .map_err(|e| e.to_string())?;
-    let mut policy = effective_launch_policy(spec, lane != Backend::Cpu, lane == Backend::Cpu);
+    let policy = automatic_launch_policy(spec, lane);
     let executable = match lane {
         Backend::Npu => {
             let exe = crate::snapdragon::executable(paths)
                 .await
                 .ok_or("NPU unavailable")?;
-            policy = LaunchPolicy {
-                gpu_active: true,
-                gpu_layers: 99,
-                launch_args: [
-                    "--device",
-                    "HTP0",
-                    "--fit",
-                    "off",
-                    "--offline",
-                    "--cors-origins",
-                    "localhost",
-                ]
-                .map(str::to_owned)
-                .to_vec(),
-            };
             Some(exe)
         }
         Backend::Gpu => {
             if !crate::engine_gpu_gate::accelerator_headroom() || !gpu_candidate(manifest) {
                 return Err("GPU unavailable".into());
-            }
-            if spec.id == crate::engine_manifest::VULKAN_X64_B10155_RUNTIME_ID {
-                // A driver-less Vulkan build can silently run on the CPU unless a device is named.
-                policy
-                    .launch_args
-                    .extend(["--device".into(), "Vulkan0".into()]);
             }
             None
         }
@@ -77,12 +87,15 @@ async fn trial(
     lane: Backend,
 ) -> Result<(String, Trial), String> {
     let endpoint = launch(paths, runtime, manifest, lane).await?;
+    // The first cue after launch includes one-time graph and cache setup that
+    // differs by backend; score only warm cues.
+    crate::completion::sample(&endpoint, &manifest.model.id).await?;
     let before = automatic::resources();
     let started = Instant::now();
-    crate::completion::sample(&endpoint, &manifest.model.id).await?;
+    crate::completion::calibration_sample(&endpoint, &manifest.model.id).await?;
     let first = started.elapsed();
     let second = Instant::now();
-    crate::completion::calibration_sample(&endpoint, &manifest.model.id).await?;
+    crate::completion::sample(&endpoint, &manifest.model.id).await?;
     let latency = first.max(second.elapsed());
     let after = automatic::resources();
     Ok((

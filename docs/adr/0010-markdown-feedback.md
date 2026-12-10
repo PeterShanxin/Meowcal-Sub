@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-07
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Decision owners:** Meowcal Sub maintainers
 

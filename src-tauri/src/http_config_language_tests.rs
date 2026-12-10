@@ -35,7 +35,7 @@ fn http_language_edits_are_durable_and_stale_settings_cannot_revert_them() {
         assert_eq!(saved.ui_language, UiLanguage::SimplifiedChinese);
         assert_eq!(saved.source_language, "ja-JP");
         assert_eq!(saved.target_language, "en-US");
-        assert!(saved.translation.foundry_local.managed_runtime.is_some());
+        assert!(saved.translation.local_engine.managed_runtime.is_some());
 
         let mut stale = initial.clone();
         stale.overlay.font_size = 38;
@@ -61,6 +61,32 @@ fn http_language_edits_are_durable_and_stale_settings_cannot_revert_them() {
     };
     assert_eq!(on_disk.ui_language, UiLanguage::SimplifiedChinese);
     assert_eq!(on_disk.overlay.font_size, 38);
+}
+
+#[test]
+fn scoped_http_save_merges_named_overlay_controls_before_persisting() {
+    let _guard = provenance_lock();
+    remember_provenance(Provenance::Authoritative);
+    let path = temp_dir("overlay-field-save").join("config.json");
+    let mut live = registered();
+    live.overlay.font_size = 36;
+    let server = TestServer::new(create_router(state(live, path.clone())));
+    tokio_test::block_on(async {
+        server.post("/api/settings").json(&serde_json::json!({
+            "overlay": { "fontSize": 28, "plateOpacity": 0, "lightBackground": true, "showInScreenCapture": true, "showDiagnostics": true },
+            "editedOverlayFields": ["plateOpacity", "lightBackground", "showInScreenCapture", "showDiagnostics"],
+            "preserveLanguages": true
+        })).await.assert_status_ok();
+    });
+    let LoadOutcome::Loaded(saved) = read_from(&path) else {
+        panic!("expected saved settings")
+    };
+    assert_eq!(saved.overlay.font_size, 36);
+    assert_eq!(saved.overlay.plate_opacity, 0);
+    assert!(saved.overlay.light_background);
+    assert!(saved.overlay.show_in_screen_capture);
+    assert!(saved.overlay.show_diagnostics);
+    assert!(!saved.unmodelled.contains_key("editedOverlayFields"));
 }
 
 #[test]

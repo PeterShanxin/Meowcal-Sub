@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::{Arc, Mutex};
 
 /// The primary can still be inside a CPU graph after its HTTP caller leaves.
 /// b10155 fixes its thread pool at launch, so isolate the next cue in its own slot.
@@ -7,6 +8,8 @@ pub(crate) struct RecoveryWorker {
     endpoint: String,
     pub(crate) use_for_next_cue: bool,
     pub(crate) inference: crate::inference_health::InferenceHealth,
+    #[cfg(test)]
+    cooperative_exit: Option<std::sync::mpsc::Sender<std::io::Result<std::process::ExitStatus>>>,
 }
 
 impl RecoveryWorker {
@@ -39,7 +42,24 @@ impl RecoveryWorker {
             use_for_next_cue: false,
             inference: Default::default(),
             endpoint: format!("http://127.0.0.1:{port}"),
+            #[cfg(test)]
+            cooperative_exit: None,
         })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_cooperative_exit(
+        child: Child,
+        endpoint: String,
+        reaped: std::sync::mpsc::Sender<std::io::Result<std::process::ExitStatus>>,
+    ) -> Self {
+        Self {
+            child,
+            endpoint,
+            use_for_next_cue: true,
+            inference: Default::default(),
+            cooperative_exit: Some(reaped),
+        }
     }
 
     pub(crate) async fn ready_endpoint(&mut self) -> Result<&str, String> {
@@ -68,7 +88,36 @@ impl RecoveryWorker {
 
 impl Drop for RecoveryWorker {
     fn drop(&mut self) {
+        #[cfg(test)]
+        if let Some(reaped) = self.cooperative_exit.take() {
+            let _ = reaped.send(self.child.wait());
+            return;
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct RecoveryWorkerReap(Arc<Mutex<Option<RecoveryWorker>>>);
+
+impl RecoveryWorkerReap {
+    pub(crate) fn start(worker: RecoveryWorker) -> Self {
+        let reap = Self(Arc::new(Mutex::new(Some(worker))));
+        let background = reap.clone();
+        tokio::task::spawn_blocking(move || background.finish());
+        reap
+    }
+
+    pub(crate) fn is_finished(&self) -> bool {
+        self.0.try_lock().is_ok_and(|worker| worker.is_none())
+    }
+
+    pub(crate) fn finish(&self) {
+        // Hold the slot until the child exits. Shutdown can also take ownership
+        // here if the blocking task is still queued.
+        if let Ok(mut worker) = self.0.lock() {
+            drop(worker.take());
+        }
     }
 }

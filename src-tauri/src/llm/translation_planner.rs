@@ -10,7 +10,7 @@
 //
 // Backend progression (which backends, fallback order, enable/ready gating)
 // stays in `TranslationManager`; this module owns only the tier progression of
-// one Foundry Local sequence.
+// one local engine sequence.
 // =============================================================================
 
 use super::context_leakage::RecentTranslations;
@@ -28,7 +28,7 @@ use tracing::{info, warn};
 /// degrades the stored context tier for future requests.
 pub(super) const CONTEXT_SLOW_DEGRADE_MS: u128 = 1800;
 
-/// Context tier for Foundry Local requests.
+/// Context tier for local engine requests.
 /// Degrades automatically on slow responses or timeouts to keep subtitles responsive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
@@ -91,7 +91,7 @@ impl ContextTier {
     }
 }
 
-/// Runs the context-tier progression for one Foundry Local sequence.
+/// Runs the context-tier progression for one local engine sequence.
 pub(super) struct TranslationPlanner {
     policy: AttemptPolicy,
     diagnostics: Arc<Mutex<TranslationDiagnosticsState>>,

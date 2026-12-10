@@ -2,7 +2,7 @@
 // ENGINE_STATUS.RS - Engine readiness orchestration (#32 Wave 1)
 // =============================================================================
 // Owns status / refresh / prepare / make-ready orchestration for the local
-// translation engine. Adapters map EngineStatusSnapshot to Foundry-named wire
+// translation engine. Adapters map EngineStatusSnapshot to IPC and HTTP status
 // DTOs and must keep documented Tauri↔HTTP differences (see
 // docs/superpowers/specs/2026-08-10-32-engine-status-wave1-design.md).
 // =============================================================================
@@ -12,8 +12,8 @@ mod engine_status_legacy;
 #[path = "engine_status_make_ready.rs"]
 mod engine_status_make_ready;
 
-use crate::config::FoundryLocalConfig;
-use crate::llm::{FoundryLocalPhase, FoundryProbeSnapshot};
+use crate::config::LocalEngineConfig;
+use crate::llm::{LocalEnginePhase, LocalEngineProbeSnapshot};
 use engine_status_legacy::{legacy_prepare, legacy_refresh, legacy_status_no_probe};
 use engine_status_make_ready::make_ready_legacy_http;
 
@@ -27,29 +27,29 @@ pub struct EngineStatusSnapshot {
     pub configured_model: Option<String>,
     pub selected_model: Option<String>,
     pub notes: String,
-    pub phase: FoundryLocalPhase,
-    pub probe: Option<FoundryProbeSnapshot>,
+    pub phase: LocalEnginePhase,
+    pub probe: Option<LocalEngineProbeSnapshot>,
 }
 
 // ---------------------------------------------------------------------------
 // Tauri profile (managed branch enabled; hard join errors)
 // ---------------------------------------------------------------------------
 
-pub async fn get_status_tauri(config: FoundryLocalConfig) -> Result<EngineStatusSnapshot, String> {
+pub async fn get_status_tauri(config: LocalEngineConfig) -> Result<EngineStatusSnapshot, String> {
     managed_status(&config, false).await
 }
 
 pub async fn refresh_status_tauri(
-    config: FoundryLocalConfig,
+    config: LocalEngineConfig,
 ) -> Result<EngineStatusSnapshot, String> {
     managed_status(&config, false).await
 }
 
-pub async fn prepare_tauri(config: FoundryLocalConfig) -> Result<EngineStatusSnapshot, String> {
+pub async fn prepare_tauri(config: LocalEngineConfig) -> Result<EngineStatusSnapshot, String> {
     managed_status(&config, true).await
 }
 
-pub async fn make_ready_tauri(config: FoundryLocalConfig) -> Result<EngineStatusSnapshot, String> {
+pub async fn make_ready_tauri(config: LocalEngineConfig) -> Result<EngineStatusSnapshot, String> {
     managed_status(&config, true).await
 }
 
@@ -57,20 +57,20 @@ pub async fn make_ready_tauri(config: FoundryLocalConfig) -> Result<EngineStatus
 // HTTP profile (no managed branch; soft join fallback)
 // ---------------------------------------------------------------------------
 
-pub async fn get_status_http(config: FoundryLocalConfig) -> EngineStatusSnapshot {
+pub async fn get_status_http(config: LocalEngineConfig) -> EngineStatusSnapshot {
     // Intentionally no managed_runtime branch — preserves current HTTP behavior.
     legacy_status_no_probe(config)
 }
 
-pub async fn refresh_status_http(config: FoundryLocalConfig) -> EngineStatusSnapshot {
+pub async fn refresh_status_http(config: LocalEngineConfig) -> EngineStatusSnapshot {
     legacy_refresh(config).await
 }
 
-pub async fn prepare_http(config: FoundryLocalConfig) -> EngineStatusSnapshot {
+pub async fn prepare_http(config: LocalEngineConfig) -> EngineStatusSnapshot {
     legacy_prepare(config).await
 }
 
-pub async fn make_ready_http(config: FoundryLocalConfig) -> EngineStatusSnapshot {
+pub async fn make_ready_http(config: LocalEngineConfig) -> EngineStatusSnapshot {
     make_ready_legacy_http(config).await
 }
 
@@ -79,7 +79,7 @@ pub async fn make_ready_http(config: FoundryLocalConfig) -> EngineStatusSnapshot
 // ---------------------------------------------------------------------------
 
 async fn managed_status(
-    config: &FoundryLocalConfig,
+    config: &LocalEngineConfig,
     start_if_needed: bool,
 ) -> Result<EngineStatusSnapshot, String> {
     if crate::core_client::recovering() {
@@ -99,7 +99,7 @@ async fn managed_status(
 }
 
 fn busy_snapshot(
-    config: &FoundryLocalConfig,
+    config: &LocalEngineConfig,
     cached: Option<crate::core_client::CoreStatus>,
 ) -> EngineStatusSnapshot {
     if let Some(status) = cached.filter(|status| status.ready) {
@@ -118,21 +118,21 @@ fn busy_snapshot(
             "Local translation engine is busy. Please wait for the current operation."
         }
         .to_string(),
-        phase: FoundryLocalPhase::Busy,
+        phase: LocalEnginePhase::Busy,
         probe: None,
     }
 }
 
 fn managed_snapshot(
-    config: &FoundryLocalConfig,
+    config: &LocalEngineConfig,
     status: crate::core_client::CoreStatus,
 ) -> EngineStatusSnapshot {
     let phase = if status.ready {
-        FoundryLocalPhase::Ready
+        LocalEnginePhase::Ready
     } else if status.installed {
-        FoundryLocalPhase::NotRunning
+        LocalEnginePhase::NotRunning
     } else {
-        FoundryLocalPhase::NotInstalled
+        LocalEnginePhase::NotInstalled
     };
     let notes = if crate::core_client::recovery_failed() {
         "Engine recovery failed. Translation retries it shortly.".to_string()
@@ -142,9 +142,9 @@ fn managed_snapshot(
         "Translation is ready on CPU. GPU is disabled until the app exits.".to_string()
     } else {
         match phase {
-            FoundryLocalPhase::Ready => "Local Translation Engine is ready.".to_string(),
-            FoundryLocalPhase::NotInstalled => "Translation runtime is missing.".to_string(),
-            FoundryLocalPhase::NotRunning => {
+            LocalEnginePhase::Ready => "Local Translation Engine is ready.".to_string(),
+            LocalEnginePhase::NotInstalled => "Translation runtime is missing.".to_string(),
+            LocalEnginePhase::NotRunning => {
                 "Translation engine is installed but stopped.".to_string()
             }
             _ => "Local Translation Engine is configured.".to_string(),

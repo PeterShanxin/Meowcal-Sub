@@ -11,9 +11,9 @@ import {
 describe("home greeting", () => {
   it("offers the lines for the time of day before the ones for any time", () => {
     expect(greetingPool(2)[0]).toBe("Late night. One more episode?");
-    expect(greetingPool(5)[0]).toBe("Good morning. A documentary, maybe?");
+    expect(greetingPool(5)[0]).toBe("Good morning. A documentary?");
     expect(greetingPool(12)[0]).toBe("An episode goes well with lunch.");
-    expect(greetingPool(15)[0]).toBe("Good afternoon. Something to wake you up?");
+    expect(greetingPool(15)[0]).toBe("Afternoon. Need a pick-me-up?");
     expect(greetingPool(23)[0]).toBe("Good evening. What’s on tonight?");
     expect(greetingPool(23)).toContain("Popcorn ready?");
   });

@@ -75,7 +75,7 @@ async fn verify_file(
 }
 
 mod download;
-pub use download::download_file;
+pub(crate) use download::{download_file, ArtifactKind};
 
 /// Unpack a downloaded archive while preserving a useful failure reason.
 pub async fn extract_zip(archive: &Path, destination: &Path) -> Result<(), String> {

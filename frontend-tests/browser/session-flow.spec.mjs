@@ -258,6 +258,24 @@ for (const width of [320, 560, 900]) {
   });
 }
 
+test("every Home greeting fits its reserved lines at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openMain(page);
+  const overflowing = await page.evaluate(async () => {
+    const { allGreetings } = await import("/ui/home-greeting.ts");
+    const { messages } = await import("/i18n/index.ts");
+    const box = document.querySelector(".home-title");
+    const heading = document.querySelector("#home-title");
+    const reserved = box.clientHeight;
+    const lines = allGreetings.flatMap((line) => [line, messages[line]["zh-CN"]]);
+    return lines.filter((line) => {
+      heading.textContent = line;
+      return heading.offsetHeight > reserved;
+    });
+  });
+  expect(overflowing).toEqual([]);
+});
+
 test("a notification leaves the running controls clear in a short window", async ({ page }) => {
   await page.setViewportSize({ width: 560, height: 430 });
   await openMain(page);

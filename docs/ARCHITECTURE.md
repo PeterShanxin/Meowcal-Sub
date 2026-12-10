@@ -93,9 +93,9 @@ owns backend selection, fallback, context storage, and diagnostics;
 (degradation on timeout/slow success, persisted effective tier) above one
 attempt; `llm/translation_attempt.rs` owns the single-backend attempt/transient-retry
 state machine (request, validation invocation, typed outcome, attempt-level
-diagnostics). `FoundryLocalBackend` combines CLI discovery, service lifecycle,
-and the compatibility façade. Managed HY-MT requests use
-`llm/core_translation.rs` and the Core process adapter. Compatibility HTTP
+diagnostics). `LocalEngineBackend` sends managed HY-MT requests through
+`llm/core_translation.rs` and the Core process adapter. The backend also
+supports legacy Foundry CLI discovery and service lifecycle. Compatibility HTTP
 execution and API-namespace discovery remain in `llm/transport_http.rs`
 (`HttpTransport`).
 
@@ -216,7 +216,7 @@ See [ADR-0010](adr/0010-markdown-feedback.md) and the
 
 The unreleased Markdown composer sends a length-prefixed JSON header and binary file bytes to the main-window Rust command. The native file picker returns only the chosen basename and bounded contents. Public images are decoded and re-encoded locally. Rust validates names, media signatures, sizes, counts and references, then sends public metadata and file bytes followed by an optional age-encrypted ZIP to `POST /v3/reports`. The public encrypted-item count includes each selected diagnostic and each private attachment once. Archive filenames stay inside the ciphertext. An unchanged retry preserves the request ID, raw metadata and ordered public bytes. A changed draft (409) or expired upload (410) gets a fresh request ID on the next attempt. Connections have an 8-second timeout. The total upload deadline allows 40 seconds plus one second for each 64 KiB of payload, rounded up (about 10 minutes for a maximum-size report).
 
-Before confirmation, the composer counts the complete issue in Unicode code points, including expanded public URLs, attachment labels and the receiver-generated footer. It reserves three URL characters per UTF-8 filename byte. The client and receiver both enforce the 65,536-character issue limit.
+The composer and receiver use [the same Markdown contract](../services/feedback/markdown-contract.mjs) to assemble the complete issue. The composer uses the receiver origin and 32-character placeholder file IDs. Both count Unicode code points after expanding the public links, attachment list and footer. The receiver checks the final body with its assigned IDs before writing any files. The limit is 65,536 code points.
 
 After a valid GitHub issue receipt, Rust records the issue number, submitted public title, type and receipt time. **My feedback** reads the latest 100 records from the app data directory for the current identifier. The main webview can list or remove records over IPC. Rust serializes changes with a local file lock and replaces the JSON atomically on a blocking worker. A missing file starts an empty history. An unreadable or corrupt file stays in place and the app logs the failure. A save failure leaves the GitHub receipt available.
 
@@ -246,10 +246,10 @@ Ordinary `save_settings` calls preserve the live language preference, so a stale
 setup or overlay snapshot cannot undo a newer language choice. Failed writes
 do not publish a saved preference.
 
-The `appearance` preference (`{ theme, reduceMotion }`) is a frontend-only
-settings field that Core stores without modelling it. The main window applies it
-and emits `ui-appearance-changed`, which the overlay uses to theme the
-translation island; subtitle plates take only the overlay's own style fields,
+The `appearance` preference (`{ theme, reduceMotion }`) is persisted by the app
+in `config.json` through the `AppConfig` map for unmodelled fields. The main
+window applies it and emits `ui-appearance-changed`. The overlay uses that event
+to theme the translation island. Subtitle plates use the overlay's style fields,
 including `plateOpacity`.
 
 `SettingsWriter` queues settings and language edits separately. Only explicit
@@ -289,7 +289,7 @@ identifiers and storage locations remain independent of the display name.
 | Translation eligibility    | `translation_eligibility.rs`                                                                                                                                                                                          | One owner for whether the pipeline judges subtitle shape; `ocr::BandFilter` and `ocr_gate` read it, neither decides it                                                                       |
 | Translation                | `llm/manager.rs` (selection/fallback/context storage), `llm/translation_planner.rs` (context-tier progression), `llm/translation_attempt.rs` (attempt/retry state machine)                                            | Pipeline service owns attempts and typed outcomes; validators do not own transport                                                                                                           |
 | Translation transport      | `core_client` and `llm/core_translation.rs` (managed HY-MT); `llm/transport_http.rs` (compatibility endpoints)                                                                                                                                                                             | Namespace discovery, endpoint URL assembly, and GET/POST dispatch with 404 fallback; no retry/context/validation policy                                                                      |
-| Engine runtime             | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/foundry_local.rs` (compatibility façade)                                                           | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                         |
+| Engine runtime             | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/local_engine.rs` (compatibility façade)                                                           | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                         |
 | Compatibility downloads    | `legacy_translate_locally.rs`                                                                                                                                                                                         | Kept outside normal-mode adapters; legacy/developer compatibility only                                                                                                                       |
 | Overlay and selector windows | `overlay/`, `selector_window.rs`, `area_selection.rs` | Tauri owns the native windows; the frontend bridge carries selection and subtitle events. |
 | In-app update              | `update_handoff.rs`, `ui/update-controller.ts`                                                                                                                                                                        | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                         |
@@ -298,7 +298,7 @@ identifiers and storage locations remain independent of the display name.
 | Overlay presentation state | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                             | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                               |
 | Subtitle plate | `scripts/subtitle-pin.ts`, `scripts/subtitle-plate.ts` | Monitor-local placement, no-overlap fallback, pointer interaction and reset tips |
 | Overlay capture policy | `overlay/window_capture.rs`, `overlay/settings.rs` | Window-lifetime Win32 display affinity and the read-only result returned with plate settings |
-| Overlay/selector UI        | `overlay.js`, `selector.js`                                                                                                                                                                                           | Adapters only: DOM, Tauri IPC, and interaction state on top of the geometry and state owners                                                                                                 |
+| Overlay/selector UI        | `overlay.js`, `selector.js` | DOM and interaction state on top of the geometry and state owners. Commands and events use `TauriBridge`. The adapters use native window and webview APIs for DPI, cursor position, focus, and background color. |
 
 Home and Settings run the same native repair dialog. The session control lock excludes capture startup while a check is running. The app initializes the recognizer selected for the current source language in the OCR process. The translation process checks repairable assets through Core's `checkRepair` method. The initial request uses local files. Downloads require a separate action on the reported findings. Setup continues to own first-install model consent.
 
@@ -347,7 +347,8 @@ Shared contracts have one owner before parallel decomposition begins:
   between modules. `get_system_info` is deliberately snake_case there; the rest
   of the surface is camelCase.
 - Engine artifact transfer: `core/src/engine_artifact_io/download.rs` owns
-  HTTP retry and resume. The parent module owns artifact verification and archive
+  HTTP retry, resume, and API 1 download progress. The artifact kind selects
+  transfer timeouts and retry notices. The parent module owns artifact verification and archive
   extraction.
 - Engine install state: `core/src/engine_install_transaction.rs` owns the versioned
   active/last-known-good record, candidate promotion, interrupted-install
@@ -355,7 +356,8 @@ Shared contracts have one owner before parallel decomposition begins:
   compatibility checks. UI modules never infer readiness from process names,
   ports, or model IDs.
 - Engine execution policy: the embedded manifest selects acceleration per
-  architecture. ARM64 runs the Adreno OpenCL path with full layer offload and
+  architecture. Core records the running backend separately from the launch
+  policy's layer offload. ARM64 runs the Adreno OpenCL path with full layer offload and
   the KV cache pinned to the CPU (`gpuLayers: 99` + `--no-kv-offload`); x64
   requests Vulkan offload (`gpuLayers: 99`). The pairing is mandatory: on the tested
   llama.cpp b10155 + Qualcomm Adreno/OpenCL driver combination, offloading
@@ -403,6 +405,10 @@ Shared contracts have one owner before parallel decomposition begins:
   preparation before refreshing readiness. Restored areas and cancelled selectors
   do not trigger prewarming. This moves model loading earlier, including its memory
   use; capture and translation still wait for Start.
+  `core_client_idle.rs` releases only the translation process after five quiet
+  minutes following Stop, Check & Repair, manual calibration, or accelerator
+  download. The interval starts when the last consumer finishes. Start cancels
+  the deadline. Prewarming alone does not enable idle release.
   Focus refresh preserves the stopped state during owned preparation so Start
   stays available. A speculative preparation failure reports its error while
   retaining the stopped state for retry. An engine already reporting `preparing`
@@ -435,6 +441,10 @@ Shared contracts have one owner before parallel decomposition begins:
   from session start, waiting, controls, interruption and failure. Only translated lines from the bound session
   contribute to the five-line median of `totalMs`.
 - Start preparation: Rust owns the request under `SessionLifecycle.control`.
+  Check & Repair, manual calibration and accelerator download reserve the same
+  lock through completion. Maintenance requires idle or failed preparation and
+  inactive capture. An admitted maintenance operation makes Start wait for the
+  lock. Maintenance rejects a contested lock with `TRANSLATION_ACTIVE`.
   `prepare_translation(requestId, shortcutMonitor?)` reserves the request before
   waiting for startup settings. Only the current reservation may then show its
   capture region and emit `overlay-preparing`. Home saves settings and warms Core
@@ -471,10 +481,13 @@ Shared contracts have one owner before parallel decomposition begins:
   Home updates both selects and preserves the live pair on unrelated saves.
   Picker dismissal uses overlay pointer-down, focus loss, Escape or frame fade.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
-  explicit selector confirmation or cancellation. It delegates display validation
-  and persistence to the display-session owner. An unchanged rectangle confirms
-  normally; cancellation preserves the committed selection. Capture starts only
-  after the selector is hidden and the confirmed selection has been saved.
+  explicit selector confirmation or cancellation. `complete_area_selection`
+  resolves the pending `request_area_selection` call with its outcome. The
+  display-session owner validates and persists the selection. An unchanged
+  rectangle confirms normally. Cancellation preserves the committed selection.
+  Capture starts only after the selector is hidden and the confirmed selection
+  is saved. A standalone selector saves through `set_capture_region` and closes.
+  The overlay also uses `set_capture_region` to save frame adjustments.
 - Display targeting: `capture_target.rs` owns monitor identity, local geometry,
   pending selector tokens and restore validation. `display_monitor.rs` combines
   Tauri physical bounds/DPI with the Windows monitor device interface identity.
@@ -510,8 +523,11 @@ Shared contracts have one owner before parallel decomposition begins:
   the liveness recovery reload (the first two button resets, unless a
   double-click reset happened in that run; `afterReset` in
   `subtitle-pin.ts`). Overlay edits use
-  field-scoped `save_settings` writes under the live config lock. Full settings
-  saves preserve the live plate preferences. The overlay reads its bound monitor
+  field-scoped `save_settings` writes under the live config lock. Home lists its
+  edited controls in `editedOverlayFields` and previews only the fields it changed.
+  The settings service keeps the live values for untouched controls, the pin,
+  and the engine registration written by setup. The setup wizard reads the
+  profile for its sample translation. The overlay reads its bound monitor
   and validated preferences together with `get_subtitle_plate`. Home reads the
   persisted `lastCaptureMonitor` through `get_settings`.
 - Tauri builds the hidden overlay window before its app setup callback runs on

@@ -39,7 +39,7 @@ impl RecordingBackend {
 #[async_trait]
 impl TranslatorBackend for RecordingBackend {
     fn id(&self) -> BackendId {
-        BackendId::FoundryLocal
+        BackendId::LocalEngine
     }
 
     fn name(&self) -> &'static str {
@@ -120,7 +120,7 @@ pub(super) fn plan<'a>(
 #[tokio::test]
 async fn first_tier_success_returns_translated_and_stores_the_tier() {
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Ok("hello world".to_string())],
     ));
     let store = tier_store(ContextTier::Full);
@@ -160,7 +160,7 @@ async fn first_tier_success_returns_translated_and_stores_the_tier() {
 #[tokio::test(start_paused = true)]
 async fn a_timeout_degrades_one_tier_and_the_next_tier_succeeds() {
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![
             ScriptedStep::Hang,
             ScriptedStep::Ok("hello world".to_string()),
@@ -203,7 +203,7 @@ async fn a_timeout_degrades_one_tier_and_the_next_tier_succeeds() {
 #[tokio::test]
 async fn an_unverified_tier_is_not_stored() {
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Ok("hello world".to_string())],
     ));
     let store = tier_store(ContextTier::MemoryOnly);
@@ -286,7 +286,7 @@ async fn each_tier_hands_its_own_prompt_to_the_backend() {
     let mut warnings = Vec::new();
 
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![
             ScriptedStep::Hang,
             ScriptedStep::Ok("hello world".to_string()),

@@ -1,4 +1,4 @@
-use crate::config::FoundryLocalConfig;
+use crate::config::LocalEngineConfig;
 use crate::engine_manifest::EngineManifest;
 use crate::hy_mt_runtime::HyMtInstallPaths;
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ pub fn candidate_roots(recorded: Option<&str>, default_root: &Path) -> Vec<PathB
     roots
 }
 
-pub fn install_cache_root(config: &FoundryLocalConfig) -> Option<String> {
+pub fn install_cache_root(config: &LocalEngineConfig) -> Option<String> {
     config
         .managed_cache_root()
         .map(|path| path.to_string_lossy().to_string())
@@ -57,24 +57,20 @@ pub fn configure_core(
         .app_cache_dir()
         .map_err(|error| format!("ENGINE_CACHE_PATH: {error}"))?;
     let mut legacy_roots = candidate_roots(
-        config
-            .translation
-            .foundry_local
-            .engine_cache_root
-            .as_deref(),
+        config.translation.local_engine.engine_cache_root.as_deref(),
         &default_root,
     );
-    if let Some(root) = config.translation.foundry_local.managed_cache_root() {
+    if let Some(root) = config.translation.local_engine.managed_cache_root() {
         if !legacy_roots.contains(&root) {
             legacy_roots.insert(0, root);
         }
     }
-    let selected = install_cache_root(&config.translation.foundry_local).map(PathBuf::from);
+    let selected = install_cache_root(&config.translation.local_engine).map(PathBuf::from);
     crate::core_client::configure_storage(
         selected.filter(|root| root != &default_root),
         legacy_roots,
     )?;
-    crate::core_client::select_cpu_only(config.translation.foundry_local.cpu_only)?;
+    crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only)?;
 
     let status = crate::core_client::status_blocking()?;
     if status.installed {
@@ -91,7 +87,7 @@ fn persist_core_status(
     let runtime = status
         .managed_config
         .ok_or_else(|| "CORE_MANAGED_CONFIG_MISSING".to_string())?;
-    let engine = &mut config.translation.foundry_local;
+    let engine = &mut config.translation.local_engine;
     let root = crate::engine_config::core_storage_base(&status.storage_root)
         .map(|path| path.to_string_lossy().to_string());
     let changed = engine.managed_runtime.as_ref() != Some(&runtime)
@@ -107,7 +103,7 @@ fn persist_core_status(
     Ok(())
 }
 
-pub fn backfill_cache_root(config: &mut FoundryLocalConfig) -> bool {
+pub fn backfill_cache_root(config: &mut LocalEngineConfig) -> bool {
     if config
         .engine_cache_root
         .as_deref()
@@ -134,10 +130,10 @@ pub fn load_with_engine(app: &tauri::AppHandle) -> crate::config::AppConfig {
             return config;
         }
     };
-    let changed = if config.translation.foundry_local.managed_runtime.is_some() {
-        backfill_cache_root(&mut config.translation.foundry_local)
+    let changed = if config.translation.local_engine.managed_runtime.is_some() {
+        backfill_cache_root(&mut config.translation.local_engine)
     } else {
-        add_migration_record(&mut config.translation.foundry_local, &default_root)
+        add_migration_record(&mut config.translation.local_engine, &default_root)
     };
     if changed {
         if let Err(error) = crate::config_save::save_config(app, &config) {
@@ -147,7 +143,7 @@ pub fn load_with_engine(app: &tauri::AppHandle) -> crate::config::AppConfig {
     config
 }
 
-fn add_migration_record(config: &mut FoundryLocalConfig, default_root: &Path) -> bool {
+fn add_migration_record(config: &mut LocalEngineConfig, default_root: &Path) -> bool {
     let manifest = match EngineManifest::shipped() {
         Ok(manifest) => manifest,
         Err(error) => {

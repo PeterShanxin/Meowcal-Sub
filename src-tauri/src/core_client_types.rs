@@ -37,7 +37,7 @@ pub struct CoreStatus {
     pub ready: bool,
     #[serde(default)]
     pub cpu_locked: bool,
-    /// `gpu` or `cpu` while Core owns a running translation engine.
+    /// `cpu`, `gpu`, or `npu` while Core owns a running translation engine.
     #[serde(default)]
     pub acceleration: Option<String>,
     pub model: String,

@@ -1,3 +1,5 @@
+import { encodedName } from "./markdown-contract.mjs";
+
 const MiB = 1024 * 1024;
 export const MAX_METADATA = 65536;
 export const MAX_PUBLIC_FILE_BYTES = 20 * MiB;
@@ -5,6 +7,7 @@ const signatures = new Map([
   ["image/png", [137, 80, 78, 71, 13, 10, 26, 10]],
   ["image/jpeg", [255, 216, 255]],
 ]);
+// eslint-disable-next-line no-control-regex -- Input validation explicitly rejects control characters.
 const control = /[\x00-\x1f\x7f-\x9f]/;
 
 function hasKeys(value, keys) {
@@ -95,14 +98,6 @@ export async function parseV3(issue, prefix, payload, isCiphertext) {
 }
 
 export const newFileId = () => hex(crypto.getRandomValues(new Uint8Array(16)));
-
-export function encodedName(name) {
-  // Parentheses and apostrophes are legal in a filename and delimit Markdown or header values.
-  return encodeURIComponent(name).replace(
-    /[!'()*]/g,
-    (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
-  );
-}
 
 export async function storePublicFiles(bucket, files, ids) {
   for (const [i, file] of files.entries()) {

@@ -2,8 +2,8 @@ use crate::app_state::AppState;
 use crate::config::{save_config, AppConfig, CaptureRegion};
 use crate::engine_status::{self, EngineStatusSnapshot};
 use crate::llm::{
-    BackendInfo, FoundryLocalBackend, FoundryLocalPhase, TranslationDiagnostics,
-    TranslationManager, TranslationOutcome, TranslatorBackend,
+    BackendInfo, LocalEngineBackend, LocalEnginePhase, TranslationDiagnostics, TranslationManager,
+    TranslationOutcome, TranslatorBackend,
 };
 use crate::overlay;
 use crate::selector_window::{self, SelectorSnapshot};
@@ -35,12 +35,12 @@ pub async fn install_ocr_language(app: AppHandle, language_tag: String) -> Resul
 }
 
 // =============================================================================
-// FOUNDRY LOCAL COMMANDS
+// LOCAL ENGINE COMMANDS
 // =============================================================================
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FoundryLocalStatus {
+pub struct LocalEngineStatus {
     pub cli_available: bool,
     pub service_running: bool,
     pub service_url: Option<String>,
@@ -51,13 +51,13 @@ pub struct FoundryLocalStatus {
     pub selected_model: Option<String>,
     pub notes: String,
     /// Granular engine phase (e.g. notInstalled, notRunning, noModels, preparing, ready).
-    pub phase: FoundryLocalPhase,
+    pub phase: LocalEnginePhase,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub probe: Option<crate::llm::FoundryProbeSnapshot>,
+    pub probe: Option<crate::llm::LocalEngineProbeSnapshot>,
 }
 
-fn foundry_status_from_snapshot(snapshot: EngineStatusSnapshot) -> FoundryLocalStatus {
-    FoundryLocalStatus {
+fn local_engine_status_from_snapshot(snapshot: EngineStatusSnapshot) -> LocalEngineStatus {
+    LocalEngineStatus {
         cli_available: snapshot.cli_available,
         service_running: snapshot.service_running,
         service_url: snapshot.service_url,
@@ -72,22 +72,22 @@ fn foundry_status_from_snapshot(snapshot: EngineStatusSnapshot) -> FoundryLocalS
 
 /// Get the status of the local translation engine (fast, no probe)
 #[tauri::command]
-pub async fn get_engine_status(state: State<'_, AppState>) -> Result<FoundryLocalStatus, String> {
-    let config = state.loaded_config().await?.translation.foundry_local;
+pub async fn get_engine_status(state: State<'_, AppState>) -> Result<LocalEngineStatus, String> {
+    let config = state.loaded_config().await?.translation.local_engine;
     engine_status::get_status_tauri(config)
         .await
-        .map(foundry_status_from_snapshot)
+        .map(local_engine_status_from_snapshot)
 }
 
 /// List available models from the local translation engine
 #[tauri::command]
 pub async fn list_engine_models(state: State<'_, AppState>) -> Result<Vec<String>, String> {
-    let config = state.loaded_config().await?.translation.foundry_local;
+    let config = state.loaded_config().await?.translation.local_engine;
     if config.managed_runtime.is_some() {
         return Ok(config.model.clone().into_iter().collect());
     }
 
-    let backend = FoundryLocalBackend::new(config);
+    let backend = LocalEngineBackend::new(config);
     backend.refresh_service_status();
     backend.list_models().await.map_err(|e| e.to_string())
 }
@@ -96,29 +96,29 @@ pub async fn list_engine_models(state: State<'_, AppState>) -> Result<Vec<String
 #[tauri::command]
 pub async fn refresh_engine_status(
     state: State<'_, AppState>,
-) -> Result<FoundryLocalStatus, String> {
-    let config = state.loaded_config().await?.translation.foundry_local;
+) -> Result<LocalEngineStatus, String> {
+    let config = state.loaded_config().await?.translation.local_engine;
     engine_status::refresh_status_tauri(config)
         .await
-        .map(foundry_status_from_snapshot)
+        .map(local_engine_status_from_snapshot)
 }
 
 /// Prepare the local engine (attempt to start service + slow warmup probe)
 #[tauri::command]
-pub async fn prepare_engine(state: State<'_, AppState>) -> Result<FoundryLocalStatus, String> {
-    let config = state.loaded_config().await?.translation.foundry_local;
+pub async fn prepare_engine(state: State<'_, AppState>) -> Result<LocalEngineStatus, String> {
+    let config = state.loaded_config().await?.translation.local_engine;
     engine_status::prepare_tauri(config)
         .await
-        .map(foundry_status_from_snapshot)
+        .map(local_engine_status_from_snapshot)
 }
 
 /// Make the local engine ready (start service if needed + keep probing until ready or timeout).
 #[tauri::command]
-pub async fn make_engine_ready(state: State<'_, AppState>) -> Result<FoundryLocalStatus, String> {
-    let config = state.loaded_config().await?.translation.foundry_local;
+pub async fn make_engine_ready(state: State<'_, AppState>) -> Result<LocalEngineStatus, String> {
+    let config = state.loaded_config().await?.translation.local_engine;
     engine_status::make_ready_tauri(config)
         .await
-        .map(foundry_status_from_snapshot)
+        .map(local_engine_status_from_snapshot)
 }
 // =============================================================================
 // SETTINGS COMMANDS
@@ -315,7 +315,7 @@ pub async fn stop_translation(state: State<'_, AppState>, app: AppHandle) -> Res
 // =============================================================================
 
 // =============================================================================
-// FOUNDRY SETUP WIZARD COMMANDS
+// ENGINE SETUP WIZARD COMMANDS
 // =============================================================================
 
 /// Show the foundry-wizard window, resetting state for a fresh run
@@ -344,7 +344,7 @@ pub async fn wizard_install_engine(
     // Falls back to the independently recorded root, so a lost registration no
     // longer sends setup to a different directory and a re-download (#65).
     let cache_dir = crate::engine_recovery::install_cache_root(
-        &state.loaded_config().await?.translation.foundry_local,
+        &state.loaded_config().await?.translation.local_engine,
     );
 
     match hy_mt_installer::install(&app, cache_dir).await {
@@ -352,15 +352,15 @@ pub async fn wizard_install_engine(
             let runtime = paths.managed_config(&manifest);
             {
                 let mut config = lock_or_recover(&state.config);
-                config.translation.enable_foundry_local = true;
+                config.translation.enable_local_engine = true;
                 config.translation.allow_mock_fallback = false;
-                config.translation.foundry_local.model = Some(manifest.model.id.clone());
-                config.translation.foundry_local.endpoint_url =
+                config.translation.local_engine.model = Some(manifest.model.id.clone());
+                config.translation.local_engine.endpoint_url =
                     Some(hy_mt_runtime::endpoint_url(&runtime));
-                config.translation.foundry_local.managed_runtime = Some(runtime);
+                config.translation.local_engine.managed_runtime = Some(runtime);
                 // Kept independently of the runtime record so a future config
                 // problem cannot hide this install from setup (#65).
-                config.translation.foundry_local.engine_cache_root =
+                config.translation.local_engine.engine_cache_root =
                     crate::engine_recovery::cache_root_of(&paths);
                 save_config(&app, &config)?;
             }
@@ -379,7 +379,7 @@ pub async fn wizard_start_service(state: State<'_, AppState>) -> Result<String, 
         .loaded_config()
         .await?
         .translation
-        .foundry_local
+        .local_engine
         .managed_runtime
         .ok_or_else(|| "ENGINE_NOT_INSTALLED".to_string())?;
     hy_mt_runtime::ensure_ready(&runtime, Duration::from_secs(90)).await
@@ -392,8 +392,8 @@ pub async fn wizard_test_translation(
     source_language: String,
     target_language: String,
 ) -> Result<WizardTranslationTest, String> {
-    let config = state.loaded_config().await?.translation.foundry_local;
-    let backend = FoundryLocalBackend::new(config);
+    let config = state.loaded_config().await?.translation.local_engine;
+    let backend = LocalEngineBackend::new(config);
     let started = Instant::now();
     let translated_text = backend
         .translate(&source_text, &source_language, &target_language)

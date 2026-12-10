@@ -1,5 +1,5 @@
 //! Optional signed Hexagon runtime. Only the explicit online installation owns downloads.
-use crate::engine_artifact_io::{download_file, file_matches, file_matches_blocking};
+use crate::engine_artifact_io::{download_file, file_matches, file_matches_blocking, ArtifactKind};
 use crate::engine_install_transaction::{promote_assets, recover_pending_asset, reset_candidate};
 use crate::hy_mt_paths::HyMtInstallPaths;
 use serde::Deserialize;
@@ -287,25 +287,17 @@ pub(super) async fn install(
 async fn stage(dir: &Path, progress: &(dyn Fn(String) + Send + Sync)) -> Result<(), String> {
     let archives = packages();
     for (index, package) in archives.iter().enumerate() {
-        let file_progress = |line: String| {
-            if let Some(value) = line.strip_prefix("Acceleration: ") {
-                progress(format!(
-                    "Acceleration {}/{}: {value}",
-                    index + 1,
-                    archives.len()
-                ));
-            } else {
-                progress(line);
-            }
-        };
         let archive = dir.join("package.zip");
         progress("Downloading the optional Snapdragon translation runtime...".into());
         download_file(
-            &file_progress,
+            progress,
             &package.url,
             &archive,
             Some(package.size),
-            "Acceleration",
+            ArtifactKind::Acceleration {
+                part: index + 1,
+                total: archives.len(),
+            },
         )
         .await?;
         if !file_matches(&archive, package.size, &package.sha256).await? {

@@ -1,4 +1,4 @@
-use crate::config::FoundryLocalConfig;
+use crate::config::LocalEngineConfig;
 use crate::llm::chat_wire::{
     generation_rate, ChatCompletionRequest, ChatCompletionResponse, ChatMessage,
 };
@@ -6,7 +6,7 @@ use crate::llm::{
     build_subtitle_translation_prompt,
     subtitle_output::sanitize_subtitle_translation_output,
     transport_errors::{map_get_error, map_post_error},
-    BackendId, FoundryLocalPhase, LlmError, PromptRouterOptions, ReadyState, TranslatorBackend,
+    BackendId, LlmError, LocalEnginePhase, PromptRouterOptions, ReadyState, TranslatorBackend,
 };
 use crate::sync_utils::{read_or_recover, write_or_recover};
 use async_trait::async_trait;
@@ -27,6 +27,8 @@ fn foundry_command() -> std::process::Command {
     crate::windowless_command::std_command("foundry")
 }
 
+// Preserve the tracing target used by filters and session logs.
+const LOG_TARGET: &str = "meowcal_sub::llm::foundry_local";
 const START_ATTEMPT_COOLDOWN_MS: u64 = 6_000;
 static LAST_START_ATTEMPT_MS: AtomicU64 = AtomicU64::new(0);
 
@@ -43,7 +45,7 @@ const SERVICE_STABILIZATION_MS: u64 = 8_000;
 const PROBE_CACHE_DURATION_MS: u64 = 300_000;
 /// Fast probe timeout for "Refresh Status" button (milliseconds)
 pub const FAST_PROBE_TIMEOUT_MS: u64 = 2_000;
-/// Slow warmup probe timeout for "Prepare Foundry" button (milliseconds)
+/// Warmup probe timeout for the legacy engine service (milliseconds)
 pub const SLOW_PROBE_TIMEOUT_MS: u64 = 25_000;
 
 const AUTO_MODEL_GROUP_WEIGHT: u32 = 120;
@@ -65,7 +67,7 @@ const CLI_CACHE_TTL_MS: u64 = 5_000;
 
 /// Global cache for CLI results to avoid repeated process spawning.
 /// This is separate from per-instance state because TranslationManager creates fresh
-/// FoundryLocalBackend instances frequently (e.g., in list_backends).
+/// LocalEngineBackend instances frequently (e.g., in list_backends).
 struct CliCache {
     /// Cached service URL from `foundry service status`
     service_url: RwLock<Option<String>>,
@@ -118,11 +120,11 @@ fn epoch_ms() -> u64 {
         .as_millis() as u64
 }
 
-/// Cached "ready to talk" probe result for the currently selected Foundry Local target
+/// Cached "ready to talk" probe result for the currently selected local engine target
 /// (service URL + resolved model id).
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum FoundryProbeResult {
+pub enum LocalEngineProbeResult {
     None,
     Success,
     Timeout,
@@ -131,12 +133,12 @@ pub enum FoundryProbeResult {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FoundryProbeSnapshot {
+pub struct LocalEngineProbeSnapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_attempt_ms: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_success_ms: Option<u64>,
-    pub result: FoundryProbeResult,
+    pub result: LocalEngineProbeResult,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -154,17 +156,17 @@ pub struct ModelData {
     pub object: String,
 }
 
-/// Foundry Local backend using OpenAI-compatible API
-pub struct FoundryLocalBackend {
-    config: FoundryLocalConfig,
+/// Local engine backend with Core and OpenAI-compatible transports
+pub struct LocalEngineBackend {
+    config: LocalEngineConfig,
     transport: HttpTransport,
     service_url: RwLock<Option<String>>,
     service_available: AtomicBool,
     cached_models: RwLock<Vec<String>>,
 }
 
-impl FoundryLocalBackend {
-    pub fn new(config: FoundryLocalConfig) -> Self {
+impl LocalEngineBackend {
+    pub fn new(config: LocalEngineConfig) -> Self {
         let transport = HttpTransport::new(config.timeout_ms as u64);
         let managed = config.managed_runtime.is_some();
         let configured_url = (!managed)
@@ -347,12 +349,12 @@ impl FoundryLocalBackend {
         let output = foundry_command().args(["cache", "list"]).output();
 
         let Ok(output) = output else {
-            debug!("Failed to run 'foundry cache list'");
+            debug!(target: LOG_TARGET, "Failed to run 'foundry cache list'");
             return Vec::new();
         };
 
         if !output.status.success() {
-            debug!("'foundry cache list' returned non-zero status");
+            debug!(target: LOG_TARGET, "'foundry cache list' returned non-zero status");
             return Vec::new();
         }
 
@@ -398,7 +400,7 @@ impl FoundryLocalBackend {
             }
         }
 
-        debug!("Found {} cached models via CLI: {:?}", models.len(), models);
+        debug!(target: LOG_TARGET, "Found {} cached models via CLI: {:?}", models.len(), models);
         models
     }
 
@@ -411,7 +413,7 @@ impl FoundryLocalBackend {
             .ok()?;
 
         if !output.status.success() {
-            debug!("'foundry model info {}' returned non-zero status", model);
+            debug!(target: LOG_TARGET, "'foundry model info {}' returned non-zero status", model);
             return None;
         }
 
@@ -441,13 +443,13 @@ impl FoundryLocalBackend {
 
             if let Some(num) = Self::extract_number_from_line(line) {
                 if (512..=131_072).contains(&num) {
-                    debug!("Detected context window for {}: {}", model, num);
+                    debug!(target: LOG_TARGET, "Detected context window for {}: {}", model, num);
                     return Some(num);
                 }
             }
         }
 
-        debug!("Could not detect context window for model {}", model);
+        debug!(target: LOG_TARGET, "Could not detect context window for model {}", model);
         None
     }
 
@@ -621,12 +623,12 @@ impl FoundryLocalBackend {
             .as_millis() as u64;
         let last_attempt = LAST_START_ATTEMPT_MS.load(Ordering::SeqCst);
         if now_ms.saturating_sub(last_attempt) < START_ATTEMPT_COOLDOWN_MS {
-            debug!("Skipping Foundry Local service start (cooldown active)");
+            debug!(target: LOG_TARGET, "Skipping Foundry Local service start (cooldown active)");
             return false;
         }
         LAST_START_ATTEMPT_MS.store(now_ms, Ordering::SeqCst);
 
-        debug!("Attempting to start Foundry Local service");
+        debug!(target: LOG_TARGET, "Attempting to start Foundry Local service");
         let mut command = foundry_command();
         command
             .args(["service", "start"])
@@ -636,12 +638,12 @@ impl FoundryLocalBackend {
 
         match command.spawn() {
             Ok(_child) => {
-                debug!("Foundry Local service start command launched");
+                debug!(target: LOG_TARGET, "Foundry Local service start command launched");
                 // Service will be available when ready (no need to block here)
                 true
             }
             Err(e) => {
-                debug!("Foundry command not found or failed to execute: {}", e);
+                debug!(target: LOG_TARGET, "Foundry command not found or failed to execute: {}", e);
                 false
             }
         }
@@ -661,7 +663,7 @@ impl FoundryLocalBackend {
         let previous_url = read_or_recover(&self.service_url).clone();
 
         if let Some(url) = Self::get_service_url_from_cli() {
-            debug!("Foundry Local service detected at {}", url);
+            debug!(target: LOG_TARGET, "Foundry Local service detected at {}", url);
             let is_new_service = previous_url.is_none() || previous_url.as_deref() != Some(&url);
             if is_new_service {
                 // Service just started or restarted (port changed).
@@ -682,7 +684,7 @@ impl FoundryLocalBackend {
                 let cli_models = Self::get_cached_models_from_cli();
                 if !cli_models.is_empty() {
                     debug!(
-                        "Populated {} models from CLI during refresh",
+                        target: LOG_TARGET, "Populated {} models from CLI during refresh",
                         cli_models.len()
                     );
                     *write_or_recover(&self.cached_models) = cli_models;
@@ -695,7 +697,7 @@ impl FoundryLocalBackend {
                 invalidate_cli_cache();
             }
 
-            debug!("Foundry Local service not running");
+            debug!(target: LOG_TARGET, "Foundry Local service not running");
             *write_or_recover(&self.service_url) = None;
             self.service_available.store(false, Ordering::SeqCst);
         }
@@ -703,7 +705,7 @@ impl FoundryLocalBackend {
 
     /// Ensure the Foundry Local service is running (may start the service).
     ///
-    /// Use this for the explicit "Prepare Foundry" flow - regular status checks should
+    /// Use this for explicit legacy service preparation. Regular status checks should
     /// call `refresh_service_status()` which is read-only.
     pub fn ensure_service_running(&self) -> bool {
         if self.configured_endpoint_url().is_some() {
@@ -717,7 +719,7 @@ impl FoundryLocalBackend {
             return true;
         }
 
-        debug!("Foundry Local service not running, attempting to start");
+        debug!(target: LOG_TARGET, "Foundry Local service not running, attempting to start");
         if !Self::try_start_service() {
             self.refresh_service_status();
             return false;
@@ -774,7 +776,7 @@ impl FoundryLocalBackend {
         let base_url = match self.get_service_url() {
             Some(url) => url,
             None => {
-                debug!("Service not running, falling back to CLI for model list");
+                debug!(target: LOG_TARGET, "Service not running, falling back to CLI for model list");
                 return Ok(Self::get_cached_models_from_cli());
             }
         };
@@ -792,7 +794,7 @@ impl FoundryLocalBackend {
 
         // If API returned empty list, fall back to CLI-based discovery
         if model_ids.is_empty() {
-            debug!("API returned no models, trying CLI fallback");
+            debug!(target: LOG_TARGET, "API returned no models, trying CLI fallback");
             model_ids = Self::get_cached_models_from_cli();
         } else if model_ids.iter().any(|id| !id.contains(':')) {
             let cli_models = Self::get_cached_models_from_cli();
@@ -1040,7 +1042,7 @@ impl FoundryLocalBackend {
     }
 
     /// Get the last probe snapshot for the current (service URL + model) target.
-    pub fn probe_snapshot(&self) -> Option<FoundryProbeSnapshot> {
+    pub fn probe_snapshot(&self) -> Option<LocalEngineProbeSnapshot> {
         if !self.is_last_probe_for_current_target() {
             return None;
         }
@@ -1061,13 +1063,13 @@ impl FoundryLocalBackend {
             .map(|value| value.chars().take(160).collect::<String>());
 
         let result = match kind {
-            PROBE_RESULT_SUCCESS => FoundryProbeResult::Success,
-            PROBE_RESULT_TIMEOUT => FoundryProbeResult::Timeout,
-            PROBE_RESULT_ERROR => FoundryProbeResult::Error,
-            _ => FoundryProbeResult::None,
+            PROBE_RESULT_SUCCESS => LocalEngineProbeResult::Success,
+            PROBE_RESULT_TIMEOUT => LocalEngineProbeResult::Timeout,
+            PROBE_RESULT_ERROR => LocalEngineProbeResult::Error,
+            _ => LocalEngineProbeResult::None,
         };
 
-        Some(FoundryProbeSnapshot {
+        Some(LocalEngineProbeSnapshot {
             last_attempt_ms: Some(attempt_ms),
             last_success_ms: (success_ms > 0).then_some(success_ms),
             result,
@@ -1077,10 +1079,8 @@ impl FoundryLocalBackend {
 
     /// Probe the service to check if it's ready.
     ///
-    /// Previously this sent a chat completion request, but that crashes Foundry Local
-    /// during model loading. Now we just check if the /models endpoint responds,
-    /// which is safer. The actual model warmup will happen on the first translation
-    /// request (with appropriate timeout handling).
+    /// The legacy service probe uses `/models` to avoid crashing the service
+    /// during model loading. The first translation request warms the model.
     ///
     /// Returns Ok(true) on success, Ok(false) on timeout, Err on other errors.
     pub async fn probe_chat_completions(&self, timeout_ms: u64) -> Result<bool, LlmError> {
@@ -1103,7 +1103,7 @@ impl FoundryLocalBackend {
             if elapsed < SERVICE_STABILIZATION_MS {
                 let wait_ms = SERVICE_STABILIZATION_MS - elapsed;
                 debug!(
-                    "Waiting {}ms for Foundry service to stabilize before probing",
+                    target: LOG_TARGET, "Waiting {}ms for Foundry service to stabilize before probing",
                     wait_ms
                 );
                 tokio::time::sleep(Duration::from_millis(wait_ms)).await;
@@ -1154,21 +1154,21 @@ impl FoundryLocalBackend {
     pub fn determine_phase(
         &self,
         probe_result: Option<Result<bool, LlmError>>,
-    ) -> FoundryLocalPhase {
+    ) -> LocalEnginePhase {
         // Check if CLI is available
         if !Self::is_cli_available() {
-            return FoundryLocalPhase::NotInstalled;
+            return LocalEnginePhase::NotInstalled;
         }
 
         // Check if service is running
         if !self.service_available.load(Ordering::SeqCst) {
-            return FoundryLocalPhase::NotRunning;
+            return LocalEnginePhase::NotRunning;
         }
 
         // Check if models are cached
         let models = read_or_recover(&self.cached_models);
         if models.is_empty() {
-            return FoundryLocalPhase::NoModels;
+            return LocalEnginePhase::NoModels;
         }
         drop(models);
 
@@ -1177,42 +1177,42 @@ impl FoundryLocalBackend {
             match result {
                 Ok(true) => {
                     self.record_probe_success();
-                    return FoundryLocalPhase::Ready;
+                    return LocalEnginePhase::Ready;
                 }
                 Ok(false) => {
                     // Timeout = model warming up
-                    return FoundryLocalPhase::Preparing;
+                    return LocalEnginePhase::Preparing;
                 }
                 Err(_) => {
-                    return FoundryLocalPhase::Error;
+                    return LocalEnginePhase::Error;
                 }
             }
         }
 
         // No probe performed - check cache
         if self.is_probe_cache_valid() {
-            return FoundryLocalPhase::Ready;
+            return LocalEnginePhase::Ready;
         }
 
         // If we recently tried to probe and it timed out or errored, surface that.
         if let Some((kind, _age_ms, _error)) = self.recent_probe_result_for_current_target() {
             match kind {
-                PROBE_RESULT_TIMEOUT => return FoundryLocalPhase::Preparing,
-                PROBE_RESULT_ERROR => return FoundryLocalPhase::Error,
+                PROBE_RESULT_TIMEOUT => return LocalEnginePhase::Preparing,
+                PROBE_RESULT_ERROR => return LocalEnginePhase::Error,
                 _ => {}
             }
         }
 
         // Service running with models but no recent probe - not checked yet.
         // (caller should perform a probe if they want accurate status)
-        FoundryLocalPhase::Unchecked
+        LocalEnginePhase::Unchecked
     }
 
     /// Get the current phase (performs CLI checks but no network probe).
     ///
     /// For accurate status including warmup detection, call `probe_chat_completions()`
     /// first and pass the result to `determine_phase()`.
-    pub fn phase(&self) -> FoundryLocalPhase {
+    pub fn phase(&self) -> LocalEnginePhase {
         self.determine_phase(None)
     }
 
@@ -1296,15 +1296,15 @@ impl FoundryLocalBackend {
             .map(|c| c.message.content.trim().to_string())
             .unwrap_or_default();
 
-        debug!("Context summarization produced {} chars", summary.len());
+        debug!(target: LOG_TARGET, "Context summarization produced {} chars", summary.len());
         Ok(summary)
     }
 }
 
 #[async_trait]
-impl TranslatorBackend for FoundryLocalBackend {
+impl TranslatorBackend for LocalEngineBackend {
     fn id(&self) -> BackendId {
-        BackendId::FoundryLocal
+        BackendId::LocalEngine
     }
 
     fn name(&self) -> &'static str {
@@ -1483,7 +1483,7 @@ impl TranslatorBackend for FoundryLocalBackend {
             self.transport
                 .endpoint_url_for(&base_url, "chat/completions")
         };
-        debug!("Sending translation request to Foundry Local: {}", url);
+        debug!(target: LOG_TARGET, "Sending translation request to Foundry Local: {}", url);
         let request_started = std::time::Instant::now();
         info!(
             target: "translation_io",
@@ -1517,7 +1517,7 @@ impl TranslatorBackend for FoundryLocalBackend {
                             .await
                             .map_err(|retry_err| {
                                 warn!(
-                                    "Foundry Local request failed after service refresh: {}",
+                                    target: LOG_TARGET, "Foundry Local request failed after service refresh: {}",
                                     retry_err
                                 );
                                 retry_err

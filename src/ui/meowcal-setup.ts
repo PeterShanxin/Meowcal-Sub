@@ -109,7 +109,6 @@ export class MeowcalSetup extends LitElement {
     this.details = [];
     this.progress = "Preparing setup…";
     try {
-      await window.TauriBridge.invoke("save_settings", { settings: this.settings });
       await window.TauriBridge.invoke("wizard_install_engine");
       await this.verifyReady();
     } catch (error) {

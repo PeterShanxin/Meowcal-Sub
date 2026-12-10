@@ -14,6 +14,8 @@
 // Every failure direction is CPU: any enumeration error, a non-Windows host,
 // or no matching adapter means "not validated".
 
+use crate::automatic::Backend;
+
 /// The validated machine's DXGI adapter description is
 /// `Qualcomm(R) Adreno(TM) X1-85 GPU`; the `(TM)` sits between the words, so
 /// the match is on both tokens rather than one contiguous substring.
@@ -108,11 +110,9 @@ pub(crate) fn gpu_allowed(runtime_spec: &crate::engine_manifest::RuntimeSpec) ->
 /// `gpu_allowed` decides, and the startup fallback can force CPU.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LaunchPolicy {
-    pub gpu_layers: u32,
+    pub backend: Backend,
+    pub offload_layers: u32,
     pub launch_args: Vec<String>,
-    /// Whether this policy puts layers on the GPU. Drives the one-shot CPU
-    /// retry in `ensure_ready`: only a GPU attempt earns a fallback.
-    pub gpu_active: bool,
 }
 
 /// The effective policy for a runtime on this host:
@@ -130,15 +130,15 @@ pub(crate) fn effective_launch_policy(
 ) -> LaunchPolicy {
     if force_cpu || !gpu_allowed || runtime_spec.gpu_layers == 0 {
         return LaunchPolicy {
-            gpu_layers: 0,
+            backend: Backend::Cpu,
+            offload_layers: 0,
             launch_args: Vec::new(),
-            gpu_active: false,
         };
     }
     LaunchPolicy {
-        gpu_layers: runtime_spec.gpu_layers,
+        backend: Backend::Gpu,
+        offload_layers: runtime_spec.gpu_layers,
         launch_args: runtime_spec.launch_args.clone(),
-        gpu_active: true,
     }
 }
 

@@ -4,7 +4,7 @@
 // The capture loop used to carry this whole machine inline: the
 // needs-compression gate, the wall-clock cooldown, an in-flight flag, a
 // stability delay, a generation snapshot that aborts a run when subtitles kept
-// changing, the history drain, a fresh Foundry Local backend per run, a
+// changing, the history drain, a fresh local engine backend per run, a
 // 3-attempt retry loop, and the restore/cap failure semantics.
 //
 // It lives here so each branch is a deterministic unit test instead of a path
@@ -13,14 +13,14 @@
 // through it, and never touches the storage directly.
 //
 // The summarizer dependency is one narrow trait. Production supplies
-// `FoundryContextSummarizer` through an injected factory, one fresh instance
+// `LocalEngineContextSummarizer` through an injected factory, one fresh instance
 // per scheduled run (fresh backend, service refresh, availability); tests
 // supply a deterministic fake.
 // =============================================================================
 
 use super::TranslationManager;
-use crate::config::{FoundryLocalConfig, TranslationConfig};
-use crate::llm::{FoundryLocalBackend, LlmError, TranslatorBackend};
+use crate::config::{LocalEngineConfig, TranslationConfig};
+use crate::llm::{LlmError, LocalEngineBackend, TranslatorBackend};
 use crate::session_lifecycle::{sleep_until_stopped, until_stopped};
 use async_trait::async_trait;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -54,36 +54,36 @@ pub(crate) trait ContextSummarizer: Send + Sync {
     async fn summarize(&self, history: &[String]) -> Result<String, SummarizerError>;
 }
 
-/// Production summarizer: one fresh `FoundryLocalBackend` per summarizer
+/// Production summarizer: one fresh `LocalEngineBackend` per summarizer
 /// instance, service discovery refreshed before first use. The scheduler
 /// creates a new instance per scheduled run (see the factory argument of
 /// `ContextCompressionScheduler::new`), so a service that restarted on a new
 /// port is re-detected instead of being served from a stale cached URL.
-pub(crate) struct FoundryContextSummarizer {
+pub(crate) struct LocalEngineContextSummarizer {
     enabled: bool,
-    config: FoundryLocalConfig,
-    backend: OnceLock<FoundryLocalBackend>,
+    config: LocalEngineConfig,
+    backend: OnceLock<LocalEngineBackend>,
 }
 
-impl FoundryContextSummarizer {
+impl LocalEngineContextSummarizer {
     pub(crate) fn new(config: TranslationConfig) -> Self {
         Self {
-            enabled: config.enable_foundry_local,
-            config: config.foundry_local,
+            enabled: config.enable_local_engine,
+            config: config.local_engine,
             backend: OnceLock::new(),
         }
     }
 }
 
 #[async_trait]
-impl ContextSummarizer for FoundryContextSummarizer {
+impl ContextSummarizer for LocalEngineContextSummarizer {
     async fn summarize(&self, history: &[String]) -> Result<String, SummarizerError> {
         if !self.enabled {
             return Err(SummarizerError::Unavailable);
         }
 
         let backend = self.backend.get_or_init(|| {
-            let backend = FoundryLocalBackend::new(self.config.clone());
+            let backend = LocalEngineBackend::new(self.config.clone());
             backend.refresh_service_status();
             backend
         });

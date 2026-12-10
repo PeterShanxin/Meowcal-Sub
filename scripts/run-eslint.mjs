@@ -15,6 +15,7 @@ const result = spawnSync(
     "src",
     "frontend-tests",
     "scripts/**/*.mjs",
+    "services/feedback/*.mjs",
     "*.config.{mjs,mts}",
     "--max-warnings",
     String(baseline.eslintMaxWarnings),

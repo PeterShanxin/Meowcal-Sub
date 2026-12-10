@@ -21,7 +21,7 @@ pub(super) struct CountingBackend {
 #[async_trait]
 impl TranslatorBackend for CountingBackend {
     fn id(&self) -> BackendId {
-        BackendId::FoundryLocal
+        BackendId::LocalEngine
     }
 
     fn name(&self) -> &'static str {
@@ -88,7 +88,7 @@ impl TranslatorBackend for TestBackend {
 
 pub(super) fn base_config() -> TranslationConfig {
     TranslationConfig {
-        enable_foundry_local: true,
+        enable_local_engine: true,
         allow_mock_fallback: true,
         enable_context_aware: true,
         context_level: ContextLevel::MemoryAndRecent,
@@ -99,7 +99,7 @@ pub(super) fn base_config() -> TranslationConfig {
         prompt_max_context_chars: 600,
         context_buffer_size: 12,
         context_reset_gap_ms: 6_000,
-        foundry_local: crate::config::FoundryLocalConfig::default(),
+        local_engine: crate::config::LocalEngineConfig::default(),
         translate_all_ocr_text: false,
         ocr: crate::config::OcrConfig::default(),
     }
@@ -107,10 +107,10 @@ pub(super) fn base_config() -> TranslationConfig {
 
 #[tokio::test]
 async fn test_fallback_ordering() {
-    // Test fallback from FoundryLocal (fails) to Mock
+    // Test fallback from LocalEngine (fails) to Mock
     let backends: Vec<Box<dyn TranslatorBackend>> = vec![
         Box::new(TestBackend {
-            id: BackendId::FoundryLocal,
+            id: BackendId::LocalEngine,
             available: true,
             ready_state: ReadyState::Ready,
             response: Err(LlmError::ApiError("boom".to_string())),
@@ -143,11 +143,11 @@ async fn test_fallback_ordering() {
 #[tokio::test]
 async fn test_backend_timeout_fallback() {
     let mut config = base_config();
-    config.foundry_local.timeout_ms = 10;
-    // Test timeout fallback from FoundryLocal to Mock
+    config.local_engine.timeout_ms = 10;
+    // Test timeout fallback from LocalEngine to Mock
     let backends: Vec<Box<dyn TranslatorBackend>> = vec![
         Box::new(TestBackend {
-            id: BackendId::FoundryLocal,
+            id: BackendId::LocalEngine,
             available: true,
             ready_state: ReadyState::Ready,
             response: Ok("slow".to_string()),
@@ -225,7 +225,7 @@ async fn test_not_ready_and_recovering_engines_skip_translation() {
         ),
     ] {
         let backend = TestBackend {
-            id: BackendId::FoundryLocal,
+            id: BackendId::LocalEngine,
             available: true,
             ready_state,
             response: Ok("must not be shown".into()),
@@ -245,9 +245,9 @@ async fn test_not_ready_and_recovering_engines_skip_translation() {
 }
 
 #[tokio::test]
-async fn test_disabled_foundry_reports_source_only() {
+async fn test_disabled_local_engine_reports_source_only() {
     let mut config = base_config();
-    config.enable_foundry_local = false;
+    config.enable_local_engine = false;
     let backends: Vec<Box<dyn TranslatorBackend>> = vec![Box::new(TestBackend {
         id: BackendId::Mock,
         available: true,
@@ -270,10 +270,10 @@ async fn test_disabled_foundry_reports_source_only() {
 #[tokio::test(start_paused = true)]
 async fn context_tier_degrades_on_timeout_and_still_falls_back() {
     let mut config = base_config();
-    config.foundry_local.timeout_ms = 100;
+    config.local_engine.timeout_ms = 100;
     let backends: Vec<Box<dyn TranslatorBackend>> = vec![
         Box::new(TestBackend {
-            id: BackendId::FoundryLocal,
+            id: BackendId::LocalEngine,
             available: true,
             ready_state: ReadyState::Ready,
             response: Ok("slow".to_string()),
@@ -323,9 +323,9 @@ async fn context_tier_degrades_on_timeout_and_still_falls_back() {
 #[tokio::test]
 async fn context_tier_degrades_on_slow_success() {
     let mut config = base_config();
-    config.foundry_local.timeout_ms = 8_000;
+    config.local_engine.timeout_ms = 8_000;
     let backends: Vec<Box<dyn TranslatorBackend>> = vec![Box::new(TestBackend {
-        id: BackendId::FoundryLocal,
+        id: BackendId::LocalEngine,
         available: true,
         ready_state: ReadyState::Ready,
         response: Ok("hello world".to_string()),
@@ -339,7 +339,7 @@ async fn context_tier_degrades_on_slow_success() {
         .translate_with_context("你好", "zh-CN", "en-US", Some("session context"))
         .await;
 
-    assert_eq!(outcome.backend_used, BackendId::FoundryLocal);
+    assert_eq!(outcome.backend_used, BackendId::LocalEngine);
     assert_eq!(outcome.display_state, TranslationDisplayState::Translated);
     assert!(
         outcome
@@ -366,7 +366,7 @@ fn the_non_cpu_retry_chain_fits_inside_the_pipeline_deadline() {
     );
 
     let cap = Duration::from_millis(DEFAULT_BACKEND_TIMEOUT_MS);
-    let retry_delay = Duration::from_millis(FOUNDRY_TRANSIENT_RETRY_DELAY_MS);
+    let retry_delay = Duration::from_millis(LOCAL_ENGINE_TRANSIENT_RETRY_DELAY_MS);
     let mut elapsed = Duration::ZERO;
     let mut attempts = 0;
 
@@ -375,7 +375,7 @@ fn the_non_cpu_retry_chain_fits_inside_the_pipeline_deadline() {
         let remaining = budget.saturating_sub(elapsed);
         elapsed += remaining.min(cap);
         attempts += 1;
-        if attempts >= 1 + FOUNDRY_TRANSIENT_MAX_RETRIES
+        if attempts >= 1 + LOCAL_ENGINE_TRANSIENT_MAX_RETRIES
             || budget.saturating_sub(elapsed) <= retry_delay
         {
             break;

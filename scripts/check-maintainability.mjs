@@ -45,6 +45,7 @@ function requireNonNegativeInteger(value, name) {
 
 const baseline = JSON.parse(await readFile(baselinePath, "utf8"));
 let previousBaseline = null;
+let previousRef = "HEAD";
 try {
   const { stdout: headContents } = await execFileAsync(
     "git",
@@ -55,6 +56,7 @@ try {
   if (JSON.stringify(headBaseline) !== JSON.stringify(baseline)) {
     previousBaseline = headBaseline;
   } else {
+    previousRef = "HEAD^";
     const { stdout: parentContents } = await execFileAsync(
       "git",
       ["show", "HEAD^:config/maintainability-baseline.json"],
@@ -76,13 +78,40 @@ for (const [metric, minimum] of Object.entries(baseline.frontendCoverageMinimum)
 }
 
 const productionFiles = (await Promise.all(productionRoots.map(listProductionFiles))).flat();
+const feedbackDirectory = "services/feedback";
+const feedbackEntries = await readdir(path.join(repositoryRoot, feedbackDirectory), {
+  withFileTypes: true,
+});
+for (const entry of feedbackEntries) {
+  if (
+    entry.isFile() &&
+    entry.name.endsWith(".mjs") &&
+    !entry.name.endsWith(".test.mjs") &&
+    entry.name !== "test-fixture.mjs"
+  ) {
+    productionFiles.push(`${feedbackDirectory}/${entry.name}`);
+  }
+}
 const measuredFiles = new Map();
 // The ratchet stays pure; the filesystem question - does this scoped module
 // still exist? - is answered here, so a deleted module can leave the scope while
 // a live one still cannot.
 const fileExists = (relativePath) => existsSync(path.join(repositoryRoot, relativePath));
+const renames = new Map();
+if (previousBaseline) {
+  const { stdout: renameStatus } = await execFileAsync(
+    "git",
+    ["diff", "-M", "--name-status", "--diff-filter=R", previousRef],
+    { cwd: repositoryRoot, encoding: "utf8" },
+  );
+  for (const line of renameStatus.split("\n")) {
+    const [, from, to] = line.split("\t");
+    if (from && to) renames.set(to, from);
+  }
+}
+const renamedFrom = (relativePath) => renames.get(relativePath);
 const violations = previousBaseline
-  ? findRatchetRegressions(baseline, previousBaseline, { fileExists })
+  ? findRatchetRegressions(baseline, previousBaseline, { fileExists, renamedFrom })
   : [];
 
 for (const relativePath of baseline.frontendCoverageScope ?? []) {
