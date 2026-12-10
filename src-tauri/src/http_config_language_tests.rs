@@ -35,7 +35,7 @@ fn http_language_edits_are_durable_and_stale_settings_cannot_revert_them() {
         assert_eq!(saved.ui_language, UiLanguage::SimplifiedChinese);
         assert_eq!(saved.source_language, "ja-JP");
         assert_eq!(saved.target_language, "en-US");
-        assert!(saved.translation.foundry_local.managed_runtime.is_some());
+        assert!(saved.translation.local_engine.managed_runtime.is_some());
 
         let mut stale = initial.clone();
         stale.overlay.font_size = 38;

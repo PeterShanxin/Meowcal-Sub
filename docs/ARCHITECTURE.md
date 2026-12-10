@@ -93,9 +93,9 @@ owns backend selection, fallback, context storage, and diagnostics;
 (degradation on timeout/slow success, persisted effective tier) above one
 attempt; `llm/translation_attempt.rs` owns the single-backend attempt/transient-retry
 state machine (request, validation invocation, typed outcome, attempt-level
-diagnostics). `FoundryLocalBackend` combines CLI discovery, service lifecycle,
-and the compatibility façade. Managed HY-MT requests use
-`llm/core_translation.rs` and the Core process adapter. Compatibility HTTP
+diagnostics). `LocalEngineBackend` sends managed HY-MT requests through
+`llm/core_translation.rs` and the Core process adapter. The backend also
+supports legacy Foundry CLI discovery and service lifecycle. Compatibility HTTP
 execution and API-namespace discovery remain in `llm/transport_http.rs`
 (`HttpTransport`).
 
@@ -289,7 +289,7 @@ identifiers and storage locations remain independent of the display name.
 | Translation eligibility    | `translation_eligibility.rs`                                                                                                                                                                                          | One owner for whether the pipeline judges subtitle shape; `ocr::BandFilter` and `ocr_gate` read it, neither decides it                                                                       |
 | Translation                | `llm/manager.rs` (selection/fallback/context storage), `llm/translation_planner.rs` (context-tier progression), `llm/translation_attempt.rs` (attempt/retry state machine)                                            | Pipeline service owns attempts and typed outcomes; validators do not own transport                                                                                                           |
 | Translation transport      | `core_client` and `llm/core_translation.rs` (managed HY-MT); `llm/transport_http.rs` (compatibility endpoints)                                                                                                                                                                             | Namespace discovery, endpoint URL assembly, and GET/POST dispatch with 404 fallback; no retry/context/validation policy                                                                      |
-| Engine runtime             | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/foundry_local.rs` (compatibility façade)                                                           | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                         |
+| Engine runtime             | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/local_engine.rs` (compatibility façade)                                                           | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                         |
 | Compatibility downloads    | `legacy_translate_locally.rs`                                                                                                                                                                                         | Kept outside normal-mode adapters; legacy/developer compatibility only                                                                                                                       |
 | Overlay and selector windows | `overlay/`, `selector_window.rs`, `area_selection.rs` | Tauri owns the native windows; the frontend bridge carries selection and subtitle events. |
 | In-app update              | `update_handoff.rs`, `ui/update-controller.ts`                                                                                                                                                                        | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                         |

@@ -2,8 +2,8 @@ use super::*;
 
 fn managed_cpu_config() -> TranslationConfig {
     let mut config = base_config();
-    config.foundry_local.cpu_only = true;
-    config.foundry_local.managed_runtime = Some(crate::config::ManagedLocalRuntimeConfig {
+    config.local_engine.cpu_only = true;
+    config.local_engine.managed_runtime = Some(crate::config::ManagedLocalRuntimeConfig {
         kind: "hy-mt".into(),
         executable_path: String::new(),
         model_path: String::new(),
@@ -17,7 +17,7 @@ async fn managed_cpu_accepts_a_slow_first_answer_with_or_without_history() {
     for context in [None, Some("Previous subtitle")] {
         let config = managed_cpu_config();
         let backend = TestBackend {
-            id: BackendId::FoundryLocal,
+            id: BackendId::LocalEngine,
             available: true,
             ready_state: ReadyState::Ready,
             response: Ok("We will take the bus home tomorrow.".into()),
@@ -28,7 +28,7 @@ async fn managed_cpu_accepts_a_slow_first_answer_with_or_without_history() {
         let result = manager
             .translate_with_context("明天我们坐公共汽车回家。", "zh-CN", "en-US", context)
             .await;
-        assert_eq!(result.backend_used, BackendId::FoundryLocal, "{result:?}");
+        assert_eq!(result.backend_used, BackendId::LocalEngine, "{result:?}");
         assert_eq!(result.translated, "We will take the bus home tomorrow.");
     }
 }
@@ -39,7 +39,7 @@ async fn expired_cpu_request_leaves_the_next_answer_for_the_next_cue() {
     use crate::pipeline_deadline::{await_within_deadline, SlotOutcome, TRANSLATION_DEADLINE};
 
     let backend = ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Hang, ScriptedStep::Ok("Good morning.".into())],
     );
     let calls = Arc::clone(&backend.calls);
@@ -97,9 +97,9 @@ async fn native_cpu_timeout_recovery() {
     let pid = crate::core_client::owned_pid().unwrap();
     let mut config = base_config();
     config.allow_mock_fallback = false;
-    config.foundry_local.managed_runtime = Some(ready.managed_config.unwrap());
-    config.foundry_local.model = Some(ready.model);
-    let backend = FoundryLocalBackend::new(config.foundry_local.clone());
+    config.local_engine.managed_runtime = Some(ready.managed_config.unwrap());
+    config.local_engine.model = Some(ready.model);
+    let backend = LocalEngineBackend::new(config.local_engine.clone());
     let manager =
         TranslationManager::with_backends(config, vec![Box::new(backend)], Arc::default(), 2500);
     let run_cue = |text: String| {
@@ -122,7 +122,7 @@ async fn native_cpu_timeout_recovery() {
             .await;
     println!("35-character control: {control_time:?} {control:?}");
     assert!(
-        matches!(control, SlotOutcome::Finished(r) if r.backend_used == BackendId::FoundryLocal
+        matches!(control, SlotOutcome::Finished(r) if r.backend_used == BackendId::LocalEngine
         && r.display_state == TranslationDisplayState::Translated && r.translated.to_lowercase().contains("train"))
     );
     let long = [
@@ -142,7 +142,7 @@ async fn native_cpu_timeout_recovery() {
         let (source, expected) = short[i % short.len()];
         let (next, next_time) = run_cue(source.into()).await;
         let expired = matches!(&stress, SlotOutcome::Finished(r) if r.warnings.iter().any(|w| w == "local_engine: timeout"));
-        let valid = matches!(&next, SlotOutcome::Finished(r) if r.backend_used == BackendId::FoundryLocal
+        let valid = matches!(&next, SlotOutcome::Finished(r) if r.backend_used == BackendId::LocalEngine
             && r.display_state == TranslationDisplayState::Translated && r.translated.to_lowercase().contains(expected));
         println!(
             "pair={} engine={} stress_ms={} timeout={} next_ms={} short_ok={} next={next:?}",

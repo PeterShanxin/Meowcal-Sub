@@ -85,7 +85,7 @@ fn test_capture_region_invalid() {
 #[test]
 fn test_translation_config_defaults() {
     let config = TranslationConfig::default();
-    assert!(config.enable_foundry_local);
+    assert!(config.enable_local_engine);
     assert!(!config.allow_mock_fallback);
     assert!(!config.enable_context_aware);
     assert_eq!(config.context_level, ContextLevel::Off);
@@ -116,7 +116,7 @@ fn test_translation_config_serialization() {
         config.enable_context_aware
     );
     assert_eq!(deserialized.context_level, config.context_level);
-    assert!(deserialized.enable_foundry_local);
+    assert!(deserialized.enable_local_engine);
 }
 
 #[test]
@@ -141,9 +141,9 @@ fn test_legacy_foundry_config_keys_deserialize_as_the_engine_contract() {
         "foundryLocal": { "model": "HY-MT1.5-1.8B-Q4_K_M", "timeoutMs": 30000 }
     }"#;
     let config: TranslationConfig = serde_json::from_str(json).unwrap();
-    assert!(config.enable_foundry_local);
+    assert!(config.enable_local_engine);
     assert_eq!(
-        config.foundry_local.model.as_deref(),
+        config.local_engine.model.as_deref(),
         Some("HY-MT1.5-1.8B-Q4_K_M")
     );
 
@@ -158,14 +158,14 @@ fn test_legacy_foundry_config_keys_deserialize_as_the_engine_contract() {
 #[test]
 fn test_legacy_backend_choices_migrate_to_curated_engine() {
     let mut config = TranslationConfig {
-        enable_foundry_local: false,
+        enable_local_engine: false,
         allow_mock_fallback: true,
         ..TranslationConfig::default()
     };
 
     config.normalize();
 
-    assert!(config.enable_foundry_local);
+    assert!(config.enable_local_engine);
     assert!(!config.allow_mock_fallback);
 }
 
@@ -184,7 +184,7 @@ fn a_settings_file_without_the_setting_keeps_the_subtitle_gate() {
     let config: TranslationConfig = serde_json::from_str(json).unwrap();
 
     assert!(!config.translate_all_ocr_text);
-    assert!(!config.foundry_local.cpu_only);
+    assert!(!config.local_engine.cpu_only);
     assert!(config.enable_context_aware);
     assert_eq!(
         config.ocr.validation_strictness,

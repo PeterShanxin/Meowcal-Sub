@@ -285,7 +285,7 @@ impl Translator {
             .is_some_and(|state| {
                 lock_or_recover(&state.config)
                     .translation
-                    .foundry_local
+                    .local_engine
                     .managed_runtime
                     .is_some()
             })
@@ -369,7 +369,7 @@ fn timestamp() -> u64 {
 }
 
 fn engine_needs_restart(managed: bool, warnings: &[String]) -> bool {
-    let warned = |code| warnings.contains(&format!("{}: {code}", BackendId::FoundryLocal.as_str()));
+    let warned = |code| warnings.contains(&format!("{}: {code}", BackendId::LocalEngine.as_str()));
     managed && (warned("not_ready") || warned("engine_recovery_failed"))
 }
 

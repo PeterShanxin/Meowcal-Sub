@@ -13,9 +13,9 @@ fn temp_dir(name: &str) -> PathBuf {
 
 fn registered() -> AppConfig {
     let mut config = AppConfig::default();
-    config.translation.foundry_local.model = Some("HY-MT1.5-1.8B-Q4_K_M".to_string());
-    config.translation.foundry_local.endpoint_url = Some("http://127.0.0.1:11436".to_string());
-    config.translation.foundry_local.managed_runtime = Some(ManagedLocalRuntimeConfig {
+    config.translation.local_engine.model = Some("HY-MT1.5-1.8B-Q4_K_M".to_string());
+    config.translation.local_engine.endpoint_url = Some("http://127.0.0.1:11436".to_string());
+    config.translation.local_engine.managed_runtime = Some(ManagedLocalRuntimeConfig {
         kind: "hy-mt".to_string(),
         executable_path: r"D:\engine\llama-server.exe".to_string(),
         model_path: r"D:\engine\HY-MT.gguf".to_string(),
@@ -68,7 +68,7 @@ fn a_config_missing_a_field_still_loads() {
         panic!("a config missing optional keys should still load");
     };
     // The engine registration is the thing that must survive.
-    assert!(config.translation.foundry_local.managed_runtime.is_some());
+    assert!(config.translation.local_engine.managed_runtime.is_some());
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn a_corrupt_config_falls_back_to_the_backup() {
     let (config, recovery) = load_durable(&path);
 
     assert!(matches!(recovery, Recovery::RestoredFromBackup { .. }));
-    assert!(config.translation.foundry_local.managed_runtime.is_some());
+    assert!(config.translation.local_engine.managed_runtime.is_some());
 }
 
 // A recovery held only in memory is lost the moment the process ends without
@@ -118,7 +118,7 @@ fn a_recovered_config_is_written_back_immediately() {
     let LoadOutcome::Loaded(on_disk) = read_from(&path) else {
         panic!("the recovered config should be back on disk");
     };
-    assert!(on_disk.translation.foundry_local.managed_runtime.is_some());
+    assert!(on_disk.translation.local_engine.managed_runtime.is_some());
 }
 
 // A config that is merely locked may be perfectly good. Treating that as
@@ -222,7 +222,7 @@ fn a_written_config_reads_back_identically() {
     assert_eq!(
         restored
             .translation
-            .foundry_local
+            .local_engine
             .managed_runtime
             .unwrap()
             .port,
@@ -250,7 +250,7 @@ fn a_missing_config_is_restored_from_the_backup() {
     let (config, recovery) = load_durable(&path);
 
     assert!(matches!(recovery, Recovery::RestoredFromBackup { .. }));
-    assert!(config.translation.foundry_local.managed_runtime.is_some());
+    assert!(config.translation.local_engine.managed_runtime.is_some());
     assert!(path.is_file(), "the recovery should be back on disk");
 }
 

@@ -66,7 +66,7 @@ async fn replay_recovery_uses_the_remaining_budget_and_never_returns_the_replay(
 #[tokio::test(start_paused = true)]
 async fn all_tiers_timeout_then_the_sequence_exhausts() {
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Hang],
     ));
     let store = tier_store(ContextTier::Full);
@@ -112,7 +112,7 @@ async fn all_tiers_timeout_then_the_sequence_exhausts() {
 #[tokio::test]
 async fn a_validation_rejection_exhausts_the_sequence_without_retry() {
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Ok("a".repeat(150))],
     ));
     let store = tier_store(ContextTier::Full);
@@ -151,7 +151,7 @@ async fn a_validation_rejection_exhausts_the_sequence_without_retry() {
 #[tokio::test]
 async fn an_exhausted_budget_at_entry_never_calls_the_backend() {
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Hang],
     ));
     let store = tier_store(ContextTier::Full);
@@ -177,7 +177,7 @@ async fn an_exhausted_budget_at_entry_never_calls_the_backend() {
 #[tokio::test]
 async fn a_success_records_diagnostics_from_the_shared_clock() {
     let backend = Arc::new(ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::Ok("hello world".to_string())],
     ));
     let store = tier_store(ContextTier::Full);

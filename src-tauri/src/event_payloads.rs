@@ -116,7 +116,7 @@ impl TranslationPayload {
             translated: String::new(),
             // No backend ran for a lifecycle notice. Naming one here made the
             // overlay diagnostics report "mock (source only)" during a perfectly
-            // healthy Foundry session, which reads as a broken engine.
+            // healthy local engine session, which reads as a broken engine.
             backend_used: String::new(),
             warnings: Vec::new(),
             display_state,

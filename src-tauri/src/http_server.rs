@@ -21,7 +21,7 @@ use crate::http_config::{
     get_settings, load_standalone_config, save_settings, standalone_config_path,
 };
 use crate::llm::{
-    BackendId, BackendInfo, FoundryLocalBackend, FoundryLocalPhase, ReadyState,
+    BackendId, BackendInfo, LocalEngineBackend, LocalEnginePhase, ReadyState,
     TranslationDiagnostics, TranslationDiagnosticsState, TranslatorBackend,
 };
 use crate::sync_utils::lock_or_recover;
@@ -72,7 +72,7 @@ pub struct SystemInfo {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FoundryLocalStatus {
+pub struct LocalEngineStatus {
     pub cli_available: bool,
     pub service_running: bool,
     pub service_url: Option<String>,
@@ -82,14 +82,14 @@ pub struct FoundryLocalStatus {
     /// Resolved model that will be used (if available).
     pub selected_model: Option<String>,
     pub notes: String,
-    /// Granular Foundry Local phase (e.g. notInstalled, notRunning, noModels, preparing, ready).
-    pub phase: FoundryLocalPhase,
+    /// Granular local engine phase (e.g. notInstalled, notRunning, noModels, preparing, ready).
+    pub phase: LocalEnginePhase,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub probe: Option<crate::llm::FoundryProbeSnapshot>,
+    pub probe: Option<crate::llm::LocalEngineProbeSnapshot>,
 }
 
-fn foundry_status_from_snapshot(s: EngineStatusSnapshot) -> FoundryLocalStatus {
-    FoundryLocalStatus {
+fn local_engine_status_from_snapshot(s: EngineStatusSnapshot) -> LocalEngineStatus {
+    LocalEngineStatus {
         cli_available: s.cli_available,
         service_running: s.service_running,
         service_url: s.service_url,
@@ -151,17 +151,17 @@ async fn get_translation_diagnostics(State(state): State<HttpAppState>) -> impl 
     let mut backends: Vec<BackendInfo> = Vec::new();
 
     // Local translation engine
-    if config.translation.enable_foundry_local {
-        let foundry = FoundryLocalBackend::new(config.translation.foundry_local.clone());
+    if config.translation.enable_local_engine {
+        let local_engine = LocalEngineBackend::new(config.translation.local_engine.clone());
         // Refresh to detect service URL and populate notes correctly
-        foundry.refresh_service_status();
-        let phase = foundry.phase();
+        local_engine.refresh_service_status();
+        let phase = local_engine.phase();
         backends.push(BackendInfo {
-            id: BackendId::FoundryLocal,
+            id: BackendId::LocalEngine,
             name: "Local Translation Engine".to_string(),
-            available: foundry.is_available(),
-            ready_state: foundry.ready_state(),
-            notes: foundry.notes(),
+            available: local_engine.is_available(),
+            ready_state: local_engine.ready_state(),
+            notes: local_engine.notes(),
             phase: Some(phase),
         });
     }
@@ -191,7 +191,7 @@ async fn get_translation_diagnostics(State(state): State<HttpAppState>) -> impl 
 /// GET /api/engine/models - List local engine models
 async fn list_engine_models(State(state): State<HttpAppState>) -> impl IntoResponse {
     let config = lock_or_recover(&state.config).clone();
-    let backend = FoundryLocalBackend::new(config.translation.foundry_local);
+    let backend = LocalEngineBackend::new(config.translation.local_engine);
 
     // Refresh service status to detect service URL before listing models
     backend.refresh_service_status();
@@ -205,30 +205,30 @@ async fn list_engine_models(State(state): State<HttpAppState>) -> impl IntoRespo
 /// GET /api/engine/status - Get local engine status
 async fn get_engine_status(State(state): State<HttpAppState>) -> impl IntoResponse {
     let config = lock_or_recover(&state.config).clone();
-    let snapshot = engine_status::get_status_http(config.translation.foundry_local.clone()).await;
-    Json(foundry_status_from_snapshot(snapshot))
+    let snapshot = engine_status::get_status_http(config.translation.local_engine.clone()).await;
+    Json(local_engine_status_from_snapshot(snapshot))
 }
 
 /// POST /api/engine/refresh - Refresh engine status (fast, read-only probe)
 async fn refresh_engine_status(State(state): State<HttpAppState>) -> impl IntoResponse {
     let config = lock_or_recover(&state.config).clone();
     let snapshot =
-        engine_status::refresh_status_http(config.translation.foundry_local.clone()).await;
-    Json(foundry_status_from_snapshot(snapshot))
+        engine_status::refresh_status_http(config.translation.local_engine.clone()).await;
+    Json(local_engine_status_from_snapshot(snapshot))
 }
 
 /// POST /api/engine/prepare - Attempt to start the engine service
 async fn prepare_engine(State(state): State<HttpAppState>) -> impl IntoResponse {
     let config = lock_or_recover(&state.config).clone();
-    let snapshot = engine_status::prepare_http(config.translation.foundry_local.clone()).await;
-    Json(foundry_status_from_snapshot(snapshot))
+    let snapshot = engine_status::prepare_http(config.translation.local_engine.clone()).await;
+    Json(local_engine_status_from_snapshot(snapshot))
 }
 
 /// POST /api/engine/make-ready - Start service if needed + keep probing until Ready (or timeout)
 async fn make_engine_ready(State(state): State<HttpAppState>) -> impl IntoResponse {
     let config = lock_or_recover(&state.config).clone();
-    let snapshot = engine_status::make_ready_http(config.translation.foundry_local.clone()).await;
-    Json(foundry_status_from_snapshot(snapshot))
+    let snapshot = engine_status::make_ready_http(config.translation.local_engine.clone()).await;
+    Json(local_engine_status_from_snapshot(snapshot))
 }
 
 async fn display_not_available() -> impl IntoResponse {

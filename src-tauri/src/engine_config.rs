@@ -1,8 +1,8 @@
-use crate::config::FoundryLocalConfig;
+use crate::config::LocalEngineConfig;
 pub use meowcal_core::config::ManagedLocalRuntimeConfig;
 use std::path::{Path, PathBuf};
 
-impl FoundryLocalConfig {
+impl LocalEngineConfig {
     pub fn effective_endpoint_url(&self) -> Option<String> {
         if let Some(runtime) = self.managed_runtime.as_ref() {
             return Some(crate::hy_mt_runtime::endpoint_url(runtime));
@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn derives_legacy_and_core_storage_bases() {
-        let mut config = FoundryLocalConfig::default();
+        let mut config = LocalEngineConfig::default();
         config.managed_runtime = Some(ManagedLocalRuntimeConfig {
             kind: "hy-mt".to_string(),
             executable_path: r"D:\cache\meowcal-sub\runtime\server.exe".to_string(),

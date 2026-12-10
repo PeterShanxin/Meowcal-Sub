@@ -68,7 +68,7 @@ pub struct WindowPreferences {
 #[serde(rename_all = "camelCase", default)]
 pub struct TranslationConfig {
     #[serde(rename = "enableLocalEngine", alias = "enableFoundryLocal")]
-    pub enable_foundry_local: bool,
+    pub enable_local_engine: bool,
 
     /// Allow passthrough/mock fallback if all backends fail
     pub allow_mock_fallback: bool,
@@ -76,7 +76,7 @@ pub struct TranslationConfig {
     /// Enable context-aware translation (session memory for names, genre, history)
     pub enable_context_aware: bool,
 
-    /// Context level for Foundry Local prompts.
+    /// Context level for local engine prompts.
     pub context_level: ContextLevel,
 
     /// How many recent translations to include in the prompt (MemoryAndRecent only).
@@ -113,7 +113,7 @@ pub struct TranslationConfig {
     pub context_reset_gap_ms: u32,
 
     #[serde(rename = "localEngine", alias = "foundryLocal")]
-    pub foundry_local: FoundryLocalConfig,
+    pub local_engine: LocalEngineConfig,
 
     /// Translate every readable line in the capture region, not only text that
     /// behaves like a subtitle track. See `translation_eligibility` for what
@@ -220,7 +220,7 @@ impl ValidationStrictness {
     }
 }
 
-/// Context-aware prompt level for Foundry Local.
+/// Context-aware prompt level for the local engine.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum ContextLevel {
@@ -282,12 +282,12 @@ impl TranslationConfig {
 
         // Foundry warm-up can be slow (NPU models especially), so an older config's
         // aggressive value is raised. Translation caps it again - see `backend_budget`.
-        self.foundry_local.timeout_ms = self.foundry_local.timeout_ms.clamp(2_000, 120_000);
-        if self.foundry_local.timeout_ms < 15_000 {
-            self.foundry_local.timeout_ms = 30_000;
+        self.local_engine.timeout_ms = self.local_engine.timeout_ms.clamp(2_000, 120_000);
+        if self.local_engine.timeout_ms < 15_000 {
+            self.local_engine.timeout_ms = 30_000;
         }
         // Migrate legacy backend settings to the single curated engine.
-        self.enable_foundry_local = true;
+        self.enable_local_engine = true;
         self.allow_mock_fallback = false;
 
         // OCR config normalization
@@ -310,10 +310,10 @@ impl AppConfig {
     }
 }
 
-/// Configuration for Foundry Local backend
+/// Configuration for the local engine
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct FoundryLocalConfig {
+pub struct LocalEngineConfig {
     /// Selected model alias (e.g., "qwen2.5-0.5b", "phi-3-mini-4k")
     pub model: Option<String>,
 
@@ -366,7 +366,7 @@ impl Default for AppConfig {
 impl Default for TranslationConfig {
     fn default() -> Self {
         Self {
-            enable_foundry_local: true,
+            enable_local_engine: true,
             // Never present untranslated OCR as a successful translation.
             allow_mock_fallback: false,
             enable_context_aware: false, // Recent-line context can be translated as the line (#243)
@@ -378,7 +378,7 @@ impl Default for TranslationConfig {
             prompt_max_context_chars: default_prompt_max_context_chars(),
             context_buffer_size: default_context_buffer_size(),
             context_reset_gap_ms: default_context_reset_gap_ms(),
-            foundry_local: FoundryLocalConfig::default(),
+            local_engine: LocalEngineConfig::default(),
             translate_all_ocr_text: false,
             ocr: OcrConfig::default(),
         }
@@ -401,7 +401,7 @@ impl Default for OcrConfig {
     }
 }
 
-impl Default for FoundryLocalConfig {
+impl Default for LocalEngineConfig {
     fn default() -> Self {
         Self {
             model: None,

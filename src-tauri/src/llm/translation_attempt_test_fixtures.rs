@@ -202,7 +202,7 @@ pub(crate) fn harness(
     Arc<ScriptedBackend>,
     Arc<Mutex<TranslationDiagnosticsState>>,
 ) {
-    let backend = Arc::new(ScriptedBackend::new(BackendId::FoundryLocal, script));
+    let backend = Arc::new(ScriptedBackend::new(BackendId::LocalEngine, script));
     let diagnostics = Arc::new(Mutex::new(TranslationDiagnosticsState::default()));
     let runner = TranslationAttemptRunner::new(default_policy(3), diagnostics.clone());
     (runner, backend, diagnostics)

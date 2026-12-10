@@ -14,9 +14,9 @@ fn temp_dir(name: &str) -> PathBuf {
 
 fn registered() -> AppConfig {
     let mut config = AppConfig::default();
-    config.translation.foundry_local.model = Some("HY-MT1.5-1.8B-Q4_K_M".to_string());
-    config.translation.foundry_local.endpoint_url = Some("http://127.0.0.1:11436".to_string());
-    config.translation.foundry_local.managed_runtime = Some(ManagedLocalRuntimeConfig {
+    config.translation.local_engine.model = Some("HY-MT1.5-1.8B-Q4_K_M".to_string());
+    config.translation.local_engine.endpoint_url = Some("http://127.0.0.1:11436".to_string());
+    config.translation.local_engine.managed_runtime = Some(ManagedLocalRuntimeConfig {
         kind: "hy-mt".to_string(),
         executable_path: r"D:\engine\llama-server.exe".to_string(),
         model_path: r"D:\engine\HY-MT.gguf".to_string(),
@@ -124,13 +124,9 @@ fn a_save_cannot_clear_a_runtime_that_is_still_on_disk() {
         panic!("written config should load")
     };
 
-    assert!(defaulted
-        .translation
-        .foundry_local
-        .managed_runtime
-        .is_some());
+    assert!(defaulted.translation.local_engine.managed_runtime.is_some());
     assert_eq!(
-        defaulted.translation.foundry_local.model.as_deref(),
+        defaulted.translation.local_engine.model.as_deref(),
         Some("HY-MT1.5-1.8B-Q4_K_M")
     );
 }
@@ -147,7 +143,7 @@ fn preserving_adds_nothing_when_disk_has_no_runtime() {
         panic!("written config should load")
     };
 
-    assert!(incoming.translation.foundry_local.managed_runtime.is_none());
+    assert!(incoming.translation.local_engine.managed_runtime.is_none());
 }
 
 // The #69 review's first critical. A corrupt config plus a briefly locked backup
@@ -169,7 +165,7 @@ fn a_fallback_session_never_refreshes_the_backup() {
         panic!("the backup should still load");
     };
     assert!(
-        backup.translation.foundry_local.managed_runtime.is_some(),
+        backup.translation.local_engine.managed_runtime.is_some(),
         "the backup must still hold the real settings, not the defaults just saved"
     );
 }

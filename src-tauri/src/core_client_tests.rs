@@ -24,11 +24,11 @@ fn readiness_deadline_covers_server_budget_and_handshake() {
 
 #[test]
 fn managed_backend_snapshots_do_not_wait_for_an_active_core_request() {
-    use crate::llm::{FoundryLocalBackend, ReadyState, TranslatorBackend};
+    use crate::llm::{LocalEngineBackend, ReadyState, TranslatorBackend};
     let _readiness = hold_readiness();
     let status = super::readiness_tests::ready_test_status();
     readiness::CACHE.lock().unwrap().status = Some(status);
-    let config = crate::config::FoundryLocalConfig {
+    let config = crate::config::LocalEngineConfig {
         managed_runtime: Some(crate::config::ManagedLocalRuntimeConfig {
             kind: "hy-mt".into(),
             executable_path: "unused".into(),
@@ -37,7 +37,7 @@ fn managed_backend_snapshots_do_not_wait_for_an_active_core_request() {
         }),
         ..Default::default()
     };
-    let backend = FoundryLocalBackend::new(config);
+    let backend = LocalEngineBackend::new(config);
     let active = TRANSLATION.get_or_init(|| Mutex::new(None)).lock().unwrap();
     let (send, receive) = std::sync::mpsc::channel();
     let reader = std::thread::spawn(move || {

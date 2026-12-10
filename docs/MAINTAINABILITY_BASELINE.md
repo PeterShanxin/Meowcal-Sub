@@ -95,7 +95,7 @@ hotspots are:
 
 | File                               | Reduction owner   |
 | ---------------------------------- | ----------------- |
-| `src-tauri/src/llm/foundry_local.rs` | #32               |
+| `src-tauri/src/llm/local_engine.rs` | #32               |
 | `src-tauri/src/commands.rs`         | #31 / #32 surface |
 | `src/scripts/overlay.js`           | #34               |
 | `src-tauri/src/llm/context.rs`      | #32               |

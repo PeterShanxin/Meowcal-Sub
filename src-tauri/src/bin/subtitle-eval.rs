@@ -1,5 +1,5 @@
 use meowcal_sub::config::AppConfig;
-use meowcal_sub::llm::{FoundryLocalBackend, TranslatorBackend};
+use meowcal_sub::llm::{LocalEngineBackend, TranslatorBackend};
 use meowcal_sub::subtitle_eval::{
     build_live_report, grade_live_output, load_dataset, run_deterministic, ExpectedAction,
     LiveCaseResult, LiveEvalMetadata, SubtitleEvalCase, SubtitleEvalDataset,
@@ -52,13 +52,13 @@ async fn run() -> Result<(), String> {
         .map_err(|error| format!("Invalid app config: {error}"))?;
     app_config.normalize();
     let legacy_root =
-        meowcal_sub::engine_recovery::install_cache_root(&app_config.translation.foundry_local)
+        meowcal_sub::engine_recovery::install_cache_root(&app_config.translation.local_engine)
             .map(PathBuf::from);
     meowcal_sub::core_client::register_headless(
         legacy_root.clone(),
         legacy_root.into_iter().collect(),
     )?;
-    let mut backend_config = app_config.translation.foundry_local;
+    let mut backend_config = app_config.translation.local_engine;
     let manifest = meowcal_sub::engine_manifest::EngineManifest::shipped()
         .map_err(|error| error.to_string())?;
     let model_id = backend_config
@@ -71,7 +71,7 @@ async fn run() -> Result<(), String> {
         backend_config.endpoint_url = Some(endpoint);
     }
 
-    let backend = FoundryLocalBackend::new(backend_config);
+    let backend = LocalEngineBackend::new(backend_config);
     let result = run_live(
         &dataset,
         &backend,
@@ -95,7 +95,7 @@ async fn run() -> Result<(), String> {
 
 async fn run_live(
     dataset: &SubtitleEvalDataset,
-    backend: &FoundryLocalBackend,
+    backend: &LocalEngineBackend,
     runs: usize,
     engine_version: String,
     model_id: String,

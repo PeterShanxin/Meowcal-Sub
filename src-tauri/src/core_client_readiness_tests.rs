@@ -17,14 +17,14 @@ pub(super) fn ready_test_status() -> CoreStatus {
 
 #[test]
 fn queued_same_storage_install_blocks_focus_and_start_even_after_old_status() {
-    use crate::llm::{FoundryLocalBackend, ReadyState, TranslatorBackend};
+    use crate::llm::{LocalEngineBackend, ReadyState, TranslatorBackend};
     let _readiness = hold_readiness();
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let _entered = runtime.enter();
     let old = ready_test_status();
     readiness::CACHE.lock().unwrap().status = Some(old.clone());
     let generation = readiness::generation().unwrap();
-    let backend = FoundryLocalBackend::new(crate::config::FoundryLocalConfig {
+    let backend = LocalEngineBackend::new(crate::config::LocalEngineConfig {
         managed_runtime: Some(crate::config::ManagedLocalRuntimeConfig {
             kind: "hy-mt".into(),
             executable_path: "unused".into(),

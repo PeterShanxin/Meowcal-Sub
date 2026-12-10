@@ -25,9 +25,9 @@ fn core_install_path_is_persisted_as_the_unversioned_base() {
 
 #[test]
 fn recorded_legacy_root_becomes_an_unverified_migration_record() {
-    let mut config = FoundryLocalConfig {
+    let mut config = LocalEngineConfig {
         engine_cache_root: Some(r"D:\old-cache".to_string()),
-        ..FoundryLocalConfig::default()
+        ..LocalEngineConfig::default()
     };
     assert!(add_migration_record(&mut config, Path::new(r"C:\default")));
     let runtime = config.managed_runtime.expect("migration record");

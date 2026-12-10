@@ -36,7 +36,7 @@ fn manager_with_steps(
     steps: Vec<ScriptedStep>,
     config: TranslationConfig,
 ) -> (TranslationManager, ScriptedBackend) {
-    let backend = ScriptedBackend::new(BackendId::FoundryLocal, steps);
+    let backend = ScriptedBackend::new(BackendId::LocalEngine, steps);
     let manager = TranslationManager::with_backends(
         config,
         vec![Box::new(backend.clone())],
@@ -232,7 +232,7 @@ async fn context_leakage_scene_gap_expires_compacted_memory_and_evidence() {
 async fn context_leakage_reset_ignores_an_in_flight_previous_scene() {
     let release = Arc::new(tokio::sync::Notify::new());
     let backend = ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![
             ScriptedStep::Wait(release.clone(), "还没有。".into()),
             ScriptedStep::Ok("还没有。".into()),

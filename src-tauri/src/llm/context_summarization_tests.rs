@@ -146,10 +146,10 @@ async fn an_empty_drain_batch_reaches_no_summarizer() {
 }
 
 #[tokio::test]
-async fn a_disabled_foundry_summarizer_is_unavailable() {
+async fn a_disabled_local_engine_summarizer_is_unavailable() {
     let mut config = test_config();
-    config.enable_foundry_local = false;
-    let summarizer = FoundryContextSummarizer::new(config);
+    config.enable_local_engine = false;
+    let summarizer = LocalEngineContextSummarizer::new(config);
 
     let result = summarizer.summarize(&["line".to_string()]).await;
     assert!(matches!(result, Err(SummarizerError::Unavailable)));

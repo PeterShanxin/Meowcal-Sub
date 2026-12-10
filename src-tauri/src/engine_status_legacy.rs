@@ -1,22 +1,22 @@
 // Legacy Foundry CLI/probe orchestration used by engine_status profiles.
 
 use super::EngineStatusSnapshot;
-use crate::config::FoundryLocalConfig;
+use crate::config::LocalEngineConfig;
 use crate::llm::{
-    FoundryLocalBackend, FoundryLocalPhase, TranslatorBackend, FAST_PROBE_TIMEOUT_MS,
+    LocalEngineBackend, LocalEnginePhase, TranslatorBackend, FAST_PROBE_TIMEOUT_MS,
     SLOW_PROBE_TIMEOUT_MS,
 };
 use tracing::{debug, info, warn};
 
-pub(super) fn legacy_status_no_probe(config: FoundryLocalConfig) -> EngineStatusSnapshot {
+pub(super) fn legacy_status_no_probe(config: LocalEngineConfig) -> EngineStatusSnapshot {
     let configured_model = config.model.clone();
-    let backend = FoundryLocalBackend::new(config);
+    let backend = LocalEngineBackend::new(config);
     backend.refresh_service_status();
-    let cli_available = FoundryLocalBackend::is_cli_available();
-    let service_url = FoundryLocalBackend::get_service_url_from_cli();
+    let cli_available = LocalEngineBackend::is_cli_available();
+    let service_url = LocalEngineBackend::get_service_url_from_cli();
     let service_running = service_url.is_some();
     let models = if service_running {
-        FoundryLocalBackend::get_cached_models_from_cli()
+        LocalEngineBackend::get_cached_models_from_cli()
     } else {
         Vec::new()
     };
@@ -35,7 +35,7 @@ pub(super) fn legacy_status_no_probe(config: FoundryLocalConfig) -> EngineStatus
     }
 }
 
-pub(super) async fn legacy_refresh(config: FoundryLocalConfig) -> EngineStatusSnapshot {
+pub(super) async fn legacy_refresh(config: LocalEngineConfig) -> EngineStatusSnapshot {
     let configured_model = config.model.clone();
     let snapshot = tokio::task::spawn_blocking({
         let config = config.clone();
@@ -46,7 +46,7 @@ pub(super) async fn legacy_refresh(config: FoundryLocalConfig) -> EngineStatusSn
     let (backend, cli_available, service_url, service_running, models, notes) = match snapshot {
         Ok(parts) => parts,
         Err(_) => {
-            let backend = FoundryLocalBackend::new(config);
+            let backend = LocalEngineBackend::new(config);
             (
                 backend,
                 false,
@@ -73,7 +73,7 @@ pub(super) async fn legacy_refresh(config: FoundryLocalConfig) -> EngineStatusSn
     }
 }
 
-pub(super) async fn legacy_prepare(config: FoundryLocalConfig) -> EngineStatusSnapshot {
+pub(super) async fn legacy_prepare(config: LocalEngineConfig) -> EngineStatusSnapshot {
     let configured_model = config.model.clone();
     let snapshot = tokio::task::spawn_blocking({
         let config = config.clone();
@@ -84,7 +84,7 @@ pub(super) async fn legacy_prepare(config: FoundryLocalConfig) -> EngineStatusSn
     let (backend, cli_available, service_url, service_running, models, mut notes) = match snapshot {
         Ok(parts) => parts,
         Err(_) => {
-            let backend = FoundryLocalBackend::new(config);
+            let backend = LocalEngineBackend::new(config);
             (
                 backend,
                 false,
@@ -104,16 +104,16 @@ pub(super) async fn legacy_prepare(config: FoundryLocalConfig) -> EngineStatusSn
         match backend.probe_chat_completions(SLOW_PROBE_TIMEOUT_MS).await {
             Ok(true) => {
                 info!("Foundry Local warmup probe succeeded");
-                FoundryLocalPhase::Ready
+                LocalEnginePhase::Ready
             }
             Ok(false) => {
                 info!("Foundry Local warmup probe timed out (model still warming up)");
-                FoundryLocalPhase::Preparing
+                LocalEnginePhase::Preparing
             }
             Err(e) => {
                 warn!("Foundry Local warmup probe failed: {e}");
                 notes = format!("{notes} Probe error: {e}");
-                FoundryLocalPhase::Error
+                LocalEnginePhase::Error
             }
         }
     } else {
@@ -134,27 +134,27 @@ pub(super) async fn legacy_prepare(config: FoundryLocalConfig) -> EngineStatusSn
 }
 
 fn legacy_blocking_snapshot(
-    config: FoundryLocalConfig,
+    config: LocalEngineConfig,
     ensure_running: bool,
 ) -> (
-    FoundryLocalBackend,
+    LocalEngineBackend,
     bool,
     Option<String>,
     bool,
     Vec<String>,
     String,
 ) {
-    let backend = FoundryLocalBackend::new(config);
+    let backend = LocalEngineBackend::new(config);
     if ensure_running {
         backend.ensure_service_running();
     } else {
         backend.refresh_service_status();
     }
-    let cli_available = FoundryLocalBackend::is_cli_available();
-    let service_url = FoundryLocalBackend::get_service_url_from_cli();
+    let cli_available = LocalEngineBackend::is_cli_available();
+    let service_url = LocalEngineBackend::get_service_url_from_cli();
     let service_running = service_url.is_some();
     let models = if service_running {
-        FoundryLocalBackend::get_cached_models_from_cli()
+        LocalEngineBackend::get_cached_models_from_cli()
     } else {
         Vec::new()
     };
@@ -170,14 +170,14 @@ fn legacy_blocking_snapshot(
 }
 
 async fn probe_phase_fast(
-    backend: &FoundryLocalBackend,
+    backend: &LocalEngineBackend,
     service_running: bool,
     models: &[String],
-) -> FoundryLocalPhase {
+) -> LocalEnginePhase {
     if service_running && !models.is_empty() {
         if backend.is_probe_cache_valid() {
             debug!("Foundry Local probe cache valid, returning ready");
-            FoundryLocalPhase::Ready
+            LocalEnginePhase::Ready
         } else {
             debug!(
                 "Running fast Foundry Local probe ({}ms timeout)",
@@ -186,15 +186,15 @@ async fn probe_phase_fast(
             match backend.probe_chat_completions(FAST_PROBE_TIMEOUT_MS).await {
                 Ok(true) => {
                     info!("Foundry Local fast probe succeeded");
-                    FoundryLocalPhase::Ready
+                    LocalEnginePhase::Ready
                 }
                 Ok(false) => {
                     info!("Foundry Local fast probe timed out (model preparing)");
-                    FoundryLocalPhase::Preparing
+                    LocalEnginePhase::Preparing
                 }
                 Err(e) => {
                     warn!("Foundry Local fast probe failed: {e}");
-                    FoundryLocalPhase::Error
+                    LocalEnginePhase::Error
                 }
             }
         }

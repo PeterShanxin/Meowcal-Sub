@@ -10,8 +10,8 @@
 // under `#[cfg(test)]`, so it never ships in the binary.
 // =============================================================================
 
-use crate::config::FoundryLocalConfig;
-use crate::llm::foundry_local::FoundryLocalBackend;
+use crate::config::LocalEngineConfig;
+use crate::llm::local_engine::LocalEngineBackend;
 use crate::llm::LlmError;
 use crate::sync_utils::lock_or_recover;
 use std::net::SocketAddr;
@@ -192,17 +192,17 @@ fn format_response(response: &MockResponse) -> String {
 // Shared fixtures
 // ---------------------------------------------------------------------------
 
-pub(super) fn backend_for(url: &str, model: &str, timeout_ms: u32) -> FoundryLocalBackend {
-    FoundryLocalBackend::new(FoundryLocalConfig {
+pub(super) fn backend_for(url: &str, model: &str, timeout_ms: u32) -> LocalEngineBackend {
+    LocalEngineBackend::new(LocalEngineConfig {
         model: Some(model.to_string()),
         endpoint_url: Some(url.to_string()),
         timeout_ms,
-        ..FoundryLocalConfig::default()
+        ..LocalEngineConfig::default()
     })
 }
 
 /// The probe cache is a process-global static keyed by service URL + model.
-/// Tests that drive `FoundryLocalBackend` serialize on this lock so one test's
+/// Tests that drive `LocalEngineBackend` serialize on this lock so one test's
 /// probe recording cannot race another test's snapshot read.
 ///
 /// An async mutex on purpose: the lock is held across network awaits, and
