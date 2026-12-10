@@ -3,9 +3,9 @@ import { t } from "../i18n";
 // English source strings; en-zh.json carries the Chinese lines.
 const byHour: ReadonlyArray<readonly [before: number, lines: readonly string[]]> = [
   [5, ["Late night. One more episode?", "Still up? Must be a good one."]],
-  [11, ["Good morning. A documentary, maybe?", "Morning. What are we watching today?"]],
+  [11, ["Good morning. A documentary?", "Morning. What’s on today?"]],
   [14, ["An episode goes well with lunch.", "Midday. Something light?"]],
-  [18, ["Good afternoon. Something to wake you up?", "Sneak in half an episode."]],
+  [18, ["Afternoon. Need a pick-me-up?", "Sneak in half an episode."]],
   [24, ["Good evening. What’s on tonight?", "Lights down. Showtime."]],
 ];
 
