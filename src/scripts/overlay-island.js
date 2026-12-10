@@ -41,7 +41,8 @@ export async function setupIsland({
     home = find("#island-home");
   const message = find(".island-message"),
     target = find(".island-target"),
-    time = find(".island-time");
+    time = find(".island-time"),
+    backend = find(".island-backend");
   const error = find("#island-exit-error");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const bridge = window.TauriBridge;
@@ -99,12 +100,17 @@ export async function setupIsland({
       time,
       time.hidden
         ? ""
-        : t("overlay.seconds", { seconds: view.seconds ?? (view.latency / 1000).toFixed(1) }),
+        : view.latency === undefined
+          ? t("overlay.seconds", { seconds: view.seconds })
+          : t("overlay.latencySeconds", { seconds: (view.latency / 1000).toFixed(1) }),
     );
+    backend.hidden = view.latency === undefined || !view.acceleration;
+    setText(backend, backend.hidden ? "" : t(`overlay.backend.${view.acceleration}`));
     time.setAttribute("role", view.latency === undefined ? "timer" : "img");
     if (view.latency !== undefined) {
       time.title = t("overlay.recentLatency");
-      time.setAttribute("aria-label", `${time.title}, ${time.textContent}`);
+      const label = `${time.title}, ${time.textContent}`;
+      time.setAttribute("aria-label", backend.hidden ? label : `${backend.textContent}, ${label}`);
     } else {
       time.removeAttribute("title");
       time.removeAttribute("aria-label");

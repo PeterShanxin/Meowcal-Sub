@@ -13,8 +13,11 @@ type Line = Position & {
   updateId?: number;
   displayState: string;
   totalMs?: number;
+  acceleration?: string;
   warnings?: string[];
 };
+export type Acceleration = "cpu" | "gpu" | "npu";
+const ACCELERATIONS: readonly string[] = ["cpu", "gpu", "npu"];
 
 const LATENCY_WINDOW = 5;
 const PAIR_MS = 2400;
@@ -38,6 +41,7 @@ export class TranslationIsland {
   private engineStopped = false;
   private interrupted = false;
   private totals: number[] = [];
+  private acceleration?: Acceleration;
   private panel: "picker" | "style" | null = null;
   private panelFaded = false;
   private changed = false;
@@ -89,6 +93,7 @@ export class TranslationIsland {
     this.latestActivity = -1;
     this.latestLine = null;
     this.totals = [];
+    this.acceleration = undefined;
     // A switch from the waiting face still needs its first new subtitle.
     this.hasLine = this.hasLine && !this.waiting;
     this.waiting = this.captureFailed = this.engineStopped = false;
@@ -150,6 +155,7 @@ export class TranslationIsland {
     this.latestLine = null;
     this.waiting = this.captureFailed = this.engineStopped = this.interrupted = false;
     this.totals = [];
+    this.acceleration = undefined;
   }
 
   prepare(requestId: string, now: number) {
@@ -194,6 +200,8 @@ export class TranslationIsland {
         this.totals.push(line.totalMs);
         if (this.totals.length > LATENCY_WINDOW) this.totals.shift();
       }
+      if (line.acceleration && ACCELERATIONS.includes(line.acceleration))
+        this.acceleration = line.acceleration as Acceleration;
     } else if (line.displayState === "stopped") this.engineStopped = false;
     if (hasRecoveryFailure(line)) this.engineStopped = true;
     return true;
@@ -273,6 +281,7 @@ export class TranslationIsland {
       source: this.session.sourceLanguage,
       target: this.session.targetLanguage,
       latency: median,
+      acceleration: this.acceleration,
     } as const;
   }
 }

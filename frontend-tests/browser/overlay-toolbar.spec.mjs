@@ -650,8 +650,22 @@ test("reduced motion swaps immediately and measures elapsed time without rotatin
   await expect(island).toContainText("日语");
   expect(await island.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   await page.clock.runFor(2400);
-  await expect(island.locator(".island-time")).toHaveText("0.8 秒");
+  await expect(island.locator(".island-time")).toHaveText("延迟 0.8 秒");
   await expect(island.locator(".island-time")).toHaveAttribute("aria-label", /耗时中位数/);
+  await expect(island.locator(".island-backend")).toBeHidden();
+});
+
+test("the island names the hardware the latest line was translated on", async ({ page }) => {
+  await page.clock.install();
+  await openOverlay(page, undefined, "zh-CN");
+  await page.evaluate(() => window.overlayTest.line(1, 640, "npu"));
+  await page.clock.runFor(2400);
+  const island = page.locator("#translation-island .island-face:not([inert])");
+  await expect(island.locator(".island-backend")).toHaveText("NPU 加速");
+  await expect(island.locator(".island-time")).toHaveText("延迟 0.6 秒");
+  await expect(island.locator(".island-time")).toHaveAttribute("aria-label", /^NPU 加速, /);
+  await page.evaluate(() => window.overlayTest.line(2, 900, "cpu"));
+  await expect(island.locator(".island-backend")).toHaveText("CPU 运行");
 });
 
 test("the app's Reduce motion stops overlay motion while Windows animations stay on", async ({

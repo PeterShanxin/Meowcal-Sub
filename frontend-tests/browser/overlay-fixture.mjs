@@ -45,7 +45,7 @@ export async function openOverlay(
             targetLanguage: "zh-CN",
           });
         },
-        line(captureId = 1, totalMs = 800) {
+        line(captureId = 1, totalMs = 800, acceleration) {
           this.emit("translation-update", {
             sessionId: this.sessionId,
             captureId,
@@ -53,6 +53,7 @@ export async function openOverlay(
             translated: "A subtitle",
             timestamp: Date.now(),
             totalMs,
+            acceleration,
           });
         },
         exitFailure: null,
