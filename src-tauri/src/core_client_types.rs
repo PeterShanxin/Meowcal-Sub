@@ -80,7 +80,15 @@ pub struct OcrRecognizeResult {
 pub(super) struct Request {
     pub params: serde_json::Value,
     pub payload: Vec<u8>,
-    pub cue_deadline: Option<std::time::Instant>,
+    pub cue_deadline: Option<CueDeadline>,
+}
+
+/// A completion's cue deadline and the timeout it was configured with, kept
+/// together so queue time can shorten the timeout sent to Core.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct CueDeadline {
+    pub at: std::time::Instant,
+    pub timeout_ms: u64,
 }
 
 impl From<serde_json::Value> for Request {
@@ -94,17 +102,25 @@ impl From<serde_json::Value> for Request {
 }
 
 impl Request {
+    pub(super) fn completion(
+        request: serde_json::Value,
+        timeout_ms: u64,
+        deadline: Option<std::time::Instant>,
+    ) -> Self {
+        Self {
+            cue_deadline: deadline.map(|at| CueDeadline { at, timeout_ms }),
+            ..serde_json::json!({"request": request, "timeoutMs": timeout_ms}).into()
+        }
+    }
+
     pub(super) fn apply_cue_deadline(&mut self, now: std::time::Instant) -> Result<(), String> {
         if let Some(deadline) = self.cue_deadline {
-            let remaining = deadline.saturating_duration_since(now);
+            let remaining = deadline.at.saturating_duration_since(now);
             if remaining.is_zero() {
                 return Err(super::CUE_TIMEOUT.to_owned());
             }
             let remaining_ms = remaining.as_micros().div_ceil(1000).max(1) as u64;
-            let configured = self.params["timeoutMs"]
-                .as_u64()
-                .expect("completion timeout");
-            self.params["timeoutMs"] = configured.min(remaining_ms).into();
+            self.params["timeoutMs"] = deadline.timeout_ms.min(remaining_ms).into();
         }
         Ok(())
     }

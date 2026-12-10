@@ -68,10 +68,7 @@ pub(crate) async fn complete_with_deadline(
     call_async(
         &TRANSLATION,
         "complete",
-        Request {
-            cue_deadline: deadline,
-            ..json!({"request":request,"timeoutMs":timeout_ms}).into()
-        },
+        Request::completion(request, timeout_ms, deadline),
         Duration::from_millis(timeout_ms + 2_000),
         None,
         true,
