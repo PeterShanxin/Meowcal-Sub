@@ -246,10 +246,10 @@ Ordinary `save_settings` calls preserve the live language preference, so a stale
 setup or overlay snapshot cannot undo a newer language choice. Failed writes
 do not publish a saved preference.
 
-The `appearance` preference (`{ theme, reduceMotion }`) is a frontend-only
-settings field that Core stores without modelling it. The main window applies it
-and emits `ui-appearance-changed`, which the overlay uses to theme the
-translation island; subtitle plates take only the overlay's own style fields,
+The `appearance` preference (`{ theme, reduceMotion }`) is persisted by the app
+in `config.json` through the `AppConfig` map for unmodelled fields. The main
+window applies it and emits `ui-appearance-changed`. The overlay uses that event
+to theme the translation island. Subtitle plates use the overlay's style fields,
 including `plateOpacity`.
 
 `SettingsWriter` queues settings and language edits separately. Only explicit

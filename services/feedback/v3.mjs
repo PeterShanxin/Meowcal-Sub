@@ -7,6 +7,7 @@ const signatures = new Map([
   ["image/png", [137, 80, 78, 71, 13, 10, 26, 10]],
   ["image/jpeg", [255, 216, 255]],
 ]);
+// eslint-disable-next-line no-control-regex -- Input validation explicitly rejects control characters.
 const control = /[\x00-\x1f\x7f-\x9f]/;
 
 function hasKeys(value, keys) {
