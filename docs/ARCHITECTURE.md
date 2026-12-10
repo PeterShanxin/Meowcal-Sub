@@ -347,7 +347,8 @@ Shared contracts have one owner before parallel decomposition begins:
   between modules. `get_system_info` is deliberately snake_case there; the rest
   of the surface is camelCase.
 - Engine artifact transfer: `core/src/engine_artifact_io/download.rs` owns
-  HTTP retry and resume. The parent module owns artifact verification and archive
+  HTTP retry, resume, and API 1 download progress. The artifact kind selects
+  transfer timeouts and retry notices. The parent module owns artifact verification and archive
   extraction.
 - Engine install state: `core/src/engine_install_transaction.rs` owns the versioned
   active/last-known-good record, candidate promotion, interrupted-install
@@ -355,7 +356,8 @@ Shared contracts have one owner before parallel decomposition begins:
   compatibility checks. UI modules never infer readiness from process names,
   ports, or model IDs.
 - Engine execution policy: the embedded manifest selects acceleration per
-  architecture. ARM64 runs the Adreno OpenCL path with full layer offload and
+  architecture. Core records the running backend separately from the launch
+  policy's layer offload. ARM64 runs the Adreno OpenCL path with full layer offload and
   the KV cache pinned to the CPU (`gpuLayers: 99` + `--no-kv-offload`); x64
   requests Vulkan offload (`gpuLayers: 99`). The pairing is mandatory: on the tested
   llama.cpp b10155 + Qualcomm Adreno/OpenCL driver combination, offloading

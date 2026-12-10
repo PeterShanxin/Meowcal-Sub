@@ -42,7 +42,7 @@ async fn ensure_ready_with_policy(
         let healthy = timeout_at(deadline, owned_runtime_is_healthy(runtime, &endpoint))
             .await
             .unwrap_or(false);
-        if healthy && (!force_cpu || owned_acceleration() == Some("cpu")) {
+        if healthy && (!force_cpu || owned_backend() == Some(Backend::Cpu)) {
             return Ok(endpoint);
         }
     }
@@ -58,12 +58,12 @@ async fn ensure_ready_with_policy(
         !force_cpu && crate::engine_gpu_gate::gpu_allowed(runtime_spec),
         force_cpu,
     );
-    if force_cpu && owned_acceleration() == Some("gpu") {
+    if force_cpu && owned_backend() == Some(Backend::Gpu) {
         shutdown_owned();
     }
     let endpoint = start_with_policy(runtime, &manifest, &policy)?;
     let attempt_started = Instant::now();
-    let attempt_deadline = readiness_deadline(deadline, attempt_started, policy.gpu_active);
+    let attempt_deadline = readiness_deadline(deadline, attempt_started, policy.backend);
     let healthy = timeout_at(attempt_deadline, async {
         loop {
             sleep(Duration::from_millis(500)).await;
@@ -74,7 +74,7 @@ async fn ensure_ready_with_policy(
     })
     .await
     .is_ok();
-    if !policy.gpu_active {
+    if policy.backend != Backend::Gpu {
         return if healthy {
             Ok(endpoint)
         } else {

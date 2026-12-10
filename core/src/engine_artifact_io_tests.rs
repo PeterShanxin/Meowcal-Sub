@@ -261,38 +261,6 @@ fn local_download_server(
 }
 
 #[tokio::test]
-async fn interrupted_download_resumes_without_fetching_completed_bytes() {
-    let root = fixture_path("download-resume", "dir");
-    fs::create_dir_all(&root).await.unwrap();
-    let file = root.join("asset.bin");
-    let (url, server) = local_download_server(vec![
-        ("", "HTTP/1.1 200 OK\r\ncontent-length: 8", "abcd"),
-        (
-            "bytes=4-",
-            "HTTP/1.1 206 Partial Content\r\ncontent-length: 4\r\ncontent-range: bytes 4-7/8",
-            "efgh",
-        ),
-    ]);
-    let progress = std::sync::Mutex::new(Vec::new());
-    let report = |line| progress.lock().unwrap().push(line);
-    download_file(&report, &url, &file, Some(8), "Model")
-        .await
-        .unwrap();
-    server.join().unwrap();
-    let expected = [
-        "Model: 0%",
-        "Model: 50%",
-        "Model download reconnecting.",
-        "Model: 50%",
-        "Model: 100%",
-    ];
-    assert_eq!(progress.into_inner().unwrap(), expected);
-    assert_eq!(fs::read(&file).await.unwrap(), b"abcdefgh");
-    assert!(!file.with_extension("download.part").exists());
-    fs::remove_dir_all(root).await.unwrap();
-}
-
-#[tokio::test]
 async fn steady_download_can_take_longer_than_the_idle_timeout() {
     let root = fixture_path("download-slow", "dir");
     fs::create_dir_all(&root).await.unwrap();
@@ -322,7 +290,7 @@ async fn steady_download_can_take_longer_than_the_idle_timeout() {
         }
     });
     let client = download_client(Duration::from_secs(2), Duration::from_millis(450)).unwrap();
-    download_with_client(&client, &|_| {}, &url, &file, Some(6), "Model")
+    download_with_client(&client, &|_| {}, &url, &file, Some(6), ArtifactKind::Model)
         .await
         .unwrap();
     server.join().unwrap();
@@ -342,7 +310,7 @@ async fn wrong_resume_offset_does_not_modify_the_partial_file() {
         "HTTP/1.1 206 Partial Content\r\ncontent-length: 4\r\ncontent-range: bytes 5-8/9",
         "fghi",
     )]);
-    let error = download_file(&|_| {}, &url, &file, Some(8), "Model")
+    let error = download_file(&|_| {}, &url, &file, Some(8), ArtifactKind::Model)
         .await
         .unwrap_err();
     server.join().unwrap();
@@ -365,7 +333,7 @@ async fn server_ignoring_range_replaces_rather_than_appends() {
         "HTTP/1.1 200 OK\r\ncontent-length: 8",
         "abcdefgh",
     )]);
-    download_file(&|_| {}, &url, &file, Some(8), "Model")
+    download_file(&|_| {}, &url, &file, Some(8), ArtifactKind::Model)
         .await
         .unwrap();
     server.join().unwrap();
@@ -386,7 +354,7 @@ async fn transient_failure_cannot_retry_indefinitely() {
         );
         3
     ]);
-    let error = download_file(&|_| {}, &url, &file, Some(8), "Model")
+    let error = download_file(&|_| {}, &url, &file, Some(8), ArtifactKind::Model)
         .await
         .unwrap_err();
     server.join().unwrap();
@@ -395,5 +363,5 @@ async fn transient_failure_cannot_retry_indefinitely() {
     fs::remove_dir_all(root).await.unwrap();
 }
 
-#[path = "engine_download_stall_test.rs"]
-mod download_stall;
+#[path = "engine_download_progress_tests.rs"]
+mod download_progress;

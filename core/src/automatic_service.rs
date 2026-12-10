@@ -198,7 +198,7 @@ impl Session {
                 self.lease_assets(progress).await?;
             }
             self.endpoint = Some(self.measure(progress, true).await?);
-            self.acceleration = hy_mt_runtime::owned_acceleration();
+            self.backend = hy_mt_runtime::owned_backend();
             Ok::<_, Error>(())
         }
         .await;

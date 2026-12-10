@@ -35,7 +35,7 @@ impl Session {
             }
         })
         .await;
-        if self.acceleration == Some("npu") && !matches!(result, Ok(Ok(_))) {
+        if self.backend == Some(Backend::Npu) && !matches!(result, Ok(Ok(_))) {
             if result.is_err() && !self.npu_timed_out {
                 // A single expired subtitle deadline can occur on a healthy device.
                 self.npu_timed_out = true;
@@ -110,7 +110,7 @@ impl Session {
         let request = completion::request(endpoint, params);
         tokio::pin!(request);
         if cfg!(target_arch = "aarch64")
-            && self.acceleration == Some("cpu")
+            && self.backend == Some(Backend::Cpu)
             && self.cpu_worker.is_none()
             && !self
                 .manifest

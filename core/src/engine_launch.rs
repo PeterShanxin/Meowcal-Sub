@@ -45,12 +45,12 @@ pub(crate) fn worker_threads(available_cores: usize) -> usize {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Schedule {
-    Gpu,
+    Offload,
     Cpu,
     CpuRecovery,
 }
 
-/// Apply measured ARM64 CPU or GPU scheduling to the shipped arguments.
+/// Apply ARM64 CPU or layer-offload scheduling to the shipped arguments.
 /// An explicit manifest thread count takes precedence.
 pub(crate) fn launch_args(
     extra_args: &[String],
@@ -63,12 +63,12 @@ pub(crate) fn launch_args(
     }
     // b10155 dequeues cancellation between logical batches. Its CPU workers
     // also rendezvous inside each graph, even when only one token is pending.
-    if schedule != Schedule::Gpu {
+    if schedule != Schedule::Offload {
         args.extend(["--batch-size".into(), "16".into()]);
     }
     if !extra_args.iter().any(|argument| pins_threads(argument)) {
         let threads = match schedule {
-            Schedule::Gpu => worker_threads(available_cores),
+            Schedule::Offload => worker_threads(available_cores),
             Schedule::Cpu => {
                 worker_threads(available_cores).min(available_cores.saturating_sub(1).max(1))
             }
@@ -268,7 +268,7 @@ mod tests {
             "--parallel".to_string(),
             "1".to_string(),
         ];
-        let args = launch_args(&extra, 12, Schedule::Gpu);
+        let args = launch_args(&extra, 12, Schedule::Offload);
         assert_eq!(
             args,
             vec!["--jinja", "--parallel", "1", "--threads", "8"]
@@ -303,7 +303,7 @@ mod tests {
     #[test]
     fn launch_args_are_untouched_where_the_rule_was_not_measured() {
         let extra = vec!["--jinja".to_string()];
-        assert_eq!(launch_args(&extra, 16, Schedule::Gpu), extra);
+        assert_eq!(launch_args(&extra, 16, Schedule::Offload), extra);
     }
 
     // The manifest is the authority. A pinned thread count is a deliberate
@@ -319,7 +319,7 @@ mod tests {
             vec!["--threads=3".to_string()],
             vec!["-t=3".to_string()],
         ] {
-            let args = launch_args(&pinned, 12, Schedule::Gpu);
+            let args = launch_args(&pinned, 12, Schedule::Offload);
             assert_eq!(args, pinned, "{pinned:?} should pass through unchanged");
             assert_eq!(
                 args.iter().filter(|a| pins_threads(a)).count(),

@@ -52,9 +52,15 @@ Replies are `{"id":1,"result":{...}}` or
 `{"id":1,"error":{"code":"...","message":"..."}}`. Install progress uses
 `{"id":1,"event":"progress","message":"..."}` before the final reply. HY-MT reports model bytes as label and percentage
 (`Model: 42%`) and adds ` (ETA: 168s)` once it has a throughput sample.
+Runtime archives report `Runtime: 42%`. Optional acceleration files report
+`Acceleration 2/3: 42%` with the same optional ETA suffix as the model.
 The sample uses only bytes written during the current uninterrupted transfer.
 `Model download waiting for data.`, `Model download reconnecting.`, and
 `Verifying the HY-MT model...` replace download progress during those stages.
+Optional acceleration uses `Acceleration download waiting for data.` and
+`Acceleration download reconnecting.` without a part number.
+The API 1 status field `acceleration` reports `cpu`, `gpu`, or `npu` for
+the running translation worker. It is `null` when Core has no running worker.
 Consumers verify version, API, required capabilities, IDs, and reply shape.
 
 | Method             | Parameters                                                                                            | Result                                                                                     |

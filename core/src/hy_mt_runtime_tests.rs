@@ -81,9 +81,14 @@ fn launch_arguments_forward_runtime_specific_args() {
         port: 11436,
     };
     let aarch64_policy = effective_launch_policy(aarch64, true, false);
-    assert!(aarch64_policy.gpu_active);
-    let aarch64_args =
-        launch_arguments(&runtime, &manifest, &aarch64_policy, "11436", Schedule::Gpu);
+    assert_eq!(aarch64_policy.backend, Backend::Gpu);
+    let aarch64_args = launch_arguments(
+        &runtime,
+        &manifest,
+        &aarch64_policy,
+        "11436",
+        Schedule::Offload,
+    );
     assert!(aarch64_args.windows(2).any(|pair| pair == ["-ngl", "99"]));
     assert!(aarch64_args.contains(&"--no-kv-offload".to_string()));
     // The runtime-specific flag must come after the shared manifest args.
@@ -101,7 +106,7 @@ fn launch_arguments_forward_runtime_specific_args() {
         &manifest,
         &effective_launch_policy(x64, true, false),
         "11436",
-        Schedule::Gpu,
+        Schedule::Offload,
     );
     assert!(!x64_args.contains(&"--no-kv-offload".to_string()));
     assert!(x64_args.windows(2).any(|pair| pair == ["-ngl", "99"]));
@@ -121,31 +126,39 @@ fn effective_policy_gates_the_adreno_gpu_path() {
         .expect("x86_64 runtime should exist");
 
     let validated = effective_launch_policy(aarch64, true, false);
-    assert_eq!(validated.gpu_layers, 99);
+    assert_eq!(validated.offload_layers, 99);
     assert_eq!(validated.launch_args, vec!["--no-kv-offload".to_string()]);
-    assert!(validated.gpu_active);
+    assert_eq!(validated.backend, Backend::Gpu);
 
     for (adreno_validated, force_cpu) in [(false, false), (true, true), (false, true)] {
         let policy = effective_launch_policy(aarch64, adreno_validated, force_cpu);
-        assert_eq!(policy.gpu_layers, 0, "{adreno_validated}/{force_cpu}");
+        assert_eq!(policy.offload_layers, 0, "{adreno_validated}/{force_cpu}");
         assert!(
             policy.launch_args.is_empty(),
             "{adreno_validated}/{force_cpu}"
         );
-        assert!(!policy.gpu_active, "{adreno_validated}/{force_cpu}");
+        assert_eq!(
+            policy.backend,
+            Backend::Cpu,
+            "{adreno_validated}/{force_cpu}"
+        );
     }
 
     let discrete = effective_launch_policy(x64, true, false);
-    assert_eq!(discrete.gpu_layers, 99);
+    assert_eq!(discrete.offload_layers, 99);
     assert!(discrete.launch_args.is_empty());
-    assert!(discrete.gpu_active);
+    assert_eq!(discrete.backend, Backend::Gpu);
 
     // No discrete GPU (integrated only, or no Vulkan device) and the recovery
     // lock both mean CPU, and the status must say so.
     for (discrete_present, force_cpu) in [(false, false), (true, true), (false, true)] {
         let policy = effective_launch_policy(x64, discrete_present, force_cpu);
-        assert_eq!(policy.gpu_layers, 0, "{discrete_present}/{force_cpu}");
-        assert!(!policy.gpu_active, "{discrete_present}/{force_cpu}");
+        assert_eq!(policy.offload_layers, 0, "{discrete_present}/{force_cpu}");
+        assert_eq!(
+            policy.backend,
+            Backend::Cpu,
+            "{discrete_present}/{force_cpu}"
+        );
     }
 }
 // A gated-out or fallback CPU launch must produce the CPU argument line:
@@ -185,9 +198,9 @@ fn validated_gpu_keeps_normal_policy_and_gets_measured_startup_headroom() {
     let started = Instant::now();
     let deadline = started + Duration::from_secs(90);
 
-    let attempt_deadline = readiness_deadline(deadline, started, policy.gpu_active);
+    let attempt_deadline = readiness_deadline(deadline, started, policy.backend);
 
-    assert!(policy.gpu_active);
+    assert_eq!(policy.backend, Backend::Gpu);
     assert_eq!(attempt_deadline, started + Duration::from_secs(45));
 }
 
@@ -199,12 +212,12 @@ fn failed_gpu_switches_to_cpu_with_remaining_time_under_one_deadline() {
         .expect("aarch64 runtime should exist");
     let started = Instant::now();
     let deadline = started + Duration::from_secs(90);
-    let gpu_deadline = readiness_deadline(deadline, started, true);
+    let gpu_deadline = readiness_deadline(deadline, started, Backend::Gpu);
     let cpu_policy = effective_launch_policy(aarch64, true, true);
-    let cpu_deadline = readiness_deadline(deadline, gpu_deadline, cpu_policy.gpu_active);
+    let cpu_deadline = readiness_deadline(deadline, gpu_deadline, cpu_policy.backend);
 
-    assert_eq!(cpu_policy.gpu_layers, 0);
-    assert!(!cpu_policy.gpu_active);
+    assert_eq!(cpu_policy.offload_layers, 0);
+    assert_eq!(cpu_policy.backend, Backend::Cpu);
     assert_eq!(cpu_deadline, deadline);
     assert_eq!(
         cpu_deadline.saturating_duration_since(gpu_deadline),
@@ -228,22 +241,22 @@ fn short_gpu_budget_is_split_and_cpu_only_paths_keep_the_full_deadline() {
     let started = Instant::now();
     let deadline = started + Duration::from_secs(20);
 
-    let gpu_deadline = readiness_deadline(deadline, started, true);
+    let gpu_deadline = readiness_deadline(deadline, started, Backend::Gpu);
     let unvalidated_arm = effective_launch_policy(aarch64, false, false);
     let integrated_x64 = effective_launch_policy(x64, false, false);
     let discrete_x64 = effective_launch_policy(x64, true, false);
-    let cpu_deadline = readiness_deadline(deadline, started, unvalidated_arm.gpu_active);
-    let x64_cpu_deadline = readiness_deadline(deadline, started, integrated_x64.gpu_active);
-    let x64_gpu_deadline = readiness_deadline(deadline, started, discrete_x64.gpu_active);
+    let cpu_deadline = readiness_deadline(deadline, started, unvalidated_arm.backend);
+    let x64_cpu_deadline = readiness_deadline(deadline, started, integrated_x64.backend);
+    let x64_gpu_deadline = readiness_deadline(deadline, started, discrete_x64.backend);
 
     assert_eq!(gpu_deadline, started + Duration::from_secs(10));
     assert_eq!(
         deadline.saturating_duration_since(gpu_deadline),
         Duration::from_secs(10)
     );
-    assert_eq!(unvalidated_arm.gpu_layers, 0);
+    assert_eq!(unvalidated_arm.offload_layers, 0);
     assert_eq!(cpu_deadline, deadline);
-    assert_eq!(integrated_x64.gpu_layers, 0);
+    assert_eq!(integrated_x64.offload_layers, 0);
     assert_eq!(x64_cpu_deadline, deadline);
     assert_eq!(x64_gpu_deadline, gpu_deadline);
 }
@@ -254,7 +267,7 @@ fn short_gpu_budget_is_split_and_cpu_only_paths_keep_the_full_deadline() {
 fn gpu_sample_gets_its_own_budget_inside_the_overall_deadline() {
     let started = Instant::now();
     let deadline = started + Duration::from_secs(90);
-    let gpu_deadline = readiness_deadline(deadline, started, true);
+    let gpu_deadline = readiness_deadline(deadline, started, Backend::Gpu);
 
     let early = started + Duration::from_secs(5);
     assert_eq!(
@@ -269,7 +282,7 @@ fn gpu_sample_gets_its_own_budget_inside_the_overall_deadline() {
     );
 
     let short = started + Duration::from_secs(20);
-    let short_gpu = readiness_deadline(short, started, true);
+    let short_gpu = readiness_deadline(short, started, Backend::Gpu);
     assert_eq!(gpu_sample_deadline(short, short_gpu, short_gpu), short);
 }
 
@@ -284,4 +297,81 @@ fn occupied_preferred_port_selects_another_loopback_port() {
     let selected = select_loopback_port(preferred).expect("fallback port should be selected");
     assert_ne!(selected, preferred);
     assert!(TcpListener::bind((Ipv4Addr::LOCALHOST, preferred)).is_err());
+}
+
+#[test]
+fn automatic_backend_preserves_api_1_status_and_launch_arguments() {
+    let manifest = EngineManifest::shipped().unwrap();
+    let aarch64 = manifest.runtime_for(Architecture::Aarch64).unwrap();
+    let x64 = manifest.runtime_for(Architecture::X86_64).unwrap();
+    let paths = HyMtInstallPaths::from_cache_root("fixture", &manifest, aarch64);
+    let runtime = paths.managed_config(&manifest);
+    for (backend, spec, wire, layers, tail) in [
+        (Backend::Cpu, aarch64, "cpu", "0", &[][..]),
+        (Backend::Gpu, aarch64, "gpu", "99", &["--no-kv-offload"][..]),
+        (Backend::Gpu, x64, "gpu", "99", &["--device", "Vulkan0"][..]),
+        (
+            Backend::Npu,
+            aarch64,
+            "npu",
+            "99",
+            &[
+                "--device",
+                "HTP0",
+                "--fit",
+                "off",
+                "--offline",
+                "--cors-origins",
+                "localhost",
+            ][..],
+        ),
+    ] {
+        let policy = automatic_runtime::automatic_launch_policy(spec, backend);
+        let acceleration = policy.backend;
+        assert_eq!(
+            serde_json::json!({"acceleration": acceleration}),
+            serde_json::json!({"acceleration": wire})
+        );
+        let args = launch_arguments(
+            &runtime,
+            &manifest,
+            &policy,
+            "11436",
+            launch_schedule(&policy),
+        );
+        let mut expected = [
+            "-m",
+            &runtime.model_path,
+            "--alias",
+            &manifest.model.id,
+            "--host",
+            &manifest.launch.host,
+            "--port",
+            "11436",
+            "-c",
+            &manifest.launch.context_size.to_string(),
+            "-ngl",
+            layers,
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        expected.extend(manifest.launch.extra_args.iter().cloned());
+        if cfg!(target_arch = "aarch64") {
+            let threads = if backend == Backend::Cpu {
+                expected.extend(["--batch-size".into(), "16".into()]);
+                let cores = crate::engine_launch::cpu_parallelism();
+                cores
+                    .saturating_sub(4)
+                    .max(4)
+                    .min(cores.saturating_sub(1).max(1))
+            } else {
+                crate::engine_launch::available_cores()
+                    .saturating_sub(4)
+                    .max(4)
+            };
+            expected.extend(["--threads".into(), threads.to_string()]);
+        }
+        expected.extend(tail.iter().map(|arg| (*arg).to_owned()));
+        assert_eq!(args, expected, "{backend:?} / {}", spec.id);
+    }
 }
