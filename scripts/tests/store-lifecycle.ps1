@@ -191,7 +191,7 @@ try {
    settings.overlay.fontSize=33;
    await Promise.all([
      invoke('set_capture_region',$regionJson),
-     invoke('save_settings',{settings})
+     invoke('save_settings',{settings,editedOverlayFields:['fontSize'],preserveLanguages:true})
    ]);
    await invoke('start_translation');
    for(let i=0;i<30&&!updates.some(x=>x.displayState==='translated'&&/Good morning/i.test(x.original));i++) await new Promise(r=>setTimeout(r,1000));

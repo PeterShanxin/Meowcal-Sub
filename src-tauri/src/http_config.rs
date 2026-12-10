@@ -104,6 +104,15 @@ pub async fn get_settings(State(state): State<HttpAppState>) -> impl IntoRespons
     Json(config)
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsRequest {
+    edited_overlay_fields: Option<Vec<crate::settings_service::HomeOverlayField>>,
+    preserve_languages: Option<bool>,
+    #[serde(flatten)]
+    settings: AppConfig,
+}
+
 /// POST /api/settings - Save settings
 ///
 /// Written first, adopted only if it lands. `save_to` can refuse - an unreadable
@@ -112,14 +121,18 @@ pub async fn get_settings(State(state): State<HttpAppState>) -> impl IntoRespons
 /// are not the ones on disk.
 pub async fn save_settings(
     State(state): State<HttpAppState>,
-    Json(mut settings): Json<AppConfig>,
+    Json(request): Json<SettingsRequest>,
 ) -> impl IntoResponse {
     let _save = state.settings_save.lock().await;
+    let mut settings = request.settings;
     {
         let live = lock_or_recover(&state.config);
-        settings.ui_language = live.ui_language;
-        settings.translation_shortcuts = live.translation_shortcuts.clone();
-        settings.overlay.subtitle_plate = live.overlay.subtitle_plate.clone();
+        crate::settings_service::merge_home_settings(
+            &mut settings,
+            &live,
+            request.preserve_languages.unwrap_or(false),
+            request.edited_overlay_fields.as_deref(),
+        );
     }
     persist_settings(&state, settings).await
 }

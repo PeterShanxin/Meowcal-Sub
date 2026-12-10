@@ -15,6 +15,39 @@ use crate::sync_utils::lock_or_recover;
 
 const LAST_UPDATE_CHECK: &str = "lastUpdateCheckTimeMs";
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HomeOverlayField {
+    FontSize,
+    LightBackground,
+    PlateOpacity,
+    ShowInScreenCapture,
+    ShowDiagnostics,
+}
+
+/// Start with the live overlay so fields outside the edit, including the pin, survive.
+fn merge_overlay_fields(updated: &mut AppConfig, live: &AppConfig, fields: &[HomeOverlayField]) {
+    let submitted = std::mem::replace(&mut updated.overlay, live.overlay.clone());
+    let overlay = &mut updated.overlay;
+    for field in fields {
+        match field {
+            HomeOverlayField::FontSize => overlay.font_size = submitted.font_size,
+            HomeOverlayField::LightBackground => {
+                overlay.light_background = submitted.light_background
+            }
+            HomeOverlayField::PlateOpacity => {
+                overlay.plate_opacity = submitted.plate_opacity.min(100)
+            }
+            HomeOverlayField::ShowInScreenCapture => {
+                overlay.show_in_screen_capture = submitted.show_in_screen_capture
+            }
+            HomeOverlayField::ShowDiagnostics => {
+                overlay.show_diagnostics = submitted.show_diagnostics
+            }
+        }
+    }
+}
+
 /// The settings currently in effect, once startup has finished loading them.
 pub async fn current(state: &AppState) -> Result<AppConfig, String> {
     state.startup_gate.wait_until_ready().await?;
@@ -29,10 +62,20 @@ pub async fn save_settings(
     state: State<'_, AppState>,
     settings: Option<AppConfig>,
     preserve_languages: Option<bool>,
+    edited_overlay_fields: Option<Vec<HomeOverlayField>>,
     overlay_edit: Option<crate::overlay::settings::OverlayEdit>,
 ) -> Result<(), String> {
     match (settings, overlay_edit) {
-        (Some(settings), None) => save(app, &state, settings, preserve_languages).await,
+        (Some(settings), None) => {
+            save(
+                app,
+                &state,
+                settings,
+                preserve_languages,
+                edited_overlay_fields.unwrap_or_default(),
+            )
+            .await
+        }
         (None, Some(edit)) => {
             state.startup_gate.wait_until_ready().await?;
             let visibility = match &edit {
@@ -79,6 +122,7 @@ pub async fn save(
     state: &AppState,
     settings: AppConfig,
     preserve_languages: Option<bool>,
+    edited_overlay_fields: Vec<HomeOverlayField>,
 ) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
     // An explicit Home language edit and Start must agree on which pair was saved.
@@ -121,6 +165,7 @@ pub async fn save(
                     preferences,
                     config,
                     preserve_languages,
+                    &edited_overlay_fields,
                 );
             },
             |config| save_config(&app_handle, config),
@@ -223,15 +268,46 @@ fn merge_app_owned_state(
     window_preferences: Option<WindowPreferences>,
     live: &AppConfig,
     preserve_languages: bool,
+    edited_overlay_fields: &[HomeOverlayField],
 ) -> AppConfig {
     let mut updated = submitted;
+    merge_home_settings(
+        &mut updated,
+        live,
+        preserve_languages,
+        Some(edited_overlay_fields),
+    );
+
+    updated.last_capture_region = selection.map(|s| s.region);
+    updated.last_capture_scale_factor = selection.map(|s| s.monitor.scale_factor);
+    updated.last_capture_monitor = selection.map(|s| s.monitor.clone());
+    if let Some(preferences) = window_preferences {
+        updated.window_preferences = preferences;
+    }
+    updated
+}
+
+pub(crate) fn merge_home_settings(
+    updated: &mut AppConfig,
+    live: &AppConfig,
+    preserve_languages: bool,
+    edited_overlay_fields: Option<&[HomeOverlayField]>,
+) {
     if preserve_languages {
         updated.source_language.clone_from(&live.source_language);
         updated.target_language.clone_from(&live.target_language);
     }
     updated.ui_language = live.ui_language;
-    updated.overlay.subtitle_plate = live.overlay.subtitle_plate.clone();
     updated.translation_shortcuts = live.translation_shortcuts.clone();
+    let Some(fields) = edited_overlay_fields else {
+        // Direct POST /api/settings accepts a full config without Home edit metadata.
+        updated
+            .overlay
+            .subtitle_plate
+            .clone_from(&live.overlay.subtitle_plate);
+        return;
+    };
+    merge_overlay_fields(updated, live, fields);
     if let Some(value) = live.unmodelled.get(LAST_UPDATE_CHECK) {
         updated
             .unmodelled
@@ -240,20 +316,11 @@ fn merge_app_owned_state(
         updated.unmodelled.remove(LAST_UPDATE_CHECK);
     }
 
-    updated.last_capture_region = selection.map(|s| s.region);
-    updated.last_capture_scale_factor = selection.map(|s| s.monitor.scale_factor);
-    updated.last_capture_monitor = selection.map(|s| s.monitor.clone());
-
-    if let Some(preferences) = window_preferences {
-        updated.window_preferences = preferences;
-    }
-
-    updated
-        .translation
-        .foundry_local
-        .preserve_managed_runtime_from(&live.translation.foundry_local);
-
-    updated
+    let engine = &mut updated.translation.foundry_local;
+    engine.preserve_managed_runtime_from(&live.translation.foundry_local);
+    engine
+        .engine_cache_root
+        .clone_from(&live.translation.foundry_local.engine_cache_root);
 }
 
 #[cfg(test)]

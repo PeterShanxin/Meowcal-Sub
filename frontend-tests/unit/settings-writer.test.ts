@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsWriter, type SettingsSaveState } from "../../src/ui/settings-writer";
+import type { UiSnapshot } from "../../src/ui/contracts";
 import { defaultSettings } from "../../src/ui/settings-defaults";
 import { acceptSavedUiLanguage, getLocale, previewUiLanguage } from "../../src/i18n/index";
 
@@ -54,6 +55,71 @@ describe("SettingsWriter", () => {
       true,
     ]);
   });
+  it("keeps newer overlay edits through an in-flight save and retries only unsaved fields", async () => {
+    let finish!: () => void;
+    const invoke = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
+      .mockRejectedValueOnce(new Error("disk locked"))
+      .mockResolvedValue(undefined);
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const writer = new SettingsWriter(() => {});
+    const settings = structuredClone(defaultSettings);
+    settings.overlay.fontSize = 36;
+    writer.markPending({ fontSize: 36 });
+    const first = writer.save(settings);
+    await Promise.resolve();
+    settings.overlay.fontSize = 42;
+    settings.overlay.lightBackground = true;
+    writer.markPending({ fontSize: 42, lightBackground: true });
+    const second = writer.save(settings);
+    finish();
+    await first;
+    await expect(second).rejects.toThrow("disk locked");
+    await writer.retry();
+    await writer.save(settings);
+    expect(invoke.mock.calls.map(([, args]) => args.editedOverlayFields)).toEqual([
+      ["fontSize"],
+      ["fontSize", "lightBackground"],
+      ["fontSize", "lightBackground"],
+      undefined,
+    ]);
+    expect(invoke.mock.calls[2][1].settings.overlay.fontSize).toBe(42);
+  });
+  it("lets the selector's capture visibility win over a queued Home edit of the same field", async () => {
+    let finish!: () => void;
+    let onCaptureVisibility!: (event: { payload: unknown }) => void;
+    const invoke = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
+      .mockResolvedValue(undefined);
+    const listen = vi.fn(async (_event: string, handler: typeof onCaptureVisibility) => {
+      onCaptureVisibility = handler;
+      return () => {};
+    });
+    vi.stubGlobal("window", { TauriBridge: { invoke, event: { listen } } });
+    const writer = new SettingsWriter(() => {});
+    let snapshot = { settings: structuredClone(defaultSettings) } as UiSnapshot;
+    await writer.listenCaptureVisibility({
+      current: () => snapshot,
+      publish: (patch) => (snapshot = { ...snapshot, ...patch }),
+    });
+    const settings = structuredClone(defaultSettings);
+    settings.overlay.fontSize = 30;
+    writer.markPending({ fontSize: 30 });
+    const first = writer.save(settings);
+    await Promise.resolve();
+    settings.overlay.showInScreenCapture = true;
+    writer.markPending({ showInScreenCapture: true });
+    const second = writer.save(settings);
+    onCaptureVisibility({ payload: false });
+    finish();
+    await Promise.all([first, second]);
+    expect(invoke.mock.calls[1][1].editedOverlayFields).toBeUndefined();
+    expect(invoke.mock.calls[1][1].settings.overlay.showInScreenCapture).toBe(false);
+    expect(snapshot.settings.overlay.showInScreenCapture).toBe(false);
+  });
+
   it("does not replay a stale subtitle pair when only the UI language changes", async () => {
     const live = { ...structuredClone(defaultSettings), uiLanguage: "en" };
     const invoke = vi.fn(async (command: string, args: Record<string, unknown>) => {
@@ -145,7 +211,7 @@ describe("SettingsWriter", () => {
     vi.stubGlobal("window", { TauriBridge: { invoke: vi.fn().mockResolvedValue(undefined) } });
     const states: SettingsSaveState[] = [];
     const writer = new SettingsWriter((state) => states.push(state));
-    writer.markPending();
+    writer.markPending({ fontSize: defaultSettings.overlay.fontSize });
     await writer.saveLanguage("zh-CN");
     expect(states.at(-1)?.kind).toBe("saving");
     await writer.save(defaultSettings);

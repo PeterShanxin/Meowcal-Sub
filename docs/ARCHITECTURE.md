@@ -518,8 +518,11 @@ Shared contracts have one owner before parallel decomposition begins:
   the liveness recovery reload (the first two button resets, unless a
   double-click reset happened in that run; `afterReset` in
   `subtitle-pin.ts`). Overlay edits use
-  field-scoped `save_settings` writes under the live config lock. Full settings
-  saves preserve the live plate preferences. The overlay reads its bound monitor
+  field-scoped `save_settings` writes under the live config lock. Home lists its
+  edited controls in `editedOverlayFields` and previews only the fields it changed.
+  The settings service keeps the live values for untouched controls, the pin,
+  and the engine registration written by setup. The setup wizard reads the
+  profile for its sample translation. The overlay reads its bound monitor
   and validated preferences together with `get_subtitle_plate`. Home reads the
   persisted `lastCaptureMonitor` through `get_settings`.
 - Tauri builds the hidden overlay window before its app setup callback runs on

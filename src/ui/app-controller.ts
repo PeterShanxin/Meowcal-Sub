@@ -16,7 +16,7 @@ import { backendUnavailablePhase } from "./home-state";
 import { ShortcutController, type ShortcutMonitor as Monitor } from "./shortcut-controller";
 import { defaultSettings, mergeSettings, recognitionPresets } from "./settings-defaults";
 import { UpdateController } from "./update-controller";
-import { SettingsWriter } from "./settings-writer";
+import { SettingsWriter, type HomeOverlayPatch } from "./settings-writer";
 import { settingsAfterRefresh } from "./settings-feedback";
 import { EngineStatusController } from "./engine-status-controller";
 import { SessionStatusController } from "./session-status-controller";
@@ -338,13 +338,13 @@ export class AppController {
       settings.translation.contextLevel = enabled ? "memoryAndRecent" : "off";
     });
   }
-  async updateOverlay(patch: Partial<AppSettings["overlay"]>): Promise<void> {
+  async updateOverlay(patch: HomeOverlayPatch): Promise<void> {
     const settings = structuredClone(this.snapshot.settings);
     settings.overlay = { ...settings.overlay, ...patch };
     this.publish({ settings });
-    this.settingsWriter.markPending();
+    this.settingsWriter.markPending(patch);
     try {
-      await window.TauriBridge.event.emit("overlay-settings-updated", settings.overlay);
+      await window.TauriBridge.event.emit("overlay-settings-updated", patch);
     } catch (error) {
       this.publish({ error: errorMessage(error) });
     }
@@ -355,6 +355,7 @@ export class AppController {
     }, 250);
   }
   async setShowInScreenCapture(enabled: boolean): Promise<void> {
+    this.settingsWriter.markPending({ showInScreenCapture: enabled });
     await this.editSettings((settings) => (settings.overlay.showInScreenCapture = enabled));
   }
   async updatePreference<K extends "minimizeToTray" | "autoCheckUpdates" | "appearance">(
