@@ -52,6 +52,9 @@ async function fixture(region: CaptureRegion | null = saved) {
   return {
     controller,
     invoke,
+    setRegion: (value: CaptureRegion) => {
+      region = value;
+    },
     failStop: () => {
       stopFailure = true;
     },
@@ -141,13 +144,17 @@ describe("session area confirmation", () => {
 
   it("does not start from coordinate changes, stray events, or elapsed selection time", async () => {
     vi.useFakeTimers();
-    const { controller, invoke, confirm, listeners } = await fixture();
+    const { controller, invoke, confirm, listeners, setRegion } = await fixture();
     const starting = controller.start();
-    listeners.get("region-selected")?.({ payload: { ...saved, y: 760 } });
+    const subtitleActivity = listeners.get("subtitle-activity");
+    expect(subtitleActivity).toBeTypeOf("function");
+    subtitleActivity?.({ payload: { sessionId: 2, captureId: 0, state: "active" } });
+    const changed = { ...saved, y: 760 };
+    setRegion(changed);
     await controller.refresh();
     await vi.advanceTimersByTimeAsync(30_000);
     expect(invoke).not.toHaveBeenCalledWith("start_translation");
-    expect(controller.current().busy).toBe("selecting");
+    expect(controller.current()).toMatchObject({ busy: "selecting", region: changed });
     confirm();
     await starting;
     expect(controller.current().running).toBe(true);

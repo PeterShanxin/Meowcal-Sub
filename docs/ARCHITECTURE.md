@@ -298,7 +298,7 @@ identifiers and storage locations remain independent of the display name.
 | Overlay presentation state | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                             | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                               |
 | Subtitle plate | `scripts/subtitle-pin.ts`, `scripts/subtitle-plate.ts` | Monitor-local placement, no-overlap fallback, pointer interaction and reset tips |
 | Overlay capture policy | `overlay/window_capture.rs`, `overlay/settings.rs` | Window-lifetime Win32 display affinity and the read-only result returned with plate settings |
-| Overlay/selector UI        | `overlay.js`, `selector.js`                                                                                                                                                                                           | Adapters only: DOM, Tauri IPC, and interaction state on top of the geometry and state owners                                                                                                 |
+| Overlay/selector UI        | `overlay.js`, `selector.js` | DOM and interaction state on top of the geometry and state owners. Commands and events use `TauriBridge`. The adapters use native window and webview APIs for DPI, cursor position, focus, and background color. |
 
 Home and Settings run the same native repair dialog. The session control lock excludes capture startup while a check is running. The app initializes the recognizer selected for the current source language in the OCR process. The translation process checks repairable assets through Core's `checkRepair` method. The initial request uses local files. Downloads require a separate action on the reported findings. Setup continues to own first-install model consent.
 
@@ -479,10 +479,13 @@ Shared contracts have one owner before parallel decomposition begins:
   Home updates both selects and preserves the live pair on unrelated saves.
   Picker dismissal uses overlay pointer-down, focus loss, Escape or frame fade.
 - Selection confirmation: `area_selection.rs` correlates each Start with an
-  explicit selector confirmation or cancellation. It delegates display validation
-  and persistence to the display-session owner. An unchanged rectangle confirms
-  normally; cancellation preserves the committed selection. Capture starts only
-  after the selector is hidden and the confirmed selection has been saved.
+  explicit selector confirmation or cancellation. `complete_area_selection`
+  resolves the pending `request_area_selection` call with its outcome. The
+  display-session owner validates and persists the selection. An unchanged
+  rectangle confirms normally. Cancellation preserves the committed selection.
+  Capture starts only after the selector is hidden and the confirmed selection
+  is saved. A standalone selector saves through `set_capture_region` and closes.
+  The overlay also uses `set_capture_region` to save frame adjustments.
 - Display targeting: `capture_target.rs` owns monitor identity, local geometry,
   pending selector tokens and restore validation. `display_monitor.rs` combines
   Tauri physical bounds/DPI with the Windows monitor device interface identity.

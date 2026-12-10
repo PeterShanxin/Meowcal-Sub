@@ -247,3 +247,36 @@ test("browser preview has no updater and identifies update diagnostics as native
     })),
   ).toEqual({ browserMode: true, hasUpdater: false, nativeOnly: true });
 });
+
+test("the bridge classifies selector and overlay IPC without HTTP routes as native-only", async ({
+  page,
+}) => {
+  await page.setContent("<!doctype html><title>Window IPC bridge</title><body></body>");
+  await page.addScriptTag({ path: bridgePath });
+  const commands = [
+    "get_area_selection_request",
+    "get_selector_snapshot",
+    "complete_area_selection",
+    "close_area_selector",
+    "set_overlay_click_through",
+    "feedback_overlay_received",
+    "get_subtitle_plate",
+  ];
+  const results = await page.evaluate(async (commands) => {
+    const { invoke, TAURI_ONLY_COMMANDS } = window.TauriBridge;
+    return Promise.all(
+      commands.map(async (command) => ({
+        command,
+        nativeOnly: TAURI_ONLY_COMMANDS.includes(command),
+        error: await invoke(command).catch((error) => error.message),
+      })),
+    );
+  }, commands);
+  expect(results).toEqual(
+    commands.map((command) => ({
+      command,
+      nativeOnly: true,
+      error: "Capture, translation, and native windows require the Windows app.",
+    })),
+  );
+});
