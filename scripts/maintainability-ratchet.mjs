@@ -24,13 +24,22 @@ function coverageScopeGrew(current = [], previous = [], stillPresent) {
 /**
  * @param {object} current baseline being proposed
  * @param {object} previous baseline it is compared against
- * @param {{ fileExists?: (relativePath: string) => boolean }} [options]
+ * @param {{
+ *   fileExists?: (relativePath: string) => boolean,
+ *   renamedFrom?: (relativePath: string) => string | undefined,
+ * }} [options]
  *   `fileExists` lets the caller say which scoped paths still exist. A module
  *   whose file was deleted has to be able to leave the scope, or a legitimate
- *   removal has no passing baseline update at all. Defaults to "everything still
- *   exists", which keeps this function pure for its unit tests.
+ *   removal has no passing baseline update at all. `renamedFrom` names the path
+ *   a file was renamed from, so a legacy ceiling can move with its file.
+ *   Both default to "nothing changed", which keeps this function pure for its
+ *   unit tests.
  */
-export function findRatchetRegressions(current, previous, { fileExists = () => true } = {}) {
+export function findRatchetRegressions(
+  current,
+  previous,
+  { fileExists = () => true, renamedFrom = () => undefined } = {},
+) {
   const violations = [];
 
   // The scope is the denominator of every coverage number. Dropping a module
@@ -92,8 +101,19 @@ export function findRatchetRegressions(current, previous, { fileExists = () => t
     }
   }
 
-  for (const relativePath of Object.keys(current.legacyFileMaxLines)) {
-    if (!Object.hasOwn(previous.legacyFileMaxLines, relativePath)) {
+  for (const [relativePath, currentCeiling] of Object.entries(current.legacyFileMaxLines)) {
+    if (Object.hasOwn(previous.legacyFileMaxLines, relativePath)) {
+      continue;
+    }
+    // A renamed legacy file keeps its exception only if the old entry is gone
+    // and the ceiling does not rise; anything else is a new hotspot.
+    const origin = renamedFrom(relativePath);
+    const moved =
+      origin !== undefined &&
+      Object.hasOwn(previous.legacyFileMaxLines, origin) &&
+      !Object.hasOwn(current.legacyFileMaxLines, origin) &&
+      currentCeiling <= previous.legacyFileMaxLines[origin];
+    if (!moved) {
       violations.push(`${relativePath}: new legacy exceptions are not allowed`);
     }
   }
