@@ -280,7 +280,7 @@ fn spawn_backend(
 
 #[path = "cpu_recovery_worker.rs"]
 mod cpu_recovery_worker;
-pub(crate) use cpu_recovery_worker::RecoveryWorker;
+pub(crate) use cpu_recovery_worker::{RecoveryWorker, RecoveryWorkerReap};
 
 /// Stop only the exact runtime child spawned by this app process.
 pub fn shutdown_owned() {

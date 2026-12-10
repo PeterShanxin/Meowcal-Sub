@@ -92,7 +92,7 @@ also ends the session.
 the island and also sets the plate's opacity. The **Subtitle style** page in the
 main window has the same **Background opacity** slider.
 
-**Unreleased — idle model release.** After you stop or exit translation, the app keeps the model ready for a quick restart. Five minutes without translation activity releases its inference resources. Your downloaded model and Automatic calibration stay on disk. The next session loads the model again.
+**Unreleased — idle model release.** After you stop or exit translation, finish Check & Repair, recalibrate, or download the accelerator, the app keeps the model ready for five quiet minutes. It then releases the model's inference resources. Your downloaded model and Automatic calibration stay on disk. The next session loads the model again.
 
 **Unreleased — overlay in the window switcher.** The overlay no longer appears
 in the taskbar, Task View, or <kbd>Alt</kbd>+<kbd>Tab</kbd>. Point at it to show
@@ -200,6 +200,9 @@ window shows them as tabs above the selected section.
 provider, project link, and model license and usage terms. The first-time setup
 still presents the provider disclosure and requires agreement to the model terms.
 Settings changes save automatically, with a four-second success notice.
+
+**Unreleased — settings saves.** Successful saves are silent. If a save fails,
+the app shows an error with a **Retry save** button.
 
 Settings can be edited once the saved
 profile loads. If reading fails, choose **Try again** to recover the saved

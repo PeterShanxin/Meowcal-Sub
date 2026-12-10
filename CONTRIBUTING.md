@@ -101,7 +101,7 @@ the default `all` run covers the complete Linux target.
 | Tauri shell | Rust formatting only; no Linux compile claim | Compile, link, commands, WebView2, native windows and lifecycle |
 | Frontend | Formatting, lint, types, production web build, coverage-enforced unit tests | Same checks plus native WebView2 behavior |
 | Browser | Real served main/setup pages with the backend offline; navigation and failure presentation in Chromium | Existing `test:browser` runs the real browser-to-Rust bridge |
-| Repository checks | Version sync, docs links, workflow policy, maintainability, dependency audit and Linux gate contracts | PowerShell verification, packaging, upgrade and environment contracts |
+| Repository checks | Version sync, docs links, workflow policy, maintainability, feedback receiver lint, dependency audit and Linux gate contracts | PowerShell verification, packaging, upgrade and environment contracts |
 | Release/installer/update | Not run | Windows packaging/preflight and manual validation |
 
 Core's Linux build explicitly rejects native OCR with

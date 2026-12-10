@@ -225,10 +225,13 @@ running halfway through its budget prompts Core to prepare a separate,
 single-threaded slot using the same mapped model. Only an actual completion
 timeout sends the next request to that slot. Waiting for readiness and translating share
 the new request's deadline. After that recovery attempt, ordinary requests return to the primary engine. A
-failed or timed-out recovery retires the auxiliary process. A primary completion in the first half of
-its budget releases the auxiliary process, as does session shutdown. Both
-explicit CPU selection and GPU fallback use this policy. Each engine tracks
-its own inference receipts. [ARM64 release measurements](../docs/evidence/2026-12-04-arm64-adaptive-cpu.md)
+failed or timed-out recovery retires the auxiliary process, as does a primary
+completion in the first half of its budget. Core reaps retired processes on a
+blocking task while returning the completion response. The recovery slot stays
+occupied until reap finishes. The `shutdown` request waits for recovery process
+exit before releasing the asset lease. Both explicit CPU selection and GPU
+fallback use this policy. Each engine tracks its own inference receipts.
+[ARM64 release measurements](../docs/evidence/2026-12-04-arm64-adaptive-cpu.md)
 
 Confirmed GPU failure emits the progress message `inferenceCpuLocked` before
 stopping the owned runtime, then loads and validates CPU. Status includes

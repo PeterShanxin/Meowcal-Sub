@@ -216,6 +216,7 @@ tests, prepares validation resources, uses the tracked Cargo and npm lockfiles,
 and includes the real browser-to-Rust bridge smoke.
 
 Both frontend gates run `npm audit --audit-level=high` against the full lockfile.
+Both also lint feedback receiver production modules and enforce their line ceilings.
 
 The Test stage runs named cargo targets, not the whole suite: `--lib` and
 `--test command_contracts`. Add new integration targets to both `verify.ps1` and

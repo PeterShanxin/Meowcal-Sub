@@ -10,17 +10,9 @@ pub async fn check_repair(
     state: State<'_, AppState>,
     allow_download: bool,
 ) -> Result<Value, String> {
-    use crate::overlay::preparation::Preparation;
-    let guard = state
+    let _maintenance = state
         .session_lifecycle
-        .control
-        .try_lock()
-        .map_err(|_| "TRANSLATION_ACTIVE")?;
-    if !matches!(*guard, Preparation::Idle | Preparation::Failed { .. })
-        || state.is_translation_running()
-    {
-        return Err("TRANSLATION_ACTIVE".into());
-    }
+        .try_lock_for_maintenance(|| state.is_translation_running())?;
     let config = state.loaded_config().await?;
     let source = config.source_language;
     let engine = ocr::session_engine(config.translation.ocr.engine, &source);
@@ -43,6 +35,8 @@ pub async fn check_repair(
             .map(|_| ())
             .map_err(|error| error.to_string())
     };
+    // Keep the idle interval from starting while the recognition check runs.
+    let _activity = core_client::idle::activity();
     let (translation, recognition) = tokio::join!(
         async {
             let result = core_client::check_repair(require, allow_download, progress).await;
@@ -70,7 +64,5 @@ pub async fn check_repair(
         }
         Err(detail) => json!({"state":"failed", "detail":detail}),
     };
-    // Repair can start a worker before the user has ever started capture.
-    core_client::idle::capture_stopped();
     Ok(report)
 }

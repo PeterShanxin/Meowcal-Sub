@@ -76,6 +76,7 @@ export async function readSubmission(request) {
     typeof issue.title !== "string" ||
     !issue.title.trim() ||
     [...issue.title].length > 120 ||
+    // eslint-disable-next-line no-control-regex -- Report titles must reject control characters.
     /[\x00-\x1f\x7f-\x9f]/.test(issue.title) ||
     typeof issue.description !== "string" ||
     !issue.description.trim() ||
