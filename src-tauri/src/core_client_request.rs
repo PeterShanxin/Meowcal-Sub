@@ -167,7 +167,7 @@ fn call_locked<T: DeserializeOwned>(
     };
     // Charge time spent waiting for the shared Core slot to the same cue.
     params.apply_cue_deadline(Instant::now())?;
-    let cue_deadline = params.cue_deadline;
+    let cue_deadline = params.cue_deadline.map(|deadline| deadline.at);
     let response = process.request(
         method,
         params,
@@ -257,10 +257,7 @@ mod cue_deadline_tests {
     fn queued_completion_charges_wait_and_preserves_early_engine_faults() {
         let now = Instant::now();
         let deadline = now + Duration::from_millis(4600);
-        let mut request = Request {
-            cue_deadline: Some(deadline),
-            ..json!({"timeoutMs": 30000}).into()
-        };
+        let mut request = Request::completion(json!({}), 30000, Some(deadline));
         let after_wait = now + Duration::from_millis(700);
         request.apply_cue_deadline(after_wait).unwrap();
         assert_eq!(request.params["timeoutMs"], 3900);
