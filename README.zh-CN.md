@@ -38,14 +38,14 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 **[从 Microsoft Store 安装](https://apps.microsoft.com/detail/9NNK2X23VLWT)**，支持 x64 和 ARM64，由商店提供更新。也可选择下方的 GitHub 安装包。
 
-**Windows 11 公开测试版 · v0.14.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.14.0)。
+**Windows 11 公开测试版 · v0.15.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.15.0)。
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.14.0/Meowcal.Sub_0.14.0_x64-setup.exe)** |
-| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.14.0/Meowcal.Sub_0.14.0_arm64-setup.exe)** |
+| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-setup.exe)** |
+| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-setup.exe)** |
 
-便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.14.0/Meowcal.Sub_0.14.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.14.0/Meowcal.Sub_0.14.0_arm64-portable.zip).
+便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-portable.zip).
 
 MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 更新版本请看[最新应用发布页](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest)。
@@ -105,10 +105,8 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 
 新版 Core 接入后，Automatic 会在符合条件的本地后端上各翻译两条短字幕。受支持的骁龙电脑首次开始翻译时可选择下载加速组件。设置中可以查看测量结果或重新校准。
 
-**当前发行版的 GPU 支持因架构而异。** ARM64 的 Adreno 加速仅对已验证的硬件／驱动组合启用，
-GPU 就绪检查超时后可尝试 CPU 回退。x64 版只在有独立显卡时使用 Vulkan，否则在 CPU 上运行；GPU 就绪检查超时后同样可尝试 CPU 回退。
-无论哪种架构，如果 GPU 翻译出现异常，可以选择 **Settings → Translation → Profile → Compatibility**。
-[GPU 兼容性说明 →](docs/USAGE.zh-CN.md#不同架构的-gpu-支持有何区别)
+**自动模式会测试这台电脑可用的翻译硬件。** Windows x64 可以使用兼容的 Vulkan 显卡；受支持的骁龙电脑也可以使用可选的 NPU 组件。想用 CPU，可以在「设置 → 翻译 → 配置 → 兼容」切换。
+[兼容性说明 →](docs/USAGE.zh-CN.md#不同架构的-gpu-支持有何区别)
 
 ## 隐私与联网
 
@@ -116,16 +114,12 @@ GPU 就绪检查超时后可尝试 CPU 回退。x64 版只在有独立显卡时�
 | --- | --- |
 | 圈选区域的画面捕获、文字识别、翻译推理和悬浮显示 | 引擎／模型安装或修复下载、必要的 Windows 识别语言安装，以及应用更新检查与下载 |
 
-捕获、识别和翻译在本机运行。v0.14.0 的反馈表单会在发送前展示哪些内容会发布到
-GitHub 公开 Issue，包括标题和描述。你选中发送的加密诊断资料只有维护者能看。
-Issue 关闭 30 天后，服务端会删除加密副本。
+捕获、识别和翻译在本机运行。反馈表单会预览即将公开到 GitHub Issue 的 Markdown 正文、正文截图和你设为公开的文件。应用和 Windows 版本默认公开，可取消勾选。你选择发送的私密附件和诊断资料会加密，仅维护者可查看；Issue 关闭 30 天后，服务端会删除加密副本。
 
 生产日志默认记录支持代码、耗时和计数，不记录字幕文字。
 本地日志设置可主动开启“详细”级别，在本机保留截图、OCR 文本和翻译结果，
 总量上限 256 MiB。这些文件可能包含隐私内容，不会自动上传。
 安装好引擎和识别语言后，OCR 与翻译可以离线运行；在线视频本身仍可能需要联网。
-
-**尚未发布。** 反馈表单可预览即将公开的 Markdown 正文、正文截图和你设为公开的文件。其余附件及选中的诊断资料会加密，仅维护者可查看。公开 Issue 默认附带应用和 Windows 版本，可取消勾选。
 
 应用启动时至多每天自动检查一次更新，也可以在
 **Settings → Engine and updates → Check for updates** 手动检查。

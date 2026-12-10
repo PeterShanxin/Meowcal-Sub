@@ -39,14 +39,14 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 **[Install from Microsoft Store](https://apps.microsoft.com/detail/9NNK2X23VLWT)** for x64 or ARM64 and get updates through the Store. For standalone GitHub installers, choose your PC below.
 
-**Windows 11 public beta · v0.14.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.14.0).
+**Windows 11 public beta · v0.15.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.15.0).
 
 | Your PC | Installer |
 | --- | --- |
-| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.14.0/Meowcal.Sub_0.14.0_x64-setup.exe)** |
-| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.14.0/Meowcal.Sub_0.14.0_arm64-setup.exe)** |
+| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-setup.exe)** |
+| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-setup.exe)** |
 
-Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.14.0/Meowcal.Sub_0.14.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.14.0/Meowcal.Sub_0.14.0_arm64-portable.zip).
+Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-portable.zip).
 
 MSI installers and `SHA256SUMS.txt` are on the release page. For newer versions,
 use [the latest application release](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest).
@@ -114,12 +114,8 @@ Translation is not instant or error-free; speed depends on your PC and the text.
 
 With the upcoming Core, Automatic measures two short translations on each eligible local backend. On supported Snapdragon PCs, Start offers the optional accelerator once. Settings shows the measured choice and lets you recalibrate.
 
-**GPU support in the current release differs by architecture.** ARM64 gates Adreno acceleration to
-validated hardware/drivers and can retry on CPU after a GPU readiness timeout.
-The x64 build uses Vulkan only on a discrete GPU, runs on CPU otherwise, and can
-also retry on CPU after a GPU readiness timeout. If GPU translation misbehaves on either
-architecture, choose **Settings → Translation → Profile → Compatibility**.
-[GPU compatibility details →](docs/USAGE.md#how-does-gpu-support-differ-by-architecture)
+**Automatic tests the translation hardware available on your PC.** Windows x64 can use a compatible Vulkan GPU. On supported Snapdragon PCs, Meowcal can also use the optional NPU component. Choose **Settings → Translation → Profile → Compatibility** to use the CPU.
+[Compatibility details →](docs/USAGE.md#how-does-gpu-support-differ-by-architecture)
 
 ## Privacy, without the fine-print surprise
 
@@ -127,19 +123,13 @@ architecture, choose **Settings → Translation → Profile → Compatibility**.
 | --- | --- |
 | Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, Windows recognition-language installation when needed, and application update checks/downloads |
 
-Capture, recognition, and translation run locally. In v0.14.0, the feedback form
-shows what will go into a public GitHub issue before you send it, including the
-title and description. Only maintainers can open the encrypted diagnostics you
-choose to send. The service deletes its encrypted copy 30 days after the issue
-closes.
+Capture, recognition, and translation run locally. The feedback form previews what will appear in your public GitHub issue, including Markdown, inline screenshots and files you choose to share. The app and Windows versions are included unless you clear them. Selected private attachments and diagnostics are encrypted for maintainers; the service deletes its encrypted copy 30 days after the issue closes.
 
 Production logs record support codes, timings, and counts, not subtitle text by default.
 The Local logs setting can opt into Verbose capture images, OCR text,
 and translations stored only on this PC, capped at 256 MiB. Treat those files as private.
 Once the engine and recognition language are installed, OCR and translation
 can run offline; online video playback may still need its own connection.
-
-**Unreleased.** Feedback previews your public Markdown, inline screenshots, and files you choose to share. Other attachments and selected diagnostics are encrypted for maintainers. The app and Windows versions are included in the public issue unless you clear them.
 
 Update checks run on app startup at most once a day, or when you choose
 **Settings → Engine and updates → Check for updates**. An application update is
