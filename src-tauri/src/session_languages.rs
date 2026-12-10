@@ -186,7 +186,7 @@ mod tests {
         });
         let path = folder.join("config.json");
         let mut initial = AppConfig::default();
-        initial.translation.foundry_local.model = Some("fixture".into());
+        initial.translation.local_engine.model = Some("fixture".into());
         let live = Mutex::new(initial.clone());
         let save = |result: Result<(), String>| {
             persist_pair(&live, "fr-FR".into(), "de-DE".into(), |next| {
@@ -195,7 +195,7 @@ mod tests {
                     ("fr-FR", "de-DE")
                 );
                 assert_eq!(
-                    next.translation.foundry_local.model.as_deref(),
+                    next.translation.local_engine.model.as_deref(),
                     Some("fixture")
                 );
                 result?;
@@ -218,7 +218,7 @@ mod tests {
             ("fr-FR", "de-DE")
         );
         assert_eq!(
-            reloaded.translation.foundry_local.model.as_deref(),
+            reloaded.translation.local_engine.model.as_deref(),
             Some("fixture")
         );
     }

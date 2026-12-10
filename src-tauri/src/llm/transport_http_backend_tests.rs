@@ -1,5 +1,5 @@
 use super::*;
-use crate::llm::foundry_local::FoundryLocalBackend;
+use crate::llm::local_engine::LocalEngineBackend;
 use crate::llm::TranslatorBackend;
 
 use super::transport_http_mock::{
@@ -41,7 +41,7 @@ async fn probe_timeout_is_a_warmup_result_not_an_error() -> Result<(), Box<dyn s
     let snapshot = backend.probe_snapshot().ok_or("snapshot must exist")?;
     assert!(matches!(
         snapshot.result,
-        crate::llm::FoundryProbeResult::Timeout
+        crate::llm::LocalEngineProbeResult::Timeout
     ));
     Ok(())
 }
@@ -59,7 +59,7 @@ async fn probe_success_records_the_probe_snapshot() -> Result<(), Box<dyn std::e
     let snapshot = backend.probe_snapshot().ok_or("snapshot must exist")?;
     assert!(matches!(
         snapshot.result,
-        crate::llm::FoundryProbeResult::Success
+        crate::llm::LocalEngineProbeResult::Success
     ));
     assert!(snapshot.last_success_ms.is_some());
     Ok(())
@@ -96,10 +96,10 @@ async fn a_connection_closed_without_response_is_a_request_failure(
 
 #[tokio::test]
 async fn check_health_is_false_without_a_service_url() {
-    let backend = FoundryLocalBackend::new(crate::config::FoundryLocalConfig {
+    let backend = LocalEngineBackend::new(crate::config::LocalEngineConfig {
         model: Some("m1:v1".to_string()),
         endpoint_url: None,
-        ..crate::config::FoundryLocalConfig::default()
+        ..crate::config::LocalEngineConfig::default()
     });
 
     assert!(!backend.check_health().await);

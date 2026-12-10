@@ -11,10 +11,10 @@ use std::sync::{Arc, Mutex};
 #[tokio::test(start_paused = true)]
 async fn all_context_tiers_time_out_and_the_chain_falls_back_to_mock() {
     let mut config = base_config();
-    config.foundry_local.timeout_ms = 100;
+    config.local_engine.timeout_ms = 100;
     let backends: Vec<Box<dyn TranslatorBackend>> = vec![
         Box::new(TestBackend {
-            id: BackendId::FoundryLocal,
+            id: BackendId::LocalEngine,
             available: true,
             ready_state: ReadyState::Ready,
             response: Ok("slow".to_string()),
@@ -64,9 +64,9 @@ async fn all_context_tiers_time_out_and_the_chain_falls_back_to_mock() {
 #[tokio::test(start_paused = true)]
 async fn a_degraded_tier_persists_across_translations() {
     let mut config = base_config();
-    config.foundry_local.timeout_ms = 100;
+    config.local_engine.timeout_ms = 100;
     let backend = ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![
             ScriptedStep::Hang,
             ScriptedStep::Ok("first".to_string()),
@@ -84,7 +84,7 @@ async fn a_degraded_tier_persists_across_translations() {
     let first = manager
         .translate_with_context("你好", "zh-CN", "en-US", Some("session context"))
         .await;
-    assert_eq!(first.backend_used, BackendId::FoundryLocal);
+    assert_eq!(first.backend_used, BackendId::LocalEngine);
     assert_eq!(first.translated, "first");
     let first_degraded = first
         .warnings
@@ -100,7 +100,7 @@ async fn a_degraded_tier_persists_across_translations() {
     let second = manager
         .translate_with_context("你好", "zh-CN", "en-US", Some("session context"))
         .await;
-    assert_eq!(second.backend_used, BackendId::FoundryLocal);
+    assert_eq!(second.backend_used, BackendId::LocalEngine);
     assert_eq!(second.translated, "second");
     let second_degraded = second
         .warnings

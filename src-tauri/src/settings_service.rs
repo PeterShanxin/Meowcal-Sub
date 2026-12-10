@@ -184,7 +184,7 @@ pub async fn save(
     })?;
 
     crate::logging_settings::apply(updated.logging.level);
-    crate::core_client::select_cpu_only(updated.translation.foundry_local.cpu_only)
+    crate::core_client::select_cpu_only(updated.translation.local_engine.cpu_only)
 }
 
 /// A locale edit changes only its own field. Whole-settings snapshots from
@@ -316,11 +316,11 @@ pub(crate) fn merge_home_settings(
         updated.unmodelled.remove(LAST_UPDATE_CHECK);
     }
 
-    let engine = &mut updated.translation.foundry_local;
-    engine.preserve_managed_runtime_from(&live.translation.foundry_local);
+    let engine = &mut updated.translation.local_engine;
+    engine.preserve_managed_runtime_from(&live.translation.local_engine);
     engine
         .engine_cache_root
-        .clone_from(&live.translation.foundry_local.engine_cache_root);
+        .clone_from(&live.translation.local_engine.engine_cache_root);
 }
 
 #[cfg(test)]

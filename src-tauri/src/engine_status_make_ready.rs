@@ -1,14 +1,14 @@
 // The browser development profile keeps its legacy Foundry CLI flow.
 
 use super::EngineStatusSnapshot;
-use crate::config::FoundryLocalConfig;
+use crate::config::LocalEngineConfig;
 use crate::llm::{
-    FoundryLocalBackend, FoundryLocalPhase, TranslatorBackend, FAST_PROBE_TIMEOUT_MS,
+    LocalEngineBackend, LocalEnginePhase, TranslatorBackend, FAST_PROBE_TIMEOUT_MS,
     SLOW_PROBE_TIMEOUT_MS,
 };
 use std::time::{Duration, Instant};
 
-pub(super) async fn make_ready_legacy_http(config: FoundryLocalConfig) -> EngineStatusSnapshot {
+pub(super) async fn make_ready_legacy_http(config: LocalEngineConfig) -> EngineStatusSnapshot {
     let configured_model = config.model.clone();
     let configured_timeout_ms = config.timeout_ms as u64;
     let steady_probe_timeout_ms = configured_timeout_ms.clamp(5_000, SLOW_PROBE_TIMEOUT_MS);
@@ -17,16 +17,16 @@ pub(super) async fn make_ready_legacy_http(config: FoundryLocalConfig) -> Engine
         match tokio::task::spawn_blocking({
             let config = config.clone();
             move || {
-                let backend = FoundryLocalBackend::new(config);
-                let cli_available = FoundryLocalBackend::is_cli_available();
+                let backend = LocalEngineBackend::new(config);
+                let cli_available = LocalEngineBackend::is_cli_available();
                 if cli_available {
                     backend.ensure_service_running();
                 }
                 backend.refresh_service_status();
-                let service_url = FoundryLocalBackend::get_service_url_from_cli();
+                let service_url = LocalEngineBackend::get_service_url_from_cli();
                 let service_running = service_url.is_some();
                 let models = if service_running {
-                    FoundryLocalBackend::get_cached_models_from_cli()
+                    LocalEngineBackend::get_cached_models_from_cli()
                 } else {
                     Vec::new()
                 };
@@ -45,7 +45,7 @@ pub(super) async fn make_ready_legacy_http(config: FoundryLocalConfig) -> Engine
         {
             Ok(parts) => parts,
             Err(_) => {
-                let backend = FoundryLocalBackend::new(config);
+                let backend = LocalEngineBackend::new(config);
                 (
                     backend,
                     false,
@@ -75,7 +75,7 @@ pub(super) async fn make_ready_legacy_http(config: FoundryLocalConfig) -> Engine
     let started = Instant::now();
     let max_total = Duration::from_secs(90);
     let mut attempt = 0usize;
-    let mut phase = FoundryLocalPhase::Preparing;
+    let mut phase = LocalEnginePhase::Preparing;
     let mut last_error: Option<String> = None;
 
     while started.elapsed() < max_total {
@@ -88,37 +88,37 @@ pub(super) async fn make_ready_legacy_http(config: FoundryLocalConfig) -> Engine
 
         match backend.probe_chat_completions(timeout_ms).await {
             Ok(true) => {
-                phase = FoundryLocalPhase::Ready;
+                phase = LocalEnginePhase::Ready;
                 last_error = None;
                 break;
             }
             Ok(false) => {
-                phase = FoundryLocalPhase::Preparing;
+                phase = LocalEnginePhase::Preparing;
             }
             Err(e) => {
-                phase = FoundryLocalPhase::Error;
+                phase = LocalEnginePhase::Error;
                 last_error = Some(e.to_string());
             }
         }
 
         backend.refresh_service_status();
-        service_url = FoundryLocalBackend::get_service_url_from_cli();
+        service_url = LocalEngineBackend::get_service_url_from_cli();
         service_running = service_url.is_some();
         models = if service_running {
-            FoundryLocalBackend::get_cached_models_from_cli()
+            LocalEngineBackend::get_cached_models_from_cli()
         } else {
             Vec::new()
         };
 
         if !service_running {
-            phase = FoundryLocalPhase::NotRunning;
+            phase = LocalEnginePhase::NotRunning;
             break;
         }
 
         tokio::time::sleep(Duration::from_millis(1500)).await;
     }
 
-    if phase != FoundryLocalPhase::Ready {
+    if phase != LocalEnginePhase::Ready {
         if let Some(err) = last_error {
             notes = format!("{notes} Last error: {err}");
         } else {

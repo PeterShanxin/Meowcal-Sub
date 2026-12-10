@@ -64,7 +64,7 @@ async fn repeated_wrong_language_answers_stop_after_one_quality_retry() {
 #[tokio::test]
 async fn language_recovery_cannot_exceed_the_attempt_limit() {
     let backend = ScriptedBackend::new(
-        BackendId::FoundryLocal,
+        BackendId::LocalEngine,
         vec![ScriptedStep::ManagedOk("下一班列车将在五分钟后到站".into())],
     );
     let runner = TranslationAttemptRunner::new(
@@ -267,7 +267,7 @@ async fn output_is_judged_against_the_clipped_source_the_model_saw() {
     let rambling: String = (0..2000u32)
         .filter_map(|offset| char::from_u32(0x4E00 + offset))
         .collect();
-    let backend = ScriptedBackend::new(BackendId::FoundryLocal, vec![ScriptedStep::Ok(rambling)]);
+    let backend = ScriptedBackend::new(BackendId::LocalEngine, vec![ScriptedStep::Ok(rambling)]);
     let runner = TranslationAttemptRunner::new(
         AttemptPolicy {
             eligibility: crate::translation_eligibility::Eligibility::AnyText,

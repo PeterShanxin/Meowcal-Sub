@@ -7,7 +7,7 @@ use super::translation_attempt::{AttemptBudget, AttemptPolicy};
 use super::translation_planner::{ContextTier, TieredOutcome, TieredPlan, TranslationPlanner};
 use crate::config::{ContextLevel, TranslationConfig};
 use crate::llm::{
-    BackendId, BackendInfo, FoundryLocalBackend, MockBackend, ReadyState, TranslationContext,
+    BackendId, BackendInfo, LocalEngineBackend, MockBackend, ReadyState, TranslationContext,
     TranslationDiagnostics, TranslationDiagnosticsState, TranslationDisplayState,
     TranslationOutcome, TranslatorBackend,
 };
@@ -24,8 +24,8 @@ const DEFAULT_BACKEND_TIMEOUT_MS: u64 = 2500;
 use crate::pipeline_deadline::backend_budget;
 
 const MAX_TRANSLATION_INPUT_CHARS: usize = 2000;
-const FOUNDRY_TRANSIENT_MAX_RETRIES: usize = 2;
-const FOUNDRY_TRANSIENT_RETRY_DELAY_MS: u64 = 600;
+const LOCAL_ENGINE_TRANSIENT_MAX_RETRIES: usize = 2;
+const LOCAL_ENGINE_TRANSIENT_RETRY_DELAY_MS: u64 = 600;
 
 // Context-tier progression (degradation on timeout/slow success, effective
 // tier persistence) lives in `llm/translation_planner.rs`; this module owns
@@ -39,7 +39,7 @@ pub struct TranslationManager {
     backend_timeout_ms: u64,
     /// Session translation context (shared across calls)
     context: Arc<RwLock<TranslationContext>>,
-    /// Effective context tier to use for Foundry Local requests.
+    /// Effective context tier to use for local engine requests.
     /// Stored as u8 for atomic operations, use ContextTier::from_u8() to read.
     context_tier: AtomicU8,
     recent_translations: Arc<Mutex<RecentTranslations>>,
@@ -52,9 +52,9 @@ impl TranslationManager {
         _app: AppHandle,
         diagnostics: Arc<Mutex<TranslationDiagnosticsState>>,
     ) -> Self {
-        // Fallback order: Foundry Local -> Mock (pass-through)
+        // Fallback order: local engine -> Mock (pass-through)
         let backends: Vec<Box<dyn TranslatorBackend>> = vec![
-            Box::new(FoundryLocalBackend::new(config.foundry_local.clone())),
+            Box::new(LocalEngineBackend::new(config.local_engine.clone())),
             Box::new(MockBackend::new()),
         ];
 
@@ -78,9 +78,9 @@ impl TranslationManager {
 
     /// Detect appropriate context budget based on model
     fn detect_context_budget(config: &TranslationConfig) -> usize {
-        if config.enable_foundry_local {
-            if let Some(ref model) = config.foundry_local.model {
-                if let Some(window) = FoundryLocalBackend::get_model_context_window(model) {
+        if config.enable_local_engine {
+            if let Some(ref model) = config.local_engine.model {
+                if let Some(window) = LocalEngineBackend::get_model_context_window(model) {
                     let percent = (config.context_budget_percent.clamp(5, 30) as f32) / 100.0;
                     let budget = (window as f32 * percent) as usize;
                     debug!(
@@ -143,13 +143,13 @@ impl TranslationManager {
                     };
                 }
 
-                // Add phase for Foundry Local (fast check, no probe)
-                let phase = if backend.id() == BackendId::FoundryLocal && enabled {
-                    // Safe downcast to get phase - we know it's a FoundryLocalBackend
+                // Add phase for the local engine (fast check, no probe)
+                let phase = if backend.id() == BackendId::LocalEngine && enabled {
+                    // Safe downcast to get phase - we know it's a LocalEngineBackend
                     // Use phase() which doesn't perform a network probe
-                    let foundry = FoundryLocalBackend::new(self.config.foundry_local.clone());
-                    foundry.refresh_service_status();
-                    Some(foundry.phase())
+                    let local_engine = LocalEngineBackend::new(self.config.local_engine.clone());
+                    local_engine.refresh_service_status();
+                    Some(local_engine.phase())
                 } else {
                     None
                 };
@@ -177,8 +177,8 @@ impl TranslationManager {
     /// Attributed to the local engine because that is the call that was holding
     /// the slot, and the only one whose speed the viewer can act on.
     pub fn record_abandoned(&self, waited_ms: u128) {
-        let backend = if self.config.enable_foundry_local {
-            BackendId::FoundryLocal
+        let backend = if self.config.enable_local_engine {
+            BackendId::LocalEngine
         } else {
             BackendId::Mock
         };
@@ -330,17 +330,17 @@ impl TranslationManager {
             let started = Instant::now();
             let timeout_ms = self.timeout_ms_for_backend(id);
             let total_timeout = Duration::from_millis(timeout_ms).min(backend_budget());
-            if id == BackendId::FoundryLocal {
+            if id == BackendId::LocalEngine {
                 // Core drains an active request after its caller times out. On CPU,
                 // give generation the remaining budget before abandoning its answer.
-                let cap_ms = if super::core_translation::runs_on_cpu(&self.config.foundry_local) {
+                let cap_ms = if super::core_translation::runs_on_cpu(&self.config.local_engine) {
                     timeout_ms
                 } else {
                     DEFAULT_BACKEND_TIMEOUT_MS
                 };
                 let attempt_policy = AttemptPolicy {
-                    max_attempts: 1 + FOUNDRY_TRANSIENT_MAX_RETRIES,
-                    retry_delay_ms: FOUNDRY_TRANSIENT_RETRY_DELAY_MS,
+                    max_attempts: 1 + LOCAL_ENGINE_TRANSIENT_MAX_RETRIES,
+                    retry_delay_ms: LOCAL_ENGINE_TRANSIENT_RETRY_DELAY_MS,
                     contexted_attempt_cap_ms: cap_ms,
                     uncontexted_attempt_cap_ms: cap_ms,
                     prompt_max_context_chars: self.config.prompt_max_context_chars,
@@ -348,7 +348,7 @@ impl TranslationManager {
                     eligibility: self.config.eligibility(),
                 };
                 if let Some(outcome) = self
-                    .try_foundry_with_context(
+                    .try_local_engine_with_context(
                         backend,
                         text,
                         source_language,
@@ -598,30 +598,30 @@ impl TranslationManager {
 
     fn is_enabled(&self, id: BackendId) -> bool {
         match id {
-            BackendId::FoundryLocal => self.config.enable_foundry_local,
+            BackendId::LocalEngine => self.config.enable_local_engine,
             BackendId::Mock => self.config.allow_mock_fallback,
         }
     }
 
     fn ordered_backend_ids(&self) -> Vec<BackendId> {
-        // Fallback order: Foundry Local -> Mock (pass-through)
-        vec![BackendId::FoundryLocal, BackendId::Mock]
+        // Fallback order: local engine -> Mock (pass-through)
+        vec![BackendId::LocalEngine, BackendId::Mock]
     }
 
     fn timeout_ms_for_backend(&self, id: BackendId) -> u64 {
         let timeout_ms = match id {
-            BackendId::FoundryLocal => self.config.foundry_local.timeout_ms as u64,
+            BackendId::LocalEngine => self.config.local_engine.timeout_ms as u64,
             BackendId::Mock => self.backend_timeout_ms,
         };
         timeout_ms.clamp(1, 120_000)
     }
 
-    /// Attempt translation with Foundry Local, degrading context tier on slow responses/timeouts.
+    /// Attempt translation with the local engine, degrading context tier on slow responses/timeouts.
     ///
     /// Returns `Some(outcome)` on success, `None` if all context tiers failed (caller should
     /// try next backend in fallback chain).
     #[allow(clippy::too_many_arguments)]
-    async fn try_foundry_with_context(
+    async fn try_local_engine_with_context(
         &self,
         backend: &dyn TranslatorBackend,
         text: &str,

@@ -16,7 +16,7 @@ pub(crate) const TRANSLATION_DEADLINE: Duration = Duration::from_secs(5);
 /// 400ms is enough only because the fallback is `MockBackend`, an in-process
 /// copy of the source line with no I/O, and because that last attempt carries no
 /// `timeout()` of its own - so it needs time to *return*, not time to work. A
-/// fallback that did real work, such as a network backend added behind Foundry,
+/// fallback that did real work, such as a network backend added behind the local engine,
 /// would need this raised and a cap of its own.
 const FALLBACK_RESERVE_MS: u64 = 400;
 

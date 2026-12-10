@@ -5,10 +5,10 @@ use crate::config::CaptureRegion;
 #[test]
 fn background_update_clock_leaves_engine_preferences_and_newer_settings_intact() {
     let mut live = AppConfig::default();
-    live.translation.foundry_local.cpu_only = true;
+    live.translation.local_engine.cpu_only = true;
     set_last_update_check(&mut live, 12345);
 
-    assert!(live.translation.foundry_local.cpu_only);
+    assert!(live.translation.local_engine.cpu_only);
     assert_eq!(live.unmodelled[LAST_UPDATE_CHECK], 12345);
 
     // A settings save from a webview that started before the check must not
@@ -35,9 +35,9 @@ use crate::engine_config::ManagedLocalRuntimeConfig;
 
 fn installed_engine() -> AppConfig {
     let mut config = AppConfig::default();
-    config.translation.foundry_local.model = Some("HY-MT1.5-1.8B-Q4_K_M".to_string());
-    config.translation.foundry_local.endpoint_url = Some("http://127.0.0.1:11436".to_string());
-    config.translation.foundry_local.managed_runtime = Some(ManagedLocalRuntimeConfig {
+    config.translation.local_engine.model = Some("HY-MT1.5-1.8B-Q4_K_M".to_string());
+    config.translation.local_engine.endpoint_url = Some("http://127.0.0.1:11436".to_string());
+    config.translation.local_engine.managed_runtime = Some(ManagedLocalRuntimeConfig {
         kind: "hy-mt".to_string(),
         executable_path: r"D:\engine\llama-server.exe".to_string(),
         model_path: r"D:\engine\model.gguf".to_string(),
@@ -140,24 +140,24 @@ fn geometry_is_left_alone_when_there_is_no_window_to_measure() {
 #[test]
 fn an_installed_engine_survives_settings_that_do_not_mention_it() {
     let mut live = installed_engine();
-    live.translation.foundry_local.engine_cache_root = Some(r"D:\Meowcal".into());
+    live.translation.local_engine.engine_cache_root = Some(r"D:\Meowcal".into());
     let mut stale = AppConfig::default();
-    stale.translation.foundry_local.engine_cache_root = Some(r"E:\Meowcal".into());
+    stale.translation.local_engine.engine_cache_root = Some(r"E:\Meowcal".into());
 
     let merged = merge_app_owned_state(stale, None, None, &live, false, &[]);
 
     assert_eq!(
-        merged.translation.foundry_local.model,
-        live.translation.foundry_local.model
+        merged.translation.local_engine.model,
+        live.translation.local_engine.model
     );
     assert_eq!(
-        merged.translation.foundry_local.endpoint_url,
-        live.translation.foundry_local.endpoint_url
+        merged.translation.local_engine.endpoint_url,
+        live.translation.local_engine.endpoint_url
     );
-    assert!(merged.translation.foundry_local.managed_runtime.is_some());
+    assert!(merged.translation.local_engine.managed_runtime.is_some());
     assert_eq!(
-        merged.translation.foundry_local.engine_cache_root,
-        live.translation.foundry_local.engine_cache_root
+        merged.translation.local_engine.engine_cache_root,
+        live.translation.local_engine.engine_cache_root
     );
 }
 
@@ -207,7 +207,7 @@ fn stale_home_save_preserves_the_plate_and_overlay_edits_preserve_home_settings(
     live.overlay.font_size = 36;
     edit.apply(&mut live.overlay);
     assert_eq!(live.overlay.font_size, 36);
-    assert!(live.translation.foundry_local.managed_runtime.is_some());
+    assert!(live.translation.local_engine.managed_runtime.is_some());
     let merged = merge_app_owned_state(AppConfig::default(), None, None, &live, false, &[]);
     assert_eq!(
         serde_json::to_value(merged.overlay.subtitle_plate).unwrap(),

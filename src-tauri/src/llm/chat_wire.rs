@@ -3,7 +3,7 @@
 // =============================================================================
 // The engine speaks the OpenAI chat-completions dialect. These are the parts of
 // it this app sends and reads, kept apart from the backend that drives them so
-// the wire contract can be tested without a server and so `foundry_local` is
+// the wire contract can be tested without a server and so `local_engine` is
 // about behaviour rather than serde attributes.
 //
 // Everything optional here is optional on purpose. An engine that omits a field

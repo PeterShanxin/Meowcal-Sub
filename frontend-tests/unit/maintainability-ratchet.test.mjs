@@ -46,6 +46,33 @@ describe("maintainability ratchet", () => {
   });
 });
 
+describe("legacy file renames", () => {
+  const renamed = (current) =>
+    findRatchetRegressions(current, previous, {
+      renamedFrom: (relativePath) =>
+        relativePath === "src/renamed.js" ? "src/legacy.js" : undefined,
+    });
+
+  it("lets a legacy ceiling move with its renamed file", () => {
+    const current = structuredClone(previous);
+    delete current.legacyFileMaxLines["src/legacy.js"];
+    current.legacyFileMaxLines["src/renamed.js"] = 500;
+
+    expect(renamed(current)).toEqual([]);
+  });
+
+  it("rejects a rename that raises the ceiling or keeps the old entry", () => {
+    const raised = structuredClone(previous);
+    delete raised.legacyFileMaxLines["src/legacy.js"];
+    raised.legacyFileMaxLines["src/renamed.js"] = 501;
+    const duplicated = structuredClone(previous);
+    duplicated.legacyFileMaxLines["src/renamed.js"] = 500;
+
+    expect(renamed(raised)).toEqual(["src/renamed.js: new legacy exceptions are not allowed"]);
+    expect(renamed(duplicated)).toEqual(["src/renamed.js: new legacy exceptions are not allowed"]);
+  });
+});
+
 describe("coverage scope", () => {
   it("rejects dropping a module from the measured scope", () => {
     const current = structuredClone(previous);

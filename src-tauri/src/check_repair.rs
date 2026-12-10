@@ -16,7 +16,7 @@ pub async fn check_repair(
     let config = state.loaded_config().await?;
     let source = config.source_language;
     let engine = ocr::session_engine(config.translation.ocr.engine, &source);
-    let require = config.translation.foundry_local.model.is_some();
+    let require = config.translation.local_engine.model.is_some();
     let progress_app = app.clone();
     let progress = Arc::new(move |line: String| {
         let _ = progress_app.emit_to("main", "repair-progress", line);
