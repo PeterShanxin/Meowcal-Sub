@@ -567,7 +567,8 @@ Shared contracts have one owner before parallel decomposition begins:
   native hide for `OVERLAY_FAREWELL_GRACE` while `island-farewell.ts` plays the
   island's goodbye, and leaves the main window where it was; Exit to Home after
   a failure folds normally and restores and focuses the main window. The main
-  controller consumes `translation-exited` to return to Home with a stopped session;
+  controller consumes `translation-exited` to mark the session stopped, and
+  switches to Home only when its `returnHome` payload is set by Exit to Home;
   browser mode returns `501`. `overlay-island.js` owns control visibility,
   pending/error presentation, and DOM wiring over the shared geometry rules.
 - Overlay keyboard input: `overlay/window_focus.rs` keeps the overlay a native

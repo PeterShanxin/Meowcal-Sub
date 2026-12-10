@@ -135,7 +135,7 @@ describe("session status reports", () => {
     const app = harness();
     const unlisten = await app.controller.listen();
     app.activity(1, 60, "waiting");
-    app.emit("translation-exited", null);
+    app.emit("translation-exited", { returnHome: true });
     expect(app.current()).toMatchObject({
       screen: "home",
       running: false,
@@ -210,7 +210,7 @@ describe("session status reports", () => {
       await app.controller.listen();
       if (reason) app.emit("capture-status", { isError: true, message: reason });
       app.emit("translation-interrupted", { sessionId: 3 });
-      app.emit("translation-exited", null);
+      app.emit("translation-exited", { returnHome: true });
       expect(app.current()).toMatchObject({
         screen: "home",
         running: false,

@@ -53,7 +53,7 @@ pub async fn exit_translation(
         OVERLAY_FAREWELL_GRACE
     };
     stop_session(&state, &app, grace).await?;
-    let main = crate::window_lifecycle::announce_exit(&app)?;
+    let main = crate::window_lifecycle::announce_exit(&app, return_home)?;
     if return_home {
         main.unminimize().map_err(|e| e.to_string())?;
         main.show().map_err(|e| e.to_string())?;
