@@ -33,6 +33,7 @@ struct Session {
     inference: crate::inference_health::InferenceHealth,
     reclaimed: bool,
     cpu_worker: Option<hy_mt_runtime::RecoveryWorker>,
+    cpu_worker_reap: Option<hy_mt_runtime::RecoveryWorkerReap>,
 }
 
 #[derive(Default)]
@@ -176,6 +177,7 @@ impl Service {
             inference: Default::default(),
             reclaimed: false,
             cpu_worker: None,
+            cpu_worker_reap: None,
         });
         Ok(result)
     }
@@ -206,6 +208,9 @@ impl Session {
         self.inference.reset_engine();
         self.endpoint = None;
         self.cpu_worker = None;
+        if let Some(reap) = self.cpu_worker_reap.take() {
+            reap.finish();
+        }
         self.acceleration = None;
         self.npu_timed_out = false;
         self.lease = None;

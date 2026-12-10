@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use super::{recovering, recovery_failed, Request, Transport, TRANSLATION};
+use super::{idle, recovering, recovery_failed, Request, Transport, TRANSLATION};
 use serde_json::{json, Value};
 
 pub(crate) const CUE_TIMEOUT: &str = "CORE_CUE_TIMEOUT";
@@ -88,13 +88,16 @@ pub(super) fn call_async<T: DeserializeOwned + Send + 'static>(
     drain_active_on_drop: bool,
 ) -> impl std::future::Future<Output = Result<T, String>> {
     let params = params.into();
-    let consuming = std::ptr::eq(slot, &TRANSLATION)
-        && super::idle::request_uses_model(method, params.params["action"].as_str());
-    let activity = consuming.then(super::idle::activity);
+    let model_use = if std::ptr::eq(slot, &TRANSLATION) {
+        idle::request_model_use(method, params.params["action"].as_str())
+    } else {
+        None
+    };
+    let activity = model_use.is_some().then(idle::activity);
+    let maintenance = model_use == Some(idle::ModelUse::Maintenance);
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();
-    let install = if consuming && matches!(method, "install" | "checkRepair" | "configureAutomatic")
-    {
+    let install = if maintenance || (model_use.is_some() && method == "install") {
         super::readiness::Install::begin().map(Some)
     } else {
         Ok(None)
@@ -113,6 +116,9 @@ pub(super) fn call_async<T: DeserializeOwned + Send + 'static>(
         )
     });
     async move {
+        // The caller still holds the session transition lock. The worker's
+        // activity keeps the model warm if cancellation leaves it draining.
+        let _maintenance = maintenance.then(|| scopeguard::guard((), |_| idle::arm_release()));
         let mut guard = CancelOnDrop {
             flag: cancelled,
             armed: true,
