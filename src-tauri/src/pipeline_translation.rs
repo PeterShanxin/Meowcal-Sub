@@ -357,6 +357,10 @@ impl Translator {
             timestamp: timestamp(),
             model_ms: model_started.elapsed().as_millis() as u64,
             total_ms: job.frame.started.elapsed().as_millis() as u64,
+            acceleration: (backend_used == BackendId::LocalEngine)
+                .then(crate::core_client::cached_status)
+                .flatten()
+                .and_then(|status| status.acceleration),
         })
     }
 }

@@ -439,7 +439,9 @@ Shared contracts have one owner before parallel decomposition begins:
   for the first translated line. Later gaps use the 15-second activity threshold.
   `translation-island.ts` presents preparation, the language pair for 2.4 seconds
   from session start, waiting, controls, interruption and failure. Only translated lines from the bound session
-  contribute to the five-line median of `totalMs`.
+  contribute to the five-line median of `totalMs`. A local-engine line also
+  carries `acceleration` (`cpu`, `gpu` or `npu`) from Core's cached status; the
+  island names the latest one beside the median.
 - Start preparation: Rust owns the request under `SessionLifecycle.control`.
   Check & Repair, manual calibration and accelerator download reserve the same
   lock through completion. Maintenance requires idle or failed preparation and

@@ -93,6 +93,10 @@ export const overlayMessages = {
   "overlay.waiting": { en: "Waiting for subtitles…", "zh-CN": "正在等待字幕…" },
   "overlay.preparing": { en: "Loading the translation model…", "zh-CN": "正在加载翻译模型…" },
   "overlay.seconds": { en: "{seconds} s", "zh-CN": "{seconds} 秒" },
+  "overlay.latencySeconds": { en: "Latency {seconds} s", "zh-CN": "延迟 {seconds} 秒" },
+  "overlay.backend.npu": { en: "NPU accelerated", "zh-CN": "NPU 加速" },
+  "overlay.backend.gpu": { en: "GPU accelerated", "zh-CN": "GPU 加速" },
+  "overlay.backend.cpu": { en: "Running on CPU", "zh-CN": "CPU 运行" },
   "overlay.recentLatency": {
     en: "Median capture-to-translation time over the last five translated lines",
     "zh-CN": "最近五句字幕从捕获到译文输出的耗时中位数",

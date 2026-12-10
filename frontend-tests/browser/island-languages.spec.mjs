@@ -75,7 +75,7 @@ test("both columns apply immediately, swap on collision, and reset the plate and
   await expect(pair).toHaveAccessibleName("German to Chinese (Simplified)");
   await expect(pair).toBeFocused();
   await expect(pair).toHaveClass(/flash/);
-  await expect(page.locator(".island-face:not([inert]) .island-time")).toHaveText("0.3 s");
+  await expect(page.locator(".island-face:not([inert]) .island-time")).toHaveText("Latency 0.3 s");
   await page.clock.runFor(1200);
   await expect(pair).not.toHaveClass(/flash/);
 });

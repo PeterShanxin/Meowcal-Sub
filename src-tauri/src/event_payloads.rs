@@ -36,6 +36,9 @@ pub(crate) struct TranslationPayload {
     /// Surfaced so the overlay can show where the wait actually goes rather
     /// than leaving latency to guesswork.
     pub total_ms: u64,
+    /// Hardware Core translated this line on: `cpu`, `gpu` or `npu`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub acceleration: Option<String>,
 }
 
 impl TranslationPayload {
@@ -123,6 +126,7 @@ impl TranslationPayload {
             timestamp: now_ms(),
             model_ms: 0,
             total_ms: 0,
+            acceleration: None,
         }
     }
 }
