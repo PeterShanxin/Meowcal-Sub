@@ -462,6 +462,11 @@ installed engine immediately. To revisit the choice, open **Settings → Engine
 and updates → Automatic acceleration**. Compatibility runs translation on CPU.
 The current release pin determines which controls appear.
 
+**Unreleased — lighter Automatic choice.** When several backends translate
+fast enough for subtitles, Automatic picks the one that uses the least CPU and
+memory, so a Snapdragon PC usually translates on the NPU. After updating,
+Automatic measures again once.
+
 Earlier Core packages use the following GPU rules.
 
 **ARM64:** Adreno acceleration is gated to validated hardware/driver combinations.

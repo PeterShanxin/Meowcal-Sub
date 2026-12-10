@@ -166,9 +166,11 @@ Handle errors by their effect on the process:
 An API 1 Core advertising `automaticProfile` measures two fixed Chinese-to-English
 subtitle translations on each eligible installed backend, sequentially. Setup
 and the first uncached offline `ready` use the same GGUF and prompts. The Core
-limits the comparison to 45 seconds. Candidates must finish both translations
-with plausible meaning and a clean stop. It considers the slower cue, then
-worker CPU time and private commit for candidates within 15% of the fastest.
+limits the comparison to 45 seconds. Each candidate first translates one
+unscored warm-up cue. Candidates must then finish both scored translations
+with plausible meaning and a clean stop. Among candidates whose slower scored
+cue is within 50% of the fastest, it prefers lower worker CPU time, then lower
+private commit, then lower latency.
 Low system headroom defers measurement. Compatibility selects CPU directly.
 
 The partition's `automatic-profile.v1.json` holds only the authored probe

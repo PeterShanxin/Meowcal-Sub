@@ -87,12 +87,15 @@ async fn trial(
     lane: Backend,
 ) -> Result<(String, Trial), String> {
     let endpoint = launch(paths, runtime, manifest, lane).await?;
+    // The first cue after launch includes one-time graph and cache setup that
+    // differs by backend; score only warm cues.
+    crate::completion::sample(&endpoint, &manifest.model.id).await?;
     let before = automatic::resources();
     let started = Instant::now();
-    crate::completion::sample(&endpoint, &manifest.model.id).await?;
+    crate::completion::calibration_sample(&endpoint, &manifest.model.id).await?;
     let first = started.elapsed();
     let second = Instant::now();
-    crate::completion::calibration_sample(&endpoint, &manifest.model.id).await?;
+    crate::completion::sample(&endpoint, &manifest.model.id).await?;
     let latency = first.max(second.elapsed());
     let after = automatic::resources();
     Ok((

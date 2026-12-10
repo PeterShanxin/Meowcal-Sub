@@ -47,7 +47,7 @@ pub(crate) fn fingerprint(paths: &HyMtInstallPaths) -> String {
     let mut hash = Sha256::new();
     // Increment with changes to the probes or scoring. Artifact and launch policy pins
     // are already part of the embedded manifests.
-    hash.update(b"automatic-v1");
+    hash.update(b"automatic-v2");
     hash.update(crate::protocol::CORE_VERSION);
     hash.update(include_bytes!("../config/engine-manifest.v1.json"));
     hash.update(include_bytes!("../config/snapdragon-htp.v1.json"));
@@ -135,11 +135,12 @@ pub(crate) fn claim(path: &Path) -> bool {
 
 pub(crate) fn select(trials: &[Trial]) -> Option<Backend> {
     let fastest = trials.iter().map(|t| t.latency_ms).min()?;
-    // A one-cue difference inside 15% can be normal jitter. Prefer less CPU
-    // competition and private commit within that band, then lower latency.
+    // Within half again the fastest warm cue, every lane keeps up with subtitles.
+    // There, CPU competition with capture and OCR matters more than a faster cue,
+    // so prefer less worker CPU time and private commit, then lower latency.
     trials
         .iter()
-        .filter(|t| t.latency_ms <= fastest.saturating_mul(115) / 100)
+        .filter(|t| t.latency_ms <= fastest.saturating_mul(150) / 100)
         .min_by_key(|t| {
             (
                 t.cpu_ms.unwrap_or(u64::MAX) / 25,
@@ -222,22 +223,33 @@ mod tests {
         fs::remove_dir(dir).unwrap();
     }
 
+    fn trial(backend: Backend, latency_ms: u64, private_mib: u64, cpu_ms: u64) -> Trial {
+        Trial {
+            backend,
+            latency_ms,
+            private_mib: Some(private_mib),
+            cpu_ms: Some(cpu_ms),
+        }
+    }
+
     #[test]
-    fn slower_lane_only_wins_inside_the_noise_band() {
-        let cpu = Trial {
-            backend: Backend::Cpu,
-            latency_ms: 100,
-            private_mib: Some(1000),
-            cpu_ms: Some(100),
-        };
-        let mut npu = Trial {
-            backend: Backend::Npu,
-            latency_ms: 110,
-            private_mib: Some(200),
-            cpu_ms: Some(10),
-        };
+    fn slower_lane_only_wins_inside_the_keep_up_band() {
+        let cpu = trial(Backend::Cpu, 100, 1000, 100);
+        let mut npu = trial(Backend::Npu, 150, 200, 10);
         assert_eq!(select(&[cpu.clone(), npu.clone()]), Some(Backend::Npu));
-        npu.latency_ms = 116;
+        npu.latency_ms = 151;
         assert_eq!(select(&[cpu, npu]), Some(Backend::Cpu));
+    }
+
+    #[test]
+    fn a_snapdragon_laptop_with_a_faster_cpu_still_selects_the_npu() {
+        // Snapdragon X Elite calibration, 2026-12-09: the CPU lane was fastest,
+        // but it used about 5x the worker CPU time and 10x the private commit.
+        let trials = [
+            trial(Backend::Npu, 365, 146, 578),
+            trial(Backend::Cpu, 267, 1521, 3204),
+            trial(Backend::Gpu, 725, 1940, 218),
+        ];
+        assert_eq!(select(&trials), Some(Backend::Npu));
     }
 }
