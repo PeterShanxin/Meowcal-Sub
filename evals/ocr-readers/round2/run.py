@@ -49,102 +49,102 @@ def dump(path, data):
     tmp.replace(path)
 
 
-def acquire(root, output, app, core, tag, reader):
+def acquire(root, output, app, core, tag, reader, backoff):
     directory = output / (tag+"_"+reader.replace(":", "-"))
     directory.mkdir(exist_ok=True)
     if (directory / "accepted.json").exists():
-        return
+        return True
     owner = os.getpid()
     monitor = Monitor()
-    number = len(list(directory.glob("attempt-*")))
+    number = len(list(directory.glob("attempt-*"))) + 1
+    audit = dict(tag=tag, reader=reader, preflight=[], samples=0, peakForeignCores=0, violations={})
+    quiet = 0
+    clear_since = None
+    wait_seconds = 60 if backoff or number > 1 else 0
+    last = None
     while True:
-        number += 1
-        audit = dict(tag=tag, reader=reader, preflight=[], samples=0, peakForeignCores=0, violations={})
-        quiet = 0
-        clear_since = None
-        wait_seconds = 60 if number > 1 else 0
-        last = None
+        sample = monitor.sample(owner)
+        classes = sample["classes"]
+        if classes:
+            quiet = 0
+            clear_since = None
+            wait_seconds = 60
+            audit["preflight"].clear()
+            for name in classes:
+                audit.setdefault("waitSamples", {}).setdefault(name, 0)
+                audit["waitSamples"][name] += 1
+        else:
+            quiet += 1
+            if clear_since is None:
+                clear_since = time.monotonic()
+            audit["preflight"].append(sample)
+            audit["preflight"] = audit["preflight"][-3:]
+        if classes != last and classes:
+            print("Waiting:", ", ".join(classes), flush=True)
+        last = classes
+        if quiet >= 3 and time.monotonic()-clear_since >= wait_seconds:
+            break
+        time.sleep(2)
+    attempt = directory / f"attempt-{number:03d}"
+    attempt.mkdir()
+    print(tag, reader, attempt.name, flush=True)
+    command = ["node", HERE.parent / "run.mjs", "--round2", "--app", app, "--core", core,
+               "--tag", tag, "--reader", reader, "--root", root,
+               "--output", (attempt / "native").relative_to(root),
+               "--guardStop", attempt / "stop-after-leg", "--staged"]
+    with (attempt / "driver.log").open("w", encoding="utf-8") as log:
+        proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+        started = ended = False
+        quiet_after_setup = []
+        audit["setupWaitSamples"] = {}
+        slots = []
+        audit["peakParkedServerCores"] = 0
         while True:
-            sample = monitor.sample(owner)
-            classes = sample["classes"]
-            if classes:
-                quiet = 0
-                clear_since = None
-                wait_seconds = 60
-                audit["preflight"].clear()
-                for name in classes:
-                    audit.setdefault("waitSamples", {}).setdefault(name, 0)
-                    audit["waitSamples"][name] += 1
-            else:
-                quiet += 1
-                if clear_since is None:
-                    clear_since = time.monotonic()
-                audit["preflight"].append(sample)
-                audit["preflight"] = audit["preflight"][-3:]
-            if classes != last and classes:
-                print("Waiting:", ", ".join(classes), flush=True)
-            last = classes
-            if quiet >= 3 and time.monotonic()-clear_since >= wait_seconds:
+            if not slots and (attempt/"staged.ready").exists():
+                slots = load(attempt/"slots.json")
+            active_file = attempt/"active-app"
+            active = int(active_file.read_text()) if active_file.exists() else None
+            sample = monitor.sample(owner, slots, active)
+            if not started and (attempt / "staged.ready").exists():
+                if sample["classes"]:
+                    quiet_after_setup.clear()
+                    for name in sample["classes"]:
+                        audit["setupWaitSamples"][name] = audit["setupWaitSamples"].get(name, 0)+1
+                else:
+                    quiet_after_setup.append(sample)
+                if len(quiet_after_setup) >= 3:
+                    audit["preparationPreflight"] = audit["preflight"]
+                    audit["preflight"] = quiet_after_setup[-3:]
+                    (attempt / "start-comparison").touch()
+                    started = True
+            elif started and not ended:
+                audit["samples"] += 1
+                audit["peakForeignCores"] = max(audit["peakForeignCores"], sample["foreignCores"])
+                audit["peakParkedServerCores"] = max(audit["peakParkedServerCores"], sample["parkedServerCores"])
+                for name in sample["classes"]:
+                    audit["violations"][name] = audit["violations"].get(name, 0) + 1
+                if sample["classes"] and not (attempt / "stop-after-leg").exists():
+                    (attempt / "stop-after-leg").touch()
+                    print("Finishing current leg, then discarding comparison:", sample["classes"], flush=True)
+                if (attempt / "measurement-ended").exists():
+                    (attempt / "close-sessions").touch()
+                    ended = True
+            if proc.poll() is not None:
                 break
             time.sleep(2)
-        attempt = directory / f"attempt-{number:03d}"
-        attempt.mkdir()
-        print(tag, reader, attempt.name, flush=True)
-        command = ["node", HERE.parent / "run.mjs", "--round2", "--app", app, "--core", core,
-                   "--tag", tag, "--reader", reader, "--root", root,
-                   "--output", (attempt / "native").relative_to(root),
-                   "--guardStop", attempt / "stop-after-leg", "--staged"]
-        with (attempt / "driver.log").open("w", encoding="utf-8") as log:
-            proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
-            started = ended = False
-            quiet_after_setup = []
-            audit["setupWaitSamples"] = {}
-            slots = []
-            audit["peakParkedServerCores"] = 0
-            while True:
-                if not slots and (attempt/"staged.ready").exists():
-                    slots = load(attempt/"slots.json")
-                active_file = attempt/"active-app"
-                active = int(active_file.read_text()) if active_file.exists() else None
-                sample = monitor.sample(owner, slots, active)
-                if not started and (attempt / "staged.ready").exists():
-                    if sample["classes"]:
-                        quiet_after_setup.clear()
-                        for name in sample["classes"]:
-                            audit["setupWaitSamples"][name] = audit["setupWaitSamples"].get(name, 0)+1
-                    else:
-                        quiet_after_setup.append(sample)
-                    if len(quiet_after_setup) >= 3:
-                        audit["preparationPreflight"] = audit["preflight"]
-                        audit["preflight"] = quiet_after_setup[-3:]
-                        (attempt / "start-comparison").touch()
-                        started = True
-                elif started and not ended:
-                    audit["samples"] += 1
-                    audit["peakForeignCores"] = max(audit["peakForeignCores"], sample["foreignCores"])
-                    audit["peakParkedServerCores"] = max(audit["peakParkedServerCores"], sample["parkedServerCores"])
-                    for name in sample["classes"]:
-                        audit["violations"][name] = audit["violations"].get(name, 0) + 1
-                    if sample["classes"] and not (attempt / "stop-after-leg").exists():
-                        (attempt / "stop-after-leg").touch()
-                        print("Finishing current leg, then discarding comparison:", sample["classes"], flush=True)
-                    if (attempt / "measurement-ended").exists():
-                        (attempt / "close-sessions").touch()
-                        ended = True
-                if proc.poll() is not None:
-                    break
-                time.sleep(2)
-        audit["exit"] = proc.returncode
-        dump(attempt / "load.json", audit)
-        if proc.returncode:
-            raise RuntimeError(f"Native playback failed. See {attempt.name}/driver.log")
-        if not audit["violations"] and ended:
-            dump(directory / "accepted.json", dict(attempt=attempt.name))
-            monitor.counters.close()
-            return
-        if not ended:
-            raise RuntimeError("Comparison did not finish its measured interval")
-        print("Discarding comparison:", audit["violations"], flush=True)
+    audit["exit"] = proc.returncode
+    dump(attempt / "load.json", audit)
+    if proc.returncode:
+        raise RuntimeError(f"Native playback failed. See {attempt.name}/driver.log")
+    if not audit["violations"] and ended:
+        dump(directory / "accepted.json", dict(attempt=attempt.name))
+        monitor.counters.close()
+        return True
+    if not ended:
+        raise RuntimeError("Comparison did not finish its measured interval")
+    print("Discarding comparison:", audit["violations"], flush=True)
+    monitor.counters.close()
+    return False
 
 
 if __name__ == "__main__":
@@ -166,5 +166,15 @@ if __name__ == "__main__":
     if marker.exists() and load(marker) != header:
         sys.exit("Run identity changed. Use a new output directory.")
     dump(marker, header)
-    for tag, reader in plan:
-        acquire(root, output, app, core, tag, reader)
+    def folder(pair):
+        return output / (pair[0]+"_"+pair[1].replace(":", "-"))
+
+    pending = [pair for pair in plan if not (folder(pair)/"accepted.json").exists()]
+    pending.sort(key=lambda pair:(len(list(folder(pair).glob("attempt-*"))), pair[0] != "ko"))
+    backoff = any(output.glob("*/*/load.json"))
+    while pending:
+        tag, reader = pending.pop(0)
+        passed_load_check = acquire(root, output, app, core, tag, reader, backoff)
+        backoff = not passed_load_check
+        if backoff:
+            pending.append((tag, reader))

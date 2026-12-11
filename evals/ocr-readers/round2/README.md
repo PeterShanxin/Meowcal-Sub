@@ -27,8 +27,13 @@ $py = "$root\reader-venv\Scripts\python.exe"
 ```
 
 The runner reads Windows process IDs, parent IDs and CPU counters in one
-snapshot through the Windows Performance Data Helper API. It waits for three clear samples before launching a
-comparison. During playback it excludes the acquisition process and its
+snapshot through the Windows Performance Data Helper API. It checks for a
+quiet host, prepares one idle app and CPU translation service per leg, and
+takes another three clear samples before starting the first OCR reader.
+Each app has a separate WebView and free service port. Only one reader and
+translation queue runs at a time. Other apps remain parked until the last
+leg ends. The guard records the parked servers' CPU use as well. During
+playback it excludes the acquisition process and its
 children (player, app, Core and translation server) from foreign CPU usage.
 Translation servers and compiler processes block immediately when observed.
 The guard stores sample counts, the highest observed foreign CPU usage in
