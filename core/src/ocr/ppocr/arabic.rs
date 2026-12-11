@@ -34,15 +34,28 @@ pub(super) fn logical_rows(readings: impl Iterator<Item = Reading>) -> Vec<Readi
     fragments.sort_by_key(|(b, _)| b.y0 + b.y1);
     let mut rest = fragments.as_mut_slice();
     let mut rows = Vec::new();
-    while let Some((anchor, _)) = rest.first() {
+    let shares_row = |a: &TextBox, b: &TextBox| {
+        let overlap = a.y1.min(b.y1) - a.y0.max(b.y0);
+        2 * overlap >= (a.y1 - a.y0).min(b.y1 - b.y0)
+    };
+    while let Some(&(first, _)) = rest.first() {
         // Compare against one box so a chain of small offsets cannot pull the
-        // next subtitle row into this one. Short glyphs can share a tall row.
+        // next subtitle row into this one. A short raised quote can sort
+        // first, so measure against the tallest box that shares its row:
+        // a baseline period overlaps the words even when it misses the quote.
+        let anchor = rest.iter().take_while(|(b, _)| shares_row(&first, b)).fold(
+            first,
+            |tallest, (b, _)| {
+                if b.y1 - b.y0 > tallest.y1 - tallest.y0 {
+                    *b
+                } else {
+                    tallest
+                }
+            },
+        );
         let count = rest
             .iter()
-            .take_while(|(b, _)| {
-                let overlap = anchor.y1.min(b.y1) - anchor.y0.max(b.y0);
-                2 * overlap >= (anchor.y1 - anchor.y0).min(b.y1 - b.y0)
-            })
+            .take_while(|(b, _)| shares_row(&anchor, b))
             .count();
         let (row, next) = rest.split_at_mut(count);
         row.sort_by_key(|(b, _)| b.x0);

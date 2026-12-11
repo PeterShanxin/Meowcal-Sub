@@ -162,6 +162,24 @@ fn detached_sentence_punctuation_attaches_in_the_row_direction() {
 }
 
 #[test]
+fn raised_quotes_and_a_baseline_period_stay_on_the_word_row() {
+    let rows = logical_rows(
+        [
+            fragment(0, 32, 8, ".", 1.0),
+            fragment(60, 0, 8, "\"", 1.0),
+            fragment(120, 0, 40, "رون", 1.0),
+            fragment(180, 0, 8, "\"", 1.0),
+            fragment(240, 0, 40, "لاق", 1.0),
+            fragment(240, 70, 40, "انه", 1.0),
+        ]
+        .into_iter(),
+    );
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].1 .0, "قال \"نور\".");
+    assert_eq!(rows[1].1 .0, "هنا");
+}
+
+#[test]
 fn half_height_overlap_joins_touching_rows_stay_separate() {
     let rows = logical_rows(
         [
