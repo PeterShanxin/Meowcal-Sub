@@ -46,8 +46,10 @@ export function setupProgress(line: string): string | null {
   if (line === "Verifying the HY-MT model...") return t("Verifying the model…");
   if (line.startsWith("Checking Windows,")) return t("Checking this PC…");
   if (line.startsWith("Downloading the translation runtime")) return t("Downloading engine…");
-  if (line === "Preparing the bundled translation runtime..." ||
-      line.startsWith("Installing or repairing the translation runtime"))
+  if (
+    line === "Preparing the bundled translation runtime..." ||
+    line.startsWith("Installing or repairing the translation runtime")
+  )
     return t("Installing engine…");
   if (line.startsWith("Downloading Tencent HY-MT")) return t("Downloading model…");
   if (line.startsWith("Warming up and checking")) return t("Checking the engine…");
