@@ -57,8 +57,7 @@ impl Session {
             translation
         };
         #[cfg(feature = "ppocr")]
-        let packs =
-            crate::ocr_packs::check(&self.paths.root, options.allow_download, progress).await;
+        let packs = crate::ocr_packs::check(&self.paths.root).await;
         #[cfg(not(feature = "ppocr"))]
         let packs: Vec<Value> = Vec::new();
         Ok(

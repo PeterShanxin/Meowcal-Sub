@@ -48,6 +48,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
+    parser.add_argument("--baseline-core", type=Path, help="Core executable used by the baseline example")
+    parser.add_argument("--candidate-core", type=Path, help="Core executable used by the candidate example")
+    parser.add_argument("--engine", choices=("windows", "ppOcrV6"), default="windows")
+    parser.add_argument("--interval-ms", type=int, default=0, help="Time between calls (0 for saturation)")
     parser.add_argument("--fixtures", type=Path, required=True, help="fixtures.json")
     parser.add_argument("--baseline-reader", help="embedded, pack:ID, or a Windows language tag")
     parser.add_argument("--candidate-reader", help="embedded, pack:ID, or a Windows language tag")
@@ -60,6 +64,10 @@ def main() -> None:
     args = parser.parse_args()
     if min(args.runs, args.warmup, args.blocks, args.timeout) < 1:
         parser.error("runs, warmup, blocks and timeout must be positive")
+    if args.interval_ms < 0:
+        parser.error("interval-ms must be nonnegative")
+    cores = {lane: path.resolve(strict=True) for lane, path in
+             (("baseline", args.baseline_core), ("candidate", args.candidate_core)) if path}
     executables = {"baseline": args.baseline.resolve(strict=True),
                    "candidate": args.candidate.resolve(strict=True)}
     args.output = args.output.resolve()
@@ -72,8 +80,10 @@ def main() -> None:
         "executables": {name: {"path": str(path), "sha256": digest(path)}
                         for name, path in executables.items()},
         "coreExecutable": os.environ.get("MEOWCAL_CORE_EXECUTABLE"),
-        "readers": {"baseline": args.baseline_reader or "fixture Windows language",
-                    "candidate": args.candidate_reader or "fixture Windows language"},
+        "engine": args.engine, "intervalMs": args.interval_ms,
+        "readers": {"baseline": args.baseline_reader or args.engine,
+                    "candidate": args.candidate_reader or args.engine},
+        "coreExecutables": {lane: {"path": str(path), "sha256": digest(path)} for lane, path in cores.items()},
         "runsPerBlock": args.runs, "warmupPerBlock": args.warmup,
         "abbaCycles": args.blocks, "cases": [],
     }
@@ -94,17 +104,23 @@ def main() -> None:
             for block, lane in enumerate(["baseline", "candidate", "candidate", "baseline"] * args.blocks):
                 stem = f"{fixture['name']}-{policy}-{block:02d}-{lane}"
                 output = args.output / f"{stem}.json"
+                default_reader = "ppOcrV6" if args.engine == "ppOcrV6" else fixture["language"]
+                reader = getattr(args, f"{lane}_reader") or default_reader
                 command = [str(executables[lane]), str(pixels), str(fixture["width"]),
-                           str(fixture["height"]), getattr(args, f"{lane}_reader") or fixture["language"], policy,
+                           str(fixture["height"]), reader, policy,
                            str(args.runs), str(args.warmup), str(output)]
+                if args.interval_ms:
+                    command.append(str(args.interval_ms))
+                env = os.environ.copy()
+                if args.storage:
+                    env["MEOWCAL_BENCH_STORAGE"] = str(args.storage.resolve(strict=True))
+                if lane in cores:
+                    env["MEOWCAL_CORE_EXECUTABLE"] = str(cores[lane])
                 started = time.perf_counter()
                 print(stem, flush=True)
                 with (args.output / f"{stem}.log").open("w", encoding="utf-8") as log:
-                    env = os.environ.copy()
-                    if args.storage:
-                        env["MEOWCAL_BENCH_STORAGE"] = str(args.storage.resolve(strict=True))
-                    subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                   check=True, timeout=args.timeout)
+                    subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
+                                   check=True, timeout=args.timeout, env=env)
                 result = json.loads(output.read_text(encoding="utf-8"))
                 if len(result["samplesMs"]) != args.runs or len(result["outputs"]) != args.runs:
                     raise ValueError(f"Incomplete measured samples: {output}")

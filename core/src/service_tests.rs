@@ -160,13 +160,11 @@ async fn pack_requests_report_unknown_missing_and_damaged_without_installing() {
         .unwrap()
         .iter()
         .any(|p| p["installed"] == true && p["id"] == "korean"));
-    let repair = service.handle(repair(false), &progress).await.unwrap();
-    let findings = repair["recognitionPacks"].as_array().unwrap();
-    assert_eq!(findings.len(), 1);
-    assert_eq!(findings[0]["state"], "failed");
-    assert_eq!(findings[0]["id"], "korean");
-    assert!(findings[0]["detail"]
-        .as_str()
-        .unwrap()
-        .contains("verified local copy"));
+    for allow in [false, true] {
+        let result = service.handle(repair(allow), &progress).await.unwrap();
+        assert_eq!(
+            result["recognitionPacks"],
+            json!([{"id":"korean","state":"needsDownload"}])
+        );
+    }
 }

@@ -63,7 +63,7 @@ declare global {
 async function start(
   page: Page,
   failOnce: boolean | string = false,
-  history: { records?: HistoryFixture[]; unavailable?: boolean } = {},
+  history: { records?: HistoryFixture[]; unavailable?: boolean; openerUnavailable?: boolean } = {},
 ) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -115,6 +115,7 @@ async function start(
         }
         if (command === "plugin:opener|open_url") {
           window.feedbackOpened.push((args as { url: string }).url);
+          if (history.openerUnavailable) throw Error("Offline GitHub fixture");
           return undefined as T;
         }
         if (command === "feedback_history_list") {
@@ -252,6 +253,20 @@ test("successful feedback appears in history after reopening the dialog", async 
   await expect(record).toContainText("Moonrise at the observatory");
   await expect(record).toContainText("Translation quality");
   await expect(record).not.toContainText("The last line");
+});
+
+test("a GitHub link failure does not discard a confirmed issue", async ({ page }) => {
+  await start(page, false, { openerUnavailable: true });
+  await compose(page);
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
+  await historyButton(page).click();
+  const panel = historyPanel(page);
+  await panel.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(panel.getByRole("alert")).toHaveText("Could not open the link.");
+  await expect(panel.getByRole("listitem")).toContainText("#482");
+  await expect.poll(() => page.evaluate(() => window.feedbackRequests.length)).toBe(1);
 });
 
 test("a history storage error leaves the posted issue receipt available", async ({ page }) => {

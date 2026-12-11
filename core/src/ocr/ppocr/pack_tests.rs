@@ -19,7 +19,13 @@ fn pack_output_must_declare_the_dictionary_classes_before_inference() {
     assert!(pack::validate_classes(None, 525).is_err());
     assert_eq!(CHARSET.lines().count(), 18708);
     assert_eq!(tests::engine().charset.len(), 18709);
-    assert!(pack::validate_classes(Some(&[Fixed(1), Fixed(40), Fixed(18710)]), 18709).is_ok());
+    let model = &tests::engine().recognizer;
+    let shape = model
+        .node_info(model.output_ids()[0])
+        .unwrap()
+        .shape()
+        .unwrap();
+    pack::validate_classes(Some(&shape), 18709).unwrap();
 }
 
 #[test]
@@ -53,7 +59,8 @@ fn seed_sibling(pack: &ocr_packs::Pack, source: &Path) {
         .join(format!("{}_PP-OCRv5_mobile_rec", pack.id));
     let onnx = std::fs::read(models.join("inference.onnx")).unwrap();
     ocr_packs::tests::verify_yaml(pack, &models.join("inference.yml"));
-    ocr_packs::tests::seed(pack, source, &onnx);
+    // The released 0.3.0 partition supplied the dictionary from its executable.
+    ocr_packs::tests::seed_model_only(pack, source, &onnx);
     assert_eq!(pack.read_model(source).unwrap(), onnx);
 }
 
@@ -72,6 +79,8 @@ async fn manage(
 #[tokio::test]
 #[ignore = "requires the seven pinned OCR spike models"]
 async fn real_pack_models_match_all_seven_dictionaries() {
+    let frames: Vec<Frame> =
+        serde_json::from_slice(&std::fs::read(spike().join("frames.json")).unwrap()).unwrap();
     let base = Base::new();
     let source = base.partition("sub2", "1.0.0");
     let root = base.partition("sub1", "1.0.0");
@@ -90,7 +99,35 @@ async fn real_pack_models_match_all_seven_dictionaries() {
         assert_eq!(shape.len(), 3);
         assert_eq!(shape[0], 2);
         assert!(shape[1] > 0);
-        assert_eq!(shape[2], pin.charset().unwrap().len() + 1);
+        assert_eq!(shape[2], pin.charset(&root).unwrap().len() + 1);
+        let language = match pin.id.as_str() {
+            "korean" => "ko",
+            "eslav" => "ru",
+            "cyrillic" => "kk",
+            "devanagari" => "hi",
+            id => id,
+        };
+        let mut samples = Vec::new();
+        for frame in frames.iter().filter(|frame| frame.lang == language) {
+            let bytes =
+                std::fs::read(spike().join("frames").join(format!("{}.bgra", frame.id))).unwrap();
+            let image = within_bounds(&Bgr::from_bgra(&bytes, 1280, 720));
+            let crops: Vec<_> = engine
+                .detect(&image)
+                .unwrap()
+                .iter()
+                .map(|b| crop(&image, b))
+                .collect();
+            assert!(!crops.is_empty());
+            if samples.is_empty() {
+                engine.recognize(&crops).unwrap();
+            }
+            let start = Instant::now();
+            engine.recognize(&crops).unwrap();
+            samples.push(start.elapsed().as_secs_f64() * 1000.);
+        }
+        assert_eq!(samples.len(), 10);
+        eprintln!("{} crop samples ms {samples:.3?}", pin.id);
     }
 }
 
@@ -123,7 +160,7 @@ async fn real_pack_korean_survives_upgrades_and_rollback_and_reads_nine_frames()
     for next in [&second, &third] {
         reclaim(next).await;
         pin.read_model(next).unwrap();
-        pin.charset().unwrap();
+        pin.charset(next).unwrap();
     }
     assert!(!first.exists() && !second.exists());
     let frames: Vec<Frame> =

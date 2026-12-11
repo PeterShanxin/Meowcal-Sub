@@ -62,6 +62,7 @@ impl ArtifactKind {
 
 enum DownloadError {
     Retry(String),
+    Unavailable(String),
     Stop(String),
 }
 
@@ -95,40 +96,76 @@ pub(super) async fn download_with_client(
     expected_size: Option<u64>,
     kind: ArtifactKind,
 ) -> Result<(), String> {
-    let label = kind.label();
     let part = target.with_extension("download.part");
+    download_part(
+        client,
+        progress,
+        url,
+        &part,
+        expected_size,
+        kind,
+        DOWNLOAD_ATTEMPTS,
+    )
+    .await
+    .map_err(DownloadError::message)?;
+    finish_download(&part, target, kind).await
+}
+
+impl DownloadError {
+    fn message(self) -> String {
+        match self {
+            Self::Retry(message) | Self::Unavailable(message) | Self::Stop(message) => message,
+        }
+    }
+}
+
+mod verified;
+pub(crate) use verified::download_verified_model;
+
+async fn download_part(
+    client: &Client,
+    progress: &(dyn Fn(String) + Send + Sync),
+    url: &str,
+    part: &Path,
+    expected_size: Option<u64>,
+    kind: ArtifactKind,
+    attempts: usize,
+) -> Result<(), DownloadError> {
+    let label = kind.label();
     let mut last_bucket = None;
-    for attempt in 1..=DOWNLOAD_ATTEMPTS {
+    let mut attempt = 1;
+    loop {
         match download_attempt(
             client,
             progress,
             url,
-            &part,
+            part,
             expected_size,
             kind,
             &mut last_bucket,
         )
         .await
         {
-            Ok(()) => break,
-            Err(DownloadError::Retry(_)) if attempt < DOWNLOAD_ATTEMPTS => {
+            Err(DownloadError::Retry(_)) if attempt < attempts => {
                 if kind.reports_estimate() {
                     progress(format!("{label} download reconnecting."));
                 }
                 tokio::time::sleep(Duration::from_millis(500 * attempt as u64)).await;
+                attempt += 1;
             }
-            Err(DownloadError::Stop(message) | DownloadError::Retry(message)) => {
-                return Err(message)
-            }
+            result => return result,
         }
     }
+}
 
+async fn finish_download(part: &Path, target: &Path, kind: ArtifactKind) -> Result<(), String> {
+    let label = kind.label();
     if target.exists() {
         fs::remove_file(target)
             .await
             .map_err(|error| format!("ENGINE_REPLACE_TARGET: {label}: {error}"))?;
     }
-    fs::rename(&part, target)
+    fs::rename(part, target)
         .await
         .map_err(|error| format!("ENGINE_DOWNLOAD_FINALIZE: {label}: {error}"))
 }
@@ -188,6 +225,11 @@ async fn download_attempt(
                 )
             {
                 DownloadError::Retry(message)
+            } else if matches!(
+                status,
+                StatusCode::FORBIDDEN | StatusCode::NOT_FOUND | StatusCode::GONE
+            ) {
+                DownloadError::Unavailable(message)
             } else {
                 DownloadError::Stop(message)
             },
