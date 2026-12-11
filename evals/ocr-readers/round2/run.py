@@ -1,0 +1,129 @@
+"""Wait for a quiet native Windows host and acquire whole ABBA comparisons."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+from quiet import Monitor
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def matrix(root):
+    windows = {}
+    for tag in load(root / "installed.json")["windows"]:
+        language = tag.split("-")[0]
+        if language == "zh":
+            language = "zh-Hant" if any(x in tag for x in ("Hant","TW","HK","MO")) else "zh-Hans"
+        windows.setdefault(language, []).append("windows:"+tag)
+    pins = load(HERE.parents[2] / "core/config/ocr-packs.v1.json")
+    packs = {tag: "pack:"+p["id"] for p in pins for tag in p["tags"]}
+    embedded = {"pt","it","nl","cs","ms","fil","tr","pl","id","yue","vi"}
+    for fixture in load(root / "round2-media/media.json"):
+        tag = fixture["tag"]
+        readers = windows.get(tag, []).copy()
+        if tag in packs:
+            readers.append(packs[tag])
+        elif tag in embedded:
+            readers.append("embedded")
+        for reader in readers:
+            yield tag, reader
+
+
+def dump(path, data):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2)+"\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def acquire(root, output, app, core, tag, reader):
+    directory = output / (tag+"_"+reader.replace(":", "-"))
+    directory.mkdir(exist_ok=True)
+    if (directory / "accepted.json").exists():
+        return
+    owner = os.getpid()
+    monitor = Monitor()
+    number = len(list(directory.glob("attempt-*")))
+    while True:
+        number += 1
+        audit = dict(tag=tag, reader=reader, preflight=[], samples=0, peakForeignCores=0, violations={})
+        quiet = 0
+        last = None
+        while quiet < 3:
+            sample = monitor.sample(owner)
+            classes = sample["classes"]
+            if classes:
+                quiet = 0
+                audit["preflight"].clear()
+                for name in classes:
+                    audit.setdefault("waitSamples", {}).setdefault(name, 0)
+                    audit["waitSamples"][name] += 1
+            else:
+                quiet += 1
+                audit["preflight"].append(sample)
+            if classes != last and classes:
+                print("Waiting:", ", ".join(classes), flush=True)
+            last = classes
+            if quiet < 3:
+                time.sleep(2)
+        attempt = directory / f"attempt-{number:03d}"
+        attempt.mkdir()
+        print(tag, reader, attempt.name, flush=True)
+        command = ["node", HERE.parent / "run.mjs", "--round2", "--app", app, "--core", core,
+                   "--tag", tag, "--reader", reader, "--root", root,
+                   "--output", (attempt / "native").relative_to(root)]
+        with (attempt / "driver.log").open("w", encoding="utf-8") as log:
+            proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+            while True:
+                sample = monitor.sample(owner)
+                audit["samples"] += 1
+                audit["peakForeignCores"] = max(audit["peakForeignCores"], sample["foreignCores"])
+                for name in sample["classes"]:
+                    audit["violations"][name] = audit["violations"].get(name, 0) + 1
+                if proc.poll() is not None:
+                    break
+                time.sleep(2)
+        audit["exit"] = proc.returncode
+        dump(attempt / "load.json", audit)
+        if proc.returncode:
+            raise RuntimeError(f"Native playback failed. See {attempt.name}/driver.log")
+        if not audit["violations"]:
+            dump(directory / "accepted.json", dict(attempt=attempt.name))
+            return
+        print("Discarding complete comparison:", audit["violations"], flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("root","output","app","core"):
+        parser.add_argument(arg, type=Path)
+    args = parser.parse_args()
+    root, output, app, core = (p.resolve() for p in (args.root,args.output,args.app,args.core))
+    if not output.is_relative_to(root) or output == root:
+        sys.exit("Output must be inside scratch")
+    os.environ.update(LOCALAPPDATA=str(root/"local"), APPDATA=str(root/"roaming"),
+                      TEMP=str(root/"temp"), TMP=str(root/"temp"))
+    output.mkdir(exist_ok=True)
+    plan = list(matrix(root))
+    header = dict(app=digest(app), core=digest(core), corpus=digest(HERE/"dialogue.tsv"),
+                  gate=digest(HERE.parent/"gate.json"), media=digest(root/"round2-media/media.json"),
+                  windows=load(root/"installed.json")["windows"], plan=[list(p) for p in plan])
+    marker = output / "identity.json"
+    if marker.exists() and load(marker) != header:
+        sys.exit("Run identity changed. Use a new output directory.")
+    dump(marker, header)
+    for tag, reader in plan:
+        acquire(root, output, app, core, tag, reader)

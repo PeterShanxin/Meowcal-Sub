@@ -18,7 +18,7 @@ async function digest(file) {
 
 const {values} = parseArgs({options:{root:{type:'string'},app:{type:'string'},core:{type:'string'},
   output:{type:'string'}, tag:{type:'string'}, practice:{type:'boolean'}, reader:{type:'string'},
-  resume:{type:'boolean'}}});
+  resume:{type:'boolean'}, round2:{type:'boolean'}}});
 const root = path.resolve(values.root);
 process.env.TMP = process.env.TEMP = path.join(root, 'temp');
 const out = path.resolve(root, values.output);
@@ -26,7 +26,8 @@ const relative = path.relative(root,out);
 if (!relative || relative.startsWith('..') || path.isAbsolute(relative))
   throw Error('Output must be a new directory inside scratch');
 const app = path.resolve(values.app), core = path.resolve(values.core);
-const media = await json(path.join(root,'media/media.json'));
+const mediaDir = path.join(root,values.round2 ? 'round2-media' : 'media');
+const media = await json(path.join(mediaDir,'media.json'));
 const installed = await json(path.join(root,'installed.json'));
 const gate = await json(path.join(here,'gate.json'));
 const packPins = await json(path.join(here,'../../core/config/ocr-packs.v1.json'));
@@ -56,7 +57,7 @@ for (const fixture of media) {
 if (!plan.length) throw Error('No runnable fixture for the selected language');
 const identity = {commit:execFileSync('git',['rev-parse','HEAD'],{cwd:here,encoding:'utf8'}).trim(),
   architecture:process.arch, core:await digest(core), app:await digest(app), windows:installed.windows,
-  media:await digest(path.join(root,'media/media.json')), practiceOnly:Boolean(values.practice),plan};
+  media:await digest(path.join(mediaDir,'media.json')), practiceOnly:Boolean(values.practice),plan};
 const header = path.join(out,'run.json');
 if (values.resume) {
   if (JSON.stringify(await json(header)) !== JSON.stringify(identity))
@@ -73,10 +74,10 @@ try {
   const {processInfo} = await session.send('SystemInfo.getProcessInfo');
   const playerPid = processInfo.find(p => p.type === 'browser').id;
   const player = await browser.newPage({viewport:null});
-  await fs.copyFile(path.join(here,'../native-playback/reader-player.html'),path.join(root,'media/player.html'));
-  await player.goto(pathToFileURL(path.join(root,'media/player.html')).href);
+  await fs.copyFile(path.join(here,'../native-playback/reader-player.html'),path.join(mediaDir,'player.html'));
+  await player.goto(pathToFileURL(path.join(mediaDir,'player.html')).href);
   for (const pair of plan) {
-    const clip = path.join(root,'media',pair.clip);
+    const clip = path.join(mediaDir,pair.clip);
     if (await digest(clip) !== pair.sha256) throw Error('Fixture digest mismatch');
     const order = values.practice ? ['candidate'] : gate.order;
     for (const [i,lane] of order.entries()) {

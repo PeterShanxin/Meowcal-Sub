@@ -1,7 +1,10 @@
-param([Parameter(Mandatory)][string]$OutputDirectory)
+param([Parameter(Mandatory)][string]$OutputDirectory, [string]$HeldOutPath)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationCore, PresentationFramework, WindowsBase
 $rows = Import-Csv "$PSScriptRoot/dialogue.tsv" -Delimiter "`t" -Encoding utf8
+$byLanguage = if ($HeldOutPath) {
+    Import-Csv $HeldOutPath -Delimiter "`t" -Encoding utf8 | Group-Object tag -AsHashTable -AsString
+}
 $fonts = @{
     ko = 'Malgun Gothic','Gulim','Batang'
     ja = 'Yu Gothic','MS Gothic'
@@ -48,7 +51,9 @@ function Write-Caption($text, $tag, $family, $size, $file) {
 $inventory = foreach ($row in $rows) {
     $tag = $row.tag
     $families = $fonts[$tag] ?? @('Segoe UI','Arial')
-    $characters = ($row.practice+$row.h1+$row.h2+$row.h3+$row.h4).ToCharArray() | Sort-Object -Unique
+    $lines = if ($HeldOutPath) { $byLanguage[$tag].text -join '' } else { $row.h1+$row.h2+$row.h3+$row.h4 }
+    $characters = ($row.practice+$lines).ToCharArray() |
+        Where-Object { [char]::GetUnicodeCategory($_) -ne 'Format' } | Sort-Object -Unique
     $used = @(foreach ($family in $families) {
         if ($available -notcontains $family) { continue }
         $typeface = [Windows.Media.Typeface]::new($family)
@@ -64,11 +69,18 @@ $inventory = foreach ($row in $rows) {
             Write-Caption $row.practice $tag $used[$i] $size "$OutputDirectory/$tag-practice-$i-$size.png"
         }
     }
-    foreach ($n in 1..4) {
+    if ($HeldOutPath) {
+        foreach ($cue in $byLanguage[$tag]) {
+            $n = ([int]$cue.clip-1)*10 + [int]$cue.line - 1
+            $font = $used[[int][math]::Floor($n / 2) % $used.Count]
+            $size = @(32,48)[$n%2]
+            Write-Caption $cue.text $tag $font $size "$OutputDirectory/$tag-$($cue.clip)-$($cue.line).png"
+        }
+    } else { foreach ($n in 1..4) {
         $font = $used[[int][math]::Floor(($n-1) / 2) % $used.Count]
         $size = @(32,48)[($n-1)%2]
         Write-Caption $row."h$n" $tag $font $size "$OutputDirectory/$tag-h$n.png"
-    }
+    } }
     [ordered]@{tag=$tag; fonts=$used}
 }
 ConvertTo-Json -InputObject @($inventory) -Depth 4 | Set-Content "$OutputDirectory/fonts.json" -Encoding utf8NoBOM
