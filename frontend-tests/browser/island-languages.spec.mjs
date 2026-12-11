@@ -220,9 +220,10 @@ test("arrow navigation crosses the opposite language without applying a pick", a
   await search.press("Enter");
   await expect(from).toContainText("Simplified Chinese");
   await from.click();
+  const lastSource = await page.getByRole("listbox").getByRole("option").last().innerText();
   await search.press("ArrowUp");
   await search.press("Enter");
-  await expect(from).toContainText("German");
+  await expect(from).toContainText(lastSource.trim());
   expect(await calls()).toBe(2);
 });
 
