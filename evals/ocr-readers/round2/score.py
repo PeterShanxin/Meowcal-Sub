@@ -155,7 +155,7 @@ def score(directory, tag, reader, truth, gate, samples, latin, identity):
     return result
 
 
-def main(root):
+def main(root, partial=False):
     identity = load(root/"identity.json")
     for path,key in [(HERE/"dialogue.tsv","corpus"),(HERE.parent/"gate.json","gate")]:
         if hashlib.sha256(path.read_bytes()).hexdigest() != identity[key]:
@@ -169,18 +169,24 @@ def main(root):
     registry = load(HERE.parents[2]/"core/config/language-registry.v1.json")
     latin = {r["tag"] for r in registry["languages"] if r["script"]=="Latn"}
     results = []
+    pending = []
     for tag, reader in identity["plan"]:
         expected = [f"{c}-{n}" for c in range(1,5) for n in range(1,11)]
         if list(truth[tag]) != expected or len(set(truth[tag].values())) != 40:
             raise ValueError("Expected forty distinct ordered held-out lines")
-        results.append(score(root/(tag+"_"+reader.replace(":", "-")), tag, reader, truth[tag],
+        folder = root/(tag+"_"+reader.replace(":", "-"))
+        if partial and not (folder/"accepted.json").is_file():
+            pending.append([tag,reader])
+            continue
+        results.append(score(folder, tag, reader, truth[tag],
                              gate, samples, tag in latin, identity))
-    return dict(identity=identity, results=results)
+    return dict(identity=identity, results=results, pending=pending)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--partial", action="store_true", help="Report only completed clean comparisons and list every pending pair")
     args = parser.parse_args()
-    args.output.write_text(json.dumps(main(args.run),separators=(",",":"))+"\n",encoding="utf-8")
+    args.output.write_text(json.dumps(main(args.run, args.partial),separators=(",",":"))+"\n",encoding="utf-8")

@@ -19,6 +19,10 @@ def estimate(group, name):
 def evidence(data):
     results = data["results"]
     parts = []
+    if data.get("pending"):
+        parts.extend(["## Incomplete acquisition",
+                      "No decision or interval is available for these pending comparisons.",
+                      table(["Tag","Candidate"],data["pending"])])
     admissions, timing, variances, phases, checks = [], [], [], [], []
     latin = []
     for r in results:
