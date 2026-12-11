@@ -22,6 +22,7 @@ const offered = new Map([
 
 const byTag = new Map<string, SubtitleLanguage>();
 export let languages: ReadonlyArray<{ value: string }> = [];
+export let sourceLanguages: typeof languages = [];
 let loading: Promise<boolean> | undefined;
 
 export function loadLanguageCatalog(
@@ -36,6 +37,7 @@ export function loadLanguageCatalog(
         const entry = resolveLanguage(tag);
         return entry ? [{ value }] : [];
       });
+      sourceLanguages = languages.filter(({ value }) => isSourceLanguage(value));
       return true;
     })
     .catch(() => {
@@ -46,6 +48,11 @@ export function loadLanguageCatalog(
 
 export function resolveLanguage(tag: string): SubtitleLanguage | undefined {
   return byTag.get(tag.trim().toLowerCase());
+}
+
+export function isSourceLanguage(value: string): boolean {
+  const entry = resolveLanguage(value);
+  return !!entry && offered.has(entry.tag) && (entry.embedded || !!entry.windowsTag);
 }
 
 export function languageLabel(value: string): string {

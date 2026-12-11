@@ -1,12 +1,14 @@
 import "../ui/language-pair-picker";
 import { t } from "../i18n";
 import {
+  isSourceLanguage,
   languages,
   languageLabel,
   loadLanguageCatalog,
   sameLanguage,
   resolveLanguage,
   pairForSelection,
+  sourceLanguages,
   type LanguagePair,
 } from "../ui/languages";
 import { recognitionReady, installRecognitionLanguage } from "../ui/recognition";
@@ -145,17 +147,19 @@ export function setupLanguagePicker(
     }
     const pair = model.pair();
     if (view.kind !== "picker" || !pair) return;
-    const installed = available ?? new Set<string>();
-    const ready = (sourceLanguage: string) =>
-      recognitionReady(sourceLanguage, view.ocrEngine, installed);
-    controls.sources = languages.filter(({ value }) => ready(value));
+    controls.sources = sourceLanguages;
     controls.targets = languages;
     controls.source = pair.sourceLanguage;
     controls.target = pair.targetLanguage;
     controls.disabled = !languages.length;
-    controls.blockedTarget = ready(pair.targetLanguage) ? "" : pair.sourceLanguage;
-    const missing = available
-      ? languages.filter(({ value }) => resolveLanguage(value)?.windowsTag && !ready(value))
+    controls.blockedTarget = isSourceLanguage(pair.targetLanguage) ? "" : pair.sourceLanguage;
+    const installed = available;
+    const missing = installed
+      ? sourceLanguages.filter(
+          ({ value }) =>
+            resolveLanguage(value)?.windowsTag &&
+            !recognitionReady(value, view.ocrEngine, installed),
+        )
       : [];
     hint.hidden = missing.length === 0;
     pack.disabled = install.disabled = installing;

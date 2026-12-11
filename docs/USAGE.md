@@ -77,8 +77,9 @@ and verification replace the estimate.
 **Unreleased — searchable subtitle languages.** Open **Original subtitles** or
 **Translate into** to search by name or language tag. Each list shows your recent
 choices first. Use the arrow keys to browse and Enter to choose. Esc or a click
-outside closes the list. **Swap languages** is available when the app can read
-subtitles in the target language.
+outside closes the list. **Swap languages** is available when the target is also
+a supported source. If the selected source needs a Windows OCR language, Home
+offers **Install recognition language** before you start.
 
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
@@ -270,10 +271,12 @@ When translation starts, the island briefly shows the session’s language pair,
 **Waiting for subtitles…** until the first translation. The compact controls show the language pair, the hardware translating (**NPU accelerated**, **GPU accelerated**, or **Running on CPU**), and the median time for the last five translated lines.
 The pair is also available while waiting for the first subtitle. Click it to open **Translation languages**.
 In the unreleased picker, open **From** or **To**, type a name or language tag,
-and press Enter to apply the highlighted choice. Choose **Swap**, or select the
-language on the other side when both readers are available, to
-reverse the pair. Home remembers the new pair. A missing Windows OCR language pack
-makes that source unavailable. Select the missing language at the bottom of the picker and choose **Install**. Windows asks for approval and the picker refreshes the available languages. Close the picker with **Close**, Esc, or a click that
+and press Enter to apply the highlighted choice. When both languages are supported
+sources, choose **Swap** or select the language on the other side to reverse the pair.
+Home remembers the new pair. Sources stay listed even when Windows needs a language
+pack. To use one of those sources in the current session, select the missing language
+at the bottom of the picker and choose **Install**. Approve the Windows prompt, then
+choose the source. Close the picker with **Close**, Esc, or a click that
 moves focus outside the island. Moving the pointer away lets the picker fade. Move the pointer near
 the area to bring faded controls back. Waiting and interruption messages stay visible.
 

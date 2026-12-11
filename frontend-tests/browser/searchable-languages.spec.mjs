@@ -1,19 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { subtitleCatalog } from "../subtitle-catalog.ts";
 
-async function openHome(page, settings = {}) {
+async function openHome(
+  page,
+  settings = {},
+  { ocrLanguages = ["ja-JP", "en-US", "zh-CN"], catalog = subtitleCatalog } = {},
+) {
   let stored = { uiLanguage: "en", sourceLanguage: "ja-JP", targetLanguage: "en-US", ...settings };
   await page.route("**/api/settings", (route) => {
     if (route.request().method() === "POST") stored = route.request().postDataJSON();
     return route.fulfill({ json: stored });
   });
-  await page.route("**/api/subtitle-languages", (route) =>
-    route.fulfill({ json: subtitleCatalog }),
+  await page.route("**/api/subtitle-languages", (route) => route.fulfill({ json: catalog }));
+  await page.route("**/api/ocr/languages", (route) => route.fulfill({ json: ocrLanguages }));
+  await page.route("**/api/engine/{status,refresh}", (route) =>
+    route.fulfill({ json: { phase: "ready" } }),
   );
-  await page.route("**/api/ocr/languages", (route) =>
-    route.fulfill({ json: ["ja-JP", "en-US", "zh-CN"] }),
-  );
-  await page.route("**/api/engine/status", (route) => route.fulfill({ json: { phase: "ready" } }));
   await page.goto("/");
   await expect(page.locator(".language-source")).toBeEnabled();
   return () => stored;
@@ -79,17 +81,74 @@ test("typing opens search and keyboard choices survive reload, with recent langu
     .toEqual(["de-DE", "fr-FR"]);
 });
 
+test("Windows OCR offers all eight sources and Home can install Korean before starting", async ({
+  page,
+}) => {
+  const ocrLanguages = [];
+  await page.route("**/api/ocr/install-language", (route) => {
+    ocrLanguages.push(route.request().postDataJSON().languageTag);
+    return route.fulfill({ json: { success: true } });
+  });
+  const stored = await openHome(
+    page,
+    { translation: { ocr: { engine: "windows" } } },
+    { ocrLanguages },
+  );
+  await page.getByRole("button", { name: /Original subtitles/ }).click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Simplified Chinese",
+    "Traditional Chinese",
+    "Japanese",
+    "Korean",
+    "English",
+    "Spanish",
+    "French",
+    "German",
+  ]);
+  await page.getByRole("option", { name: "Korean" }).click();
+  await expect.poll(() => stored().sourceLanguage).toBe("ko-KR");
+  await expect(
+    page.getByRole("heading", { name: "Install the recognition language" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Install recognition language" }).click();
+  await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeEnabled();
+  expect(ocrLanguages).toEqual(["ko-KR"]);
+});
+
+test("Swap and the matching target choice stay enabled before Windows OCR is installed", async ({
+  page,
+}) => {
+  const stored = await openHome(
+    page,
+    {
+      translation: { ocr: { engine: "windows" } },
+      targetLanguage: "ko",
+    },
+    { ocrLanguages: [] },
+  );
+  await page.getByRole("button", { name: /Translate into/ }).click();
+  await expect(page.getByRole("option", { name: "Japanese" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  const swap = page.getByRole("button", { name: "Swap languages" });
+  await expect(swap).toBeEnabled();
+  await swap.click();
+  await expect
+    .poll(() => [stored().sourceLanguage, stored().targetLanguage])
+    .toEqual(["ko-KR", "ja-JP"]);
+  await expect(page.getByRole("button", { name: "Install recognition language" })).toBeEnabled();
+});
+
 for (const [locale, reason] of [
   ["en", "This target language has no available subtitle reader."],
   ["zh-CN", "没有可用于此目标语言的字幕识别器。"],
 ]) {
   test(`Swap explains a target-only language in ${locale}`, async ({ page }) => {
-    const stored = await openHome(page, { uiLanguage: locale, targetLanguage: "id" });
-    await allTargets(page);
+    const catalog = subtitleCatalog.map((entry) =>
+      entry.tag === "de" ? { ...entry, embedded: false, windowsTag: null } : entry,
+    );
+    const stored = await openHome(page, { uiLanguage: locale, targetLanguage: "de" }, { catalog });
     await page.locator(".language-source").click();
-    await expect(
-      page.getByRole("option", { name: /Indonesian|印度尼西亚语|Korean|韩语/ }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("option", { name: /German|德语/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
     const swap = page.locator(".language-swap");
     await expect(swap).toBeDisabled();
@@ -97,7 +156,7 @@ for (const [locale, reason] of [
     await expect(swap).toHaveAttribute("title", reason);
     await swap.focus();
     await swap.press("Enter");
-    expect(stored().targetLanguage).toBe("id");
+    expect(stored().targetLanguage).toBe("de");
   });
 }
 

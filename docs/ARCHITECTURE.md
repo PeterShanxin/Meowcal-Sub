@@ -576,9 +576,12 @@ Shared contracts have one owner before parallel decomposition begins:
   five recently chosen canonical tags in WebView local storage under
   `meowcal.recentLanguages.source` or `meowcal.recentLanguages.target`. The
   picker intersects that history with the current choices when it opens.
-- A source needs a shipping or admitted reader. A target needs translation
-  support. Windows OCR availability and initialization use the reader's own
-  Windows tag. The elevated Windows pack installer checks its own allowlist.
+- The source list and Swap use the offered languages with a shipping or admitted
+  embedded or Windows reader. A target needs translation support. Home checks the
+  selected reader's installation to choose between Install and Start. The island
+  uses the same check to list missing Windows languages. Windows OCR availability
+  and initialization use the reader's own Windows tag. The elevated Windows pack
+  installer checks its own allowlist.
 - Pipeline ordering: `pipeline_session.rs` owns monotonic session/capture IDs.
   Region changes and stop requests invalidate in-flight work; Rust and frontend
   consumers reject stale results. Completed frames log privacy-safe

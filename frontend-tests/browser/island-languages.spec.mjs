@@ -30,10 +30,11 @@ test("a missing recognition pack can be installed without leaving the session", 
   const source = page.getByRole("button", { name: /^From / });
   await source.click();
   await expect(page.getByRole("combobox", { name: "Search source languages" })).toBeFocused();
-  await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toHaveCount(0);
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
   await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "Missing recognition language" }).selectOption("ko-KR");
   await page.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Missing recognition language" })).toBeHidden();
   await source.click();
   await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
   expect(
@@ -52,11 +53,10 @@ test("both sides apply immediately, swap on collision, and reset the plate and m
   const from = page.getByRole("button", { name: /^From / });
   const to = page.getByRole("button", { name: /^To / });
   await from.click();
-  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(7);
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(8);
   await expect(
     page.getByRole("listbox").getByRole("option", { name: "Japanese", selected: true }),
   ).toBeVisible();
-  await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Missing recognition language" })).toBeVisible();
   await page.getByRole("listbox").getByRole("option", { name: "Simplified Chinese" }).click();
   await expect(to).toContainText("Japanese");
@@ -240,17 +240,24 @@ test("the waiting face offers the pair before its status and reopens before any 
   expect(gap).toBeGreaterThanOrEqual(0);
   await pair.click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  // Home now prefers PP-OCRv6, but this session started with Windows OCR.
+  // This session uses Windows OCR. German still appears in the source list and the installer.
   await page.getByRole("button", { name: /^From / }).click();
-  await expect(page.getByRole("listbox").getByRole("option", { name: "German" })).toHaveCount(0);
+  await expect(page.getByRole("listbox").getByRole("option", { name: "German" })).toBeEnabled();
   await page.keyboard.press("Escape");
+  const missing = page.getByRole("combobox", { name: "Missing recognition language" });
+  await expect(missing.locator('option[value="de-DE"]')).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(waiting).toBeVisible();
   await expect(pair).toBeFocused();
   await pair.click();
+  await page.getByRole("button", { name: /^To / }).click();
+  await page.getByRole("listbox").getByRole("option", { name: "German" }).click();
+  await page.getByRole("button", { name: /^To / }).click();
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Japanese" })).toBeEnabled();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Swap" }).click();
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(pair).toHaveAccessibleName("Simplified Chinese to Japanese");
+  await expect(pair).toHaveAccessibleName("German to Japanese");
   await expect(waiting).toBeVisible();
   await page.evaluate(() => window.overlayTest.line(1, 600));
   await expect(page.locator("#translation-island")).toHaveAttribute("data-state", "controls");
