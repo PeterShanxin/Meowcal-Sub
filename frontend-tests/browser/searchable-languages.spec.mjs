@@ -208,9 +208,10 @@ for (const [width, height] of [
       // The panel never covers the window controls or the main navigation.
       expect(box.y).toBeGreaterThanOrEqual(titlebar);
       expect(box.y + box.height).toBeLessThanOrEqual(nav);
-      if (anchor.y > height - anchor.y - anchor.height)
-        expect(box.y + box.height).toBeLessThanOrEqual(anchor.y);
-      else expect(box.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
+      // Like a macOS pop-up menu, the panel opens over its button and grows both ways.
+      const centre = anchor.y + anchor.height / 2;
+      expect(box.y).toBeLessThan(centre);
+      expect(box.y + box.height).toBeGreaterThan(centre);
       expect(await geometry()).toEqual(initial);
       if (side === "target") {
         await expect(page.getByRole("option")).toHaveCount(38);
@@ -227,7 +228,7 @@ for (const [width, height] of [
   });
 }
 
-test("a button near the bottom opens upward, and reduced motion skips the morph", async ({
+test("a button near the bottom stays over its panel above the navigation, and reduced motion skips the morph", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 560, height: 430 });
@@ -239,7 +240,13 @@ test("a button near the bottom opens upward, and reduced motion skips the morph"
   const panel = page.locator(".language-panel:popover-open");
   const rect = await panel.boundingBox(),
     anchor = await button.boundingBox();
-  expect(rect.y + rect.height).toBeLessThanOrEqual(anchor.y);
+  const nav = await page.evaluate(
+    () => document.querySelector(".app-nav").getBoundingClientRect().top,
+  );
+  const centre = anchor.y + anchor.height / 2;
+  expect(rect.y).toBeLessThan(anchor.y);
+  expect(rect.y + rect.height).toBeGreaterThan(centre);
+  expect(rect.y + rect.height).toBeLessThanOrEqual(nav);
   expect(await panel.evaluate((el) => el.getAnimations())).toHaveLength(0);
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
@@ -284,7 +291,7 @@ for (const [width, height] of [
   [1000, 700],
   [560, 430],
 ]) {
-  test(`the spring starts at its button and stays inside ${width} × ${height}`, async ({
+  test(`the spring grows out of its button's centre and stays inside ${width} × ${height}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -306,9 +313,20 @@ for (const [width, height] of [
       motion.finish();
       return { button: button.getBoundingClientRect().toJSON(), boxes };
     });
-    for (const key of ["x", "y", "width", "height"])
-      expect(frames.boxes[0][key]).toBeCloseTo(frames.button[key], 0);
-    expect(frames.boxes.at(-1).height).toBeGreaterThan(frames.button.height);
+    const [first, last] = [frames.boxes[0], frames.boxes.at(-1)];
+    const { button } = frames;
+    // The first frame is a smaller panel around the button's centre, not a slide from an edge.
+    expect(first.width).toBeLessThan(last.width * 0.7);
+    expect(first.height).toBeLessThan(last.height * 0.7);
+    const centre = [button.x + button.width / 2, button.y + button.height / 2];
+    expect(centre[0]).toBeGreaterThanOrEqual(first.left);
+    expect(centre[0]).toBeLessThanOrEqual(first.right);
+    expect(centre[1]).toBeGreaterThanOrEqual(first.top);
+    expect(centre[1]).toBeLessThanOrEqual(first.bottom);
+    // It settles larger than the button and grows both above and below it.
+    expect(last.height).toBeGreaterThan(button.height);
+    expect(last.top).toBeLessThan(button.y);
+    expect(last.bottom).toBeGreaterThan(button.y + button.height);
     for (const rect of frames.boxes) {
       expect(rect.top).toBeGreaterThanOrEqual(0);
       expect(rect.left).toBeGreaterThanOrEqual(0);
