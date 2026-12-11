@@ -4,10 +4,33 @@ import {
   ensureDistinctLanguagePair,
   languageLabel,
   languages,
+  localizedName,
   sourceLanguages,
   samePair,
   selectionValue,
 } from "../../src/ui/languages";
+
+describe("language names", () => {
+  it("falls back to the catalog's Chinese name when the locale data has none", () => {
+    const tibetan = {
+      tag: "bo",
+      aliases: [],
+      englishName: "Tibetan",
+      promptName: { en: "Tibetan", zh: "藏语" },
+      translation: true,
+      canRead: false,
+      embedded: false,
+      windowsTag: null,
+    };
+    vi.spyOn(Intl.DisplayNames.prototype, "of").mockReturnValue(undefined);
+    try {
+      expect(localizedName(tibetan, "zh-CN")).toBe("藏语");
+      expect(localizedName(tibetan, "en")).toBe("Tibetan");
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
 
 describe("language pair selection", () => {
   it("labels supported languages and preserves unknown values", () => {

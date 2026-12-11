@@ -20,7 +20,8 @@ pub struct Language {
     pub tag: String,
     pub aliases: Vec<String>,
     pub english_name: String,
-    #[serde(skip_serializing)]
+    // The UI names a language from Windows' locale data and falls back to these
+    // where that data has no name in the UI language (Tibetan in Chinese, for one).
     pub prompt_name: PromptName,
     pub script: String,
     pub translation: bool,

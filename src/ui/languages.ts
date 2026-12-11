@@ -4,6 +4,7 @@ export interface SubtitleLanguage {
   tag: string;
   aliases: string[];
   englishName: string;
+  promptName?: { en: string; zh: string };
   translation: boolean;
   canRead: boolean;
   embedded: boolean;
@@ -73,13 +74,16 @@ export function languageLabel(value: string): string {
 const formatters = new Map<string, Intl.DisplayNames>();
 
 export function localizedName(entry: SubtitleLanguage, locale: string): string {
-  if (typeof Intl.DisplayNames !== "function") return entry.englishName;
+  // WebView2's locale data lacks some names (Tibetan in Chinese); the catalog's
+  // Chinese name keeps a Chinese UI from showing English there.
+  const fallback = (locale.startsWith("zh") && entry.promptName?.zh) || entry.englishName;
+  if (typeof Intl.DisplayNames !== "function") return fallback;
   let formatter = formatters.get(locale);
   if (!formatter) {
     formatter = new Intl.DisplayNames([locale], { type: "language", fallback: "none" });
     formatters.set(locale, formatter);
   }
-  return formatter.of(entry.tag) ?? entry.englishName;
+  return formatter.of(entry.tag) ?? fallback;
 }
 
 export function selectionValue(tag: string): string {
