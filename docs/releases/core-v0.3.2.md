@@ -1,0 +1,5 @@
+# Meowcal Core 0.3.2
+
+Core's language registry lists downloadable recognizers as their own reader kind and admits fourteen subtitle sources that passed the native x64 reader gate. Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese use the built-in reader. Kazakh and Mongolian use the Cyrillic pack, Russian and Ukrainian the East Slavic pack, and Tamil and Thai their own packs. Hindi, Telugu, Marathi, Turkish and the Korean pack are not admitted. Korean stays on Windows OCR. API 1 is unchanged.
+
+Core adds the optional Arabic PP-OCRv5 recognizer. It returns Arabic-script subtitles in reading order, including numbers and Latin words, and joins fragments on the same row. It expands Arabic presentation forms into ordinary text, merges duplicate spaces where fragments meet, and attaches detached sentence punctuation to the preceding word. Percent and currency signs stay with their numbers. Latin-only and digit-only rows keep their visual order. Arabic, Persian, Urdu and Uyghur are not admitted yet; they remain candidates pending per-language evaluation.
