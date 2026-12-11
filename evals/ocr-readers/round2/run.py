@@ -1,5 +1,6 @@
 """Wait for a quiet native Windows host and acquire whole ABBA comparisons."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -49,6 +50,24 @@ def dump(path, data):
     tmp.replace(path)
 
 
+@contextmanager
+def owned_player(command, attempt):
+    with (attempt/"driver.log").open("w", encoding="utf-8") as log:
+        proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            yield proc
+        finally:
+            if proc.poll() is None:
+                for signal in ("stop-after-leg","start-comparison","close-sessions"):
+                    (attempt/signal).touch()
+                try:
+                    proc.wait(timeout=45)
+                except subprocess.TimeoutExpired:
+                    subprocess.run(["taskkill.exe","/pid",str(proc.pid),"/t","/f"],
+                                   capture_output=True, check=False)
+                    proc.wait(timeout=10)
+
+
 def acquire(root, output, app, core, tag, reader, clip, backoff):
     directory = output / (tag+"_"+reader.replace(":", "-")) / f"clip-{clip}"
     directory.mkdir(parents=True, exist_ok=True)
@@ -92,8 +111,7 @@ def acquire(root, output, app, core, tag, reader, clip, backoff):
                "--tag", tag, "--reader", reader, "--root", root,
                "--output", (attempt / "native").relative_to(root),
                "--guardStop", attempt / "stop-after-leg", "--staged", "--block", str(clip)]
-    with (attempt / "driver.log").open("w", encoding="utf-8") as log:
-        proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+    with owned_player(command, attempt) as proc:
         started = ended = False
         quiet_after_setup = []
         audit["setupWaitSamples"] = {}

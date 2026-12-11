@@ -170,7 +170,10 @@ def score(directory, tag, reader, truth, gate, samples, latin, identity):
                 for clip,(attempt,*_) in enumerate(blocks,1):
                     path = attempt / "native" / f"{tag}_{reader.replace(':','-')}_{i}_{name}"
                     reference = {k:v for k,v in truth.items() if k.startswith(f"{clip}-")}
-                    parts.append(measure(path,reference,gate,tag,pair[name],latin and name=="baseline",clip))
+                    try:
+                        parts.append(measure(path,reference,gate,tag,pair[name],latin and name=="baseline",clip))
+                    except (ValueError, KeyError, OSError) as exc:
+                        raise ValueError(f"{tag} {reader}, clip {clip}, leg {i}: {exc}") from exc
                 legs.append(join_clips(parts))
         result[name+"Metrics"] = lane(legs, gate, samples)
     base, trial = result["baselineMetrics"], result["candidateMetrics"]
