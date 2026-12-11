@@ -93,18 +93,44 @@ def acquire(root, output, app, core, tag, reader):
         command = ["node", HERE.parent / "run.mjs", "--round2", "--app", app, "--core", core,
                    "--tag", tag, "--reader", reader, "--root", root,
                    "--output", (attempt / "native").relative_to(root),
-                   "--guardStop", attempt / "stop-after-leg"]
+                   "--guardStop", attempt / "stop-after-leg", "--staged"]
         with (attempt / "driver.log").open("w", encoding="utf-8") as log:
             proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+            started = ended = False
+            quiet_after_setup = []
+            audit["setupWaitSamples"] = {}
+            slots = []
+            audit["peakParkedServerCores"] = 0
             while True:
-                sample = monitor.sample(owner)
-                audit["samples"] += 1
-                audit["peakForeignCores"] = max(audit["peakForeignCores"], sample["foreignCores"])
-                for name in sample["classes"]:
-                    audit["violations"][name] = audit["violations"].get(name, 0) + 1
-                if sample["classes"] and not (attempt / "stop-after-leg").exists():
-                    (attempt / "stop-after-leg").touch()
-                    print("Finishing current leg, then discarding comparison:", sample["classes"], flush=True)
+                if not slots and (attempt/"staged.ready").exists():
+                    slots = load(attempt/"slots.json")
+                active_file = attempt/"active-app"
+                active = int(active_file.read_text()) if active_file.exists() else None
+                sample = monitor.sample(owner, slots, active)
+                if not started and (attempt / "staged.ready").exists():
+                    if sample["classes"]:
+                        quiet_after_setup.clear()
+                        for name in sample["classes"]:
+                            audit["setupWaitSamples"][name] = audit["setupWaitSamples"].get(name, 0)+1
+                    else:
+                        quiet_after_setup.append(sample)
+                    if len(quiet_after_setup) >= 3:
+                        audit["preparationPreflight"] = audit["preflight"]
+                        audit["preflight"] = quiet_after_setup[-3:]
+                        (attempt / "start-comparison").touch()
+                        started = True
+                elif started and not ended:
+                    audit["samples"] += 1
+                    audit["peakForeignCores"] = max(audit["peakForeignCores"], sample["foreignCores"])
+                    audit["peakParkedServerCores"] = max(audit["peakParkedServerCores"], sample["parkedServerCores"])
+                    for name in sample["classes"]:
+                        audit["violations"][name] = audit["violations"].get(name, 0) + 1
+                    if sample["classes"] and not (attempt / "stop-after-leg").exists():
+                        (attempt / "stop-after-leg").touch()
+                        print("Finishing current leg, then discarding comparison:", sample["classes"], flush=True)
+                    if (attempt / "measurement-ended").exists():
+                        (attempt / "close-sessions").touch()
+                        ended = True
                 if proc.poll() is not None:
                     break
                 time.sleep(2)
@@ -112,10 +138,12 @@ def acquire(root, output, app, core, tag, reader):
         dump(attempt / "load.json", audit)
         if proc.returncode:
             raise RuntimeError(f"Native playback failed. See {attempt.name}/driver.log")
-        if not audit["violations"]:
+        if not audit["violations"] and ended:
             dump(directory / "accepted.json", dict(attempt=attempt.name))
             monitor.counters.close()
             return
+        if not ended:
+            raise RuntimeError("Comparison did not finish its measured interval")
         print("Discarding comparison:", audit["violations"], flush=True)
 
 

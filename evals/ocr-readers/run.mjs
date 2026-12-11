@@ -7,6 +7,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {chromium} from 'playwright';
 import {runLeg} from '../native-playback/reader-leg.mjs';
+import {stagedComparison} from './round2/staged.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const json = async file => JSON.parse(await fs.readFile(file,'utf8'));
@@ -18,7 +19,7 @@ async function digest(file) {
 
 const {values} = parseArgs({options:{root:{type:'string'},app:{type:'string'},core:{type:'string'},
   output:{type:'string'}, tag:{type:'string'}, practice:{type:'boolean'}, reader:{type:'string'},
-  resume:{type:'boolean'}, round2:{type:'boolean'}, guardStop:{type:'string'}}});
+  resume:{type:'boolean'}, round2:{type:'boolean'}, guardStop:{type:'string'}, staged:{type:'boolean'}}});
 const root = path.resolve(values.root);
 process.env.TMP = process.env.TEMP = path.join(root, 'temp');
 const out = path.resolve(root, values.output);
@@ -80,6 +81,12 @@ try {
     const clip = path.join(mediaDir,pair.clip);
     if (await digest(clip) !== pair.sha256) throw Error('Fixture digest mismatch');
     const order = values.practice ? ['candidate'] : gate.order;
+    if (values.staged) {
+      if (!values.guardStop || values.resume || values.practice || plan.length !== 1)
+        throw Error('Staged trials require the round 2 supervisor and a fresh comparison');
+      await stagedComparison(pair, order, {player,playerPid,app,core,root,out,clip,practiceOnly:false}, values.guardStop);
+      continue;
+    }
     for (const [i,lane] of order.entries()) {
       if (values.guardStop && await fs.stat(values.guardStop).catch(() => null)) break;
       const reader = pair[lane];

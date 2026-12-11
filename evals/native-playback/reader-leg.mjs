@@ -26,15 +26,16 @@ async function until(fn, message, timeout = 30000) {
   throw Error(message);
 }
 
-export async function runLeg({player, playerPid, app, core, root, out, tag, reader, clip, practiceOnly}) {
+export async function runLeg({player, playerPid, app, core, root, out, tag, reader, clip, practiceOnly, stage}) {
   await fs.mkdir(out);
   const port = await freePort();
   const trace = path.join(out, 'reads.jsonl');
   const configFile = path.join(out, 'config.json');
   const installed = JSON.parse(await fs.readFile(path.join(root, 'installed.json')));
+  const runtime = stage ? {...installed.runtime, port:await freePort()} : installed.runtime;
   const config = {sourceLanguage:tag, targetLanguage:tag === 'en' ? 'zh-Hans' : 'en',
     captureIntervalMs:250, translation:{localEngine:{cpuOnly:true, model:'hy-mt1.5-1.8b-q4',
-      engineCacheRoot:path.join(root, 'store'), managedRuntime:installed.runtime}}};
+      engineCacheRoot:path.join(root, 'store'), managedRuntime:runtime}}};
   await fs.writeFile(configFile, JSON.stringify(config));
   await player.evaluate(async url => {
     const v = document.querySelector('video');
@@ -44,7 +45,7 @@ export async function runLeg({player, playerPid, app, core, root, out, tag, read
 
   const env = {...process.env, LOCALAPPDATA:path.join(root,'local'), APPDATA:path.join(root,'roaming'),
     TEMP:path.join(root,'temp'), TMP:path.join(root,'temp'), MEOWCAL_LOG_DIR:path.join(out,'logs'),
-    WEBVIEW2_USER_DATA_FOLDER:path.join(root,'webview'), MEOWCAL_EVAL_CONFIG:configFile,
+    WEBVIEW2_USER_DATA_FOLDER:path.join(root,stage ? 'webview-round2-'+stage.slot : 'webview'), MEOWCAL_EVAL_CONFIG:configFile,
     MEOWCAL_CORE_EXECUTABLE:core, MEOWCAL_EVAL_READER:reader, MEOWCAL_EVAL_TRACE:trace,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=' + port};
   const child = spawn(app, [], {env, stdio:'ignore', windowsHide:true});
@@ -84,6 +85,18 @@ export async function runLeg({player, playerPid, app, core, root, out, tag, read
     await invoke('set_capture_region',region);
     await main.evaluate(() => window.__TAURI__.window.getCurrentWindow().minimize());
     await player.bringToFront();
+    if (stage) {
+      stage.ready(child.pid);
+      if (!await stage.start) return;
+      await player.evaluate(async () => {
+        const video = document.querySelector('video');
+        if (video.currentTime === 0) return;
+        await new Promise(resolve => {
+          video.addEventListener('seeked', resolve, {once:true});
+          video.currentTime = 0;
+        });
+      });
+    }
     await invoke('start_translation');
     await until(async () => {
       const data = await fs.readFile(trace,'utf8').catch(() => '');
@@ -125,6 +138,10 @@ export async function runLeg({player, playerPid, app, core, root, out, tag, read
     await invoke('stop_translation');
     await fs.writeFile(path.join(out,'playback.json'),JSON.stringify({tag,reader,region,
       ...timeline, events,translations,practiceOnly}));
+    if (stage) {
+      stage.completed();
+      await stage.release;
+    }
   } finally {
     if (invoke) await Promise.race([invoke('quit_initial_setup').catch(()=>{}),delay(1200)]);
     if (connection) await connection.close().catch(()=>{});
