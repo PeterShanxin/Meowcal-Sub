@@ -65,3 +65,9 @@ it("keeps the released order, labels and write format", () => {
     applyLanguageSelection({ sourceLanguage: "zh-TW", targetLanguage: "en-US" }, "source", "en"),
   ).toEqual({ sourceLanguage: "en-US", targetLanguage: "zh-CN" });
 });
+
+it("writes both released values when only one side of a canonical pair changes", () => {
+  expect(
+    applyLanguageSelection({ sourceLanguage: "zh-Hant", targetLanguage: "en" }, "target", "de"),
+  ).toEqual({ sourceLanguage: "zh-TW", targetLanguage: "de-DE" });
+});

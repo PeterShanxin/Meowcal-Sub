@@ -4,7 +4,7 @@ import {
   languageLabel,
   loadLanguageCatalog,
   sameLanguage,
-  selectionValue,
+  pairForSelection,
   type LanguagePair,
 } from "../ui/languages";
 import { recognitionReady, installRecognitionLanguage } from "../ui/recognition";
@@ -13,8 +13,8 @@ import type { Session, TranslationIsland } from "./translation-island";
 
 type Side = keyof LanguagePair;
 const swap = (pair: LanguagePair) => ({
-  sourceLanguage: selectionValue(pair.targetLanguage),
-  targetLanguage: selectionValue(pair.sourceLanguage),
+  sourceLanguage: pair.targetLanguage,
+  targetLanguage: pair.sourceLanguage,
 });
 
 function selected(pair: LanguagePair, side: Side, code: string): LanguagePair {
@@ -45,7 +45,7 @@ export function setupLanguagePicker(
   // rejected preflight leaves the old session and its current line in place.
   const choose = (next: LanguagePair) => {
     void model.choose(
-      next,
+      pairForSelection(next),
       (sessionId, pair) =>
         window.TauriBridge.invoke<Session>("change_translation_languages", { sessionId, ...pair }),
       commit,

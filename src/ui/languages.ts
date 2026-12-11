@@ -71,6 +71,14 @@ export interface LanguagePair {
   targetLanguage: string;
 }
 
+export function pairForSelection<T extends LanguagePair>(pair: T): T {
+  return {
+    ...pair,
+    sourceLanguage: selectionValue(pair.sourceLanguage),
+    targetLanguage: selectionValue(pair.targetLanguage),
+  };
+}
+
 export function samePair(a: LanguagePair, b: LanguagePair): boolean {
   return (
     sameLanguage(a.sourceLanguage, b.sourceLanguage) &&
@@ -92,10 +100,10 @@ export function applyLanguageSelection<T extends LanguagePair>(
   kind: "source" | "target",
   value: string,
 ): T {
-  const next = {
+  const next = pairForSelection({
     ...pair,
-    [kind === "source" ? "sourceLanguage" : "targetLanguage"]: selectionValue(value),
-  };
+    [kind === "source" ? "sourceLanguage" : "targetLanguage"]: value,
+  });
   if (!sameLanguage(next.sourceLanguage, next.targetLanguage)) return next;
 
   return {

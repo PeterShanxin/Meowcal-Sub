@@ -49,7 +49,7 @@ test("Home shows the stored pair during a catalog failure and resolves it on ref
   expect(writes).toBe(0);
 });
 
-test("the island recognizes mixed tags and swaps using the released values", async ({ page }) => {
+async function openMixedPair(page) {
   await openOverlay(page);
   await page.evaluate(() =>
     window.overlayTest.emit("overlay-session-started", {
@@ -60,6 +60,10 @@ test("the island recognizes mixed tags and swaps using the released values", asy
     }),
   );
   await page.locator("#island-pair").click();
+}
+
+test("the island recognizes mixed tags and swaps using the released values", async ({ page }) => {
+  await openMixedPair(page);
   const from = page.getByRole("radiogroup", { name: "From" });
   await expect(from.getByRole("radio", { name: "Chinese (Traditional)" })).toBeChecked();
   await from.getByRole("radio", { name: "English (US)" }).check();
@@ -72,4 +76,17 @@ test("the island recognizes mixed tags and swaps using the released values", asy
       ),
     )
     .toEqual([{ sessionId: 2, sourceLanguage: "en-US", targetLanguage: "zh-TW" }]);
+});
+
+test("changing only the island target writes two values v0.15.0 can read", async ({ page }) => {
+  await openMixedPair(page);
+  await page.getByRole("radiogroup", { name: "To" }).getByRole("radio", { name: "German" }).check();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.overlayTest.calls.find((c) => c.command === "change_translation_languages")?.args,
+      ),
+    )
+    .toEqual({ sessionId: 2, sourceLanguage: "zh-TW", targetLanguage: "de-DE" });
 });
