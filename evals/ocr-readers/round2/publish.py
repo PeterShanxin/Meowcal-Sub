@@ -42,7 +42,7 @@ def evidence(data):
                                estimate(q["settled"],"exactRate"), f"{q['medianDistinct']:g}",
                                f"{q['overlay']}/{q['opportunities']}", decision])
             t = q["timing"]
-            cold = [statistics.median(l[k] for l in q["legs"]) for k in ("initMs","firstMs")]
+            cold = [statistics.median(c[k] for l in q["legs"] for c in l["coldByClip"]) for k in ("initMs","firstMs")]
             timing.append([tag, role, reader, t["count"], *(f"{v:.1f}" for v in
                            (*cold,t["medianMs"],t["p95Ms"],t["maxMs"])), f"{100*t['over250Rate']:.2f}"])
             s, tr = q["settled"], q["transition"]
@@ -69,10 +69,10 @@ def evidence(data):
                 latin.extend([f"### {tag}",table(["Edit type","Settled edits","Per 100 settled characters",
                                                   "Transitional edits","Per 100 transitional characters"],rows),
                               "Most frequent settled substitutions involving letters or case — "+pairs+"."])
-        guard = r["workload"]
+        guards = r["blockLoad"]
         reasons = sorted({cause for a in r["discarded"] for cause in a["violations"]})
-        checks.append([tag,r["candidate"],len(guard["preflight"]),guard["samples"],
-                       f"{guard['peakForeignCores']:.2f}",len(r["discarded"]),", ".join(reasons) or "—"])
+        checks.append([tag,r["candidate"],sum(len(g["preflight"]) for g in guards),sum(g["samples"] for g in guards),
+                       f"{max(g['peakForeignCores'] for g in guards):.2f}",len(r["discarded"]),", ".join(reasons) or "—"])
     parts.extend(["## Admission on x64",
         "Each accuracy cell gives the percentage and its 95% line-bootstrap interval. The decision uses the full-precision bounds. Overlay counts cover both repeats and both phases.",
         table(["Tag","Role","Reader","Settled CER % [95% CI]","Settled exact % [95% CI]","Median distinct",

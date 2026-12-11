@@ -3,7 +3,7 @@ import unittest
 
 from errors import alignment
 from metrics import draws, quality, quality_decision, repeat
-from score import distance, frame_cue
+from score import distance, frame_cue, join_clips
 
 
 class AmendmentTests(unittest.TestCase):
@@ -37,6 +37,19 @@ class AmendmentTests(unittest.TestCase):
         for frame, phase in [(0,"transition"),(3,"transition"),(4,"settled"),
                              (19,"settled"),(20,"transition"),(23,"transition")]:
             self.assertEqual(frame_cue(22+frame/12, gate), ("2-1",phase))
+
+    def test_repeats_require_all_four_disjoint_blocks(self):
+        from collections import Counter
+        parts = []
+        for clip in range(1,5):
+            counts = {phase:Counter() for phase in ("settled", "transition")}
+            parts.append(dict(cues={f"{clip}-{i}":{} for i in range(1,11)}, samples=[clip],
+                              loads=[clip], initMs=clip, firstMs=clip+1, videoFrames=1,
+                              errors=counts, examples=counts))
+        merged = join_clips(parts)
+        self.assertEqual((len(merged["cues"]),len(merged["coldByClip"]),merged["loads"]), (40,4,[1,2,3,4]))
+        with self.assertRaises(ValueError):
+            join_clips([parts[0]]*4)
 
     def test_alignment_accounts_for_every_edit(self):
         for a,b in zip("ãçşğıłżěů", "acsgilzeu"):

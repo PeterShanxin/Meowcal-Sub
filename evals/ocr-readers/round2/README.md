@@ -3,8 +3,9 @@
 Use the [round 2 amendment](../README.md#preregistered-second-round) for admission.
 The corpus has four groups of ten distinct lines for each of 33 languages.
 Each group accompanies a separate generated clip of a post office, garden,
-clock shop or market. Each language's playback starts with a two-second
-practice cue, then plays the four twenty-second clips back-to-back.
+clock shop or market. Each clip starts with the same two-second practice
+cue. All four legs of a clip must pass the host-load check together when
+both readers are available. Both repeats cover forty lines across four clips.
 Film, dialogue and drawing code use the repository license. Fonts come from
 Windows. The renderer verifies glyph coverage before drawing each family.
 
@@ -21,6 +22,7 @@ python -m venv --system-site-packages "$root\reader-venv"
 $py = "$root\reader-venv\Scripts\python.exe"
 & $py -m pip install Pillow
 & $py -B -X utf8 evals/ocr-readers/round2/media.py "$root\round2-media"
+& $py -B -X utf8 evals/ocr-readers/round2/blocks.py "$root\round2-media"
 & $py -B -X utf8 evals/ocr-readers/round2/run.py $root "$root\round2-native" $app $core
 & $py -B -X utf8 evals/ocr-readers/round2/score.py "$root\round2-native" "$root\round2-scores.json"
 & $py -B -X utf8 evals/ocr-readers/round2/publish.py "$root\round2-scores.json" "$root\round2-tables.md"

@@ -34,7 +34,7 @@ def frame_cue(media_time, gate):
     return f"{clip+1}-{line+1}", "settled" if settled else "transition"
 
 
-def measure(directory, truth, gate, tag, reader, audit_errors):
+def measure(directory, truth, gate, tag, reader, audit_errors, clip=1):
     playback = load(directory/"playback.json")
     trace = [json.loads(line) for line in (directory/"reads.jsonl").read_text(encoding="utf-8").splitlines()]
     if (playback["practiceOnly"] or playback["tag"] != tag or playback["reader"] != reader
@@ -57,6 +57,8 @@ def measure(directory, truth, gate, tag, reader, audit_errors):
         scene = frame_cue(frames[bisect.bisect_right(utc, r["utcMs"])-1]["media"], gate)
         if scene is None:
             continue
+        _, line = scene[0].split("-")
+        scene = (f"{clip}-{line}", scene[1])
         if not r["visible"] or [r["width"], r["height"]] != [960,96]:
             raise ValueError("Captured the wrong screen region")
         if not math.isfinite(r["ms"]) or r["ms"] < 0:
@@ -114,7 +116,7 @@ def lane(legs, gate, samples):
                 overlay=sum(c["overlay"] for c in counts), opportunities=len(counts), legs=legs)
 
 
-def score(directory, tag, reader, truth, gate, samples, latin, identity):
+def checked_block(directory, tag, reader, clip, identity):
     attempt = directory / load(directory/"accepted.json")["attempt"]
     guard = load(attempt/"load.json")
     if (guard["violations"] or guard["exit"] or guard["samples"] < 2 or len(guard["preflight"]) < 3
@@ -124,11 +126,39 @@ def score(directory, tag, reader, truth, gate, samples, latin, identity):
     if run["practiceOnly"] or len(run["plan"]) != 1 or any(run[k] != identity[k] for k in ("app","core","media")):
         raise ValueError("Native run identity mismatch")
     pair, = run["plan"]
-    if pair["candidate"] != reader or pair["tag"] != tag:
+    if (pair["candidate"] != reader or pair["tag"] != tag or guard["clip"] != clip
+            or pair["clip"] != f"{tag}-block{clip}.webm"):
         raise ValueError("Unexpected comparison")
-    result = {**pair, "architecture":run["architecture"], "latinBaselineAudit":latin and pair["baseline"] == "embedded",
-              "workload":guard,
-              "discarded":[load(f) for f in sorted(directory.glob("attempt-*/load.json")) if f.parent != attempt]}
+    rejected = [load(f) for f in sorted(directory.glob("attempt-*/load.json")) if f.parent != attempt]
+    return attempt, pair, run["architecture"], guard, rejected
+
+
+def join_clips(parts):
+    merged = dict(cues={}, samples=[], loads=[], videoFrames=0)
+    for p in parts:
+        merged["cues"].update(p["cues"])
+        for k in ("samples", "loads"):
+            merged[k].extend(p[k])
+        merged["videoFrames"] += p["videoFrames"]
+    if len(parts) != 4 or len(merged["cues"]) != 40:
+        raise ValueError("Every repeat must include four distinct clips and forty cues")
+    merged["coldByClip"] = [{k:p[k] for k in ("initMs","firstMs")} for p in parts]
+    for k in ("initMs","firstMs"):
+        merged[k] = statistics.median(p[k] for p in parts)
+    for k in ("errors","examples"):
+        merged[k] = {phase:sum((p[k][phase] for p in parts), Counter()) for phase in ("settled","transition")}
+    return merged
+
+
+def score(directory, tag, reader, truth, gate, samples, latin, identity):
+    blocks = [checked_block(directory/f"clip-{c}",tag,reader,c,identity) for c in range(1,5)]
+    _, pair, arch, _, _ = blocks[0]
+    if any(b[1]["baseline"] != pair["baseline"] or b[2] != arch for b in blocks):
+        raise ValueError("Inconsistent baseline or architecture across clips")
+    result = dict(tag=tag, baseline=pair["baseline"], candidate=reader, architecture=arch,
+                  clips=[{k:b[1][k] for k in ("clip","sha256")} for b in blocks],
+                  latinBaselineAudit=latin and pair["baseline"] == "embedded", blockLoad=[b[3] for b in blocks],
+                  discarded=[a for b in blocks for a in b[4]])
     for name in ("baseline", "candidate"):
         if not pair[name]:
             result[name+"Metrics"] = None
@@ -136,8 +166,12 @@ def score(directory, tag, reader, truth, gate, samples, latin, identity):
         legs = []
         for i, side in enumerate(gate["order"]):
             if side == name:
-                path = attempt / "native" / f"{tag}_{reader.replace(':','-')}_{i}_{name}"
-                legs.append(measure(path, truth, gate, tag, pair[name], latin and name == "baseline"))
+                parts = []
+                for clip,(attempt,*_) in enumerate(blocks,1):
+                    path = attempt / "native" / f"{tag}_{reader.replace(':','-')}_{i}_{name}"
+                    reference = {k:v for k,v in truth.items() if k.startswith(f"{clip}-")}
+                    parts.append(measure(path,reference,gate,tag,pair[name],latin and name=="baseline",clip))
+                legs.append(join_clips(parts))
         result[name+"Metrics"] = lane(legs, gate, samples)
     base, trial = result["baselineMetrics"], result["candidateMetrics"]
     status = quality_decision(trial["settled"], gate)
@@ -175,7 +209,7 @@ def main(root, partial=False):
         if list(truth[tag]) != expected or len(set(truth[tag].values())) != 40:
             raise ValueError("Expected forty distinct ordered held-out lines")
         folder = root/(tag+"_"+reader.replace(":", "-"))
-        if partial and not (folder/"accepted.json").is_file():
+        if partial and not all((folder/f"clip-{i}"/"accepted.json").is_file() for i in range(1,5)):
             pending.append([tag,reader])
             continue
         results.append(score(folder, tag, reader, truth[tag],

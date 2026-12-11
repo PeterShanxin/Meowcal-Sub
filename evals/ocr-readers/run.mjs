@@ -19,7 +19,8 @@ async function digest(file) {
 
 const {values} = parseArgs({options:{root:{type:'string'},app:{type:'string'},core:{type:'string'},
   output:{type:'string'}, tag:{type:'string'}, practice:{type:'boolean'}, reader:{type:'string'},
-  resume:{type:'boolean'}, round2:{type:'boolean'}, guardStop:{type:'string'}, staged:{type:'boolean'}}});
+  resume:{type:'boolean'}, round2:{type:'boolean'}, guardStop:{type:'string'}, staged:{type:'boolean'},
+  block:{type:'string'}}});
 const root = path.resolve(values.root);
 process.env.TMP = process.env.TEMP = path.join(root, 'temp');
 const out = path.resolve(root, values.output);
@@ -28,7 +29,8 @@ if (!relative || relative.startsWith('..') || path.isAbsolute(relative))
   throw Error('Output must be a new directory inside scratch');
 const app = path.resolve(values.app), core = path.resolve(values.core);
 const mediaDir = path.join(root,values.round2 ? 'round2-media' : 'media');
-const media = await json(path.join(mediaDir,'media.json'));
+const manifest = path.join(mediaDir,values.block ? 'blocks.json' : 'media.json');
+const media = await json(manifest);
 const installed = await json(path.join(root,'installed.json'));
 const gate = await json(path.join(here,'gate.json'));
 const packPins = await json(path.join(here,'../../core/config/ocr-packs.v1.json'));
@@ -52,13 +54,14 @@ for (const fixture of media) {
     [packFor.get(tag) || (embedded.has(tag) ? 'embedded' : undefined), ...installedReaders].filter(Boolean);
   if (!candidates.length && tag === 'vi') candidates.push('embedded');
   for (const candidate of new Set(candidates)) {
-    plan.push({tag, candidate, baseline:baseline ?? null, clip:fixture.clip, sha256:fixture.sha256});
+    const video = values.block ? fixture.blocks[Number(values.block)-1] : fixture;
+    plan.push({tag, candidate, baseline:baseline ?? null, clip:video.clip, sha256:video.sha256});
   }
 }
 if (!plan.length) throw Error('No runnable fixture for the selected language');
 const identity = {commit:execFileSync('git',['rev-parse','HEAD'],{cwd:here,encoding:'utf8'}).trim(),
   architecture:process.arch, core:await digest(core), app:await digest(app), windows:installed.windows,
-  media:await digest(path.join(mediaDir,'media.json')), practiceOnly:Boolean(values.practice),plan};
+  media:await digest(manifest), practiceOnly:Boolean(values.practice),plan};
 const header = path.join(out,'run.json');
 if (values.resume) {
   if (JSON.stringify(await json(header)) !== JSON.stringify(identity))

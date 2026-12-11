@@ -49,15 +49,15 @@ def dump(path, data):
     tmp.replace(path)
 
 
-def acquire(root, output, app, core, tag, reader, backoff):
-    directory = output / (tag+"_"+reader.replace(":", "-"))
-    directory.mkdir(exist_ok=True)
+def acquire(root, output, app, core, tag, reader, clip, backoff):
+    directory = output / (tag+"_"+reader.replace(":", "-")) / f"clip-{clip}"
+    directory.mkdir(parents=True, exist_ok=True)
     if (directory / "accepted.json").exists():
         return True
     owner = os.getpid()
     monitor = Monitor()
     number = len(list(directory.glob("attempt-*"))) + 1
-    audit = dict(tag=tag, reader=reader, preflight=[], samples=0, peakForeignCores=0, violations={})
+    audit = dict(tag=tag, reader=reader, clip=clip, preflight=[], samples=0, peakForeignCores=0, violations={})
     quiet = 0
     clear_since = None
     wait_seconds = 60 if backoff or number > 1 else 0
@@ -87,11 +87,11 @@ def acquire(root, output, app, core, tag, reader, backoff):
         time.sleep(2)
     attempt = directory / f"attempt-{number:03d}"
     attempt.mkdir()
-    print(tag, reader, attempt.name, flush=True)
+    print(tag, reader, "clip", clip, attempt.name, flush=True)
     command = ["node", HERE.parent / "run.mjs", "--round2", "--app", app, "--core", core,
                "--tag", tag, "--reader", reader, "--root", root,
                "--output", (attempt / "native").relative_to(root),
-               "--guardStop", attempt / "stop-after-leg", "--staged"]
+               "--guardStop", attempt / "stop-after-leg", "--staged", "--block", str(clip)]
     with (attempt / "driver.log").open("w", encoding="utf-8") as log:
         proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
         started = ended = False
@@ -159,22 +159,23 @@ if __name__ == "__main__":
                       TEMP=str(root/"temp"), TMP=str(root/"temp"))
     output.mkdir(exist_ok=True)
     plan = list(matrix(root))
-    header = dict(app=digest(app), core=digest(core), corpus=digest(HERE/"dialogue.tsv"),
-                  gate=digest(HERE.parent/"gate.json"), media=digest(root/"round2-media/media.json"),
+    header = dict(mode="clip-abba", app=digest(app), core=digest(core), corpus=digest(HERE/"dialogue.tsv"),
+                  gate=digest(HERE.parent/"gate.json"), media=digest(root/"round2-media/blocks.json"),
                   windows=load(root/"installed.json")["windows"], plan=[list(p) for p in plan])
     marker = output / "identity.json"
     if marker.exists() and load(marker) != header:
         sys.exit("Run identity changed. Use a new output directory.")
     dump(marker, header)
     def folder(pair):
-        return output / (pair[0]+"_"+pair[1].replace(":", "-"))
+        return output / (pair[0]+"_"+pair[1].replace(":", "-")) / f"clip-{pair[2]}"
 
-    pending = [pair for pair in plan if not (folder(pair)/"accepted.json").exists()]
+    blocks = [(tag, reader, clip) for tag, reader in plan for clip in range(1,5)]
+    pending = [pair for pair in blocks if not (folder(pair)/"accepted.json").exists()]
     pending.sort(key=lambda pair:(len(list(folder(pair).glob("attempt-*"))), pair[0] != "ko"))
-    backoff = any(output.glob("*/*/load.json"))
+    backoff = any(output.glob("*/*/*/load.json"))
     while pending:
-        tag, reader = pending.pop(0)
-        passed_load_check = acquire(root, output, app, core, tag, reader, backoff)
+        tag, reader, clip = pending.pop(0)
+        passed_load_check = acquire(root, output, app, core, tag, reader, clip, backoff)
         backoff = not passed_load_check
         if backoff:
-            pending.append((tag, reader))
+            pending.append((tag, reader, clip))
