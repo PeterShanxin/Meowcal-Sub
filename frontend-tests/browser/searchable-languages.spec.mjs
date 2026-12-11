@@ -201,6 +201,13 @@ for (const [width, height] of [
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(height);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
+      const [titlebar, nav] = await page.evaluate(() => [
+        document.querySelector(".titlebar").getBoundingClientRect().bottom,
+        document.querySelector(".app-nav").getBoundingClientRect().top,
+      ]);
+      // The panel never covers the window controls or the main navigation.
+      expect(box.y).toBeGreaterThanOrEqual(titlebar);
+      expect(box.y + box.height).toBeLessThanOrEqual(nav);
       if (anchor.y > height - anchor.y - anchor.height)
         expect(box.y + box.height).toBeLessThanOrEqual(anchor.y);
       else expect(box.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
