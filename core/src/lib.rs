@@ -12,6 +12,7 @@ pub mod hy_mt_paths;
 pub mod hy_mt_runtime;
 pub mod inference_health;
 pub mod installer;
+pub mod language_catalog;
 pub mod ocr;
 pub mod ocr_service;
 pub mod process_lifetime;

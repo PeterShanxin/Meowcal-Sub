@@ -72,6 +72,7 @@ Consumers verify version, API, required capabilities, IDs, and reply shape.
 | `ready`            | `{}`                                                                                                  | Ready state after verified launch; may import matching local artifacts without downloading |
 | `complete`         | `request`: bounded chat-completion payload; `timeoutMs`: 1–90000                                      | Chat-completion response from the owned HY-MT runtime                                      |
 | `recoverInference` | `receipt`: returned inference receipt; `reason`: output rejection code                                | Validated readiness after a bounded check or CPU recovery                                  |
+| `languages` | `{}` | The language catalog: `version` and `languages` (see [Language catalog](#language-catalog)) |
 | `ocrLanguages`     | `{}`                                                                                                  | Installed Windows OCR language tags                                                        |
 | `ocrInitialize`    | Optional `engine`, `language`, and `maxThreads`; see the engine table below                           | Resolved OCR language; null for PP-OCRv6                                                   |
 | `ocrRecognizeBgra` | `width`, `height`, `stride`, `timeoutMs`; optional `engine`, `language`, `maxThreads`; raw BGRA body  | Raw text, lines, line boxes, frame width                                                   |
@@ -198,6 +199,26 @@ Only an explicit setup or an accepted component download uses the network.
 Sub 2 owns its BGE process and subtitle matching.
 
 [Snapdragon package, license and original hardware evidence](../docs/evidence/2026-12-05-snapdragon-automatic.md)
+
+## Language catalog
+
+`hello` advertises the additive `languageCatalog` capability. `languages {}`
+returns the catalog embedded in this Core
+([`config/language-registry.v1.json`](config/language-registry.v1.json),
+[ADR-0011](../docs/adr/0011-shared-language-registry.md)): one entry for each of
+the 38 languages HY-MT1.5 translates. An entry gives the canonical BCP-47 `tag`,
+the `aliases` released clients store (compare them without regard to case), the
+model-card `modelCode` where it differs from the tag, `englishName`, ISO 15924
+`script`, `direction`, the `promptName` HY-MT expects in its Chinese (`zh`) and
+English (`en`) templates, `translation`, and `readers` in preference order.
+
+A reader is `{"kind":"embedded","id":"ppOcrV6"}` or
+`{"kind":"windows","tag":...}`, where `tag` is the `language` value for
+`ocrInitialize`. `evidence` is `shipping` for routing released before the
+catalog, or `admitted` for a reader that passed the multilingual OCR gate. A
+language without readers is a translation target only. Installed Windows OCR
+languages stay in `ocrLanguages`. Consumers keep prompt templates, output
+acceptance and reader choice.
 
 ## Inference recovery
 

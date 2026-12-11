@@ -87,6 +87,10 @@ impl Service {
                 Ok(session.profile().await)
             }
             "configureAutomatic" => session.configure_automatic(request.params, progress).await,
+            "languages" => {
+                empty_params(&request.params)?;
+                Ok(crate::language_catalog::reply())
+            }
             "ready" => {
                 empty_params(&request.params)?;
                 match tokio::time::timeout(crate::protocol::READY_BUDGET, session.ready(progress))
@@ -349,6 +353,37 @@ fn empty_params(params: &serde_json::Map<String, Value>) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn languages_returns_the_catalog_and_rejects_parameters() {
+        let root = std::env::temp_dir().join(format!("core-languages-{}", std::process::id()));
+        let mut service = Service::default();
+        service
+            .hello(
+                serde_json::from_value(json!({
+                    "client":"sub1", "profile":"development", "expectedVersion":CORE_VERSION,
+                    "storageRoot":root
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+        let request = |params: Value| -> Request {
+            serde_json::from_value(
+                json!({"id":1,"api":API_VERSION,"method":"languages","params":params}),
+            )
+            .unwrap()
+        };
+        let reply = service.handle(request(json!({})), &|_| {}).await.unwrap();
+        assert_eq!(reply["languages"].as_array().unwrap().len(), 38);
+        let error = service
+            .handle(request(json!({"installed":true})), &|_| {})
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "INVALID_PARAMS");
+        assert!(crate::protocol::capabilities().contains(&"languageCatalog"));
+        drop(service);
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[tokio::test]
     async fn unhealthy_status_releases_assets_for_another_consumer() {
