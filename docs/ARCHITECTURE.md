@@ -568,8 +568,10 @@ Shared contracts have one owner before parallel decomposition begins:
   connection. Home requests the catalog in the background and shows stored
   tags if Core is unavailable. The island and Setup share the same Rust cache.
 - `get_subtitle_languages` and the browser's `GET /api/subtitle-languages`
-  expose these facts to `src/ui/languages.ts`. The picker uses the translation flag for targets and reader evidence for sources.
-  The eight released choices keep their order and stored region tags. A read resolves aliases
+  expose these facts to `src/ui/languages.ts`. The target picker uses the translation
+  flag and excludes Kazakh and Mongolian until HY-MT reliably produces Cyrillic.
+  Start accepts both tags in saved settings. The eight released choices keep their
+  order and stored region tags. A read resolves aliases
   without saving settings. Both prompt templates use the resolved target's
   Core prompt name. Chinese or Cantonese on either side selects the Chinese
   template. A wrong-language retry uses the target’s English prompt name and clears context.
@@ -579,8 +581,7 @@ Shared contracts have one owner before parallel decomposition begins:
   five recently chosen canonical tags in WebView local storage under
   `meowcal.recentLanguages.source` or `meowcal.recentLanguages.target`. The
   picker intersects that history with the current choices when it opens.
-- The source list and Swap use the offered languages with a shipping or admitted
-  embedded or Windows reader. A target needs translation support. Home checks the
+- The source list and Swap use languages with a shipping or admitted reader. A target needs translation support. Home checks the
   selected reader's installation to choose between Install and Start. The island
   uses the same check to list missing Windows languages. Windows OCR availability
   and initialization use the reader's own Windows tag. The elevated Windows pack

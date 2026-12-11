@@ -162,9 +162,8 @@ Review findings:
 - Setup does not load the selected theme or Reduce motion
   ([#444](https://github.com/PeterShanxin/Meowcal-Sub/issues/444) left it out),
   so it is always Midnight. "Step N of 4" is a fixed i18n key.
-- The language picker is a flat two-column list. It will not scale from 8 to 38
-  entries without search, and it cannot show which source languages need a
-  recognizer download.
+- The searchable picker supports separate source and target lists. Home offers
+  to install a missing Windows reader for the selected source.
 - Whether Setup appears depends on a WebView `localStorage` flag. A verified
   existing engine then shows "Existing setup detected" without downloading.
   Readiness should keep coming from verified engine state.
@@ -186,7 +185,9 @@ Review findings:
 
 ## Language matrix
 
-Every HY-MT language becomes a translation target. The eight current sources
+Sub 1 offers 36 of the 38 HY-MT translation targets. Kazakh and Mongolian stay
+out of the picker until HY-MT reliably produces Cyrillic. See the
+[x64 results](../evidence/2026-12-11-hy-mt-targets-x64.md). The eight current sources
 keep their current readers. Any other source, and any reader that would replace
 a current one, needs a passed M11 gate. "v6" is the embedded recognizer. "Pack"
 names a PP-OCRv5 recognizer pack. "Candidate" means not yet evaluated or below
@@ -229,7 +230,7 @@ live checklist. Sub 2 items are in the Meowcal Sub 2 repository.
 | M1 | [#477](https://github.com/PeterShanxin/Meowcal-Sub/issues/477) | Sub 1 | Fix the Traditional Chinese target prompt label | — |
 | M2 | [#478](https://github.com/PeterShanxin/Meowcal-Sub/issues/478) | Core | Language capability registry and `languages` API | M0 |
 | M3 | [#482](https://github.com/PeterShanxin/Meowcal-Sub/issues/482) | Sub 1 | Read Core 0.3.0’s catalog and keep the eight released picker choices | M2, Core release |
-| M4 | [#483](https://github.com/PeterShanxin/Meowcal-Sub/issues/483) | Sub 1 | Offer all HY-MT targets with per-script output checks (closes #474) | M3 |
+| M4 | [#483](https://github.com/PeterShanxin/Meowcal-Sub/issues/483) | Sub 1 | Offer 36 HY-MT targets with per-script output checks (closes #474) | M3 |
 | M5 | [#484](https://github.com/PeterShanxin/Meowcal-Sub/issues/484) | Sub 1 | Searchable language picker | M3 |
 | M6 | [#485](https://github.com/PeterShanxin/Meowcal-Sub/issues/485) | Sub 1 | Overlay font fallback, `lang` and right-to-left text | M3 |
 | M7 | [#479](https://github.com/PeterShanxin/Meowcal-Sub/issues/479) | Core | Downloadable OCR recognizer packs, carry-forward and recognizer selection | M0 |

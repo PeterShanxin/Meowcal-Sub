@@ -2,6 +2,8 @@
 
 The picker offered 38 targets and eight sources. English-to-Indonesian worked through native screen capture, recognition, translation and the overlay. The all-target CPU check **failed**. The pinned model missed the requested writing system on four of 76 initial translations. It also returned Simplified Chinese on the forced Traditional Chinese retry.
 
+**Decision.** Offer 36 targets. Hold back Mongolian and Kazakh until HY-MT reliably returns Cyrillic. Keep Tibetan because its retry recovered the requested script. Traditional Chinese stays offered. Its corrective prompt can return Simplified Chinese, a pre-existing behavior observed in this run.
+
 ## Build and method
 
 The baseline was checkout `a82d8718438c4961d1c2a836be55602f3cc31522`. The tested application and evaluator were debug checkout builds of `d8d6bf2c3d73a95e3287e6b9fd872be15bc784f5` without debug symbols. The bilingual picker screenshots came from bundled Chromium. The separate native run used the Windows application and WebView2. Both builds used the release-locked Windows x64 Core 0.3.0 and its managed HY-MT1.5-1.8B-Q4_K_M. A scratch installation verified a copy of the previously downloaded model. The scratch model and runtime were removed after testing.

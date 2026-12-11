@@ -105,7 +105,7 @@ export default {
           {
             term: "Translate between the languages you watch in",
             detail:
-              "Read Simplified or Traditional Chinese, Japanese, Korean, English, Spanish, French and German subtitles. The upcoming version offers 38 translation targets, including Indonesian. Quality varies by language pair.",
+              "Read Simplified or Traditional Chinese, Japanese, Korean, English, Spanish, French and German subtitles. The upcoming version offers 36 translation targets, including Indonesian. Quality varies by language pair.",
           },
           {
             term: "Translate readable text beyond subtitles",

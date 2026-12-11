@@ -14,7 +14,7 @@ Meowcal Sub reads subtitles already visible in videos, games, and desktop apps, 
 
 Choose the original and translation languages, select the subtitle area, and start watching. Next time, start with your saved area. Move the overlay and adjust its text size and background to suit what you are watching.
 
-In the upcoming version, 38 translation targets are available. Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Kazakh, Khmer, Malay, Marathi, Mongolian, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair.
+In the upcoming version, 36 translation targets are available. Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic.
 
 FULLY LOCAL
 Screen capture, text recognition, and AI translation run on your PC. After the initial model and runtime download, you can translate offline. No account, API key, subscription, or per-translation fees.
