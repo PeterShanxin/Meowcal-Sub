@@ -56,10 +56,14 @@ def evidence(data):
                 rows = []
                 for name in ("empty read","diacritic","spacing","letter substitution","letter deletion",
                              "letter insertion","case","punctuation","other"):
-                    rows.append([name,base["errors"]["settled"].get(name,0),base["errors"]["transition"].get(name,0)])
-                rows.append(["All edits",base["settled"]["edits"],base["transition"]["edits"]])
+                    counts = [base["errors"][phase].get(name,0) for phase in ("settled","transition")]
+                    rows.append([name, counts[0], f"{100*counts[0]/base['settled']['chars']:.2f}",
+                                 counts[1], f"{100*counts[1]/base['transition']['chars']:.2f}"])
+                rows.append(["All edits",base["settled"]["edits"],f"{base['settled']['cer']*100:.2f}",
+                             base["transition"]["edits"],f"{base['transition']['cer']*100:.2f}"])
                 pairs = ", ".join(f"{a} ({n})" for a,n in base["pairs"]["settled"]) or "none"
-                latin.extend([f"### {tag}",table(["Edit type","Settled","Transitional"],rows),
+                latin.extend([f"### {tag}",table(["Edit type","Settled edits","Per 100 settled characters",
+                                                  "Transitional edits","Per 100 transitional characters"],rows),
                               "Most frequent settled substitutions involving letters or case — "+pairs+"."])
         guard = r["workload"]
         reasons = sorted({cause for a in r["discarded"] for cause in a["violations"]})
@@ -84,7 +88,7 @@ def evidence(data):
         table(["Tag","Candidate","Preflight samples","Live samples","Peak foreign cores","Discarded attempts",
                "Discard reasons"],checks),
         "## Latin embedded baseline error breakdown",
-        "Counts cover both independent baseline sessions. Each column sums to that phase’s character edits. Empty reads are shown separately so missing entire lines do not look like many individual letter confusions.",
+        "Counts cover both independent baseline sessions. Rates per 100 reference characters make the phases comparable. Empty reads show whole-line losses. Errors that persist in the settled columns survived the fade and boundary exclusion. These end-to-end observations include recognition and the app’s confidence filter.",
         *latin])
     return "\n\n".join(parts)+"\n"
 
