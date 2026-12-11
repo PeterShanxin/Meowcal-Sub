@@ -62,7 +62,7 @@ export function describeError(error: unknown): MessagePresentation {
     windowsLanguageMissing: "Windows needs this language to read the original subtitles.",
   };
   if (typeof code === "string" && Object.hasOwn(readerMessages, code))
-    return { text: t(readerMessages[code]) + " · " + code, action: null };
+    return { text: t(readerMessages[code]), action: null };
   if (
     error &&
     typeof error === "object" &&

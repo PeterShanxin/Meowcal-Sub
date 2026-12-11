@@ -55,14 +55,18 @@ test("a live Automatic fallback hint stays dismissed across reloads", async ({ p
       }),
     );
   await fallback();
-  await expect(page.getByText(/100% of fully visible lines/)).toBeVisible();
-  await expect(page.getByText("Using windows:ru-RU · packMissing")).toBeVisible();
+  await expect(page.getByText(/100% of clear subtitle lines/)).toBeVisible();
+  await expect(
+    page.getByText("Reading with Windows OCR because its reader pack is not installed."),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Dismiss", exact: true }).click();
   await page.reload();
   await expect(page.locator(".language-source")).toBeEnabled();
   await fallback();
-  await expect(page.getByText(/100% of fully visible lines/)).toHaveCount(0);
-  await expect(page.getByText("Using windows:ru-RU · packMissing")).toBeVisible();
+  await expect(page.getByText(/100% of clear subtitle lines/)).toHaveCount(0);
+  await expect(
+    page.getByText("Reading with Windows OCR because its reader pack is not installed."),
+  ).toBeVisible();
 });
 
 test("Subtitle style previews the target language using the stored font", async ({ page }) => {

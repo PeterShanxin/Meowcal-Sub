@@ -90,7 +90,7 @@ offers **Install recognition language** before you start.
 
 **Unreleased · Reader selection.** In **Automatic**, Home shows the size of a reader download before you accept it. If another approved reader can start, subtitles use it and Home shows why. During a session you can dismiss the download hint for that source language. When a pack is the only reader, install it before starting. **Compatibility** uses Windows OCR and CPU translation. Choosing **Text recognition** under **Advanced** keeps that engine for the session.
 
-If Start reports `windowsLanguageMissing`, install the Windows recognition language shown on Home. For `packMissing`, accept the reader download. For `packCorrupt`, open **Check & Repair**. For `readerUnavailable`, choose **Automatic** or another source language. For `initFailed`, check the reader with **Check & Repair**.
+If Start cannot open a reader, Home says why. Install the Windows recognition language it names or accept the reader download. Open **Check & Repair** when the reader files fail verification or the reader cannot start. If the selected engine cannot read the source language, choose **Automatic** or another source language. When Automatic falls back during a session, Home names the reader in use and the reason.
 
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
@@ -239,9 +239,9 @@ languages, subtitle style, and other preferences before editing.
 | **Keep names consistent** | Sends recent lines as context so names and terms stay consistent. Off by default. | Leave it off unless names change between lines; context can make the model repeat an earlier line. |
 | **Profile → Automatic** | Starts the first available reader tested for the source language. A calibration-capable Core measures the available translation backends on your PC. | The default for most PCs. |
 | **Profile → Compatibility** | Reads with Windows OCR and translates on the CPU. | Use it when translations are garbled, the graphics driver misbehaves, or the PC stalls. |
-| **Profile → Custom** | Shown after you choose a recognition engine or translation device under **Advanced**. | Select Automatic or Compatibility to return to that preset. |
-| **Advanced → Text recognition** | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. Choose Windows OCR for Korean. An unsupported selection displays a reason code. | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads. |
-| **Advanced → Run the engine on CPU only** | Starts translation without GPU offload. Changing it restarts the engine. | Use it for garbled output or stalls while keeping PP-OCRv6. Translation can be slower. |
+| **Profile → Custom** | Shown after you choose a recognition engine under **Advanced**, and for settings saved by earlier versions that mix the two profiles. | Select Automatic or Compatibility to return to that preset. |
+| **Advanced → Text recognition** | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. Choose Windows OCR for Korean. If it cannot read the source language, Home says why. | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads. |
+| **Advanced → Run the engine on CPU only** | Starts translation without GPU offload. Changing it restarts the engine. | Use it for garbled output or stalls. Your recognition profile stays the same. Translation can be slower. |
 | **Advanced → Recognition quality** | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**. | Use **Accurate** for hard-to-read text if your PC has spare capacity. |
 | **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release). | Run it at any time. It tries local recovery first and offers **Download needed files** when required. |
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { UiSnapshot } from "../../src/ui/contracts";
 import { homeGreeting } from "../../src/ui/home-greeting";
-import { deriveHomePresentation, isSessionLocked } from "../../src/ui/home-state";
+import { deriveHomePresentation, describeFallback, isSessionLocked } from "../../src/ui/home-state";
 
 vi.stubGlobal("window", {
   OcrLanguageTags: {
@@ -254,4 +254,16 @@ describe("Home session controls", () => {
     expect(isSessionLocked(snapshot({ running: true }))).toBe(true);
     expect(isSessionLocked(snapshot())).toBe(false);
   });
+});
+
+it("names a fallback reader and its reason in words, not internal ids", () => {
+  expect(describeFallback("windows:ru-RU", "packMissing")).toBe(
+    "Reading with Windows OCR because its reader pack is not installed.",
+  );
+  expect(describeFallback("pack:eslav", "initFailed")).toBe(
+    "Reading with the downloaded reader because the preferred reader could not start.",
+  );
+  expect(describeFallback("embedded", "somethingNew")).toBe(
+    "Reading with the built-in reader because the preferred reader is unavailable.",
+  );
 });
