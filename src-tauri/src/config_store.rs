@@ -312,7 +312,11 @@ pub fn load_durable(path: &Path) -> (AppConfig, Recovery) {
                         },
                     )
                 }
-                _ => (AppConfig::default(), Recovery::FirstRun),
+                _ => {
+                    let mut new = AppConfig::default();
+                    new.translation.ocr.choice = crate::ocr::ReaderChoice::Default;
+                    (new, Recovery::FirstRun)
+                }
             },
         };
     };

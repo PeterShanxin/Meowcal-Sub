@@ -353,6 +353,7 @@ pub fn create_router(state: HttpAppState) -> Router {
         )
         // OCR language management
         .route("/api/ocr/languages", get(get_ocr_languages_http))
+        .route("/api/ocr/install-pack", post(ocr_install_not_available))
         .route("/api/ocr/install-language", post(ocr_install_not_available))
         // Tauri-only endpoints (return 501)
         .route("/api/display-context", get(display_not_available))

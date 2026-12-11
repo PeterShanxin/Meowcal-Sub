@@ -79,6 +79,7 @@ fn session(session_id: u64, request_id: Option<&str>) -> ActiveSession {
             source_language: "ja-JP".into(),
             ..Default::default()
         },
+        crate::ocr::ReaderStatus::fixture(),
     )
 }
 
@@ -205,7 +206,8 @@ async fn start_then_cancel_keeps_the_announced_session() {
         pending.face().unwrap(),
         (
             "overlay-session-started",
-            json!({"sessionId":id,"requestId":"B","sourceLanguage":"ja-JP","targetLanguage":"zh-CN","ocrEngine":"ppOcrV6"})
+            json!({"sessionId":id,"requestId":"B","sourceLanguage":"ja-JP","targetLanguage":"zh-CN","ocrEngine":"ppOcrV6",
+                "recognition":{"profile":"automatic","choiceOrigin":"unknown","reader":"embedded","reason":null}})
         )
     );
     assert_eq!(

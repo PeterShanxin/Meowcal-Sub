@@ -6,6 +6,20 @@ use super::{
 use serde_json::json;
 use std::time::Duration;
 
+pub(crate) async fn install_source_pack(id: &str) -> Result<(), String> {
+    let _activity = super::idle::activity();
+    let _: serde_json::Value = call_async(
+        &super::PACK_INSTALL,
+        "ocrPackInstall",
+        json!({"id": id}),
+        Duration::from_secs(30 * 60),
+        None,
+        false,
+    )
+    .await?;
+    Ok(())
+}
+
 pub fn ocr_languages_blocking() -> Result<Vec<String>, String> {
     call::<OcrLanguagesResult>(
         &OCR,
