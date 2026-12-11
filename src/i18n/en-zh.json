@@ -199,6 +199,7 @@
   "{progress} · About {seconds} sec left": "{progress} · 预计剩余 {seconds} 秒",
   "Waiting for download data…": "正在等待下载数据…",
   "Reconnecting…": "正在重新连接…",
+  "Trying a backup download source…": "正在尝试备用下载源…",
   "Verifying the model…": "正在校验模型…",
   "Provided by": "提供者：",
   ", an individual.": "（个人开发者）。",

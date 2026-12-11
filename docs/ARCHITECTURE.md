@@ -150,7 +150,8 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Core `ready` | 110 s in Core | `READY_TIMEOUT`; the app discards that Core process. |
 | Core `complete` | `timeoutMs` 1–90000 | Error reply; the app's own deadline is shorter. |
 | Update metadata check | 10 s | The check fails; download and installation have no such deadline. |
-| Core model and runtime downloads (unreleased) | 20 s to connect; 45 s without data; up to 3 attempts per artifact | A progressing transfer is not cut off after 10 minutes. Transient failures resume from the validated byte offset when the server supports it; the overall install request still has its own deadline. |
+| Core model download (unreleased) | 8 s to connect; 20 s without data; up to 3 attempts; resume the primary once only if data arrived | Use Tencent’s pinned Hugging Face and ModelScope artifacts. Do not combine partials from different sources. Verify size and SHA-256 before promoting the candidate. |
+| Core runtime provisioning | Packaged Core (unreleased) uses its verified base runtime in the package; source builds without it use 20 s to connect, 45 s without data, up to 3 attempts | Setup verifies the runtime archive before extraction. Only the source-build download path needs GitHub; optional accelerator downloads are unchanged. |
 | Healthy empty recognition | 15 s | The overlay shows **Waiting for subtitles…** until text returns. |
 | Display probe | every 250 ms | A changed or lost capture screen stops the session and hides the overlay. |
 

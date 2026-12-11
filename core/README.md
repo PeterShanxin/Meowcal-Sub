@@ -24,6 +24,13 @@ On a local ARM64 host, set `CARGO_BUILD_JOBS=1` before a cold direct Cargo build
 The build script applies that default. Core builds without application assets or
 Node dependencies. Release packaging builds x64 and ARM64 separately.
 
+Unreleased: release packages embed only their architecture’s pinned base
+llama.cpp archive. Packaging checks its size and SHA-256 before building, then
+compares the executable’s reported embedded hash to the manifest. Setup verifies
+the archive again before extracting it. Plain source builds without the archive
+retain the verified download path. The model and optional Snapdragon files are
+not bundled.
+
 ## API 1
 
 Run `meowcal-core.exe` with inherited stdin/stdout pipes. Messages are UTF-8 JSON
@@ -56,7 +63,8 @@ Replies are `{"id":1,"result":{...}}` or
 Runtime archives report `Runtime: 42%`. Optional acceleration files report
 `Acceleration 2/3: 42%` with the same optional ETA suffix as the model.
 The sample uses only bytes written during the current uninterrupted transfer.
-`Model download waiting for data.`, `Model download reconnecting.`, and
+`Model download waiting for data.`, `Model download reconnecting.`,
+`Model download trying another source.` (unreleased), and
 `Verifying the HY-MT model...` replace download progress during those stages.
 Optional acceleration uses `Acceleration download waiting for data.` and
 `Acceleration download reconnecting.` without a part number.

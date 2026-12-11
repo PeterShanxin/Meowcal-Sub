@@ -365,3 +365,6 @@ async fn transient_failure_cannot_retry_indefinitely() {
 
 #[path = "engine_download_progress_tests.rs"]
 mod download_progress;
+
+#[path = "engine_verified_download_tests.rs"]
+mod verified_download;

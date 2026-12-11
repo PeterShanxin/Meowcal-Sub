@@ -39,6 +39,7 @@ if (-not $BinaryPath) {
     $buildArguments = @{
         Architecture = $Architecture
         Configuration = "Release"
+        BundleRuntime = $true
     }
     if ($CargoTargetDir) {
         $buildArguments.CargoTargetDir = $CargoTargetDir
@@ -78,10 +79,17 @@ if ($actualMachine -ne $expectedMachine) {
 }
 
 if (-not $SkipExecutableContractCheck) {
+    $engineManifest = Get-Content -LiteralPath (Join-Path $repositoryRoot 'core/config/engine-manifest.v1.json') -Raw | ConvertFrom-Json
+    $arch = if ($Architecture -eq 'arm64') { 'aarch64' } else { 'x86_64' }
+    $runtime = @($engineManifest.runtimes | Where-Object architecture -eq $arch)
+    if ($runtime.Count -ne 1 -or $runtime[0].archive.sha256 -notmatch '^[a-fA-F0-9]{64}$') {
+        throw "Missing pinned bundled runtime for $Architecture."
+    }
     & (Join-Path $PSScriptRoot "test-core-executable.ps1") `
         -BinaryPath $BinaryPath `
         -ExpectedVersion $Version `
-        -ExpectedApiVersion $ApiVersion | Out-Null
+        -ExpectedApiVersion $ApiVersion `
+        -ExpectedBundledRuntimeSha256 $runtime[0].archive.sha256 | Out-Null
 }
 
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
@@ -101,13 +109,14 @@ try {
     if (-not (Test-Path -LiteralPath $licensePath -PathType Leaf)) {
         throw "Missing Core distribution license: $licensePath"
     }
-    # The executable embeds the PP-OCRv6 models, so their Apache-2.0 license
-    # and notice travel in the archive's single LICENSE file after Core's own.
+    # The package embeds PP-OCRv6 and the base llama.cpp runtime.
+    # Their licenses and notices travel in the archive's LICENSE.
     $modelLicenseDirectory = Join-Path $repositoryRoot "licenses\paddleocr"
     $licenseParts = @(
         $licensePath,
         (Join-Path $modelLicenseDirectory "Notice.txt"),
-        (Join-Path $modelLicenseDirectory "LICENSE")
+        (Join-Path $modelLicenseDirectory "LICENSE"),
+        (Join-Path $repositoryRoot "licenses/llama.cpp/LICENSE")
     )
     foreach ($part in $licenseParts) {
         if (-not (Test-Path -LiteralPath $part -PathType Leaf)) {

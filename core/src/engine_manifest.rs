@@ -56,6 +56,8 @@ pub struct ModelSpec {
 pub struct DownloadArtifact {
     pub file_name: String,
     pub url: String,
+    #[serde(default)]
+    pub fallback_url: Option<String>,
     pub size_bytes: u64,
     pub sha256: String,
     pub license_id: String,
@@ -332,6 +334,13 @@ fn validate_artifact(artifact: &DownloadArtifact) -> Result<(), ManifestError> {
     validate_relative_path(&artifact.file_name)?;
     if !artifact.url.starts_with("https://") || artifact.license_id.trim().is_empty() {
         return invalid("artifact URL or license is invalid");
+    }
+    if artifact
+        .fallback_url
+        .as_deref()
+        .is_some_and(|url| !url.starts_with("https://") || url == artifact.url)
+    {
+        return invalid("artifact fallback must be a different HTTPS URL");
     }
     validate_size_hash(artifact.size_bytes, &artifact.sha256)
 }
