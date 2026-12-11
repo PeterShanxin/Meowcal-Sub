@@ -165,6 +165,8 @@ body {
 
 /* The plate carries the contrast, so the text needs no shadow. */
 .subtitle-text {
+    unicode-bidi: isolate;
+    overflow-wrap: anywhere;
     color: #ffffff;
     font-size: 28px;
     font-weight: 500;

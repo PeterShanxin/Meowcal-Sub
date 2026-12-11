@@ -86,6 +86,10 @@ export class TranslationIsland {
     return { sourceLanguage, targetLanguage };
   }
 
+  get targetLanguage() {
+    return this.session?.targetLanguage;
+  }
+
   replace(session: Session) {
     if (!this.session || session.sessionId <= this.latestSession || this.interrupted) return false;
     this.latestSession = session.sessionId;

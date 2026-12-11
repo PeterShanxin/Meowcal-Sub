@@ -84,6 +84,8 @@ fieldset.list {
 
 /* Painted like the live overlay plate, in one of the same two schemes. */
 .subtitle-plate {
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
   max-width: 100%;
   padding: 8px 20px 10px;
   color: #ffffff;
@@ -335,7 +337,6 @@ fieldset.list {
   }
 
   .subtitle-plate {
-    overflow-wrap: anywhere;
     padding-inline: 12px;
   }
 }
