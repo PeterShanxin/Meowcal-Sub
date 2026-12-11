@@ -1,0 +1,189 @@
+//! Reading order for horizontal Arabic-script OCR. The recognizer scans the
+//! pixels from left to right, including the letters inside each Arabic word.
+
+use super::detect::TextBox;
+use icu_properties::props::{BidiClass, BidiMirroringGlyph, BidiPairedBracketType};
+use icu_properties::CodePointMapData;
+
+type Reading = (TextBox, (String, f32));
+
+pub(super) fn logical_rows(readings: impl Iterator<Item = Reading>) -> Vec<Reading> {
+    let mut fragments: Vec<_> = readings.collect();
+    fragments.sort_by_key(|(b, _)| b.y0 + b.y1);
+    let mut rest = fragments.as_mut_slice();
+    let mut rows = Vec::new();
+    while let Some((anchor, _)) = rest.first() {
+        // Compare against one box so a chain of small offsets cannot pull the
+        // next subtitle row into this one. Short glyphs can share a tall row.
+        let count = rest
+            .iter()
+            .take_while(|(b, _)| {
+                let overlap = anchor.y1.min(b.y1) - anchor.y0.max(b.y0);
+                2 * overlap >= (anchor.y1 - anchor.y0).min(b.y1 - b.y0)
+            })
+            .count();
+        let (row, next) = rest.split_at_mut(count);
+        row.sort_by_key(|(b, _)| b.x0);
+        let (mut bounds, (_, mut confidence)) = row[0];
+        let mut visual = String::new();
+        for (b, (text, score)) in row {
+            if !visual.is_empty()
+                && !visual.ends_with(char::is_whitespace)
+                && !text.starts_with(char::is_whitespace)
+                && !visual.ends_with(['(', '[', '«', '”', '’', '،', '؟', '.', '!'])
+                && !text.starts_with([')', ']', '»', '“', '‘'])
+            {
+                visual.push(' ');
+            }
+            visual.push_str(text);
+            bounds.x0 = bounds.x0.min(b.x0);
+            bounds.x1 = bounds.x1.max(b.x1);
+            bounds.y0 = bounds.y0.min(b.y0);
+            bounds.y1 = bounds.y1.max(b.y1);
+            bounds.confidence = weakest(bounds.confidence, b.confidence);
+            confidence = weakest(confidence, *score);
+        }
+        // Reorder the whole row so an embedded Latin phrase can cross boxes.
+        rows.push((bounds, (logical_text(&visual), confidence)));
+        rest = next;
+    }
+    rows
+}
+
+fn weakest(a: f32, b: f32) -> f32 {
+    if (0.0..=1.0).contains(&a) && (0.0..=1.0).contains(&b) {
+        a.min(b)
+    } else {
+        f32::NAN
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Direction {
+    LetterLtr,
+    Number,
+    Rtl,
+    Neutral,
+}
+
+struct Glyph<'a> {
+    base: char,
+    text: &'a str,
+    direction: Direction,
+}
+
+impl Glyph<'_> {
+    fn ltr(&self) -> bool {
+        matches!(self.direction, Direction::LetterLtr | Direction::Number)
+    }
+}
+
+fn logical_text(visual: &str) -> String {
+    let classes = CodePointMapData::<BidiClass>::new();
+    let mirrors = CodePointMapData::<BidiMirroringGlyph>::new();
+    let mut glyphs = Vec::new();
+    let mut chars = visual.char_indices().peekable();
+    while let Some((start, base)) = chars.next() {
+        // An accent is part of the preceding glyph even when that glyph moves.
+        while chars
+            .next_if(|(_, c)| classes.get(*c) == BidiClass::NonspacingMark)
+            .is_some()
+        {}
+        let end = chars.peek().map_or(visual.len(), |(i, _)| *i);
+        let direction = match classes.get(base) {
+            BidiClass::LeftToRight => Direction::LetterLtr,
+            BidiClass::EuropeanNumber | BidiClass::ArabicNumber => Direction::Number,
+            BidiClass::ArabicLetter | BidiClass::RightToLeft => Direction::Rtl,
+            _ => Direction::Neutral,
+        };
+        glyphs.push(Glyph {
+            base,
+            text: &visual[start..end],
+            direction,
+        });
+    }
+    for span in glyphs.split_mut(|g| g.direction == Direction::Rtl) {
+        resolve_ltr_span(span);
+    }
+
+    let mut logical = String::with_capacity(visual.len());
+    for run in glyphs.chunk_by(|a, b| a.ltr() == b.ltr()).rev() {
+        if run[0].ltr() {
+            for glyph in run {
+                logical.push_str(glyph.text);
+            }
+        } else {
+            for glyph in run.iter().rev() {
+                logical.push(
+                    mirrors
+                        .get(glyph.base)
+                        .mirroring_glyph
+                        .unwrap_or(glyph.base),
+                );
+                logical.push_str(&glyph.text[glyph.base.len_utf8()..]);
+            }
+        }
+    }
+    logical
+}
+
+/// Keep paired brackets around Latin text, and keep separators inside a run.
+/// Leading and trailing sentence punctuation inherit the row's RTL direction.
+fn resolve_ltr_span(span: &mut [Glyph<'_>]) {
+    let mirrors = CodePointMapData::<BidiMirroringGlyph>::new();
+    let classes = CodePointMapData::<BidiClass>::new();
+    let mut opens = Vec::new();
+    let mut last_letter = None;
+    for i in 0..span.len() {
+        let bracket = mirrors.get(span[i].base);
+        match bracket.paired_bracket_type {
+            BidiPairedBracketType::Open => opens.push((span[i].base, i)),
+            BidiPairedBracketType::Close => {
+                if let Some((_, start)) = opens
+                    .pop()
+                    .filter(|(c, _)| Some(*c) == bracket.mirroring_glyph)
+                {
+                    if last_letter.is_some_and(|n| n > start) {
+                        span[start].direction = Direction::LetterLtr;
+                        span[i].direction = Direction::LetterLtr;
+                    }
+                }
+            }
+            _ if span[i].direction == Direction::LetterLtr => last_letter = Some(i),
+            // European numbers after a Latin word continue its phrase, as in
+            // Luma 27. Arabic numbers keep their own run (Unicode bidi W7).
+            _ if classes.get(span[i].base) == BidiClass::EuropeanNumber
+                && last_letter.is_some() =>
+            {
+                span[i].direction = Direction::LetterLtr;
+                last_letter = Some(i);
+            }
+            _ => (),
+        }
+    }
+    let mut previous: Option<usize> = None;
+    for i in 0..span.len() {
+        if !span[i].ltr() {
+            continue;
+        }
+        if let Some(left) = previous {
+            let gap = left + 1..i;
+            // Separate numbers in RTL speech read right to left. Decimal and
+            // grouping separators, on the other hand, belong to the number.
+            if (span[left].direction == Direction::LetterLtr
+                && span[i].direction == Direction::LetterLtr)
+                || (gap.len() == 1
+                    && matches!(span[left + 1].base, '.' | ',' | ':' | '/' | '-' | '،'))
+            {
+                for glyph in &mut span[gap] {
+                    glyph.direction = Direction::LetterLtr;
+                }
+            }
+        }
+        previous = Some(i);
+    }
+}
+
+#[cfg(test)]
+#[path = "arabic_tests.rs"]
+mod tests;

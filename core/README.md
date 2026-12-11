@@ -241,6 +241,12 @@ or removal. Each pack's `script` is its ISO 15924 code. The Arabic pack
 serves the candidate tags `ar`, `fa`, `ur` and `ug`. Adding a reader to
 a language requires the multilingual OCR gate.
 
+With the `arabic` recognizer, `ocrRecognizeBgra` returns Arabic-script text
+in logical Unicode order. Digits and embedded Latin words keep their reading
+order. Each line covers one horizontal row, with the rows ordered from top to
+bottom. When a row spans several detections, its box encloses the fragments
+and its detection and recognition scores are the lowest of each across them.
+
 ### Recognition pack storage and repair
 
 `ocrPackInstall` first tries a verified local model. When a download is
