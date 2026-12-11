@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 import { createServer } from "vite";
@@ -21,6 +22,7 @@ const samples = {
 };
 const region = { x: 240, y: 400, width: 800, height: 70 };
 let browser;
+let catalog;
 
 // The real frontend receives deterministic sample state, as in the README
 // capture. Only the demonstration film and desktop background are composed.
@@ -34,10 +36,11 @@ async function openApp(settings, url = "/", desktop = false, snapshot = null) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(
-    ({ settings, config, region, snapshot }) => {
+    ({ settings, config, region, snapshot, catalog }) => {
       const listeners = new Map();
       const responses = {
         get_settings: settings,
+        get_subtitle_languages: catalog,
         get_system_ui_language: settings.uiLanguage,
         get_ocr_languages: ["en-US", "zh-CN"],
         get_engine_status: { phase: "ready" },
@@ -83,7 +86,7 @@ async function openApp(settings, url = "/", desktop = false, snapshot = null) {
       };
       globalThis.window.captureListeners = listeners;
     },
-    { settings, config, region, snapshot },
+    { settings, config, region, snapshot, catalog },
   );
   await page.goto(new URL(url, server.resolvedUrls.local[0]).href);
   await page.evaluate(() => globalThis.document.fonts.ready);
@@ -129,6 +132,9 @@ async function film(source, fontSize = 28) {
 try {
   await server.listen();
   const { defaultSettings } = await server.ssrLoadModule("/ui/settings-defaults.ts");
+  ({ subtitleCatalog: catalog } = await server.ssrLoadModule(
+    fileURLToPath(new URL("../frontend-tests/subtitle-catalog.ts", import.meta.url)),
+  ));
   browser = await chromium.launch({ channel: process.env.MEOWCAL_BROWSER_CHANNEL || "msedge" });
   for (const language of ["en", "zh-CN"]) {
     const zh = language === "zh-CN";
@@ -144,7 +150,7 @@ try {
     };
     const { page, errors } = await openApp(settings);
     await expect(
-      page.getByRole("button", { name: zh ? "翻译语言" : "Translation languages" }),
+      page.getByRole("button", { name: zh ? /^原字幕/ : /^Original subtitles/ }),
     ).toBeVisible();
     await expect(page.locator(".titlebar-identity")).not.toContainText("Dev");
     await expect(page.locator("#browser-mode-indicator")).toHaveCount(0);

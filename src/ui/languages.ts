@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { getLocale } from "../i18n";
 
 export interface SubtitleLanguage {
   tag: string;
@@ -21,7 +21,8 @@ const offered = new Map([
 ]);
 
 const byTag = new Map<string, SubtitleLanguage>();
-export let languages: ReadonlyArray<{ value: string; label: string }> = [];
+export let languages: ReadonlyArray<{ value: string }> = [];
+export let sourceLanguages: typeof languages = [];
 let loading: Promise<boolean> | undefined;
 
 export function loadLanguageCatalog(
@@ -34,8 +35,9 @@ export function loadLanguageCatalog(
       }
       languages = [...offered].flatMap(([tag, value]) => {
         const entry = resolveLanguage(tag);
-        return entry ? [{ value, label: displayName(entry) }] : [];
+        return entry ? [{ value }] : [];
       });
+      sourceLanguages = languages.filter(({ value }) => isSourceLanguage(value));
       return true;
     })
     .catch(() => {
@@ -48,13 +50,25 @@ export function resolveLanguage(tag: string): SubtitleLanguage | undefined {
   return byTag.get(tag.trim().toLowerCase());
 }
 
-function displayName(entry: SubtitleLanguage): string {
-  return entry.tag === "en" ? "English (US)" : entry.englishName;
+export function isSourceLanguage(value: string): boolean {
+  const entry = resolveLanguage(value);
+  return !!entry && offered.has(entry.tag) && (entry.embedded || !!entry.windowsTag);
 }
 
 export function languageLabel(value: string): string {
   const entry = resolveLanguage(value);
-  return entry ? t(displayName(entry)) : value;
+  return entry ? localizedName(entry, getLocale()) : value;
+}
+
+const formatters = new Map<string, Intl.DisplayNames>();
+
+export function localizedName(entry: SubtitleLanguage, locale: string): string {
+  let formatter = formatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DisplayNames([locale], { type: "language", fallback: "none" });
+    formatters.set(locale, formatter);
+  }
+  return formatter.of(entry.tag) ?? entry.englishName;
 }
 
 export function selectionValue(tag: string): string {
@@ -95,11 +109,19 @@ export function ensureDistinctLanguagePair<T extends LanguagePair>(pair: T): T {
   return { ...pair, targetLanguage: fallbackLanguage(pair.sourceLanguage) };
 }
 
+export type LanguageChange = [side: "source" | "target", value: string] | [action: "swap"];
+
 export function applyLanguageSelection<T extends LanguagePair>(
   pair: T,
-  kind: "source" | "target",
-  value: string,
+  ...[kind, value]: LanguageChange
 ): T {
+  if (kind === "swap") {
+    return pairForSelection({
+      ...pair,
+      sourceLanguage: pair.targetLanguage,
+      targetLanguage: pair.sourceLanguage,
+    });
+  }
   const next = pairForSelection({
     ...pair,
     [kind === "source" ? "sourceLanguage" : "targetLanguage"]: value,

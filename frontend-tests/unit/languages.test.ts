@@ -40,12 +40,12 @@ describe("language pair selection", () => {
 });
 
 it("keeps the released order, labels and write format", () => {
-  expect(languages.map(({ value, label }) => [value, label])).toEqual([
-    ["zh-CN", "Chinese (Simplified)"],
-    ["zh-TW", "Chinese (Traditional)"],
+  expect(languages.map(({ value }) => [value, languageLabel(value)])).toEqual([
+    ["zh-CN", "Simplified Chinese"],
+    ["zh-TW", "Traditional Chinese"],
     ["ja-JP", "Japanese"],
     ["ko-KR", "Korean"],
-    ["en-US", "English (US)"],
+    ["en-US", "English"],
     ["es-ES", "Spanish"],
     ["fr-FR", "French"],
     ["de-DE", "German"],

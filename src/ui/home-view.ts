@@ -3,12 +3,13 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { HomePresentation, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import { isSessionLocked } from "./home-state";
-import { languages } from "./languages";
+import { applyLanguageSelection, isSourceLanguage, languages, sourceLanguages } from "./languages";
 import "./language-pair-picker";
-import type { LanguageSide } from "./language-pair-picker";
+import type { LanguageSide } from "./language-search";
 
 interface HomeActions {
   onLanguage(side: LanguageSide, value: string): void;
+  onSwap(): void;
   onPrimary(): void;
   onStartSaved(): void;
   onReport(): void;
@@ -31,6 +32,9 @@ export function renderHome(
       : presentation.action === "stop"
         ? shortcuts?.startSaved
         : undefined;
+
+  const { settings } = snapshot;
+  const collision = applyLanguageSelection(settings, "target", settings.sourceLanguage);
 
   return html`
     <main class="screen home-screen" aria-labelledby="home-title" ?inert=${selecting}>
@@ -55,9 +59,12 @@ export function renderHome(
 
         <section class="session-panel" aria-label=${t("Subtitle session")}>
           <meowcal-language-pair
-            .choices=${languages}
-            .source=${snapshot.settings.sourceLanguage}
-            .target=${snapshot.settings.targetLanguage}
+            .sources=${sourceLanguages}
+            .targets=${languages}
+            .blockedTarget=${isSourceLanguage(collision.sourceLanguage) ? "" : settings.sourceLanguage}
+            .onSwap=${actions.onSwap}
+            .source=${settings.sourceLanguage}
+            .target=${settings.targetLanguage}
             ?disabled=${locked || !languages.length}
             .onPick=${actions.onLanguage}
           ></meowcal-language-pair>

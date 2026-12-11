@@ -169,6 +169,7 @@ export class MeowcalApp extends LitElement {
 
     const presentation = deriveHomePresentation(snapshot);
     return renderHome(snapshot, presentation, {
+      onSwap: () => void this.controller.setLanguage("swap"),
       onLanguage: (side, value) => void this.controller.setLanguage(side, value),
       onPrimary: () => void this.runPrimary(presentation),
       onStartSaved: () => void this.controller.start(true),
