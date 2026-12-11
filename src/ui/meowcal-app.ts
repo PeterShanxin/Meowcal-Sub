@@ -121,9 +121,15 @@ export class MeowcalApp extends LitElement {
     if (!this.snapshot.running) this.openRepair();
   }
 
+  private async reinstallReader(): Promise<void> {
+    if (this.snapshot.running) await this.controller.stop();
+    if (!this.snapshot.running) await this.controller.installOcr(true);
+  }
+
   private runMessageAction(action: MessageAction): void {
     this.controller.dismissMessage();
     if (action === "selectRegion") void this.controller.selectRegion();
+    else if (action === "reinstallReader") void this.reinstallReader();
     else void this.stopAndRepair();
   }
 

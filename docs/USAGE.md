@@ -90,7 +90,7 @@ offers **Install recognition language** before you start.
 
 **Unreleased · Reader selection.** In **Automatic**, Home shows the size of a reader download before you accept it. If another approved reader can start, subtitles use it and Home shows why. During a session you can dismiss the download hint for that source language. When a pack is the only reader, install it before starting. **Compatibility** uses Windows OCR and CPU translation. Choosing **Text recognition** under **Advanced** keeps that engine for the session.
 
-If Start cannot open a reader, Home says why. Install the Windows recognition language it names or accept the reader download. Open **Check & Repair** when the reader files fail verification or the reader cannot start. If the selected engine cannot read the source language, choose **Automatic** or another source language. When Automatic falls back during a session, Home names the reader in use and the reason.
+If Start cannot open a reader, Home says why. Install the Windows recognition language it names or accept the reader download. When the reader files fail verification, choose **Download reader again**. Open **Check & Repair** when the reader cannot start. If the selected engine cannot read the source language, choose **Automatic** or another source language. When Automatic falls back during a session, Home names the reader in use and the reason.
 
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.

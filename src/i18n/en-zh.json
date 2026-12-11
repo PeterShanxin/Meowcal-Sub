@@ -514,7 +514,8 @@
   "the preferred reader could not start": "首选识别器无法启动",
   "the Windows language is not installed": "还没安装对应的 Windows 语言",
   "the preferred reader is unavailable": "首选识别器不可用",
-  "The reader files failed verification. Open Check & Repair.": "识别器文件未通过校验。请打开“检查与修复”。",
+  "The reader files failed verification. Download the reader again.": "识别器文件未通过校验，请重新下载识别器。",
+  "Download reader again": "重新下载识别器",
   "The subtitle reader could not start.": "无法启动字幕识别器。",
   "The source language determines the reader. Translation adapts to this PC.": "按源语言选择识别器，翻译引擎自动适配本机。"
 }
