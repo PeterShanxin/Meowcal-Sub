@@ -52,7 +52,10 @@ it("keeps the released order, labels and write format", () => {
     ["de-DE", "German"],
   ]);
   expect(languages.slice(0, 8)).toEqual(sourceLanguages);
-  expect(languages).toHaveLength(38);
+  expect(languages).toHaveLength(36);
+  expect(languages).not.toContainEqual({ value: "mn" });
+  expect(languages).not.toContainEqual({ value: "kk" });
+  expect(languages).toContainEqual({ value: "bo" });
   expect(languages).toContainEqual({ value: "id" });
   expect(languageLabel("zh-Hant")).toBe(languageLabel("zh-TW"));
   expect(selectionValue("en")).toBe("en-US");

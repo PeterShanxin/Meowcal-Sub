@@ -21,13 +21,6 @@ async function openHome(
   return () => stored;
 }
 
-async function allTargets(page) {
-  // Exercise the shared control with Core's full catalog before product policy widens targets.
-  await page.locator("meowcal-language-pair").evaluate((picker, entries) => {
-    picker.targets = entries.map(({ tag }) => ({ value: tag }));
-  }, subtitleCatalog);
-}
-
 test("search finds the localized name, registry English name, endonym, tag and alias", async ({
   page,
 }) => {
@@ -43,6 +36,30 @@ test("search finds the localized name, registry English name, endonym, tag and a
   await search.press("Enter");
   await expect(search).toBeFocused();
 });
+
+for (const [tag, name] of [
+  ["mn", "Mongolian"],
+  ["kk", "Kazakh"],
+]) {
+  test(`Home keeps a saved ${name} target but omits it from choices and recents`, async ({
+    page,
+  }) => {
+    await page.addInitScript((tag) => {
+      localStorage.setItem("meowcal.recentLanguages.target", JSON.stringify([tag, "id"]));
+    }, tag);
+    const stored = await openHome(page, { targetLanguage: tag });
+    const button = page.getByRole("button", { name: /Translate into/ });
+    await expect(button).toContainText(name);
+    await button.click();
+    const choices = page.getByRole("option");
+    await expect(choices).toHaveCount(36);
+    await expect(choices.first()).toHaveText("Indonesian");
+    await page.getByRole("combobox", { name: "Search target languages" }).fill(name);
+    await expect(choices).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    expect(stored().targetLanguage).toBe(tag);
+  });
+}
 
 test("typing opens search and keyboard choices survive reload, with recent languages first on each side", async ({
   page,
@@ -169,7 +186,6 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     await openHome(page);
-    await allTargets(page);
     const geometry = () =>
       page.evaluate(() => {
         const home = document.querySelector(".home-screen"),
@@ -214,7 +230,7 @@ for (const [width, height] of [
       expect(box.y + box.height).toBeGreaterThan(centre);
       expect(await geometry()).toEqual(initial);
       if (side === "target") {
-        await expect(page.getByRole("option")).toHaveCount(38);
+        await expect(page.getByRole("option")).toHaveCount(36);
         const list = page.getByRole("listbox");
         await list.hover();
         await page.mouse.wheel(0, 640);
@@ -296,7 +312,6 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     await openHome(page);
-    await allTargets(page);
     const frames = await page.locator(".language-target").evaluate(async (button) => {
       button.click();
       const picker = button.parentElement;

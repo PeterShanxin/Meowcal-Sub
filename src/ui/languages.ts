@@ -22,6 +22,11 @@ const releasedValues = new Map([
   ["de", "de-DE"],
 ]);
 
+const heldBackTargets = new Set([
+  "mn", // Both cues and retries missed Cyrillic. [x64 smoke](../../docs/evidence/2026-12-11-hy-mt-targets-x64.md)
+  "kk", // The second cue and its retry used Arabic script. [x64 smoke](../../docs/evidence/2026-12-11-hy-mt-targets-x64.md)
+]);
+
 const byTag = new Map<string, SubtitleLanguage>();
 export let languages: ReadonlyArray<{ value: string }> = [];
 export let sourceLanguages: typeof languages = [];
@@ -40,7 +45,9 @@ export function loadLanguageCatalog(
         .filter((entry) => entry !== undefined);
       const ordered = [...released, ...entries.filter((entry) => !releasedValues.has(entry.tag))];
       const choice = (entry: SubtitleLanguage) => ({ value: selectionValue(entry.tag) });
-      languages = ordered.filter((entry) => entry.translation).map(choice);
+      languages = ordered
+        .filter((entry) => entry.translation && !heldBackTargets.has(entry.tag))
+        .map(choice);
       sourceLanguages = ordered.filter((entry) => entry.canRead).map(choice);
       return true;
     })

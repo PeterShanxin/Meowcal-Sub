@@ -334,29 +334,32 @@ mod tests {
         assert!(validate(&serde_json::from_value(reply).unwrap(), "en", "ja").is_err());
     }
 
-    #[test]
-    fn released_config_loads_and_validates_without_rewriting_tags() {
+    #[tokio::test]
+    async fn start_accepts_released_and_held_back_stored_targets_without_rewriting_tags() {
         let root = std::env::temp_dir().join(format!("meowcal-v015-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir(&root).unwrap();
         let root = scopeguard::guard(root, |dir| {
             let _ = std::fs::remove_dir_all(dir);
         });
         let path = root.join("config.json");
-        let bytes =
-            br#"{"sourceLanguage":"zh-CN","targetLanguage":"en-US","captureIntervalMs":250}"#;
-        std::fs::write(&path, bytes).unwrap();
-        let (config, recovery) = crate::config_store::load_durable(&path);
-        assert!(matches!(recovery, crate::config_store::Recovery::None));
-        assert_eq!(
-            (&*config.source_language, &*config.target_language),
-            ("zh-CN", "en-US")
-        );
-        assert!(validate(
-            language_catalog::fixture(),
-            &config.source_language,
-            &config.target_language
-        )
-        .is_ok());
-        assert_eq!(std::fs::read(path).unwrap(), bytes);
+        language_catalog::fixture();
+        for target in ["en-US", "mn", "kk"] {
+            let bytes = serde_json::to_vec(&serde_json::json!({
+                "sourceLanguage": "zh-CN", "targetLanguage": target, "captureIntervalMs": 250
+            }))
+            .unwrap();
+            std::fs::write(&path, &bytes).unwrap();
+            let (config, recovery) = crate::config_store::load_durable(&path);
+            assert!(matches!(recovery, crate::config_store::Recovery::None));
+            assert_eq!(
+                (&*config.source_language, &*config.target_language),
+                ("zh-CN", target)
+            );
+            assert_eq!(
+                reader_for_start(&config).await.unwrap(),
+                SessionReader::Embedded
+            );
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        }
     }
 }
