@@ -17,7 +17,7 @@ const scriptFonts: Record<string, string> = {
   Telu: indic,
 };
 
-export function subtitleTextStyle(target: string, preferred: string) {
+export function subtitleTextStyle(target: string, preferred: string, size: number) {
   const language = resolveLanguage(target);
   const script = language?.script ?? "";
   const fonts = [
@@ -30,12 +30,20 @@ export function subtitleTextStyle(target: string, preferred: string) {
     lang: language?.tag ?? target,
     dir: language ? (script === "Arab" || script === "Hebr" ? "rtl" : "ltr") : "auto",
     fontFamily: fonts.filter(Boolean).join(", "),
+    // Himalaya's letter bodies are small and sit low in a Windows line box.
+    fontSize: `${script === "Tibt" ? size * 1.3 : size}px`,
+    translate: script === "Tibt" ? "0 -0.2em" : "",
   };
 }
 
-export function styleSubtitleText(element: HTMLElement, target: string, font: string) {
-  const { lang, dir, fontFamily } = subtitleTextStyle(target, font);
+export function styleSubtitleText(
+  element: HTMLElement,
+  target: string,
+  font: string,
+  size: number,
+) {
+  const { lang, dir, fontFamily, fontSize, translate } = subtitleTextStyle(target, font, size);
   element.lang = lang;
   element.dir = dir;
-  element.style.fontFamily = fontFamily;
+  Object.assign(element.style, { fontFamily, fontSize, translate });
 }

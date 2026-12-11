@@ -350,7 +350,7 @@ async function initOverlay() {
         refreshHitTest: updateClickThroughState,
         scheduleFade: scheduleFadeOut,
         renderPlate: () => subtitlePlate.render(),
-        setSubtitleLanguage: tag => styleSubtitleText(subtitleText, tag, overlayState.fontFamily),
+        setSubtitleLanguage: tag => styleSubtitleText(subtitleText, tag, overlayState.fontFamily, overlayState.fontSize),
         clearPlate: () => clearLine(subtitleText),
         subtitleStyle,
     });
@@ -791,8 +791,7 @@ function applyOverlayStyles() {
     const subtitleContainer = document.getElementById('subtitle-container');
 
     if (subtitleText) {
-        subtitleText.style.fontSize = `${overlayState.fontSize}px`;
-        styleSubtitleText(subtitleText, subtitleText.lang, overlayState.fontFamily);
+        styleSubtitleText(subtitleText, subtitleText.lang, overlayState.fontFamily, overlayState.fontSize);
         subtitleText.style.color = overlayState.lightBackground ? '' : overlayState.textColor;
     }
 

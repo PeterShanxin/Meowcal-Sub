@@ -31,6 +31,18 @@ test("Subtitle style previews the target language using the stored font", async 
   await expect(sample).toHaveCSS("font-family", /Georgia.*,.*Segoe UI/);
 });
 
+test("the Tibetan preview grows while the size control keeps its saved value", async ({ page }) => {
+  const stored = await openHome(page, { targetLanguage: "bo", overlay: { fontSize: 32 } });
+  await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
+  const preview = page.locator(".subtitle-plate");
+  await expect(preview).toHaveAttribute("lang", "bo");
+  await expect(preview).toHaveText(/\p{Script=Tibetan}/u);
+  const rendered = await preview.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(rendered).toBeGreaterThan(32);
+  await expect(page.getByRole("slider", { name: "Text size" })).toHaveValue("32");
+  expect(stored().overlay.fontSize).toBe(32);
+});
+
 test("search finds the localized name, registry English name, endonym, tag and alias", async ({
   page,
 }) => {

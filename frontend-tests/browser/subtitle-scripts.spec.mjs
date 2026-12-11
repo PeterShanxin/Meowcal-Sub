@@ -7,7 +7,7 @@ async function start(page, targetLanguage, translated, sessionId = 1) {
   await page.evaluate(
     ({ targetLanguage, translated, sessionId }) => {
       window.overlayTest.emit("overlay-session-started", {
-        sourceLanguage: "en-US",
+        sourceLanguage: targetLanguage === "en" ? "ja-JP" : "en-US",
         targetLanguage,
         sessionId,
         ocrEngine: "ppOcrV6",
@@ -49,6 +49,35 @@ test("a custom font keeps the target script fallback after it", async ({ page })
     "font-family",
     /Georgia.*,.*Segoe UI.*,.*Yu Gothic UI/,
   );
+});
+
+test("Tibetan scales with the saved size and restores it for the next script", async ({ page }) => {
+  await openOverlay(page, region, "en", true, false);
+  const text = page.locator("#subtitle-text");
+  await start(page, "bo", "ཤོག་གྲུ་ཆུ་ལ་གཡེང་། ".repeat(6).trim());
+  for (const size of [28, 48, 20]) {
+    await page.evaluate((fontSize) => {
+      window.overlayTest.emit("overlay-settings-updated", { fontSize });
+    }, size);
+    const layout = await text.evaluate((el) => {
+      const plate = el.parentElement;
+      const box = plate.getBoundingClientRect();
+      const style = getComputedStyle(plate);
+      const top = box.top + plate.clientTop + parseFloat(style.paddingTop);
+      return {
+        size: parseFloat(getComputedStyle(el).fontSize),
+        raised: el.getBoundingClientRect().top < top,
+        width: box.width,
+        overflow: el.scrollWidth - el.clientWidth,
+      };
+    });
+    expect(layout.size).toBeGreaterThan(size);
+    expect(layout.raised).toBe(true);
+    expect(layout.width).toBe(560);
+    expect(layout.overflow).toBe(0);
+  }
+  await start(page, "en", "The paper boat sailed on.", 2);
+  await expect(text).toHaveCSS("font-size", "20px");
 });
 
 for (const [tag, phrase, digits] of [

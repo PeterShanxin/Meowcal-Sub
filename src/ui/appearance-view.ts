@@ -17,14 +17,16 @@ export function renderAppearance(
   actions: SubtitleStyleActions,
 ): TemplateResult {
   const config = settings.overlay;
-  const sample = subtitlePreview(settings.targetLanguage);
-  const { lang, dir, fontFamily } = subtitleTextStyle(
-    sample ? settings.targetLanguage : getLocale(),
-    config.fontFamily,
-  );
   const { FONT_SIZE_MIN, FONT_SIZE_MAX, clampFontSize, clampPlateOpacity } =
     window.OverlayAppearance;
   const fontSize = clampFontSize(config.fontSize);
+  const sample = subtitlePreview(settings.targetLanguage);
+  const style = subtitleTextStyle(
+    sample ? settings.targetLanguage : getLocale(),
+    config.fontFamily,
+    fontSize,
+  );
+  const dialogue = sample ?? t("Let’s not talk about the clock tower for now.");
   const ratio = (fontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN);
   const light = config.lightBackground === true;
   const opacity = clampPlateOpacity(config.plateOpacity);
@@ -40,11 +42,17 @@ export function renderAppearance(
         <section class="subtitle-preview" aria-label=${t("Subtitle preview")}>
           <span
             class=${light ? "subtitle-plate light" : "subtitle-plate"}
-            lang=${lang}
-            dir=${dir}
-            style=${styleMap({ fontSize: `${fontSize}px`, fontFamily, "--plate-alpha": String(opacity / 100) })}
+            lang=${style.lang}
+            dir=${style.dir}
+            style=${styleMap({ fontSize: style.fontSize, fontFamily: style.fontFamily, "--plate-alpha": String(opacity / 100) })}
           >
-            ${sample ?? t("Let’s not talk about the clock tower for now.")}
+            ${
+              style.translate
+                ? html`<span style=${styleMap({ display: "block", translate: style.translate })}
+                    >${dialogue}</span
+                  >`
+                : dialogue
+            }
           </span>
         </section>
 
