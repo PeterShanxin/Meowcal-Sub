@@ -55,10 +55,10 @@ verifies, installs, repairs and shares HY-MT files.
   engine; absent keeps the embedded recognizer. `checkRepair` reports packs in
   a separate `recognitionPacks` finding. Sub 1 keeps its own `recognition`
   result, which tests whether the active reader starts and reads a frame.
-- **Separate base install.** `install` gains an option that installs only the
-  required translation files, so Setup can leave the optional accelerator to
-  the existing `configureAutomatic` download and show each item separately.
-  Without the option, `install` behaves as today.
+- **Accelerator stays bundled.** `install` keeps installing the optional
+  Snapdragon NPU runtime on eligible PCs after the required files, as today.
+  Setup lists it as an included item with its size; it is not a separate
+  choice. A failed accelerator download does not block translation.
 - **Reader choice belongs to the client.** For each source language the
   registry orders the readers. Clients apply the profile:
   - **Automatic** uses the first installed reader in registry order. When the

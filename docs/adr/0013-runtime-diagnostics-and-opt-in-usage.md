@@ -68,9 +68,11 @@ Usage statistics are **off until the user turns them on**.
   reason, plus end-to-end latency counts in fixed buckets. Other fields of the
   record stay in feedback. A field is added only when a named product decision
   needs it, with a new schema version.
-- **Consent boundary.** Turning the switch on starts an empty summary. Only
-  sessions completed while the switch is on are counted, never earlier
-  records. Turning it off deletes the pending summary and cancels any send.
+- **On and off.** While the switch is on, each send summarizes the local
+  session records not yet sent. The summary holds only the counts above, so
+  records kept before the switch was turned on may be included. Turning the
+  switch off cancels any pending send. It does not delete local records:
+  feedback reports still use them, and the seven-day retention removes them.
 - **Sending.** At most once a day, without an installation identifier. The
   schema is versioned and owned by the receiver in `services/feedback`.
 - **Receiving.** The receiver validates the schema, adds the counts to daily
@@ -121,8 +123,9 @@ of the repository.
 
 - Sub 1 tests: the record has no free-text field; the ZIP, the public issue
   and the usage request are each inspected; feedback includes the record only
-  when kept in the preview; off → on → off → on across a restart sends only
-  sessions completed while on; the preview matches the request body; logging
+  when kept in the preview; nothing is sent while off, and turning it off
+  cancels a pending send but keeps local records; each record is counted once
+  across a restart; the preview matches the request body; logging
   Off leaves no record on disk; saved records expire.
 - Receiver tests: invalid payload rejected; counts added by acceptance day; no
   payload or IP address stored; unequal summaries, delayed delivery and a lost

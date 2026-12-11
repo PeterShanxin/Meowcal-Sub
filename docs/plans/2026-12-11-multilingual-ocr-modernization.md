@@ -156,8 +156,9 @@ Review findings:
   without a code becomes `ENGINE_SETUP_FAILED` (the generic code in the
   screenshot comes from a mocked error). Try again re-enters the whole install;
   Core reuses verified files but the user cannot retry or skip one item.
-- One Core `install` call also installs the optional accelerator on eligible
-  PCs, so Setup cannot offer it as a separate, skippable item today.
+- One Core `install` call also installs the Snapdragon NPU runtime (about
+  113 MB) on Snapdragon X1 PCs. This stays as is; Setup shows it as an
+  included item with its size.
 - Setup does not load the selected theme or Reduce motion
   ([#444](https://github.com/PeterShanxin/Meowcal-Sub/issues/444) left it out),
   so it is always Midnight. "Step N of 4" is a fixed i18n key.
@@ -232,12 +233,11 @@ live checklist. Sub 2 items are in the Meowcal Sub 2 repository.
 | M5 | [#484](https://github.com/PeterShanxin/Meowcal-Sub/issues/484) | Sub 1 | Searchable language picker | M3 |
 | M6 | [#485](https://github.com/PeterShanxin/Meowcal-Sub/issues/485) | Sub 1 | Overlay font fallback, `lang` and right-to-left text | M3 |
 | M7 | [#479](https://github.com/PeterShanxin/Meowcal-Sub/issues/479) | Core | Downloadable OCR recognizer packs, carry-forward and recognizer selection | M0 |
-| M19 | [#496](https://github.com/PeterShanxin/Meowcal-Sub/issues/496) | Core | Install required files without the optional accelerator | M0 |
 | M8 | [#480](https://github.com/PeterShanxin/Meowcal-Sub/issues/480) | Core | Arabic-script reading order and gate | M7, M11 |
 | M9 | [#486](https://github.com/PeterShanxin/Meowcal-Sub/issues/486) | Sub 1 | Automatic recognizer routing and fallback reasons | M3, M7, M11, Core release |
 | M10 | [#487](https://github.com/PeterShanxin/Meowcal-Sub/issues/487) | Sub 1 | Recognition packs in Settings and Check & Repair | M5, M9 |
 | M11 | [#481](https://github.com/PeterShanxin/Meowcal-Sub/issues/481) | Evals | Multilingual OCR gate and pack performance budgets | M7 |
-| M12 | [#488](https://github.com/PeterShanxin/Meowcal-Sub/issues/488) | Sub 1 | Rebuild first-run Setup | M5, M10, M19 |
+| M12 | [#488](https://github.com/PeterShanxin/Meowcal-Sub/issues/488) | Sub 1 | Rebuild first-run Setup | M5, M10 |
 | M13 | [#489](https://github.com/PeterShanxin/Meowcal-Sub/issues/489) | Sub 1 | Runtime Diagnostics record, attached to feedback | M9 |
 | M14 | [#490](https://github.com/PeterShanxin/Meowcal-Sub/issues/490) | Receiver | Opt-in usage endpoint with daily rollups | M13 schema |
 | M15 | [#491](https://github.com/PeterShanxin/Meowcal-Sub/issues/491) | Sub 1 | Usage statistics opt-in, disclosure and upload | M12, M13, M14 |
@@ -253,13 +253,12 @@ M2 ─> M3 ─┬─> M4                                          │
 M7 ─> M11 ─┬─> M9 ┴─> M10 ─> M12 ─> M15                   ├─> M18
            │    └─> M13 ─> M14 ─┬─> M15                   │
            └─> M8               └─> M16                   │
-M19 ─────────────────────> M12                            │
 M2, M7, M13 ─> M17 (Sub 2) ───────────────────────────────┘
 ```
 
 ### Order
 
-1. **Foundations:** M1 lands first and alone. M2, M7 and M19 proceed in
+1. **Foundations:** M1 lands first and alone. M2 and M7 proceed in
    parallel in Core. M11 measures a named Core candidate as soon as M7 can load
    a pack; the Core release that consumers pin contains only reader mappings
    with recorded results. Later language batches repeat candidate → gate →
