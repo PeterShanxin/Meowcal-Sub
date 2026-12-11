@@ -20,6 +20,7 @@ pub(crate) mod output_script;
 pub(crate) mod output_validation;
 mod prompt_router;
 mod rejected_output;
+pub mod smoke_eval;
 mod subtitle_output;
 pub(crate) mod text_utils;
 mod translation_attempt;

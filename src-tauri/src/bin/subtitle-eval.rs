@@ -1,3 +1,6 @@
+#[path = "../../../evals/target-smoke.rs"]
+mod target_smoke;
+
 use meowcal_sub::config::AppConfig;
 use meowcal_sub::llm::{LocalEngineBackend, TranslatorBackend};
 use meowcal_sub::subtitle_eval::{
@@ -11,6 +14,8 @@ use std::time::{Duration, Instant};
 
 struct Options {
     dataset: PathBuf,
+    target_smoke: Option<PathBuf>,
+    review: bool,
     config: Option<PathBuf>,
     report: Option<PathBuf>,
     live: bool,
@@ -27,6 +32,24 @@ async fn main() {
 
 async fn run() -> Result<(), String> {
     let options = parse_options()?;
+    if let Some(path) = options.target_smoke {
+        if !options.live {
+            return Err("--target-smoke requires --live".into());
+        }
+        let config = options.config.ok_or("--target-smoke requires --config")?;
+        let json = target_smoke::run(&path, &config, options.review).await?;
+        let passed = json["passed"] == true;
+        let report = serde_json::to_string_pretty(&json).map_err(|e| e.to_string())?;
+        println!("{report}");
+        if let Some(path) = options.report {
+            write_report(&path, &report)?;
+        }
+        return if passed {
+            Ok(())
+        } else {
+            Err("target smoke failed".into())
+        };
+    }
     let dataset_json = fs::read_to_string(&options.dataset)
         .map_err(|error| format!("Cannot read {}: {error}", options.dataset.display()))?;
     let dataset = load_dataset(&dataset_json)?;
@@ -172,6 +195,8 @@ async fn run_live(
 
 fn parse_options() -> Result<Options, String> {
     let mut dataset = PathBuf::from("../evals/subtitle-eval-v1.json");
+    let mut target_smoke = None;
+    let mut review = false;
     let mut config = None;
     let mut report = None;
     let mut live = false;
@@ -179,6 +204,10 @@ fn parse_options() -> Result<Options, String> {
     let mut args = env::args().skip(1);
     while let Some(argument) = args.next() {
         match argument.as_str() {
+            "--target-smoke" => {
+                target_smoke = Some(PathBuf::from(next_value(&mut args, "--target-smoke")?))
+            }
+            "--review" => review = true,
             "--dataset" => dataset = PathBuf::from(next_value(&mut args, "--dataset")?),
             "--config" => config = Some(PathBuf::from(next_value(&mut args, "--config")?)),
             "--report" => report = Some(PathBuf::from(next_value(&mut args, "--report")?)),
@@ -193,7 +222,7 @@ fn parse_options() -> Result<Options, String> {
             "--live" => live = true,
             "--help" | "-h" => {
                 println!(
-                    "subtitle-eval [--dataset PATH] [--live] [--config PATH] [--runs N] [--report PATH]"
+                    "subtitle-eval [--dataset PATH | --target-smoke PATH --review] [--live] [--config PATH] [--runs N] [--report PATH]"
                 );
                 std::process::exit(0);
             }
@@ -202,6 +231,8 @@ fn parse_options() -> Result<Options, String> {
     }
     Ok(Options {
         dataset,
+        target_smoke,
+        review,
         config,
         report,
         live,

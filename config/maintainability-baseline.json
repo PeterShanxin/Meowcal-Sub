@@ -79,7 +79,7 @@
     "src-tauri/src/commands.rs": 409,
     "src-tauri/src/config.rs": 426,
     "src-tauri/src/llm/context.rs": 620,
-    "src-tauri/src/llm/local_engine.rs": 1557,
+    "src-tauri/src/llm/local_engine.rs": 1546,
     "src-tauri/src/llm/manager.rs": 692,
     "src/scripts/overlay.js": 848,
     "src/scripts/selector.js": 598

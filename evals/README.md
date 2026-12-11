@@ -116,6 +116,32 @@ material. Live wording is intentionally not compared to one exact reference
 sentence; grading uses product invariants and leaves semantic quality to the
 named manual episode gate.
 
-The live release budgets are p50 at or below 1.5 seconds and p95 at or below
-3 seconds. A report is successful only when every translated attempt passes
-the production validator and both latency budgets pass.
+The live report flags p50 above 800 ms and p95 above 1,800 ms separately.
+Its pass flag checks the translated attempts.
+
+### All translation targets
+
+`target-smoke-v1.json` groups authored sentences by source. Each catalog target gets
+two sentences from a readable source. Shared cues make variants directly comparable.
+The CPU runner checks the production prompt, request parameters, validator and
+subtitle length limit. Each sentence must also contain a majority of letters in
+the target script, differ from the source, fit within two lines and end with
+the engine's `finish_reason` of `stop`.
+
+Start with a development config whose engine location points to a prepared
+scratch Core store. Run from the repository root:
+
+```powershell
+cargo run --locked --manifest-path src-tauri/Cargo.toml --bin subtitle-eval -- `
+  --target-smoke evals/target-smoke-v1.json --live --config C:\tmp\483\config.json `
+  --report C:\tmp\483\targets.json
+```
+
+Add `--review` to print the authored translations to standard error for local
+review. The JSON report contains counts, decisions and timings only. The
+runner makes one corrective request after a production wrong-language rejection.
+It also exercises that instruction on the first distinguishing cue for each
+Chinese variant, Indonesian, Malay, English, Spanish and Portuguese, even if
+the first answer passed. Every measured attempt counts toward the pass flag.
+A marker is a review aid. A matching script or word alone cannot establish
+that a sentence is in the requested language or preserves its meaning.

@@ -25,6 +25,23 @@ pub(super) struct ChatCompletionRequest {
     pub max_tokens: u32,
 }
 
+impl ChatCompletionRequest {
+    pub(super) fn subtitle(model: String, prompt: String) -> Self {
+        Self {
+            model,
+            messages: vec![ChatMessage {
+                role: "user".to_string(),
+                content: prompt,
+            }],
+            temperature: 0.7,
+            top_k: 20,
+            top_p: 0.6,
+            repeat_penalty: 1.05,
+            max_tokens: 120,
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub(super) struct ChatMessage {
     pub role: String,

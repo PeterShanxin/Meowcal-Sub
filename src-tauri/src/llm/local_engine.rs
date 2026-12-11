@@ -1464,18 +1464,7 @@ impl TranslatorBackend for LocalEngineBackend {
             return Ok(String::new());
         };
 
-        let request = ChatCompletionRequest {
-            model,
-            messages: vec![ChatMessage {
-                role: "user".to_string(),
-                content: built.prompt,
-            }],
-            temperature: 0.7,
-            top_k: 20,
-            top_p: 0.6,
-            repeat_penalty: 1.05,
-            max_tokens: 120,
-        };
+        let request = ChatCompletionRequest::subtitle(model, built.prompt);
 
         let url = if managed {
             "core://local-engine".to_string()
