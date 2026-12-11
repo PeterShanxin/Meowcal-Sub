@@ -129,7 +129,7 @@ def checked_block(directory, tag, reader, clip, identity):
     if (pair["candidate"] != reader or pair["tag"] != tag or guard["clip"] != clip
             or pair["clip"] != f"{tag}-block{clip}.webm"):
         raise ValueError("Unexpected comparison")
-    rejected = [load(f) for f in sorted(directory.glob("attempt-*/load.json")) if f.parent != attempt]
+    rejected = [dict(load(f), attempt=f.parent.name) for f in sorted(directory.glob("attempt-*/load.json")) if f.parent != attempt]
     return attempt, pair, run["architecture"], guard, rejected
 
 

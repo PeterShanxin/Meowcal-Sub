@@ -70,3 +70,19 @@ Counts cover both independent baseline sessions. Rates per 100 reference charact
 | All edits | 14 | 0.13 | 975 | 18.41 |
 
 Most frequent settled substitutions involving letters or case — I→l (12).
+
+## Rejected continuous comparisons
+
+Each attempt passed its admission preflight. The live check later disqualified the entire attempt. Counts below are sampling intervals in which the class was seen.
+
+| Language | Attempt | Live samples | Peak foreign cores | Why the comparison was discarded |
+|---|---|---:|---:|---|
+| cs | attempt-001 | 129 | 1.91 | other-heavy-cpu (6), build-or-encode (4) |
+| cs | attempt-002 | 126 | 2.40 | other-heavy-cpu (39), build-or-encode (20) |
+| cs | attempt-003 | 34 | 1.51 | other-heavy-cpu (2) |
+| cs | attempt-004 | 47 | 1.83 | other-heavy-cpu (1) |
+| cs | attempt-005 | 47 | 1.55 | other-heavy-cpu (1) |
+| cs | attempt-006 | 90 | 1.56 | other-heavy-cpu (1) |
+| cs | attempt-007 | 42 | 1.19 | other-heavy-cpu (1) |
+| cs | attempt-008 | 42 | 1.86 | other-heavy-cpu (10) |
+| en | attempt-001 | 43 | 1.30 | other-heavy-cpu (1) |

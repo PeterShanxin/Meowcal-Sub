@@ -25,6 +25,7 @@ def evidence(data):
                       table(["Tag","Candidate"],data["pending"])])
     admissions, timing, variances, phases, checks = [], [], [], [], []
     latin = []
+    rejected = []
     for r in results:
         tag = r["tag"]
         for role in ("baseline","candidate"):
@@ -72,6 +73,9 @@ def evidence(data):
                               "Most frequent settled substitutions involving letters or case — "+pairs+"."])
         guards = r["blockLoad"]
         reasons = sorted({cause for a in r["discarded"] for cause in a["violations"]})
+        for a in r["discarded"]:
+            rejected.append([tag, r["candidate"], a["clip"], a["attempt"],
+                             ", ".join(f"{k} ({n})" for k,n in sorted(a["violations"].items()))])
         checks.append([tag,r["candidate"],sum(len(g["preflight"]) for g in guards),sum(g["samples"] for g in guards),
                        f"{max(g['peakForeignCores'] for g in guards):.2f}",len(r["discarded"]),", ".join(reasons) or "—"])
     architecture = next((r["architecture"] for r in results), None)
@@ -93,6 +97,8 @@ def evidence(data):
         "Every accepted comparison had three clear preflight samples and zero observed violations. The peak is the highest individual sample in logical cores. A single peak can exceed one core under the two-consecutive-sample rule.",
         table(["Tag","Candidate","Preflight samples","Live samples","Peak foreign cores","Discarded attempts",
                "Discard reasons"],checks),
+        *(["### Replayed clip comparisons", table(["Tag","Candidate","Clip","Rejected attempt",
+                                                  "Reason and affected sample count"],rejected)] if rejected else []),
         "## Latin embedded baseline error breakdown",
         "Counts cover both independent baseline sessions. Rates per 100 reference characters make the phases comparable. Empty reads show whole-line losses. Errors that persist in the settled columns survived the fade and boundary exclusion. These end-to-end observations include recognition and the app’s confidence filter.",
         *latin])
