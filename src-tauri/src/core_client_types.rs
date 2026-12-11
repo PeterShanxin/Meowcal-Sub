@@ -57,6 +57,8 @@ pub enum StatusPoll {
 #[serde(rename_all = "camelCase")]
 pub struct OcrRecognizeParams {
     pub engine: meowcal_core::ocr::Engine,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recognizer: Option<String>,
     pub language: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_threads: Option<u8>,

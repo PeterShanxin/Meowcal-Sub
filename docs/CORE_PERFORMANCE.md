@@ -16,9 +16,35 @@ The Sub 1 driver defaults to Windows OCR with a language tag. To compare the
 embedded PP-OCRv6 reader across Core versions, build the example once and pass
 it as both `--baseline` and `--candidate`. Add `--engine ppOcrV6`,
 `--baseline-core <base.exe>` and `--candidate-core <branch.exe>`. Run once at
-saturation and again with `--interval-ms 250`. Both lanes omit `recognizer`.
+saturation and again with `--interval-ms 250`. Each lane also accepts an explicit
+`--baseline-reader` or `--candidate-reader` of `embedded`, `pack:ID` or a Windows
+language tag. Use `--storage` for the store prepared with `ocrPackInstall`.
 The [OCR stability experiment](plans/2026-11-05-ocr-stability-experiment.md)
 measures reader stability separately.
+
+## Per-language pack budgets
+
+Measure the subtitle strip from the start of native capture through Sub 1's
+confidence filter with CPU translation running at the same offered load. Use
+two PP-OCR threads beside CPU inference. The GPU profile uses four and needs a
+separate comparison. Compare against embedded v6 on the same clip and
+hardware. Korean requires its shipping Windows reader as the baseline.
+
+The allowed median increase is the greater of 10 ms or 15% of baseline.
+The allowed p95 increase is the greater of 15 ms or 20%. The share of reads
+above 250 ms may increase by one percentage point. Report initialization,
+first read, sample count and maximum alongside these limits. Count correct
+source cues received by the translating overlay. A candidate must preserve
+that count and have a median of at most two distinct readings per settled cue.
+Across 40 held-out lines, the upper 95% confidence bound for settled CER
+must be at most 5% and the lower bound for exact lines at least 70%. Report
+transition reads separately. The [preregistered amendment](../evals/ocr-readers/README.md#preregistered-second-round)
+defines uncertainty and repeatability. Run the
+[native reader gate](../evals/ocr-readers/README.md) on each architecture.
+The [first four-line x64 comparison](evidence/2026-12-11-ocr-readers-x64.md)
+records the original point estimates.
+The [forty-line x64 evidence](evidence/2026-12-12-ocr-reader-intervals-x64.md)
+records the amended decisions and the paired whole-path latency results.
 
 ## Recognizer pack crop timing
 

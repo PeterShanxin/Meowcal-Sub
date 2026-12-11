@@ -60,6 +60,10 @@ fn validate<'a>(
 }
 
 pub(crate) async fn reader_for_start(config: &AppConfig) -> Result<SessionReader<'static>, String> {
+    #[cfg(feature = "ocr-reader-eval")]
+    if std::env::var_os("MEOWCAL_EVAL_READER").is_some() {
+        return Ok(SessionReader::Evaluation);
+    }
     let source = validate(
         language_catalog::get().await?,
         &config.source_language,

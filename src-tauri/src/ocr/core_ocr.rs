@@ -23,6 +23,7 @@ fn pp_ocr_threads() -> u8 {
 /// language-independent PP-OCRv6.
 pub struct CoreOcr {
     engine: Engine,
+    recognizer: Option<String>,
     language: Option<String>,
     capture_scale: f64,
 }
@@ -43,16 +44,22 @@ impl CoreOcr {
             .map_err(OcrError::InitError)?;
         Ok(Self {
             engine: Engine::Windows,
+            recognizer: None,
             language,
             capture_scale: 1.0,
         })
     }
 
     pub fn pp_ocr() -> Result<Self, OcrError> {
-        core_client::ocr_initialize_blocking(Engine::PpOcrV6, None, Some(pp_ocr_threads()))
+        Self::pp_reader(None)
+    }
+
+    pub fn pp_reader(recognizer: Option<&str>) -> Result<Self, OcrError> {
+        core_client::initialize_reader(Engine::PpOcrV6, None, Some(pp_ocr_threads()), recognizer)
             .map_err(OcrError::InitError)?;
         Ok(Self {
             engine: Engine::PpOcrV6,
+            recognizer: recognizer.map(str::to_owned),
             language: None,
             capture_scale: 1.0,
         })
@@ -69,6 +76,7 @@ impl CoreOcr {
                 .map_err(OcrError::LanguageNotSupported)?;
         Ok(Self {
             engine: Engine::Windows,
+            recognizer: None,
             language: resolved,
             capture_scale: 1.0,
         })
@@ -165,6 +173,7 @@ impl CoreOcr {
         let result = core_client::ocr_recognize(
             OcrRecognizeParams {
                 engine: self.engine,
+                recognizer: self.recognizer.clone(),
                 language: self.language.clone(),
                 max_threads: (self.engine == Engine::PpOcrV6).then(pp_ocr_threads),
                 width,

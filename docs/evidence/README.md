@@ -35,6 +35,10 @@ without the private material.
 
 ## Recorded evidence
 
+[Per-clip subtitle reader comparisons on x64](2026-12-12-ocr-reader-intervals-x64.md) report settled accuracy intervals, baseline repeatability, transition reads and whole-path delivery for the completed forty-line comparisons.
+
+[Forty-line continuous playback on x64](2026-12-12-ocr-reader-continuous-x64.md) records clean Filipino and Korean comparisons with settled and transition reads, line-bootstrap intervals and baseline repeatability. The [four-line comparison](2026-12-11-ocr-readers-x64.md) is superseded for admission.
+
 [Arabic-script recognition order on x64](2026-12-12-arabic-pack-x64.md) measures crop time and reading order on 80 fictional frames, then classifies the remaining errors on those frames and 96 fresh ones.
 
 [All 38 HY-MT targets on x64 CPU](2026-12-11-hy-mt-targets-x64.md) records two authored sentences per target, corrective prompts, and native English-to-Indonesian capture and display.
