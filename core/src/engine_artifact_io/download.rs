@@ -16,7 +16,12 @@ const MODEL_STALL_NOTICE: Duration = Duration::from_secs(5);
 pub(crate) enum ArtifactKind {
     Runtime,
     Model,
-    Acceleration { part: usize, total: usize },
+    #[cfg(feature = "ppocr")]
+    RecognitionPack,
+    Acceleration {
+        part: usize,
+        total: usize,
+    },
 }
 
 impl ArtifactKind {
@@ -24,7 +29,7 @@ impl ArtifactKind {
         // Optional upgrades run on the Start path with a working local engine.
         match self {
             Self::Acceleration { .. } => (Duration::from_secs(5), Duration::from_secs(10)),
-            Self::Runtime | Self::Model => (DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_IDLE_TIMEOUT),
+            _ => (DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_IDLE_TIMEOUT),
         }
     }
 
@@ -32,12 +37,14 @@ impl ArtifactKind {
         match self {
             Self::Runtime => "Runtime",
             Self::Model => "Model",
+            #[cfg(feature = "ppocr")]
+            Self::RecognitionPack => "Recognition pack",
             Self::Acceleration { .. } => "Acceleration",
         }
     }
 
     fn reports_estimate(self) -> bool {
-        matches!(self, Self::Model | Self::Acceleration { .. })
+        !matches!(self, Self::Runtime)
     }
 
     fn progress_line(self, percent: u64, eta: Option<u64>) -> String {
@@ -345,40 +352,5 @@ fn resumed_size(response: &reqwest::Response, offset: u64, expected: Option<u64>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn download_kinds_preserve_api_1_policy_and_progress() {
-        for (kind, connect, idle, plain, estimated) in [
-            (ArtifactKind::Runtime, 20, 45, "Runtime: 42%", None),
-            (
-                ArtifactKind::Model,
-                20,
-                45,
-                "Model: 42%",
-                Some("Model: 42% (ETA: 168s)"),
-            ),
-            (
-                ArtifactKind::Acceleration { part: 2, total: 3 },
-                5,
-                10,
-                "Acceleration 2/3: 42%",
-                Some("Acceleration 2/3: 42% (ETA: 168s)"),
-            ),
-        ] {
-            assert_eq!(
-                kind.timeouts(),
-                (Duration::from_secs(connect), Duration::from_secs(idle))
-            );
-            assert_eq!(kind.progress_line(42, None).as_bytes(), plain.as_bytes());
-            assert_eq!(kind.reports_estimate(), estimated.is_some());
-            if let Some(expected) = estimated {
-                assert_eq!(
-                    kind.progress_line(42, Some(168)).as_bytes(),
-                    expected.as_bytes()
-                );
-            }
-        }
-    }
-}
+#[path = "download_tests.rs"]
+mod tests;

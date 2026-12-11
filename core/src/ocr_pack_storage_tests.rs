@@ -1,0 +1,351 @@
+use super::*;
+use crate::engine_artifact_io::local_download_server;
+use std::{fs, time::SystemTime};
+
+pub(crate) struct Base(pub(crate) PathBuf);
+
+impl Base {
+    pub(crate) fn new() -> Self {
+        Self(std::env::temp_dir().join(format!(
+                "core-packs-{}-{}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            )))
+    }
+    pub(crate) fn partition(&self, client: &str, version: &str) -> PathBuf {
+        self.0
+            .join(client)
+            .join("development")
+            .join(version)
+            .join(std::env::consts::ARCH)
+    }
+}
+
+impl Drop for Base {
+    fn drop(&mut self) {
+        if self.0.exists() {
+            fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+}
+
+fn fixture() -> Pack {
+    let mut pack = lookup("korean").unwrap().clone();
+    pack.model.size = 5;
+    pack.model.sha256 = encode_hex(&digest_reader(&mut b"model".as_slice()).unwrap());
+    pack.model.url = "http://127.0.0.1:0/no-download".into();
+    pack
+}
+pub(crate) fn seed(pack: &Pack, root: &Path, body: &[u8]) {
+    fs::create_dir_all(pack.slot(root)).unwrap();
+    fs::write(pack.slot(root).join("model.onnx"), body).unwrap();
+}
+pub(crate) fn verify_yaml(pack: &Pack, path: &Path) {
+    let source = &pack.dictionary.source;
+    assert_eq!(fs::metadata(path).unwrap().len(), source.size);
+    assert_eq!(crate::sha256::digest_file_hex(path).unwrap(), source.sha256);
+}
+fn offline(_: String) {
+    panic!("unexpected network transfer");
+}
+
+#[test]
+fn manifest_pins_the_reviewed_files_dictionaries_and_registry_tags() {
+    let expected = [
+        ("korean", 11945),
+        ("eslav", 517),
+        ("cyrillic", 850),
+        ("th", 524),
+        ("devanagari", 568),
+        ("ta", 513),
+        ("te", 540),
+    ];
+    assert_eq!(PACKS.len(), expected.len());
+    let spike = include_str!("../../docs/plans/2026-12-11-ocr-language-pack-spike.md");
+    for (id, count) in expected {
+        let pack = lookup(id).unwrap();
+        let charset = pack.charset().unwrap();
+        assert_eq!(charset.len(), count + 1);
+        assert_eq!(charset.last().unwrap(), " ");
+        assert_eq!(pack.license, "Apache-2.0");
+        for pin in [&pack.model, &pack.dictionary.source] {
+            let row = spike.lines().find(|line| line.contains(&pin.url)).unwrap();
+            assert!(row.contains(&pin.sha256));
+            assert_eq!(
+                row.split('|')
+                    .nth(3)
+                    .unwrap()
+                    .trim()
+                    .replace(',', "")
+                    .parse::<u64>()
+                    .unwrap(),
+                pin.size
+            );
+            let revision = pin
+                .url
+                .split("/resolve/")
+                .nth(1)
+                .unwrap()
+                .split('/')
+                .next()
+                .unwrap();
+            assert_eq!(revision.len(), 40);
+            assert!(revision.bytes().all(|c| c.is_ascii_hexdigit()));
+        }
+        for tag in &pack.tags {
+            assert_eq!(
+                crate::language_catalog::LanguageCatalog::shipped()
+                    .resolve(tag)
+                    .unwrap()
+                    .tag,
+                *tag
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn digest_mismatch_refuses_promotion() {
+    let base = Base::new();
+    let root = base.partition("sub1", "1.0.0");
+    let mut pack = fixture();
+    let (url, server) =
+        local_download_server(vec![("", "HTTP/1.1 200 OK\r\ncontent-length: 5", "wrong")]);
+    pack.model.url = url;
+    let err = storage::install(&pack, &root, true, &|_| {})
+        .await
+        .unwrap_err();
+    server.join().unwrap();
+    assert!(err.starts_with("OCR_PACK_DAMAGED:"));
+    assert!(!pack.installed(&root).unwrap());
+}
+
+#[tokio::test]
+async fn interrupted_install_stays_uninstalled_and_resumes() {
+    let base = Base::new();
+    let root = base.partition("sub1", "1.0.0");
+    let mut pack = fixture();
+    let (url, server) = local_download_server(vec![
+        ("", "HTTP/1.1 200 OK\r\ncontent-length: 5", "mo"),
+        ("bytes=2-", "HTTP/1.1 404 Not Found", ""),
+    ]);
+    pack.model.url = url;
+    assert!(storage::install(&pack, &root, true, &|_| {}).await.is_err());
+    server.join().unwrap();
+    assert!(!pack.installed(&root).unwrap());
+    assert_eq!(
+        fs::read(pack.work(&root).unwrap().join("download.download.part")).unwrap(),
+        b"mo"
+    );
+    assert_eq!(
+        storage::repair(&pack, &root, true, &offline).await.unwrap(),
+        None
+    );
+    let (url, server) = local_download_server(vec![(
+        "bytes=2-",
+        "HTTP/1.1 206 Partial Content\r\ncontent-length: 3\r\ncontent-range: bytes 2-4/5",
+        "del",
+    )]);
+    pack.model.url = url;
+    let frames = std::sync::Mutex::new(Vec::new());
+    storage::install(&pack, &root, true, &|msg| frames.lock().unwrap().push(msg))
+        .await
+        .unwrap();
+    server.join().unwrap();
+    assert!(frames
+        .lock()
+        .unwrap()
+        .contains(&"Recognition pack: 100%".into()));
+    assert_eq!(pack.read_model(&root).unwrap(), b"model");
+}
+
+#[tokio::test]
+async fn repair_reports_damage_and_downloads_only_the_installed_pack() {
+    let base = Base::new();
+    let root = base.partition("sub1", "1.0.0");
+    let mut pack = fixture();
+    assert_eq!(
+        storage::repair(&pack, &root, true, &offline).await.unwrap(),
+        None
+    );
+    seed(&pack, &root, b"wrong");
+    assert!(storage::repair(&pack, &root, false, &offline)
+        .await
+        .unwrap_err()
+        .contains("no verified local copy"));
+    let (url, server) =
+        local_download_server(vec![("", "HTTP/1.1 200 OK\r\ncontent-length: 5", "model")]);
+    pack.model.url = url;
+    assert_eq!(
+        storage::repair(&pack, &root, true, &|_| {}).await.unwrap(),
+        Some("restored")
+    );
+    server.join().unwrap();
+    assert_eq!(
+        storage::repair(&pack, &root, true, &offline).await.unwrap(),
+        Some("healthy")
+    );
+    fs::remove_file(pack.slot(&root).join("model.onnx")).unwrap();
+    assert!(storage::repair(&pack, &root, false, &offline)
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn sibling_link_and_verified_copy_preserve_the_pinned_bytes() {
+    let base = Base::new();
+    let first = base.partition("sub1", "1.0.0");
+    let second = base.partition("sub2", "2.0.0");
+    let pack = fixture();
+    seed(&pack, &first, b"model");
+    storage::install(&pack, &second, true, &offline)
+        .await
+        .unwrap();
+    let source = pack.slot(&first).join("model.onnx");
+    let linked = pack.slot(&second).join("model.onnx");
+    assert!(crate::storage_reclaim::same_file(&source, &linked).unwrap());
+    let third = base.partition("sub1", "3.0.0");
+    let staging = pack.work(&third).unwrap().join("import.onnx");
+    // Force the same failure a volume without hard links returns by occupying
+    // the staging name with an independent file.
+    fs::create_dir_all(staging.parent().unwrap()).unwrap();
+    fs::write(staging.with_extension("import-part"), b"").unwrap();
+    let linked = crate::engine_import_sources::link_candidate(&source, &staging).await;
+    assert!(!linked);
+    import::finish_import(&pack, &third, &source, &staging, linked)
+        .await
+        .unwrap();
+    assert!(
+        !crate::storage_reclaim::same_file(&source, &pack.slot(&third).join("model.onnx")).unwrap()
+    );
+    assert_eq!(pack.read_model(&third).unwrap(), b"model");
+    fs::write(&source, b"wrong").unwrap();
+    assert!(
+        import::finish_import(&pack, &third, &source, &staging, false)
+            .await
+            .is_err()
+    );
+    assert_eq!(pack.read_model(&third).unwrap(), b"model");
+    fs::write(&source, b"model").unwrap();
+    fs::remove_file(pack.slot(&third).join("model.onnx")).unwrap();
+    assert_eq!(
+        storage::repair(&pack, &third, false, &offline)
+            .await
+            .unwrap(),
+        Some("restored")
+    );
+}
+
+#[tokio::test]
+async fn upgrades_copy_the_whole_pinned_set_and_preserve_removal() {
+    let base = Base::new();
+    let roots = ["1.0.0", "2.0.0", "3.0.0", "4.0.0"].map(|v| base.partition("sub1", v));
+    let one = fixture();
+    let mut two = one.clone();
+    two.id = "ta".into();
+    two.dictionary = lookup("ta").unwrap().dictionary.clone();
+    let packs = [one, two];
+    for p in &packs {
+        seed(p, &roots[0], b"model");
+    }
+    import::snapshot(&roots[0], &packs, true).await.unwrap();
+    for next in &roots[1..3] {
+        import::carry_forward(next, &packs).await.unwrap();
+    }
+    for root in [&roots[2], &roots[1]] {
+        for p in &packs {
+            assert_eq!(p.read_model(root).unwrap(), b"model");
+            assert_eq!(p.charset().unwrap().len(), p.dictionary.entries + 1);
+        }
+    }
+    storage::remove(&packs[0], &roots[2]).await.unwrap();
+    import::carry_forward(&roots[2], &packs).await.unwrap();
+    import::carry_forward(&roots[3], &packs).await.unwrap();
+    assert!(!packs[0].installed(&roots[3]).unwrap());
+    assert!(packs[1].valid(&roots[3]).await.unwrap());
+    let store = Base::new();
+    assert!(storage::install(
+        &packs[1],
+        &store.partition("sub1", "4.0.0"),
+        false,
+        &offline
+    )
+    .await
+    .is_err());
+}
+
+#[tokio::test]
+async fn remove_refuses_a_leased_pack_and_leaves_its_sibling_available() {
+    let base = Base::new();
+    let root = base.partition("sub1", "1.0.0");
+    let sibling = base.partition("sub2", "1.0.0");
+    let pack = fixture();
+    seed(&pack, &sibling, b"model");
+    storage::install(&pack, &root, true, &offline)
+        .await
+        .unwrap();
+    let reader = PackLease::acquire(&pack, &root, false).unwrap();
+    assert!(storage::remove(&pack, &root)
+        .await
+        .unwrap_err()
+        .starts_with("OCR_PACK_IN_USE"));
+    drop(reader);
+    storage::remove(&pack, &root).await.unwrap();
+    assert!(!pack.installed(&root).unwrap());
+    assert!(pack.valid(&sibling).await.unwrap());
+}
+
+#[tokio::test]
+async fn interrupted_carry_keeps_previous_partition_and_can_be_repaired() {
+    let base = Base::new();
+    let previous = base.partition("sub1", "1.0.0");
+    let current = base.partition("sub1", "2.0.0");
+    let pack = fixture();
+    let pins = std::slice::from_ref(&pack);
+    import::snapshot(&previous, pins, true).await.unwrap();
+    seed(&pack, &previous, b"wrong");
+    assert!(import::carry_forward(&current, pins).await.is_err());
+    assert!(pack.pending(&current).unwrap());
+    assert!(!pack.installed(&current).unwrap());
+    let mut local = pack.clone();
+    let (url, server) =
+        local_download_server(vec![("", "HTTP/1.1 200 OK\r\ncontent-length: 5", "model")]);
+    local.model.url = url;
+    assert_eq!(
+        storage::repair(&local, &current, true, &|_| {})
+            .await
+            .unwrap(),
+        Some("restored")
+    );
+    server.join().unwrap();
+    import::carry_forward(&current, pins).await.unwrap();
+    assert!(!pack.pending(&current).unwrap());
+    assert!(pack.valid(&current).await.unwrap());
+    assert!(!pack.valid(&previous).await.unwrap());
+}
+
+#[tokio::test]
+async fn reclaim_preserves_an_unverified_previous_pack() {
+    let base = Base::new();
+    let previous = base.partition("sub1", "1.0.0");
+    let current = base.partition("sub1", "2.0.0");
+    let korean = lookup("korean").unwrap();
+    import::snapshot(&previous, &PACKS, true).await.unwrap();
+    seed(korean, &previous, b"damaged");
+    let manifest = crate::engine_manifest::EngineManifest::shipped().unwrap();
+    let paths = crate::hy_mt_paths::HyMtInstallPaths::from_cache_root(
+        &current,
+        &manifest,
+        manifest.runtime_for_current_arch().unwrap(),
+    );
+    crate::storage_reclaim::reclaim(&paths, &manifest).await;
+    assert!(korean.installed(&previous).unwrap());
+    assert!(korean.pending(&current).unwrap());
+    assert!(!korean.installed(&current).unwrap());
+    storage::remove(korean, &current).await.unwrap();
+    crate::storage_reclaim::reclaim(&paths, &manifest).await;
+    assert!(!previous.exists());
+}

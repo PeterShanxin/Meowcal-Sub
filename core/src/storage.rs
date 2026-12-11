@@ -46,41 +46,56 @@ pub struct Lease(File);
 
 impl Lease {
     pub async fn acquire(root: &Path, exclusive: bool, budget: Duration) -> Result<Self, String> {
-        tokio::fs::create_dir_all(root)
+        let root = root.to_owned();
+        let file = tokio::task::spawn_blocking(move || Self::open(&root))
             .await
-            .map_err(|error| format!("CORE_STORAGE_CREATE: {error}"))?;
-        let path = root.join("assets.lock");
-        let file = tokio::task::spawn_blocking(move || {
-            OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .open(path)
-        })
-        .await
-        .map_err(|error| format!("CORE_LOCK_TASK: {error}"))?
-        .map_err(|error| format!("CORE_LOCK_OPEN: {error}"))?;
+            .map_err(|e| format!("CORE_LOCK_TASK: {e}"))??;
         let deadline = tokio::time::Instant::now() + budget;
         loop {
-            let result = if exclusive {
-                FileExt::try_lock_exclusive(&file)
-            } else {
-                FileExt::try_lock_shared(&file)
-            };
-            match result {
+            match Self::lock(&file, exclusive) {
                 Ok(()) => return Ok(Self(file)),
-                Err(error)
-                    if error.kind() == std::io::ErrorKind::WouldBlock
-                        || error.raw_os_error() == fs2::lock_contended_error().raw_os_error() => {}
-                Err(error) => return Err(format!("CORE_LOCK_FAILED: {error}")),
-            }
-            if tokio::time::Instant::now() >= deadline {
-                return Err(
-                    "CORE_ASSETS_BUSY: another Core process is using the installation".into(),
-                );
+                Err(e)
+                    if e.starts_with("CORE_ASSETS_BUSY:")
+                        && tokio::time::Instant::now() < deadline => {}
+                Err(e) => return Err(e),
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    #[cfg(feature = "ppocr")]
+    pub(crate) fn try_acquire(root: &Path, exclusive: bool) -> Result<Self, String> {
+        let file = Self::open(root)?;
+        Self::lock(&file, exclusive)?;
+        Ok(Self(file))
+    }
+
+    fn open(root: &Path) -> Result<File, String> {
+        std::fs::create_dir_all(root).map_err(|error| format!("CORE_STORAGE_CREATE: {error}"))?;
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(root.join("assets.lock"))
+            .map_err(|error| format!("CORE_LOCK_OPEN: {error}"))
+    }
+
+    fn lock(file: &File, exclusive: bool) -> Result<(), String> {
+        let result = if exclusive {
+            FileExt::try_lock_exclusive(file)
+        } else {
+            FileExt::try_lock_shared(file)
+        };
+        match result {
+            Ok(()) => Ok(()),
+            Err(error)
+                if error.kind() == std::io::ErrorKind::WouldBlock
+                    || error.raw_os_error() == fs2::lock_contended_error().raw_os_error() =>
+            {
+                Err("CORE_ASSETS_BUSY: another Core process is using the installation".into())
+            }
+            Err(error) => Err(format!("CORE_LOCK_FAILED: {error}")),
         }
     }
 }

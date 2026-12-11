@@ -60,3 +60,113 @@ async fn unhealthy_status_releases_assets_for_another_consumer() {
     drop(service);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[cfg(feature = "ppocr")]
+#[tokio::test]
+async fn pack_requests_report_unknown_missing_and_damaged_without_installing() {
+    use crate::ocr_packs::{
+        lookup,
+        tests::{seed, Base},
+    };
+    let base = Base::new();
+    let root = base.partition("sub1", CORE_VERSION);
+    let mut service = Service::default();
+    let request = |method: &str, params: Value| {
+        serde_json::from_value::<Request>(json!({"id":1,"method":method,"api":1,"params":params}))
+            .unwrap()
+    };
+    let progress = |msg: String| assert!(!msg.starts_with("Recognition pack"), "{msg}");
+    let hello_params = json!({
+        "client": "sub1", "profile": "development",
+        "expectedVersion": CORE_VERSION, "storageRoot": base.0
+    });
+    let hello = service
+        .handle(request("hello", hello_params), &progress)
+        .await
+        .unwrap();
+    assert!(hello["capabilities"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("ocrRecognizerPacks")));
+    assert!(hello.get("packs").is_none());
+    let catalog = service
+        .handle(request("languages", json!({})), &progress)
+        .await
+        .unwrap();
+    let packs = catalog["packs"].as_array().unwrap();
+    assert_eq!(packs.len(), 7);
+    assert!(packs.iter().all(|p| p["installed"] == false));
+    for (method, id, code) in [
+        ("ocrInitialize", "arabic", "OCR_PACK_UNKNOWN"),
+        ("ocrRecognizeBgra", "korean", "OCR_PACK_NOT_INSTALLED"),
+        ("ocrRecognizeBgra", "../unknown", "OCR_PACK_UNKNOWN"),
+        ("ocrInitialize", "th", "OCR_PACK_NOT_INSTALLED"),
+    ] {
+        let mut req = if method == "ocrRecognizeBgra" {
+            let mut frame = request(
+                method,
+                json!({
+                    "engine": "ppOcrV6", "recognizer": id, "width": 1, "height": 1, "stride": 4, "timeoutMs": 3000
+                }),
+            );
+            frame.payload = vec![0; 4];
+            frame
+        } else {
+            request(method, json!({"engine": "ppOcrV6", "recognizer": id}))
+        };
+        req.payload_bytes = req.payload.len() as u64;
+        assert_eq!(service.handle(req, &progress).await.unwrap_err().code, code);
+    }
+    for (method, params, code) in [
+        ("ocrPackInstall", json!({"id":"../bad"}), "OCR_PACK_UNKNOWN"),
+        (
+            "ocrPackRemove",
+            json!({"id":"th","url":"example"}),
+            "INVALID_PARAMS",
+        ),
+        (
+            "ocrInitialize",
+            json!({"engine":"windows","recognizer":"korean"}),
+            "INVALID_PARAMS",
+        ),
+    ] {
+        assert_eq!(
+            service
+                .handle(request(method, params), &progress)
+                .await
+                .unwrap_err()
+                .code,
+            code
+        );
+    }
+    let repair = |allow| {
+        request(
+            "checkRepair",
+            json!({"requireTranslation":false,"allowDownload":allow}),
+        )
+    };
+    assert_eq!(
+        service.handle(repair(true), &progress).await.unwrap()["recognitionPacks"],
+        json!([])
+    );
+    assert!(!base.0.exists());
+    seed(lookup("korean").unwrap(), &root, b"broken");
+    let catalog = service
+        .handle(request("languages", json!({})), &progress)
+        .await
+        .unwrap();
+    assert!(catalog["packs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p["installed"] == true && p["id"] == "korean"));
+    let repair = service.handle(repair(false), &progress).await.unwrap();
+    let findings = repair["recognitionPacks"].as_array().unwrap();
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["state"], "failed");
+    assert_eq!(findings[0]["id"], "korean");
+    assert!(findings[0]["detail"]
+        .as_str()
+        .unwrap()
+        .contains("verified local copy"));
+}

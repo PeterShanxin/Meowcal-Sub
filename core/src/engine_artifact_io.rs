@@ -175,3 +175,5 @@ fn extract_zip_blocking(archive: &Path, destination: &Path) -> Result<(), String
 #[cfg(test)]
 #[path = "engine_artifact_io_tests.rs"]
 mod tests;
+#[cfg(all(test, feature = "ppocr"))]
+pub(crate) use tests::local_download_server;

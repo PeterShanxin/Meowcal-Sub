@@ -135,9 +135,10 @@ fn invalid_catalogs_are_rejected() {
     assert!(parse(&schema.to_string()).is_err());
 }
 
-#[test]
-fn reply_fits_the_frame_limit() {
-    let reply = reply();
+#[tokio::test]
+async fn reply_fits_the_frame_limit() {
+    let root = std::env::temp_dir().join("catalog/sub1/development/1.0.0/test");
+    let reply = partition_reply(&root).await.unwrap();
     assert_eq!(reply["version"], 1);
     assert_eq!(reply["languages"].as_array().unwrap().len(), 38);
     assert!(reply.to_string().len() < crate::protocol::MAX_FRAME_BYTES / 8);

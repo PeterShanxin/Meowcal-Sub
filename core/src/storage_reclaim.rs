@@ -13,6 +13,13 @@ use std::time::Duration;
 /// replaces every remaining identical model with a hard link to the current
 /// one. A partition another process holds a lease on is left untouched.
 pub async fn reclaim(current: &HyMtInstallPaths, manifest: &EngineManifest) {
+    #[cfg(feature = "ppocr")]
+    if let Err(error) = crate::ocr_packs::prepare(&current.root).await {
+        tracing::warn!(
+            "Keeping previous Core partitions until recognition packs are carried forward: {error}"
+        );
+        return;
+    }
     let Ok(runtime) = manifest.runtime_for_current_arch() else {
         return;
     };

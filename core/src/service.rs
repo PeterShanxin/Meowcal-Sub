@@ -61,7 +61,15 @@ impl Service {
             ));
         }
         if request.method == "hello" {
-            return self.hello(request.params);
+            let reply = self.hello(request.params)?;
+            #[cfg(feature = "ppocr")]
+            if let Some(session) = &self.session {
+                self.ocr.storage_root = Some(session.paths.root.clone());
+                if let Err(error) = crate::ocr_packs::prepare(&session.paths.root).await {
+                    tracing::warn!("Recognition pack carry-forward deferred: {error}");
+                }
+            }
+            return Ok(reply);
         }
         if request.method == "shutdown" {
             empty_params(&request.params)?;
@@ -89,7 +97,17 @@ impl Service {
             "configureAutomatic" => session.configure_automatic(request.params, progress).await,
             "languages" => {
                 empty_params(&request.params)?;
-                Ok(crate::language_catalog::reply())
+                crate::language_catalog::partition_reply(&session.paths.root).await
+            }
+            #[cfg(feature = "ppocr")]
+            "ocrPackInstall" | "ocrPackRemove" => {
+                crate::ocr_packs::manage(
+                    &request.method,
+                    request.params,
+                    &session.paths.root,
+                    progress,
+                )
+                .await
             }
             "ready" => {
                 empty_params(&request.params)?;
@@ -188,6 +206,7 @@ impl Service {
     }
 
     pub fn shutdown(&mut self) {
+        self.ocr = Default::default();
         if let Some(session) = self.session.as_mut() {
             session.stop();
         }

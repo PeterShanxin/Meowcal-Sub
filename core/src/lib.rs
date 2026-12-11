@@ -14,6 +14,8 @@ pub mod inference_health;
 pub mod installer;
 pub mod language_catalog;
 pub mod ocr;
+#[cfg(feature = "ppocr")]
+mod ocr_packs;
 pub mod ocr_service;
 pub mod process_lifetime;
 pub mod process_ownership;

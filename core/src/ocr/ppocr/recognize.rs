@@ -15,17 +15,25 @@ pub struct Batch {
 
 /// Resize each crop to the line height and pad all of them to the widest,
 /// as one `[count, 3, 48, width]` tensor.
-pub fn batch(crops: &[&Bgr]) -> Batch {
+pub fn batch(crops: &[&Bgr], pack: bool) -> Batch {
     let ratio = |crop: &Bgr| crop.width as f64 / crop.height as f64;
     let widest = crops
         .iter()
         .map(|crop| ratio(crop))
         .fold(MIN_RATIO, f64::max);
     let width = (LINE_HEIGHT as f64 * widest) as usize;
+    let width = if pack { width.min(3200) } else { width };
     let item = 3 * LINE_HEIGHT * width;
     let mut data = vec![0.0; crops.len() * item];
     for (index, crop) in crops.iter().enumerate() {
-        let resized_width = ((LINE_HEIGHT as f64 * ratio(crop)).ceil() as usize).clamp(1, width);
+        let desired = LINE_HEIGHT as f64 * ratio(crop);
+        // PaddleX caps each crop at its own integer canvas before batch padding.
+        let canvas = if pack {
+            (desired as usize).max(320).min(width)
+        } else {
+            width
+        };
+        let resized_width = (desired.ceil() as usize).clamp(1, canvas);
         crop.resize(resized_width, LINE_HEIGHT)
             .write_normalized(&mut data[index * item..(index + 1) * item], width);
     }
@@ -112,7 +120,7 @@ mod tests {
             height: 48,
             data: vec![255; 480 * 48 * 3],
         };
-        let batch = batch(&[&narrow, &wide]);
+        let batch = batch(&[&narrow, &wide], false);
         assert_eq!((batch.count, batch.width), (2, 480));
         // First row of the narrow crop: 48 white columns, then padding.
         assert_eq!(batch.data[47], 1.0);
@@ -126,6 +134,6 @@ mod tests {
             height: 10,
             data: vec![0; 300],
         };
-        assert_eq!(batch(&[&crop]).width, 320);
+        assert_eq!(batch(&[&crop], false).width, 320);
     }
 }

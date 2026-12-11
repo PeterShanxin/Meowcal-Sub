@@ -232,7 +232,7 @@ fn fixture_path(label: &str, extension: &str) -> std::path::PathBuf {
     ))
 }
 
-fn local_download_server(
+pub(crate) fn local_download_server(
     responses: Vec<(&'static str, &'static str, &'static str)>,
 ) -> (String, std::thread::JoinHandle<()>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

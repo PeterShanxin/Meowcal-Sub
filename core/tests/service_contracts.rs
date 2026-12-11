@@ -164,7 +164,7 @@ async fn repair_leaves_unused_translation_and_acceleration_uninstalled() {
             .unwrap();
         assert_eq!(
             result,
-            json!({"translation":{"state":"notInstalled"},"acceleration":{"state":"notInstalled"}})
+            json!({"translation":{"state":"notInstalled"},"acceleration":{"state":"notInstalled"},"recognitionPacks":[]})
         );
         assert!(!base.exists());
     }

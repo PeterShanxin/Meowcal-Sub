@@ -8,6 +8,7 @@ use std::time::Duration;
 
 #[derive(Default)]
 pub struct OcrService {
+    pub(crate) storage_root: Option<std::path::PathBuf>,
     worker: Arc<Mutex<Worker>>,
     unusable: Arc<AtomicBool>,
 }
@@ -25,6 +26,10 @@ struct CachedWindowsOcr {
 
 impl Worker {
     fn windows(&mut self, language: Option<&str>) -> Result<&mut NativeOcr, Error> {
+        #[cfg(feature = "ppocr")]
+        if let Some(pp) = &mut self.pp_ocr {
+            pp.release_pack();
+        }
         if self
             .windows
             .as_ref()
@@ -44,11 +49,20 @@ impl Worker {
             .ok_or_else(unusable_error)
     }
 
-    fn pp_ocr(&mut self, max_threads: Option<u8>) -> Result<&PpOcr, Error> {
+    fn pp_ocr(
+        &mut self,
+        max_threads: Option<u8>,
+        root: Option<&std::path::Path>,
+        recognizer: Option<&str>,
+    ) -> Result<&PpOcr, Error> {
+        #[cfg(not(feature = "ppocr"))]
+        let _ = (root, recognizer);
         if self.pp_ocr.is_none() {
             self.pp_ocr = Some(PpOcr::new().map_err(map_error)?);
         }
         let pp_ocr = self.pp_ocr.as_mut().ok_or_else(unusable_error)?;
+        #[cfg(feature = "ppocr")]
+        pp_ocr.select_pack(root, recognizer)?;
         pp_ocr.limit_threads(max_threads.map(usize::from));
         Ok(pp_ocr)
     }
@@ -72,6 +86,7 @@ struct Frame {
     #[serde(default)]
     engine: Engine,
     language: Option<String>,
+    recognizer: Option<String>,
     max_threads: Option<u8>,
     width: u32,
     height: u32,
@@ -85,6 +100,7 @@ struct Initialize {
     #[serde(default)]
     engine: Engine,
     language: Option<String>,
+    recognizer: Option<String>,
     max_threads: Option<u8>,
 }
 
@@ -92,7 +108,14 @@ fn validate_options(
     engine: Engine,
     language: Option<&str>,
     max_threads: Option<u8>,
+    recognizer: Option<&str>,
 ) -> Result<(), Error> {
+    if recognizer.is_some() && engine != Engine::PpOcrV6 {
+        return Err(Error::new(
+            "INVALID_PARAMS",
+            "recognizer applies only to PP-OCRv6",
+        ));
+    }
     if language.is_some_and(|tag| tag.is_empty() || tag.len() > 128) {
         return Err(Error::new("INVALID_PARAMS", "Invalid language tag"));
     }
@@ -135,7 +158,12 @@ impl Frame {
                 "timeoutMs must be within 1..=30000",
             ));
         }
-        validate_options(self.engine, self.language.as_deref(), self.max_threads)?;
+        validate_options(
+            self.engine,
+            self.language.as_deref(),
+            self.max_threads,
+            self.recognizer.as_deref(),
+        )?;
         if payload_bytes != expected as u64 {
             return Err(Error::new(
                 "INVALID_IMAGE",
@@ -170,10 +198,12 @@ impl OcrService {
                     options.engine,
                     options.language.as_deref(),
                     options.max_threads,
+                    options.recognizer.as_deref(),
                 )?;
+                let root = self.storage_root.clone();
                 self.bounded_worker(Duration::from_secs(5), move |worker| {
                     if options.engine == Engine::PpOcrV6 {
-                        worker.pp_ocr(options.max_threads)?;
+                        worker.pp_ocr(options.max_threads, root.as_deref(), options.recognizer.as_deref())?;
                         return Ok(serde_json::json!({"engine": Engine::PpOcrV6, "resolvedLanguage": null}));
                     }
                     let result = worker
@@ -205,10 +235,15 @@ impl OcrService {
                 let frame: Frame = serde_json::from_value(Value::Object(params.clone()))
                     .map_err(|_| Error::new("INVALID_PARAMS", "Invalid OCR frame parameters"))?;
                 frame.validate(bytes.len() as u64)?;
+                let root = self.storage_root.clone();
                 self.bounded_worker(frame.worker_deadline(), move |worker| {
                     if frame.engine == Engine::PpOcrV6 {
                         let result = worker
-                            .pp_ocr(frame.max_threads)?
+                            .pp_ocr(
+                                frame.max_threads,
+                                root.as_deref(),
+                                frame.recognizer.as_deref(),
+                            )?
                             .recognize_bgra(&bytes, frame.width, frame.height)
                             .map_err(map_error)?;
                         return serde_json::to_value(result).map_err(|_| {

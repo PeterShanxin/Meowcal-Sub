@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 mod pack_spike;
 
 /// Loading the models takes a moment; share one engine across tests.
-fn engine() -> &'static PpOcr {
+pub(super) fn engine() -> &'static PpOcr {
     static ENGINE: OnceLock<PpOcr> = OnceLock::new();
     ENGINE.get_or_init(|| PpOcr::new().unwrap())
 }
