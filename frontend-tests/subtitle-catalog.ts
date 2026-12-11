@@ -28,7 +28,7 @@ export const subtitleCatalog: SubtitleLanguage[] = registry.languages.map((langu
         return { kind: "embedded", modes: ["automatic", "ppOcrV6", "legacyPpOcrV6"] };
       return {
         kind: "pack",
-        modes: ["automatic"],
+        modes: ["automatic", "legacyPpOcrV6"],
         id: r.id!,
         installed: false,
         size: packs.find((p) => p.id === r.id)!.model.size,

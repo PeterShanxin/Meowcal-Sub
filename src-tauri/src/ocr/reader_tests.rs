@@ -173,3 +173,18 @@ fn classifies_core_codes_at_open_and_on_worker_restart() {
         }
     }
 }
+
+#[test]
+fn older_settings_keep_their_reader_and_gain_pack_only_sources() {
+    let catalog = language_with(json!([{"kind":"pack","id":"eslav","evidence":"admitted"}]));
+    let mut config = TranslationConfig::default();
+    config.ocr.choice = ReaderChoice::Unknown;
+    config.ocr.engine = Engine::PpOcrV6;
+    config.local_engine.cpu_only = true;
+    let plan = ReaderPlan::for_language(&config, catalog.resolve("ru").unwrap());
+    assert_eq!(plan.profile, Profile::Custom);
+    assert_eq!(
+        plan.candidates.iter().map(|r| r.id()).collect::<Vec<_>>(),
+        ["pack:eslav"]
+    );
+}

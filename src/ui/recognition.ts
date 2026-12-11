@@ -24,17 +24,17 @@ export function availability(
   legacy = false,
 ) {
   const readers = resolveLanguage(source)?.readers ?? [];
-  const automatic = profile === "automatic";
-  const first = readers.find((r) => r.modes.includes("automatic"));
-  const offer = automatic && first?.kind === "pack" && !first.installed ? first : undefined;
-  const mode = automatic
-    ? "automatic"
-    : profile === "compatibility" || engine === "windows"
-      ? "windows"
-      : legacy
-        ? "legacyPpOcrV6"
-        : "ppOcrV6";
+  const mode =
+    profile === "automatic"
+      ? "automatic"
+      : profile === "compatibility" || engine === "windows"
+        ? "windows"
+        : legacy
+          ? "legacyPpOcrV6"
+          : "ppOcrV6";
   const eligible = readers.filter((r) => r.modes.includes(mode));
+  const first = eligible[0];
+  const offer = first?.kind === "pack" && !first.installed ? first : undefined;
   const windows = eligible.find((r) => r.kind === "windows");
   const ready = eligible.some((r) => {
     if (r.kind === "pack") return r.installed;
@@ -128,9 +128,12 @@ export function upgradeHint(
     message:
       accuracy === undefined
         ? t("A subtitle reader is available.")
-        : t("On the x64 test, this reader read {percent}% of fully visible lines exactly.", {
-            percent: accuracy,
-          }),
+        : t(
+            "In our tests, the downloadable reader read {percent}% of clear subtitle lines exactly.",
+            {
+              percent: accuracy,
+            },
+          ),
   };
 }
 
@@ -167,8 +170,13 @@ export function profileOf(settings: AppSettings): Profile | "custom" {
   return match ?? "custom";
 }
 
+/**
+ * A profile or engine pick decides the reader; CPU-only alone moves only
+ * translation, so it keeps the reader the user already has.
+ */
 export function applyRecognition(settings: AppSettings, choice: Partial<RecognitionChoice>): void {
-  settings.translation.ocr.choice = choice.choice ?? "custom";
+  if (choice.choice !== undefined || choice.engine !== undefined)
+    settings.translation.ocr.choice = choice.choice ?? "custom";
   if (choice.engine !== undefined) settings.translation.ocr.engine = choice.engine;
   if (choice.cpuOnly !== undefined) settings.translation.localEngine.cpuOnly = choice.cpuOnly;
 }
