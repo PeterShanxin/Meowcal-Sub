@@ -53,6 +53,10 @@ the quality denominator. Both phases still count toward timing and translated
 overlay receipts. A missing settled cue/session receives one deletion-only
 reading. Transitional accuracy uses only actual transitional reads.
 
+When all forty sampled lines are exact, every bootstrap resample is also
+exact. The percentile interval then collapses to one value. That result
+describes this corpus. Previously unseen lines can still produce errors.
+
 For the Latin baseline tables the scorer aligns the reference and observed
 Unicode NFC strings by minimum edit distance. Ties prefer a diagonal match
 or substitution, then deletion, then insertion. Every edit has one category.

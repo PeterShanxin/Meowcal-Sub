@@ -73,7 +73,8 @@ def evidence(data):
         reasons = sorted({cause for a in r["discarded"] for cause in a["violations"]})
         checks.append([tag,r["candidate"],sum(len(g["preflight"]) for g in guards),sum(g["samples"] for g in guards),
                        f"{max(g['peakForeignCores'] for g in guards):.2f}",len(r["discarded"]),", ".join(reasons) or "—"])
-    parts.extend(["## Admission on x64",
+    architecture = next((r["architecture"] for r in results), None)
+    parts.extend(["## Admission"+(" on "+architecture if architecture else ""),
         "Each accuracy cell gives the percentage and its 95% line-bootstrap interval. The decision uses the full-precision bounds. Overlay counts cover both repeats and both phases.",
         table(["Tag","Role","Reader","Settled CER % [95% CI]","Settled exact % [95% CI]","Median distinct",
                "Correct overlay","Decision"],admissions),
