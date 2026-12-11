@@ -33,7 +33,9 @@ children (player, app, Core and translation server) from foreign CPU usage.
 Translation servers and compiler processes block immediately when observed.
 The guard stores sample counts, the highest observed foreign CPU usage in
 logical cores, and interference classes. It records a rejected comparison
-and repeats all its legs. On interruption repeat the same command. Completed
+and repeats all its legs. After interference it finishes the current leg,
+skips any remaining legs and waits for a full quiet minute before retrying.
+On interruption repeat the same command. Completed
 clean comparisons can be reused only with matching inputs and binaries.
 
 Each cue has 24 video frames. Number them from zero, with three fade-in,

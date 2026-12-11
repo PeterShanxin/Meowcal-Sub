@@ -18,7 +18,7 @@ async function digest(file) {
 
 const {values} = parseArgs({options:{root:{type:'string'},app:{type:'string'},core:{type:'string'},
   output:{type:'string'}, tag:{type:'string'}, practice:{type:'boolean'}, reader:{type:'string'},
-  resume:{type:'boolean'}, round2:{type:'boolean'}}});
+  resume:{type:'boolean'}, round2:{type:'boolean'}, guardStop:{type:'string'}}});
 const root = path.resolve(values.root);
 process.env.TMP = process.env.TEMP = path.join(root, 'temp');
 const out = path.resolve(root, values.output);
@@ -81,6 +81,7 @@ try {
     if (await digest(clip) !== pair.sha256) throw Error('Fixture digest mismatch');
     const order = values.practice ? ['candidate'] : gate.order;
     for (const [i,lane] of order.entries()) {
+      if (values.guardStop && await fs.stat(values.guardStop).catch(() => null)) break;
       const reader = pair[lane];
       if (!reader) continue;
       const id = [pair.tag, pair.candidate.replace(':','-'),i,lane].join('_');

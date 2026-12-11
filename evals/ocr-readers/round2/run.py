@@ -61,30 +61,39 @@ def acquire(root, output, app, core, tag, reader):
         number += 1
         audit = dict(tag=tag, reader=reader, preflight=[], samples=0, peakForeignCores=0, violations={})
         quiet = 0
+        clear_since = None
+        wait_seconds = 60 if number > 1 else 0
         last = None
-        while quiet < 3:
+        while True:
             sample = monitor.sample(owner)
             classes = sample["classes"]
             if classes:
                 quiet = 0
+                clear_since = None
+                wait_seconds = 60
                 audit["preflight"].clear()
                 for name in classes:
                     audit.setdefault("waitSamples", {}).setdefault(name, 0)
                     audit["waitSamples"][name] += 1
             else:
                 quiet += 1
+                if clear_since is None:
+                    clear_since = time.monotonic()
                 audit["preflight"].append(sample)
+                audit["preflight"] = audit["preflight"][-3:]
             if classes != last and classes:
                 print("Waiting:", ", ".join(classes), flush=True)
             last = classes
-            if quiet < 3:
-                time.sleep(2)
+            if quiet >= 3 and time.monotonic()-clear_since >= wait_seconds:
+                break
+            time.sleep(2)
         attempt = directory / f"attempt-{number:03d}"
         attempt.mkdir()
         print(tag, reader, attempt.name, flush=True)
         command = ["node", HERE.parent / "run.mjs", "--round2", "--app", app, "--core", core,
                    "--tag", tag, "--reader", reader, "--root", root,
-                   "--output", (attempt / "native").relative_to(root)]
+                   "--output", (attempt / "native").relative_to(root),
+                   "--guardStop", attempt / "stop-after-leg"]
         with (attempt / "driver.log").open("w", encoding="utf-8") as log:
             proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
             while True:
@@ -93,6 +102,9 @@ def acquire(root, output, app, core, tag, reader):
                 audit["peakForeignCores"] = max(audit["peakForeignCores"], sample["foreignCores"])
                 for name in sample["classes"]:
                     audit["violations"][name] = audit["violations"].get(name, 0) + 1
+                if sample["classes"] and not (attempt / "stop-after-leg").exists():
+                    (attempt / "stop-after-leg").touch()
+                    print("Finishing current leg, then discarding comparison:", sample["classes"], flush=True)
                 if proc.poll() is not None:
                     break
                 time.sleep(2)
@@ -103,7 +115,7 @@ def acquire(root, output, app, core, tag, reader):
         if not audit["violations"]:
             dump(directory / "accepted.json", dict(attempt=attempt.name))
             return
-        print("Discarding complete comparison:", audit["violations"], flush=True)
+        print("Discarding comparison:", audit["violations"], flush=True)
 
 
 if __name__ == "__main__":
