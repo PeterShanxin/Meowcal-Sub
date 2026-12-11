@@ -577,6 +577,11 @@ Shared contracts have one owner before parallel decomposition begins:
   template. A wrong-language retry uses the target’s English prompt name and clears context.
   Output checks use the target script and a source-relative length budget. Only
   subtitle-shaped cues have an absolute limit of 240 Unicode scalar values.
+  A translation may keep Latin brands, names and acronyms beside target-script
+  text, or be a short Latin name lifted from a longer cue; the whole cue copied
+  back, or a third script outweighing the target's, is the wrong language.
+  Language names come from the WebView's locale data; where it has no Chinese
+  name (Tibetan), the Chinese UI uses the catalog's Chinese name.
 - Home and the island share a searchable language picker. Each side stores up to
   five recently chosen canonical tags in WebView local storage under
   `meowcal.recentLanguages.source` or `meowcal.recentLanguages.target`. The
