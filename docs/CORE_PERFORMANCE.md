@@ -12,10 +12,13 @@ result selection. It cannot establish full-episode UX by itself. For where this
 benchmark fits among the other validation layers, see
 [Evaluation and validation](../evals/README.md#choose-a-validation-layer).
 
-The Sub 1 driver measures the **Windows OCR** path: `ocr_benchmark.rs` opens
-Core OCR with a language tag. PP-OCRv6 recognition was measured separately in
-[the OCR stability experiment](plans/2026-11-05-ocr-stability-experiment.md);
-those numbers are not comparable with this benchmark's.
+The Sub 1 driver defaults to Windows OCR with a language tag. To compare the
+embedded PP-OCRv6 reader across Core versions, build the example once and pass
+it as both `--baseline` and `--candidate`. Add `--engine ppOcrV6`,
+`--baseline-core <base.exe>` and `--candidate-core <branch.exe>`. Run once at
+saturation and again with `--interval-ms 250`. Both lanes omit `recognizer`.
+The [OCR stability experiment](plans/2026-11-05-ocr-stability-experiment.md)
+measures reader stability separately.
 
 ## Recognizer pack crop timing
 
@@ -26,12 +29,12 @@ under `C:\tmp\ocr-spike`, run the offline pack checks from the repository root:
 cargo test --offline --locked --release --manifest-path core/Cargo.toml --lib real_pack_ -- --ignored --nocapture --test-threads=1
 ```
 
-The Korean check compares full-frame text with all ten reference lines after
-two partition upgrades. It measures recognition on the detected crops at two
-threads, with a warm-up and no translation worker. It prints the median and
-nearest-rank p95 for the pack and the embedded reader. Reader admission also
-requires the full application measurements defined by
-[ADR-0012](adr/0012-downloadable-ocr-recognizer-packs.md).
+Each pack prints ten crop times in milliseconds at two threads after one warm-up,
+with the detector outside the timer and no translation worker. The Korean check
+compares complete frames after two partition upgrades and rollback. The
+[x64 measurements](evidence/2026-12-11-ocr-packs-x64.md) include the seven crop
+distributions and the embedded-reader comparison. Reader admission requires the
+full application measurements in [ADR-0012](adr/0012-downloadable-ocr-recognizer-packs.md).
 
 ## Repeatable comparison
 

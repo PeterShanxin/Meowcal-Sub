@@ -77,8 +77,8 @@ application's update changes the other's pin.
 Core's optional PP-OCRv5 recognizers use the same partition boundary. The
 version carries forward previously installed, still-pinned packs before reclaim,
 including packs for languages the client has never selected. Siblings share
-verified models by hard link or verified copy within the same storage base.
-Core embeds their dictionaries. A separate lock for the active pack lets
+verified models and dictionaries by hard link or verified copy within the same
+storage base. Core also embeds the dictionaries for offline repair. A separate lock for the active pack lets
 other packs be installed or removed while OCR is running.
 [Pack storage and API](../core/README.md#recognition-pack-storage-and-repair)
 
@@ -145,7 +145,7 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | One subtitle translation (`pipeline_deadline.rs`) | 5 s per cue. The managed CPU engine can spend the entire remaining 4.6 s backend budget on one attempt, with or without context. Other local-engine attempts are capped at 2.5 s. | A completed transient failure can retry within the same budget. On timeout, the cue reports engine slow, the line on screen stays, and the cue may retry while its source is visible. Core cancels its CPU inference HTTP request when the remaining budget expires. On ARM64 CPU, Core prepares a single-threaded slot during a slow request and routes the first completion after timeout to it. Ordinary completions use the multithreaded primary. |
 | OCR frame (`ocrRecognizeBgra`) | 30 s in Core; the app waits 2 s longer | `OCR_TIMEOUT` ends that OCR process; the next frame starts a new one. The third consecutive recognition failure emits an error `capture-status`, and the overlay shows **Translation is interrupted.** |
 | `ocrInitialize`, `ocrLanguages` | 5 s | Error to the caller; the session does not start OCR. |
-| Recognition pack model transfer (`ocrPackInstall` or authorized repair) | 20 s to connect, 45 s without data, up to 3 attempts | Resumes from a validated byte offset. Only a complete model with the pinned digest becomes available. |
+| Recognition pack model transfer (`ocrPackInstall`) | 20 s to connect, 45 s without data, up to 3 attempts | Resumes from a validated byte offset. Only a complete model with the pinned digest becomes available. |
 | Inference recovery (`recoverInference`, `ready` retry) | 120 s, serialized | New and queued translations are skipped while it runs; failure starts the 30/60/120/300 s retry schedule. |
 | Core `ready` | 110 s in Core | `READY_TIMEOUT`; the app discards that Core process. |
 | Core `complete` | `timeoutMs` 1–90000 | Error reply; the app's own deadline is shorter. |

@@ -245,9 +245,11 @@ a language requires the multilingual OCR gate.
 `ocrPackInstall` first tries a verified local model. When a download is
 needed, Core resumes the transfer and reports progress such as
 `Recognition pack: 42% (ETA: 168s)`. It verifies the byte size and SHA-256
-before publishing `ocr-packs/<id>-<model-sha256>/model.onnx` in the client
-partition. Interrupted downloads remain in staging for a later install.
-The ordered dictionary is embedded in Core.
+for both the model and its ordered dictionary. Core publishes `model.onnx` and
+`dictionary.json` together under `ocr-packs/<id>-<model-sha256>/` in the client
+partition. Interrupted downloads stay in staging until a later install. Core
+embeds a verified copy of each dictionary for offline install and repair.
+When importing a Core 0.3.0 pack, it keeps the model and supplies the dictionary.
 
 When preparing a version, Core carries forward every still-pinned pack from
 the previous client partition, even if its language has never been selected.
@@ -260,16 +262,17 @@ An OCR worker verifies the bytes it loads and keeps the active pack locked.
 A switch reuses the detector and thread pool. Removal returns `OCR_PACK_IN_USE`
 while a worker holds the pack. A held pack does not block `install` or
 `checkRepair`; it only keeps reclaim from removing its partition. An unknown id returns `OCR_PACK_UNKNOWN`.
-Selecting an absent pack returns `OCR_PACK_NOT_INSTALLED`. A model digest
-failure returns `OCR_PACK_DAMAGED`. A dictionary/class-count mismatch returns
+Selecting an absent pack returns `OCR_PACK_NOT_INSTALLED`. If an installed
+pack's model or dictionary is missing or fails verification, selection returns
+`OCR_PACK_DAMAGED`. A dictionary/class-count mismatch returns
 `OCR_PACK_CLASS_MISMATCH`. Selection and carry-forward use local files only.
 
 `checkRepair` returns `recognitionPacks` entries with `id` and `state`.
-`healthy` means the installed model passed verification. `restored` means Core
-replaced it with a verified model. A `failed` entry includes `detail`.
-Repair tries local copies first and can re-fetch a damaged installed pack
-only when `allowDownload` is true. A pending import from a previous install
-can also be repaired. With no installed or pending packs the array is empty.
+`healthy` means both files passed verification. `restored` means Core repaired
+the pack from local files. `needsDownload` means a verified model is unavailable
+locally and the client can request `ocrPackInstall`. A `failed` entry includes
+`detail`. Repair also checks pending imports. Its `allowDownload` option applies
+to translation and acceleration. With no installed or pending packs the array is empty.
 
 ## Inference recovery
 
