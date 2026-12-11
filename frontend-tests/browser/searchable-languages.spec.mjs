@@ -244,6 +244,43 @@ for (const [width, height] of [
   });
 }
 
+test("searching keeps the panel over its button, and a panel opened by typing grows as the search is cleared", async ({
+  page,
+}) => {
+  await openHome(page);
+  await allTargets(page);
+  const button = page.locator(".language-target");
+  const panel = page.locator('.language-panel[aria-hidden="false"]');
+  const settled = () =>
+    panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await button.click();
+  await settled();
+  const opened = await panel.boundingBox();
+  const field = await page.getByRole("combobox").boundingBox();
+  await page.keyboard.type("indo");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  expect(await panel.boundingBox()).toEqual(opened);
+  expect(await page.getByRole("combobox").boundingBox()).toEqual(field);
+  const anchor = await button.boundingBox();
+  const centre = anchor.y + anchor.height / 2;
+  expect(opened.y).toBeLessThan(centre);
+  expect(opened.y + opened.height).toBeGreaterThan(centre);
+  await page.keyboard.press("Escape");
+
+  await button.focus();
+  await page.keyboard.type("indo");
+  await settled();
+  const typed = await panel.boundingBox();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Backspace");
+  await expect(page.getByRole("option")).toHaveCount(38);
+  await expect
+    .poll(async () => (await panel.boundingBox()).height)
+    .toBeGreaterThanOrEqual(typed.height);
+  const grown = await panel.boundingBox();
+  expect(grown.y).toBeLessThan(centre);
+  expect(grown.y + grown.height).toBeGreaterThan(centre);
+});
+
 test("a button near the bottom stays over its panel above the navigation, and reduced motion skips the morph", async ({
   page,
 }) => {

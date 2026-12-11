@@ -13,14 +13,21 @@ export function placePanel(panel: HTMLElement, button: HTMLElement): void {
   const floor = Math.max(ceiling, Math.min(innerHeight - inset, edge(".app-nav", "top") - gap));
   const width = Math.min(innerWidth - 2 * inset, Math.max(anchor.width, 264));
   const left = Math.max(inset, Math.min(anchor.left, innerWidth - inset - width));
+  const limit = Math.min(420, floor - ceiling);
   Object.assign(panel.style, {
     width: `${width}px`,
     left: `${left}px`,
     top: `${ceiling}px`,
     bottom: "auto",
-    maxHeight: `${Math.min(420, floor - ceiling)}px`,
+    height: "",
+    maxHeight: `${limit}px`,
   });
-  const height = panel.getBoundingClientRect().height;
+  // Searching shortens the list. Keep the size the panel opened at, so the search
+  // field stays where it is and the panel stays over its button while the user types.
+  const opened = Number(panel.dataset.openedHeight) || 0;
+  const height = Math.min(limit, Math.max(panel.getBoundingClientRect().height, opened));
+  panel.dataset.openedHeight = String(height);
+  panel.style.height = `${height}px`;
   const centre = anchor.top + anchor.height / 2;
   panel.style.top = `${Math.max(ceiling, Math.min(centre - height / 2, floor - height))}px`;
 }
