@@ -31,9 +31,10 @@ cargo test --offline --locked --release --manifest-path core/Cargo.toml --lib re
 
 Each pack prints ten crop times in milliseconds at two threads after one warm-up,
 with the detector outside the timer and no translation worker. The Korean check
-also compares complete frames after two partition upgrades and rollback. Reader admission also
-requires the full application measurements defined by
-[ADR-0012](adr/0012-downloadable-ocr-recognizer-packs.md).
+compares complete frames after two partition upgrades and rollback. The
+[x64 measurements](evidence/2026-12-11-ocr-packs-x64.md) include the seven crop
+distributions and the embedded-reader comparison. Reader admission requires the
+full application measurements in [ADR-0012](adr/0012-downloadable-ocr-recognizer-packs.md).
 
 ## Repeatable comparison
 
