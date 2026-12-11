@@ -568,16 +568,25 @@ Shared contracts have one owner before parallel decomposition begins:
   connection. Home requests the catalog in the background and shows stored
   tags if Core is unavailable. The island and Setup share the same Rust cache.
 - `get_subtitle_languages` and the browser's `GET /api/subtitle-languages`
-  expose these facts to `src/ui/languages.ts`. Its offered map controls picker
-  order and the region tags written on selection. A read resolves aliases
+  expose these facts to `src/ui/languages.ts`. The target picker uses the translation
+  flag and excludes Kazakh and Mongolian until HY-MT reliably produces Cyrillic.
+  Start accepts both tags in saved settings. The eight released choices keep their
+  order and stored region tags. A read resolves aliases
   without saving settings. Both prompt templates use the resolved target's
-  Core prompt name.
+  Core prompt name. Chinese or Cantonese on either side selects the Chinese
+  template. A wrong-language retry uses the target’s English prompt name and clears context.
+  Output checks use the target script and a source-relative length budget. Only
+  subtitle-shaped cues have an absolute limit of 240 Unicode scalar values.
+  A translation may keep Latin brands, names and acronyms beside target-script
+  text, or be a short Latin name lifted from a longer cue; the whole cue copied
+  back, or a third script outweighing the target's, is the wrong language.
+  Language names come from the WebView's locale data; where it has no Chinese
+  name (Tibetan), the Chinese UI uses the catalog's Chinese name.
 - Home and the island share a searchable language picker. Each side stores up to
   five recently chosen canonical tags in WebView local storage under
   `meowcal.recentLanguages.source` or `meowcal.recentLanguages.target`. The
   picker intersects that history with the current choices when it opens.
-- The source list and Swap use the offered languages with a shipping or admitted
-  embedded or Windows reader. A target needs translation support. Home checks the
+- The source list and Swap use languages with a shipping or admitted reader. A target needs translation support. Home checks the
   selected reader's installation to choose between Install and Start. The island
   uses the same check to list missing Windows languages. Windows OCR availability
   and initialization use the reader's own Windows tag. The elevated Windows pack

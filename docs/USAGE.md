@@ -81,6 +81,8 @@ outside closes the list. **Swap languages** is available when the target is also
 a supported source. If the selected source needs a Windows OCR language, Home
 offers **Install recognition language** before you start.
 
+**Unreleased · 36 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic. If either is already saved, Start uses that target. A line in the wrong script can still be rejected after a retry. [x64 test results](evidence/2026-12-11-hy-mt-targets-x64.md)
+
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
 

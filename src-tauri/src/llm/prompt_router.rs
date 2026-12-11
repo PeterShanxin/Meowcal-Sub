@@ -56,9 +56,7 @@ fn build_prompt(
         return Ok(None);
     }
     let target = catalog
-        .resolve(tgt_lang)
-        .or_else(|| catalog.resolve(&crate::ocr::normalize_language_tag(tgt_lang)))
-        .filter(|l| l.translation)
+        .resolve_target(tgt_lang)
         .ok_or_else(|| LlmError::ApiError("INVALID_LANGUAGE_PAIR".into()))?;
     let src_primary = src_lang
         .map(|s| catalog.resolve(s).map_or(s, |l| &l.tag))

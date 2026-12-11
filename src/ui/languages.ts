@@ -4,12 +4,15 @@ export interface SubtitleLanguage {
   tag: string;
   aliases: string[];
   englishName: string;
+  promptName?: { en: string; zh: string };
+  translation: boolean;
+  canRead: boolean;
   embedded: boolean;
   windowsTag: string | null;
 }
 
 // Picker order and the values v0.15.0 can read when a user changes the pair.
-const offered = new Map([
+const releasedValues = new Map([
   ["zh-Hans", "zh-CN"],
   ["zh-Hant", "zh-TW"],
   ["ja", "ja-JP"],
@@ -18,6 +21,11 @@ const offered = new Map([
   ["es", "es-ES"],
   ["fr", "fr-FR"],
   ["de", "de-DE"],
+]);
+
+const heldBackTargets = new Set([
+  "mn", // Both cues and retries missed Cyrillic. [x64 smoke](../../docs/evidence/2026-12-11-hy-mt-targets-x64.md)
+  "kk", // The second cue and its retry used Arabic script. [x64 smoke](../../docs/evidence/2026-12-11-hy-mt-targets-x64.md)
 ]);
 
 const byTag = new Map<string, SubtitleLanguage>();
@@ -33,11 +41,15 @@ export function loadLanguageCatalog(
       for (const entry of entries) {
         for (const tag of [entry.tag, ...entry.aliases]) byTag.set(tag.toLowerCase(), entry);
       }
-      languages = [...offered].flatMap(([tag, value]) => {
-        const entry = resolveLanguage(tag);
-        return entry ? [{ value }] : [];
-      });
-      sourceLanguages = languages.filter(({ value }) => isSourceLanguage(value));
+      const released = [...releasedValues.keys()]
+        .map(resolveLanguage)
+        .filter((entry) => entry !== undefined);
+      const ordered = [...released, ...entries.filter((entry) => !releasedValues.has(entry.tag))];
+      const choice = (entry: SubtitleLanguage) => ({ value: selectionValue(entry.tag) });
+      languages = ordered
+        .filter((entry) => entry.translation && !heldBackTargets.has(entry.tag))
+        .map(choice);
+      sourceLanguages = ordered.filter((entry) => entry.canRead).map(choice);
       return true;
     })
     .catch(() => {
@@ -51,8 +63,7 @@ export function resolveLanguage(tag: string): SubtitleLanguage | undefined {
 }
 
 export function isSourceLanguage(value: string): boolean {
-  const entry = resolveLanguage(value);
-  return !!entry && offered.has(entry.tag) && (entry.embedded || !!entry.windowsTag);
+  return !!resolveLanguage(value)?.canRead;
 }
 
 export function languageLabel(value: string): string {
@@ -63,17 +74,21 @@ export function languageLabel(value: string): string {
 const formatters = new Map<string, Intl.DisplayNames>();
 
 export function localizedName(entry: SubtitleLanguage, locale: string): string {
+  // WebView2's locale data lacks some names (Tibetan in Chinese); the catalog's
+  // Chinese name keeps a Chinese UI from showing English there.
+  const fallback = (locale.startsWith("zh") && entry.promptName?.zh) || entry.englishName;
+  if (typeof Intl.DisplayNames !== "function") return fallback;
   let formatter = formatters.get(locale);
   if (!formatter) {
     formatter = new Intl.DisplayNames([locale], { type: "language", fallback: "none" });
     formatters.set(locale, formatter);
   }
-  return formatter.of(entry.tag) ?? entry.englishName;
+  return formatter.of(entry.tag) ?? fallback;
 }
 
 export function selectionValue(tag: string): string {
   const entry = resolveLanguage(tag);
-  return entry ? (offered.get(entry.tag) ?? entry.tag) : tag;
+  return entry ? (releasedValues.get(entry.tag) ?? entry.tag) : tag;
 }
 
 export function sameLanguage(a: string, b: string): boolean {

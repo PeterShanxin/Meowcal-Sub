@@ -62,7 +62,7 @@ test("both sides apply immediately, swap on collision, and reset the plate and m
   await expect(to).toContainText("Japanese");
   await expect(page.locator("#subtitle-text")).toBeEmpty();
   await to.click();
-  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(8);
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(36);
   await page.getByRole("listbox").getByRole("option", { name: "German" }).click();
   await page.getByRole("button", { name: "Swap" }).click();
   await expect(from).toContainText("German");

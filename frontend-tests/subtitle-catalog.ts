@@ -9,6 +9,8 @@ export const subtitleCatalog: SubtitleLanguage[] = registry.languages.map((langu
     tag: language.tag,
     aliases: language.aliases ?? [],
     englishName: language.englishName,
+    canRead: readers.length > 0,
+    translation: language.translation,
     embedded: readers.some((r) => r.kind === "embedded" && r.id === "ppOcrV6"),
     windowsTag: readers.find((r) => r.kind === "windows")?.tag ?? null,
   };

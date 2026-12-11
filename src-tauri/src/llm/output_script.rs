@@ -1,0 +1,34 @@
+/// Letter ranges used in the catalog's writing systems. Callers count alphabetic
+/// characters only, so shared punctuation and decimal digits provide no evidence.
+pub(crate) fn matches(script: &str, ch: char) -> bool {
+    let n = ch as u32;
+    let han = matches!(n, 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x2ee5f | 0x2f800..=0x2fa1f | 0x30000..=0x3347f);
+    match script {
+        "Hans" | "Hant" => han,
+        "Jpan" => {
+            han || matches!(n, 0x3041..=0x30ff | 0x31f0..=0x31ff | 0xff66..=0xff9f | 0x1b000..=0x1b16f)
+        }
+        "Kore" => {
+            matches!(n, 0x1100..=0x11ff | 0x3130..=0x318f | 0xa960..=0xa97f | 0xac00..=0xd7ff | 0xffa0..=0xffdc)
+        }
+        "Latn" => {
+            ch.is_ascii_alphabetic()
+                || matches!(n, 0x00c0..=0x024f | 0x1e00..=0x1eff | 0x2c60..=0x2c7f | 0xa720..=0xa7ff | 0xab30..=0xab64 | 0xff21..=0xff3a | 0xff41..=0xff5a)
+        }
+        "Cyrl" => matches!(n, 0x0400..=0x052f | 0x1c80..=0x1c8f | 0xa640..=0xa69f),
+        "Arab" => {
+            matches!(n, 0x0600..=0x06ff | 0x0750..=0x077f | 0x0870..=0x08ff | 0xfb50..=0xfdff | 0xfe70..=0xfefc)
+        }
+        "Hebr" => matches!(n, 0x0590..=0x05ff | 0xfb1d..=0xfb4f),
+        "Thai" => matches!(n, 0x0e00..=0x0e7f),
+        "Deva" => matches!(n, 0x0900..=0x097f | 0xa8e0..=0xa8ff),
+        "Beng" => matches!(n, 0x0980..=0x09ff),
+        "Gujr" => matches!(n, 0x0a80..=0x0aff),
+        "Taml" => matches!(n, 0x0b80..=0x0bff),
+        "Telu" => matches!(n, 0x0c00..=0x0c7f),
+        "Khmr" => matches!(n, 0x1780..=0x17ff),
+        "Mymr" => matches!(n, 0x1000..=0x109f | 0xa9e0..=0xa9ff | 0xaa60..=0xaa7f),
+        "Tibt" => matches!(n, 0x0f00..=0x0fff),
+        _ => false,
+    }
+}

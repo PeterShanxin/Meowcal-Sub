@@ -1,0 +1,156 @@
+{
+  "datasetId": "hy-mt-target-smoke-v1",
+  "groups": [
+    {
+      "source": "en",
+      "cues": ["A green bicycle is blocking the door.", "The wind blew my book into the pond."],
+      "targets": [
+        {
+          "tag": "zh-Hans",
+          "markers": [
+            ["车", "门"],
+            ["书", "风"]
+          ]
+        },
+        {
+          "tag": "zh-Hant",
+          "markers": [
+            ["車", "門"],
+            ["書", "風"]
+          ]
+        }
+      ]
+    },
+    {
+      "source": "zh-Hans",
+      "cues": ["爷爷把自行车停在邮局门口。", "女孩把鞋子忘在药店了。"],
+      "targets": [
+        {
+          "tag": "id",
+          "markers": [["sepeda"], ["sepatu", "apotek"]]
+        },
+        {
+          "tag": "ms",
+          "markers": [["basikal"], ["kasut", "farmasi"]]
+        },
+        {
+          "tag": "en",
+          "markers": [["bicycle", "bike"], ["shoes"]]
+        }
+      ]
+    },
+    {
+      "source": "en",
+      "cues": ["My little owl stole the key.", "The last lantern is red."],
+      "targets": [
+        {
+          "tag": "es",
+          "markers": [["llave"], ["rojo", "roja"]]
+        },
+        {
+          "tag": "pt",
+          "markers": [["chave"], ["vermelh", "encarnad"]]
+        }
+      ]
+    },
+    {
+      "source": "en",
+      "cues": ["The moon is hiding behind our barn.", "My sister painted a blue boat."],
+      "targets": [
+        {
+          "tag": "yue"
+        },
+        {
+          "tag": "ja"
+        },
+        {
+          "tag": "ko"
+        },
+        {
+          "tag": "fr"
+        },
+        {
+          "tag": "de"
+        },
+        {
+          "tag": "it"
+        },
+        {
+          "tag": "nl"
+        },
+        {
+          "tag": "cs"
+        },
+        {
+          "tag": "pl"
+        },
+        {
+          "tag": "tr"
+        },
+        {
+          "tag": "vi"
+        },
+        {
+          "tag": "fil"
+        },
+        {
+          "tag": "ru"
+        },
+        {
+          "tag": "uk"
+        },
+        {
+          "tag": "kk"
+        },
+        {
+          "tag": "mn"
+        },
+        {
+          "tag": "ar"
+        },
+        {
+          "tag": "fa"
+        },
+        {
+          "tag": "ur"
+        },
+        {
+          "tag": "ug"
+        },
+        {
+          "tag": "he"
+        },
+        {
+          "tag": "th"
+        },
+        {
+          "tag": "hi"
+        },
+        {
+          "tag": "mr"
+        },
+        {
+          "tag": "bn"
+        },
+        {
+          "tag": "gu"
+        },
+        {
+          "tag": "ta"
+        },
+        {
+          "tag": "te"
+        },
+        {
+          "tag": "km"
+        },
+        {
+          "tag": "my"
+        },
+        {
+          "tag": "bo"
+        }
+      ]
+    }
+  ]
+}

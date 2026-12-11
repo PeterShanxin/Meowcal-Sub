@@ -126,15 +126,14 @@ export class MeowcalSetup extends LitElement {
     if (!this.settings) throw new Error("SETTINGS_UNAVAILABLE");
     await loadLanguageCatalog();
     const { sourceLanguage, targetLanguage } = ensureDistinctLanguagePair(this.settings);
-    const sourceText = pickSampleTranslation(sourceLanguage);
+    const input = pickSampleTranslation(sourceLanguage, targetLanguage);
     const sample = await window.TauriBridge.invoke<SampleResult>("wizard_test_translation", {
-      sourceText,
-      sourceLanguage,
+      ...input,
       targetLanguage,
     });
     if (!sample.translatedText) throw new Error("ENGINE_SAMPLE_TRANSLATION_FAILED");
     this.sample = sample;
-    this.sampleSource = sourceText;
+    this.sampleSource = input.sourceText;
     this.working = false;
     this.step = 4;
   }

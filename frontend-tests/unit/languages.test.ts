@@ -1,12 +1,36 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applyLanguageSelection,
   ensureDistinctLanguagePair,
   languageLabel,
   languages,
+  localizedName,
+  sourceLanguages,
   samePair,
   selectionValue,
 } from "../../src/ui/languages";
+
+describe("language names", () => {
+  it("falls back to the catalog's Chinese name when the locale data has none", () => {
+    const tibetan = {
+      tag: "bo",
+      aliases: [],
+      englishName: "Tibetan",
+      promptName: { en: "Tibetan", zh: "藏语" },
+      translation: true,
+      canRead: false,
+      embedded: false,
+      windowsTag: null,
+    };
+    vi.spyOn(Intl.DisplayNames.prototype, "of").mockReturnValue(undefined);
+    try {
+      expect(localizedName(tibetan, "zh-CN")).toBe("藏语");
+      expect(localizedName(tibetan, "en")).toBe("Tibetan");
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
 
 describe("language pair selection", () => {
   it("labels supported languages and preserves unknown values", () => {
@@ -40,7 +64,7 @@ describe("language pair selection", () => {
 });
 
 it("keeps the released order, labels and write format", () => {
-  expect(languages.map(({ value }) => [value, languageLabel(value)])).toEqual([
+  expect(sourceLanguages.map(({ value }) => [value, languageLabel(value)])).toEqual([
     ["zh-CN", "Simplified Chinese"],
     ["zh-TW", "Traditional Chinese"],
     ["ja-JP", "Japanese"],
@@ -50,6 +74,12 @@ it("keeps the released order, labels and write format", () => {
     ["fr-FR", "French"],
     ["de-DE", "German"],
   ]);
+  expect(languages.slice(0, 8)).toEqual(sourceLanguages);
+  expect(languages).toHaveLength(36);
+  expect(languages).not.toContainEqual({ value: "mn" });
+  expect(languages).not.toContainEqual({ value: "kk" });
+  expect(languages).toContainEqual({ value: "bo" });
+  expect(languages).toContainEqual({ value: "id" });
   expect(languageLabel("zh-Hant")).toBe(languageLabel("zh-TW"));
   expect(selectionValue("en")).toBe("en-US");
   expect(
@@ -70,4 +100,17 @@ it("writes both released values when only one side of a canonical pair changes",
   expect(
     applyLanguageSelection({ sourceLanguage: "zh-Hant", targetLanguage: "en" }, "target", "de"),
   ).toEqual({ sourceLanguage: "zh-TW", targetLanguage: "de-DE" });
+});
+
+it("uses the two catalog flags independently and falls back to a registry display name", async () => {
+  vi.resetModules();
+  const catalog = await import("../../src/ui/languages");
+  const entry = { aliases: [], embedded: false, windowsTag: null, englishName: "Fixture language" };
+  await catalog.loadLanguageCatalog(async () => [
+    { ...entry, tag: "en", translation: false, canRead: true },
+    { ...entry, tag: "qaa", translation: true, canRead: false },
+  ]);
+  expect(catalog.sourceLanguages).toEqual([{ value: "en-US" }]);
+  expect(catalog.languages).toEqual([{ value: "qaa" }]);
+  expect(catalog.languageLabel("qaa")).toBe(entry.englishName);
 });
