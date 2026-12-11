@@ -263,8 +263,10 @@ including `plateOpacity`.
 
 The plate uses the committed session target. `ui/subtitle-text.ts` resolves its
 catalog tag and script for HTML language, writing direction and Windows font
-fallback. The Subtitle style preview uses the same rules with the target in
-Settings and authored sample dialogue. The island's language names and
+fallback. The plate clears the target, restores automatic direction and uses
+the default font stack between sessions. The Subtitle style preview uses the
+same script-specific sizing and placement as the live plate, with the target
+in Settings and authored sample dialogue. The island's language names and
 controls follow the interface language.
 
 `SettingsWriter` queues settings and language edits separately. Only explicit

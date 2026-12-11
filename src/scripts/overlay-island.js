@@ -134,14 +134,14 @@ export async function setupIsland({
     if (resize?.playState === "running") hitFrame = requestAnimationFrame(trackMorph);
   }
   function render() {
-    if (farewell) return;
-    const tag = model.targetLanguage;
+    const tag = model.targetLanguage ?? "";
     // A catalog read can finish after the first line. Reapply when its entry arrives.
     const language = tag && (resolveLanguage(tag) ?? tag);
     if (language !== plateLanguage) {
       plateLanguage = language;
-      if (tag) setSubtitleLanguage(tag);
+      setSubtitleLanguage(tag);
     }
+    if (farewell) return;
     clearTimeout(timer);
     const faded = frame.classList.contains("faded");
     model.frameFade(faded);
@@ -369,7 +369,6 @@ export async function setupIsland({
         const place = (line) => getRegion() && anchor(surface, getRegion(), line);
         const current = (farewell = playFarewell(surface, face, note, place));
         void current.done.then(() => farewell === current && endFarewell());
-        return;
       }
       render();
     },

@@ -80,6 +80,32 @@ test("Tibetan scales with the saved size and restores it for the next script", a
   await expect(text).toHaveCSS("font-size", "20px");
 });
 
+test("the plate clears its target between Arabic and English sessions", async ({ page }) => {
+  await openOverlay(page, region, "en", true, false);
+  const text = page.locator("#subtitle-text");
+  expect.soft(await text.getAttribute("lang")).toBeNull();
+  await expect(text).toHaveAttribute("dir", "auto");
+  await start(page, "ar", "عادت سفينة Luma 27.");
+  await page.evaluate(() =>
+    window.overlayTest.emit("overlay-settings-updated", { fontFamily: "Georgia" }),
+  );
+  await expect(text).toHaveAttribute("lang", "ar");
+  await expect(text).toHaveAttribute("dir", "rtl");
+  await page.getByRole("button", { name: "Exit translation", exact: true }).click();
+  await page.evaluate(() => window.overlayTest.emit("overlay-visibility", false));
+  expect(await text.getAttribute("lang")).toBeNull();
+  await expect(text).toHaveAttribute("dir", "auto");
+  await expect(text).toHaveCSS("font-family", '"Segoe UI", sans-serif');
+  await page.evaluate(() => {
+    window.overlayTest.pendingExit();
+    window.overlayTest.emit("overlay-visibility", true);
+  });
+  await start(page, "en", "The paper boat sailed on.", 2);
+  await expect(text).toHaveAttribute("lang", "en");
+  await expect(text).toHaveAttribute("dir", "ltr");
+  await expect(text).toHaveCSS("font-family", /Georgia.*,.*Segoe UI/);
+});
+
 for (const [tag, phrase, digits] of [
   ["th", "เรือกระดาษลอยผ่านสะพานเก่า", "๑๒๓"],
   ["km", "ទូកក្រដាសអណ្តែតក្រោមស្ពានចាស់", "១២៣"],

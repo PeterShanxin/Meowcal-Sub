@@ -21,7 +21,7 @@ export function subtitleTextStyle(target: string, preferred: string, size: numbe
   const language = resolveLanguage(target);
   const script = language?.script ?? "";
   const fonts = [
-    preferred === "Segoe UI" ? "" : preferred,
+    target && preferred !== "Segoe UI" ? preferred : "",
     '"Segoe UI"',
     scriptFonts[script],
     "sans-serif",
@@ -43,7 +43,8 @@ export function styleSubtitleText(
   size: number,
 ) {
   const { lang, dir, fontFamily, fontSize, translate } = subtitleTextStyle(target, font, size);
-  element.lang = lang;
+  if (lang) element.lang = lang;
+  else element.removeAttribute("lang");
   element.dir = dir;
   Object.assign(element.style, { fontFamily, fontSize, translate });
 }
