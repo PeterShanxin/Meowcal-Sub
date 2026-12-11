@@ -13,6 +13,7 @@ import unicodedata
 from errors import alignment
 from metrics import draws, quality, quality_decision, repeat
 from text_identity import text_ids
+from workload import fixed_request_times
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "realtime-subtitles"))
@@ -46,9 +47,7 @@ def measure(directory, truth, gate, tag, reader, audit_errors, clip=1):
     if (not frames or utc != sorted(utc) or playback["duration"] != duration
             or frames[-1]["media"] < duration-.2):
         raise ValueError("Incomplete playback timeline")
-    loads = [x.get("ms", 0) for x in playback["translations"]]
-    if len(loads) != len(truth) or any(v <= 0 for v in loads):
-        raise ValueError("Missing fixed translation workload")
+    loads = fixed_request_times(playback, len(truth))
     captures, values, samples = {}, defaultdict(list), []
     first_ms = next(r["ms"] for r in trace[1:] if r["visible"])
     for r in trace[1:]:

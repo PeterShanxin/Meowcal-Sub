@@ -44,6 +44,9 @@ and repeats all its legs. After interference it finishes the current leg,
 skips any remaining legs and waits for a full quiet minute before retrying.
 On interruption repeat the same command. Completed
 clean comparisons can be reused only with matching inputs and binaries.
+Every participating session must also finish one fixed translation request per
+held-out line. A missing or failed request invalidates the entire clip comparison.
+The runner records the number of incomplete sessions and retries all its readers.
 
 Each cue has 24 video frames. Number them from zero, with three fade-in,
 18 opaque and three fade-out frames. The two guard frames next to fades

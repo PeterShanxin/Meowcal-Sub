@@ -11,6 +11,7 @@ import time
 
 from quiet import Monitor
 from text_identity import text_ids
+from workload import incomplete_legs
 
 HERE = Path(__file__).resolve().parent
 
@@ -67,6 +68,26 @@ def owned_player(command, attempt):
                     subprocess.run(["taskkill.exe","/pid",str(proc.pid),"/t","/f"],
                                    capture_output=True, check=False)
                     proc.wait(timeout=10)
+
+
+def record_workload(attempt, audit):
+    expected = load(HERE.parent / "gate.json")["amendment"]["linesPerClip"]
+    missing = incomplete_legs(attempt / "native", expected)
+    if missing:
+        audit["violations"]["incomplete-translation-load"] = missing
+        dump(attempt / "load.json", audit)
+    return not missing
+
+
+def reusable(directory):
+    receipt = directory / "accepted.json"
+    if not receipt.exists():
+        return False
+    attempt = directory / load(receipt)["attempt"]
+    if record_workload(attempt, load(attempt / "load.json")):
+        return True
+    receipt.replace(attempt / "invalidated-receipt.json")
+    return False
 
 
 def acquire(root, output, app, core, tag, reader, clip, backoff):
@@ -155,7 +176,7 @@ def acquire(root, output, app, core, tag, reader, clip, backoff):
     dump(attempt / "load.json", audit)
     if proc.returncode:
         raise RuntimeError(f"Native playback failed. See {attempt.name}/driver.log")
-    if not audit["violations"] and ended:
+    if not audit["violations"] and ended and record_workload(attempt, audit):
         dump(directory / "accepted.json", dict(attempt=attempt.name))
         monitor.counters.close()
         return True
@@ -197,7 +218,7 @@ if __name__ == "__main__":
         return output / (pair[0]+"_"+pair[1].replace(":", "-")) / f"clip-{pair[2]}"
 
     blocks = [(tag, reader, clip) for tag, reader in plan for clip in range(1,5)]
-    pending = [pair for pair in blocks if not (folder(pair)/"accepted.json").exists()]
+    pending = [pair for pair in blocks if not reusable(folder(pair))]
     pending.sort(key=lambda pair:(len(list(folder(pair).glob("attempt-*"))), pair[0] != "ko"))
     backoff = any(output.glob("*/*/*/load.json"))
     while pending:

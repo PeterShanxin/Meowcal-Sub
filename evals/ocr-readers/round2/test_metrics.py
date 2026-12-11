@@ -7,9 +7,16 @@ from errors import alignment
 from metrics import draws, quality, quality_decision, repeat
 from score import distance, frame_cue, join_clips
 from text_identity import text_ids
+from workload import fixed_request_times
 
 
 class AmendmentTests(unittest.TestCase):
+    def test_every_cue_requires_a_completed_translation(self):
+        for values in ([1], [1, None], [1, float("nan")], [0, 1]):
+            with self.assertRaises(ValueError):
+                fixed_request_times({"translations":[{"ms":v} for v in values]}, 2)
+        self.assertEqual(fixed_request_times({"translations":[{"ms":21},{"ms":17}]}, 2), [21,17])
+
     def test_text_identity_allows_only_checkout_line_ending_changes(self):
         with TemporaryDirectory() as work:
             path = Path(work)/"gate"

@@ -98,7 +98,7 @@ def evidence(data):
         table(["Tag","Candidate","Preflight samples","Live samples","Peak foreign cores","Discarded attempts",
                "Discard reasons"],checks),
         *(["### Replayed clip comparisons", table(["Tag","Candidate","Clip","Rejected attempt",
-                                                  "Reason and affected sample count"],rejected)] if rejected else []),
+                                                  "Reason and affected samples or incomplete sessions"],rejected)] if rejected else []),
         "## Latin embedded baseline error breakdown",
         "Counts cover both independent baseline sessions. Rates per 100 reference characters make the phases comparable. Empty reads show whole-line losses. Errors that persist in the settled columns survived the fade and boundary exclusion. These end-to-end observations include recognition and the app’s confidence filter.",
         *latin])
