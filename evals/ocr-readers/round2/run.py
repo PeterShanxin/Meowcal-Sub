@@ -10,6 +10,7 @@ import sys
 import time
 
 from quiet import Monitor
+from text_identity import text_ids
 
 HERE = Path(__file__).resolve().parent
 
@@ -177,13 +178,21 @@ if __name__ == "__main__":
                       TEMP=str(root/"temp"), TMP=str(root/"temp"))
     output.mkdir(exist_ok=True)
     plan = list(matrix(root))
-    header = dict(mode="clip-abba", app=digest(app), core=digest(core), corpus=digest(HERE/"dialogue.tsv"),
-                  gate=digest(HERE.parent/"gate.json"), media=digest(root/"round2-media/blocks.json"),
+    text_files = dict(corpus=HERE/"dialogue.tsv", gate=HERE.parent/"gate.json")
+    header = dict(mode="clip-abba", app=digest(app), core=digest(core),
+                  media=digest(root/"round2-media/blocks.json"),
                   windows=load(root/"installed.json")["windows"], plan=[list(p) for p in plan])
+    header.update({key:text_ids(path)[0] for key,path in text_files.items()})
     marker = output / "identity.json"
-    if marker.exists() and load(marker) != header:
-        sys.exit("Run identity changed. Use a new output directory.")
-    dump(marker, header)
+    if marker.exists():
+        saved = load(marker)
+        for key,path in text_files.items():
+            if saved[key] in text_ids(path):
+                header[key] = saved[key]
+        if saved != header:
+            sys.exit("Run identity changed. Use a new output directory.")
+    else:
+        dump(marker, header)
     def folder(pair):
         return output / (pair[0]+"_"+pair[1].replace(":", "-")) / f"clip-{pair[2]}"
 

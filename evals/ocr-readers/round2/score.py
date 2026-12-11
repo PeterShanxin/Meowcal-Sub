@@ -3,7 +3,6 @@ import argparse
 import bisect
 from collections import Counter, defaultdict
 import csv
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -13,6 +12,7 @@ import unicodedata
 
 from errors import alignment
 from metrics import draws, quality, quality_decision, repeat
+from text_identity import text_ids
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "realtime-subtitles"))
@@ -195,7 +195,7 @@ def score(directory, tag, reader, truth, gate, samples, latin, identity):
 def main(root, partial=False):
     identity = load(root/"identity.json")
     for path,key in [(HERE/"dialogue.tsv","corpus"),(HERE.parent/"gate.json","gate")]:
-        if hashlib.sha256(path.read_bytes()).hexdigest() != identity[key]:
+        if identity[key] not in text_ids(path):
             raise ValueError(f"Changed {key} after acquisition")
     gate = load(HERE.parent/"gate.json")
     samples = draws(gate["amendment"])

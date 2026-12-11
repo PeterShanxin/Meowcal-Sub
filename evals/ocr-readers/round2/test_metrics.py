@@ -1,12 +1,25 @@
 import random
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from errors import alignment
 from metrics import draws, quality, quality_decision, repeat
 from score import distance, frame_cue, join_clips
+from text_identity import text_ids
 
 
 class AmendmentTests(unittest.TestCase):
+    def test_text_identity_allows_only_checkout_line_ending_changes(self):
+        with TemporaryDirectory() as work:
+            path = Path(work)/"gate"
+            path.write_bytes(b"one\ntwo\n")
+            reference = text_ids(path)
+            path.write_bytes(b"one\r\ntwo\n")
+            self.assertEqual(text_ids(path), reference)
+            path.write_bytes(b"one\nthree\n")
+            self.assertTrue(set(reference).isdisjoint(text_ids(path)))
+
     def test_sample_whole_lines_within_each_clip(self):
         samples = draws(dict(bootstrapSeed=1, bootstrapReplicates=20, clips=4, linesPerClip=10))
         for sample in samples:
