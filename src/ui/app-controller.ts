@@ -15,7 +15,7 @@ import {
   type RecognitionChoice,
 } from "./recognition";
 import { runSampleTest } from "./sample-translations";
-import { applyLanguageSelection } from "./languages";
+import { applyLanguageSelection, type LanguageChange } from "./languages";
 import { backendUnavailablePhase } from "./home-state";
 import { ShortcutController, type ShortcutMonitor as Monitor } from "./shortcut-controller";
 import { defaultSettings, mergeSettings, recognitionPresets } from "./settings-defaults";
@@ -184,9 +184,9 @@ export class AppController {
     this.publish({ settings: { ...this.snapshot.settings, uiLanguage: value } });
     await this.settingsWriter.saveLanguage(value).catch(() => {});
   }
-  async setLanguage(kind: "source" | "target", value: string): Promise<void> {
+  async setLanguage(...change: LanguageChange): Promise<void> {
     if (this.snapshot.running || this.snapshot.settingsRead === "error") return;
-    const settings = applyLanguageSelection(structuredClone(this.snapshot.settings), kind, value);
+    const settings = applyLanguageSelection(this.snapshot.settings, ...change);
     this.publish({ settings, notice: null });
     await this.settingsWriter.save(settings, false).catch(() => {});
   }

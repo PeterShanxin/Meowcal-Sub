@@ -4,7 +4,7 @@ import { pickSampleTranslation, sampleTranslations } from "../../src/ui/sample-t
 
 describe("curated sample translations", () => {
   it("provides at least three subtitle-style samples for every source language", () => {
-    for (const language of sourceLanguages) {
+    for (const { value: language } of sourceLanguages) {
       expect(sampleTranslations[language]).toHaveLength(3);
       expect(sampleTranslations[language].every((sample) => sample.length > 8)).toBe(true);
     }

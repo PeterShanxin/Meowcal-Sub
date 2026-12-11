@@ -27,7 +27,7 @@ test("settings edits wait for the saved profile and recover from a failed read",
     route.fulfill({ json: { phase: "ready" } }),
   );
   await page.goto("/");
-  const source = page.getByRole("button", { name: "Translation languages" });
+  const source = page.getByRole("button", { name: /^Original subtitles/ });
   await expect(source).toBeDisabled();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Translation", exact: true }).click();

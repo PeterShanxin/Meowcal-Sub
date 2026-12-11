@@ -50,13 +50,6 @@
   min-height: 40px;
 }
 
-/* While the language lists are open the heading steps aside so both fit. */
-.home-content:has(.language-card[data-open]) :is(.home-title, .home-description-slot) {
-  min-height: 0;
-  max-height: 0;
-  opacity: 0;
-}
-
 @media (max-width: 750px) {
   .home-screen h1.home-title-compact {
     font-size: 26px;
@@ -178,196 +171,42 @@
   font-size: var(--type-caption);
 }
 
-/* =============================================================================
-   LANGUAGE PAIR - one line that opens in place into both lists
-   ============================================================================= */
+/* At high zoom each button needs the full text column for its language name. */
+@media (max-width: 450px) {
+  .home-screen {
+    padding-inline: 16px;
+  }
 
-meowcal-language-pair {
-  display: block;
-  width: 100%;
-}
+  .home-screen .language-trigger {
+    grid-template-columns: minmax(0, 1fr) 12px;
+    padding: 5px 8px;
+    gap: 2px;
+  }
 
-.language-card {
-  overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-}
+  .home-screen .language-trigger .icon {
+    grid-row: 1;
+    width: 12px;
+  }
 
-/* One line when the pair fits beside its label; otherwise the pair wraps below
-   it and keeps the full width, so long or enlarged names are never cut. */
-.language-pill {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 14px;
-  width: 100%;
-  min-height: 58px;
-  padding: 9px 48px 9px 18px;
-  color: var(--text-1);
-  background: transparent;
-  border: 0;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 150ms var(--ease-out);
-}
-
-.language-pill:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-.language-pill:focus-visible {
-  outline-offset: -2px;
-  border-radius: 16px;
-}
-
-.language-pill:disabled {
-  color: var(--text-2);
-}
-
-.language-pill-label {
-  color: var(--text-3);
-  font-size: var(--type-caption);
-  /* Wrapped, the two lines still fill exactly the one-line height. */
-  line-height: 18px;
-}
-
-.language-pill-pair {
-  display: flex;
-  flex: 1 1 max-content;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.language-pill-pair > span {
-  overflow: hidden;
-  min-width: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.language-pill-pair .icon,
-.language-chevron {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--text-3);
-}
-
-.language-chevron {
-  position: absolute;
-  top: calc(50% - 8px);
-  right: 18px;
-  transition: transform var(--motion-collapse) var(--ease-collapse);
-}
-
-.language-card[data-open] .language-chevron {
-  transform: rotate(180deg);
-  transition: transform var(--motion-spring, 560ms) var(--ease-spring, var(--ease-out));
-}
-
-.language-lists {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
-  gap: 8px;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--line);
-  animation: language-lists-in 200ms var(--ease-out) 70ms both;
-}
-
-@keyframes language-lists-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
+  .home-screen .language-name {
+    grid-column: 1 / -1;
+    min-height: 2.5em;
   }
 }
 
-.language-column {
-  max-height: 285px;
-  overflow-y: auto;
-  display: grid;
-  align-content: start;
-  gap: 2px;
+@media (max-width: 360px) {
+  .has-saved-area .primary-button {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
 }
 
-.language-column > span {
-  margin: 0 0 4px 10px;
-  color: var(--text-3);
-  font-size: var(--type-label);
-}
-
-.language-option {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 30px;
-  padding: 0 10px;
-  color: var(--text-2);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition:
-    background-color 150ms var(--ease-out),
-    color 150ms var(--ease-out);
-}
-
-.language-option:hover {
-  color: var(--text-1);
-  background: var(--surface-hover);
-}
-
-.language-option:has(:checked) {
-  color: var(--text-1);
-  background: var(--segment-on);
-}
-
-.language-option:has(:focus-visible) {
-  outline: 1.5px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.language-option input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.language-check {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  opacity: 0;
-}
-
-.language-option:has(:checked) .language-check {
-  opacity: 1;
-}
-
-.language-swap {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 32px;
-  margin-top: 24px;
-  padding: 0;
-  color: var(--text-2);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.language-swap:hover {
-  color: var(--text-1);
-  background: var(--surface-hover);
-}
-
-.language-swap .icon {
-  width: 16px;
-  height: 16px;
+@media (max-height: 320px) and (max-width: 450px) {
+  .home-screen h1 {
+    font-size: 20px;
+    line-height: 24px;
+  }
+  .home-actions {
+    margin-top: 6px;
+  }
 }

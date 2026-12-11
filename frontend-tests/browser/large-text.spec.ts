@@ -23,8 +23,8 @@ test("the preview badge leaves the feedback button visible", async ({ page }) =>
   await expect(page.getByRole("dialog", { name: "Feedback" })).toBeVisible();
 });
 
-test("both language names fit in the pill without truncation", async ({ page }) => {
-  const names = page.locator(".language-pill-pair > span");
+test("both language names fit in their buttons without truncation", async ({ page }) => {
+  const names = page.locator(".language-name");
   await expect(names).toHaveCount(2);
   const truncated = await names.evaluateAll((spans) =>
     spans.filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent),

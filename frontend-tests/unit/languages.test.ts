@@ -3,9 +3,8 @@ import {
   applyLanguageSelection,
   ensureDistinctLanguagePair,
   languageLabel,
+  languages,
   sourceLanguages,
-  targetLanguages,
-  canSwap,
   samePair,
   selectionValue,
 } from "../../src/ui/languages";
@@ -42,20 +41,19 @@ describe("language pair selection", () => {
 });
 
 it("keeps the released order, labels and write format", () => {
-  expect(sourceLanguages).toEqual([
-    "zh-CN",
-    "zh-TW",
-    "ja-JP",
-    "ko-KR",
-    "en-US",
-    "es-ES",
-    "fr-FR",
-    "de-DE",
+  expect(sourceLanguages.map(({ value }) => [value, languageLabel(value)])).toEqual([
+    ["zh-CN", "Simplified Chinese"],
+    ["zh-TW", "Traditional Chinese"],
+    ["ja-JP", "Japanese"],
+    ["ko-KR", "Korean"],
+    ["en-US", "English"],
+    ["es-ES", "Spanish"],
+    ["fr-FR", "French"],
+    ["de-DE", "German"],
   ]);
-  expect(targetLanguages.slice(0, 8)).toEqual(sourceLanguages);
-  expect(targetLanguages).toHaveLength(38);
-  expect(targetLanguages).toContain("id");
-  expect(canSwap("en", "id")).toBe(false);
+  expect(languages.slice(0, 8)).toEqual(sourceLanguages);
+  expect(languages).toHaveLength(38);
+  expect(languages).toContainEqual({ value: "id" });
   expect(languageLabel("zh-Hant")).toBe(languageLabel("zh-TW"));
   expect(selectionValue("en")).toBe("en-US");
   expect(
@@ -86,7 +84,7 @@ it("uses the two catalog flags independently and falls back to a registry displa
     { ...entry, tag: "en", translation: false, canRead: true },
     { ...entry, tag: "qaa", translation: true, canRead: false },
   ]);
-  expect(catalog.sourceLanguages).toEqual(["en-US"]);
-  expect(catalog.targetLanguages).toEqual(["qaa"]);
+  expect(catalog.sourceLanguages).toEqual([{ value: "en-US" }]);
+  expect(catalog.languages).toEqual([{ value: "qaa" }]);
   expect(catalog.languageLabel("qaa")).toBe(entry.englishName);
 });

@@ -77,7 +77,7 @@ function syncFrameScaleTokens(scaleFactor) {
 }
 
 // INTERACTION MANAGEMENT (Smart click-through)
-const KEYBOARD_REVEAL_SELECTOR = '#translation-island:not([data-state="picker"]) :focus-visible, #reset-plate:focus-visible';
+const KEYBOARD_REVEAL_SELECTOR = '#translation-island:not([data-state="picker"]) :focus-visible, .language-panel:popover-open input:focus, #reset-plate:focus-visible';
 
 function updateInteractionClasses() {
     const isInteracting = overlayState.isDragging || overlayState.isResizing;

@@ -575,9 +575,16 @@ Shared contracts have one owner before parallel decomposition begins:
   template. A wrong-language retry uses the target’s English prompt name and clears context.
   Output checks use the target script and a source-relative length budget. Only
   subtitle-shaped cues have an absolute limit of 240 Unicode scalar values.
-- A source needs a shipping or admitted reader. A target needs translation
-  support. Windows OCR availability and initialization use the reader's own
-  Windows tag. The elevated Windows pack installer checks its own allowlist.
+- Home and the island share a searchable language picker. Each side stores up to
+  five recently chosen canonical tags in WebView local storage under
+  `meowcal.recentLanguages.source` or `meowcal.recentLanguages.target`. The
+  picker intersects that history with the current choices when it opens.
+- The source list and Swap use the offered languages with a shipping or admitted
+  embedded or Windows reader. A target needs translation support. Home checks the
+  selected reader's installation to choose between Install and Start. The island
+  uses the same check to list missing Windows languages. Windows OCR availability
+  and initialization use the reader's own Windows tag. The elevated Windows pack
+  installer checks its own allowlist.
 - Pipeline ordering: `pipeline_session.rs` owns monotonic session/capture IDs.
   Region changes and stop requests invalidate in-flight work; Rust and frontend
   consumers reject stale results. Completed frames log privacy-safe

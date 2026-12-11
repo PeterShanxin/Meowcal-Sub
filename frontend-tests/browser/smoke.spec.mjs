@@ -128,7 +128,7 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
   await page.goto("/");
   await expect(page).toHaveTitle("Meowcal Sub");
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Translation languages" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Original subtitles/ })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Foundry Local");
   await expect(page.locator("body")).not.toContainText("Passthrough");
   await expect(page.locator("body")).not.toContainText("translateLocally");
