@@ -25,6 +25,7 @@ pub fn capabilities() -> Vec<&'static str> {
             crate::inference_health::CAPABILITY,
             "automaticProfile",
             "checkRepair",
+            crate::language_catalog::CAPABILITY,
         ])
         .chain(cfg!(feature = "ppocr").then_some(crate::ocr::PP_OCR_CAPABILITY))
         .collect()

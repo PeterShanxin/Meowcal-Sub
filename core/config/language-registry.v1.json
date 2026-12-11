@@ -1,0 +1,550 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "model": "tencent/HY-MT1.5-1.8B",
+    "revision": "dbad03788f49709801014c95d481a514c272ca52"
+  },
+  "languages": [
+    {
+      "tag": "zh-Hans",
+      "aliases": [
+        "zh",
+        "zh-CN",
+        "zhs",
+        "zh-Hans-CN"
+      ],
+      "modelCode": "zh",
+      "englishName": "Chinese (Simplified)",
+      "script": "Hans",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "中文",
+        "en": "Chinese"
+      },
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "shipping"
+        },
+        {
+          "kind": "windows",
+          "tag": "zh-CN",
+          "evidence": "shipping"
+        }
+      ]
+    },
+    {
+      "tag": "zh-Hant",
+      "aliases": [
+        "zht",
+        "zh-TW",
+        "zh-Hant-TW"
+      ],
+      "englishName": "Chinese (Traditional)",
+      "script": "Hant",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "繁体中文",
+        "en": "Traditional Chinese"
+      },
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "shipping"
+        },
+        {
+          "kind": "windows",
+          "tag": "zh-TW",
+          "evidence": "shipping"
+        }
+      ]
+    },
+    {
+      "tag": "yue",
+      "englishName": "Cantonese",
+      "script": "Hant",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "粤语",
+        "en": "Cantonese"
+      },
+      "translation": true
+    },
+    {
+      "tag": "en",
+      "aliases": [
+        "en-US",
+        "en-GB"
+      ],
+      "englishName": "English",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "英语",
+        "en": "English"
+      },
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "shipping"
+        },
+        {
+          "kind": "windows",
+          "tag": "en-US",
+          "evidence": "shipping"
+        }
+      ]
+    },
+    {
+      "tag": "ja",
+      "aliases": [
+        "ja-JP"
+      ],
+      "englishName": "Japanese",
+      "script": "Jpan",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "日语",
+        "en": "Japanese"
+      },
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "shipping"
+        },
+        {
+          "kind": "windows",
+          "tag": "ja-JP",
+          "evidence": "shipping"
+        }
+      ]
+    },
+    {
+      "tag": "ko",
+      "aliases": [
+        "ko-KR"
+      ],
+      "englishName": "Korean",
+      "script": "Kore",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "韩语",
+        "en": "Korean"
+      },
+      "translation": true,
+      "readers": [
+        {
+          "kind": "windows",
+          "tag": "ko-KR",
+          "evidence": "shipping"
+        }
+      ]
+    },
+    {
+      "tag": "es",
+      "aliases": [
+        "es-ES"
+      ],
+      "englishName": "Spanish",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "西班牙语",
+        "en": "Spanish"
+      },
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "shipping"
+        },
+        {
+          "kind": "windows",
+          "tag": "es-ES",
+          "evidence": "shipping"
+        }
+      ]
+    },
+    {
+      "tag": "fr",
+      "aliases": [
+        "fr-FR"
+      ],
+      "englishName": "French",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "法语",
+        "en": "French"
+      },
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "shipping"
+        },
+        {
+          "kind": "windows",
+          "tag": "fr-FR",
+          "evidence": "shipping"
+        }
+      ]
+    },
+    {
+      "tag": "de",
+      "aliases": [
+        "de-DE"
+      ],
+      "englishName": "German",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "德语",
+        "en": "German"
+      },
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "shipping"
+        },
+        {
+          "kind": "windows",
+          "tag": "de-DE",
+          "evidence": "shipping"
+        }
+      ]
+    },
+    {
+      "tag": "pt",
+      "englishName": "Portuguese",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "葡萄牙语",
+        "en": "Portuguese"
+      },
+      "translation": true
+    },
+    {
+      "tag": "it",
+      "englishName": "Italian",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "意大利语",
+        "en": "Italian"
+      },
+      "translation": true
+    },
+    {
+      "tag": "nl",
+      "englishName": "Dutch",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "荷兰语",
+        "en": "Dutch"
+      },
+      "translation": true
+    },
+    {
+      "tag": "cs",
+      "englishName": "Czech",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "捷克语",
+        "en": "Czech"
+      },
+      "translation": true
+    },
+    {
+      "tag": "pl",
+      "englishName": "Polish",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "波兰语",
+        "en": "Polish"
+      },
+      "translation": true
+    },
+    {
+      "tag": "tr",
+      "englishName": "Turkish",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "土耳其语",
+        "en": "Turkish"
+      },
+      "translation": true
+    },
+    {
+      "tag": "vi",
+      "englishName": "Vietnamese",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "越南语",
+        "en": "Vietnamese"
+      },
+      "translation": true
+    },
+    {
+      "tag": "ms",
+      "englishName": "Malay",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "马来语",
+        "en": "Malay"
+      },
+      "translation": true
+    },
+    {
+      "tag": "id",
+      "englishName": "Indonesian",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "印尼语",
+        "en": "Indonesian"
+      },
+      "translation": true
+    },
+    {
+      "tag": "fil",
+      "modelCode": "tl",
+      "englishName": "Filipino",
+      "script": "Latn",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "菲律宾语",
+        "en": "Filipino"
+      },
+      "translation": true
+    },
+    {
+      "tag": "ru",
+      "englishName": "Russian",
+      "script": "Cyrl",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "俄语",
+        "en": "Russian"
+      },
+      "translation": true
+    },
+    {
+      "tag": "uk",
+      "englishName": "Ukrainian",
+      "script": "Cyrl",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "乌克兰语",
+        "en": "Ukrainian"
+      },
+      "translation": true
+    },
+    {
+      "tag": "kk",
+      "englishName": "Kazakh",
+      "script": "Cyrl",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "哈萨克语",
+        "en": "Kazakh"
+      },
+      "translation": true
+    },
+    {
+      "tag": "mn",
+      "englishName": "Mongolian",
+      "script": "Cyrl",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "蒙古语",
+        "en": "Mongolian"
+      },
+      "translation": true
+    },
+    {
+      "tag": "ar",
+      "englishName": "Arabic",
+      "script": "Arab",
+      "direction": "rtl",
+      "promptName": {
+        "zh": "阿拉伯语",
+        "en": "Arabic"
+      },
+      "translation": true
+    },
+    {
+      "tag": "fa",
+      "englishName": "Persian",
+      "script": "Arab",
+      "direction": "rtl",
+      "promptName": {
+        "zh": "波斯语",
+        "en": "Persian"
+      },
+      "translation": true
+    },
+    {
+      "tag": "ur",
+      "englishName": "Urdu",
+      "script": "Arab",
+      "direction": "rtl",
+      "promptName": {
+        "zh": "乌尔都语",
+        "en": "Urdu"
+      },
+      "translation": true
+    },
+    {
+      "tag": "ug",
+      "englishName": "Uyghur",
+      "script": "Arab",
+      "direction": "rtl",
+      "promptName": {
+        "zh": "维吾尔语",
+        "en": "Uyghur"
+      },
+      "translation": true
+    },
+    {
+      "tag": "he",
+      "englishName": "Hebrew",
+      "script": "Hebr",
+      "direction": "rtl",
+      "promptName": {
+        "zh": "希伯来语",
+        "en": "Hebrew"
+      },
+      "translation": true
+    },
+    {
+      "tag": "th",
+      "englishName": "Thai",
+      "script": "Thai",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "泰语",
+        "en": "Thai"
+      },
+      "translation": true
+    },
+    {
+      "tag": "hi",
+      "englishName": "Hindi",
+      "script": "Deva",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "印地语",
+        "en": "Hindi"
+      },
+      "translation": true
+    },
+    {
+      "tag": "mr",
+      "englishName": "Marathi",
+      "script": "Deva",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "马拉地语",
+        "en": "Marathi"
+      },
+      "translation": true
+    },
+    {
+      "tag": "bn",
+      "englishName": "Bengali",
+      "script": "Beng",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "孟加拉语",
+        "en": "Bengali"
+      },
+      "translation": true
+    },
+    {
+      "tag": "gu",
+      "englishName": "Gujarati",
+      "script": "Gujr",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "古吉拉特语",
+        "en": "Gujarati"
+      },
+      "translation": true
+    },
+    {
+      "tag": "ta",
+      "englishName": "Tamil",
+      "script": "Taml",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "泰米尔语",
+        "en": "Tamil"
+      },
+      "translation": true
+    },
+    {
+      "tag": "te",
+      "englishName": "Telugu",
+      "script": "Telu",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "泰卢固语",
+        "en": "Telugu"
+      },
+      "translation": true
+    },
+    {
+      "tag": "km",
+      "englishName": "Khmer",
+      "script": "Khmr",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "高棉语",
+        "en": "Khmer"
+      },
+      "translation": true
+    },
+    {
+      "tag": "my",
+      "englishName": "Burmese",
+      "script": "Mymr",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "缅甸语",
+        "en": "Burmese"
+      },
+      "translation": true
+    },
+    {
+      "tag": "bo",
+      "englishName": "Tibetan",
+      "script": "Tibt",
+      "direction": "ltr",
+      "promptName": {
+        "zh": "藏语",
+        "en": "Tibetan"
+      },
+      "translation": true
+    }
+  ]
+}
