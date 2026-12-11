@@ -4,8 +4,9 @@ Independent Windows runtime for Meowcal Sub and Meowcal Sub 2. Core owns OCR,
 by Windows OCR or the embedded PP-OCRv6 models, and the managed HY-MT engine. It
 does not depend on Tauri or either application executable. Source is licensed
 under AGPL-3.0-only; upstream runtime and model licenses remain separate. The
-executable embeds PP-OCRv6 under the Apache License 2.0; the archive's `LICENSE`
-file carries that license and its notice after Core's own
+executable embeds PP-OCRv6 and the optional PP-OCRv5 pack dictionaries under
+the Apache License 2.0. The archive's `LICENSE` file carries that license and
+the notices for the embedded models and all seven packs after Core's own
 ([`licenses/paddleocr`](../licenses/paddleocr/)).
 
 ## Build and verify
@@ -67,15 +68,17 @@ Consumers verify version, API, required capabilities, IDs, and reply shape.
 | ------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `hello`            | Client, profile, expected version, optional storage/import roots                                      | Version, API, capabilities, model, storage root                                            |
 | `status`           | `{}`                                                                                                  | Installed/ready state and installation paths; no installation or launch                    |
-| `checkRepair` | `requireTranslation`, `allowDownload` (booleans) | Checks the translation files, installed accelerator and worker. Returns separate `translation` and `acceleration` findings: `healthy`, `restored`, `notInstalled`, `needsDownload`, or `failed` with `detail`. Local recovery runs first. Absent acceleration is optional. |
+| `checkRepair` | `requireTranslation`, `allowDownload` (booleans) | Checks the translation files, installed accelerator and worker. The `translation` and `acceleration` findings report `healthy`, `restored`, `notInstalled`, `needsDownload`, or `failed` with `detail`. The separate `recognitionPacks` array reports each installed pack. |
 | `install`          | `{}`                                                                                                  | Verified installation state; progress frames precede the result                            |
 | `ready`            | `{}`                                                                                                  | Ready state after verified launch; may import matching local artifacts without downloading |
 | `complete`         | `request`: bounded chat-completion payload; `timeoutMs`: 1–90000                                      | Chat-completion response from the owned HY-MT runtime                                      |
 | `recoverInference` | `receipt`: returned inference receipt; `reason`: output rejection code                                | Validated readiness after a bounded check or CPU recovery                                  |
-| `languages` | `{}` | The language catalog: `version` and `languages` (see [Language catalog](#language-catalog)) |
+| `languages` | `{}` | The catalog's `version`, `languages` and `packs` (see [Language catalog](#language-catalog)) |
+| `ocrPackInstall` | `id` | Installs a verified recognizer. Progress frames precede the empty result object. |
+| `ocrPackRemove` | `id` | Removes the pack from this partition. Returns an empty result object. |
 | `ocrLanguages`     | `{}`                                                                                                  | Installed Windows OCR language tags                                                        |
-| `ocrInitialize`    | Optional `engine`, `language`, and `maxThreads`; see the engine table below                           | Resolved OCR language; null for PP-OCRv6                                                   |
-| `ocrRecognizeBgra` | `width`, `height`, `stride`, `timeoutMs`; optional `engine`, `language`, `maxThreads`; raw BGRA body  | Raw text, lines, line boxes, frame width                                                   |
+| `ocrInitialize`    | Optional `engine`, `language`, `maxThreads` and `recognizer` | Resolved OCR language; null for PP-OCRv6 |
+| `ocrRecognizeBgra` | `width`, `height`, `stride`, `timeoutMs`; optional `engine`, `language`, `maxThreads`, `recognizer`; raw BGRA body | Raw text, lines, line boxes, frame width |
 | `shutdown`         | `{}`                                                                                                  | Acknowledgement, then process exit                                                         |
 
 During `checkRepair`, progress messages identify the operation in execution: `Repair: runtime`, `model`, `restore`, `acceleration`, `restoreAcceleration`, `start`, `sample` or `restart` (each with the `Repair: ` prefix). `Repair: model N%` measures bytes read for the model checksum. `Automatic trial: N/T` identifies the active trial among the available candidates. `Automatic: starting` marks the switch to the chosen or fallback worker. Existing download percentage and ETA frames remain available. Only the response supplies final component findings.
@@ -88,7 +91,7 @@ lines and boxes. Each entry contains `detection` and `recognition` scores in
 `[0, 1]`, or null if either score is invalid. Windows OCR omits the array. Core
 does not apply client subtitle policy to these results.
 
-PP-OCRv6 resizes internally and reports boxes in the frame's own pixels. All
+PP-OCRv6 resizes internally and reports boxes in the frame's own pixels.
 Unreleased: Engine and model transfers use an inactivity timeout instead of a
 per-transfer deadline. Core retains partial files and retries temporary failures
 up to twice. It checks the returned byte range before appending and verifies the
@@ -104,8 +107,9 @@ rejected.
 
 | Parameter | Windows OCR | PP-OCRv6 |
 | --- | --- | --- |
-| `language` | Optional BCP-47 tag, 1–128 bytes. Absent or `null` uses the Windows user-profile languages. | Absent or `null` only. A tag is rejected: one model reads Chinese, Japanese and Latin-script text. It cannot read Korean. |
+| `language` | Optional BCP-47 tag, 1–128 bytes. Absent or `null` uses the Windows user-profile languages. | Absent or `null` only. The embedded recognizer reads Chinese, Japanese and Latin-script text. |
 | `maxThreads` | Rejected | Optional, 1–4. Absent uses a third of the logical processors, from 1 to 4. |
+| `recognizer` | Rejected | Optional pack id, for example `"korean"`. Omit it or send `null` to use the embedded recognizer. Send the id on each pack frame, including after initialization. |
 
 PP-OCRv6 runs on the CPU with at most four threads, leaving cores to the
 translation engine. Use a lower `maxThreads` when the translation engine also
@@ -117,7 +121,7 @@ counted against a frame's timeout. Core bounds `ocrInitialize` and
 
 `ocrRecognizeBgra` requires top-level `payloadBytes = width * height * 4` and
 parameters `width`, `height`, `stride`, and `timeoutMs`, plus the optional
-`engine`, `language`, and `maxThreads` above. Exactly that many raw BGRA bytes
+`engine`, `language`, `maxThreads` and `recognizer` above. Exactly that many raw BGRA bytes
 follow the header's newline, with no trailing delimiter. The next JSON header
 begins immediately after the body. Other methods permit only an absent or zero
 `payloadBytes`. Consumers require the `ocrRecognizeBgra` capability; there is no
@@ -219,6 +223,44 @@ catalog, or `admitted` for a reader that passed the multilingual OCR gate. A
 language without readers is a translation target only. Installed Windows OCR
 languages stay in `ocrLanguages`. Consumers keep prompt templates, output
 acceptance and reader choice.
+
+Core builds with PP-OCR advertise `ocrRecognizerPacks`. The top-level `packs`
+array lists the [pinned packs](config/ocr-packs.v1.json). For example, before
+installing Korean its entry is
+`{"id":"korean","size":13418787,"tags":["ko"],"license":"Apache-2.0","installed":false}`.
+`size` is the ONNX download size in bytes. Read `languages` again after install
+or removal. A pack's tags describe its intended coverage. Adding a reader to
+a language requires the multilingual OCR gate.
+
+### Recognition pack storage and repair
+
+`ocrPackInstall` first tries a verified local model. When a download is
+needed, Core resumes the transfer and reports progress such as
+`Recognition pack: 42% (ETA: 168s)`. It verifies the byte size and SHA-256
+before publishing `ocr-packs/<id>-<model-sha256>/model.onnx` in the client
+partition. Interrupted downloads remain in staging for a later install.
+The ordered dictionary is embedded in Core.
+
+When preparing a version, Core carries forward every still-pinned pack from
+the previous client partition, even if its language has never been selected.
+It records pending imports so a restart can finish them before reclaim removes
+the old partition. Versions and sibling clients can hard-link identical bytes
+within the same base, profile and architecture. If linking fails, Core checks
+the copy before publishing it. Store installations use their own storage base.
+
+An OCR worker verifies the bytes it loads and keeps the active pack locked.
+A switch reuses the detector and thread pool. Removal returns `OCR_PACK_IN_USE`
+while a worker holds the pack. An unknown id returns `OCR_PACK_UNKNOWN`.
+Selecting an absent pack returns `OCR_PACK_NOT_INSTALLED`. A model digest
+failure returns `OCR_PACK_DAMAGED`. A dictionary/class-count mismatch returns
+`OCR_PACK_CLASS_MISMATCH`. Selection and carry-forward use local files only.
+
+`checkRepair` returns `recognitionPacks` entries with `id` and `state`.
+`healthy` means the installed model passed verification. `restored` means Core
+replaced it with a verified model. A `failed` entry includes `detail`.
+Repair tries local copies first and can re-fetch a damaged installed pack
+only when `allowDownload` is true. A pending import from a previous install
+can also be repaired. With no installed or pending packs the array is empty.
 
 ## Inference recovery
 
