@@ -99,6 +99,13 @@ main window has the same **Background opacity** slider. You can change the text
 size in one window and the opacity in the other. Both changes are saved.
 Changing another setting also keeps the screen-capture choice from the area selector.
 
+**Unreleased — subtitle languages.** The live subtitles and the **Subtitle style**
+preview use your target language's writing direction. The preview shows sample dialogue.
+Windows uses your saved font first and fills in missing characters with a font for
+the target script. Simplified Chinese, Traditional Chinese, Japanese and Korean
+each use their own fallback for shared characters. Tibetan letters appear larger
+and sit higher on the plate so they are easier to read at your chosen text size.
+
 **Unreleased — idle model release.** After you stop or exit translation, finish Check & Repair, recalibrate, or download the accelerator, the app keeps the model ready for five quiet minutes. It then releases the model's inference resources. Your downloaded model and Automatic calibration stay on disk. The next session loads the model again.
 
 **Unreleased — overlay in the window switcher.** The overlay no longer appears

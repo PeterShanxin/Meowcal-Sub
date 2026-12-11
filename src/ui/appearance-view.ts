@@ -1,6 +1,9 @@
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import { html, type TemplateResult } from "lit";
-import type { OverlayConfig } from "./contracts";
+import { styleMap } from "lit/directives/style-map.js";
+import type { AppSettings } from "./contracts";
+import { subtitlePreview } from "./subtitle-preview";
+import { subtitleTextStyle } from "./subtitle-text";
 
 interface SubtitleStyleActions {
   onFontSize(value: number): void;
@@ -9,13 +12,21 @@ interface SubtitleStyleActions {
 }
 
 export function renderAppearance(
-  config: OverlayConfig,
+  settings: AppSettings,
   disabled: boolean,
   actions: SubtitleStyleActions,
 ): TemplateResult {
+  const config = settings.overlay;
   const { FONT_SIZE_MIN, FONT_SIZE_MAX, clampFontSize, clampPlateOpacity } =
     window.OverlayAppearance;
   const fontSize = clampFontSize(config.fontSize);
+  const sample = subtitlePreview(settings.targetLanguage);
+  const style = subtitleTextStyle(
+    sample ? settings.targetLanguage : getLocale(),
+    config.fontFamily,
+    fontSize,
+  );
+  const dialogue = sample ?? t("Let’s not talk about the clock tower for now.");
   const ratio = (fontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN);
   const light = config.lightBackground === true;
   const opacity = clampPlateOpacity(config.plateOpacity);
@@ -31,9 +42,17 @@ export function renderAppearance(
         <section class="subtitle-preview" aria-label=${t("Subtitle preview")}>
           <span
             class=${light ? "subtitle-plate light" : "subtitle-plate"}
-            style=${`font-size:${fontSize}px;--plate-alpha:${opacity / 100}`}
+            lang=${style.lang}
+            dir=${style.dir}
+            style=${styleMap({ fontSize: style.fontSize, fontFamily: style.fontFamily, "--plate-alpha": String(opacity / 100) })}
           >
-            ${t("Let’s not talk about the clock tower for now.")}
+            ${
+              style.translate
+                ? html`<span style=${styleMap({ display: "block", translate: style.translate })}
+                    >${dialogue}</span
+                  >`
+                : dialogue
+            }
           </span>
         </section>
 

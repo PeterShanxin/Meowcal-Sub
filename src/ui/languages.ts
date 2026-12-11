@@ -2,6 +2,7 @@ import { getLocale } from "../i18n";
 
 export interface SubtitleLanguage {
   tag: string;
+  script: string;
   aliases: string[];
   englishName: string;
   promptName?: { en: string; zh: string };

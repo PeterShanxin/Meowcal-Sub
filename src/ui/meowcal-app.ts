@@ -130,7 +130,7 @@ export class MeowcalApp extends LitElement {
   private renderScreen() {
     const snapshot = this.snapshot;
     if (snapshot.screen === "appearance") {
-      return renderAppearance(snapshot.settings.overlay, snapshot.settingsRead !== "ready", {
+      return renderAppearance(snapshot.settings, snapshot.settingsRead !== "ready", {
         onFontSize: (fontSize) => void this.controller.updateOverlay({ fontSize }),
         onLightBackground: (lightBackground) =>
           void this.controller.updateOverlay({ lightBackground }),

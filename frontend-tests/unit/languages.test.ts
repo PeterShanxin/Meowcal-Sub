@@ -14,6 +14,7 @@ describe("language names", () => {
   it("falls back to the catalog's Chinese name when the locale data has none", () => {
     const tibetan = {
       tag: "bo",
+      script: "Tibt",
       aliases: [],
       englishName: "Tibetan",
       promptName: { en: "Tibetan", zh: "藏语" },
@@ -105,7 +106,13 @@ it("writes both released values when only one side of a canonical pair changes",
 it("uses the two catalog flags independently and falls back to a registry display name", async () => {
   vi.resetModules();
   const catalog = await import("../../src/ui/languages");
-  const entry = { aliases: [], embedded: false, windowsTag: null, englishName: "Fixture language" };
+  const entry = {
+    aliases: [],
+    script: "Latn",
+    embedded: false,
+    windowsTag: null,
+    englishName: "Fixture language",
+  };
   await catalog.loadLanguageCatalog(async () => [
     { ...entry, tag: "en", translation: false, canRead: true },
     { ...entry, tag: "qaa", translation: true, canRead: false },
