@@ -1,0 +1,1323 @@
+{
+  "acceleration": "cpu",
+  "architecture": "x86_64",
+  "coreVersion": "0.3.0",
+  "datasetId": "hy-mt-target-smoke-v1",
+  "model": "HY-MT1.5-1.8B-Q4_K_M",
+  "passed": false,
+  "results": [
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 496,
+        "lengthOk": true,
+        "outputChars": 14,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "zh-Hans"
+    },
+    {
+      "corrective": true,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 520,
+        "lengthOk": true,
+        "outputChars": 13,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "zh-Hans"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 489,
+        "lengthOk": true,
+        "outputChars": 12,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "zh-Hans"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 903,
+        "lengthOk": true,
+        "outputChars": 16,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "zh-Hant"
+    },
+    {
+      "corrective": true,
+      "cue": 1,
+      "distinguishingMarker": false,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 739,
+        "lengthOk": true,
+        "outputChars": 16,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": false,
+      "target": "zh-Hant"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 460,
+        "lengthOk": true,
+        "outputChars": 12,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "zh-Hant"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1268,
+        "lengthOk": true,
+        "outputChars": 50,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "id"
+    },
+    {
+      "corrective": true,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 721,
+        "lengthOk": true,
+        "outputChars": 48,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "id"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 613,
+        "lengthOk": true,
+        "outputChars": 43,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "id"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 840,
+        "lengthOk": true,
+        "outputChars": 54,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ms"
+    },
+    {
+      "corrective": true,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 901,
+        "lengthOk": true,
+        "outputChars": 55,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ms"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 626,
+        "lengthOk": true,
+        "outputChars": 52,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ms"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 443,
+        "lengthOk": true,
+        "outputChars": 55,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "en"
+    },
+    {
+      "corrective": true,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 593,
+        "lengthOk": true,
+        "outputChars": 62,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "en"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 392,
+        "lengthOk": true,
+        "outputChars": 42,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "en"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 829,
+        "lengthOk": true,
+        "outputChars": 34,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "es"
+    },
+    {
+      "corrective": true,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 582,
+        "lengthOk": true,
+        "outputChars": 30,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "es"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 410,
+        "lengthOk": true,
+        "outputChars": 36,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "es"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 479,
+        "lengthOk": true,
+        "outputChars": 34,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "pt"
+    },
+    {
+      "corrective": true,
+      "cue": 1,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 450,
+        "lengthOk": true,
+        "outputChars": 36,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "pt"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": true,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 494,
+        "lengthOk": true,
+        "outputChars": 29,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "pt"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 836,
+        "lengthOk": true,
+        "outputChars": 12,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "yue"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 861,
+        "lengthOk": true,
+        "outputChars": 11,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "yue"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 690,
+        "lengthOk": true,
+        "outputChars": 19,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ja"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 801,
+        "lengthOk": true,
+        "outputChars": 17,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ja"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 918,
+        "lengthOk": true,
+        "outputChars": 20,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ko"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 687,
+        "lengthOk": true,
+        "outputChars": 20,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ko"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 478,
+        "lengthOk": true,
+        "outputChars": 39,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "fr"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 559,
+        "lengthOk": true,
+        "outputChars": 31,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "fr"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 742,
+        "lengthOk": true,
+        "outputChars": 48,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "de"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 560,
+        "lengthOk": true,
+        "outputChars": 43,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "de"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 2933,
+        "lengthOk": true,
+        "outputChars": 45,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "it"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 574,
+        "lengthOk": true,
+        "outputChars": 47,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "it"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 446,
+        "lengthOk": true,
+        "outputChars": 41,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "nl"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 408,
+        "lengthOk": true,
+        "outputChars": 43,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "nl"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 553,
+        "lengthOk": true,
+        "outputChars": 34,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "cs"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 462,
+        "lengthOk": true,
+        "outputChars": 34,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "cs"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 464,
+        "lengthOk": true,
+        "outputChars": 37,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "pl"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 437,
+        "lengthOk": true,
+        "outputChars": 40,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "pl"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 427,
+        "lengthOk": true,
+        "outputChars": 39,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "tr"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 414,
+        "lengthOk": true,
+        "outputChars": 34,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "tr"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 485,
+        "lengthOk": true,
+        "outputChars": 55,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "vi"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 454,
+        "lengthOk": true,
+        "outputChars": 41,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "vi"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 442,
+        "lengthOk": true,
+        "outputChars": 47,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "fil"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 463,
+        "lengthOk": true,
+        "outputChars": 58,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "fil"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 353,
+        "lengthOk": true,
+        "outputChars": 32,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ru"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 396,
+        "lengthOk": true,
+        "outputChars": 34,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ru"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 396,
+        "lengthOk": true,
+        "outputChars": 33,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "uk"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 560,
+        "lengthOk": true,
+        "outputChars": 33,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "uk"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 415,
+        "lengthOk": true,
+        "outputChars": 35,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "kk"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 990,
+        "lengthOk": true,
+        "outputChars": 58,
+        "rejection": "wrong_language",
+        "scriptOk": false
+      },
+      "passed": false,
+      "target": "kk"
+    },
+    {
+      "corrective": true,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 813,
+        "lengthOk": true,
+        "outputChars": 36,
+        "rejection": "wrong_language",
+        "scriptOk": false
+      },
+      "passed": false,
+      "target": "kk"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1638,
+        "lengthOk": true,
+        "outputChars": 58,
+        "rejection": "wrong_language",
+        "scriptOk": false
+      },
+      "passed": false,
+      "target": "mn"
+    },
+    {
+      "corrective": true,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": false,
+        "latencyMs": 3621,
+        "lengthOk": true,
+        "outputChars": 49,
+        "rejection": "wrong_language",
+        "scriptOk": false
+      },
+      "passed": false,
+      "target": "mn"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1813,
+        "lengthOk": true,
+        "outputChars": 52,
+        "rejection": "wrong_language",
+        "scriptOk": false
+      },
+      "passed": false,
+      "target": "mn"
+    },
+    {
+      "corrective": true,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 3263,
+        "lengthOk": true,
+        "outputChars": 45,
+        "rejection": "wrong_language",
+        "scriptOk": false
+      },
+      "passed": false,
+      "target": "mn"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 450,
+        "lengthOk": true,
+        "outputChars": 24,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ar"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 547,
+        "lengthOk": true,
+        "outputChars": 32,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ar"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 449,
+        "lengthOk": true,
+        "outputChars": 32,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "fa"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 618,
+        "lengthOk": true,
+        "outputChars": 31,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "fa"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 874,
+        "lengthOk": true,
+        "outputChars": 37,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ur"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 693,
+        "lengthOk": true,
+        "outputChars": 39,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ur"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 973,
+        "lengthOk": true,
+        "outputChars": 40,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ug"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 629,
+        "lengthOk": true,
+        "outputChars": 42,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ug"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 519,
+        "lengthOk": true,
+        "outputChars": 28,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "he"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 745,
+        "lengthOk": true,
+        "outputChars": 28,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "he"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 535,
+        "lengthOk": true,
+        "outputChars": 45,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "th"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 688,
+        "lengthOk": true,
+        "outputChars": 38,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "th"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 900,
+        "lengthOk": true,
+        "outputChars": 38,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "hi"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 731,
+        "lengthOk": true,
+        "outputChars": 37,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "hi"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 765,
+        "lengthOk": true,
+        "outputChars": 33,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "mr"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 970,
+        "lengthOk": true,
+        "outputChars": 39,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "mr"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 882,
+        "lengthOk": true,
+        "outputChars": 38,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "bn"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 741,
+        "lengthOk": true,
+        "outputChars": 35,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "bn"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1184,
+        "lengthOk": true,
+        "outputChars": 38,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "gu"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 952,
+        "lengthOk": true,
+        "outputChars": 33,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "gu"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1170,
+        "lengthOk": true,
+        "outputChars": 53,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ta"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1000,
+        "lengthOk": true,
+        "outputChars": 44,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "ta"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1121,
+        "lengthOk": true,
+        "outputChars": 37,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "te"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1207,
+        "lengthOk": true,
+        "outputChars": 44,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "te"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 2083,
+        "lengthOk": true,
+        "outputChars": 44,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "km"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1881,
+        "lengthOk": true,
+        "outputChars": 37,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "km"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 2080,
+        "lengthOk": true,
+        "outputChars": 52,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "my"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1643,
+        "lengthOk": true,
+        "outputChars": 52,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "my"
+    },
+    {
+      "corrective": false,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 800,
+        "lengthOk": true,
+        "outputChars": 52,
+        "rejection": "wrong_language",
+        "scriptOk": false
+      },
+      "passed": false,
+      "target": "bo"
+    },
+    {
+      "corrective": true,
+      "cue": 1,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1109,
+        "lengthOk": true,
+        "outputChars": 42,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "bo"
+    },
+    {
+      "corrective": false,
+      "cue": 2,
+      "distinguishingMarker": null,
+      "measurement": {
+        "cleanStop": true,
+        "latencyMs": 1121,
+        "lengthOk": true,
+        "outputChars": 42,
+        "rejection": null,
+        "scriptOk": true
+      },
+      "passed": true,
+      "target": "bo"
+    }
+  ],
+  "warmup": {
+    "cleanStop": true,
+    "latencyMs": 271,
+    "lengthOk": true,
+    "outputChars": 16,
+    "rejection": null,
+    "scriptOk": true
+  }
+}

@@ -78,7 +78,7 @@ and verification replace the estimate.
 **Translation languages** control. Open it to choose **Original subtitles** and
 **Translate into**; the button between the lists swaps them when the new source has a reader.
 
-**Unreleased · 38 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Kazakh, Khmer, Malay, Marathi, Mongolian, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair.
+**Unreleased · 38 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Kazakh, Khmer, Malay, Marathi, Mongolian, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. In the [x64 CPU test](evidence/2026-12-11-hy-mt-targets-x64.md), HY-MT sometimes used the wrong writing system for Kazakh and Mongolian. When that happens, the app can reject the line even after a retry.
 
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
