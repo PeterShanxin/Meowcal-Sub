@@ -632,6 +632,7 @@ name = "meowcal-core"
 version = "0.3.0"
 dependencies = [
  "fs2",
+ "icu_normalizer",
  "icu_properties",
  "png",
  "reqwest",

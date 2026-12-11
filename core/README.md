@@ -243,9 +243,11 @@ a language requires the multilingual OCR gate.
 
 With the `arabic` recognizer, `ocrRecognizeBgra` returns Arabic-script text
 in logical Unicode order. Digits and embedded Latin words keep their reading
-order. Each line covers one horizontal row, with the rows ordered from top to
-bottom. When a row spans several detections, its box encloses the fragments
-and its detection and recognition scores are the lowest of each across them.
+order. Core expands Arabic presentation forms into their underlying characters.
+Each line covers one horizontal row, with the rows ordered from top to bottom.
+When two detections supply spaces at the same word boundary, Core emits one
+space. The row's box encloses the fragments and its detection and recognition
+scores are the lowest of each across them.
 
 ### Recognition pack storage and repair
 

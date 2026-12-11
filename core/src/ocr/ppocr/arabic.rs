@@ -2,6 +2,7 @@
 //! pixels from left to right, including the letters inside each Arabic word.
 
 use super::detect::TextBox;
+use icu_normalizer::ComposingNormalizer;
 use icu_properties::props::{BidiClass, BidiMirroringGlyph, BidiPairedBracketType};
 use icu_properties::CodePointMapData;
 
@@ -27,7 +28,14 @@ pub(super) fn logical_rows(readings: impl Iterator<Item = Reading>) -> Vec<Readi
         let (mut bounds, (_, mut confidence)) = row[0];
         let mut visual = String::new();
         let mut quotes = [('"', false), ('\'', false)];
-        for (b, (text, score)) in row {
+        for (b, (fragment, score)) in row {
+            let mut text = fragment.as_str();
+            // Both crops may report the same word separator.
+            if !visual.is_empty() && (visual.ends_with(' ') || text.starts_with(' ')) {
+                visual.truncate(visual.trim_end_matches(' ').len());
+                visual.push(' ');
+                text = text.trim_start_matches(' ');
+            }
             // A straight quote has the same glyph on both sides. A boundary
             // just inside the quoted phrase needs no space.
             let inside_quote = quotes
@@ -37,7 +45,7 @@ pub(super) fn logical_rows(readings: impl Iterator<Item = Reading>) -> Vec<Readi
                 && !inside_quote
                 && !visual.ends_with(char::is_whitespace)
                 && !text.starts_with(char::is_whitespace)
-                && !visual.ends_with(['(', '[', '«', '”', '’', '،', '؟', '.', '!'])
+                && !visual.ends_with(['(', '[', '«', '”', '’', '،', '؛', '؟', '۔', '.', '!'])
                 && !text.starts_with([')', ']', '»', '“', '‘'])
             {
                 visual.push(' ');
@@ -96,6 +104,17 @@ impl Glyph<'_> {
     fn ltr(&self) -> bool {
         matches!(self.direction, Direction::LetterLtr | Direction::Number)
     }
+
+    fn write_logical(&self, base: char, output: &mut String) {
+        // Move the visual glyph first. A ligature expands into letters that
+        // are already in logical order, even inside a right-to-left run.
+        if matches!(base, '\u{fb50}'..='\u{fdff}' | '\u{fe70}'..='\u{feff}') {
+            output.extend(ComposingNormalizer::new_nfkc().normalize_iter(std::iter::once(base)));
+        } else {
+            output.push(base);
+        }
+        output.push_str(&self.text[self.base.len_utf8()..]);
+    }
 }
 
 fn logical_text(visual: &str) -> String {
@@ -130,17 +149,15 @@ fn logical_text(visual: &str) -> String {
     for run in glyphs.chunk_by(|a, b| a.ltr() == b.ltr()).rev() {
         if run[0].ltr() {
             for glyph in run {
-                logical.push_str(glyph.text);
+                glyph.write_logical(glyph.base, &mut logical);
             }
         } else {
             for glyph in run.iter().rev() {
-                logical.push(
-                    mirrors
-                        .get(glyph.base)
-                        .mirroring_glyph
-                        .unwrap_or(glyph.base),
-                );
-                logical.push_str(&glyph.text[glyph.base.len_utf8()..]);
+                let base = mirrors
+                    .get(glyph.base)
+                    .mirroring_glyph
+                    .unwrap_or(glyph.base);
+                glyph.write_logical(base, &mut logical);
             }
         }
     }

@@ -120,3 +120,34 @@ fn half_height_overlap_joins_touching_rows_stay_separate() {
     assert_eq!(top, "عاد سامر");
     assert!(score.is_nan());
 }
+
+#[test]
+fn presentation_forms_expand_in_logical_order_only() {
+    // The rial sign is one visual glyph but expands to four logical letters.
+    assert_eq!(logical_text("!﷼ 27"), "27 ریال!");
+    assert_eq!(logical_text("ﭺﭙ"), "پچ");
+    assert_eq!(logical_text("ﻻ"), "لا");
+    assert_eq!(logical_text("!ﷲ"), "الله!");
+    assert_eq!(logical_text("ﬁ Luma²"), "ﬁ Luma²");
+}
+
+#[test]
+fn joins_only_the_spaces_at_an_internal_box_boundary() {
+    for (left, right, expected) in [
+        ("رماس  ", "  داع", "عاد سامر"),
+        ("رماس", "  داع", "عاد سامر"),
+        ("رماس  ون  ", "داع", "عاد نو  سامر"),
+        ("۔", "یلچ اوہ", "ہوا چلی۔"),
+        ("؛", "لاق", "قال؛"),
+    ] {
+        let rows = logical_rows(
+            [
+                fragment(0, 5, 20, left, 1.0),
+                fragment(80, 5, 20, right, 1.0),
+            ]
+            .into_iter(),
+        );
+        let (_, (text, _)) = &rows[0];
+        assert_eq!(text, expected);
+    }
+}

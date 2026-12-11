@@ -8,5 +8,8 @@ Only an explicit `ocrPackInstall` can download a recognition model.
 
 Core adds the optional Arabic PP-OCRv5 recognizer. It returns Arabic-script
 subtitles in reading order, including numbers and Latin words, and joins
-fragments on the same row. Arabic, Persian, Urdu and Uyghur remain candidates
-for Sub 1 pending per-language evaluation.
+fragments on the same row. It expands Arabic presentation forms into ordinary
+text, merges duplicate spaces where fragments meet, and attaches a separately
+detected Urdu full stop or Arabic semicolon to the preceding word. Arabic,
+Persian, Urdu and Uyghur remain candidates for Sub 1 pending per-language
+evaluation.
