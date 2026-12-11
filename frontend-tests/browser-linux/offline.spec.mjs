@@ -17,7 +17,7 @@ test("main navigation remains usable with an offline backend", async ({ page }) 
   await expect(heading).toBeVisible();
   await expect(heading).toHaveAttribute("aria-live", "polite");
   await expect(page.getByRole("button", { name: "Backend unavailable" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Translation languages" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Original subtitles/ })).toBeVisible();
   expect(await page.evaluate(() => globalThis.TauriBridge.API_BASE)).toBe(
     `http://127.0.0.1:${process.env.MEOWCAL_HTTP_PORT}/api`,
   );

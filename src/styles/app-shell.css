@@ -40,8 +40,7 @@ input {
   outline: none;
 }
 
-[data-input="pointer"] .theme-choice:has(:focus-visible) .theme-swatch,
-[data-input="pointer"] .language-option:has(:focus-visible) {
+[data-input="pointer"] .theme-choice:has(:focus-visible) .theme-swatch {
   outline: none;
 }
 

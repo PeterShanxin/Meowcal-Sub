@@ -170,7 +170,7 @@ test("saved area can start directly while selecting remains available", async ({
 test("the first area selection fits the zoomed minimum window", async ({ page }) => {
   await page.setViewportSize({ width: 373, height: 287 });
   await openMain(page, null);
-  await expect(page.getByRole("button", { name: "Translation languages" })).toBeInViewport({
+  await expect(page.getByRole("button", { name: /^Original subtitles/ })).toBeInViewport({
     ratio: 1,
   });
   await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeInViewport({

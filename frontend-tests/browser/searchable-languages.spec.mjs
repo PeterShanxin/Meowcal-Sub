@@ -1,0 +1,253 @@
+import { expect, test } from "@playwright/test";
+import { subtitleCatalog } from "../subtitle-catalog.ts";
+
+async function openHome(page, settings = {}) {
+  let stored = { uiLanguage: "en", sourceLanguage: "ja-JP", targetLanguage: "en-US", ...settings };
+  await page.route("**/api/settings", (route) => {
+    if (route.request().method() === "POST") stored = route.request().postDataJSON();
+    return route.fulfill({ json: stored });
+  });
+  await page.route("**/api/subtitle-languages", (route) =>
+    route.fulfill({ json: subtitleCatalog }),
+  );
+  await page.route("**/api/ocr/languages", (route) =>
+    route.fulfill({ json: ["ja-JP", "en-US", "zh-CN"] }),
+  );
+  await page.route("**/api/engine/status", (route) => route.fulfill({ json: { phase: "ready" } }));
+  await page.goto("/");
+  await expect(page.locator(".language-source")).toBeEnabled();
+  return () => stored;
+}
+
+async function allTargets(page) {
+  // Exercise the shared control with Core's full catalog before product policy widens targets.
+  await page.locator("meowcal-language-pair").evaluate((picker, entries) => {
+    picker.targets = entries.map(({ tag }) => ({ value: tag }));
+  }, subtitleCatalog);
+}
+
+test("search finds the localized name, registry English name, endonym, tag and alias", async ({
+  page,
+}) => {
+  await openHome(page, { uiLanguage: "zh-CN" });
+  await page.getByRole("button", { name: /翻译为/ }).click();
+  const search = page.getByRole("combobox", { name: "搜索目标语言" });
+  for (const query of ["德语", "German", "Deutsch", "de", "de-DE"]) {
+    await search.fill(query);
+    await expect(page.getByRole("option", { name: "德语" })).toBeVisible();
+  }
+  await search.fill("zzzz");
+  await expect(page.getByRole("status").filter({ hasText: "未找到匹配的语言" })).toBeVisible();
+  await search.press("Enter");
+  await expect(search).toBeFocused();
+});
+
+test("typing opens search and keyboard choices survive reload, with recent languages first on each side", async ({
+  page,
+}) => {
+  const stored = await openHome(page);
+  const source = page.getByRole("button", { name: /Original subtitles/ });
+  const target = page.getByRole("button", { name: /Translate into/ });
+  await source.focus();
+  await page.keyboard.type("fran");
+  const search = page.getByRole("combobox", { name: "Search source languages" });
+  await expect(search).toHaveValue("fran");
+  await search.press("Enter");
+  await expect(source).toBeFocused();
+  await target.click();
+  await page.getByRole("option", { name: "German" }).click();
+  await expect
+    .poll(() => [stored().sourceLanguage, stored().targetLanguage])
+    .toEqual(["fr-FR", "de-DE"]);
+  await page.reload();
+  await expect(source).toContainText("French");
+  await expect(target).toContainText("German");
+  await source.click();
+  await expect(page.getByRole("option").first()).toHaveText("French");
+  await expect(page.getByRole("option", { selected: true })).toHaveText("French");
+  await search.press("ArrowDown");
+  const active = await search.getAttribute("aria-activedescendant");
+  await expect(page.locator(`[id="${active}"]`)).toHaveText("Simplified Chinese");
+  await expect(page.getByRole("option", { selected: true })).toHaveText("French");
+  await search.press("Escape");
+  await target.click();
+  await expect(page.getByRole("option").first()).toHaveText("German");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Swap languages" }).click();
+  await expect
+    .poll(() => [stored().sourceLanguage, stored().targetLanguage])
+    .toEqual(["de-DE", "fr-FR"]);
+});
+
+for (const [locale, reason] of [
+  ["en", "This target language has no available subtitle reader."],
+  ["zh-CN", "没有可用于此目标语言的字幕识别器。"],
+]) {
+  test(`Swap explains a target-only language in ${locale}`, async ({ page }) => {
+    const stored = await openHome(page, { uiLanguage: locale, targetLanguage: "id" });
+    await allTargets(page);
+    await page.locator(".language-source").click();
+    await expect(
+      page.getByRole("option", { name: /Indonesian|印度尼西亚语|Korean|韩语/ }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    const swap = page.locator(".language-swap");
+    await expect(swap).toBeDisabled();
+    await expect(swap).toHaveAccessibleDescription(reason);
+    await expect(swap).toHaveAttribute("title", reason);
+    await swap.focus();
+    await swap.press("Enter");
+    expect(stored().targetLanguage).toBe("id");
+  });
+}
+
+for (const [width, height] of [
+  [1000, 700],
+  [560, 430],
+]) {
+  test(`both panels stay in the ${width} × ${height} window without moving Home`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openHome(page);
+    await allTargets(page);
+    const geometry = () =>
+      page.evaluate(() => {
+        const home = document.querySelector(".home-screen"),
+          action = document.querySelector(".home-action");
+        return [
+          document.scrollingElement.scrollHeight,
+          home.scrollHeight,
+          home.scrollTop,
+          action.getBoundingClientRect().y,
+        ];
+      });
+    await page.locator(".home-screen").evaluate((el) =>
+      Promise.all(
+        el
+          .getAnimations({ subtree: true })
+          .filter((a) => a.effect.getTiming().iterations !== Infinity)
+          .map((a) => a.finished),
+      ),
+    );
+    const initial = await geometry();
+    for (const side of ["source", "target"]) {
+      const button = page.locator(`.language-${side}`);
+      await button.click();
+      const panel = page.locator('.language-panel[aria-hidden="false"]');
+      await panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const box = await panel.boundingBox(),
+        anchor = await button.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      if (anchor.y > height - anchor.y - anchor.height)
+        expect(box.y + box.height).toBeLessThanOrEqual(anchor.y);
+      else expect(box.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
+      expect(await geometry()).toEqual(initial);
+      if (side === "target") {
+        await expect(page.getByRole("option")).toHaveCount(38);
+        const list = page.getByRole("listbox");
+        await list.hover();
+        await page.mouse.wheel(0, 640);
+        await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+        expect(await geometry()).toEqual(initial);
+        await page.mouse.click(2, 40);
+      } else await page.keyboard.press("Escape");
+      await expect(button).toBeFocused();
+      await expect(page.getByRole("listbox")).toHaveCount(0);
+    }
+  });
+}
+
+test("a button near the bottom opens upward, and reduced motion skips the morph", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 560, height: 430 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openHome(page);
+  await page.locator(".home-screen").evaluate((el) => (el.style.justifyContent = "flex-end"));
+  const button = page.locator(".language-source");
+  await button.click();
+  const panel = page.locator(".language-panel:popover-open");
+  const rect = await panel.boundingBox(),
+    anchor = await button.boundingBox();
+  expect(rect.y + rect.height).toBeLessThanOrEqual(anchor.y);
+  expect(await panel.evaluate((el) => el.getAnimations())).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+for (const theme of ["midnight", "porcelain"]) {
+  test(`language controls meet the contrast baseline in ${theme}`, async ({ page }) => {
+    await openHome(page, { appearance: { theme, reduceMotion: true } });
+    await page.locator(".language-target").click();
+    const ratios = await page.evaluate(() => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      function luminance(...layers) {
+        for (const color of layers) {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+        }
+        const rgb = Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3), (byte) => {
+          const n = byte / 255;
+          return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+        });
+        return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+      }
+      const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      return [".language-source", ".language-panel:popover-open input"].map((selector) => {
+        const style = getComputedStyle(document.querySelector(selector));
+        const bg = luminance(style.backgroundColor);
+        return {
+          border: contrast(bg, luminance(style.backgroundColor, style.borderTopColor)),
+          text: contrast(bg, luminance(style.backgroundColor, style.color)),
+        };
+      });
+    });
+    for (const { border, text } of ratios) {
+      expect(border).toBeGreaterThanOrEqual(3);
+      expect(text).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
+for (const [width, height] of [
+  [1000, 700],
+  [560, 430],
+]) {
+  test(`the spring starts at its button and stays inside ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openHome(page);
+    await allTargets(page);
+    const frames = await page.locator(".language-target").evaluate(async (button) => {
+      button.click();
+      const picker = button.parentElement;
+      await picker.updateComplete;
+      const panel = picker.querySelector("[popover]");
+      const [motion] = panel.getAnimations();
+      motion.pause();
+      const { duration } = motion.effect.getTiming();
+      const boxes = [];
+      for (let i = 0; i <= 40; i++) {
+        motion.currentTime = (duration * i) / 40;
+        boxes.push(panel.getBoundingClientRect().toJSON());
+      }
+      motion.finish();
+      return { button: button.getBoundingClientRect().toJSON(), boxes };
+    });
+    for (const key of ["x", "y", "width", "height"])
+      expect(frames.boxes[0][key]).toBeCloseTo(frames.button[key], 0);
+    expect(frames.boxes.at(-1).height).toBeGreaterThan(frames.button.height);
+    for (const rect of frames.boxes) {
+      expect(rect.top).toBeGreaterThanOrEqual(0);
+      expect(rect.left).toBeGreaterThanOrEqual(0);
+      expect(rect.right).toBeLessThanOrEqual(width);
+      expect(rect.bottom).toBeLessThanOrEqual(height);
+    }
+  });
+}

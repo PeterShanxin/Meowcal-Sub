@@ -28,7 +28,7 @@ test("the audit preview keeps app language across a stale settings save and relo
     .toBe("zh-CN");
   await request.post(settingsUrl, { data: { ...previous, sourceLanguage: "ja-JP" } });
   await page.reload();
-  await expect(page.getByRole("button", { name: "翻译语言" })).toContainText("日语");
+  await expect(page.getByRole("button", { name: /^原字幕/ })).toContainText("日语");
 });
 
 test("the preview explains where to select a subtitle area", async ({ page, request }) => {

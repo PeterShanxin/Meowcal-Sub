@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 import { createServer } from "vite";
@@ -9,7 +10,7 @@ const server = await createServer({ server: { port: 0, strictPort: false } });
 
 // Render the actual frontend with an in-memory ready state. No native process,
 // installed profile, screen capture, model download or translation is involved.
-async function captureHome(browser, defaultSettings, language, path) {
+async function captureHome(browser, defaultSettings, catalog, language, path) {
   const page = await browser.newPage({
     viewport: { width, height },
     deviceScaleFactor: 3,
@@ -24,10 +25,11 @@ async function captureHome(browser, defaultSettings, language, path) {
     autoCheckUpdates: false,
   };
   await page.addInitScript(
-    ({ settings, identifier, version }) => {
+    ({ settings, catalog, identifier, version }) => {
       const region = { x: 100, y: 600, width: 800, height: 100 };
       const responses = {
         get_settings: settings,
+        get_subtitle_languages: catalog,
         get_system_ui_language: settings.uiLanguage,
         get_ocr_languages: ["en-US", "zh-CN"],
         get_engine_status: { phase: "ready" },
@@ -50,11 +52,11 @@ async function captureHome(browser, defaultSettings, language, path) {
         window: { getCurrentWindow: () => ({ isMaximized: async () => false }) },
       };
     },
-    { settings, identifier: config.identifier, version: config.version },
+    { settings, catalog, identifier: config.identifier, version: config.version },
   );
   await page.goto(server.resolvedUrls.local[0]);
   await expect(
-    page.getByRole("button", { name: language === "en" ? "Translation languages" : "翻译语言" }),
+    page.getByRole("button", { name: language === "en" ? /^Original subtitles/ : /^原字幕/ }),
   ).toBeVisible();
   await expect(page.locator(".home-saved-action")).toBeEnabled();
   await expect(page.locator(".titlebar-identity")).not.toContainText("Dev");
@@ -71,12 +73,16 @@ let browser;
 try {
   await server.listen();
   const { defaultSettings } = await server.ssrLoadModule("/ui/settings-defaults.ts");
+  const { subtitleCatalog } = await server.ssrLoadModule(
+    fileURLToPath(new URL("../frontend-tests/subtitle-catalog.ts", import.meta.url)),
+  );
   browser = await chromium.launch({ channel: process.env.MEOWCAL_BROWSER_CHANNEL || "chrome" });
   for (const chinese of [false, true]) {
     const suffix = chinese ? ".zh-CN" : "";
     await captureHome(
       browser,
       defaultSettings,
+      subtitleCatalog,
       chinese ? "zh-CN" : "en",
       `docs/assets/screenshot-home${suffix}.png`,
     );
