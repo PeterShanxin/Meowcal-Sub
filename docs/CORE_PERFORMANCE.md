@@ -43,6 +43,8 @@ defines uncertainty and repeatability. Run the
 [native reader gate](../evals/ocr-readers/README.md) on each architecture.
 The [first four-line x64 comparison](evidence/2026-12-11-ocr-readers-x64.md)
 records the original point estimates.
+The [forty-line x64 evidence](evidence/2026-12-12-ocr-reader-intervals-x64.md)
+records the amended decisions and the paired whole-path latency results.
 
 ## Recognizer pack crop timing
 
