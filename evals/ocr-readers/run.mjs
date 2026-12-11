@@ -35,15 +35,19 @@ const embedded = new Set(['pt','it','nl','cs','ms','fil','tr','pl','id','yue']);
 const windows = new Map();
 for (const t of installed.windows) {
   const l = new Intl.Locale(t).maximize();
-  windows.set(l.language === 'zh' ? 'zh-'+l.script : l.language,'windows:'+t);
+  const tag = l.language === 'zh' ? 'zh-'+l.script : l.language;
+  const readers = windows.get(tag) ?? [];
+  readers.push('windows:'+t);
+  windows.set(tag, readers);
 }
 const plan = [];
 for (const fixture of media) {
   const tag = fixture.tag;
   if (values.tag && tag !== values.tag) continue;
-  const baseline = tag === 'ko' ? windows.get('ko') : 'embedded';
+  const installedReaders = windows.get(tag) ?? [];
+  const baseline = tag === 'ko' ? installedReaders[0] : 'embedded';
   const candidates = values.reader ? [values.reader] :
-    [packFor.get(tag) || (embedded.has(tag) ? 'embedded' : undefined), windows.get(tag)].filter(Boolean);
+    [packFor.get(tag) || (embedded.has(tag) ? 'embedded' : undefined), ...installedReaders].filter(Boolean);
   if (!candidates.length && tag === 'vi') candidates.push('embedded');
   for (const candidate of new Set(candidates)) {
     plan.push({tag, candidate, baseline:baseline ?? null, clip:fixture.clip, sha256:fixture.sha256});

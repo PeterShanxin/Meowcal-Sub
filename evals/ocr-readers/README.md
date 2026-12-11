@@ -73,6 +73,7 @@ node evals/ocr-readers/run.mjs --app $app --core $core --root $root --output pra
 node evals/ocr-readers/run.mjs --app $app --core $core --root $root --output native
 python -B -X utf8 evals/ocr-readers/score.py "$root\native" "$root\scores.json"
 python -B -X utf8 evals/ocr-readers/practice.py $root "$root\native" "$env:CARGO_TARGET_DIR\release\examples\ocr_benchmark.exe" $core "$root\practice-scores.json"
+python -B -X utf8 evals/ocr-readers/publish.py "$root\scores.json" "$root\practice-scores.json" "$root\readers.jsonl" "$root\table.md"
 ```
 
 The reader option accepts `embedded`, `pack:ID`, or `windows:INSTALLED-TAG`.

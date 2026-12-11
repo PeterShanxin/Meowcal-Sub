@@ -20,14 +20,17 @@ def run(root, native_run, example, core):
     truth = {r["tag"]:r["practice"] for r in csv.DictReader(
         (HERE / "dialogue.tsv").read_text(encoding="utf-8").splitlines(), delimiter="\t")}
     work = native_run / "synthetic"
-    work.mkdir()
+    work.mkdir(exist_ok=True)
     env = {**os.environ, "MEOWCAL_CORE_EXECUTABLE":str(core),"MEOWCAL_BENCH_STORAGE":str(root/"store"),
            "LOCALAPPDATA":str(root/"local"),"APPDATA":str(root/"roaming")}
     scores = []
+    measured = set()
     for pair in plan["plan"]:
         tag = pair["tag"]
         frames = next(item["frames"] for item in media if item["tag"] == tag)
         for reader in sorted({pair["baseline"],pair["candidate"]}-{None}):
+            if (tag, reader) in measured:
+                continue
             passed = []
             for frame in frames:
                 png = root / "media" / frame["file"]
@@ -43,6 +46,7 @@ def run(root, native_run, example, core):
                 result = json.loads(output.read_text(encoding="utf-8"))["outputs"][0]["text"]
                 passed.append(unicodedata.normalize("NFC", result) == unicodedata.normalize("NFC", truth[tag]))
             scores.append(dict(tag=tag,reader=reader,frames=len(passed),exact=sum(passed)))
+            measured.add((tag, reader))
     return dict(example=digest(example),core=plan["core"],readings=scores)
 
 
