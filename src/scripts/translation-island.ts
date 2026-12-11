@@ -7,6 +7,7 @@ export type Session = {
   targetLanguage: string;
   requestId?: string | null;
   ocrEngine: OcrEngine;
+  recognition?: import("../ui/contracts").SessionRecognition;
 };
 type Position = { sessionId: number; captureId: number };
 type Line = Position & {
@@ -261,7 +262,11 @@ export class TranslationIsland {
         nextTick: remaining,
       } as const;
     if (this.panel === "picker" && !faded)
-      return { kind: "picker", ocrEngine: this.session.ocrEngine } as const;
+      return {
+        kind: "picker",
+        ocrEngine: this.session.ocrEngine,
+        recognition: this.session.recognition,
+      } as const;
     if (faded && this.panelFaded) return { kind: "hidden" } as const;
     if (this.waiting || !this.hasLine)
       return {

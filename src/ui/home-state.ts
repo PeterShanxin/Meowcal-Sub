@@ -3,7 +3,7 @@ import type { HomePresentation, UiSnapshot } from "./contracts";
 import { describeCaptureWarning } from "./error-copy";
 import { homeGreeting } from "./home-greeting";
 import { resolveLanguage } from "./languages";
-import { recognitionReady } from "./recognition";
+import { forSettings, packLabel } from "./recognition";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
 const missingPhases = new Set(["notInstalled", "notinstalled"]);
@@ -44,6 +44,10 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
 
   if (snapshot.running) {
     const warning = snapshot.captureWarning;
+    const reader = snapshot.readerSession;
+    const readerLine = reader?.reason
+      ? t("Using {reader} · {reason}", { reader: reader.reader, reason: reader.reason })
+      : "";
     return {
       state: "running",
       statusLabel: t("Running"),
@@ -53,10 +57,10 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: snapshot.busy === "stopping" ? t("Stopping…") : t("Stop translation"),
       actionIcon: "stop",
       actionDisabled: snapshot.busy !== "idle",
-      supportLine: warning
-        ? describeCaptureWarning(warning)
-        : t("Overlay active · Local processing"),
-      supportTone: warning ? "warning" : "success",
+      supportLine:
+        [readerLine, warning && describeCaptureWarning(warning)].filter(Boolean).join(" · ") ||
+        t("Overlay active · Local processing"),
+      supportTone: warning || readerLine ? "warning" : "success",
     };
   }
 
@@ -151,14 +155,23 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
     };
   }
 
-  if (
-    resolveLanguage(snapshot.settings.sourceLanguage) &&
-    !recognitionReady(
-      snapshot.settings.sourceLanguage,
-      snapshot.settings.translation.ocr.engine,
-      snapshot.ocrLanguages,
-    )
-  ) {
+  const { ready, offer, windowsTag } = forSettings(snapshot.settings, snapshot.ocrLanguages);
+  if (resolveLanguage(snapshot.settings.sourceLanguage) && !ready) {
+    if (offer || !windowsTag)
+      return {
+        state: "notReady",
+        statusLabel: t("Almost ready"),
+        title: offer ? t("Install the subtitle reader") : t("Choose another recognition profile"),
+        description: offer
+          ? t("Download this reader to read the original subtitles.")
+          : t("The selected reader cannot read this source language."),
+        action: offer ? "installOcr" : "none",
+        actionLabel: offer ? packLabel(offer) : t("Reader unavailable"),
+        actionIcon: "text",
+        actionDisabled: !offer || snapshot.busy !== "idle",
+        supportLine: offer ? "packMissing" : "readerUnavailable",
+        supportTone: "warning",
+      };
     return {
       state: "notReady",
       statusLabel: t("Almost ready"),
@@ -168,7 +181,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: t("Install recognition language"),
       actionIcon: "text",
       actionDisabled: snapshot.busy !== "idle",
-      supportLine: t("Recognition language missing"),
+      supportLine: t("Recognition language missing") + " · windowsLanguageMissing",
       supportTone: "warning",
     };
   }

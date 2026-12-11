@@ -21,6 +21,50 @@ async function openHome(
   return () => stored;
 }
 
+test("a missing pack shows its download size and a successful install enables Start", async ({
+  page,
+}) => {
+  const catalog = structuredClone(subtitleCatalog);
+  const pack = catalog.find((l) => l.tag === "ru").readers[0];
+  await page.route("**/api/ocr/install-pack", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ language: "ru" });
+    pack.installed = true;
+    return route.fulfill({ json: null });
+  });
+  await openHome(page, { sourceLanguage: "ru" }, { catalog, ocrLanguages: [] });
+  await expect(page.locator(".support-line")).toContainText("packMissing");
+  await page
+    .getByRole("button", { name: `Install reader (${(pack.size / 1e6).toFixed(1)} MB)` })
+    .click();
+  await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeEnabled();
+});
+
+test("a live Automatic fallback hint stays dismissed across reloads", async ({ page }) => {
+  await openHome(page, { sourceLanguage: "ru" });
+  const fallback = () =>
+    page.evaluate(() =>
+      document.querySelector("meowcal-app").controller.publish({
+        running: true,
+        readerSession: {
+          sourceLanguage: "ru",
+          profile: "automatic",
+          reader: "windows:ru-RU",
+          reason: "packMissing",
+          choiceOrigin: "user",
+        },
+      }),
+    );
+  await fallback();
+  await expect(page.getByText(/100% of fully visible lines/)).toBeVisible();
+  await expect(page.getByText("Using windows:ru-RU · packMissing")).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await page.reload();
+  await expect(page.locator(".language-source")).toBeEnabled();
+  await fallback();
+  await expect(page.getByText(/100% of fully visible lines/)).toHaveCount(0);
+  await expect(page.getByText("Using windows:ru-RU · packMissing")).toBeVisible();
+});
+
 test("Subtitle style previews the target language using the stored font", async ({ page }) => {
   await openHome(page, { targetLanguage: "he", overlay: { fontFamily: "Georgia" } });
   await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
@@ -143,6 +187,20 @@ test("Windows OCR offers all eight sources and Home can install Korean before st
     "Spanish",
     "French",
     "German",
+    "Portuguese",
+    "Italian",
+    "Dutch",
+    "Czech",
+    "Polish",
+    "Malay",
+    "Indonesian",
+    "Filipino",
+    "Russian",
+    "Ukrainian",
+    "Kazakh",
+    "Mongolian",
+    "Thai",
+    "Tamil",
   ]);
   await page.getByRole("option", { name: "Korean" }).click();
   await expect.poll(() => stored().sourceLanguage).toBe("ko-KR");
@@ -183,7 +241,7 @@ for (const [locale, reason] of [
 ]) {
   test(`Swap explains a target-only language in ${locale}`, async ({ page }) => {
     const catalog = subtitleCatalog.map((entry) =>
-      entry.tag === "de" ? { ...entry, canRead: false, embedded: false, windowsTag: null } : entry,
+      entry.tag === "de" ? { ...entry, canRead: false, readers: [] } : entry,
     );
     const stored = await openHome(page, { uiLanguage: locale, targetLanguage: "de" }, { catalog });
     await page.locator(".language-source").click();

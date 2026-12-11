@@ -20,8 +20,7 @@ describe("language names", () => {
       promptName: { en: "Tibetan", zh: "藏语" },
       translation: true,
       canRead: false,
-      embedded: false,
-      windowsTag: null,
+      readers: [],
     };
     vi.spyOn(Intl.DisplayNames.prototype, "of").mockReturnValue(undefined);
     try {
@@ -65,7 +64,7 @@ describe("language pair selection", () => {
 });
 
 it("keeps the released order, labels and write format", () => {
-  expect(sourceLanguages.map(({ value }) => [value, languageLabel(value)])).toEqual([
+  expect(sourceLanguages.slice(0, 8).map(({ value }) => [value, languageLabel(value)])).toEqual([
     ["zh-CN", "Simplified Chinese"],
     ["zh-TW", "Traditional Chinese"],
     ["ja-JP", "Japanese"],
@@ -75,7 +74,8 @@ it("keeps the released order, labels and write format", () => {
     ["fr-FR", "French"],
     ["de-DE", "German"],
   ]);
-  expect(languages.slice(0, 8)).toEqual(sourceLanguages);
+  expect(languages.slice(0, 8)).toEqual(sourceLanguages.slice(0, 8));
+  expect(sourceLanguages).toHaveLength(22);
   expect(languages).toHaveLength(36);
   expect(languages).not.toContainEqual({ value: "mn" });
   expect(languages).not.toContainEqual({ value: "kk" });
@@ -109,8 +109,7 @@ it("uses the two catalog flags independently and falls back to a registry displa
   const entry = {
     aliases: [],
     script: "Latn",
-    embedded: false,
-    windowsTag: null,
+    readers: [],
     englishName: "Fixture language",
   };
   await catalog.loadLanguageCatalog(async () => [

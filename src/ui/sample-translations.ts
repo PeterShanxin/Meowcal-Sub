@@ -3,6 +3,32 @@ import type { AppSettings, UiSnapshot } from "./contracts";
 import { resolveLanguage, sameLanguage, selectionValue } from "./languages";
 
 export const sampleTranslations: Record<string, readonly string[]> = {
+  cs: ["Zavři prosím dveře.", "Na mostě čeká kočka.", "Poslední vlak ještě neodjel."],
+  fil: ["Pakisara ang pinto.", "May pusa sa tulay.", "Hindi pa umaalis ang huling tren."],
+  id: ["Tolong tutup pintunya.", "Ada kucing di jembatan.", "Kereta terakhir belum berangkat."],
+  it: [
+    "Chiudi la porta, per favore.",
+    "Sul ponte ci aspetta un gatto.",
+    "L’ultimo treno deve ancora partire.",
+  ],
+  ms: [
+    "Tolong tutup pintu itu.",
+    "Ada kucing di atas jambatan.",
+    "Kereta api terakhir belum bertolak.",
+  ],
+  nl: [
+    "Doe de deur even dicht.",
+    "Op de brug wacht een kat.",
+    "De laatste trein is nog niet vertrokken.",
+  ],
+  pl: ["Zamknij proszę drzwi.", "Na moście czeka kot.", "Ostatni pociąg jeszcze nie odjechał."],
+  pt: ["Fecha a porta, por favor.", "Há um gato na ponte.", "O último comboio ainda não partiu."],
+  kk: ["Есікті жауып жіберші.", "Көпірде мысық отыр.", "Соңғы пойыз әлі кеткен жоқ."],
+  mn: ["Хаалгаа хаагаарай.", "Гүүрэн дээр муур байна.", "Сүүлчийн галт тэрэг хөдлөөгүй байна."],
+  ru: ["Закрой дверь, пожалуйста.", "На мосту сидит кошка.", "Последний поезд ещё не ушёл."],
+  uk: ["Зачини двері, будь ласка.", "На мосту сидить кіт.", "Останній потяг ще не поїхав."],
+  ta: ["கதவை மூடுங்கள்.", "பாலத்தில் ஒரு பூனை இருக்கிறது.", "கடைசி ரயில் இன்னும் கிளம்பவில்லை."],
+  th: ["กรุณาปิดประตูด้วย", "มีแมวตัวหนึ่งอยู่บนสะพาน", "รถไฟขบวนสุดท้ายยังไม่ออก"],
   "zh-CN": [
     "先不提时钟塔，先把门关上。",
     "你听见了吗？外面有人在叫我们。",

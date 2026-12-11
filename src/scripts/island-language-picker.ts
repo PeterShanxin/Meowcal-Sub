@@ -6,12 +6,17 @@ import {
   languageLabel,
   loadLanguageCatalog,
   sameLanguage,
-  resolveLanguage,
+  reloadLanguageCatalog,
   pairForSelection,
   sourceLanguages,
   type LanguagePair,
 } from "../ui/languages";
-import { recognitionReady, installRecognitionLanguage } from "../ui/recognition";
+import {
+  availability,
+  installRecognitionLanguage,
+  installSourcePack,
+  packLabel,
+} from "../ui/recognition";
 import { prefersReducedMotion } from "./island-motion";
 import type { Session, TranslationIsland } from "./translation-island";
 
@@ -42,6 +47,7 @@ export function setupLanguagePicker(
   const install = find<HTMLButtonElement>("#island-install-pack");
   const result = hint.querySelector("small")!;
   let installing = false;
+  let missingPacks = new Map<string, string>();
 
   let available: Set<string> | undefined;
   let opening = 0;
@@ -68,13 +74,21 @@ export function setupLanguagePicker(
     if (installing || !pack.value) return;
     const languageTag = pack.value;
     installing = true;
-    result.textContent = t("Opening Windows language setup…");
+    const sourcePack = missingPacks.has(languageTag);
+    result.textContent = t(
+      sourcePack ? "Downloading subtitle reader…" : "Opening Windows language setup…",
+    );
     render();
     try {
-      available = await installRecognitionLanguage(languageTag);
-      result.textContent = recognitionReady(languageTag, "windows", available)
-        ? ""
-        : t("overlay.packStillMissing");
+      if (sourcePack) {
+        await installSourcePack(languageTag);
+        result.textContent = t("OCR check complete");
+      } else {
+        available = await installRecognitionLanguage(languageTag);
+        result.textContent = availability(languageTag, "windows", available, "compatibility").ready
+          ? ""
+          : t("overlay.packStillMissing");
+      }
     } catch {
       result.textContent = t("overlay.packStillMissing");
     } finally {
@@ -87,7 +101,7 @@ export function setupLanguagePicker(
     if (pair) choose(swap(pair));
   };
   pairButton.onclick = async () => {
-    if (!languages.length) await loadLanguageCatalog();
+    await reloadLanguageCatalog();
     model.openPicker(performance.now());
     const current = ++opening;
     available = undefined;
@@ -154,12 +168,22 @@ export function setupLanguagePicker(
     controls.disabled = !languages.length;
     controls.blockedTarget = isSourceLanguage(pair.targetLanguage) ? "" : pair.sourceLanguage;
     const installed = available;
+    missingPacks = new Map();
     const missing = installed
-      ? sourceLanguages.filter(
-          ({ value }) =>
-            resolveLanguage(value)?.windowsTag &&
-            !recognitionReady(value, view.ocrEngine, installed),
-        )
+      ? sourceLanguages.filter(({ value }) => {
+          const profile =
+            view.recognition?.profile ??
+            (view.ocrEngine === "windows" ? "compatibility" : "automatic");
+          const { ready, offer, windowsTag } = availability(
+            value,
+            view.ocrEngine,
+            installed,
+            profile,
+            view.recognition?.choiceOrigin === "unknown",
+          );
+          if (!ready && offer) missingPacks.set(value, packLabel(offer));
+          return !ready && (offer || windowsTag);
+        })
       : [];
     hint.hidden = missing.length === 0;
     pack.disabled = install.disabled = installing;
@@ -168,7 +192,15 @@ export function setupLanguagePicker(
       [...pack.options].map((option) => option.value).join(",")
     ) {
       const previous = pack.value;
-      pack.replaceChildren(...missing.map(({ value }) => new Option(languageLabel(value), value)));
+      pack.replaceChildren(
+        ...missing.map(
+          ({ value }) =>
+            new Option(
+              [languageLabel(value), missingPacks.get(value)].filter(Boolean).join(" · "),
+              value,
+            ),
+        ),
+      );
       if (missing.some(({ value }) => value === previous)) pack.value = previous;
     }
   };

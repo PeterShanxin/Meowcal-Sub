@@ -1,4 +1,5 @@
 import registry from "../core/config/language-registry.v1.json";
+import packs from "../core/config/ocr-packs.v1.json";
 import type { SubtitleLanguage } from "../src/ui/languages";
 
 export const subtitleCatalog: SubtitleLanguage[] = registry.languages.map((language) => {
@@ -12,7 +13,26 @@ export const subtitleCatalog: SubtitleLanguage[] = registry.languages.map((langu
     englishName: language.englishName,
     canRead: readers.length > 0,
     translation: language.translation,
-    embedded: readers.some((r) => r.kind === "embedded" && r.id === "ppOcrV6"),
-    windowsTag: readers.find((r) => r.kind === "windows")?.tag ?? null,
+    readers: readers.map((r) => {
+      if (r.kind === "windows" && "tag" in r)
+        return {
+          kind: "windows",
+          tag: r.tag!,
+          modes: ["en", "zh-Hans"].includes(language.tag)
+            ? ["windows"]
+            : readers.every((r) => r.kind === "windows")
+              ? ["automatic", "windows", "legacyPpOcrV6"]
+              : ["automatic", "windows"],
+        };
+      if (r.kind === "embedded")
+        return { kind: "embedded", modes: ["automatic", "ppOcrV6", "legacyPpOcrV6"] };
+      return {
+        kind: "pack",
+        modes: ["automatic"],
+        id: r.id!,
+        installed: false,
+        size: packs.find((p) => p.id === r.id)!.model.size,
+      };
+    }),
   };
 });

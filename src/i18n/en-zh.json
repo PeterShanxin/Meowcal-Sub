@@ -492,5 +492,20 @@
   "Swap languages": "互换语言",
   "Testing…": "正在测试…",
   "Posting…": "正在发布…",
-  "Label: {type}": "标签：{type}"
+  "Label: {type}": "标签：{type}",
+  "Install reader ({size} MB)": "安装识别器（{size} MB）",
+  "Downloading subtitle reader…": "正在下载字幕识别器…",
+  "Could not refresh the recognition languages.": "无法刷新识别语言列表。",
+  "On the x64 test, this reader read {percent}% of fully visible lines exactly.": "在 x64 测试中，此识别器完整读对了 {percent}% 的清晰字幕行。",
+  "A subtitle reader is available.": "有可用的字幕识别器。",
+  "This source language is unavailable as a translation target.": "此原字幕语言暂不可用作译文语言。",
+  "Choose another recognition profile": "请选择其他识别模式",
+  "The selected reader cannot read this source language.": "所选识别器无法识别此源语言。",
+  "Install the subtitle reader": "安装字幕识别器",
+  "Download this reader to read the original subtitles.": "下载此识别器即可识别原文字幕。",
+  "Reader unavailable": "识别器不可用",
+  "Using {reader} · {reason}": "正在使用 {reader} · {reason}",
+  "The reader files failed verification. Open Check & Repair.": "识别器文件未通过校验。请打开“检查与修复”。",
+  "The subtitle reader could not start.": "无法启动字幕识别器。",
+  "The source language determines the reader. Translation adapts to this PC.": "按源语言选择识别器，翻译引擎自动适配本机。"
 }

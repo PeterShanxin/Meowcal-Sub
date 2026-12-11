@@ -37,7 +37,13 @@ export class TranslationPreparation {
     const native = !isBrowserMode();
     const requestId = crypto.randomUUID();
     this.request = requestId;
-    this.home.publish({ busy: "warming", error: null, notice: null, captureWarning: null });
+    this.home.publish({
+      busy: "warming",
+      error: null,
+      notice: null,
+      captureWarning: null,
+      readerSession: undefined,
+    });
     try {
       if (native) await invoke("prepare_translation", { requestId, shortcutMonitor });
       if (this.request !== requestId) return;

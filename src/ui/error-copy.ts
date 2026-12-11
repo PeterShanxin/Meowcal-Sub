@@ -46,6 +46,23 @@ export function describeCaptureWarning(message: string): string {
 }
 
 export function describeError(error: unknown): MessagePresentation {
+  const code =
+    typeof error === "object" &&
+    error &&
+    "code" in error &&
+    error.code === "OCR_UNAVAILABLE" &&
+    "detail" in error
+      ? error.detail
+      : errorMessage(error);
+  const readerMessages: Record<string, string> = {
+    readerUnavailable: "The selected reader cannot read this source language.",
+    packMissing: "Install the subtitle reader",
+    packCorrupt: "The reader files failed verification. Open Check & Repair.",
+    initFailed: "The subtitle reader could not start.",
+    windowsLanguageMissing: "Windows needs this language to read the original subtitles.",
+  };
+  if (typeof code === "string" && Object.hasOwn(readerMessages, code))
+    return { text: t(readerMessages[code]) + " · " + code, action: null };
   if (
     error &&
     typeof error === "object" &&

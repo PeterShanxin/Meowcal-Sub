@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { HomePresentation, UiSnapshot } from "./contracts";
+import { upgradeHint, packLabel } from "./recognition";
 import { icon } from "./icons";
 import { isSessionLocked } from "./home-state";
 import { applyLanguageSelection, isSourceLanguage, languages, sourceLanguages } from "./languages";
@@ -8,6 +9,8 @@ import "./language-pair-picker";
 import type { LanguageSide } from "./language-search";
 
 interface HomeActions {
+  onInstallReader(): void;
+  onDismissReader(): void;
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
@@ -34,6 +37,9 @@ export function renderHome(
         : undefined;
 
   const { settings } = snapshot;
+  const hint = snapshot.running
+    ? upgradeHint(settings.sourceLanguage, snapshot.readerSession)
+    : undefined;
   const collision = applyLanguageSelection(settings, "target", settings.sourceLanguage);
 
   return html`
@@ -69,6 +75,24 @@ export function renderHome(
             .onPick=${actions.onLanguage}
           ></meowcal-language-pair>
         </section>
+        ${
+          hint
+            ? html`<p class="support-line">
+                ${hint.message}
+                <button
+                  type="button"
+                  class="link-button"
+                  ?disabled=${snapshot.busy !== "idle"}
+                  @click=${actions.onInstallReader}
+                >
+                  ${packLabel(hint.pack)}
+                </button>
+                <button type="button" class="link-button" @click=${actions.onDismissReader}>
+                  ${t("Dismiss")}
+                </button>
+              </p>`
+            : nothing
+        }
         <div class=${hasSavedArea ? "home-actions has-saved-area" : "home-actions"}>
           <button
             class="primary-button home-action"

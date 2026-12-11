@@ -9,7 +9,7 @@ import { describeError, type MessageAction, type MessagePresentation } from "./e
 import { deriveHomePresentation } from "./home-state";
 import { renderHome } from "./home-view";
 import { icon } from "./icons";
-import { profiles } from "./recognition";
+import { dismissalKey, profiles } from "./recognition";
 import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
 import type { SettingsSection } from "./settings-sections";
@@ -172,6 +172,11 @@ export class MeowcalApp extends LitElement {
       onSwap: () => void this.controller.setLanguage("swap"),
       onLanguage: (side, value) => void this.controller.setLanguage(side, value),
       onPrimary: () => void this.runPrimary(presentation),
+      onInstallReader: () => void this.controller.installOcr(true),
+      onDismissReader: () => {
+        localStorage.setItem(dismissalKey(snapshot.settings.sourceLanguage), "1");
+        this.requestUpdate();
+      },
       onStartSaved: () => void this.controller.start(true),
       onReport: () => this.showFeedback(true),
       onStopAndRepair: () => void this.stopAndRepair(),
