@@ -158,7 +158,19 @@ pub fn ocr_initialize_blocking(
     language: Option<String>,
     max_threads: Option<u8>,
 ) -> Result<Option<String>, String> {
+    initialize_reader(engine, language, max_threads, None)
+}
+
+pub(crate) fn initialize_reader(
+    engine: meowcal_core::ocr::Engine,
+    language: Option<String>,
+    max_threads: Option<u8>,
+    recognizer: Option<&str>,
+) -> Result<Option<String>, String> {
     let mut params = json!({"engine":engine,"language":language});
+    if let Some(id) = recognizer {
+        params["recognizer"] = id.into();
+    }
     if let Some(threads) = max_threads {
         params["maxThreads"] = threads.into();
     }

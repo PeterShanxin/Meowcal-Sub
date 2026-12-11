@@ -21,10 +21,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Positive runs/warmup and single, raw or multi policy required".into());
     }
     let output = PathBuf::from(&args[7]);
-    meowcal_sub::core_client::register_headless(Some(output.with_extension("storage")), vec![])?;
+    let storage = std::env::var_os("MEOWCAL_BENCH_STORAGE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| output.with_extension("storage"));
+    meowcal_sub::core_client::register_headless(Some(storage), vec![])?;
     let _shutdown = scopeguard::guard((), |_| meowcal_sub::core_client::shutdown_owned());
     let initialized = Instant::now();
-    let ocr = CoreOcr::with_language(&args[3])?;
+    let ocr = match args[3].as_str() {
+        "embedded" => CoreOcr::pp_ocr()?,
+        selector if selector.starts_with("pack:") => {
+            CoreOcr::pp_reader(selector.strip_prefix("pack:"))?
+        }
+        tag => CoreOcr::with_language(tag)?,
+    };
     let initialization_ms = initialized.elapsed().as_secs_f64() * 1000.0;
     let mut samples = Vec::with_capacity(runs);
     let mut outputs = Vec::with_capacity(runs);

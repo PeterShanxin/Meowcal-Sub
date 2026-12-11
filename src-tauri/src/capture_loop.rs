@@ -240,6 +240,14 @@ pub(crate) fn launch(
                 }
             };
             let ocr_ms = ocr_started.elapsed().as_millis() as u64;
+            #[cfg(feature = "ocr-reader-eval")]
+            crate::reader_eval::read(
+                token.capture_id,
+                captured_at,
+                capture_started.elapsed(),
+                &ocr_result.text,
+                &capture_result,
+            );
             let sample_ms = pacer.observed_interval(frame_started).as_millis() as u64;
             let previous_period = pacer.period();
             pacer.observe_work(frame_started.elapsed());

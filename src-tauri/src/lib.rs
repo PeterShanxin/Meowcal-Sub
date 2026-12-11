@@ -147,3 +147,6 @@ pub mod wizard_window;
 // You can use: use meowcal_sub::AppConfig;
 
 pub use config::AppConfig;
+#[cfg(feature = "ocr-reader-eval")]
+#[path = "../../evals/ocr-readers/native.rs"]
+mod reader_eval;

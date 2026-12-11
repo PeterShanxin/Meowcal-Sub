@@ -49,6 +49,9 @@ def main() -> None:
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--fixtures", type=Path, required=True, help="fixtures.json")
+    parser.add_argument("--baseline-reader", help="embedded, pack:ID, or a Windows language tag")
+    parser.add_argument("--candidate-reader", help="embedded, pack:ID, or a Windows language tag")
+    parser.add_argument("--storage", type=Path, help="Prepared scratch Core store containing packs")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--runs", type=int, default=20, help="Measured calls per ABBA block")
     parser.add_argument("--warmup", type=int, default=3)
@@ -69,6 +72,8 @@ def main() -> None:
         "executables": {name: {"path": str(path), "sha256": digest(path)}
                         for name, path in executables.items()},
         "coreExecutable": os.environ.get("MEOWCAL_CORE_EXECUTABLE"),
+        "readers": {"baseline": args.baseline_reader or "fixture Windows language",
+                    "candidate": args.candidate_reader or "fixture Windows language"},
         "runsPerBlock": args.runs, "warmupPerBlock": args.warmup,
         "abbaCycles": args.blocks, "cases": [],
     }
@@ -90,12 +95,15 @@ def main() -> None:
                 stem = f"{fixture['name']}-{policy}-{block:02d}-{lane}"
                 output = args.output / f"{stem}.json"
                 command = [str(executables[lane]), str(pixels), str(fixture["width"]),
-                           str(fixture["height"]), fixture["language"], policy,
+                           str(fixture["height"]), getattr(args, f"{lane}_reader") or fixture["language"], policy,
                            str(args.runs), str(args.warmup), str(output)]
                 started = time.perf_counter()
                 print(stem, flush=True)
                 with (args.output / f"{stem}.log").open("w", encoding="utf-8") as log:
-                    subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
+                    env = os.environ.copy()
+                    if args.storage:
+                        env["MEOWCAL_BENCH_STORAGE"] = str(args.storage.resolve(strict=True))
+                    subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT,
                                    check=True, timeout=args.timeout)
                 result = json.loads(output.read_text(encoding="utf-8"))
                 if len(result["samplesMs"]) != args.runs or len(result["outputs"]) != args.runs:

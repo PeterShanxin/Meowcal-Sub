@@ -29,6 +29,8 @@ pub fn normalize_language_tag(tag: &str) -> String {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum SessionReader<'a> {
     Embedded,
+    #[cfg(feature = "ocr-reader-eval")]
+    Evaluation,
     Windows(&'a str),
 }
 
@@ -50,6 +52,8 @@ impl<'a> SessionReader<'a> {
 
     pub fn open(self) -> Result<super::CoreOcr, super::OcrError> {
         match self {
+            #[cfg(feature = "ocr-reader-eval")]
+            Self::Evaluation => crate::reader_eval::open(),
             Self::Embedded => super::CoreOcr::pp_ocr(),
             Self::Windows(tag) => super::CoreOcr::with_windows_tag(tag),
         }

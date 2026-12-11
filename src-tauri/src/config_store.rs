@@ -31,6 +31,10 @@ use tauri::Manager;
 
 /// Get the config.json path in the app data directory.
 pub fn get_config_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    #[cfg(feature = "ocr-reader-eval")]
+    if let Some(path) = std::env::var_os("MEOWCAL_EVAL_CONFIG") {
+        return Ok(PathBuf::from(path));
+    }
     let app_dir = app
         .path()
         .app_data_dir()
