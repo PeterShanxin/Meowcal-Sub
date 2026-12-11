@@ -38,6 +38,8 @@ source cues received by the translating overlay. A candidate must preserve
 that count, have CER at most 5%, at least 70% exact lines and a median of at
 most two distinct readings per unchanged cue. Run the
 [native reader gate](../evals/ocr-readers/README.md) on each architecture.
+The [x64 language results](evidence/2026-12-11-ocr-readers-x64.md) give
+paired timings, correct overlay counts and decisions for each tested reader.
 
 ## Recognizer pack crop timing
 

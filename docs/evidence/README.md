@@ -35,6 +35,8 @@ without the private material.
 
 ## Recorded evidence
 
+[Subtitle reader admission on x64](2026-12-11-ocr-readers-x64.md) compares seven downloadable packs, embedded PP-OCRv6 and the two installed Windows readers during native subtitle playback.
+
 [All 38 HY-MT targets on x64 CPU](2026-12-11-hy-mt-targets-x64.md) records two authored sentences per target, corrective prompts, and native English-to-Indonesian capture and display.
 
 [Windows subtitle inference architecture](2026-12-05-inference-runtime-architecture.md) compares the current server, a direct C worker, Snapdragon HTP and alternate backends on authored subtitle workloads.
