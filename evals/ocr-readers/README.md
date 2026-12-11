@@ -2,6 +2,9 @@
 
 ## Preregistered second round
 
+The [forty-line runner](round2/README.md) contains the current commands,
+workload checks and Latin error categories.
+
 Round 1 scored every read against the cue visible at capture start, including
 cue changes. Its point estimates are historical. For round 2, reserve 40 new
 authored lines per language across four fixed clips of ten lines. The original

@@ -1,0 +1,56 @@
+# Forty-line subtitle reader gate
+
+Use the [round 2 amendment](../README.md#preregistered-second-round) for admission.
+The corpus has four groups of ten distinct lines for each of 33 languages.
+Each group accompanies a separate generated clip of a post office, garden,
+clock shop or market. Each language's playback starts with a two-second
+practice cue, then plays the four twenty-second clips back-to-back.
+Film, dialogue and drawing code use the repository license. Fonts come from
+Windows. The renderer verifies glyph coverage before drawing each family.
+
+## Run the native comparison
+
+Follow the [native build and isolated storage instructions](../README.md#native-run-on-x64-or-arm64)
+through `prepare.py`. Use a visible desktop and a dedicated scratch directory.
+Reuse already installed scratch packs and the pinned CPU translation model.
+The Windows OCR capability must be installed by the owner if needed.
+Do not install Windows capabilities as part of a run.
+
+```powershell
+python -m venv --system-site-packages "$root\reader-venv"
+$py = "$root\reader-venv\Scripts\python.exe"
+& $py -m pip install Pillow psutil
+& $py -B -X utf8 evals/ocr-readers/round2/media.py "$root\round2-media"
+& $py -B -X utf8 evals/ocr-readers/round2/run.py $root "$root\round2-native" $app $core
+& $py -B -X utf8 evals/ocr-readers/round2/score.py "$root\round2-native" "$root\round2-scores.json"
+& $py -B -X utf8 evals/ocr-readers/round2/publish.py "$root\round2-scores.json" "$root\round2-tables.md"
+```
+
+The runner samples Windows processes and CPU time with the evaluation-only
+`psutil` package. It waits for three clear samples before launching a
+comparison. During playback it excludes the acquisition process and its
+children (player, app, Core and translation server) from foreign CPU usage.
+Translation servers and compiler processes block immediately when observed.
+The guard stores sample counts, the highest observed foreign CPU usage in
+logical cores, and interference classes. It records a rejected comparison
+and repeats all its legs. On interruption repeat the same command. Completed
+clean comparisons can be reused only with matching inputs and binaries.
+
+Each cue has 24 video frames. Number them from zero, with three fade-in,
+18 opaque and three fade-out frames. The two guard frames next to fades
+are transitional. A capture is matched to the most recently displayed
+video frame when capture began. Cold startup and practice reads are outside
+the quality denominator. Both phases still count toward timing and translated
+overlay receipts. A missing settled cue/session receives one deletion-only
+reading. Transitional accuracy uses only actual transitional reads.
+
+For the Latin baseline tables the scorer aligns the reference and observed
+Unicode NFC strings by minimum edit distance. Ties prefer a diagonal match
+or substitution, then deletion, then insertion. Every edit has one category.
+Empty reads charge every deleted character to **empty read**. Other edits
+are classified in order as whitespace, case, diacritic, punctuation, letter
+substitution, letter deletion, letter insertion or other. Diacritics use
+Unicode decomposition plus explicit base-letter equivalents for ł, ı, đ and ø.
+The tables give individual character counts. The top substitution pairs
+are illustrative and contain only individual glyphs. Repeated frames of
+one misspelling can contribute several edits to the same category.
