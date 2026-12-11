@@ -56,7 +56,14 @@ impl Session {
         } else {
             translation
         };
-        Ok(json!({ "translation": translation, "acceleration": acceleration }))
+        #[cfg(feature = "ppocr")]
+        let packs =
+            crate::ocr_packs::check(&self.paths.root, options.allow_download, progress).await;
+        #[cfg(not(feature = "ppocr"))]
+        let packs: Vec<Value> = Vec::new();
+        Ok(
+            json!({ "translation": translation, "acceleration": acceleration, "recognitionPacks": packs }),
+        )
     }
 
     async fn verify_repaired_worker(

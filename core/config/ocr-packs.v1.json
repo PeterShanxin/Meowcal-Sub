@@ -1,0 +1,166 @@
+[
+  {
+    "id": "korean",
+    "model": {
+      "url": "https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/5c6f574b8e2230adf4287b33e736d71b9fabd28e/inference.onnx",
+      "size": 13418787,
+      "sha256": "92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08"
+    },
+    "dictionary": {
+      "file": "korean.dict.json",
+      "entries": 11945,
+      "size": 71345,
+      "sha256": "8c89748b14e07b3332eb3fa569cf39eb78dbfc7ed2fe0f333f19f9574e94c6f3",
+      "source": {
+        "url": "https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/5c6f574b8e2230adf4287b33e736d71b9fabd28e/inference.yml",
+        "size": 96039,
+        "sha256": "f757fa1c40e99edcf27e9cce879b93eb2a51fa46f5ef39095689b8c37dd75998"
+      }
+    },
+    "license": "Apache-2.0",
+    "tags": [
+      "ko"
+    ]
+  },
+  {
+    "id": "eslav",
+    "model": {
+      "url": "https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx/resolve/9a32171fc5718746875e1a261818884517975013/inference.onnx",
+      "size": 7887627,
+      "sha256": "b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd"
+    },
+    "dictionary": {
+      "file": "eslav.dict.json",
+      "entries": 517,
+      "size": 2701,
+      "sha256": "6a332348432451c66bd84cac06b4b474fe32742b2b9fd5891263d64f98c68c14",
+      "source": {
+        "url": "https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx/resolve/9a32171fc5718746875e1a261818884517975013/inference.yml",
+        "size": 4538,
+        "sha256": "025039bac23eb4a308efcefa4d58eab3af440767815c6ba6938468bf6353ee5a"
+      }
+    },
+    "license": "Apache-2.0",
+    "tags": [
+      "ru",
+      "uk"
+    ]
+  },
+  {
+    "id": "cyrillic",
+    "model": {
+      "url": "https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.onnx",
+      "size": 8048799,
+      "sha256": "5371ee1ddaa7983cc62d0818d99e982b6804638c85e4f960d59a574094e172e5"
+    },
+    "dictionary": {
+      "file": "cyrillic.dict.json",
+      "entries": 850,
+      "size": 4485,
+      "sha256": "fc9dea2eb76e0aab116de4e51614bcd84d40832af50bd69471169c4eb2988588",
+      "source": {
+        "url": "https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.yml",
+        "size": 6991,
+        "sha256": "5c76cc91fa98410178a09f498db10050d0ec1634a660053d3005ab7be581f501"
+      }
+    },
+    "license": "Apache-2.0",
+    "tags": [
+      "kk",
+      "mn"
+    ]
+  },
+  {
+    "id": "th",
+    "model": {
+      "url": "https://huggingface.co/PaddlePaddle/th_PP-OCRv5_mobile_rec_onnx/resolve/1d4adbbafb1034a2fd6618498575b81ea7b69f69/inference.onnx",
+      "size": 7891015,
+      "sha256": "27618be66018f8598ac0a526a593f9f1cebf794e7eded93428e8fb016e537f5f"
+    },
+    "dictionary": {
+      "file": "th.dict.json",
+      "entries": 524,
+      "size": 2819,
+      "sha256": "9051f5704787f7cf3add42dc5c97432e7e369a102f111d5380df4cccc368ebfa",
+      "source": {
+        "url": "https://huggingface.co/PaddlePaddle/th_PP-OCRv5_mobile_rec_onnx/resolve/1d4adbbafb1034a2fd6618498575b81ea7b69f69/inference.yml",
+        "size": 4667,
+        "sha256": "f6ba7fefc38ca1ff398ddafa75d67d16e0b3757c4e6c833adffee98a981766c9"
+      }
+    },
+    "license": "Apache-2.0",
+    "tags": [
+      "th"
+    ]
+  },
+  {
+    "id": "devanagari",
+    "model": {
+      "url": "https://huggingface.co/PaddlePaddle/devanagari_PP-OCRv5_mobile_rec_onnx/resolve/251aec19e36739540d35e2cc943f6aa7503b98e5/inference.onnx",
+      "size": 7912311,
+      "sha256": "cb789212ce96c69d3e74728ae4309d179281d68cb3945d0616b67cafab41c986"
+    },
+    "dictionary": {
+      "file": "devanagari.dict.json",
+      "entries": 568,
+      "size": 3083,
+      "sha256": "2e16417f3b2815630f211ba5a8f328ea1e46e1abaf2be02c6acc7afd1fa2c6aa",
+      "source": {
+        "url": "https://huggingface.co/PaddlePaddle/devanagari_PP-OCRv5_mobile_rec_onnx/resolve/251aec19e36739540d35e2cc943f6aa7503b98e5/inference.yml",
+        "size": 5027,
+        "sha256": "9bd172dd26440c8ce94d1cde5d5baea6aefdc7cf3c5c8492e0beedef656d4e54"
+      }
+    },
+    "license": "Apache-2.0",
+    "tags": [
+      "hi",
+      "mr"
+    ]
+  },
+  {
+    "id": "ta",
+    "model": {
+      "url": "https://huggingface.co/PaddlePaddle/ta_PP-OCRv5_mobile_rec_onnx/resolve/0db89798af0d5218fad9ea7ace0557526e9077f1/inference.onnx",
+      "size": 7885691,
+      "sha256": "c6d2b682d2a0ea4cb1fccdba295976f93fd439964d16cdc666cadef531accbee"
+    },
+    "dictionary": {
+      "file": "ta.dict.json",
+      "entries": 513,
+      "size": 2753,
+      "sha256": "526430cb8303ea83a163d7d6e170f2c90dbd0789156b77315e09ce1e2a13498c",
+      "source": {
+        "url": "https://huggingface.co/PaddlePaddle/ta_PP-OCRv5_mobile_rec_onnx/resolve/0db89798af0d5218fad9ea7ace0557526e9077f1/inference.yml",
+        "size": 4579,
+        "sha256": "88a28f5a1bb30cabe38a0985cb5e6619fa4f0c7c78e57a08274674228c5219a6"
+      }
+    },
+    "license": "Apache-2.0",
+    "tags": [
+      "ta"
+    ]
+  },
+  {
+    "id": "te",
+    "model": {
+      "url": "https://huggingface.co/PaddlePaddle/te_PP-OCRv5_mobile_rec_onnx/resolve/f1197c83430241c58c64b0952b3a80366d04eeba/inference.onnx",
+      "size": 7898759,
+      "sha256": "8238bfc46d4cffe720ed6706e3842802467343497428693ff2bfb4e6b3caa36b"
+    },
+    "dictionary": {
+      "file": "te.dict.json",
+      "entries": 540,
+      "size": 2915,
+      "sha256": "d35de125a47051bc360bb411a09ccd8790e8b30da94089229a0b278950209157",
+      "source": {
+        "url": "https://huggingface.co/PaddlePaddle/te_PP-OCRv5_mobile_rec_onnx/resolve/f1197c83430241c58c64b0952b3a80366d04eeba/inference.yml",
+        "size": 4795,
+        "sha256": "acebbe53f1831bf28ddfed75aedf58225d7aa5d09100c1d5a9140a2a53b137ce"
+      }
+    },
+    "license": "Apache-2.0",
+    "tags": [
+      "te"
+    ]
+  }
+]

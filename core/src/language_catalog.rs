@@ -103,10 +103,30 @@ impl LanguageCatalog {
     }
 }
 
-/// The `languages` reply.
+/// Catalog fields shared by all installations.
 pub fn reply() -> Value {
     let catalog = LanguageCatalog::shipped();
     json!({"version": catalog.schema_version, "languages": catalog.languages})
+}
+
+pub(crate) async fn partition_reply(
+    root: &std::path::Path,
+) -> Result<Value, crate::protocol::Error> {
+    #[cfg(feature = "ppocr")]
+    let packs = {
+        let root = root.to_owned();
+        tokio::task::spawn_blocking(move || crate::ocr_packs::catalog(&root))
+            .await
+            .map_err(|e| e.to_string())??
+    };
+    #[cfg(not(feature = "ppocr"))]
+    let packs = {
+        let _ = root;
+        Vec::<Value>::new()
+    };
+    let mut result = reply();
+    result["packs"] = Value::Array(packs);
+    Ok(result)
 }
 
 fn parse(text: &str) -> Result<LanguageCatalog, String> {

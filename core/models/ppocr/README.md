@@ -14,3 +14,23 @@ License 2.0. See [`licenses/paddleocr`](../../../licenses/paddleocr/).
 A test in `core/src/ocr/ppocr/tests.rs` pins the two model digests. Replacing a
 model is a recognition behaviour change: rerun the stability comparison in
 `docs/plans/2026-11-05-ocr-stability-experiment.md` before changing a digest.
+
+## PP-OCRv5 pack dictionaries
+
+The [pack manifest](../../config/ocr-packs.v1.json) pins each official ONNX
+model, its source YAML and the JSON dictionary in [packs](packs/).
+Core embeds the JSON and downloads only the ONNX. PaddlePaddle distributes
+all seven models and dictionaries under Apache-2.0.
+
+To reproduce a dictionary with Node and js-yaml 3 or 4, verify the pinned
+`inference.yml` size and SHA-256, then run the following in its directory.
+Use the manifest's filename in place of `korean.dict.json`. The YAML failsafe
+schema preserves digits, punctuation, whitespace and multi-character entries
+as strings. The UTF-8 output ends in one LF.
+
+```powershell
+node -e "const fs=require('fs'),y=require('js-yaml'); const d=y.load(fs.readFileSync('inference.yml','utf8'),{schema:y.FAILSAFE_SCHEMA}); fs.writeFileSync('korean.dict.json',JSON.stringify(d.PostProcess.character_dict)+'\n')"
+```
+
+Check the JSON size, SHA-256 and entry count against the manifest. Class zero
+is blank, dictionary entries start at class one, and the final class is a space.

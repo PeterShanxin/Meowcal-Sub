@@ -32,13 +32,15 @@ verifies, installs, repairs and shares HY-MT files.
   compiled into Core. Nothing that reads today needs a download after upgrade.
 - **Recognizer packs.** A pack is one PP-OCRv5 recognizer and its ordered
   dictionary. Core's embedded manifest pins each pack: revision-pinned source
-  URL, byte size and SHA-256 of both files, license, and the registry tags it
-  serves. Remote manifest refresh stays disabled (ADR-0002). Adding or
+  URL, byte size and SHA-256 of the model and source YAML, the embedded
+  dictionary's size and SHA-256, license, and the registry tags it serves.
+  Core embeds the ordered dictionary as a UTF-8 JSON array. Remote manifest
+  refresh stays disabled (ADR-0002). Adding or
   replacing a pack is a Core release.
-- **Install.** Core downloads a pack only on an explicit user request: a Setup
+- **Install.** Core downloads the model only on an explicit user request: a Setup
   choice, a Settings action, or accepting an offer when a chosen source
-  language needs it. It installs model and dictionary together, verifies both
-  before promotion, and stores them in the client partition (ADR-0005).
+  language needs it. It verifies the model before promotion and stores it
+  in the client partition (ADR-0005).
 - **Kept across upgrades.** When a new Core version prepares its partition, it
   imports every pack installed in the previous partition that its manifest
   still pins, before storage reclaim removes that partition, whether or not

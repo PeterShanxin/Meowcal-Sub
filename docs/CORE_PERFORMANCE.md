@@ -17,6 +17,22 @@ Core OCR with a language tag. PP-OCRv6 recognition was measured separately in
 [the OCR stability experiment](plans/2026-11-05-ocr-stability-experiment.md);
 those numbers are not comparable with this benchmark's.
 
+## Recognizer pack crop timing
+
+With the [spike models and synthetic frames](plans/2026-12-11-ocr-language-pack-spike.md#reproduction-and-limits)
+under `C:\tmp\ocr-spike`, run the offline pack checks from the repository root:
+
+```powershell
+cargo test --offline --locked --release --manifest-path core/Cargo.toml --lib real_pack_ -- --ignored --nocapture --test-threads=1
+```
+
+The Korean check compares full-frame text with all ten reference lines after
+two partition upgrades. It measures recognition on the detected crops at two
+threads, with a warm-up and no translation worker. It prints the median and
+nearest-rank p95 for the pack and the embedded reader. Reader admission also
+requires the full application measurements defined by
+[ADR-0012](adr/0012-downloadable-ocr-recognizer-packs.md).
+
 ## Repeatable comparison
 
 Use identical Windows hardware, installed OCR languages and synthetic fixtures

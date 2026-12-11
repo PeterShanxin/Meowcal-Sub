@@ -16,6 +16,7 @@
 
 mod detect;
 mod image;
+mod pack;
 mod recognize;
 
 use super::{frame_bytes, LineBox, LineConfidence, NativeResult, OcrError, PP_OCR_MAX_THREADS};
@@ -50,6 +51,7 @@ pub struct PpOcr {
     detector: Model,
     recognizer: Model,
     charset: Vec<String>,
+    pack: Option<pack::LoadedPack>,
     threads: usize,
     options: RunOptions,
 }
@@ -76,6 +78,7 @@ impl PpOcr {
         Ok(Self {
             detector: load(DETECTOR)?,
             recognizer: load(RECOGNIZER)?,
+            pack: None,
             // CTC class 0 is the blank; the space class follows the dictionary.
             charset: CHARSET.lines().chain([" "]).map(str::to_owned).collect(),
             threads,
@@ -186,14 +189,20 @@ impl PpOcr {
         let mut read = vec![(String::new(), 0.0); crops.len()];
         for chunk in order.chunks(recognize::BATCH_SIZE) {
             let members: Vec<&Bgr> = chunk.iter().map(|&index| &crops[index]).collect();
-            let batch = recognize::batch(&members);
+            let batch = recognize::batch(&members, self.pack.is_some());
             let input = Tensor::from_data(
                 &[batch.count, 3, recognize::LINE_HEIGHT, batch.width],
                 batch.data,
             );
-            let output = self.run(&self.recognizer, input)?;
+            let (model, charset) = self
+                .pack
+                .as_ref()
+                .map_or((&self.recognizer, &self.charset), |p| {
+                    (&p.model, &p.charset)
+                });
+            let output = self.run(model, input)?;
             let shape = output.shape().to_vec();
-            if shape.len() != 3 || shape[0] != batch.count || shape[2] != self.charset.len() + 1 {
+            if shape.len() != 3 || shape[0] != batch.count || shape[2] != charset.len() + 1 {
                 return Err(recognition_error(format!(
                     "recognizer output shape {shape:?}"
                 )));
@@ -204,7 +213,7 @@ impl PpOcr {
                 read[index] = recognize::decode(
                     &probabilities[position * row..(position + 1) * row],
                     shape[2],
-                    &self.charset,
+                    charset,
                 );
             }
         }
@@ -256,6 +265,9 @@ fn crop(image: &Bgr, text: &TextBox) -> Bgr {
     }
 }
 
+#[cfg(test)]
+#[path = "pack_tests.rs"]
+mod pack_tests;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;

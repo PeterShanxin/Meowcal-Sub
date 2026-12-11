@@ -28,6 +28,7 @@ pub fn capabilities() -> Vec<&'static str> {
             crate::language_catalog::CAPABILITY,
         ])
         .chain(cfg!(feature = "ppocr").then_some(crate::ocr::PP_OCR_CAPABILITY))
+        .chain(cfg!(feature = "ppocr").then_some("ocrRecognizerPacks"))
         .collect()
 }
 

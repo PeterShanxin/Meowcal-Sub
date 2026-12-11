@@ -8,3 +8,16 @@ Apache License, Version 2.0, which is distributed with this notice.
 Files, unmodified:
   PP-OCRv6_det_small.onnx  SHA-256 090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f
   PP-OCRv6_rec_small.onnx  SHA-256 6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884
+
+Optional PP-OCRv5 mobile recognition models and their character dictionaries
+are distributed by PaddlePaddle under the Apache License, Version 2.0.
+Core embeds the dictionaries converted from inference.yml to JSON. Core uses
+the official ONNX models without modification.
+
+  korean_PP-OCRv5_mobile_rec     PaddlePaddle, Apache-2.0
+  eslav_PP-OCRv5_mobile_rec      PaddlePaddle, Apache-2.0
+  cyrillic_PP-OCRv5_mobile_rec   PaddlePaddle, Apache-2.0
+  th_PP-OCRv5_mobile_rec         PaddlePaddle, Apache-2.0
+  devanagari_PP-OCRv5_mobile_rec PaddlePaddle, Apache-2.0
+  ta_PP-OCRv5_mobile_rec         PaddlePaddle, Apache-2.0
+  te_PP-OCRv5_mobile_rec         PaddlePaddle, Apache-2.0

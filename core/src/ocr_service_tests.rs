@@ -4,6 +4,7 @@ fn frame(width: u32, stride: u32) -> Frame {
     Frame {
         engine: Engine::Windows,
         language: None,
+        recognizer: None,
         max_threads: None,
         width,
         height: 1,
