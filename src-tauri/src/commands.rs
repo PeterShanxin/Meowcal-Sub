@@ -287,18 +287,18 @@ pub async fn start_translation(
         .session_lifecycle
         .lock_for_start(id, &state.startup_gate)
         .await?;
-    info!("Starting translation...");
+    let config = lock_or_recover(&state.config).clone();
+    let reader = crate::session_languages::reader_for_start(&config).await?;
     let selection =
         overlay::preparation::for_capture(&app, &state, &mut preparation, id, shortcut_monitor)
             .await?;
-    let config = lock_or_recover(&state.config).clone();
     let session_id = state.pipeline_clock.begin_session();
     preparation.started(
         &app,
         &state.pipeline_clock,
         crate::active_session::ActiveSession::new(session_id, request_id, config.clone()),
     )?;
-    crate::capture_loop::launch(app, &state, selection, session_id, config, None);
+    crate::capture_loop::launch(app, &state, selection, session_id, config, reader, None);
     Ok(())
 }
 

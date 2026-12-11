@@ -1,5 +1,6 @@
 use super::chat_wire::{ChatCompletionRequest, ChatCompletionResponse};
 use super::{LlmError, ReadyState};
+use crate::language_catalog::canonical_tag;
 
 pub(super) fn runs_on_cpu(config: &crate::config::LocalEngineConfig) -> bool {
     config.managed_runtime.is_some()
@@ -110,8 +111,8 @@ pub(super) async fn complete_translation(
         response,
         request.max_tokens,
         &source,
-        source_language,
-        target_language,
+        canonical_tag(source_language),
+        canonical_tag(target_language),
         used_context,
     )
 }

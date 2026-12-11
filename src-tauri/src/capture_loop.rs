@@ -21,6 +21,7 @@ pub(crate) fn launch(
     selection: CaptureSelection,
     session_id: u64,
     config: AppConfig,
+    reader: crate::ocr::SessionReader<'static>,
     prepared_ocr: Option<crate::ocr::CoreOcr>,
 ) {
     let pipeline_clock = Arc::clone(&state.pipeline_clock);
@@ -35,7 +36,6 @@ pub(crate) fn launch(
     crate::core_client::idle::capture_started();
     *lock_or_recover(&state.is_running) = true;
     let recognition_mode = crate::ocr::RecognitionMode::from_config(&translation_config);
-    let ocr_engine = crate::ocr::session_engine(translation_config.ocr.engine, &source_language);
     let strictness = translation_config.ocr.validation_strictness;
     let min_chars = strictness.min_significant_chars();
     let eligibility = translation_config.eligibility();
@@ -96,8 +96,8 @@ pub(crate) fn launch(
             }
         }
 
-        let Some(ocr) = prepared_ocr
-            .or_else(|| crate::pipeline_ocr::open(&app, ocr_engine, &source_language, session_id))
+        let Some(ocr) =
+            prepared_ocr.or_else(|| crate::pipeline_ocr::open(&app, reader, session_id))
         else {
             return;
         };

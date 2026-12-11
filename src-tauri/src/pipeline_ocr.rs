@@ -2,7 +2,7 @@
 
 use crate::event_payloads::CaptureStatusPayload;
 use crate::ocr::CoreOcr;
-use meowcal_core::ocr::Engine;
+use crate::ocr::SessionReader;
 use tauri::{AppHandle, Emitter};
 use tracing::{info, warn};
 
@@ -27,14 +27,9 @@ pub(crate) fn log_rejection(
 ///
 /// When Windows OCR has no recognizer for `source_language`, this falls back
 /// to the user-profile languages.
-pub(crate) fn open(
-    app: &AppHandle,
-    engine: Engine,
-    source_language: &str,
-    session_id: u64,
-) -> Option<CoreOcr> {
-    if engine == Engine::PpOcrV6 {
-        return match CoreOcr::pp_ocr() {
+pub(crate) fn open(app: &AppHandle, reader: SessionReader<'_>, session_id: u64) -> Option<CoreOcr> {
+    let SessionReader::Windows(source_language) = reader else {
+        return match reader.open() {
             Ok(ocr) => {
                 info!("OCR initialized with PP-OCRv6");
                 Some(ocr)
@@ -58,8 +53,8 @@ pub(crate) fn open(
                 None
             }
         };
-    }
-    match CoreOcr::with_language(source_language) {
+    };
+    match reader.open() {
         Ok(ocr) => {
             info!("OCR initialized with language: {}", source_language);
             Some(ocr)

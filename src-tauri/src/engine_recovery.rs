@@ -72,7 +72,13 @@ pub fn configure_core(
     )?;
     crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only)?;
 
-    let status = crate::core_client::status_blocking()?;
+    let status = match crate::core_client::status_blocking() {
+        Ok(status) => status,
+        Err(error) => {
+            tracing::warn!(%error, "Core unavailable at startup");
+            return Ok(());
+        }
+    };
     if status.installed {
         persist_core_status(app, config, status)?;
     }

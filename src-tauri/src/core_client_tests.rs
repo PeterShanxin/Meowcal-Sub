@@ -93,13 +93,16 @@ fn release_pin_handshake_requires_its_exact_version() {
     let hello = HelloResult {
         version: "0.1.1".into(),
         api: API_VERSION,
-        capabilities: meowcal_core::protocol::CAPABILITIES
+        capabilities: meowcal_core::protocol::capabilities()
             .iter()
             .map(|capability| (*capability).to_string())
             .collect(),
     };
     assert!(hello_is_compatible(&hello, "0.1.1"));
     assert!(!hello_is_compatible(&hello, "0.1.0"));
+    let mut missing = hello;
+    missing.capabilities.retain(|c| c != "languageCatalog");
+    assert!(!hello_is_compatible(&missing, "0.1.1"));
 }
 
 #[test]
@@ -248,6 +251,8 @@ async fn real_core_handshake_status_and_shutdown() {
     ));
     register_headless(Some(storage.clone()), Vec::new()).expect("register real Core");
 
+    let _shutdown = scopeguard::guard((), |_| shutdown_owned());
+    crate::language_catalog::verify_released_catalog().await;
     let status = status().await.expect("Core handshake and status");
     assert_eq!(status.version, CORE_VERSION);
     assert!(!status.ready);

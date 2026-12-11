@@ -1,6 +1,8 @@
 //! Bounded source/context prompts for HY-MT translation.
 
 use super::text_utils::is_cjk_compactable_char;
+use super::LlmError;
+use crate::language_catalog::{self, Catalog};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PromptTemplateLanguage {
@@ -23,20 +25,45 @@ pub struct BuiltPrompt {
     pub used_context: bool,
 }
 
-pub fn build_subtitle_translation_prompt(
+pub async fn build_subtitle_translation_prompt(
     source_text: &str,
     src_lang: Option<&str>,
     tgt_lang: &str,
     context_text: Option<&str>,
     options: PromptRouterOptions,
-) -> Option<BuiltPrompt> {
+) -> Result<Option<BuiltPrompt>, LlmError> {
+    let catalog = language_catalog::get().await.map_err(LlmError::ApiError)?;
+    build_prompt(
+        catalog,
+        source_text,
+        src_lang,
+        tgt_lang,
+        context_text,
+        options,
+    )
+}
+
+fn build_prompt(
+    catalog: &Catalog,
+    source_text: &str,
+    src_lang: Option<&str>,
+    tgt_lang: &str,
+    context_text: Option<&str>,
+    options: PromptRouterOptions,
+) -> Result<Option<BuiltPrompt>, LlmError> {
     let cleaned_source = clean_source_text(source_text);
     if cleaned_source.is_empty() {
-        return None;
+        return Ok(None);
     }
-
-    let src_primary = src_lang.and_then(primary_lang);
-    let tgt_primary = primary_lang(tgt_lang).unwrap_or_else(|| "und".to_string());
+    let target = catalog
+        .resolve(tgt_lang)
+        .or_else(|| catalog.resolve(&crate::ocr::normalize_language_tag(tgt_lang)))
+        .filter(|l| l.translation)
+        .ok_or_else(|| LlmError::ApiError("INVALID_LANGUAGE_PAIR".into()))?;
+    let src_primary = src_lang
+        .map(|s| catalog.resolve(s).map_or(s, |l| &l.tag))
+        .and_then(primary_lang);
+    let tgt_primary = primary_lang(&target.tag).unwrap_or_default();
     let template_language = if is_zh_family(&tgt_primary)
         || src_primary.as_deref().map(is_zh_family).unwrap_or(false)
     {
@@ -45,19 +72,17 @@ pub fn build_subtitle_translation_prompt(
         PromptTemplateLanguage::English
     };
 
-    let target_label = target_language_label(tgt_lang, template_language);
-
     let clipped_source = truncate_chars(&cleaned_source, options.max_source_chars);
     if options.retry_wrong_language {
-        let target = target_language_label(tgt_lang, PromptTemplateLanguage::English);
-        return Some(BuiltPrompt {
+        let target = &target.prompt_name.en;
+        return Ok(Some(BuiltPrompt {
             prompt: format!(
                 "Translate into {target}. Output only the {target} translation, \
                  without copying the source or adding explanations:\n\n{clipped_source}"
             ),
             template_language: PromptTemplateLanguage::English,
             used_context: false,
-        });
+        }));
     }
 
     let context = if options.enable_context {
@@ -68,6 +93,25 @@ pub fn build_subtitle_translation_prompt(
             .filter(|value| !value.is_empty())
     } else {
         None
+    };
+
+    Ok(Some(render_prompt(
+        template_language,
+        target,
+        context.as_deref(),
+        &clipped_source,
+    )))
+}
+
+fn render_prompt(
+    template_language: PromptTemplateLanguage,
+    target: &language_catalog::Language,
+    context: Option<&str>,
+    clipped_source: &str,
+) -> BuiltPrompt {
+    let target_label = match template_language {
+        PromptTemplateLanguage::Chinese => &target.prompt_name.zh,
+        PromptTemplateLanguage::English => &target.prompt_name.en,
     };
 
     let (used_context, prompt) = match (template_language, context) {
@@ -102,11 +146,11 @@ pub fn build_subtitle_translation_prompt(
         ),
     };
 
-    Some(BuiltPrompt {
+    BuiltPrompt {
         prompt,
         template_language,
         used_context,
-    })
+    }
 }
 
 /// Rejects cleaned noise while allowing a single CJK character.
@@ -267,57 +311,6 @@ pub fn primary_lang(tag: &str) -> Option<String> {
 
 pub fn is_zh_family(primary: &str) -> bool {
     matches!(primary, "zh" | "yue")
-}
-
-/// True for a Chinese tag written in Traditional characters: a `Hant` script
-/// subtag, or a Taiwan, Hong Kong or Macau region without a `Hans` subtag.
-fn is_traditional_chinese(tag: &str) -> bool {
-    let mut subtags = tag.trim().split(['-', '_']).map(str::to_ascii_lowercase);
-    if subtags.next().as_deref() != Some("zh") {
-        return false;
-    }
-    let rest: Vec<String> = subtags.collect();
-    if rest.iter().any(|subtag| subtag == "hans") {
-        return false;
-    }
-    rest.iter()
-        .any(|subtag| matches!(subtag.as_str(), "hant" | "tw" | "hk" | "mo"))
-}
-
-fn target_language_label(tag: &str, template_language: PromptTemplateLanguage) -> String {
-    if is_traditional_chinese(tag) {
-        return match template_language {
-            PromptTemplateLanguage::Chinese => "繁体中文",
-            PromptTemplateLanguage::English => "Traditional Chinese",
-        }
-        .to_string();
-    }
-    let primary = primary_lang(tag).unwrap_or_else(|| "und".to_string());
-    let primary = primary.as_str();
-    match template_language {
-        PromptTemplateLanguage::Chinese => match primary {
-            "zh" => "中文".to_string(),
-            "yue" => "粤语".to_string(),
-            "en" => "英语".to_string(),
-            "ja" => "日语".to_string(),
-            "ko" => "韩语".to_string(),
-            "fr" => "法语".to_string(),
-            "de" => "德语".to_string(),
-            "es" => "西班牙语".to_string(),
-            _ => primary.to_string(),
-        },
-        PromptTemplateLanguage::English => match primary {
-            "zh" => "Chinese".to_string(),
-            "yue" => "Cantonese".to_string(),
-            "en" => "English".to_string(),
-            "ja" => "Japanese".to_string(),
-            "ko" => "Korean".to_string(),
-            "fr" => "French".to_string(),
-            "de" => "German".to_string(),
-            "es" => "Spanish".to_string(),
-            _ => primary.to_string(),
-        },
-    }
 }
 
 #[cfg(test)]

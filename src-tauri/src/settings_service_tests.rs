@@ -244,7 +244,14 @@ fn an_explicit_home_edit_racing_start_must_write_its_pair_or_report_failure() {
     assert!(home_pair_policy(&submitted, &live, true, Some(false)).is_err());
     assert!(!home_pair_policy(&submitted, &live, false, Some(false)).unwrap());
     assert!(home_pair_policy(&submitted, &live, true, Some(true)).unwrap());
-    assert!(!home_pair_policy(&live, &live, true, Some(false)).unwrap());
+    assert!(home_pair_policy(&live, &live, true, Some(false)).unwrap());
+    crate::language_catalog::fixture();
+    let aliases = AppConfig {
+        source_language: "en".into(),
+        target_language: "zh-Hans".into(),
+        ..live.clone()
+    };
+    assert!(home_pair_policy(&aliases, &live, true, Some(false)).unwrap());
 }
 
 #[test]

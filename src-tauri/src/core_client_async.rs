@@ -8,6 +8,19 @@ use serde_json::{json, Value};
 
 pub(crate) const CUE_TIMEOUT: &str = "CORE_CUE_TIMEOUT";
 
+// The OCR connection stays available while a model operation holds TRANSLATION.
+pub(crate) async fn read_language_catalog() -> Result<crate::language_catalog::Catalog, String> {
+    call_async(
+        &super::OCR,
+        "languages",
+        json!({}),
+        Duration::from_secs(5),
+        None,
+        false,
+    )
+    .await
+}
+
 pub async fn check_repair(
     require_translation: bool,
     allow_download: bool,

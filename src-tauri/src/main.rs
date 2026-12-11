@@ -100,6 +100,7 @@ fn main() {
             commands::is_translation_running,
             commands::get_system_info,
             commands::get_ocr_languages,
+            meowcal_sub::language_catalog::get_subtitle_languages,
             commands::install_ocr_language,
             commands::list_translation_backends,
             commands::get_translation_diagnostics,
@@ -153,12 +154,17 @@ fn main() {
             info!("Setting up system tray...");
 
             // Register the shared Core before reading migration settings or starting it.
-            meowcal_sub::core_client::register(app.handle()).map_err(std::io::Error::other)?;
+            let core = meowcal_sub::core_client::register(app.handle());
 
             // Preserve old install locations so Core can verify and import them.
             let mut loaded_config = meowcal_sub::engine_recovery::load_with_engine(app.handle());
-            meowcal_sub::engine_recovery::configure_core(app.handle(), &mut loaded_config)
-                .map_err(std::io::Error::other)?;
+            match core {
+                Ok(()) => {
+                    meowcal_sub::engine_recovery::configure_core(app.handle(), &mut loaded_config)
+                        .map_err(std::io::Error::other)?
+                }
+                Err(error) => tracing::warn!(%error, "Core registration failed"),
+            }
 
             {
                 let state = app.state::<AppState>();

@@ -170,8 +170,8 @@ impl TranslationAttemptRunner {
                     if let Err(reason) = validate_translation_output(
                         &sent,
                         &translated,
-                        source_language,
-                        target_language,
+                        crate::language_catalog::canonical_tag(source_language),
+                        crate::language_catalog::canonical_tag(target_language),
                         self.policy.eligibility,
                     ) {
                         lock_or_recover(&self.diagnostics).record_error(

@@ -246,14 +246,16 @@ fn home_pair_policy(
     running: bool,
     preserve: Option<bool>,
 ) -> Result<bool, String> {
-    if preserve == Some(false)
-        && running
-        && (submitted.source_language != live.source_language
-            || submitted.target_language != live.target_language)
-    {
-        return Err(
-            "Translation has started. Stop translation and retry the language change.".into(),
-        );
+    use crate::language_catalog::canonical_tag;
+    if preserve == Some(false) && running {
+        if canonical_tag(&submitted.source_language) != canonical_tag(&live.source_language)
+            || canonical_tag(&submitted.target_language) != canonical_tag(&live.target_language)
+        {
+            return Err(
+                "Translation has started. Stop translation and retry the language change.".into(),
+            );
+        }
+        return Ok(true);
     }
     Ok(preserve.unwrap_or(running))
 }

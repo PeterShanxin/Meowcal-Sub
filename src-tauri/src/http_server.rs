@@ -56,10 +56,6 @@ impl Default for HttpAppState {
     }
 }
 
-// =============================================================================
-// API RESPONSE TYPES
-// =============================================================================
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemInfo {
@@ -117,7 +113,6 @@ async fn health() -> impl IntoResponse {
     }))
 }
 
-/// GET /api/system-info - Get system information
 async fn get_system_info() -> impl IntoResponse {
     let is_arm64 = cfg!(target_arch = "aarch64");
     let is_copilot_plus = is_arm64 && cfg!(target_os = "windows");
@@ -133,7 +128,6 @@ async fn get_system_info() -> impl IntoResponse {
     })
 }
 
-/// GET /api/ocr/languages - List installed OCR language packs
 async fn get_ocr_languages_http() -> impl IntoResponse {
     use crate::ocr::CoreOcr;
     let result = tokio::task::spawn_blocking(CoreOcr::available_languages).await;
@@ -320,10 +314,6 @@ async fn set_capture_region(
     Json(serde_json::json!({ "success": true }))
 }
 
-// =============================================================================
-// SERVER SETUP
-// =============================================================================
-
 /// Create the HTTP router with all API endpoints
 pub fn create_router(state: HttpAppState) -> Router {
     // CORS layer to allow browser access
@@ -333,31 +323,34 @@ pub fn create_router(state: HttpAppState) -> Router {
         .allow_headers(Any);
 
     Router::new()
-        // Health check
         .route("/api/health", get(health))
-        // System info
         .route("/api/system-info", get(get_system_info))
-        // Settings
         .route("/api/settings", get(get_settings))
         .route("/api/settings", post(save_settings))
         .route(
             "/api/ui-language",
             post(crate::http_config::set_ui_language),
         )
-        // Translation diagnostics
         .route(
             "/api/translation/diagnostics",
             get(get_translation_diagnostics),
         )
-        // Local translation engine
         .route("/api/engine/models", get(list_engine_models))
         .route("/api/engine/status", get(get_engine_status))
         .route("/api/engine/refresh", post(refresh_engine_status))
         .route("/api/engine/prepare", post(prepare_engine))
         .route("/api/engine/make-ready", post(make_engine_ready))
-        // Capture region
         .route("/api/capture-region", get(get_capture_region))
         .route("/api/capture-region", post(set_capture_region))
+        .route(
+            "/api/subtitle-languages",
+            get(|| async {
+                crate::language_catalog::entries()
+                    .await
+                    .map(Json)
+                    .map_err(|detail| (StatusCode::SERVICE_UNAVAILABLE, detail))
+            }),
+        )
         // OCR language management
         .route("/api/ocr/languages", get(get_ocr_languages_http))
         .route("/api/ocr/install-language", post(ocr_install_not_available))
@@ -379,6 +372,12 @@ pub fn create_router(state: HttpAppState) -> Router {
 /// Start the HTTP server on the specified port
 pub async fn start_server(port: u16) -> Result<(), Box<dyn std::error::Error>> {
     let state = HttpAppState::new();
+    // Browser development and smoke tests keep Core beside their isolated config.
+    let storage = std::path::absolute(state.config_path.with_file_name("browser-core"))?;
+    if let Err(error) = crate::core_client::register_headless(Some(storage), Vec::new()) {
+        tracing::warn!(%error, "Browser Core unavailable");
+    }
+    let _shutdown = scopeguard::guard((), |_| crate::core_client::shutdown_owned());
     let app = create_router(state);
 
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
@@ -389,7 +388,11 @@ pub async fn start_server(port: u16) -> Result<(), Box<dyn std::error::Error>> {
     let bound = listener.local_addr()?;
     info!("🌐 HTTP API server listening on http://{}", bound);
 
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await?;
 
     Ok(())
 }

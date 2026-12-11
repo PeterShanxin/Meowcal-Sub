@@ -1,5 +1,23 @@
 use super::*;
 
+pub(super) fn test_prompt(
+    source: &str,
+    from: Option<&str>,
+    to: &str,
+    context: Option<&str>,
+    options: PromptRouterOptions,
+) -> Option<BuiltPrompt> {
+    build_prompt(
+        language_catalog::fixture(),
+        source,
+        from,
+        to,
+        context,
+        options,
+    )
+    .unwrap()
+}
+
 fn options(retry_wrong_language: bool) -> PromptRouterOptions {
     PromptRouterOptions {
         enable_context: false,
@@ -13,14 +31,7 @@ fn options(retry_wrong_language: bool) -> PromptRouterOptions {
 fn traditional_chinese_targets_name_traditional_characters() {
     for (source, src_lang) in [("こんにちは", "ja-JP"), ("Hello", "en-US")] {
         for target in ["zh-TW", "zh-Hant", "zh-Hant-TW", "zh-HK"] {
-            let built = build_subtitle_translation_prompt(
-                source,
-                Some(src_lang),
-                target,
-                None,
-                options(false),
-            )
-            .unwrap();
+            let built = test_prompt(source, Some(src_lang), target, None, options(false)).unwrap();
             assert_eq!(built.template_language, PromptTemplateLanguage::Chinese);
             assert!(
                 built.prompt.starts_with("将以下文本翻译为繁体中文"),
@@ -34,9 +45,7 @@ fn traditional_chinese_targets_name_traditional_characters() {
 #[test]
 fn simplified_chinese_targets_keep_the_chinese_label() {
     for target in ["zh-CN", "zh", "zh-Hans", "zh-Hans-TW"] {
-        let built =
-            build_subtitle_translation_prompt("Hello", Some("en-US"), target, None, options(false))
-                .unwrap();
+        let built = test_prompt("Hello", Some("en-US"), target, None, options(false)).unwrap();
         assert!(
             built.prompt.starts_with("将以下文本翻译为中文，"),
             "{target}: {}",
@@ -47,22 +56,18 @@ fn simplified_chinese_targets_keep_the_chinese_label() {
 
 #[test]
 fn wrong_language_retry_names_traditional_chinese() {
-    let built =
-        build_subtitle_translation_prompt("Hello", Some("en-US"), "zh-TW", None, options(true))
-            .unwrap();
+    let built = test_prompt("Hello", Some("en-US"), "zh-TW", None, options(true)).unwrap();
     assert!(built.prompt.starts_with(
         "Translate into Traditional Chinese. Output only the Traditional Chinese translation"
     ));
 
-    let simplified =
-        build_subtitle_translation_prompt("Hello", Some("en-US"), "zh-CN", None, options(true))
-            .unwrap();
+    let simplified = test_prompt("Hello", Some("en-US"), "zh-CN", None, options(true)).unwrap();
     assert!(simplified.prompt.starts_with("Translate into Chinese. "));
 }
 
 #[test]
 fn router_uses_cn_template_for_en_to_zh() {
-    let built = build_subtitle_translation_prompt(
+    let built = test_prompt(
         "Hello",
         Some("en-US"),
         "zh-CN",
@@ -82,7 +87,7 @@ fn router_uses_cn_template_for_en_to_zh() {
 
 #[test]
 fn router_uses_cn_template_for_zh_to_en() {
-    let built = build_subtitle_translation_prompt(
+    let built = test_prompt(
         "你好",
         Some("zh-CN"),
         "en-US",
@@ -102,7 +107,7 @@ fn router_uses_cn_template_for_zh_to_en() {
 
 #[test]
 fn router_uses_en_template_for_ja_to_en() {
-    let built = build_subtitle_translation_prompt(
+    let built = test_prompt(
         "こんにちは",
         Some("ja-JP"),
         "en",
@@ -124,7 +129,7 @@ fn router_uses_en_template_for_ja_to_en() {
 
 #[test]
 fn uses_context_template_when_enabled() {
-    let built = build_subtitle_translation_prompt(
+    let built = test_prompt(
         "He left.",
         Some("en"),
         "zh-CN",
@@ -188,7 +193,7 @@ fn is_untranslatable_text_accepts_valid_subtitle() {
 
 #[test]
 fn prompt_templates_match_hy_mt_contract() {
-    let built = build_subtitle_translation_prompt(
+    let built = test_prompt(
         "你好世界",
         Some("zh-CN"),
         "en-US",
@@ -206,7 +211,7 @@ fn prompt_templates_match_hy_mt_contract() {
         "将以下文本翻译为英语，注意只需要输出翻译后的结果，不要额外解释：\n\n你好世界"
     );
 
-    let built = build_subtitle_translation_prompt(
+    let built = test_prompt(
         "こんにちは",
         Some("ja-JP"),
         "en-US",
@@ -238,15 +243,9 @@ fn released_language_prompts_are_byte_identical() {
         ("de-DE", "德语", "German"),
     ] {
         let prompt = |source, retry| {
-            build_subtitle_translation_prompt(
-                "The bell rang.",
-                Some(source),
-                tag,
-                None,
-                options(retry),
-            )
-            .unwrap()
-            .prompt
+            test_prompt("The bell rang.", Some(source), tag, None, options(retry))
+                .unwrap()
+                .prompt
         };
         assert_eq!(
             prompt("zh-CN", false),
@@ -258,10 +257,20 @@ fn released_language_prompts_are_byte_identical() {
         assert_eq!(prompt("ja-JP", true), format!(
             "Translate into {en}. Output only the {en} translation, without copying the source or adding explanations:\n\nThe bell rang."
         ));
+        let english = format!("Translate the following segment into {en}, without additional explanation.\n\nThe bell rang.");
+        let target = language_catalog::fixture().resolve(tag).unwrap();
+        assert_eq!(
+            render_prompt(
+                PromptTemplateLanguage::English,
+                target,
+                None,
+                "The bell rang."
+            )
+            .prompt,
+            english
+        );
         if !tag.starts_with("zh") {
-            assert_eq!(prompt("ja-JP", false), format!(
-                "Translate the following segment into {en}, without additional explanation.\n\nThe bell rang."
-            ));
+            assert_eq!(prompt("ja-JP", false), english);
         }
     }
 }
