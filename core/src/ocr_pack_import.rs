@@ -85,13 +85,22 @@ pub(super) async fn snapshot(
 }
 
 pub(crate) async fn prepare(root: &Path) -> Result<(), String> {
-    carry_forward(root, &PACKS).await?;
-    // Core 0.3.0 slots contain the model only. Materialize their dictionaries
-    // offline even if this binary opens the very same version partition.
-    for pack in PACKS.iter() {
-        if pack.installed(root)? && !pack.dictionary_path(root)?.try_exists().map_err(io_error)? {
-            super::storage::repair(pack, root).await?;
-        }
+    prepare_packs(root, &PACKS).await
+}
+
+pub(super) async fn prepare_packs(root: &Path, packs: &[Pack]) -> Result<(), String> {
+    let mut result = carry_forward(root, packs).await;
+    for pack in packs {
+        result = result.and(backfill_dictionary(root, pack).await);
+    }
+    result
+}
+
+// Core 0.3.0 slots contain only the model, including when this binary opens
+// the same version partition. Their dictionaries can be restored offline.
+async fn backfill_dictionary(root: &Path, pack: &Pack) -> Result<(), String> {
+    if pack.installed(root)? && !pack.dictionary_path(root)?.try_exists().map_err(io_error)? {
+        super::storage::repair(pack, root).await?;
     }
     Ok(())
 }

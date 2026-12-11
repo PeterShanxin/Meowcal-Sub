@@ -299,6 +299,23 @@ async fn remove_refuses_a_leased_pack_and_leaves_its_sibling_available() {
 }
 
 #[tokio::test]
+async fn pending_import_without_a_source_still_backfills_a_model_only_pack() {
+    let base = Base::new();
+    let root = base.partition("sub1", "0.3.0");
+    let packs = [lookup("ta").unwrap().clone(), fixture()];
+    let [pending, legacy] = &packs;
+    seed_model_only(legacy, &root, b"model");
+    import::snapshot(&root, &packs, true).await.unwrap();
+    let markers = root.join("ocr-packs/.carry");
+    fs::File::create_new(markers.join(pending.identity_name())).unwrap();
+
+    let error = import::prepare_packs(&root, &packs).await.unwrap_err();
+    assert!(error.contains("no verified local copy"));
+    assert!(pending.pending(&root).unwrap());
+    assert!(legacy.valid(&root).await.unwrap());
+}
+
+#[tokio::test]
 async fn interrupted_carry_keeps_previous_partition_and_can_be_repaired() {
     let base = Base::new();
     let previous = base.partition("sub1", "1.0.0");
