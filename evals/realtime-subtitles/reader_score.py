@@ -26,7 +26,7 @@ def timings(samples):
 def leg(directory, truth, gate, reader):
     playback = json.loads((directory / "playback.json").read_text(encoding="utf-8"))
     trace = [json.loads(line) for line in (directory / "reads.jsonl").read_text(encoding="utf-8").splitlines()]
-    if playback["practiceOnly"] or playback["reader"] != reader or trace[0].get("reader") != reader:
+    if playback.get("practiceOnly", False) or playback["reader"] != reader or trace[0].get("reader") != reader:
         raise ValueError(f"Wrong session in {directory.name}")
     frames = playback["frames"]
     utc = [f["utc"] for f in frames]

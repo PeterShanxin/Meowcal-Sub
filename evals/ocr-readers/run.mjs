@@ -86,7 +86,7 @@ try {
       }
       console.log(id);
       await runLeg({player,playerPid,app,core,root,out:directory,tag:pair.tag,
-        reader,clip,practiceOnly:values.practice});
+        reader,clip,practiceOnly:identity.practiceOnly});
     }
   }
 } finally {await browser.close();}

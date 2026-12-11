@@ -12,6 +12,8 @@ from reader_score import combine, failures, leg
 
 def score(root):
     run = json.loads((root / "run.json").read_text(encoding="utf-8"))
+    if run["practiceOnly"]:
+        raise ValueError("Admission requires a full held-out run")
     gate = json.loads((HERE / "gate.json").read_text())
     rows = csv.DictReader((HERE / "dialogue.tsv").read_text(encoding="utf-8").splitlines(), delimiter="\t")
     truth = {r["tag"]: r for r in rows}

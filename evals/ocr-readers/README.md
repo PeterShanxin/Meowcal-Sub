@@ -40,6 +40,16 @@ WinRT OCR languages. Korean requires an installed Korean reader to finish
 the comparison.
 
 ```powershell
+Get-WindowsCapability -Online -Name 'Language.OCR*' | Select-Object Name, State
+```
+
+On ARM64, use native ARM64 Node, Python, Rust and Core. Check that
+`node -p process.arch` prints `arm64` and that `rustc -vV` reports the
+`aarch64-pc-windows-msvc` host. Use the same Windows fonts and record the
+generated media hashes. Install Pillow in the evaluation Python environment
+with `python -m pip install Pillow`.
+
+```powershell
 $root = 'C:\tmp\481'
 New-Item -ItemType Directory -Force "$root\temp" | Out-Null
 $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $env:LOCALAPPDATA 'ms-playwright'
