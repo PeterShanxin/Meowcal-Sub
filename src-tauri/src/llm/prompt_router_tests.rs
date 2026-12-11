@@ -224,3 +224,44 @@ fn prompt_templates_match_hy_mt_contract() {
         "Translate the following segment into English, without additional explanation.\n\nこんにちは"
     );
 }
+
+#[test]
+fn released_language_prompts_are_byte_identical() {
+    for (tag, zh, en) in [
+        ("zh-CN", "中文", "Chinese"),
+        ("zh-TW", "繁体中文", "Traditional Chinese"),
+        ("ja-JP", "日语", "Japanese"),
+        ("ko-KR", "韩语", "Korean"),
+        ("en-US", "英语", "English"),
+        ("es-ES", "西班牙语", "Spanish"),
+        ("fr-FR", "法语", "French"),
+        ("de-DE", "德语", "German"),
+    ] {
+        let prompt = |source, retry| {
+            build_subtitle_translation_prompt(
+                "The bell rang.",
+                Some(source),
+                tag,
+                None,
+                options(retry),
+            )
+            .unwrap()
+            .prompt
+        };
+        assert_eq!(
+            prompt("zh-CN", false),
+            format!(
+            "将以下文本翻译为{zh}，注意只需要输出翻译后的结果，不要额外解释：\n\nThe bell rang."
+        )
+        );
+        // Recovery uses the English instruction even for Chinese targets.
+        assert_eq!(prompt("ja-JP", true), format!(
+            "Translate into {en}. Output only the {en} translation, without copying the source or adding explanations:\n\nThe bell rang."
+        ));
+        if !tag.starts_with("zh") {
+            assert_eq!(prompt("ja-JP", false), format!(
+                "Translate the following segment into {en}, without additional explanation.\n\nThe bell rang."
+            ));
+        }
+    }
+}
