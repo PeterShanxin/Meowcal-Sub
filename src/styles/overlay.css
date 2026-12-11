@@ -20,7 +20,7 @@ body {
     height: 100%;
     background: transparent;
     overflow: hidden;
-    font-family: 'Segoe UI', sans-serif;
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
     -webkit-app-region: no-drag;
 
     /* CRITICAL: Let clicks pass through the transparent overlay window */
