@@ -129,6 +129,10 @@ fn copied_sentences_and_a_third_script_are_still_the_wrong_language() {
         ("Open YouTube now.", "YouTube ကိုဖွင့်ပါ", "mn"),
         ("我们走吧。", "我们走吧。", "th"),
         ("Hello there", "Hello there", "ar"),
+        // A short phrase copied back without its punctuation is not a kept name.
+        ("Hello there.", "Hello there", "zh"),
+        ("Please open the door.", "open the door", "zh"),
+        ("Please open the door.", "open the door", "ar"),
         // A third script outweighs a stray target letter.
         ("We are leaving.", "我们现在就走吧 ok", "es"),
     ];

@@ -295,6 +295,11 @@ fn keeps_a_latin_name(source_text: &str, translated: &str) -> bool {
     let kept = translated.trim();
     kept != source_text.trim()
         && kept.split_whitespace().count() <= 3
+        // Every word must look like a name, acronym or number, so a short phrase
+        // copied back without its punctuation (`open the door`) is not exempt.
+        && kept
+            .split_whitespace()
+            .all(|word| word.chars().any(|ch| ch.is_uppercase() || ch.is_ascii_digit()))
         && kept.chars().any(char::is_alphabetic)
         && kept
             .chars()
