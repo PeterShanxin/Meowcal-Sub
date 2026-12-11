@@ -14,6 +14,7 @@
 //! - detection boxes are axis-aligned and sized differently, as `detect.rs`
 //!   describes.
 
+mod arabic;
 mod detect;
 mod image;
 mod pack;
@@ -126,10 +127,11 @@ impl PpOcr {
         let mut lines = Vec::new();
         let mut boxes = Vec::new();
         let mut line_confidence = Vec::new();
-        for (text_box, (text, score)) in found.iter().zip(read) {
-            if score < MIN_LINE_SCORE || text.trim().is_empty() {
-                continue;
-            }
+        let accepted = found
+            .into_iter()
+            .zip(read)
+            .filter(|(_, (text, score))| !(*score < MIN_LINE_SCORE || text.trim().is_empty()));
+        let append = |(text_box, (text, score)): (TextBox, (String, f32))| {
             let y = |value: i32| (value as f32 * scale_y).min(original.height as f32);
             let x = |value: i32| (value as f32 * scale_x).min(original.width as f32);
             lines.push(text);
@@ -140,6 +142,11 @@ impl PpOcr {
                 width: x(text_box.x1) - x(text_box.x0),
                 height: y(text_box.y1) - y(text_box.y0),
             });
+        };
+        if self.pack.as_ref().is_some_and(|p| p.pin.script == "Arab") {
+            arabic::logical_rows(accepted).into_iter().for_each(append);
+        } else {
+            accepted.for_each(append);
         }
         Ok(NativeResult {
             text: lines.join("\n"),

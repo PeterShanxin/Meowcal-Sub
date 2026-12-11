@@ -6,7 +6,7 @@ does not depend on Tauri or either application executable. Source is licensed
 under AGPL-3.0-only; upstream runtime and model licenses remain separate. The
 executable embeds PP-OCRv6 and the optional PP-OCRv5 pack dictionaries under
 the Apache License 2.0. The archive's `LICENSE` file carries that license and
-the notices for the embedded models and all seven packs after Core's own
+the notices for the embedded models and recognition packs after Core's own
 ([`licenses/paddleocr`](../licenses/paddleocr/)).
 
 ## Build and verify
@@ -235,10 +235,23 @@ acceptance and reader choice.
 Core builds with PP-OCR advertise `ocrRecognizerPacks`. The top-level `packs`
 array lists the [pinned packs](config/ocr-packs.v1.json). For example, before
 installing Korean its entry is
-`{"id":"korean","size":13418787,"tags":["ko"],"license":"Apache-2.0","installed":false}`.
+`{"id":"korean","size":13418787,"tags":["ko"],"script":"Kore","license":"Apache-2.0","installed":false}`.
 `size` is the ONNX download size in bytes. Read `languages` again after install
-or removal. A pack's tags describe its intended coverage. Adding a reader to
+or removal. Each pack's `script` is its ISO 15924 code. The Arabic pack
+serves the candidate tags `ar`, `fa`, `ur` and `ug`. Adding a reader to
 a language requires the multilingual OCR gate.
+
+With the `arabic` recognizer, `ocrRecognizeBgra` returns Arabic-script text
+in logical Unicode order. Digits and embedded Latin words keep their reading
+order. Percent and currency signs stay on the side where they were drawn.
+In a row with right-to-left text, Core reads a minus drawn on either edge of
+a number as a leading sign. A row with no strong right-to-left character keeps
+its visual order. Core expands Arabic presentation forms into their underlying
+characters.
+Each line covers one horizontal row, with the rows ordered from top to bottom.
+When two detections supply spaces at the same word boundary, Core emits one
+space. The row's box encloses the fragments and its detection and recognition
+scores are the lowest of each across them.
 
 ### Recognition pack storage and repair
 

@@ -66,6 +66,10 @@ its capture and preprocessing pipeline, including Sub 1's frame budgets and
 line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
+For a recognizer pack with script `Arab`, Core joins detections on each
+horizontal row and returns the rows in logical Unicode order. The pack
+manifest supplies the script. The language registry owns source admission.
+
 Core storage is partitioned by client, profile, version, and architecture
 ([ADR-0005](adr/0005-client-partitioned-core-storage.md)). Cross-process leases
 prevent installation from replacing files in use. Other Core partitions supply

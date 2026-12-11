@@ -7,7 +7,7 @@ use std::path::Path;
 pub(super) struct LoadedPack {
     pub model: Model,
     pub charset: Vec<String>,
-    pin: &'static Pack,
+    pub(super) pin: &'static Pack,
     _lease: PackLease,
 }
 

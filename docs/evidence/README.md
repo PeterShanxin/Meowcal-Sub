@@ -35,6 +35,8 @@ without the private material.
 
 ## Recorded evidence
 
+[Arabic-script recognition order on x64](2026-12-12-arabic-pack-x64.md) measures crop time and reading order on 80 fictional frames, then classifies the remaining errors on those frames and 96 fresh ones.
+
 [All 38 HY-MT targets on x64 CPU](2026-12-11-hy-mt-targets-x64.md) records two authored sentences per target, corrective prompts, and native English-to-Indonesian capture and display.
 
 [Windows subtitle inference architecture](2026-12-05-inference-runtime-architecture.md) compares the current server, a direct C worker, Snapdragon HTP and alternate backends on authored subtitle workloads.
