@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$BinaryPath,
     [Parameter(Mandatory)][string]$ExpectedVersion,
     [ValidateRange(1, [int]::MaxValue)]
-    [int]$ExpectedApiVersion = 1
+    [int]$ExpectedApiVersion = 1,
+    [string]$ExpectedBundledRuntimeSha256
 )
 
 $ErrorActionPreference = "Stop"
@@ -58,6 +59,11 @@ if ($versionInfo.version -isnot [string] -or
     $versionInfo.api -ne $ExpectedApiVersion -or
     @($requiredCapabilities | Where-Object { $_ -notin $versionInfo.capabilities }).Count -ne 0) {
     throw "Core executable version, API, or capabilities do not match the v1 package contract."
+}
+
+if ($ExpectedBundledRuntimeSha256 -and
+    $versionInfo.bundledRuntimeSha256 -ne $ExpectedBundledRuntimeSha256) {
+    throw "Core executable does not contain the pinned base translation runtime."
 }
 
 [pscustomobject]@{

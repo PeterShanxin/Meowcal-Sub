@@ -1,5 +1,5 @@
 use crate::engine_artifact_io::{
-    download_file, extract_zip, file_matches, verify_download, verify_executable, ArtifactKind,
+    download_verified_model, extract_zip, file_matches, verify_download, verify_executable,
 };
 use crate::engine_install_transaction::{
     promote_assets, record_active, recover_active, recover_pending_asset, reset_candidate,
@@ -10,6 +10,16 @@ use crate::hy_mt_runtime::HyMtInstallPaths;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::fs;
+
+mod runtime_archive;
+
+pub fn bundled_runtime_sha256() -> Result<Option<String>, String> {
+    runtime_archive::BUNDLED
+        .map(|mut bytes| {
+            crate::sha256::digest_reader(&mut bytes).map(|hash| crate::sha256::encode_hex(&hash))
+        })
+        .transpose()
+}
 
 pub async fn install(
     progress: &(dyn Fn(String) + Send + Sync),
@@ -114,27 +124,14 @@ async fn install_candidate(
         emit_progress(progress, "Translation runtime verified.");
         paths.executable.clone()
     } else {
-        let runtime_archive_verified = file_matches(
+        runtime_archive::prepare(
+            progress,
+            &runtime.archive,
             &paths.runtime_archive,
-            runtime.archive.size_bytes,
-            &runtime.archive.sha256,
+            runtime_archive::BUNDLED,
+            allow_download,
         )
         .await?;
-        if !runtime_archive_verified {
-            if !allow_download {
-                return Err("CORE_ASSETS_UNVERIFIED: runtime archive is unavailable; install or repair is required".into());
-            }
-            emit_progress(progress, "Downloading the translation runtime...");
-            download_file(
-                progress,
-                &runtime.archive.url,
-                &paths.runtime_archive,
-                Some(runtime.archive.size_bytes),
-                ArtifactKind::Runtime,
-            )
-            .await?;
-            verify_download(&paths.runtime_archive, &runtime.archive, "RUNTIME").await?;
-        }
         emit_progress(
             progress,
             "Installing or repairing the translation runtime...",
@@ -157,16 +154,7 @@ async fn install_candidate(
             );
         }
         emit_progress(progress, "Downloading Tencent HY-MT (about 1.1 GB)...");
-        download_file(
-            progress,
-            &manifest.model.artifact.url,
-            &candidate_model,
-            Some(manifest.model.artifact.size_bytes),
-            ArtifactKind::Model,
-        )
-        .await?;
-        emit_progress(progress, "Verifying the HY-MT model...");
-        verify_download(&candidate_model, &manifest.model.artifact, "MODEL").await?;
+        download_verified_model(progress, &manifest.model.artifact, &candidate_model).await?;
         candidate_model.clone()
     } else {
         emit_progress(progress, "HY-MT model already downloaded.");

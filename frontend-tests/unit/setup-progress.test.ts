@@ -10,6 +10,7 @@ describe("setup progress", () => {
     ["Checking Automatic translation performance...", "Checking translation performance…"],
     ["Runtime: 35%", "Downloading engine: 35%"],
     ["Installing or repairing the translation runtime...", "Installing engine…"],
+    ["Preparing the bundled translation runtime...", "Installing engine…"],
     ["Downloading Tencent HY-MT (about 1.1 GB)...", "Downloading model…"],
     ["Model: 80%", "Downloading model: 80%"],
     ["Model: 42% (ETA: 168s)", "Downloading model: 42% · About 3 min left"],
@@ -17,6 +18,7 @@ describe("setup progress", () => {
     ["Model: 10% (ETA: 3600s)", "Downloading model: 10% · About 1 hr left"],
     ["Model download waiting for data.", "Waiting for download data…"],
     ["Model download reconnecting.", "Reconnecting…"],
+    ["Model download trying another source.", "Trying a backup download source…"],
     ["Verifying the HY-MT model...", "Verifying the model…"],
     ["Warming up and checking a sample translation...", "Checking the engine…"],
   ])("maps Core progress %s", (line, expected) => {

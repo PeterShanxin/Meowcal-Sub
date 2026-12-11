@@ -21,9 +21,16 @@ fn write_frame(output: &Mutex<std::io::Stdout>, value: &Value) -> Result<(), ()>
 async fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if arguments == ["--version-json"] {
+        let bundled_runtime = match meowcal_core::installer::bundled_runtime_sha256() {
+            Ok(hash) => hash,
+            Err(error) => {
+                eprintln!("Could not verify the bundled runtime: {error}");
+                std::process::exit(1);
+            }
+        };
         println!(
             "{}",
-            json!({"version":protocol::CORE_VERSION,"api":protocol::API_VERSION,"capabilities":protocol::capabilities()})
+            json!({"version":protocol::CORE_VERSION,"api":protocol::API_VERSION,"capabilities":protocol::capabilities(),"bundledRuntimeSha256":bundled_runtime})
         );
         return;
     }

@@ -62,6 +62,9 @@ built-in PP-OCRv6 recognizer needs no Windows language. Windows OCR, used for
 Korean subtitles or when you choose it, needs the Windows recognition language
 for your original subtitles.
 
+**Unreleased:** the installer will include the base translation runtime. Initial setup
+still downloads the model and, on eligible devices, optional acceleration components.
+
 **Windows may show an unknown-publisher warning.** The standalone GitHub installers are not
 Authenticode-signed. Download only from this repository and compare the file's
 SHA-256 with the release checksums; do not disable Windows security globally.

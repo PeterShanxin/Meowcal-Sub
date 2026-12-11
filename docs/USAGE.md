@@ -24,6 +24,9 @@ total system RAM reported by Windows** and, when installation needs disk space,
 benchmark. Extra memory headroom is needed for your video player and other apps.
 
 First-time setup downloads approximately **1.1 GB** of local translation assets.
+
+**Unreleased:** packaged Core uses its built-in base translation runtime before
+accessing any download source. The model remains a separate download.
 That is a download estimate, **not a total installed-disk requirement**: allow
 additional space for extraction, caches, and retained runtime versions.
 
