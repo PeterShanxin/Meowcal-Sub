@@ -40,6 +40,7 @@
     "resampling": "Resample the ten distinct line IDs within each of four fixed clips with replacement. Keep all reads and both sessions of each sampled line together. Use pooled edits/characters and exact/reads, with percentile bounds.",
     "decision": "Use settled reads. Pass quality only when the upper CER bound is <= maxCer and the lower exact-rate bound is >= minExact. Fail when either interval lies entirely on the failing side or another frozen limit fails. Otherwise a crossing interval is inconclusive. Missing baseline or incomplete measurements prevent admission.",
     "repeats": "Compare the two independent baseline sessions. Report each point estimate, the signed difference and the two-observation sample variance in squared percentage points.",
-    "load": "Check immediately before each comparison and monitor until all four legs end. Discard the full comparison if any foreign translation server, build, or sustained heavy foreign CPU work overlaps it."
+    "load": "Check immediately before each comparison and monitor until all four legs end. Discard the full comparison if any foreign translation server, build, or sustained heavy foreign CPU work overlaps it.",
+    "acquisitionBlock": "One predetermined ten-line clip, baseline/candidate/candidate/baseline with independent native sessions. All four clean blocks required for a language. Discard all four legs in any contaminated block. Pool the two baseline positions across clips as two forty-line repeats. No reads may be recovered from rejected continuous or blocked runs."
   }
 }

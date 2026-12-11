@@ -43,6 +43,18 @@ at least one logical core in aggregate across two successive two-second
 samples also invalidate it. Restart the full comparison after the host clears.
 Keep only process classes, sample counts and aggregate load in public evidence.
 
+**Prospective acquisition clarification.** The initial continuous trial
+played four clip files back-to-back in each leg. After repeated host-load
+rejections, use the individual clip as the complete four-leg comparison:
+practice cue, ten lines, fresh baseline/candidate/candidate/baseline
+sessions. All four preassigned clips must complete cleanly to decide a
+language. A failed load check discards that clip's entire comparison.
+Accumulate B1 over the four first baseline sessions and B2 over the four
+second baseline sessions. Confidence intervals still resample all forty
+line IDs within their original clip strata. The new campaign starts from
+empty storage for measurements. Report the earlier clean Korean pack-only
+trial as a separate observation. No earlier readings enter the new campaign.
+
 ## First-round protocol
 
 Each row of [dialogue.tsv](dialogue.tsv) is original fictional dialogue. Only the practice column may be used to develop or tune the gate. The four other lines are held out together, including both sizes, every font, and all frames of each cue. Changing a threshold or tuning against those lines requires a new held-out set.
