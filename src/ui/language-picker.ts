@@ -73,6 +73,7 @@ export class LanguagePicker extends LitElement {
     await this.updateComplete;
     if (!this.expanded || !this.isConnected) return;
     this.panel.inert = false;
+    delete this.panel.dataset.openedHeight;
     this.panel.showPopover();
     this.place();
     this.input.focus({ preventScroll: true });
@@ -179,7 +180,11 @@ export class LanguagePicker extends LitElement {
   private filter() {
     this.text = this.input.value;
     this.active = this.navigation[0]?.value ?? "";
-    void this.updateComplete.then(() => this.reveal());
+    void this.updateComplete.then(() => {
+      // A panel opened by typing may need to grow as the search is cleared; it never shrinks.
+      if (this.expanded) this.place();
+      this.reveal();
+    });
   }
 
   protected willUpdate(changed: PropertyValues) {
