@@ -137,6 +137,14 @@ async fn repair_reports_damage_until_an_explicit_install() {
         storage::repair(&pack, &root).await.unwrap(),
         Some("healthy")
     );
+    fs::remove_file(pack.dictionary_path(&root).unwrap()).unwrap();
+    assert!(pack.installed(&root).unwrap());
+    let error = Error::from(pack.charset(&root).unwrap_err());
+    assert_eq!(error.code, "OCR_PACK_DAMAGED");
+    assert_eq!(
+        storage::repair(&pack, &root).await.unwrap(),
+        Some("restored")
+    );
     fs::remove_file(pack.slot(&root).join("model.onnx")).unwrap();
     assert_eq!(
         storage::repair(&pack, &root).await.unwrap(),

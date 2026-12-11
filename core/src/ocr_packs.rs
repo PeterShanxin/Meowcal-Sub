@@ -76,7 +76,9 @@ impl Pack {
         let bytes = self.read_dictionary(root)?;
         let mut entries: Vec<String> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
         if entries.len() != self.dictionary.entries {
-            return Err("OCR_PACK_CLASS_MISMATCH: embedded dictionary entry count mismatch".into());
+            return Err(
+                "OCR_PACK_CLASS_MISMATCH: installed dictionary entry count mismatch".into(),
+            );
         }
         entries.push(" ".into());
         Ok(entries)

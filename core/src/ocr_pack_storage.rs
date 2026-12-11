@@ -86,12 +86,12 @@ impl Pack {
 
 // Hash the same bounded bytes that the recognizer will load.
 fn read_verified(path: &Path, size: u64, sha256: &str) -> Result<Vec<u8>, String> {
-    let file = std::fs::File::open(path).map_err(|e| {
-        if e.kind() == ErrorKind::NotFound {
-            "OCR_PACK_NOT_INSTALLED: install the recognition pack first".into()
-        } else {
-            io_error(e)
+    let file = std::fs::File::open(path).map_err(|e| match e.kind() {
+        ErrorKind::NotFound if path.parent().is_some_and(Path::is_dir) => {
+            "OCR_PACK_DAMAGED: installed recognition pack is missing a file".into()
         }
+        ErrorKind::NotFound => "OCR_PACK_NOT_INSTALLED: install the recognition pack first".into(),
+        _ => io_error(e),
     })?;
     let mut bytes = Vec::new();
     file.take(size + 1)
