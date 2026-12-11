@@ -1,6 +1,7 @@
 [
   {
     "id": "korean",
+    "script": "Kore",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/5c6f574b8e2230adf4287b33e736d71b9fabd28e/inference.onnx",
       "size": 13418787,
@@ -24,6 +25,7 @@
   },
   {
     "id": "eslav",
+    "script": "Cyrl",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx/resolve/9a32171fc5718746875e1a261818884517975013/inference.onnx",
       "size": 7887627,
@@ -48,6 +50,7 @@
   },
   {
     "id": "cyrillic",
+    "script": "Cyrl",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.onnx",
       "size": 8048799,
@@ -72,6 +75,7 @@
   },
   {
     "id": "th",
+    "script": "Thai",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/th_PP-OCRv5_mobile_rec_onnx/resolve/1d4adbbafb1034a2fd6618498575b81ea7b69f69/inference.onnx",
       "size": 7891015,
@@ -95,6 +99,7 @@
   },
   {
     "id": "devanagari",
+    "script": "Deva",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/devanagari_PP-OCRv5_mobile_rec_onnx/resolve/251aec19e36739540d35e2cc943f6aa7503b98e5/inference.onnx",
       "size": 7912311,
@@ -119,6 +124,7 @@
   },
   {
     "id": "ta",
+    "script": "Taml",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/ta_PP-OCRv5_mobile_rec_onnx/resolve/0db89798af0d5218fad9ea7ace0557526e9077f1/inference.onnx",
       "size": 7885691,
@@ -142,6 +148,7 @@
   },
   {
     "id": "te",
+    "script": "Telu",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/te_PP-OCRv5_mobile_rec_onnx/resolve/f1197c83430241c58c64b0952b3a80366d04eeba/inference.onnx",
       "size": 7898759,
@@ -161,6 +168,33 @@
     "license": "Apache-2.0",
     "tags": [
       "te"
+    ]
+  },
+  {
+    "id": "arabic",
+    "script": "Arab",
+    "model": {
+      "url": "https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/14aaedcd75825982689ecf5cd64ab33ee083215a/inference.onnx",
+      "size": 7998947,
+      "sha256": "799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110"
+    },
+    "dictionary": {
+      "file": "arabic.dict.json",
+      "entries": 747,
+      "size": 3867,
+      "sha256": "f1f00ea14bd7f2aecd231b2a3ea34669d3277c1948b372619a736b2f20ac8add",
+      "source": {
+        "url": "https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/14aaedcd75825982689ecf5cd64ab33ee083215a/inference.yml",
+        "size": 6165,
+        "sha256": "21368419e6c016c31db55d316d59e11c128e1913e6e6fe10287084710043d3a6"
+      }
+    },
+    "license": "Apache-2.0",
+    "tags": [
+      "ar",
+      "fa",
+      "ur",
+      "ug"
     ]
   }
 ]
