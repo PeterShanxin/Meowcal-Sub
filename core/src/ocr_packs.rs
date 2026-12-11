@@ -1,6 +1,5 @@
-//! Reviewed PP-OCRv5 models. Only the model is installed in the partition.
+//! Reviewed PP-OCRv5 models and their ordered dictionaries.
 use crate::protocol::Error;
-use crate::sha256::{digest_reader, encode_hex};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -60,8 +59,8 @@ impl Pack {
         root.join("ocr-packs").join(self.identity_name())
     }
 
-    pub(crate) fn charset(&self) -> Result<Vec<String>, String> {
-        let text = match self.dictionary.file.as_str() {
+    fn embedded_dictionary(&self) -> Result<&'static str, String> {
+        Ok(match self.dictionary.file.as_str() {
             "korean.dict.json" => include_str!("../models/ppocr/packs/korean.dict.json"),
             "eslav.dict.json" => include_str!("../models/ppocr/packs/eslav.dict.json"),
             "cyrillic.dict.json" => include_str!("../models/ppocr/packs/cyrillic.dict.json"),
@@ -70,13 +69,12 @@ impl Pack {
             "ta.dict.json" => include_str!("../models/ppocr/packs/ta.dict.json"),
             "te.dict.json" => include_str!("../models/ppocr/packs/te.dict.json"),
             _ => return Err("OCR_PACK_DAMAGED: unknown embedded dictionary".into()),
-        };
-        if text.len() != self.dictionary.size
-            || encode_hex(&digest_reader(&mut text.as_bytes())?) != self.dictionary.sha256
-        {
-            return Err("OCR_PACK_DAMAGED: embedded dictionary digest mismatch".into());
-        }
-        let mut entries: Vec<String> = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        })
+    }
+
+    pub(crate) fn charset(&self, root: &Path) -> Result<Vec<String>, String> {
+        let bytes = self.read_dictionary(root)?;
+        let mut entries: Vec<String> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
         if entries.len() != self.dictionary.entries {
             return Err("OCR_PACK_CLASS_MISMATCH: embedded dictionary entry count mismatch".into());
         }
@@ -139,3 +137,70 @@ pub(crate) async fn check(root: &Path) -> Vec<Value> {
 #[cfg(test)]
 #[path = "ocr_pack_storage_tests.rs"]
 pub(crate) mod tests;
+
+#[cfg(test)]
+mod manifest_tests {
+    use super::*;
+    use crate::sha256::{digest_reader, encode_hex};
+
+    #[test]
+    fn manifest_pins_the_reviewed_files_dictionaries_and_registry_tags() {
+        let expected = [
+            ("korean", 11945),
+            ("eslav", 517),
+            ("cyrillic", 850),
+            ("th", 524),
+            ("devanagari", 568),
+            ("ta", 513),
+            ("te", 540),
+        ];
+        assert_eq!(PACKS.len(), expected.len());
+        let spike = include_str!("../../docs/plans/2026-12-11-ocr-language-pack-spike.md");
+        for (id, count) in expected {
+            let pack = lookup(id).unwrap();
+            let text = pack.embedded_dictionary().unwrap();
+            assert_eq!(text.len(), pack.dictionary.size);
+            assert_eq!(
+                encode_hex(&digest_reader(&mut text.as_bytes()).unwrap()),
+                pack.dictionary.sha256
+            );
+            let entries: Vec<String> = serde_json::from_str(text).unwrap();
+            assert_eq!(entries.len(), count);
+            assert_eq!(pack.dictionary.entries, count);
+            assert_eq!(pack.license, "Apache-2.0");
+            for pin in [&pack.model, &pack.dictionary.source] {
+                let row = spike.lines().find(|line| line.contains(&pin.url)).unwrap();
+                assert!(row.contains(&pin.sha256));
+                assert_eq!(
+                    row.split('|')
+                        .nth(3)
+                        .unwrap()
+                        .trim()
+                        .replace(',', "")
+                        .parse::<u64>()
+                        .unwrap(),
+                    pin.size
+                );
+                let revision = pin
+                    .url
+                    .split("/resolve/")
+                    .nth(1)
+                    .unwrap()
+                    .split('/')
+                    .next()
+                    .unwrap();
+                assert_eq!(revision.len(), 40);
+                assert!(revision.bytes().all(|c| c.is_ascii_hexdigit()));
+            }
+            for tag in &pack.tags {
+                assert_eq!(
+                    crate::language_catalog::LanguageCatalog::shipped()
+                        .resolve(tag)
+                        .unwrap()
+                        .tag,
+                    *tag
+                );
+            }
+        }
+    }
+}

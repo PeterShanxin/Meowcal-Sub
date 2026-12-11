@@ -26,10 +26,9 @@ under `C:\tmp\ocr-spike`, run the offline pack checks from the repository root:
 cargo test --offline --locked --release --manifest-path core/Cargo.toml --lib real_pack_ -- --ignored --nocapture --test-threads=1
 ```
 
-The Korean check compares full-frame text with all ten reference lines after
-two partition upgrades. It measures recognition on the detected crops at two
-threads, with a warm-up and no translation worker. It prints the median and
-nearest-rank p95 for the pack and the embedded reader. Reader admission also
+Each pack prints ten crop times in milliseconds at two threads after one warm-up,
+with the detector outside the timer and no translation worker. The Korean check
+also compares complete frames after two partition upgrades and rollback. Reader admission also
 requires the full application measurements defined by
 [ADR-0012](adr/0012-downloadable-ocr-recognizer-packs.md).
 

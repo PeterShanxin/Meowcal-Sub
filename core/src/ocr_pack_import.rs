@@ -85,7 +85,15 @@ pub(super) async fn snapshot(
 }
 
 pub(crate) async fn prepare(root: &Path) -> Result<(), String> {
-    carry_forward(root, &PACKS).await
+    carry_forward(root, &PACKS).await?;
+    // Core 0.3.0 slots contain the model only. Materialize their dictionaries
+    // offline even if this binary opens the very same version partition.
+    for pack in PACKS.iter() {
+        if pack.installed(root)? && !pack.dictionary_path(root)?.try_exists().map_err(io_error)? {
+            super::storage::repair(pack, root).await?;
+        }
+    }
+    Ok(())
 }
 
 pub(super) async fn carry_forward(root: &Path, packs: &[Pack]) -> Result<(), String> {
@@ -108,7 +116,7 @@ pub(super) async fn adopt(pack: &Pack, root: &Path, source: &Path) -> Result<boo
         return Ok(false);
     }
     let _source = PackLease::acquire(pack, source, false)?;
-    if !pack.valid(source).await? {
+    if !pack.model_valid(source).await? {
         return Ok(false);
     }
     let from = pack.slot(source).join("model.onnx");
@@ -119,7 +127,7 @@ pub(super) async fn adopt(pack: &Pack, root: &Path, source: &Path) -> Result<boo
         fs::remove_file(part).await.map_err(io_error)?;
     }
     let linked = link_candidate(&from, &target).await;
-    finish_import(pack, root, &from, &target, linked).await?;
+    finish_import(pack, root, source, &target, linked).await?;
     Ok(true)
 }
 
@@ -130,6 +138,7 @@ pub(super) async fn finish_import(
     target: &Path,
     linked: bool,
 ) -> Result<(), String> {
-    promote_import(source, target, pack.model.size, &pack.model.sha256, linked).await?;
-    promote(pack, root, target).await
+    let model = checked(source, pack.slot(source).join("model.onnx"))?;
+    promote_import(&model, target, pack.model.size, &pack.model.sha256, linked).await?;
+    promote(pack, root, target, Some(source)).await
 }

@@ -1,5 +1,6 @@
 use super::*;
 use crate::engine_artifact_io::local_download_server;
+use crate::sha256::{digest_reader, encode_hex};
 use std::{fs, time::SystemTime};
 
 pub(crate) struct Base(pub(crate) PathBuf);
@@ -44,9 +45,18 @@ fn fixture() -> Pack {
     pack
 }
 pub(crate) fn seed(pack: &Pack, root: &Path, body: &[u8]) {
-    fs::create_dir_all(pack.slot(root)).unwrap();
-    fs::write(pack.slot(root).join("model.onnx"), body).unwrap();
+    seed_model_only(pack, root, body);
+    fs::write(
+        pack.dictionary_path(root).unwrap(),
+        pack.embedded_dictionary().unwrap(),
+    )
+    .unwrap();
 }
+pub(crate) fn seed_model_only(pack: &Pack, root: &Path, model: &[u8]) {
+    fs::create_dir_all(pack.slot(root)).unwrap();
+    fs::write(pack.slot(root).join("model.onnx"), model).unwrap();
+}
+
 pub(crate) fn verify_yaml(pack: &Pack, path: &Path) {
     let source = &pack.dictionary.source;
     assert_eq!(fs::metadata(path).unwrap().len(), source.size);
@@ -54,61 +64,6 @@ pub(crate) fn verify_yaml(pack: &Pack, path: &Path) {
 }
 fn offline(_: String) {
     panic!("unexpected network transfer");
-}
-
-#[test]
-fn manifest_pins_the_reviewed_files_dictionaries_and_registry_tags() {
-    let expected = [
-        ("korean", 11945),
-        ("eslav", 517),
-        ("cyrillic", 850),
-        ("th", 524),
-        ("devanagari", 568),
-        ("ta", 513),
-        ("te", 540),
-    ];
-    assert_eq!(PACKS.len(), expected.len());
-    let spike = include_str!("../../docs/plans/2026-12-11-ocr-language-pack-spike.md");
-    for (id, count) in expected {
-        let pack = lookup(id).unwrap();
-        let charset = pack.charset().unwrap();
-        assert_eq!(charset.len(), count + 1);
-        assert_eq!(charset.last().unwrap(), " ");
-        assert_eq!(pack.license, "Apache-2.0");
-        for pin in [&pack.model, &pack.dictionary.source] {
-            let row = spike.lines().find(|line| line.contains(&pin.url)).unwrap();
-            assert!(row.contains(&pin.sha256));
-            assert_eq!(
-                row.split('|')
-                    .nth(3)
-                    .unwrap()
-                    .trim()
-                    .replace(',', "")
-                    .parse::<u64>()
-                    .unwrap(),
-                pin.size
-            );
-            let revision = pin
-                .url
-                .split("/resolve/")
-                .nth(1)
-                .unwrap()
-                .split('/')
-                .next()
-                .unwrap();
-            assert_eq!(revision.len(), 40);
-            assert!(revision.bytes().all(|c| c.is_ascii_hexdigit()));
-        }
-        for tag in &pack.tags {
-            assert_eq!(
-                crate::language_catalog::LanguageCatalog::shipped()
-                    .resolve(tag)
-                    .unwrap()
-                    .tag,
-                *tag
-            );
-        }
-    }
 }
 
 #[tokio::test]
@@ -208,7 +163,7 @@ async fn sibling_link_and_verified_copy_preserve_the_pinned_bytes() {
     fs::write(staging.with_extension("import-part"), b"").unwrap();
     let linked = crate::engine_import_sources::link_candidate(&source, &staging).await;
     assert!(!linked);
-    import::finish_import(&pack, &third, &source, &staging, linked)
+    import::finish_import(&pack, &third, &first, &staging, linked)
         .await
         .unwrap();
     assert!(
@@ -217,7 +172,7 @@ async fn sibling_link_and_verified_copy_preserve_the_pinned_bytes() {
     assert_eq!(pack.read_model(&third).unwrap(), b"model");
     fs::write(&source, b"wrong").unwrap();
     assert!(
-        import::finish_import(&pack, &third, &source, &staging, false)
+        import::finish_import(&pack, &third, &first, &staging, false)
             .await
             .is_err()
     );
@@ -231,6 +186,49 @@ async fn sibling_link_and_verified_copy_preserve_the_pinned_bytes() {
 }
 
 #[tokio::test]
+async fn dictionary_repair_keeps_the_verified_model_and_replaces_only_the_local_link() {
+    let base = Base::new();
+    let source = base.partition("sub1", "1.0.0");
+    let root = base.partition("sub2", "1.0.0");
+    let pack = fixture();
+    seed(&pack, &source, b"model");
+    storage::install(&pack, &root, &offline).await.unwrap();
+    let dictionary = pack.dictionary_path(&root).unwrap();
+    let original = fs::read(&dictionary).unwrap();
+    fs::write(&dictionary, vec![0; original.len()]).unwrap();
+    assert!(pack
+        .charset(&root)
+        .unwrap_err()
+        .starts_with("OCR_PACK_DAMAGED"));
+    assert_eq!(
+        storage::repair(&pack, &root).await.unwrap(),
+        Some("restored")
+    );
+    assert_eq!(fs::read(dictionary).unwrap(), original);
+    assert!(pack.charset(&source).is_err());
+    assert!(crate::storage_reclaim::same_file(
+        &pack.slot(&source).join("model.onnx"),
+        &pack.slot(&root).join("model.onnx")
+    )
+    .unwrap());
+}
+
+#[tokio::test]
+async fn an_invalid_dictionary_pin_refuses_pair_promotion() {
+    let base = Base::new();
+    let source = base.partition("sub2", "1.0.0");
+    let root = base.partition("sub1", "1.0.0");
+    let mut pack = fixture();
+    seed(&pack, &source, b"model");
+    pack.dictionary.sha256 = "0".repeat(64);
+    assert!(storage::install(&pack, &root, &offline)
+        .await
+        .unwrap_err()
+        .starts_with("OCR_PACK_DAMAGED"));
+    assert!(!pack.installed(&root).unwrap());
+}
+
+#[tokio::test]
 async fn upgrades_copy_the_whole_pinned_set_and_preserve_removal() {
     let base = Base::new();
     let roots = ["1.0.0", "2.0.0", "3.0.0", "4.0.0"].map(|v| base.partition("sub1", v));
@@ -240,7 +238,14 @@ async fn upgrades_copy_the_whole_pinned_set_and_preserve_removal() {
     two.dictionary = lookup("ta").unwrap().dictionary.clone();
     let packs = [one, two];
     for p in &packs {
-        seed(p, &roots[0], b"model");
+        let mut downloading = p.clone();
+        let (url, server) =
+            local_download_server(vec![("", "HTTP/1.1 200 OK\r\ncontent-length: 5", "model")]);
+        downloading.model.url = url;
+        storage::install(&downloading, &roots[0], &|_| {})
+            .await
+            .unwrap();
+        server.join().unwrap();
     }
     import::snapshot(&roots[0], &packs, true).await.unwrap();
     for next in &roots[1..3] {
@@ -249,7 +254,16 @@ async fn upgrades_copy_the_whole_pinned_set_and_preserve_removal() {
     for root in [&roots[2], &roots[1]] {
         for p in &packs {
             assert_eq!(p.read_model(root).unwrap(), b"model");
-            assert_eq!(p.charset().unwrap().len(), p.dictionary.entries + 1);
+            let dictionary = p.slot(root).join("dictionary.json");
+            assert_eq!(
+                crate::sha256::digest_file_hex(&dictionary).unwrap(),
+                p.dictionary.sha256
+            );
+            assert!(crate::storage_reclaim::same_file(
+                &p.slot(&roots[0]).join("dictionary.json"),
+                &dictionary
+            )
+            .unwrap());
         }
     }
     storage::remove(&packs[0], &roots[2]).await.unwrap();

@@ -50,32 +50,57 @@ impl Pack {
         )
     }
 
-    pub(super) async fn valid(&self, root: &Path) -> Result<bool, String> {
+    pub(super) async fn model_valid(&self, root: &Path) -> Result<bool, String> {
         let path = checked(root, self.slot(root).join("model.onnx"))?;
         file_matches(&path, self.model.size, &self.model.sha256).await
     }
 
-    // Read and hash the same bounded bytes RTen will load.
+    pub(super) fn dictionary_path(&self, root: &Path) -> Result<PathBuf, String> {
+        checked(root, self.slot(root).join("dictionary.json"))
+    }
+
+    pub(super) async fn valid(&self, root: &Path) -> Result<bool, String> {
+        Ok(self.model_valid(root).await?
+            && self
+                .dictionary_matches(&self.dictionary_path(root)?)
+                .await?)
+    }
+
+    async fn dictionary_matches(&self, path: &Path) -> Result<bool, String> {
+        file_matches(path, self.dictionary.size as u64, &self.dictionary.sha256).await
+    }
+
     pub(crate) fn read_model(&self, root: &Path) -> Result<Vec<u8>, String> {
         let path = checked(root, self.slot(root).join("model.onnx"))?;
-        let file = std::fs::File::open(path).map_err(|e| {
-            if e.kind() == ErrorKind::NotFound {
-                "OCR_PACK_NOT_INSTALLED: install the recognition pack first".into()
-            } else {
-                io_error(e)
-            }
-        })?;
-        let mut bytes = Vec::new();
-        file.take(self.model.size + 1)
-            .read_to_end(&mut bytes)
-            .map_err(io_error)?;
-        if bytes.len() as u64 != self.model.size
-            || encode_hex(&digest_reader(&mut bytes.as_slice())?) != self.model.sha256
-        {
-            return Err("OCR_PACK_DAMAGED: recognition model size or digest mismatch".into());
-        }
-        Ok(bytes)
+        read_verified(&path, self.model.size, &self.model.sha256)
     }
+
+    pub(super) fn read_dictionary(&self, root: &Path) -> Result<Vec<u8>, String> {
+        read_verified(
+            &self.dictionary_path(root)?,
+            self.dictionary.size as u64,
+            &self.dictionary.sha256,
+        )
+    }
+}
+
+// Hash the same bounded bytes that the recognizer will load.
+fn read_verified(path: &Path, size: u64, sha256: &str) -> Result<Vec<u8>, String> {
+    let file = std::fs::File::open(path).map_err(|e| {
+        if e.kind() == ErrorKind::NotFound {
+            "OCR_PACK_NOT_INSTALLED: install the recognition pack first".into()
+        } else {
+            io_error(e)
+        }
+    })?;
+    let mut bytes = Vec::new();
+    file.take(size + 1)
+        .read_to_end(&mut bytes)
+        .map_err(io_error)?;
+    if bytes.len() as u64 != size || encode_hex(&digest_reader(&mut bytes.as_slice())?) != sha256 {
+        return Err("OCR_PACK_DAMAGED: recognition pack file size or digest mismatch".into());
+    }
+    Ok(bytes)
 }
 
 /// Held by every pack user in place of the partition lock, so a retained
@@ -151,6 +176,13 @@ pub(super) async fn import_pending(pack: &Pack, root: &Path) -> Result<(), Strin
 }
 
 pub(super) async fn restore_local(pack: &Pack, root: &Path) -> Result<bool, String> {
+    if pack.model_valid(root).await? {
+        let staged = stage_dictionary(pack, root, None).await?;
+        fs::rename(staged, pack.dictionary_path(root)?)
+            .await
+            .map_err(io_error)?;
+        return Ok(true);
+    }
     let siblings = crate::storage_partitions::sibling_partitions(root);
     let mut busy = None;
     for source in siblings.own.into_iter().chain(siblings.shared) {
@@ -190,24 +222,73 @@ async fn download(
         fs::remove_file(download).await.map_err(io_error)?;
         return Err("OCR_PACK_DAMAGED: downloaded recognition model digest mismatch".into());
     }
-    promote(pack, root, &download).await
+    promote(pack, root, &download, None).await
 }
 
-// An installed directory records install intent even when its model goes
-// missing. The first rename publishes the whole pack; repair swaps one file.
-pub(super) async fn promote(pack: &Pack, root: &Path, verified: &Path) -> Result<(), String> {
-    let slot = checked(root, pack.slot(root))?;
-    if slot.try_exists().map_err(io_error)? {
-        return fs::rename(verified, checked(root, slot.join("model.onnx"))?)
-            .await
-            .map_err(io_error);
+// Stage on the destination volume. Always unlink a leftover candidate first:
+// writing through a hard link left by a crash would overwrite the source.
+async fn stage_dictionary(
+    pack: &Pack,
+    root: &Path,
+    source: Option<&Path>,
+) -> Result<PathBuf, String> {
+    let work = pack.work(root)?;
+    fs::create_dir_all(&work).await.map_err(io_error)?;
+    let staged = checked(root, work.join("dictionary.next"))?;
+    match fs::remove_file(&staged).await {
+        Ok(()) => (),
+        Err(e) if e.kind() == ErrorKind::NotFound => (),
+        Err(e) => return Err(io_error(e)),
     }
-    let candidate = checked(root, pack.work(root)?.join("verified"))?;
-    fs::create_dir_all(&candidate).await.map_err(io_error)?;
-    fs::rename(verified, checked(root, candidate.join("model.onnx"))?)
+    let mut imported = false;
+    if let Some(source) = source {
+        let from = pack.dictionary_path(source)?;
+        if pack.dictionary_matches(&from).await? {
+            if fs::hard_link(&from, &staged).await.is_err() {
+                fs::copy(&from, &staged).await.map_err(io_error)?;
+            }
+            imported = true;
+        }
+    }
+    if !imported {
+        fs::write(&staged, pack.embedded_dictionary()?)
+            .await
+            .map_err(io_error)?;
+    }
+    if !pack.dictionary_matches(&staged).await? {
+        return Err("OCR_PACK_DAMAGED: staged dictionary size or digest mismatch".into());
+    }
+    Ok(staged)
+}
+
+// For a first install the directory rename publishes both files together.
+// Existing slots keep recording install intent while repaired under the pack lease.
+pub(super) async fn promote(
+    pack: &Pack,
+    root: &Path,
+    verified: &Path,
+    source: Option<&Path>,
+) -> Result<(), String> {
+    let slot = checked(root, pack.slot(root))?;
+    let installed = pack.installed(root)?;
+    let target = if installed {
+        slot.clone()
+    } else {
+        let candidate = checked(root, pack.work(root)?.join("verified"))?;
+        fs::create_dir_all(&candidate).await.map_err(io_error)?;
+        candidate
+    };
+    let dictionary = stage_dictionary(pack, root, source).await?;
+    fs::rename(dictionary, checked(root, target.join("dictionary.json"))?)
         .await
         .map_err(io_error)?;
-    fs::rename(candidate, slot).await.map_err(io_error)
+    fs::rename(verified, checked(root, target.join("model.onnx"))?)
+        .await
+        .map_err(io_error)?;
+    if !installed {
+        fs::rename(target, slot).await.map_err(io_error)?;
+    }
+    Ok(())
 }
 
 pub(super) async fn repair(pack: &Pack, root: &Path) -> Result<Option<&'static str>, String> {

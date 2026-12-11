@@ -43,7 +43,7 @@ impl PpOcr {
         }
         let lease = PackLease::acquire(pin, root, false)?;
         let bytes = pin.read_model(root)?;
-        let charset = pin.charset()?;
+        let charset = pin.charset(root)?;
         let model =
             Model::load(bytes).map_err(|e| Error::new("OCR_PACK_DAMAGED", &e.to_string()))?;
         let shape = match model.output_ids() {
