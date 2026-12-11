@@ -45,11 +45,11 @@ pub fn build_subtitle_translation_prompt(
         PromptTemplateLanguage::English
     };
 
-    let target_label = target_language_label(&tgt_primary, template_language);
+    let target_label = target_language_label(tgt_lang, template_language);
 
     let clipped_source = truncate_chars(&cleaned_source, options.max_source_chars);
     if options.retry_wrong_language {
-        let target = target_language_label(&tgt_primary, PromptTemplateLanguage::English);
+        let target = target_language_label(tgt_lang, PromptTemplateLanguage::English);
         return Some(BuiltPrompt {
             prompt: format!(
                 "Translate into {target}. Output only the {target} translation, \
@@ -269,7 +269,31 @@ pub fn is_zh_family(primary: &str) -> bool {
     matches!(primary, "zh" | "yue")
 }
 
-fn target_language_label(primary: &str, template_language: PromptTemplateLanguage) -> String {
+/// True for a Chinese tag written in Traditional characters: a `Hant` script
+/// subtag, or a Taiwan, Hong Kong or Macau region without a `Hans` subtag.
+fn is_traditional_chinese(tag: &str) -> bool {
+    let mut subtags = tag.trim().split(['-', '_']).map(str::to_ascii_lowercase);
+    if subtags.next().as_deref() != Some("zh") {
+        return false;
+    }
+    let rest: Vec<String> = subtags.collect();
+    if rest.iter().any(|subtag| subtag == "hans") {
+        return false;
+    }
+    rest.iter()
+        .any(|subtag| matches!(subtag.as_str(), "hant" | "tw" | "hk" | "mo"))
+}
+
+fn target_language_label(tag: &str, template_language: PromptTemplateLanguage) -> String {
+    if is_traditional_chinese(tag) {
+        return match template_language {
+            PromptTemplateLanguage::Chinese => "繁体中文",
+            PromptTemplateLanguage::English => "Traditional Chinese",
+        }
+        .to_string();
+    }
+    let primary = primary_lang(tag).unwrap_or_else(|| "und".to_string());
+    let primary = primary.as_str();
     match template_language {
         PromptTemplateLanguage::Chinese => match primary {
             "zh" => "中文".to_string(),
@@ -299,6 +323,71 @@ fn target_language_label(primary: &str, template_language: PromptTemplateLanguag
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn options(retry_wrong_language: bool) -> PromptRouterOptions {
+        PromptRouterOptions {
+            enable_context: false,
+            retry_wrong_language,
+            max_context_chars: 600,
+            max_source_chars: 200,
+        }
+    }
+
+    #[test]
+    fn traditional_chinese_targets_name_traditional_characters() {
+        for (source, src_lang) in [("こんにちは", "ja-JP"), ("Hello", "en-US")] {
+            for target in ["zh-TW", "zh-Hant", "zh-Hant-TW", "zh-HK"] {
+                let built = build_subtitle_translation_prompt(
+                    source,
+                    Some(src_lang),
+                    target,
+                    None,
+                    options(false),
+                )
+                .unwrap();
+                assert_eq!(built.template_language, PromptTemplateLanguage::Chinese);
+                assert!(
+                    built.prompt.starts_with("将以下文本翻译为繁体中文"),
+                    "{src_lang} -> {target}: {}",
+                    built.prompt
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn simplified_chinese_targets_keep_the_chinese_label() {
+        for target in ["zh-CN", "zh", "zh-Hans", "zh-Hans-TW"] {
+            let built = build_subtitle_translation_prompt(
+                "Hello",
+                Some("en-US"),
+                target,
+                None,
+                options(false),
+            )
+            .unwrap();
+            assert!(
+                built.prompt.starts_with("将以下文本翻译为中文，"),
+                "{target}: {}",
+                built.prompt
+            );
+        }
+    }
+
+    #[test]
+    fn wrong_language_retry_names_traditional_chinese() {
+        let built =
+            build_subtitle_translation_prompt("Hello", Some("en-US"), "zh-TW", None, options(true))
+                .unwrap();
+        assert!(built.prompt.starts_with(
+            "Translate into Traditional Chinese. Output only the Traditional Chinese translation"
+        ));
+
+        let simplified =
+            build_subtitle_translation_prompt("Hello", Some("en-US"), "zh-CN", None, options(true))
+                .unwrap();
+        assert!(simplified.prompt.starts_with("Translate into Chinese. "));
+    }
 
     #[test]
     fn router_uses_cn_template_for_en_to_zh() {
