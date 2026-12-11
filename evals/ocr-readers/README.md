@@ -1,5 +1,47 @@
 # Subtitle reader admission
 
+## Preregistered second round
+
+Round 1 scored every read against the cue visible at capture start, including
+cue changes. Its point estimates are historical. For round 2, reserve 40 new
+authored lines per language across four fixed clips of ten lines. The original
+four held-out lines are retired. The numerical limits and the two-second cue
+duration in `gate.json` stay fixed. Run each clip at normal speed, with two
+independent baseline and two independent candidate playbacks in ABBA order.
+
+At 12 frames per second each cue has 24 frames. Fade for three frames on
+each end. Frames 4 through 19 (zero-based, inclusive) are settled. The other
+eight frames include the fades and the adjacent guard frame on either side.
+Use the frame presented at capture start, count every held-out read once,
+and report each group separately. Missing settled reads count as one empty
+reading for that cue and session. Overlay delivery and timing cover both
+groups. The distinct-readings limit uses the settled group.
+
+For each reader, draw 10,000 bootstrap samples with seed 48102. Within each
+of the four clips, sample ten line IDs with replacement. A line carries all
+its reads and both sessions together. Each sample recomputes total character
+edits divided by reference characters and exact lines divided by scored
+reads. Report the 2.5th and 97.5th percentiles (linear interpolation).
+These intervals describe line sampling within the four scenes on this host.
+Report each baseline run, their signed difference and sample variance in
+squared percentage points. Two runs give only one independent difference.
+
+Pass only if the settled CER upper bound is at most 5%, the settled exact
+lower bound is at least 70%, and all the other frozen limits pass. A wholly
+failing quality interval or a failed timing, stability or overlay limit
+means fail. Otherwise a crossing interval is inconclusive. A missing
+baseline leaves the paired decision pending, including when standalone
+pack quality is measurable. Do not admit from a partial or contaminated run.
+
+Check for competing work before every comparison and throughout playback.
+Any foreign build or translation server invalidates the whole comparison,
+including an idle foreign translation server. Other foreign processes using
+at least one logical core in aggregate across two successive two-second
+samples also invalidate it. Restart the full comparison after the host clears.
+Keep only process classes, sample counts and aggregate load in public evidence.
+
+## First-round protocol
+
 Each row of [dialogue.tsv](dialogue.tsv) is original fictional dialogue. Only the practice column may be used to develop or tune the gate. The four other lines are held out together, including both sizes, every font, and all frames of each cue. Changing a threshold or tuning against those lines requires a new held-out set.
 
 [gate.json](gate.json) fixes the limits, cue duration and run order. Replay the same burned-in clip in a fresh session for each leg. Compare native release builds on the same machine and screen region with the same CPU translation profile. The baseline is embedded v6 except for Korean, which requires the installed Korean Windows reader. New v6 sources have two independent runs of the same reader in each role. An unavailable baseline leaves the comparison unverified.
