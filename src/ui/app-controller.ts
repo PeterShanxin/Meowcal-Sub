@@ -9,7 +9,11 @@ import type {
   CaptureRegion,
   UiSnapshot,
 } from "./contracts";
-import { applyRecognition, type RecognitionChoice } from "./recognition";
+import {
+  applyRecognition,
+  installRecognitionLanguage,
+  type RecognitionChoice,
+} from "./recognition";
 import { runSampleTest } from "./sample-translations";
 import { applyLanguageSelection } from "./languages";
 import { backendUnavailablePhase } from "./home-state";
@@ -17,7 +21,7 @@ import { ShortcutController, type ShortcutMonitor as Monitor } from "./shortcut-
 import { defaultSettings, mergeSettings, recognitionPresets } from "./settings-defaults";
 import { UpdateController } from "./update-controller";
 import { SettingsWriter, type HomeOverlayPatch } from "./settings-writer";
-import { settingsAfterRefresh } from "./settings-feedback";
+import { refreshLanguageCatalog, settingsAfterRefresh } from "./settings-feedback";
 import { EngineStatusController } from "./engine-status-controller";
 import { SessionStatusController } from "./session-status-controller";
 import { DisplayController } from "./display-controller";
@@ -112,6 +116,7 @@ export class AppController {
       ...(await this.displays.read()),
       settings: { ...merged, ...pair.latest() },
     });
+    void refreshLanguageCatalog(this);
     this.hideDiagnosticsOutsideDeveloperMode();
     await this.setupEvents();
     await this.displays.start();
@@ -227,11 +232,8 @@ export class AppController {
     }
   }
   async installRecognitionLanguage(): Promise<void> {
-    await window.TauriBridge.invoke("install_ocr_language", {
-      languageTag: this.snapshot.settings.sourceLanguage,
-    });
-    const languages = await window.TauriBridge.invoke<string[]>("get_ocr_languages");
-    this.publish({ ocrLanguages: new Set(languages) });
+    const ocrLanguages = await installRecognitionLanguage(this.snapshot.settings.sourceLanguage);
+    this.publish({ ocrLanguages });
   }
   async installOcr(): Promise<void> {
     this.publish({ busy: "saving", error: null, notice: "Opening Windows language setup…" });
@@ -253,6 +255,7 @@ export class AppController {
     }
   }
   async refresh(): Promise<void> {
+    void refreshLanguageCatalog(this);
     const revision = ++this.refreshRevision;
     const before = this.snapshot;
     const engineFallback = window.TauriBridge.isBrowserMode()

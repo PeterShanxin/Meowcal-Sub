@@ -3,9 +3,9 @@ use crate::active_session::{ActiveSession, StartedSession};
 use crate::app_state::AppState;
 use crate::config::{save_config, AppConfig};
 use crate::config_save::update_live;
-use crate::ocr::{session_engine, CoreOcr};
+use crate::language_catalog::{self, Catalog, Language};
+use crate::ocr::SessionReader;
 use crate::overlay::preparation::Preparation;
-use meowcal_core::ocr::Engine;
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -40,12 +40,33 @@ fn running<'a>(
     }
 }
 
-fn validate(source: &str, target: &str) -> Result<(), LanguageChangeError> {
-    let offered = |language| crate::ocr_language_packs::capability_tag(language).is_ok();
-    if source == target || !offered(source) || !offered(target) {
+fn validate<'a>(
+    catalog: &'a Catalog,
+    source: &str,
+    target: &str,
+) -> Result<&'a Language, LanguageChangeError> {
+    let source = catalog
+        .resolve(source)
+        .filter(|l| l.can_read)
+        .ok_or(InvalidLanguagePair)?;
+    let target = catalog
+        .resolve(target)
+        .filter(|l| l.translation)
+        .ok_or(InvalidLanguagePair)?;
+    if source.tag == target.tag {
         return Err(InvalidLanguagePair);
     }
-    Ok(())
+    Ok(source)
+}
+
+pub(crate) async fn reader_for_start(config: &AppConfig) -> Result<SessionReader<'static>, String> {
+    let source = validate(
+        language_catalog::get().await?,
+        &config.source_language,
+        &config.target_language,
+    )
+    .map_err(|_| "INVALID_LANGUAGE_PAIR".to_owned())?;
+    SessionReader::for_language(config.translation.ocr.engine, source)
 }
 
 fn persist_pair(
@@ -73,26 +94,26 @@ pub async fn change_translation_languages(
     source_language: String,
     target_language: String,
 ) -> Result<StartedSession, LanguageChangeError> {
-    validate(&source_language, &target_language)?;
+    let catalog = language_catalog::get().await.map_err(OcrUnavailable)?;
+    let source = validate(catalog, &source_language, &target_language)?;
     let mut pending = state.session_lifecycle.control.lock().await;
     let old = running(&pending, &state, session_id)?;
     let previous = old.info();
-    if previous.source_language == source_language && previous.target_language == target_language {
+    if catalog.same_language(&previous.source_language, &source_language)
+        && catalog.same_language(&previous.target_language, &target_language)
+    {
         return Ok(previous);
     }
     let _save = state.settings_save.lock().await;
     let config = old.with_languages(source_language.clone(), target_language.clone());
-    let engine = session_engine(config.translation.ocr.engine, &source_language);
-    let source = source_language.clone();
+    let reader = SessionReader::for_language(config.translation.ocr.engine, source)
+        .map_err(OcrUnavailable)?;
     // Each recognition request carries its own language. Opening this client does
     // not change the language used by the still-running capture loop.
-    let ocr = tauri::async_runtime::spawn_blocking(move || match engine {
-        Engine::PpOcrV6 => CoreOcr::pp_ocr(),
-        Engine::Windows => CoreOcr::with_language(&source),
-    })
-    .await
-    .map_err(|e| OcrUnavailable(e.to_string()))?
-    .map_err(|e| OcrUnavailable(e.to_string()))?;
+    let ocr = tauri::async_runtime::spawn_blocking(move || reader.open())
+        .await
+        .map_err(|e| OcrUnavailable(e.to_string()))?
+        .map_err(|e| OcrUnavailable(e.to_string()))?;
     running(&pending, &state, session_id)?;
     let selection = state.current_capture_selection().ok_or(SessionChanged)?;
     selection
@@ -133,6 +154,7 @@ pub async fn change_translation_languages(
             selection,
             session.session_id,
             config,
+            reader,
             Some(ocr),
         );
         Ok(session)
@@ -152,6 +174,7 @@ pub async fn change_translation_languages(
 mod tests {
     use super::*;
     use crate::sync_utils::lock_or_recover;
+    use meowcal_core::ocr::Engine;
 
     #[tokio::test]
     async fn picks_bind_to_the_running_generation_and_wait_for_its_cleanup() {
@@ -281,8 +304,59 @@ mod tests {
 
     #[test]
     fn only_distinct_supported_languages_may_replace_the_running_pair() {
-        assert!(validate("auto", "en-US").is_err());
-        assert!(validate("ja-JP", "ja-JP").is_err());
-        assert!(validate("zh-TW", "ko-KR").is_ok());
+        assert!(validate(language_catalog::fixture(), "auto", "en-US").is_err());
+        assert!(validate(language_catalog::fixture(), "ja-JP", "ja-JP").is_err());
+        assert!(validate(language_catalog::fixture(), "zh-TW", "ko-KR").is_ok());
+    }
+    #[test]
+    fn validation_resolves_aliases_and_checks_each_side_independently() {
+        let mut reply = meowcal_core::language_catalog::reply();
+        let entries = reply["languages"].as_array_mut().unwrap();
+        let entry = entries.iter_mut().find(|e| e["tag"] == "en").unwrap();
+        entry["translation"] = false.into();
+        entry["readers"][0]["evidence"] = "candidate".into();
+        entry["readers"][1]["evidence"] = "admitted".into();
+        let catalog: Catalog = serde_json::from_value(reply.clone()).unwrap();
+        let source = validate(&catalog, " EN-us ", "id").unwrap();
+        assert!(!source.embedded);
+        assert_eq!(source.windows_tag.as_deref(), Some("en-US"));
+        assert!(validate(&catalog, "ja", "en-US").is_err());
+        assert!(validate(&catalog, "id", "ja").is_err());
+        assert!(validate(&catalog, "zh-TW", "zh-Hant").is_err());
+        assert!(validate(language_catalog::fixture(), "en-US", "en").is_err());
+        let english = reply["languages"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|e| e["tag"] == "en")
+            .unwrap();
+        english["readers"][1]["evidence"] = "candidate".into();
+        assert!(validate(&serde_json::from_value(reply).unwrap(), "en", "ja").is_err());
+    }
+
+    #[test]
+    fn released_config_loads_and_validates_without_rewriting_tags() {
+        let root = std::env::temp_dir().join(format!("meowcal-v015-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&root).unwrap();
+        let root = scopeguard::guard(root, |dir| {
+            let _ = std::fs::remove_dir_all(dir);
+        });
+        let path = root.join("config.json");
+        let bytes =
+            br#"{"sourceLanguage":"zh-CN","targetLanguage":"en-US","captureIntervalMs":250}"#;
+        std::fs::write(&path, bytes).unwrap();
+        let (config, recovery) = crate::config_store::load_durable(&path);
+        assert!(matches!(recovery, crate::config_store::Recovery::None));
+        assert_eq!(
+            (&*config.source_language, &*config.target_language),
+            ("zh-CN", "en-US")
+        );
+        assert!(validate(
+            language_catalog::fixture(),
+            &config.source_language,
+            &config.target_language
+        )
+        .is_ok());
+        assert_eq!(std::fs::read(path).unwrap(), bytes);
     }
 }

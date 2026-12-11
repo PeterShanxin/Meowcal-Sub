@@ -1,19 +1,25 @@
 import type { AppSettings, OcrEngine } from "./contracts";
+import { resolveLanguage } from "./languages";
 
-/**
- * The recognizer a session will use. PP-OCRv6 has no Hangul, so Korean reads
- * with Windows OCR whatever the setting says; `ocr::session_engine` in Rust
- * applies the same rule.
- */
 export function recognitionReady(
   source: string,
   engine: OcrEngine,
   installed: ReadonlySet<string>,
 ): boolean {
+  const language = resolveLanguage(source);
+  if (!language) return false;
   return (
-    (!source.toLowerCase().startsWith("ko") && engine === "ppOcrV6") ||
-    window.OcrLanguageTags.isOcrLanguageAvailable(installed, source)
+    (engine === "ppOcrV6" && language.embedded) ||
+    (!!language.windowsTag &&
+      window.OcrLanguageTags.isOcrLanguageAvailable(installed, language.windowsTag))
   );
+}
+
+export async function installRecognitionLanguage(source: string): Promise<Set<string>> {
+  const languageTag = resolveLanguage(source)?.windowsTag;
+  if (!languageTag) throw new Error("OCR_UNAVAILABLE");
+  await window.TauriBridge.invoke("install_ocr_language", { languageTag });
+  return new Set(await window.TauriBridge.invoke<string[]>("get_ocr_languages"));
 }
 
 /** The choices that decide how much CPU a session takes. */

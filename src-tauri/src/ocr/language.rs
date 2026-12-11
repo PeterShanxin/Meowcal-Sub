@@ -25,27 +25,56 @@ pub fn normalize_language_tag(tag: &str) -> String {
     normalized
 }
 
-/// The recognizer a session reading `source_language` uses. PP-OCRv6's
-/// recognizer has no Hangul, so Korean reads with Windows OCR whatever the
-/// setting says. `src/ui/recognition.ts` applies the same rule to readiness.
-pub fn session_engine(configured: Engine, source_language: &str) -> Engine {
-    if source_language.to_ascii_lowercase().starts_with("ko") {
-        Engine::Windows
-    } else {
-        configured
+/// A Windows reader takes its own OCR tag, which may differ from the subtitle tag.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum SessionReader<'a> {
+    Embedded,
+    Windows(&'a str),
+}
+
+impl<'a> SessionReader<'a> {
+    pub fn for_language(
+        configured: Engine,
+        source: &'a crate::language_catalog::Language,
+    ) -> Result<Self, String> {
+        if configured == Engine::PpOcrV6 && source.embedded {
+            Ok(Self::Embedded)
+        } else {
+            source
+                .windows_tag
+                .as_deref()
+                .map(Self::Windows)
+                .ok_or_else(|| "OCR_LANGUAGE_UNAVAILABLE".to_owned())
+        }
+    }
+
+    pub fn open(self) -> Result<super::CoreOcr, super::OcrError> {
+        match self {
+            Self::Embedded => super::CoreOcr::pp_ocr(),
+            Self::Windows(tag) => super::CoreOcr::with_windows_tag(tag),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_language_tag, session_engine, Engine};
+    use super::*;
 
     #[test]
-    fn korean_sessions_read_with_windows_ocr_whatever_the_setting() {
-        assert_eq!(session_engine(Engine::PpOcrV6, "ko-KR"), Engine::Windows);
-        assert_eq!(session_engine(Engine::PpOcrV6, "zh-CN"), Engine::PpOcrV6);
-        assert_eq!(session_engine(Engine::PpOcrV6, "ja-JP"), Engine::PpOcrV6);
-        assert_eq!(session_engine(Engine::Windows, "en-US"), Engine::Windows);
+    fn reader_choice_uses_the_resolved_language() {
+        let catalog = crate::language_catalog::fixture();
+        let reader = |engine, tag| {
+            SessionReader::for_language(engine, catalog.resolve(tag).unwrap()).unwrap()
+        };
+        assert_eq!(
+            reader(Engine::PpOcrV6, "ko"),
+            SessionReader::Windows("ko-KR")
+        );
+        assert_eq!(reader(Engine::PpOcrV6, "zh-CN"), SessionReader::Embedded);
+        assert_eq!(
+            reader(Engine::Windows, "en-GB"),
+            SessionReader::Windows("en-US")
+        );
     }
 
     #[test]

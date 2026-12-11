@@ -18,7 +18,7 @@ pub use recovery::{recover_inference, recover_transport, recovering, recovery_fa
 
 use async_call::call_async;
 pub use async_call::{automatic_profile, check_repair};
-pub(crate) use async_call::{complete_with_deadline, CUE_TIMEOUT};
+pub(crate) use async_call::{complete_with_deadline, read_language_catalog, CUE_TIMEOUT};
 pub use config::{
     configure_storage, register, register_headless, select_cpu_only, select_storage_root,
 };
@@ -34,10 +34,7 @@ use types::{HelloResult, OcrInitializeResult, OcrLanguagesResult, Request};
 
 pub(super) const API_VERSION: u32 = meowcal_core::protocol::API_VERSION;
 const CORE_VERSION: &str = env!("MEOWCAL_EXPECTED_CORE_VERSION");
-#[cfg(meowcal_core_source_candidate)]
-pub(super) const CORE_SOURCE_CANDIDATE: bool = true;
-#[cfg(not(meowcal_core_source_candidate))]
-pub(super) const CORE_SOURCE_CANDIDATE: bool = false;
+pub(super) const CORE_SOURCE_CANDIDATE: bool = cfg!(meowcal_core_source_candidate);
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 pub const READY_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -294,6 +291,10 @@ fn cpu_lock_is_gpu_failure(cpu_locked: bool, started_cpu_only: bool) -> bool {
 fn hello_is_compatible(hello: &HelloResult, expected_version: &str) -> bool {
     hello.version == expected_version
         && hello.api == API_VERSION
+        && hello
+            .capabilities
+            .iter()
+            .any(|c| c == meowcal_core::language_catalog::CAPABILITY)
         && meowcal_core::protocol::CAPABILITIES
             .iter()
             .all(|required| hello.capabilities.iter().any(|actual| actual == required))

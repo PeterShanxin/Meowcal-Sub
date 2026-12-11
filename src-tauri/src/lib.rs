@@ -33,6 +33,7 @@ pub mod capture_region;
 pub mod capture_target;
 pub mod display_monitor;
 pub mod display_session;
+pub mod language_catalog;
 mod pipeline_capture;
 pub mod session_languages;
 

@@ -1,4 +1,5 @@
 import type { AppSettings, UiSnapshot } from "./contracts";
+import { samePair } from "./languages";
 import { confirmUiLanguage, type UiLanguage } from "../i18n";
 
 export type SettingsSaveState = { kind: "idle" | "saving" } | { kind: "error"; message: string };
@@ -82,9 +83,7 @@ export class SettingsWriter {
         if (settings && !settings.saved) {
           active = settings;
           const edit = this.editedPair;
-          const editsPair =
-            edit?.sourceLanguage === settings.value.sourceLanguage &&
-            edit.targetLanguage === settings.value.targetLanguage;
+          const editsPair = edit && samePair(edit, settings.value);
           const edits = [...this.overlayEdits].filter(
             ([, revision]) => revision <= settings.overlayRevision,
           );

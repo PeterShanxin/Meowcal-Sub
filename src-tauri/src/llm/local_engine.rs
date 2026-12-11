@@ -1452,15 +1452,15 @@ impl TranslatorBackend for LocalEngineBackend {
             max_context_chars: 600,
             max_source_chars: 300,
         });
-        let built = build_subtitle_translation_prompt(
+        let Some(built) = build_subtitle_translation_prompt(
             text,
             Some(source_language).filter(|value| !value.trim().is_empty()),
             target_language,
             context,
             prompt_options,
-        );
-
-        let Some(built) = built else {
+        )
+        .await?
+        else {
             return Ok(String::new());
         };
 

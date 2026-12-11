@@ -1,3 +1,4 @@
+use super::tests::test_prompt;
 use super::*;
 
 #[test]
@@ -12,15 +13,9 @@ fn language_recovery_changes_the_instruction_and_omits_context() {
             max_context_chars: 600,
             max_source_chars: 300,
         };
-        let recovery = build_subtitle_translation_prompt(
-            source,
-            None,
-            target,
-            Some("unrelated context"),
-            options,
-        )
-        .unwrap();
-        let initial = build_subtitle_translation_prompt(
+        let recovery =
+            test_prompt(source, None, target, Some("unrelated context"), options).unwrap();
+        let initial = test_prompt(
             source,
             None,
             target,

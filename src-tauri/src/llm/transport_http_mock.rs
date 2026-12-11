@@ -193,6 +193,7 @@ fn format_response(response: &MockResponse) -> String {
 // ---------------------------------------------------------------------------
 
 pub(super) fn backend_for(url: &str, model: &str, timeout_ms: u32) -> LocalEngineBackend {
+    crate::language_catalog::fixture();
     LocalEngineBackend::new(LocalEngineConfig {
         model: Some(model.to_string()),
         endpoint_url: Some(url.to_string()),

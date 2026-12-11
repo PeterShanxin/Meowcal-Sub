@@ -1,17 +1,69 @@
 import { t } from "../i18n";
-export const languages = [
-  { value: "zh-CN", label: "Chinese (Simplified)" },
-  { value: "zh-TW", label: "Chinese (Traditional)" },
-  { value: "ja-JP", label: "Japanese" },
-  { value: "ko-KR", label: "Korean" },
-  { value: "en-US", label: "English (US)" },
-  { value: "es-ES", label: "Spanish" },
-  { value: "fr-FR", label: "French" },
-  { value: "de-DE", label: "German" },
-] as const;
+
+export interface SubtitleLanguage {
+  tag: string;
+  aliases: string[];
+  englishName: string;
+  embedded: boolean;
+  windowsTag: string | null;
+}
+
+// Picker order and the values v0.15.0 can read when a user changes the pair.
+const offered = new Map([
+  ["zh-Hans", "zh-CN"],
+  ["zh-Hant", "zh-TW"],
+  ["ja", "ja-JP"],
+  ["ko", "ko-KR"],
+  ["en", "en-US"],
+  ["es", "es-ES"],
+  ["fr", "fr-FR"],
+  ["de", "de-DE"],
+]);
+
+const byTag = new Map<string, SubtitleLanguage>();
+export let languages: ReadonlyArray<{ value: string; label: string }> = [];
+let loading: Promise<boolean> | undefined;
+
+export function loadLanguageCatalog(
+  fetch = async () => window.TauriBridge.invoke<SubtitleLanguage[]>("get_subtitle_languages"),
+): Promise<boolean> {
+  return (loading ??= fetch()
+    .then((entries) => {
+      for (const entry of entries) {
+        for (const tag of [entry.tag, ...entry.aliases]) byTag.set(tag.toLowerCase(), entry);
+      }
+      languages = [...offered].flatMap(([tag, value]) => {
+        const entry = resolveLanguage(tag);
+        return entry ? [{ value, label: displayName(entry) }] : [];
+      });
+      return true;
+    })
+    .catch(() => {
+      loading = undefined;
+      return false;
+    }));
+}
+
+export function resolveLanguage(tag: string): SubtitleLanguage | undefined {
+  return byTag.get(tag.trim().toLowerCase());
+}
+
+function displayName(entry: SubtitleLanguage): string {
+  return entry.tag === "en" ? "English (US)" : entry.englishName;
+}
 
 export function languageLabel(value: string): string {
-  return t(languages.find((language) => language.value === value)?.label ?? value);
+  const entry = resolveLanguage(value);
+  return entry ? t(displayName(entry)) : value;
+}
+
+export function selectionValue(tag: string): string {
+  const entry = resolveLanguage(tag);
+  return entry ? (offered.get(entry.tag) ?? entry.tag) : tag;
+}
+
+export function sameLanguage(a: string, b: string): boolean {
+  return a === b || (resolveLanguage(a)?.tag ?? a) === (resolveLanguage(b)?.tag ?? b);
 }
 
 export interface LanguagePair {
@@ -19,12 +71,27 @@ export interface LanguagePair {
   targetLanguage: string;
 }
 
+export function pairForSelection<T extends LanguagePair>(pair: T): T {
+  return {
+    ...pair,
+    sourceLanguage: selectionValue(pair.sourceLanguage),
+    targetLanguage: selectionValue(pair.targetLanguage),
+  };
+}
+
+export function samePair(a: LanguagePair, b: LanguagePair): boolean {
+  return (
+    sameLanguage(a.sourceLanguage, b.sourceLanguage) &&
+    sameLanguage(a.targetLanguage, b.targetLanguage)
+  );
+}
+
 function fallbackLanguage(language: string): string {
-  return language === "en-US" ? "zh-CN" : "en-US";
+  return sameLanguage(language, "en-US") ? "zh-CN" : "en-US";
 }
 
 export function ensureDistinctLanguagePair<T extends LanguagePair>(pair: T): T {
-  if (pair.sourceLanguage !== pair.targetLanguage) return pair;
+  if (!sameLanguage(pair.sourceLanguage, pair.targetLanguage)) return pair;
   return { ...pair, targetLanguage: fallbackLanguage(pair.sourceLanguage) };
 }
 
@@ -33,11 +100,11 @@ export function applyLanguageSelection<T extends LanguagePair>(
   kind: "source" | "target",
   value: string,
 ): T {
-  const next = {
+  const next = pairForSelection({
     ...pair,
     [kind === "source" ? "sourceLanguage" : "targetLanguage"]: value,
-  };
-  if (next.sourceLanguage !== next.targetLanguage) return next;
+  });
+  if (!sameLanguage(next.sourceLanguage, next.targetLanguage)) return next;
 
   return {
     ...next,

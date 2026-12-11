@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { subtitleCatalog } from "../subtitle-catalog.ts";
 import config from "../../vite.config.mts";
 import { defaultSettings } from "../../src/ui/settings-defaults.ts";
 
@@ -58,6 +59,7 @@ export default {
             }
             return json(res, 200, settings);
           }
+          if (route === "/subtitle-languages") return json(res, 200, subtitleCatalog);
           if (route === "/ocr/languages") return json(res, 200, ["en-US", "zh-Hans-CN", "ja-JP"]);
           if (["/engine/status", "/engine/refresh"].includes(route))
             return json(res, 200, { phase: "ready", serviceRunning: true, installed: true });

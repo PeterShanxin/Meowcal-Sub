@@ -562,9 +562,19 @@ Shared contracts have one owner before parallel decomposition begins:
   is recovered exactly once per show (one WebView reload, bounded wait); the
   window is made click-through before every show, so a wedged renderer cannot
   take the viewer's clicks.
-- OCR language tags: `ocr::language` owns Windows alias normalization at the
-  WinRT boundary; UI availability matching and migrated config values therefore
-  share the same `zh-CN`/`zh-Hans-*` compatibility contract.
+- Subtitle languages: after the pinned Core advertises `languageCatalog`,
+  `language_catalog.rs` reads `languages {}` on the OCR connection and caches
+  the language facts for the app process. Model installs use the translation
+  connection. Home requests the catalog in the background and shows stored
+  tags if Core is unavailable. The island and Setup share the same Rust cache.
+- `get_subtitle_languages` and the browser's `GET /api/subtitle-languages`
+  expose these facts to `src/ui/languages.ts`. Its offered map controls picker
+  order and the region tags written on selection. A read resolves aliases
+  without saving settings. Both prompt templates use the resolved target's
+  Core prompt name.
+- A source needs a shipping or admitted reader. A target needs translation
+  support. Windows OCR availability and initialization use the reader's own
+  Windows tag. The elevated Windows pack installer checks its own allowlist.
 - Pipeline ordering: `pipeline_session.rs` owns monotonic session/capture IDs.
   Region changes and stop requests invalidate in-flight work; Rust and frontend
   consumers reject stale results. Completed frames log privacy-safe

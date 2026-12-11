@@ -4,7 +4,7 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { islandTiming, prefersReducedMotion } from "../scripts/island-motion";
 import { icon } from "./icons";
-import { languageLabel, languages } from "./languages";
+import { languageLabel, languages, sameLanguage } from "./languages";
 
 export type LanguageSide = "source" | "target";
 
@@ -14,6 +14,7 @@ export type LanguageSide = "source" | "target";
  */
 @customElement("meowcal-language-pair")
 export class LanguagePairPicker extends LitElement {
+  @property({ attribute: false }) choices = languages;
   @property() source = "";
   @property() target = "";
   @property({ type: Boolean }) disabled = false;
@@ -82,14 +83,14 @@ export class LanguagePairPicker extends LitElement {
     return html`
       <div class="language-column" role="radiogroup" aria-labelledby=${`language-${side}`}>
         <span id=${`language-${side}`}>${heading}</span>
-        ${languages.map(
+        ${this.choices.map(
           (language) => html`
             <label class="language-option">
               <input
                 type="radio"
                 name=${`language-${side}`}
                 .value=${language.value}
-                .checked=${language.value === value}
+                .checked=${sameLanguage(language.value, value)}
                 @change=${() => this.onPick(side, language.value)}
               />
               <span>${t(language.label)}</span>${icon("check", "language-check")}

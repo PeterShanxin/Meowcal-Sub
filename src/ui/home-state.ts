@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import type { HomePresentation, UiSnapshot } from "./contracts";
 import { describeCaptureWarning } from "./error-copy";
 import { homeGreeting } from "./home-greeting";
+import { resolveLanguage } from "./languages";
 import { recognitionReady } from "./recognition";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
@@ -151,6 +152,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
   }
 
   if (
+    resolveLanguage(snapshot.settings.sourceLanguage) &&
     !recognitionReady(
       snapshot.settings.sourceLanguage,
       snapshot.settings.translation.ocr.engine,

@@ -1,5 +1,4 @@
 use crate::{app_state::AppState, core_client, ocr};
-use meowcal_core::ocr::Engine;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
@@ -15,20 +14,21 @@ pub async fn check_repair(
         .try_lock_for_maintenance(|| state.is_translation_running())?;
     let config = state.loaded_config().await?;
     let source = config.source_language;
-    let engine = ocr::session_engine(config.translation.ocr.engine, &source);
     let require = config.translation.local_engine.model.is_some();
     let progress_app = app.clone();
     let progress = Arc::new(move |line: String| {
         let _ = progress_app.emit_to("main", "repair-progress", line);
     });
     let recognition = async {
-        let recognizer = tauri::async_runtime::spawn_blocking(move || match engine {
-            Engine::PpOcrV6 => ocr::CoreOcr::pp_ocr(),
-            Engine::Windows => ocr::CoreOcr::with_language(&source),
-        })
-        .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())?;
+        let source = crate::language_catalog::get()
+            .await?
+            .resolve(&source)
+            .ok_or("OCR_LANGUAGE_UNAVAILABLE")?;
+        let reader = ocr::SessionReader::for_language(config.translation.ocr.engine, source)?;
+        let recognizer = tauri::async_runtime::spawn_blocking(move || reader.open())
+            .await
+            .map_err(|error| error.to_string())?
+            .map_err(|error| error.to_string())?;
         recognizer
             .recognize_without_preprocessing(&[0u8; 32 * 32 * 4], 32, 32)
             .await

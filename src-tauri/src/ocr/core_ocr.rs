@@ -60,9 +60,13 @@ impl CoreOcr {
 
     /// Windows OCR in `language_tag`.
     pub fn with_language(language_tag: &str) -> Result<Self, OcrError> {
-        let language = super::normalize_language_tag(language_tag);
-        let resolved = core_client::ocr_initialize_blocking(Engine::Windows, Some(language), None)
-            .map_err(OcrError::LanguageNotSupported)?;
+        Self::with_windows_tag(&super::normalize_language_tag(language_tag))
+    }
+
+    pub(super) fn with_windows_tag(tag: &str) -> Result<Self, OcrError> {
+        let resolved =
+            core_client::ocr_initialize_blocking(Engine::Windows, Some(tag.to_owned()), None)
+                .map_err(OcrError::LanguageNotSupported)?;
         Ok(Self {
             engine: Engine::Windows,
             language: resolved,

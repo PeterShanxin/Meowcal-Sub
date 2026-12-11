@@ -1,5 +1,15 @@
 import type { AppSettings, UiSnapshot } from "./contracts";
 import { mergeSettings } from "./settings-defaults";
+import { ensureDistinctLanguagePair, languages, loadLanguageCatalog } from "./languages";
+
+export async function refreshLanguageCatalog(owner: {
+  current(): UiSnapshot;
+  publish(patch: Partial<UiSnapshot>): void;
+}): Promise<void> {
+  if (!languages.length && (await loadLanguageCatalog())) {
+    owner.publish({ settings: ensureDistinctLanguagePair(owner.current().settings) });
+  }
+}
 
 /** A focus refresh may finish after the user has edited and saved a newer value. */
 export function settingsAfterRefresh(

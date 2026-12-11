@@ -1,10 +1,8 @@
 import { errorMessage } from "./error-copy";
 import type { AppSettings, UiSnapshot } from "./contracts";
-import { languages } from "./languages";
+import { selectionValue } from "./languages";
 
-type SupportedSourceLanguage = (typeof languages)[number]["value"];
-
-export const sampleTranslations: Record<SupportedSourceLanguage, readonly string[]> = {
+export const sampleTranslations: Record<string, readonly string[]> = {
   "zh-CN": [
     "先不提时钟塔，先把门关上。",
     "你听见了吗？外面有人在叫我们。",
@@ -56,8 +54,7 @@ export function pickSampleTranslation(
   sourceLanguage: string,
   randomValue: number = Math.random(),
 ): string {
-  const samples =
-    sampleTranslations[sourceLanguage as SupportedSourceLanguage] ?? sampleTranslations["en-US"];
+  const samples = sampleTranslations[selectionValue(sourceLanguage)] ?? sampleTranslations["en-US"];
   const index = Math.min(
     samples.length - 1,
     Math.floor(clampRandomValue(randomValue) * samples.length),

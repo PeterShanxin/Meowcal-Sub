@@ -1,5 +1,5 @@
 import type { OcrEngine } from "../ui/contracts";
-import type { LanguagePair } from "../ui/languages";
+import { samePair, type LanguagePair } from "../ui/languages";
 import { position, shouldAccept, type PipelinePosition } from "./pipeline-update";
 export type Session = {
   sessionId: number;
@@ -117,10 +117,7 @@ export class TranslationIsland {
     try {
       while (this.pending && generation === this.editGeneration && !this.interrupted) {
         const next: LanguagePair = this.pending;
-        if (
-          next.sourceLanguage !== this.session.sourceLanguage ||
-          next.targetLanguage !== this.session.targetLanguage
-        ) {
+        if (!samePair(next, this.session)) {
           try {
             const result = await apply(this.session.sessionId, next);
             if (generation !== this.editGeneration) return;
@@ -185,9 +182,7 @@ export class TranslationIsland {
     if (
       !this.session ||
       this.interrupted ||
-      (this.pending &&
-        (this.pending.sourceLanguage !== this.session.sourceLanguage ||
-          this.pending.targetLanguage !== this.session.targetLanguage)) ||
+      (this.pending && !samePair(this.pending, this.session)) ||
       line.sessionId !== this.session.sessionId ||
       !shouldAccept(this.latestLine, line)
     )
