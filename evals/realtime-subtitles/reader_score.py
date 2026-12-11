@@ -79,7 +79,7 @@ def leg(directory, truth, gate, reader):
                          scored=len(observations), distinct=len(set(observations)), overlay=key in correct)
     if not samples:
         raise ValueError("No held-out captures")
-    return dict(cues=cues, initMs=trace[0]["initMs"], firstReadMs=reads[0]["ms"], samples=samples,
+    return dict(cues=cues, initMs=trace[0]["initMs"], firstReadMs=next(r["ms"] for r in reads if r["visible"]), samples=samples,
                 dimensions=sorted(sizes), loadMs=[x.get("ms") for x in playback["translations"]],
                 problems=sorted(set(problems)))
 

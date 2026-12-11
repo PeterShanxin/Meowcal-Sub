@@ -17,7 +17,8 @@ async function digest(file) {
 }
 
 const {values} = parseArgs({options:{root:{type:'string'},app:{type:'string'},core:{type:'string'},
-  output:{type:'string'}, tag:{type:'string'}, practice:{type:'boolean'}, reader:{type:'string'}}});
+  output:{type:'string'}, tag:{type:'string'}, practice:{type:'boolean'}, reader:{type:'string'},
+  resume:{type:'boolean'}}});
 const root = path.resolve(values.root);
 process.env.TMP = process.env.TEMP = path.join(root, 'temp');
 const out = path.resolve(root, values.output);
@@ -49,15 +50,24 @@ for (const fixture of media) {
   }
 }
 if (!plan.length) throw Error('No runnable fixture for the selected language');
-await fs.mkdir(out);
 const identity = {commit:execFileSync('git',['rev-parse','HEAD'],{cwd:here,encoding:'utf8'}).trim(),
   architecture:process.arch, core:await digest(core), app:await digest(app), windows:installed.windows,
   media:await digest(path.join(root,'media/media.json')), practiceOnly:Boolean(values.practice),plan};
-await fs.writeFile(path.join(out,'run.json'),JSON.stringify(identity,null,2));
+const header = path.join(out,'run.json');
+if (values.resume) {
+  if (JSON.stringify(await json(header)) !== JSON.stringify(identity))
+    throw Error('Cannot resume after a build, fixture, plan or commit change');
+} else {
+  await fs.mkdir(out);
+  await fs.writeFile(header,JSON.stringify(identity,null,2));
+}
 const browser = await chromium.launch({channel:'chromium',headless:false,
-  args:['--kiosk','--window-position=0,0','--disable-background-timer-throttling',
+  args:['--kiosk','--window-position=0,0','--disable-gpu','--disable-background-timer-throttling',
     '--disable-renderer-backgrounding','--autoplay-policy=no-user-gesture-required']});
 try {
+  const session = await browser.newBrowserCDPSession();
+  const {processInfo} = await session.send('SystemInfo.getProcessInfo');
+  const playerPid = processInfo.find(p => p.type === 'browser').id;
   const player = await browser.newPage({viewport:null});
   await fs.copyFile(path.join(here,'../native-playback/reader-player.html'),path.join(root,'media/player.html'));
   await player.goto(pathToFileURL(path.join(root,'media/player.html')).href);
@@ -69,8 +79,13 @@ try {
       const reader = pair[lane];
       if (!reader) continue;
       const id = [pair.tag, pair.candidate.replace(':','-'),i,lane].join('_');
+      const directory = path.join(out,id);
+      if (values.resume && await fs.stat(directory).catch(() => null)) {
+        if (await fs.stat(path.join(directory,'playback.json')).catch(() => null)) continue;
+        await fs.rename(directory,directory+'.interrupted-'+Date.now());
+      }
       console.log(id);
-      await runLeg({player,app,core,root,out:path.join(out,id),tag:pair.tag,
+      await runLeg({player,playerPid,app,core,root,out:directory,tag:pair.tag,
         reader,clip,practiceOnly:values.practice});
     }
   }

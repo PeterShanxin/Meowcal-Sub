@@ -62,11 +62,15 @@ python -X utf8 evals/ocr-readers/media.py "$root\media"
 node evals/ocr-readers/run.mjs --app $app --core $core --root $root --output practice --tag en --reader embedded --practice
 node evals/ocr-readers/run.mjs --app $app --core $core --root $root --output native
 python -B -X utf8 evals/ocr-readers/score.py "$root\native" "$root\scores.json"
+python -B -X utf8 evals/ocr-readers/practice.py $root "$root\native" "$env:CARGO_TARGET_DIR\release\examples\ocr_benchmark.exe" $core "$root\practice-scores.json"
 ```
 
 The reader option accepts `embedded`, `pack:ID`, or `windows:INSTALLED-TAG`.
 Omit the reader and tag for the matrix. A fresh app and OCR session run each
-leg. The same CPU HY-MT model translates the actual admitted cues. To hold
+leg. After an interrupted run, repeat with `--resume` on the same hardware.
+The runner keeps finished legs and requires matching commits and hashes.
+The practice command checks raw strip recognition on the synthetic frames.
+The same CPU HY-MT model translates the actual admitted cues. To hold
 the offered translation load constant even when a reader returns nothing,
 the runner also submits one fixed translation request at every held-out cue
 onset. Its succeeded requests and latencies are recorded. The app uses two

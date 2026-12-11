@@ -1,10 +1,10 @@
-import {spawn, spawnSync} from 'node:child_process';
+import {execFileSync, spawn, spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import fs from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
 
 async function freePort() {
@@ -26,7 +26,7 @@ async function until(fn, message, timeout = 30000) {
   throw Error(message);
 }
 
-export async function runLeg({player, app, core, root, out, tag, reader, clip, practiceOnly}) {
+export async function runLeg({player, playerPid, app, core, root, out, tag, reader, clip, practiceOnly}) {
   await fs.mkdir(out);
   const port = await freePort();
   const trace = path.join(out, 'reads.jsonl');
@@ -70,22 +70,19 @@ export async function runLeg({player, app, core, root, out, tag, reader, clip, p
     await invoke('close_engine_wizard',{modelDownloaded:true, selectedModel:null});
     await invoke('wizard_start_service');
     const monitor = await main.evaluate(() => window.__TAURI__.window.currentMonitor());
-    const region = await player.evaluate(({scaleFactor,position}) => {
-      const rect = document.querySelector('aside').getBoundingClientRect();
-      const x = screenX + (outerWidth-innerWidth)/2 + rect.x;
-      const y = screenY + outerHeight-innerHeight + rect.y;
-      const round = Math.round;
-      return {x:round((x*devicePixelRatio-position.x)/scaleFactor),
-        y:round((y*devicePixelRatio-position.y)/scaleFactor),
-        width:round(rect.width*devicePixelRatio/scaleFactor),
-        height:round(rect.height*devicePixelRatio/scaleFactor), scaleFactor};
-    }, monitor);
+    await player.bringToFront();
+    const helper = fileURLToPath(new URL('./locate_player.py',import.meta.url));
+    const physical = JSON.parse(execFileSync('python',[helper,String(playerPid)],{encoding:'utf8',timeout:15000}));
+    const scaleFactor = monitor.scaleFactor;
+    const region = {x:Math.round((physical.x-monitor.position.x)/scaleFactor),
+      y:Math.round((physical.y-monitor.position.y)/scaleFactor),
+      width:Math.round(physical.width/scaleFactor), height:Math.round(physical.height/scaleFactor),scaleFactor};
     const events = [];
     await overlay.exposeFunction('recordReaderUpdate', p => events.push(p));
     await overlay.evaluate(async () => window.__TAURI__.event.listen('translation-update',
       ({payload}) => window.recordReaderUpdate(payload)));
     await invoke('set_capture_region',region);
-    await main.evaluate(() => window.__TAURI__.window.getCurrentWindow().hide());
+    await main.evaluate(() => window.__TAURI__.window.getCurrentWindow().minimize());
     await player.bringToFront();
     await invoke('start_translation');
     await until(async () => {
@@ -94,7 +91,7 @@ export async function runLeg({player, app, core, root, out, tag, reader, clip, p
       return last?.endsWith('}') && JSON.parse(last).visible;
     }, 'The two fixture markers never appeared in the captured strip');
     const load = [];
-    await player.exposeFunction('translationLoad', () => {
+    const loadBinding = await player.exposeFunction('translationLoad', () => {
       load.push(invoke('wizard_test_translation',{sourceText:'The pier is open.', sourceLanguage:'en',
         targetLanguage:'zh-Hans'}).then(r => ({ms:r.latencyMs}), () => ({failed:true})));
     });
@@ -123,7 +120,7 @@ export async function runLeg({player, app, core, root, out, tag, reader, clip, p
       return {frames,endUtc:Date.now(),duration:v.duration};
     }, practiceOnly);
     const translations = await Promise.all(load);
-    await player.removeExposedFunction('translationLoad');
+    await loadBinding.dispose();
     await delay(1500);
     await invoke('stop_translation');
     await fs.writeFile(path.join(out,'playback.json'),JSON.stringify({tag,reader,region,

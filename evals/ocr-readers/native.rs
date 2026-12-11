@@ -35,22 +35,25 @@ pub(crate) fn open() -> Result<CoreOcr, OcrError> {
     Ok(ocr)
 }
 
-pub(crate) fn read(
-    id: u64,
-    captured: SystemTime,
-    elapsed: Duration,
-    text: &str,
-    frame: &crate::capture::CaptureResult,
-) {
+pub(crate) fn visible(frame: &crate::capture::CaptureResult) -> bool {
     let pixel = |x| {
         let i = ((frame.height / 2 * frame.width + x) * 4) as usize;
         frame.data.get(i..i + 3)
     };
-    let visible = frame.width >= 32
+    frame.width >= 32
         && pixel(6) == Some(&[164, 192, 26][..])
-        && pixel(frame.width - 7) == Some(&[141, 74, 202][..]);
+        && pixel(frame.width - 7) == Some(&[141, 74, 202][..])
+}
+
+pub(crate) fn read(
+    id: u64,
+    captured: SystemTime,
+    elapsed: Duration,
+    text: Option<&str>,
+    frame: &crate::capture::CaptureResult,
+) {
     let utc = captured.duration_since(UNIX_EPOCH).unwrap_or_default();
     record(json!({"id":id,"utcMs":utc.as_secs_f64()*1000.0,
-        "ms":elapsed.as_secs_f64()*1000.0,"text":text,"visible":visible,
+        "ms":elapsed.as_secs_f64()*1000.0,"text":text.unwrap_or_default(),"visible":text.is_some(),
         "width":frame.width,"height":frame.height}));
 }

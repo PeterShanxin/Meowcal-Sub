@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 
 
-def prepare(core, scratch):
+def prepare(core, scratch, legacy_root=None):
     scratch.mkdir(parents=True, exist_ok=True)
     for directory in ("local", "roaming", "temp"):
         (scratch / directory).mkdir(exist_ok=True)
@@ -26,7 +26,8 @@ def prepare(core, scratch):
 
         try:
             hello = call("hello", client="sub1", profile="development", expectedVersion="0.3.0",
-                         forceCpu=True, storageRoot=str(scratch / "store"))
+                         forceCpu=True, storageRoot=str(scratch / "store"),
+                         legacyRoots=[str(legacy_root)] if legacy_root else [])
             if "ocrRecognizerPacks" not in hello["capabilities"]:
                 raise RuntimeError("Core does not advertise pack support")
             installed = call("ocrLanguages")["languages"]
@@ -49,7 +50,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("core", type=Path)
     parser.add_argument("scratch", type=Path)
+    parser.add_argument("--legacy-root", type=Path, help="Prepared scratch HY-MT import directory")
     args = parser.parse_args()
     root = args.scratch.resolve()
-    result = prepare(args.core.resolve(strict=True), root)
+    result = prepare(args.core.resolve(strict=True), root,
+                     args.legacy_root.resolve(strict=True) if args.legacy_root else None)
     (root / "installed.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
