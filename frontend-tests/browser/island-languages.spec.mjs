@@ -48,7 +48,7 @@ test("both columns apply immediately, swap on collision, and reset the plate and
   const from = page.getByRole("radiogroup", { name: "From" });
   const to = page.getByRole("radiogroup", { name: "To" });
   await expect(from.getByRole("radio")).toHaveCount(8);
-  await expect(to.getByRole("radio")).toHaveCount(8);
+  await expect(to.getByRole("radio")).toHaveCount(38);
   await expect(from.getByRole("radio", { name: "Japanese" })).toBeChecked();
   await expect(from.getByRole("radio", { name: "Korean" })).toBeDisabled();
   await expect(page.getByRole("combobox", { name: "Missing recognition language" })).toBeVisible();
