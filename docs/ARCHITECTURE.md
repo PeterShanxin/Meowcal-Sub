@@ -568,10 +568,13 @@ Shared contracts have one owner before parallel decomposition begins:
   connection. Home requests the catalog in the background and shows stored
   tags if Core is unavailable. The island and Setup share the same Rust cache.
 - `get_subtitle_languages` and the browser's `GET /api/subtitle-languages`
-  expose these facts to `src/ui/languages.ts`. Its offered map controls picker
-  order and the region tags written on selection. A read resolves aliases
+  expose these facts to `src/ui/languages.ts`. The picker uses the translation flag for targets and reader evidence for sources.
+  The eight released choices keep their order and stored region tags. A read resolves aliases
   without saving settings. Both prompt templates use the resolved target's
-  Core prompt name.
+  Core prompt name. Chinese or Cantonese on either side selects the Chinese
+  template. A wrong-language retry uses the target’s English prompt name and clears context.
+  Output checks use the target script and a source-relative length budget. Only
+  subtitle-shaped cues have an absolute limit of 240 Unicode scalar values.
 - A source needs a shipping or admitted reader. A target needs translation
   support. Windows OCR availability and initialization use the reader's own
   Windows tag. The elevated Windows pack installer checks its own allowlist.

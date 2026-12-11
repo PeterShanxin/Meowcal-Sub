@@ -16,6 +16,7 @@ mod display_state;
 mod local_engine;
 mod manager;
 mod mock;
+pub(crate) mod output_script;
 pub(crate) mod output_validation;
 mod prompt_router;
 mod rejected_output;

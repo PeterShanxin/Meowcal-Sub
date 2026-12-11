@@ -116,6 +116,10 @@ pub fn load_dataset(json: &str) -> Result<SubtitleEvalDataset, String> {
 }
 
 pub fn run_deterministic(dataset: &SubtitleEvalDataset) -> DeterministicEvalReport {
+    // Offline fixtures use the checked-in registry, without starting Core or an engine.
+    let catalog: crate::language_catalog::Catalog =
+        serde_json::from_value(meowcal_core::language_catalog::reply())
+            .expect("checked-in evaluation catalog");
     let mut checks = 0;
     let mut failures = Vec::new();
     for case in &dataset.cases {
@@ -133,11 +137,11 @@ pub fn run_deterministic(dataset: &SubtitleEvalDataset) -> DeterministicEvalRepo
         if case.expected_action == ExpectedAction::Translate {
             for output in &case.acceptable_outputs {
                 checks += 1;
-                if let Err(reason) = validate_translation_output(
+                if let Err(reason) = crate::llm::output_validation::validate_for_target(
                     &case.source_text,
                     output,
                     &case.source_language,
-                    &case.target_language,
+                    catalog.resolve_target(&case.target_language),
                     Eligibility::SubtitleLike,
                 ) {
                     failures.push(format!(
@@ -151,11 +155,11 @@ pub fn run_deterministic(dataset: &SubtitleEvalDataset) -> DeterministicEvalRepo
     }
     for fixture in &dataset.rejection_fixtures {
         checks += 1;
-        match validate_translation_output(
+        match crate::llm::output_validation::validate_for_target(
             &fixture.source_text,
             &fixture.output,
             &fixture.source_language,
-            &fixture.target_language,
+            catalog.resolve_target(&fixture.target_language),
             Eligibility::SubtitleLike,
         ) {
             Err(reason) if reason.code() == fixture.expected_reason => {}

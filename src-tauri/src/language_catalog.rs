@@ -22,6 +22,7 @@ pub struct Language {
     pub english_name: String,
     #[serde(skip_serializing)]
     pub prompt_name: PromptName,
+    pub script: String,
     pub translation: bool,
     pub can_read: bool,
     pub embedded: bool,
@@ -36,6 +37,7 @@ struct WireLanguage {
     aliases: Vec<String>,
     english_name: String,
     prompt_name: PromptName,
+    script: String,
     translation: bool,
     #[serde(default)]
     readers: Vec<Reader>,
@@ -72,6 +74,7 @@ impl From<WireLanguage> for Language {
             aliases: entry.aliases,
             english_name: entry.english_name,
             prompt_name: entry.prompt_name,
+            script: entry.script,
             translation: entry.translation,
             can_read: readers.clone().next().is_some(),
             embedded: readers
@@ -86,6 +89,10 @@ impl From<WireLanguage> for Language {
 }
 
 impl Catalog {
+    pub fn translation_targets(&self) -> impl Iterator<Item = &Language> {
+        self.languages.iter().filter(|entry| entry.translation)
+    }
+
     pub fn resolve(&self, value: &str) -> Option<&Language> {
         let value = value.trim();
         self.languages.iter().find(|language| {
@@ -97,10 +104,25 @@ impl Catalog {
         })
     }
 
+    pub(crate) fn resolve_target(&self, tag: &str) -> Option<&Language> {
+        self.resolve(tag)
+            .or_else(|| self.resolve(&crate::ocr::normalize_language_tag(tag)))
+            .filter(|language| language.translation)
+    }
+
     pub fn same_language(&self, left: &str, right: &str) -> bool {
         self.resolve(left)
             .is_some_and(|l| self.resolve(right).is_some_and(|r| l.tag == r.tag))
     }
+}
+
+/// Production prompts load the pinned catalog before the first completion.
+pub(crate) fn cached_language(tag: &str) -> Option<&'static Language> {
+    #[cfg(test)]
+    let catalog = Some(fixture());
+    #[cfg(not(test))]
+    let catalog = CATALOG.get();
+    catalog.and_then(|catalog| catalog.resolve_target(tag))
 }
 
 /// Read the stable identity without making a request during a cue or a settings save.
