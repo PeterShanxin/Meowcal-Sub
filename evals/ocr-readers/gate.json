@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "development": [
+    "practice"
+  ],
+  "heldOut": [
+    "h1",
+    "h2",
+    "h3",
+    "h4"
+  ],
+  "cueSeconds": 2,
+  "order": [
+    "baseline",
+    "candidate",
+    "candidate",
+    "baseline"
+  ],
+  "maxCer": 0.05,
+  "minExact": 0.7,
+  "maxMedianDistinct": 2,
+  "maxCorrectCueLoss": 0,
+  "medianSlackMs": 10,
+  "medianSlackFraction": 0.15,
+  "p95SlackMs": 15,
+  "p95SlackFraction": 0.2,
+  "over250SlackFraction": 0.01
+}

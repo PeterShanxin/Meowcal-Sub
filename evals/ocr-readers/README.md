@@ -1,0 +1,9 @@
+# Subtitle reader admission
+
+Each row of [dialogue.tsv](dialogue.tsv) is original fictional dialogue. Only the practice column may be used to develop or tune the gate. The four other lines are held out together, including both sizes, every font, and all frames of each cue. Changing a threshold or tuning against those lines requires a new held-out set.
+
+[gate.json](gate.json) fixes the limits, cue duration and run order. Replay the same burned-in clip in a fresh session for each leg. Compare native release builds on the same machine and screen region with the same CPU translation profile. The baseline is embedded v6 except for Korean, which requires the installed Korean Windows reader. New v6 sources have two independent runs of the same reader in each role. An unavailable baseline leaves the comparison unverified.
+
+Score each capture by the cue visible when capture started. Compare the complete confidence-filtered line in Unicode NFC, including case, spaces and punctuation. Pool edit distances over reference code points for CER (character error rate). Count empty reads as deletions and include them in the distinct strings per unchanged cue. A cue with no capture counts as one empty reading. Count a correct cue once per playback if the native overlay receives a translated update with the exact source for that capture. Exclude the practice warmup from scoring. Report cold reader initialization and first read separately. Use the sample median and nearest-rank p95 over held-out capture-to-recognition times. A missing leg, capture failure or missing measurement cannot pass.
+
+Admission requires all quality and timing limits and at least as many correct overlay cues as the paired baseline. Evaluate each language separately on each architecture. An installed Windows reader gets its own comparison. The raw local records stay with the generated media. Publish hashes, cue IDs, counts, decisions and timings.
