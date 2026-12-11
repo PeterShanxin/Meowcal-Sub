@@ -28,18 +28,21 @@ Each finding names its evidence. "Unverified" means nobody measured it.
 - Sub 1 offers the same 8 languages as source and target: `zh-CN`, `zh-TW`,
   `ja-JP`, `ko-KR`, `en-US`, `es-ES`, `fr-FR`, `de-DE`
   ([`src/ui/languages.ts`](../../src/ui/languages.ts)). The list is copied in at
-  least four places. `session_languages::validate` and
-  `ocr_language_packs::capability_tag` reject every other tag, including
-  translation targets that need no OCR. Sub 2 keeps its own copy with different
-  codes (`zh`, `zht`).
+  least four places. `session_languages::validate` accepts only tags on that
+  list, so a translation target that needs no reader is refused. Separately,
+  `ocr_language_packs::capability_tag` is the allowlist for the elevated Windows
+  OCR installer and stays a security boundary. Sub 2 keeps its own copy with
+  different codes (`zh`, `zht`), plus subtitle-provider mappings.
 - No document gives a quality reason for the limit. It traces to the curated
   redesign MVP and to the Windows OCR install allowlist.
 - **Defect:** the prompt label is keyed on the primary subtag, so a `zh-TW`
   target produces `中文` / `Chinese`, the same label as Simplified Chinese
   ([`prompt_router.rs`](../../src-tauri/src/llm/prompt_router.rs)). Sub 2 labels
   Traditional Chinese correctly.
-- Output validation checks the script for English and CJK targets only, with a
-  240-character cap. Other targets pass unchecked.
+- Output validation rejects empty output, prompt echo, corruption, repetition
+  and overlong subtitle output for every target (the 240-character cap applies
+  only when subtitle shape is required). Its wrong-script check covers English
+  and CJK targets only.
 - The overlay sets `font-family: "Segoe UI"` with no fallback list, has no
   `lang` or `dir` on subtitle text, and `overlay.html` declares `lang="en"`.
 - The UI languages are English and Simplified Chinese, stored separately from
@@ -65,7 +68,7 @@ HY-MT1.5-1.8B Q4_K_M; the card states the same language set for both sizes.
 
 ### OCR
 
-- Core embeds PP-OCRv6 small (detector 9.9 MB, recognizer 21.2 MB, 18,709
+- Core embeds PP-OCRv6 small (detector 9.9 MB, recognizer 21.2 MB, 18,708
   dictionary entries) and runs it with RTen 0.28
   ([ADR-0007](../adr/0007-embedded-pp-ocr-recognizer.md)). There is no runtime
   model download, no per-language recognizer and no classifier.
@@ -85,8 +88,8 @@ HY-MT1.5-1.8B Q4_K_M; the card states the same language set for both sizes.
   all ten v5 recognizers load and run in Core's RTen with no new operators,
   behind the embedded v6 detector. They share Core's 48-pixel line height,
   channel order, normalization and CTC blank. The v6 detector found exactly one
-  line in 190 of 190 frames across Hangul, Arabic-script, Thai, Devanagari,
-  Tamil and Cyrillic. Synthetic subtitle frames, x64, two threads:
+  line in each of 190 frames: 19 languages, five sentences at two sizes, on a
+  plain background. Synthetic subtitle frames, x64, two threads:
 
   | Language | Embedded v6 CER / exact | v5 pack CER / exact |
   | --- | ---: | ---: |
@@ -102,13 +105,14 @@ HY-MT1.5-1.8B Q4_K_M; the card states the same language set for both sizes.
   | Arabic | 100% / 0% | 78.3% / 0% (8.2% after reading-order correction) |
   | Persian | 95.5% / 0% | 79.2% / 0% (15.3% corrected) |
   | Urdu | 100% / 0% | 83.8% / 0% (36.8% corrected) |
-  | Vietnamese | 19.5% / 0% | 19.5% / 0% (Latin pack) |
+  | Vietnamese | 19.5% / 0% | 19.5% / 0% (Latin v5 pack) |
   | Turkish, Polish, Indonesian | 0-1% / 80-100% | 0-0.5% / 90-100% |
 
   Recognition time per crop: Korean pack 19.4 ms median against 15.7 ms for
-  v6. Whole-frame times were equal within noise. Unmeasured: real footage,
-  moving backgrounds, ARM64, concurrent translation, and installation in a
-  shipping client.
+  v6. Whole-frame times were equal within noise. Crop timing is diagnostic
+  only: ADR-0004's budget covers the whole recognition path. Unmeasured: real
+  footage, moving backgrounds, ARM64, capture and transport, Sub 1's confidence
+  filter, concurrent translation, and installation in a shipping client.
 - Windows OCR: only `en-US` and `zh-Hans-CN` were installed on the spike
   machine. Listing the installable OCR capabilities needs elevation and was not
   run. **The Windows OCR language list is unverified** for Hebrew, Arabic,
@@ -116,8 +120,15 @@ HY-MT1.5-1.8B Q4_K_M; the card states the same language set for both sizes.
 - Sub 1's Automatic profile chooses the translation backend (CPU, GPU, NPU).
   It does not choose the OCR engine: PP-OCRv6 is fixed except that any `ko`
   source is forced to Windows OCR. A PP-OCRv6 start failure shows an error and
-  does not fall back. Sub 2 already has a language-based OCR `auto` with a
-  Windows OCR fallback.
+  does not fall back. Sub 2 already has a language-based OCR `auto`: it prefers
+  an installed Windows reader for the exact language, then PP-OCRv6, and falls
+  back to Windows OCR when PP-OCRv6 fails. Moving Sub 2 to registry order can
+  change its reader for English, Chinese and Japanese, so that change needs the
+  same gate.
+- Core keeps the newest previous partition for rollback and removes older ones
+  after an upgrade; only the HY-MT model is shared between partitions today. A
+  downloaded pack would be lost after two upgrades unless Core carries it
+  forward.
 
 ### Setup today
 
@@ -141,16 +152,21 @@ Review findings:
   runtime, the optional accelerator or any OCR choice.
 - Download is one status line with a spinner: no bar, no per-item list, no
   cancel while working.
-- Every failure becomes `ENGINE_SETUP_FAILED`. Try again restarts the whole
-  install.
+- A failure shows its `ENGINE_*` support code and copyable details; an error
+  without a code becomes `ENGINE_SETUP_FAILED` (the generic code in the
+  screenshot comes from a mocked error). Try again re-enters the whole install;
+  Core reuses verified files but the user cannot retry or skip one item.
+- One Core `install` call also installs the optional accelerator on eligible
+  PCs, so Setup cannot offer it as a separate, skippable item today.
 - Setup does not load the selected theme or Reduce motion
   ([#444](https://github.com/PeterShanxin/Meowcal-Sub/issues/444) left it out),
   so it is always Midnight. "Step N of 4" is a fixed i18n key.
 - The language picker is a flat two-column list. It will not scale from 8 to 38
   entries without search, and it cannot show which source languages need a
   recognizer download.
-- Whether Setup appears depends on a WebView `localStorage` flag. Existing
-  installations see "Existing setup detected" when that flag is missing.
+- Whether Setup appears depends on a WebView `localStorage` flag. A verified
+  existing engine then shows "Existing setup detected" without downloading.
+  Readiness should keep coming from verified engine state.
 
 ### Analytics and feedback today
 
@@ -169,32 +185,34 @@ Review findings:
 
 ## Language matrix
 
-Every HY-MT language becomes a translation target. A language is offered as a
-subtitle source only when a reader for it passes the OCR gate in issue M11.
-"v6" is the embedded recognizer. "Pack" names the PP-OCRv5 recognizer pack.
+Every HY-MT language becomes a translation target. The eight current sources
+keep their current readers. Any other source, and any reader that would replace
+a current one, needs a passed M11 gate. "v6" is the embedded recognizer. "Pack"
+names a PP-OCRv5 recognizer pack. "Candidate" means not yet evaluated or below
+the proposed thresholds; "none known" means no evaluated PP-OCR model reads it.
 
 | Language | Tag | Script | Source reader at release | Evidence |
 | --- | --- | --- | --- | --- |
-| Chinese (Simplified) | `zh-Hans` | Hans | v6 | ADR-0007, spike |
-| Chinese (Traditional) | `zh-Hant` | Hant | v6 | PaddleOCR docs; gate required |
-| Cantonese | `yue` | Hant | v6 | Written Chinese; gate required |
-| English | `en` | Latn | v6 | ADR-0007, spike |
-| Japanese | `ja` | Jpan | v6 | PR #396 real track |
-| French, German, Spanish | `fr`, `de`, `es` | Latn | v6 | Offered today; gate required |
-| Portuguese, Italian, Dutch, Czech, Malay, Filipino | `pt`, `it`, `nl`, `cs`, `ms`, `fil` | Latn | v6 | Dictionary covers the letters; gate required |
-| Turkish, Polish, Indonesian | `tr`, `pl`, `id` | Latn | v6 | Spike |
-| Korean | `ko` | Kore | Korean pack; Windows OCR fallback | Spike |
-| Russian, Ukrainian | `ru`, `uk` | Cyrl | East Slavic pack | Spike |
-| Kazakh | `kk` | Cyrl | Cyrillic pack | Spike |
-| Mongolian | `mn` | Cyrl | Cyrillic pack | Unmeasured; gate required |
-| Thai | `th` | Thai | Thai pack | Spike |
-| Hindi, Marathi | `hi`, `mr` | Deva | Devanagari pack | Spike |
-| Tamil | `ta` | Taml | Tamil pack | Spike |
-| Telugu | `te` | Telu | Telugu pack | Spike, weakest pass (50% exact); gate decides |
-| Arabic, Persian, Urdu, Uyghur | `ar`, `fa`, `ur`, `ug` | Arab | Not offered until M8 passes; Windows OCR where installed | Spike fails without reading-order work |
-| Vietnamese | `vi` | Latn | Windows OCR only, if verified | No PP-OCR model reads its tone marks |
-| Hebrew | `he` | Hebr | Windows OCR only, if verified | No PP-OCR model |
-| Bengali, Gujarati, Khmer, Burmese, Tibetan | `bn`, `gu`, `km`, `my`, `bo` | various | Target only | No reader |
+| Chinese (Simplified) | `zh-Hans` | Hans | v6 (shipping) | ADR-0007, spike |
+| Chinese (Traditional) | `zh-Hant` | Hant | v6 (shipping) | Offered today |
+| Cantonese | `yue` | Hant | v6 candidate | Written Chinese; gate required |
+| English | `en` | Latn | v6 (shipping) | ADR-0007, spike |
+| Japanese | `ja` | Jpan | v6 (shipping) | PR #396 real track |
+| French, German, Spanish | `fr`, `de`, `es` | Latn | v6 (shipping) | Offered today |
+| Portuguese, Italian, Dutch, Czech, Malay, Filipino | `pt`, `it`, `nl`, `cs`, `ms`, `fil` (model card `tl`) | Latn | v6 candidate | Dictionary covers the letters; gate required |
+| Turkish, Polish, Indonesian | `tr`, `pl`, `id` | Latn | v6 candidate | Spike passed on synthetic frames; gate required |
+| Korean | `ko` | Kore | Windows OCR (shipping); Korean pack candidate | Spike; pack replaces Windows OCR only after the gate |
+| Russian, Ukrainian | `ru`, `uk` | Cyrl | East Slavic pack candidate | Spike |
+| Kazakh | `kk` | Cyrl | Cyrillic pack candidate | Spike |
+| Mongolian | `mn` | Cyrl | Cyrillic pack candidate | Not evaluated |
+| Thai | `th` | Thai | Thai pack candidate | Spike |
+| Hindi, Marathi | `hi`, `mr` | Deva | Devanagari pack candidate | Spike |
+| Tamil | `ta` | Taml | Tamil pack candidate | Spike |
+| Telugu | `te` | Telu | Telugu pack candidate | Spike: 50% exact, below the proposed 70% floor |
+| Arabic, Persian, Urdu, Uyghur | `ar`, `fa`, `ur`, `ug` | Arab | Arabic pack candidate after M8; Windows OCR candidate | Spike: 0% exact without reading-order work |
+| Vietnamese | `vi` | Latn | Windows OCR candidate | v6 small and the Latin v5 pack both failed (0% exact) |
+| Hebrew | `he` | Hebr | Windows OCR candidate | None known in PP-OCR |
+| Bengali, Gujarati, Khmer, Burmese, Tibetan | `bn`, `gu`, `km`, `my`, `bo` | various | Target only | None known |
 
 Stored settings keep their current values (`zh-CN`, `en-US`, ...). The registry
 maps them as aliases, so no settings migration rewrites user data.
@@ -213,39 +231,43 @@ live checklist. Sub 2 items are in the Meowcal Sub 2 repository.
 | M4 | [#483](https://github.com/PeterShanxin/Meowcal-Sub/issues/483) | Sub 1 | Offer all HY-MT targets with per-script output checks (closes #474) | M3 |
 | M5 | [#484](https://github.com/PeterShanxin/Meowcal-Sub/issues/484) | Sub 1 | Searchable language picker | M3 |
 | M6 | [#485](https://github.com/PeterShanxin/Meowcal-Sub/issues/485) | Sub 1 | Overlay font fallback, `lang` and right-to-left text | M3 |
-| M7 | [#479](https://github.com/PeterShanxin/Meowcal-Sub/issues/479) | Core | Downloadable OCR recognizer packs and recognizer selection | M0 |
-| M8 | [#480](https://github.com/PeterShanxin/Meowcal-Sub/issues/480) | Core | Arabic-script reading order and gate | M7 |
+| M7 | [#479](https://github.com/PeterShanxin/Meowcal-Sub/issues/479) | Core | Downloadable OCR recognizer packs, carry-forward and recognizer selection | M0 |
+| M19 | [#496](https://github.com/PeterShanxin/Meowcal-Sub/issues/496) | Core | Install required files without the optional accelerator | M0 |
+| M8 | [#480](https://github.com/PeterShanxin/Meowcal-Sub/issues/480) | Core | Arabic-script reading order and gate | M7, M11 |
 | M9 | [#486](https://github.com/PeterShanxin/Meowcal-Sub/issues/486) | Sub 1 | Automatic recognizer routing and fallback reasons | M3, M7, M11, Core release |
-| M10 | [#487](https://github.com/PeterShanxin/Meowcal-Sub/issues/487) | Sub 1 | Recognition packs in Settings and Check & Repair | M9 |
+| M10 | [#487](https://github.com/PeterShanxin/Meowcal-Sub/issues/487) | Sub 1 | Recognition packs in Settings and Check & Repair | M5, M9 |
 | M11 | [#481](https://github.com/PeterShanxin/Meowcal-Sub/issues/481) | Evals | Multilingual OCR gate and pack performance budgets | M7 |
-| M12 | [#488](https://github.com/PeterShanxin/Meowcal-Sub/issues/488) | Sub 1 | Rebuild first-run Setup | M5, M10 |
+| M12 | [#488](https://github.com/PeterShanxin/Meowcal-Sub/issues/488) | Sub 1 | Rebuild first-run Setup | M5, M10, M19 |
 | M13 | [#489](https://github.com/PeterShanxin/Meowcal-Sub/issues/489) | Sub 1 | Runtime Diagnostics record, attached to feedback | M9 |
 | M14 | [#490](https://github.com/PeterShanxin/Meowcal-Sub/issues/490) | Receiver | Opt-in usage endpoint with daily rollups | M13 schema |
 | M15 | [#491](https://github.com/PeterShanxin/Meowcal-Sub/issues/491) | Sub 1 | Usage statistics opt-in, disclosure and upload | M12, M13, M14 |
 | M16 | [#492](https://github.com/PeterShanxin/Meowcal-Sub/issues/492) | Tools | Adoption Dashboard | M14 |
 | M17 | Sub 2 [#229](https://github.com/PeterShanxin/Meowcal-Sub-2/issues/229), [#230](https://github.com/PeterShanxin/Meowcal-Sub-2/issues/230), [#231](https://github.com/PeterShanxin/Meowcal-Sub-2/issues/231) | Sub 2 | Consume the registry, recognizer packs and diagnostics | M2, M7, M13 schema |
-| M18 | [#493](https://github.com/PeterShanxin/Meowcal-Sub/issues/493) | Sub 1 | Release gate: upgrade, no re-download, no regression | all Sub 1 items |
+| M18 | [#493](https://github.com/PeterShanxin/Meowcal-Sub/issues/493) | Sub 1 | Release gate: upgrade, no re-download, no regression | all Sub 1 items, Sub 2 #230 |
 
 ```text
-M1 ────────────────────────────────────────────────────────────────┐
-M2 ─> M3 ─┬─> M4 ───────────────────────────────────────────────────┤
-          ├─> M5 ───────────────────────┐                           │
-          └─> M6 ───────────────────────┤                           │
-M7 ─┬─> M9 ─┬─> M10 ─> M12 ─────────────┴─> M15 ──────────────────┤
-    │       └─> M13 ─> M14 ─┬─> M15                                ├─> M18
-    ├─> M8                  └─> M16                                │
-    └─> M11 (gates M9 language offers)                             │
-M2, M7, M13 ─> M17 (Sub 2) ────────────────────────────────────────┘
+M1 ───────────────────────────────────────────────────────┐
+M2 ─> M3 ─┬─> M4                                          │
+          ├─> M5 ─┬─────────────┐                         │
+          └─> M6  │             │                         │
+M7 ─> M11 ─┬─> M9 ┴─> M10 ─> M12 ─> M15                   ├─> M18
+           │    └─> M13 ─> M14 ─┬─> M15                   │
+           └─> M8               └─> M16                   │
+M19 ─────────────────────> M12                            │
+M2, M7, M13 ─> M17 (Sub 2) ───────────────────────────────┘
 ```
 
 ### Order
 
-1. **Foundations:** M1 lands first and alone. M2 and M7 can proceed in
-   parallel in Core and ship in one Core release; M11 starts as soon as M7 can
-   load a pack.
+1. **Foundations:** M1 lands first and alone. M2, M7 and M19 proceed in
+   parallel in Core. M11 measures a named Core candidate as soon as M7 can load
+   a pack; the Core release that consumers pin contains only reader mappings
+   with recorded results. Later language batches repeat candidate → gate →
+   release → pin.
 2. **Translation targets:** M3, then M4, M5 and M6 in parallel. These ship in a
-   Sub 1 release without any OCR change. Each new source language still waits
-   for its reader.
+   Sub 1 release without any OCR change, after M4's distinguishing translation
+   checks and M6's rendering checks pass for each newly exposed target. Each
+   new source language still waits for its reader.
 3. **Recognition:** M9 and M10, with each source language enabled only after
    its M11 gate passes. M8 follows independently.
 4. **Setup:** M12 after the picker and the pack list exist.
@@ -261,8 +283,9 @@ native Windows evidence on both architectures where the issue says so.
 
 These apply to every item in addition to its own criteria.
 
-- Existing installations keep their model, runtime, settings and language pair.
-  No upgrade downloads a file that is already verified.
+- Existing installations keep their model, runtime, packs, settings and
+  language pair. No upgrade downloads a file that is already verified. Each
+  phase that ships on its own repeats the upgrade check.
 - No regression on the existing gates: subtitle evaluation, band gate, Core
   OCR performance budgets in [`CORE_PERFORMANCE.md`](../CORE_PERFORMANCE.md),
   and the manual native gate.
@@ -275,14 +298,15 @@ These apply to every item in addition to its own criteria.
 ## Risks
 
 - **Real-footage OCR quality.** The spike used synthetic frames. M11 must pass
-  on real subtitles before a language is offered.
+  on real subtitles, through the whole application path, before a language is
+  offered or a reader replaced.
 - **Windows OCR coverage.** The fallback list is unverified; M9 measures it on
   a clean Windows install before shipping any fallback claim.
 - **Download host.** Packs come from Hugging Face, as the HY-MT model does
   today. A user who cannot reach it cannot install a pack; the embedded v6
   languages keep working.
 - **Translation quality per pair.** HY-MT quality varies by pair. M4 checks
-  output shape and script, not quality. Quality claims need their own
-  evaluation.
+  output shape, script and distinguishing variants, not overall quality.
+  Quality claims need their own evaluation.
 - **Privacy promise.** M15 changes a public promise. It must update every
   statement and the Store disclosure together, or not ship.

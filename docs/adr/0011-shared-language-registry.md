@@ -10,45 +10,60 @@
 ## Context
 
 HY-MT1.5 translates 38 languages and variants. Sub 1 offers 8, as both source
-and target. The list is copied in Sub 1's TypeScript, its Rust validation, its
-prompt labels and its Windows OCR allowlist, and again in Sub 2 with different
-codes. One list answers three different questions:
+and target, from a list copied into its TypeScript, its session validation and
+its prompt labels. Sub 2 keeps another copy with different codes. Three
+separate questions are answered from these copies:
 
 - Can HY-MT translate into this language?
-- Can a reader on this PC recognize subtitles in this language?
-- What language is the app's own interface in?
+- Which reader can recognize subtitles in this language?
+- Which Windows OCR capability may the elevated installer add?
 
-Because the answers share one list, a translation target that needs no OCR is
-rejected unless Windows OCR can read it, and a label keyed on the primary
-subtag sends the same prompt for Simplified and Traditional Chinese.
+The UI language already has its own setting and is not part of this decision.
+Session validation accepts only tags on the fixed list, so a translation target
+that is not on it is refused even though translation needs no reader. The
+prompt label is keyed on the primary subtag, so Simplified and Traditional
+Chinese targets send the same prompt.
 
 ## Decision
 
-Core owns one language capability registry, embedded like the engine manifest
-and served through an additive API 1 method.
+Core owns one language catalog, embedded like the engine manifest and served
+through one additive API 1 read.
 
 - **Data.** `core/config/language-registry.v1.json` lists each language once:
-  canonical BCP-47 tag, accepted aliases (the values stored by released apps,
-  such as `zh-CN` and `en-US`), script, writing direction, the HY-MT prompt
-  names in Chinese and English, whether HY-MT translates it, and an ordered list
-  of readers that can recognize it. A reader is the embedded recognizer, a
-  recognizer pack ([ADR-0012](0012-downloadable-ocr-recognizer-packs.md)), or a
-  Windows OCR tag. Each reader entry carries the evidence status that admits
-  it.
-- **API.** Core advertises `languageRegistry` and answers `languages {}` with
-  the registry plus live availability: installed packs and installed Windows
-  OCR tags. Both apps read it after `hello`. Sub 1 and Sub 2 pin an exact Core
-  version, so neither keeps a fallback list for older Cores.
+  canonical BCP-47 tag, accepted aliases (values that released apps store, such
+  as `zh-CN`, `en-US`, and Sub 2's `zh` / `zht`), the HY-MT model-card code
+  where it differs (for example `tl` for Filipino, `fil` here), script, writing
+  direction, HY-MT prompt names in Chinese and English, whether HY-MT
+  translates it, and an ordered list of readers. A reader is the embedded
+  recognizer, a recognizer pack id ([ADR-0012](0012-downloadable-ocr-recognizer-packs.md)),
+  or a Windows OCR tag.
+- **Shipping mappings first.** The first registry reproduces today's behavior
+  exactly: the eight current languages with their current readers, including
+  Korean → Windows OCR. Each reader entry is marked `shipping` (existing
+  behavior) or `admitted` (passed the multilingual OCR gate). A new reader
+  replaces a shipping default only with recorded gate evidence.
+- **API.** Core advertises `languageCatalog` and answers `languages {}` with
+  the registry and, from ADR-0012, each pack's metadata and installed state.
+  That reply is the only owner of pack state; clients read it again after any
+  pack action. Installed Windows OCR tags stay in the existing `ocrLanguages`.
+  Sub 1 and Sub 2 pin an exact Core version, so neither keeps a fallback list
+  for older Cores.
 - **Boundaries.** The registry states facts. Clients keep policy, as ADR-0004
   requires: prompt templates, output acceptance, which languages to show, and
-  routing. A language is a translation target when HY-MT translates it. It is a
-  subtitle source when at least one admitted reader exists, whether or not it
-  is installed yet.
+  reader choice. Each check uses its own fact:
+  - a translation target must have `translation: true`;
+  - a subtitle source must have at least one `shipping` or `admitted` reader;
+  - the Windows OCR installer keeps its own allowlist of capability arguments,
+    because it builds an elevated command. It is not derived from the catalog.
+- **Identity.** Clients compare languages by canonical tag after alias
+  resolution: in the same-language guard, in Swap, and in settings. Swap is
+  disabled with an explanation when the target has no reader as a source.
+  Reader availability resolves through the reader's own Windows tag, not the
+  subtitle tag.
 - **Display names.** The interface shows names from `Intl.DisplayNames` in the
   UI language and searches by those names, the English name, the endonym and
-  the tag. The registry's English name is the fallback. UI languages stay
-  English and Simplified Chinese, stored apart from subtitle languages.
-- **Compatibility.** Stored settings are never rewritten. Clients normalize a
+  the tag. The registry's English name is the fallback.
+- **Compatibility.** Stored settings are never rewritten. Clients resolve a
   stored value through the alias table when they read it.
 
 ## Consequences
@@ -57,10 +72,11 @@ and served through an additive API 1 method.
   consumer pins.
 - Prompt labels come from full tags, which fixes the Traditional Chinese label
   and covers Cantonese and the other variants.
-- A Core release is now required to change a language fact. That matches how
-  model and runtime facts already ship.
-- Sub 2 gains the same facts without porting Sub 1 code, and its `zh` / `zht`
-  codes become aliases.
+- A Core release is required to change a language fact, as for model and
+  runtime facts today. A Core candidate is measured first; the release that
+  consumers pin contains only mappings with recorded evidence.
+- Sub 2 gains the same facts without porting Sub 1 code. It keeps its own
+  subtitle-provider code mappings.
 
 ## Alternatives considered
 
@@ -69,15 +85,19 @@ and served through an additive API 1 method.
 - **A Rust constant read through the linked Core crate.** Sub 1 links Core by
   path for protocol types, but the running Core is a pinned release that can
   differ from the linked commit. Sub 2 is Python.
+- **Separate `languages` and `ocrPacks` replies.** Both would report installed
+  packs and could disagree after an install or repair.
 - **Moving prompt policy into Core.** ADR-0004 assigns prompts and output
-  acceptance to clients. The registry carries the names the prompts need and
-  nothing more.
+  acceptance to clients. The registry carries the names prompts need.
 
 ## Verification and follow-up
 
-- Core tests check that every tag is unique, every alias resolves to one tag,
-  and every reader names a known engine, pack or Windows tag.
-- Sub 1 replaces its hard-coded lists and still offers the same 8 languages
-  before any language is added (plan item M3).
-- Plan items M4 and M17 add the remaining languages to Sub 1 and adopt the
-  registry in Sub 2.
+- Core tests check that tags are unique, every alias resolves to one tag, every
+  reader names a known pack or Windows tag, and every HY-MT model-card code maps
+  to exactly one tag.
+- Sub 1 takes its lists from the registry and still offers the same 8
+  languages with the same readers under Automatic and Compatibility (plan item
+  M3). An Indonesian target works with no Indonesian Windows reader once
+  targets open (M4); an unknown Windows capability is still refused before
+  elevation.
+- Plan item M17 adopts the registry in Sub 2.

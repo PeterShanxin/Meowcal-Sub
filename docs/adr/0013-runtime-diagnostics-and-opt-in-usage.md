@@ -20,41 +20,36 @@ which readers and packs to build next needs usage data that does not exist.
 
 ## Decision
 
-### One record
+### Runtime Diagnostics
 
 A **Runtime Diagnostics** record describes one translation session with codes
 and numbers only:
 
 - app and Core versions, distribution channel, architecture, Windows build;
-- Profile (Automatic, Compatibility or Custom) and whether the user chose it or
-  it is the default;
-- requested and actual OCR engine, recognizer pack id and version, and whether
-  Automatic routing or an explicit choice selected it;
+- Profile (Automatic, Compatibility or Custom) and the origin of that choice:
+  `user`, `default` or `unknown` (settings saved before this record existed);
+- requested and actual OCR reader, pack id and version, and whether Automatic
+  or an explicit choice selected it;
 - source and target registry tags;
-- translation backend (CPU, GPU, NPU) and model id, and why Automatic chose it;
+- translation backend (CPU, GPU, NPU), model id, and why Automatic chose it;
 - fallback reason codes and support-code error counts;
-- counts and p50 / p95 timings for recognition, translation and end-to-end
-  latency, and session duration in coarse buckets.
+- recognition, translation and end-to-end latency, and session duration.
 
 It never contains subtitle or OCR text, translations, images, window titles,
-file paths, account names or machine identifiers. The schema is versioned and
-owned by the feedback receiver in `services/feedback`, which validates
-everything it accepts. Sub 1 implements it first; Sub 2 adopts the same schema.
-The field name for the user's Profile must not reuse the build-profile label in
-`app_logging`.
+file paths, account names or machine identifiers. The field for the user's
+Profile must not reuse the build-profile label in `app_logging`.
 
-### Local use
-
-The app keeps the records of recent sessions beside its session logs, with the
-same seven-day retention. When logging is **Off**, it keeps the current
-session's record in memory only.
+The app keeps the records of recent sessions beside its session logs, deleted
+with the same seven-day retention. When logging is **Off**, it keeps the
+current session's record in memory only.
 
 ### Feedback
 
 A feedback report includes the latest session's record in the encrypted ZIP,
-inside `diagnostics.json`. The preview lists every field in plain words before
-sending, and the reporter can remove it. Nothing about the record enters the
-public issue. ADR-0008 and ADR-0010 otherwise apply unchanged.
+inside `diagnostics.json`. The app validates the record before encryption,
+because the receiver cannot read the ZIP. The preview lists every field in
+plain words, and the reporter can remove it. Nothing from the record enters
+the public issue. ADR-0008 and ADR-0010 otherwise apply unchanged.
 
 ### Usage statistics
 
@@ -63,28 +58,39 @@ Usage statistics are **off until the user turns them on**.
 - **Asking.** Setup asks once, on its final step. Existing users see one
   dismissible card on Home after the upgrade. Settings → Privacy holds the
   switch at all times. The request is short and sincere: a small project that
-  improves through knowing which languages and readers people actually use,
-  with no subtitles, screenshots or personal data. A "See exactly what is sent"
-  link opens a dialog that lists every field and shows the user's own latest
-  record as it would be sent.
-- **Sending.** At most once a day, the app sends a summary of the sessions
-  completed since the last send to a separate receiver route. The payload has
-  no installation identifier. Turning the switch off stops sending and deletes
-  the unsent summary.
-- **Receiving.** The receiver validates the schema, adds the payload to daily
-  counters, and discards it. It stores no IP address and no raw payload.
-  Counters are kept for 13 months.
+  improves by knowing which languages and readers people actually use, with no
+  subtitles, screenshots or personal data. A "See exactly what is sent" link
+  opens a dialog that lists every field and shows the pending summary exactly
+  as it would be sent.
+- **What is sent.** A small summary, not the Runtime Diagnostics record:
+  reported-session counts by app version, architecture, source and target tag,
+  Profile, actual reader, routing origin, translation backend and fallback
+  reason, plus end-to-end latency counts in fixed buckets. Other fields of the
+  record stay in feedback. A field is added only when a named product decision
+  needs it, with a new schema version.
+- **Consent boundary.** Turning the switch on starts an empty summary. Only
+  sessions completed while the switch is on are counted, never earlier
+  records. Turning it off deletes the pending summary and cancels any send.
+- **Sending.** At most once a day, without an installation identifier. The
+  schema is versioned and owned by the receiver in `services/feedback`.
+- **Receiving.** The receiver validates the schema, adds the counts to daily
+  counters keyed by the day it accepted the summary, and discards the payload.
+  It stores no IP address and no raw payload, and keeps counters for 13
+  months. Counters measure reported sessions and accepted summaries, not
+  active users.
 - **Disclosure.** The README, the usage guides, the product site, the Store
   listing and the Partner Center privacy disclosure change in the same pull
-  request that ships the upload.
+  request that ships the upload. A Store release enables upload only after the
+  Partner Center disclosure is updated.
 
 ### Adoption Dashboard
 
 A maintainer tool builds a private dashboard from the receiver's daily
 counters, GitHub release download counts and an optional Partner Center
 export. It shows each source separately and never adds Store and GitHub counts
-together. It hides any cell with fewer than five sessions. Exports and the
-generated page stay out of the repository.
+together. It removes cells with fewer than five sessions from both the visible
+tables and the page's embedded data. Exports and the generated page stay out
+of the repository.
 
 ## Consequences
 
@@ -101,19 +107,25 @@ generated page stay out of the repository.
 
 - **Local data and feedback attachments only.** Keeps the promise unchanged
   but gives no picture of normal use, only of failures.
-- **On by default with an off switch.** Breaks the published promise and
-  would need Store re-review; the maintainer rejected it.
-- **A third-party analytics SDK.** Adds a vendor and a dependency, and its
-  data handling is outside this project's control.
+- **On by default with an off switch.** Breaks the published promise and needs
+  Store re-review; the maintainer rejected it.
+- **Upload the full Runtime Diagnostics record.** More than the reader and
+  language decisions need; detailed fields already reach maintainers through
+  reviewed feedback.
+- **A third-party analytics SDK.** Adds a vendor and a dependency, with data
+  handling outside this project's control.
 - **A per-installation identifier.** Would count unique users but makes every
-  payload linkable. A once-a-day send gives daily active counts without it.
+  payload linkable.
 
 ## Verification and follow-up
 
-- Tests prove that the record contains no free text, that feedback includes it
-  only when kept in the preview, and that the upload never runs while the
-  switch is off.
-- The receiver has a schema test and a test that no payload or IP address is
-  stored.
+- Sub 1 tests: the record has no free-text field; the ZIP, the public issue
+  and the usage request are each inspected; feedback includes the record only
+  when kept in the preview; off → on → off → on across a restart sends only
+  sessions completed while on; the preview matches the request body; logging
+  Off leaves no record on disk; saved records expire.
+- Receiver tests: invalid payload rejected; counts added by acceptance day; no
+  payload or IP address stored; unequal summaries, delayed delivery and a lost
+  response handled.
 - Plan items M13 to M16 implement the record, the receiver route, the consent
   flow and the dashboard. M17 brings the record to Sub 2.
