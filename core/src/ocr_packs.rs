@@ -102,7 +102,7 @@ pub(crate) async fn manage(
     let pack = lookup(&options.id)?;
     import::snapshot(root, &PACKS, true).await?;
     if method == "ocrPackInstall" {
-        storage::install(pack, root, true, progress).await?;
+        storage::install(pack, root, progress).await?;
     } else {
         storage::remove(pack, root).await?;
     }
@@ -124,14 +124,10 @@ pub(crate) fn catalog(root: &Path) -> Result<Vec<Value>, String> {
         .collect()
 }
 
-pub(crate) async fn check(
-    root: &Path,
-    allow_download: bool,
-    progress: &(dyn Fn(String) + Send + Sync),
-) -> Vec<Value> {
+pub(crate) async fn check(root: &Path) -> Vec<Value> {
     let mut findings = Vec::new();
     for pack in PACKS.iter() {
-        match storage::repair(pack, root, allow_download, progress).await {
+        match storage::repair(pack, root).await {
             Ok(None) => (),
             Ok(Some(state)) => findings.push(json!({"id":pack.id,"state":state})),
             Err(detail) => findings.push(json!({"id":pack.id,"state":"failed","detail":detail})),

@@ -119,9 +119,7 @@ async fn digest_mismatch_refuses_promotion() {
     let (url, server) =
         local_download_server(vec![("", "HTTP/1.1 200 OK\r\ncontent-length: 5", "wrong")]);
     pack.model.url = url;
-    let err = storage::install(&pack, &root, true, &|_| {})
-        .await
-        .unwrap_err();
+    let err = storage::install(&pack, &root, &|_| {}).await.unwrap_err();
     server.join().unwrap();
     assert!(err.starts_with("OCR_PACK_DAMAGED:"));
     assert!(!pack.installed(&root).unwrap());
@@ -137,17 +135,14 @@ async fn interrupted_install_stays_uninstalled_and_resumes() {
         ("bytes=2-", "HTTP/1.1 404 Not Found", ""),
     ]);
     pack.model.url = url;
-    assert!(storage::install(&pack, &root, true, &|_| {}).await.is_err());
+    assert!(storage::install(&pack, &root, &|_| {}).await.is_err());
     server.join().unwrap();
     assert!(!pack.installed(&root).unwrap());
     assert_eq!(
         fs::read(pack.work(&root).unwrap().join("download.download.part")).unwrap(),
         b"mo"
     );
-    assert_eq!(
-        storage::repair(&pack, &root, true, &offline).await.unwrap(),
-        None
-    );
+    assert_eq!(storage::repair(&pack, &root).await.unwrap(), None);
     let (url, server) = local_download_server(vec![(
         "bytes=2-",
         "HTTP/1.1 206 Partial Content\r\ncontent-length: 3\r\ncontent-range: bytes 2-4/5",
@@ -155,7 +150,7 @@ async fn interrupted_install_stays_uninstalled_and_resumes() {
     )]);
     pack.model.url = url;
     let frames = std::sync::Mutex::new(Vec::new());
-    storage::install(&pack, &root, true, &|msg| frames.lock().unwrap().push(msg))
+    storage::install(&pack, &root, &|msg| frames.lock().unwrap().push(msg))
         .await
         .unwrap();
     server.join().unwrap();
@@ -167,35 +162,31 @@ async fn interrupted_install_stays_uninstalled_and_resumes() {
 }
 
 #[tokio::test]
-async fn repair_reports_damage_and_downloads_only_the_installed_pack() {
+async fn repair_reports_damage_until_an_explicit_install() {
     let base = Base::new();
     let root = base.partition("sub1", "1.0.0");
     let mut pack = fixture();
-    assert_eq!(
-        storage::repair(&pack, &root, true, &offline).await.unwrap(),
-        None
-    );
+    assert_eq!(storage::repair(&pack, &root).await.unwrap(), None);
     seed(&pack, &root, b"wrong");
-    assert!(storage::repair(&pack, &root, false, &offline)
-        .await
-        .unwrap_err()
-        .contains("no verified local copy"));
+    // Repair must not contact even a loopback endpoint. Only install may do so.
+    assert_eq!(
+        storage::repair(&pack, &root).await.unwrap(),
+        Some("needsDownload")
+    );
     let (url, server) =
         local_download_server(vec![("", "HTTP/1.1 200 OK\r\ncontent-length: 5", "model")]);
     pack.model.url = url;
-    assert_eq!(
-        storage::repair(&pack, &root, true, &|_| {}).await.unwrap(),
-        Some("restored")
-    );
+    storage::install(&pack, &root, &|_| {}).await.unwrap();
     server.join().unwrap();
     assert_eq!(
-        storage::repair(&pack, &root, true, &offline).await.unwrap(),
+        storage::repair(&pack, &root).await.unwrap(),
         Some("healthy")
     );
     fs::remove_file(pack.slot(&root).join("model.onnx")).unwrap();
-    assert!(storage::repair(&pack, &root, false, &offline)
-        .await
-        .is_err());
+    assert_eq!(
+        storage::repair(&pack, &root).await.unwrap(),
+        Some("needsDownload")
+    );
 }
 
 #[tokio::test]
@@ -205,9 +196,7 @@ async fn sibling_link_and_verified_copy_preserve_the_pinned_bytes() {
     let second = base.partition("sub2", "2.0.0");
     let pack = fixture();
     seed(&pack, &first, b"model");
-    storage::install(&pack, &second, true, &offline)
-        .await
-        .unwrap();
+    storage::install(&pack, &second, &offline).await.unwrap();
     let source = pack.slot(&first).join("model.onnx");
     let linked = pack.slot(&second).join("model.onnx");
     assert!(crate::storage_reclaim::same_file(&source, &linked).unwrap());
@@ -236,9 +225,7 @@ async fn sibling_link_and_verified_copy_preserve_the_pinned_bytes() {
     fs::write(&source, b"model").unwrap();
     fs::remove_file(pack.slot(&third).join("model.onnx")).unwrap();
     assert_eq!(
-        storage::repair(&pack, &third, false, &offline)
-            .await
-            .unwrap(),
+        storage::repair(&pack, &third).await.unwrap(),
         Some("restored")
     );
 }
@@ -271,14 +258,11 @@ async fn upgrades_copy_the_whole_pinned_set_and_preserve_removal() {
     assert!(!packs[0].installed(&roots[3]).unwrap());
     assert!(packs[1].valid(&roots[3]).await.unwrap());
     let store = Base::new();
-    assert!(storage::install(
-        &packs[1],
-        &store.partition("sub1", "4.0.0"),
-        false,
-        &offline
-    )
-    .await
-    .is_err());
+    assert!(
+        !storage::restore_local(&packs[1], &store.partition("sub1", "4.0.0"))
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]
@@ -288,9 +272,7 @@ async fn remove_refuses_a_leased_pack_and_leaves_its_sibling_available() {
     let sibling = base.partition("sub2", "1.0.0");
     let pack = fixture();
     seed(&pack, &sibling, b"model");
-    storage::install(&pack, &root, true, &offline)
-        .await
-        .unwrap();
+    storage::install(&pack, &root, &offline).await.unwrap();
     let reader = PackLease::acquire(&pack, &root, false).unwrap();
     assert!(storage::remove(&pack, &root)
         .await
@@ -319,11 +301,10 @@ async fn interrupted_carry_keeps_previous_partition_and_can_be_repaired() {
         local_download_server(vec![("", "HTTP/1.1 200 OK\r\ncontent-length: 5", "model")]);
     local.model.url = url;
     assert_eq!(
-        storage::repair(&local, &current, true, &|_| {})
-            .await
-            .unwrap(),
-        Some("restored")
+        storage::repair(&local, &current).await.unwrap(),
+        Some("needsDownload")
     );
+    storage::install(&local, &current, &|_| {}).await.unwrap();
     server.join().unwrap();
     import::carry_forward(&current, pins).await.unwrap();
     assert!(!pack.pending(&current).unwrap());

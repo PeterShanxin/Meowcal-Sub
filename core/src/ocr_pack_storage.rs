@@ -130,12 +130,11 @@ pub(crate) fn readers_busy(root: &Path) -> Result<bool, String> {
 pub(super) async fn install(
     pack: &Pack,
     root: &Path,
-    allow_download: bool,
     progress: &(dyn Fn(String) + Send + Sync),
 ) -> Result<(), String> {
     let _write = PackLease::acquire(pack, root, true)?;
-    if !pack.valid(root).await? {
-        restore(pack, root, allow_download, progress).await?;
+    if !pack.valid(root).await? && !restore_local(pack, root).await? {
+        download(pack, root, progress).await?;
     }
     pack.finish_carry(root).await
 }
@@ -145,23 +144,18 @@ pub(super) async fn import_pending(pack: &Pack, root: &Path) -> Result<(), Strin
     if !pack.pending(root)? {
         return Ok(());
     }
-    if !pack.valid(root).await? {
-        restore(pack, root, false, &|_| {}).await?;
+    if !pack.valid(root).await? && !restore_local(pack, root).await? {
+        return Err("OCR_PACK_DAMAGED: no verified local copy is available".into());
     }
     pack.finish_carry(root).await
 }
 
-async fn restore(
-    pack: &Pack,
-    root: &Path,
-    allow_download: bool,
-    progress: &(dyn Fn(String) + Send + Sync),
-) -> Result<(), String> {
+pub(super) async fn restore_local(pack: &Pack, root: &Path) -> Result<bool, String> {
     let siblings = crate::storage_partitions::sibling_partitions(root);
     let mut busy = None;
     for source in siblings.own.into_iter().chain(siblings.shared) {
         match import::adopt(pack, root, &source).await {
-            Ok(true) => return Ok(()),
+            Ok(true) => return Ok(true),
             Ok(false) => (),
             Err(e) if e.starts_with("OCR_PACK_IN_USE:") || e.starts_with("CORE_ASSETS_BUSY:") => {
                 busy = Some(e)
@@ -172,9 +166,14 @@ async fn restore(
     if let Some(error) = busy {
         return Err(error);
     }
-    if !allow_download {
-        return Err("OCR_PACK_DAMAGED: no verified local copy is available".into());
-    }
+    Ok(false)
+}
+
+async fn download(
+    pack: &Pack,
+    root: &Path,
+    progress: &(dyn Fn(String) + Send + Sync),
+) -> Result<(), String> {
     let work = pack.work(root)?;
     fs::create_dir_all(&work).await.map_err(io_error)?;
     let download = checked(root, work.join("download.onnx"))?;
@@ -211,12 +210,7 @@ pub(super) async fn promote(pack: &Pack, root: &Path, verified: &Path) -> Result
     fs::rename(candidate, slot).await.map_err(io_error)
 }
 
-pub(super) async fn repair(
-    pack: &Pack,
-    root: &Path,
-    allow_download: bool,
-    progress: &(dyn Fn(String) + Send + Sync),
-) -> Result<Option<&'static str>, String> {
+pub(super) async fn repair(pack: &Pack, root: &Path) -> Result<Option<&'static str>, String> {
     if !pack.installed(root)? && !pack.pending(root)? {
         return Ok(None);
     }
@@ -236,7 +230,9 @@ pub(super) async fn repair(
     if pack.valid(root).await? {
         return Ok(Some("healthy"));
     }
-    restore(pack, root, allow_download, progress).await?;
+    if !restore_local(pack, root).await? {
+        return Ok(Some("needsDownload"));
+    }
     pack.finish_carry(root).await?;
     Ok(Some("restored"))
 }
