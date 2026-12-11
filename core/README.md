@@ -224,7 +224,8 @@ model-card `modelCode` where it differs from the tag, `englishName`, ISO 15924
 `script`, `direction`, the `promptName` HY-MT expects in its Chinese (`zh`) and
 English (`en`) templates, `translation`, and `readers` in preference order.
 
-A reader is `{"kind":"embedded","id":"ppOcrV6"}` or
+A reader is `{"kind":"embedded","id":"ppOcrV6"}`,
+`{"kind":"pack","id":"eslav"}` (the `recognizer` on OCR requests), or
 `{"kind":"windows","tag":...}`, where `tag` is the `language` value for
 `ocrInitialize`. `evidence` is `shipping` for routing released before the
 catalog, or `admitted` for a reader that passed the multilingual OCR gate. A

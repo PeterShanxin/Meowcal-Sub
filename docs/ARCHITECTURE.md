@@ -579,7 +579,21 @@ Shared contracts have one owner before parallel decomposition begins:
   `language_catalog.rs` reads `languages {}` on the OCR connection and caches
   the language facts for the app process. Model installs use the translation
   connection. Home requests the catalog in the background and shows stored
-  tags if Core is unavailable. The island and Setup share the same Rust cache.
+  tags if Core is unavailable. Picker reads refresh pack sizes and installed
+  state from Core. Session startup verifies the actual reader with Core.
+- Automatic tries the source’s readers in catalog order. A pack sends its ID
+  as `recognizer` on initialization and every frame. If Core rejects the
+  files or fails to initialize a reader, the session tries the remaining
+  readers. The actual reader and the first failure code travel with the
+  session snapshot. If Core reopens a reader between frames, a later switch
+  emits `session-reader-changed`. Compatibility uses Windows and CPU.
+  Explicit Advanced choices stay on the selected engine. Windows English and
+  Simplified Chinese remain manual choices after their failed Automatic gate.
+- An absent saved OCR choice reports origin `unknown`. An untouched first-run
+  choice reports `default`, and a profile or Advanced edit reports `user`.
+  An explicit pack install uses a separate Core connection so the download can
+  run during fallback capture. Home remembers dismissed hints per canonical tag
+  under `meowcal.readerHint.<tag>` in WebView local storage.
 - `get_subtitle_languages` and the browser's `GET /api/subtitle-languages`
   expose these facts to `src/ui/languages.ts`. The target picker uses the translation
   flag and excludes Kazakh and Mongolian until HY-MT reliably produces Cyrillic.

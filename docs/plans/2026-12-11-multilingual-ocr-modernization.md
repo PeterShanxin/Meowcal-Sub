@@ -268,8 +268,10 @@ M2, M7, M13 ─> M17 (Sub 2) ─────────────────
    Sub 1 release without any OCR change, after M4's distinguishing translation
    checks and M6's rendering checks pass for each newly exposed target. Each
    new source language still waits for its reader.
-3. **Recognition:** M9 and M10, with each source language enabled only after
-   its M11 gate passes. M8 follows independently.
+3. **Recognition:** M9 routes the eight shipping sources and the 14 x64
+   passes in the [M11 results](../evidence/2026-12-12-ocr-reader-intervals-x64.md).
+   Shipping the new sources requires a Core release containing those catalog
+   entries and a consumer pin. M10 covers Settings. M8 follows independently.
 4. **Setup:** M12 after the picker and the pack list exist.
 5. **Diagnostics and usage:** M13, M14, then M15 and M16. M15 changes the
    privacy statement and the Store disclosure in the same pull request.
