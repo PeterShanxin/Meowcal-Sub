@@ -12,10 +12,13 @@ result selection. It cannot establish full-episode UX by itself. For where this
 benchmark fits among the other validation layers, see
 [Evaluation and validation](../evals/README.md#choose-a-validation-layer).
 
-The Sub 1 driver measures the **Windows OCR** path: `ocr_benchmark.rs` opens
-Core OCR with a language tag. PP-OCRv6 recognition was measured separately in
-[the OCR stability experiment](plans/2026-11-05-ocr-stability-experiment.md);
-those numbers are not comparable with this benchmark's.
+The Sub 1 driver defaults to Windows OCR with a language tag. To compare the
+embedded PP-OCRv6 reader across Core versions, build the example once and pass
+it as both `--baseline` and `--candidate`. Add `--engine ppOcrV6`,
+`--baseline-core <base.exe>` and `--candidate-core <branch.exe>`. Run once at
+saturation and again with `--interval-ms 250`. Both lanes omit `recognizer`.
+The [OCR stability experiment](plans/2026-11-05-ocr-stability-experiment.md)
+measures reader stability separately.
 
 ## Recognizer pack crop timing
 

@@ -48,6 +48,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
+    parser.add_argument("--baseline-core", type=Path, help="Core executable used by the baseline example")
+    parser.add_argument("--candidate-core", type=Path, help="Core executable used by the candidate example")
+    parser.add_argument("--engine", choices=("windows", "ppOcrV6"), default="windows")
+    parser.add_argument("--interval-ms", type=int, default=0, help="Time between calls (0 for saturation)")
     parser.add_argument("--fixtures", type=Path, required=True, help="fixtures.json")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--runs", type=int, default=20, help="Measured calls per ABBA block")
@@ -57,6 +61,10 @@ def main() -> None:
     args = parser.parse_args()
     if min(args.runs, args.warmup, args.blocks, args.timeout) < 1:
         parser.error("runs, warmup, blocks and timeout must be positive")
+    if args.interval_ms < 0:
+        parser.error("interval-ms must be nonnegative")
+    cores = {lane: path.resolve(strict=True) for lane, path in
+             (("baseline", args.baseline_core), ("candidate", args.candidate_core)) if path}
     executables = {"baseline": args.baseline.resolve(strict=True),
                    "candidate": args.candidate.resolve(strict=True)}
     args.output = args.output.resolve()
@@ -69,6 +77,8 @@ def main() -> None:
         "executables": {name: {"path": str(path), "sha256": digest(path)}
                         for name, path in executables.items()},
         "coreExecutable": os.environ.get("MEOWCAL_CORE_EXECUTABLE"),
+        "engine": args.engine, "intervalMs": args.interval_ms,
+        "coreExecutables": {lane: {"path": str(path), "sha256": digest(path)} for lane, path in cores.items()},
         "runsPerBlock": args.runs, "warmupPerBlock": args.warmup,
         "abbaCycles": args.blocks, "cases": [],
     }
@@ -90,13 +100,18 @@ def main() -> None:
                 stem = f"{fixture['name']}-{policy}-{block:02d}-{lane}"
                 output = args.output / f"{stem}.json"
                 command = [str(executables[lane]), str(pixels), str(fixture["width"]),
-                           str(fixture["height"]), fixture["language"], policy,
+                           str(fixture["height"]), "ppOcrV6" if args.engine == "ppOcrV6" else fixture["language"], policy,
                            str(args.runs), str(args.warmup), str(output)]
+                if args.interval_ms:
+                    command.append(str(args.interval_ms))
+                env = os.environ.copy()
+                if lane in cores:
+                    env["MEOWCAL_CORE_EXECUTABLE"] = str(cores[lane])
                 started = time.perf_counter()
                 print(stem, flush=True)
                 with (args.output / f"{stem}.log").open("w", encoding="utf-8") as log:
                     subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
-                                   check=True, timeout=args.timeout)
+                                   check=True, timeout=args.timeout, env=env)
                 result = json.loads(output.read_text(encoding="utf-8"))
                 if len(result["samplesMs"]) != args.runs or len(result["outputs"]) != args.runs:
                     raise ValueError(f"Incomplete measured samples: {output}")

@@ -2,14 +2,14 @@
 use meowcal_sub::ocr::CoreOcr;
 use serde_json::json;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.len() != 8 {
+    if !(8..=9).contains(&args.len()) {
         return Err(
-            "Usage: ocr_benchmark FRAME WIDTH HEIGHT LANGUAGE POLICY RUNS WARMUP OUTPUT".into(),
+            "Usage: ocr_benchmark FRAME WIDTH HEIGHT LANGUAGE|ppOcrV6 POLICY RUNS WARMUP OUTPUT [INTERVAL_MS]".into(),
         );
     }
     let pixels = std::fs::read(&args[0])?;
@@ -20,11 +20,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if runs == 0 || warmup == 0 || !matches!(args[4].as_str(), "single" | "raw" | "multi") {
         return Err("Positive runs/warmup and single, raw or multi policy required".into());
     }
+    let interval = Duration::from_millis(args.get(8).map(|s| s.parse()).transpose()?.unwrap_or(0));
     let output = PathBuf::from(&args[7]);
     meowcal_sub::core_client::register_headless(Some(output.with_extension("storage")), vec![])?;
     let _shutdown = scopeguard::guard((), |_| meowcal_sub::core_client::shutdown_owned());
     let initialized = Instant::now();
-    let ocr = CoreOcr::with_language(&args[3])?;
+    let ocr = if args[3] == "ppOcrV6" {
+        CoreOcr::pp_ocr()?
+    } else {
+        CoreOcr::with_language(&args[3])?
+    };
     let initialization_ms = initialized.elapsed().as_secs_f64() * 1000.0;
     let mut samples = Vec::with_capacity(runs);
     let mut outputs = Vec::with_capacity(runs);
@@ -58,6 +63,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else {
             warmup_samples.push(elapsed);
             warmup_outputs.push(result);
+        }
+        if !interval.is_zero() {
+            tokio::time::sleep(interval.saturating_sub(started.elapsed())).await;
         }
     }
     let report = json!({"width":width,"height":height,"policy":args[4],
