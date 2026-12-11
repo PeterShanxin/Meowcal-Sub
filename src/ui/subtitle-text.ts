@@ -1,0 +1,41 @@
+import { resolveLanguage } from "./languages";
+
+const indic = '"Nirmala UI"';
+const scriptFonts: Record<string, string> = {
+  Hans: '"Microsoft YaHei UI"',
+  Hant: '"Microsoft JhengHei UI"',
+  Jpan: '"Yu Gothic UI"',
+  Kore: '"Malgun Gothic"',
+  Thai: '"Leelawadee UI"',
+  Khmr: '"Khmer UI", "Leelawadee UI"',
+  Mymr: '"Myanmar Text"',
+  Tibt: '"Microsoft Himalaya"',
+  Deva: indic,
+  Beng: indic,
+  Gujr: indic,
+  Taml: indic,
+  Telu: indic,
+};
+
+export function subtitleTextStyle(target: string, preferred: string) {
+  const language = resolveLanguage(target);
+  const script = language?.script ?? "";
+  const fonts = [
+    preferred === "Segoe UI" ? "" : preferred,
+    '"Segoe UI"',
+    scriptFonts[script],
+    "sans-serif",
+  ];
+  return {
+    lang: language?.tag ?? target,
+    dir: language ? (script === "Arab" || script === "Hebr" ? "rtl" : "ltr") : "auto",
+    fontFamily: fonts.filter(Boolean).join(", "),
+  };
+}
+
+export function styleSubtitleText(element: HTMLElement, target: string, font: string) {
+  const { lang, dir, fontFamily } = subtitleTextStyle(target, font);
+  element.lang = lang;
+  element.dir = dir;
+  element.style.fontFamily = fontFamily;
+}

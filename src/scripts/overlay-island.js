@@ -1,6 +1,6 @@
 import { t, subscribeLocale } from "../i18n/index";
 import { describeError } from "../ui/error-copy";
-import { languageLabel } from "../ui/languages";
+import { languageLabel, resolveLanguage } from "../ui/languages";
 import { TranslationIsland } from "./translation-island";
 import { cancelPreparation, listenOverlaySession, needsRepair } from "./overlay-session";
 import { setupLanguagePicker } from "./island-language-picker";
@@ -27,6 +27,7 @@ export async function setupIsland({
   refreshHitTest,
   scheduleFade,
   renderPlate,
+  setSubtitleLanguage,
   clearPlate,
   subtitleStyle,
 }) {
@@ -127,13 +128,20 @@ export async function setupIsland({
     );
   }
 
-  let hitFrame, dismissedFailure;
+  let hitFrame, dismissedFailure, plateLanguage;
   function trackMorph() {
     void refreshHitTest();
     if (resize?.playState === "running") hitFrame = requestAnimationFrame(trackMorph);
   }
   function render() {
     if (farewell) return;
+    const tag = model.targetLanguage;
+    // A catalog read can finish after the first line. Reapply when its entry arrives.
+    const language = tag && (resolveLanguage(tag) ?? tag);
+    if (language !== plateLanguage) {
+      plateLanguage = language;
+      if (tag) setSubtitleLanguage(tag);
+    }
     clearTimeout(timer);
     const faded = frame.classList.contains("faded");
     model.frameFade(faded);

@@ -20,7 +20,7 @@ body {
     height: 100%;
     background: transparent;
     overflow: hidden;
-    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    font-family: 'Segoe UI', sans-serif;
     -webkit-app-region: no-drag;
 
     /* CRITICAL: Let clicks pass through the transparent overlay window */
@@ -165,6 +165,8 @@ body {
 
 /* The plate carries the contrast, so the text needs no shadow. */
 .subtitle-text {
+    unicode-bidi: isolate;
+    overflow-wrap: anywhere;
     color: #ffffff;
     font-size: 28px;
     font-weight: 500;

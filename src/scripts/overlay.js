@@ -1,5 +1,6 @@
 import { setupIsland } from "./overlay-island";
 import { setupSubtitlePlate } from "./subtitle-plate";
+import { styleSubtitleText } from "../ui/subtitle-text";
 import { t, subscribeLocale } from "../i18n/index";
 
 // Wait for Tauri to be ready
@@ -349,6 +350,7 @@ async function initOverlay() {
         refreshHitTest: updateClickThroughState,
         scheduleFade: scheduleFadeOut,
         renderPlate: () => subtitlePlate.render(),
+        setSubtitleLanguage: tag => styleSubtitleText(subtitleText, tag, overlayState.fontFamily),
         clearPlate: () => clearLine(subtitleText),
         subtitleStyle,
     });
@@ -790,7 +792,7 @@ function applyOverlayStyles() {
 
     if (subtitleText) {
         subtitleText.style.fontSize = `${overlayState.fontSize}px`;
-        subtitleText.style.fontFamily = overlayState.fontFamily;
+        styleSubtitleText(subtitleText, subtitleText.lang, overlayState.fontFamily);
         subtitleText.style.color = overlayState.lightBackground ? '' : overlayState.textColor;
     }
 
@@ -800,8 +802,6 @@ function applyOverlayStyles() {
         subtitleContainer.classList.toggle('light', overlayState.lightBackground === true);
         subtitleContainer.style.setProperty('--plate-alpha', String(overlayState.plateOpacity / 100));
     }
-
-    console.log('🎨 Applied overlay styles:', overlayState.fontSize, overlayState.fontFamily);
 }
 
 function updateDiagnosticsVisibility() {
