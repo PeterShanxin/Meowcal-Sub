@@ -11,7 +11,7 @@ mod import;
 #[path = "ocr_pack_storage.rs"]
 mod storage;
 pub(crate) use import::prepare;
-pub(crate) use storage::PackLease;
+pub(crate) use storage::{readers_busy, PackLease};
 
 #[derive(Clone, Deserialize)]
 pub(super) struct Pin {

@@ -6,14 +6,18 @@ pub(crate) struct Base(pub(crate) PathBuf);
 
 impl Base {
     pub(crate) fn new() -> Self {
+        // Parallel tests can read the same clock value on Windows; the
+        // counter keeps every base distinct within this process.
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         Self(std::env::temp_dir().join(format!(
-                "core-packs-{}-{}",
-                std::process::id(),
-                SystemTime::now()
-                    .duration_since(SystemTime::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            )))
+            "core-packs-{}-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        )))
     }
     pub(crate) fn partition(&self, client: &str, version: &str) -> PathBuf {
         self.0
@@ -348,4 +352,28 @@ async fn reclaim_preserves_an_unverified_previous_pack() {
     storage::remove(korean, &current).await.unwrap();
     crate::storage_reclaim::reclaim(&paths, &manifest).await;
     assert!(!previous.exists());
+}
+
+#[tokio::test]
+async fn a_retained_reader_leaves_translation_writes_free_and_blocks_reclaim() {
+    let base = Base::new();
+    let root = base.partition("sub1", "1.0.0");
+    let pack = fixture();
+    seed(&pack, &root, b"model");
+    let reader = PackLease::acquire(&pack, &root, false).unwrap();
+
+    // Install and repair take the partition exclusively in the same process.
+    let writer = crate::storage::Lease::acquire(&root, true, std::time::Duration::ZERO)
+        .await
+        .unwrap();
+    // Reclaim holds the partition exclusively and must see the reader.
+    assert!(super::readers_busy(&root).unwrap());
+    // No new reader starts while the partition is held exclusively.
+    assert!(PackLease::acquire(&pack, &root, false)
+        .err()
+        .unwrap()
+        .starts_with("CORE_ASSETS_BUSY"));
+    drop(writer);
+    drop(reader);
+    assert!(!super::readers_busy(&root).unwrap());
 }

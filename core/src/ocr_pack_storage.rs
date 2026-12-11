@@ -78,17 +78,26 @@ impl Pack {
     }
 }
 
-/// The partition lock excludes reclaim. The pack lock excludes replacement
-/// and removal while an OCR worker retains this recognizer.
+/// Held by every pack user in place of the partition lock, so a retained
+/// recognizer does not block translation installs or repairs in the same
+/// partition. Reclaim checks it before removing a partition.
+const READERS: &str = "ocr-packs/.readers";
+
+/// The readers lock excludes reclaim. The pack lock excludes replacement and
+/// removal while an OCR worker retains this recognizer.
 pub(crate) struct PackLease {
     _pack: Lease,
-    _partition: Lease,
+    _readers: Lease,
 }
 impl PackLease {
     pub(crate) fn acquire(pack: &Pack, root: &Path, exclusive: bool) -> Result<Self, String> {
         let locks = root.join("ocr-packs").join(".locks").join(&pack.id);
+        let readers_dir = root.join(READERS);
         checked(root, root.join("assets.lock"))?;
-        let partition = Lease::try_acquire(root, false)?;
+        // Entering through the partition lock fails while reclaim holds it.
+        let _entry = Lease::try_acquire(root, false)?;
+        checked(root, readers_dir.join("assets.lock"))?;
+        let readers = Lease::try_acquire(&readers_dir, false)?;
         checked(root, locks.join("assets.lock"))?;
         let guard = Lease::try_acquire(&locks, exclusive).map_err(|e| {
             if e.starts_with("CORE_ASSETS_BUSY:") {
@@ -99,8 +108,22 @@ impl PackLease {
         })?;
         Ok(Self {
             _pack: guard,
-            _partition: partition,
+            _readers: readers,
         })
+    }
+}
+
+/// True while any process holds a pack in `root`. The caller holds the
+/// partition exclusively, so no new reader can start.
+pub(crate) fn readers_busy(root: &Path) -> Result<bool, String> {
+    let readers_dir = root.join(READERS);
+    if !readers_dir.try_exists().map_err(io_error)? {
+        return Ok(false);
+    }
+    match Lease::try_acquire(&readers_dir, true) {
+        Ok(_) => Ok(false),
+        Err(e) if e.starts_with("CORE_ASSETS_BUSY:") => Ok(true),
+        Err(e) => Err(e),
     }
 }
 

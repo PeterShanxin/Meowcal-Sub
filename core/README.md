@@ -250,7 +250,8 @@ the copy before publishing it. Store installations use their own storage base.
 
 An OCR worker verifies the bytes it loads and keeps the active pack locked.
 A switch reuses the detector and thread pool. Removal returns `OCR_PACK_IN_USE`
-while a worker holds the pack. An unknown id returns `OCR_PACK_UNKNOWN`.
+while a worker holds the pack. A held pack does not block `install` or
+`checkRepair`; it only keeps reclaim from removing its partition. An unknown id returns `OCR_PACK_UNKNOWN`.
 Selecting an absent pack returns `OCR_PACK_NOT_INSTALLED`. A model digest
 failure returns `OCR_PACK_DAMAGED`. A dictionary/class-count mismatch returns
 `OCR_PACK_CLASS_MISMATCH`. Selection and carry-forward use local files only.

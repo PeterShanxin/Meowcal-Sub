@@ -76,6 +76,10 @@ async fn retain_or_remove(root: &Path, keep_if_complete: bool) -> Result<Retenti
     let Some(lease) = exclusive_lease(root).await? else {
         return Ok(Retention::Busy);
     };
+    #[cfg(feature = "ppocr")]
+    if crate::ocr_packs::readers_busy(root)? {
+        return Ok(Retention::Busy);
+    }
     if keep_if_complete && records_install(root).await {
         return Ok(Retention::Kept);
     }
