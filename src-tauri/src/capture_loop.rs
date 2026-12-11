@@ -241,17 +241,13 @@ pub(crate) fn launch(
                 Err((error, what)) => {
                     warn!("⚠️ {}: {}", what, error);
                     match ocr.recover(&error, scale_factor).await {
-                        Some(Ok(reader)) => {
+                        Some(reader) => {
                             let _ = app.emit(
                                 "session-reader-changed",
                                 serde_json::json!({"sessionId":session_id,
                                 "sourceLanguage":source_language, "recognition":reader}),
                             );
                             activity.interrupt();
-                        }
-                        Some(Err(code)) => {
-                            activity.reader_stopped(code);
-                            break;
                         }
                         None => activity.recognition_failed(token),
                     }

@@ -65,20 +65,6 @@ impl SessionStatus {
         self.activity.interrupt();
     }
 
-    pub(crate) fn reader_stopped(&self, code: &'static str) {
-        let _ = self.app.emit(
-            "capture-status",
-            CaptureStatusPayload {
-                session_id: self.session_id,
-                using_fallback: false,
-                message: code.into(),
-                is_error: true,
-                fault_code: Some("OCR_INIT_FAILED"),
-                feedback_token: None,
-            },
-        );
-    }
-
     pub(crate) fn recognition_failed(&mut self, token: PipelineToken) {
         if self.activity.recognition_failed() {
             let _ = self.app.emit("capture-status", CaptureStatusPayload {

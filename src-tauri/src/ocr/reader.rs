@@ -38,7 +38,9 @@ impl ReaderMode {
         use ReaderMode::*;
         match reader {
             Reader::Embedded => &[Automatic, PpOcrV6, LegacyPpOcrV6],
-            Reader::Pack { .. } => &[Automatic],
+            // Packs read languages that had no reader before #486, so an older
+            // configuration gains them without changing any reader it already used.
+            Reader::Pack { .. } => &[Automatic, LegacyPpOcrV6],
             // These shipping Windows options failed the x64 overlay gate (#481).
             Reader::Windows { .. } if matches!(tag, "en" | "zh-Hans") => &[Windows],
             Reader::Windows { .. } if windows_only => &[Automatic, Windows, LegacyPpOcrV6],
@@ -234,31 +236,23 @@ impl ReaderPlan<'static> {
 }
 
 impl ReadingSession {
-    // Core may need to reopen its worker between frames. Only reader startup and
-    // verification errors advance the plan; frame errors keep the capture retry policy.
-    pub async fn recover(
-        &mut self,
-        error: &OcrError,
-        scale: f64,
-    ) -> Option<Result<ReaderStatus, &'static str>> {
+    // Core may need to reopen its worker between frames. A reader failure moves
+    // Automatic to its next installed reader; otherwise, and when no other reader
+    // opens, the frame error keeps the capture retry policy, as before #486.
+    pub async fn recover(&mut self, error: &OcrError, scale: f64) -> Option<ReaderStatus> {
         let reason = reader_failure(error)?;
-        if self.remaining.profile != Profile::Automatic {
-            return Some(Err(reason));
+        if self.remaining.profile != Profile::Automatic || self.remaining.candidates.is_empty() {
+            return None;
         }
         let plan = ReaderPlan {
             candidates: std::mem::take(&mut self.remaining.candidates),
             ..self.remaining
         };
-        Some(
-            plan.start_at(Some(reason))
-                .await
-                .map(|(client, status, remaining)| {
-                    self.client = client.for_capture_scale(scale);
-                    self.remaining = remaining;
-                    *crate::sync_utils::lock_or_recover(&self.status) = status.clone();
-                    status
-                }),
-        )
+        let (client, status, remaining) = plan.start_at(Some(reason)).await.ok()?;
+        self.client = client.for_capture_scale(scale);
+        self.remaining = remaining;
+        *crate::sync_utils::lock_or_recover(&self.status) = status.clone();
+        Some(status)
     }
 }
 
