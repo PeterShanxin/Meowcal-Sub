@@ -1,5 +1,12 @@
 use super::*;
 
+fn read_row(visual: &str) -> String {
+    let (_, (text, _)) = logical_rows(std::iter::once(fragment(0, 0, 20, visual, 1.0)))
+        .pop()
+        .unwrap();
+    text
+}
+
 #[test]
 fn sentence_punctuation_quotes_and_mirrored_brackets() {
     for (visual, logical) in [
@@ -15,7 +22,7 @@ fn sentence_punctuation_quotes_and_mirrored_brackets() {
         ("Luma\" 27\" لاق", "قال \"Luma\" 27"),
         (".٢٧ \"Luma Pro\" لاق", "قال \"Luma Pro\" ٢٧."),
     ] {
-        assert_eq!(logical_text(visual), logical);
+        assert_eq!(read_row(visual), logical);
     }
 }
 
@@ -29,7 +36,38 @@ fn digit_runs_brands_and_accents_keep_their_internal_order() {
         ("؟Luma تيأر له", "هل رأيت Luma؟"),
         ("لّتلا ىلَع رٌمقِ", "قِمرٌ علَى التلّ"),
     ] {
-        assert_eq!(logical_text(visual), logical);
+        assert_eq!(read_row(visual), logical);
+    }
+}
+
+#[test]
+fn number_symbols_follow_their_digits_in_rtl_text() {
+    for number in [
+        "50%", "٥٠٪", "۵۰٪", "3‰", "$1,250", "20€", "£7", "¥500", "#42", "27°", "+5", "±5", "3+4",
+        "3-4", "10%‰",
+    ] {
+        assert_eq!(read_row(&format!("{number} ىلع")), format!("على {number}"));
+    }
+    for (visual, logical) in [
+        ("5- ىلع", "على -5"),
+        ("-5 ىلع", "على -5"),
+        ("1,250.50− ىلع", "على −1,250.50"),
+        ("Luma $5 ىلع", "على Luma $5"),
+        ("Luma 5- ىلع", "على Luma -5"),
+        ("Luma 5-Pro ىلع", "على Luma 5-Pro"),
+        ("20% 50% ىلع", "على 50% 20%"),
+        ("% 50 ىلع", "على 50 %"),
+    ] {
+        assert_eq!(read_row(visual), logical);
+    }
+}
+
+#[test]
+fn rows_without_rtl_letters_keep_visual_order() {
+    for visual in [
+        "Hello.", "OK!", "Luma 27.", "- Hello", "(12.5%)", "٥٠٪", "5-", "…?!",
+    ] {
+        assert_eq!(read_row(visual), visual);
     }
 }
 
@@ -46,7 +84,7 @@ fn persian_urdu_and_uyghur_letters_are_preserved() {
         ),
         (".ىتچۇئ شۇق نۈگۈب", "بۈگۈن قۇش ئۇچتى."),
     ] {
-        assert_eq!(logical_text(visual), logical);
+        assert_eq!(read_row(visual), logical);
     }
 }
 
@@ -106,6 +144,24 @@ fn a_latin_phrase_and_detached_punctuation_can_cross_box_boundaries() {
 }
 
 #[test]
+fn detached_sentence_punctuation_attaches_in_the_row_direction() {
+    for mark in ["?", ",", ":", ";", "…"] {
+        for (pieces, expected) in [
+            (["دعب", mark, "لاق"], format!("قال{mark} بعد")),
+            (["Hello", mark, "Luma"], format!("Hello{mark} Luma")),
+        ] {
+            let rows = logical_rows(
+                pieces
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, text)| fragment(i as i32 * 60, 10, 20, text, 1.0)),
+            );
+            assert_eq!(rows[0].1 .0, expected);
+        }
+    }
+}
+
+#[test]
 fn half_height_overlap_joins_touching_rows_stay_separate() {
     let rows = logical_rows(
         [
@@ -124,11 +180,11 @@ fn half_height_overlap_joins_touching_rows_stay_separate() {
 #[test]
 fn presentation_forms_expand_in_logical_order_only() {
     // The rial sign is one visual glyph but expands to four logical letters.
-    assert_eq!(logical_text("!﷼ 27"), "27 ریال!");
-    assert_eq!(logical_text("ﭺﭙ"), "پچ");
-    assert_eq!(logical_text("ﻻ"), "لا");
-    assert_eq!(logical_text("!ﷲ"), "الله!");
-    assert_eq!(logical_text("ﬁ Luma²"), "ﬁ Luma²");
+    assert_eq!(read_row("!﷼ 27"), "27 ریال!");
+    assert_eq!(read_row("ﭺﭙ"), "پچ");
+    assert_eq!(read_row("ﻻ"), "لا");
+    assert_eq!(read_row("!ﷲ"), "الله!");
+    assert_eq!(read_row("ﬁ Luma²"), "ﬁ Luma²");
 }
 
 #[test]
