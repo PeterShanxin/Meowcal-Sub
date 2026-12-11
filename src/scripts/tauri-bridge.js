@@ -89,6 +89,7 @@
         'make_engine_ready': { method: 'POST', path: '/engine/make-ready' },
 
         // OCR language management
+        'get_subtitle_languages': { method: 'GET', path: '/subtitle-languages' },
         'get_ocr_languages': { method: 'GET', path: '/ocr/languages' },
         'install_ocr_language': { method: 'POST', path: '/ocr/install-language' },
 

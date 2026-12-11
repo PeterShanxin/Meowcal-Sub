@@ -1,3 +1,4 @@
+import { subtitleCatalog } from "../subtitle-catalog.ts";
 import { expect, test as base } from "@playwright/test";
 
 export const test = base.extend({
@@ -24,7 +25,7 @@ export async function openOverlay(
   startSession = true,
 ) {
   await page.addInitScript(
-    ({ captureRegion, uiLanguage, captureExcluded }) => {
+    ({ captureRegion, uiLanguage, captureExcluded, catalog }) => {
       const listeners = new Map();
       const monitor = {
         deviceId: "test",
@@ -90,6 +91,7 @@ export async function openOverlay(
               window.overlayTest.emit("session-languages-changed", session);
               return session;
             }
+            if (command === "get_subtitle_languages") return catalog;
             if (command === "get_ocr_languages") return ["ja-JP", "zh-Hans", "en-US"];
             if (command === "get_settings")
               return {
@@ -139,7 +141,7 @@ export async function openOverlay(
         },
       };
     },
-    { captureRegion: region, uiLanguage, captureExcluded },
+    { captureRegion: region, uiLanguage, captureExcluded, catalog: subtitleCatalog },
   );
   await page.goto("/overlay.html");
   await expect.poll(() => page.locator("#capture-frame").getAttribute("style")).toContain("width");

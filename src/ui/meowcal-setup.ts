@@ -3,7 +3,7 @@ import { LocaleController } from "../i18n/lit-controller";
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import type { AppSettings, EngineStatus } from "./contracts";
-import { ensureDistinctLanguagePair } from "./languages";
+import { ensureDistinctLanguagePair, loadLanguageCatalog } from "./languages";
 import { pickSampleTranslation } from "./sample-translations";
 import { setupProgress } from "./setup-progress";
 import { renderFooter, renderStep, type CopyState, type SampleResult } from "./setup-steps";
@@ -50,6 +50,7 @@ export class MeowcalSetup extends LitElement {
 
   private async initialize(): Promise<void> {
     this.loading = true;
+    void loadLanguageCatalog();
     try {
       await this.listenForSetup();
       if (!window.TauriBridge.isBrowserMode()) {
@@ -123,7 +124,8 @@ export class MeowcalSetup extends LitElement {
     if (engine.phase !== "ready" || !engine.serviceRunning) throw new Error("ENGINE_NOT_READY");
     this.progress = "Running a sample translation…";
     if (!this.settings) throw new Error("SETTINGS_UNAVAILABLE");
-    const { sourceLanguage, targetLanguage } = this.settings;
+    await loadLanguageCatalog();
+    const { sourceLanguage, targetLanguage } = ensureDistinctLanguagePair(this.settings);
     const sourceText = pickSampleTranslation(sourceLanguage);
     const sample = await window.TauriBridge.invoke<SampleResult>("wizard_test_translation", {
       sourceText,

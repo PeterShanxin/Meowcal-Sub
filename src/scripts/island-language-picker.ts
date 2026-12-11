@@ -1,18 +1,25 @@
 import { t } from "../i18n";
-import { languages, languageLabel, type LanguagePair } from "../ui/languages";
-import { recognitionReady } from "../ui/recognition";
+import {
+  languages,
+  languageLabel,
+  loadLanguageCatalog,
+  sameLanguage,
+  selectionValue,
+  type LanguagePair,
+} from "../ui/languages";
+import { recognitionReady, installRecognitionLanguage } from "../ui/recognition";
 import { prefersReducedMotion } from "./island-motion";
 import type { Session, TranslationIsland } from "./translation-island";
 
 type Side = keyof LanguagePair;
 const swap = (pair: LanguagePair) => ({
-  sourceLanguage: pair.targetLanguage,
-  targetLanguage: pair.sourceLanguage,
+  sourceLanguage: selectionValue(pair.targetLanguage),
+  targetLanguage: selectionValue(pair.sourceLanguage),
 });
 
 function selected(pair: LanguagePair, side: Side, code: string): LanguagePair {
   const other = side === "sourceLanguage" ? "targetLanguage" : "sourceLanguage";
-  return code === pair[other] ? swap(pair) : { ...pair, [side]: code };
+  return sameLanguage(code, pair[other]) ? swap(pair) : { ...pair, [side]: code };
 }
 
 export function setupLanguagePicker(
@@ -46,46 +53,53 @@ export function setupLanguagePicker(
     );
   };
 
-  for (const [index, group] of picker
-    .querySelectorAll<HTMLElement>('[role="radiogroup"]')
-    .entries()) {
-    group.onkeydown = (event) => {
-      const current = event.target;
-      if (!(current instanceof HTMLInputElement)) return;
-      if (event.key === "Enter") {
+  function fillChoices() {
+    if (choices.length) return;
+    for (const [index, group] of picker
+      .querySelectorAll<HTMLElement>('[role="radiogroup"]')
+      .entries()) {
+      group.onkeydown = (event) => {
+        const current = event.target;
+        if (!(current instanceof HTMLInputElement)) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          current.click();
+          return;
+        }
+        const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
+        if (!forward && event.key !== "ArrowUp" && event.key !== "ArrowLeft") return;
         event.preventDefault();
-        current.click();
-        return;
-      }
-      const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
-      if (!forward && event.key !== "ArrowUp" && event.key !== "ArrowLeft") return;
-      event.preventDefault();
-      const enabled = [...group.querySelectorAll<HTMLInputElement>("input:enabled")];
-      const next =
-        (enabled.indexOf(current) + (forward ? 1 : -1) + enabled.length) % enabled.length;
-      enabled[next]?.focus();
-    };
-    const side = index === 0 ? "sourceLanguage" : "targetLanguage";
-    for (const { value } of languages) {
-      const label = document.createElement("label");
-      const input = document.createElement("input");
-      input.type = "radio";
-      input.name = side;
-      input.value = value;
-      const text = document.createElement("span");
-      const check = document.createElement("span");
-      check.className = "picker-check";
-      check.setAttribute("aria-hidden", "true");
-      check.textContent = "✓";
-      label.append(input, text, check);
-      group.append(label);
-      choices.push({ input, text, side });
-      input.onchange = () => {
-        const pair = model.pair();
-        if (pair) choose(selected(pair, side, value));
+        const enabled = [...group.querySelectorAll<HTMLInputElement>("input:enabled")];
+        const next =
+          (enabled.indexOf(current) + (forward ? 1 : -1) + enabled.length) % enabled.length;
+        enabled[next]?.focus();
       };
+      const side = index === 0 ? "sourceLanguage" : "targetLanguage";
+      for (const { value } of languages) {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = side;
+        input.value = value;
+        const text = document.createElement("span");
+        const check = document.createElement("span");
+        check.className = "picker-check";
+        check.setAttribute("aria-hidden", "true");
+        check.textContent = "✓";
+        label.append(input, text, check);
+        group.append(label);
+        choices.push({ input, text, side });
+        input.onchange = () => {
+          const pair = model.pair();
+          if (pair) choose(selected(pair, side, value));
+        };
+      }
     }
   }
+  void loadLanguageCatalog().then(() => {
+    fillChoices();
+    render();
+  });
   install.onclick = async () => {
     if (installing || !pack.value) return;
     const languageTag = pack.value;
@@ -93,9 +107,7 @@ export function setupLanguagePicker(
     result.textContent = t("Opening Windows language setup…");
     render();
     try {
-      await window.TauriBridge.invoke("install_ocr_language", { languageTag });
-      const packs = await window.TauriBridge.invoke<string[]>("get_ocr_languages");
-      available = new Set(packs);
+      available = await installRecognitionLanguage(languageTag);
       result.textContent = recognitionReady(languageTag, "windows", available)
         ? ""
         : t("overlay.packStillMissing");
@@ -111,6 +123,10 @@ export function setupLanguagePicker(
     if (pair) choose(swap(pair));
   };
   pairButton.onclick = async () => {
+    if (!choices.length) {
+      await loadLanguageCatalog();
+      fillChoices();
+    }
     model.openPicker(performance.now());
     const current = ++opening;
     available = undefined;
@@ -172,7 +188,7 @@ export function setupLanguagePicker(
       !available || recognitionReady(sourceLanguage, view.ocrEngine, available);
     const missing = languages.filter(({ value }) => !ready(value));
     for (const { input, text, side } of choices) {
-      input.checked = input.value === pair[side];
+      input.checked = sameLanguage(input.value, pair[side]);
       input.disabled = !input.checked && !ready(selected(pair, side, input.value).sourceLanguage);
       text.textContent = languageLabel(input.value);
       input.parentElement!.title = input.disabled ? t("overlay.packHint") : "";

@@ -1,0 +1,75 @@
+import { expect } from "@playwright/test";
+import { openOverlay, test } from "./overlay-fixture.mjs";
+import { subtitleCatalog } from "../subtitle-catalog.ts";
+
+test("Home shows the stored pair during a catalog failure and resolves it on refresh", async ({
+  page,
+}) => {
+  const pair = { sourceLanguage: "zh-Hant", targetLanguage: "en" };
+  let writes = 0;
+  let fail = true;
+  let release;
+  const waiting = new Promise((done) => {
+    release = done;
+  });
+  await page.route("**/api/settings", (route) => {
+    if (route.request().method() === "POST") writes++;
+    return route.fulfill({ json: pair });
+  });
+  await page.route("**/api/subtitle-languages", async (route) => {
+    await waiting;
+    return fail
+      ? route.fulfill({ status: 503, body: "CORE_NOT_REGISTERED" })
+      : route.fulfill({ json: subtitleCatalog });
+  });
+  await page.goto("/");
+  const picker = page.getByRole("button", { name: "Translation languages" });
+  await expect(picker).toContainText("zh-Hant");
+  const failure = page.waitForResponse(
+    (response) => response.url().endsWith("/api/subtitle-languages") && response.status() === 503,
+  );
+  release();
+  await failure;
+  await expect(picker).toContainText("en");
+  fail = false;
+  await page.evaluate(() => document.querySelector("meowcal-app").controller.refresh());
+  await expect(picker).toContainText("Chinese (Traditional)");
+  await expect(picker).toContainText("English (US)");
+  await picker.click();
+  await expect(
+    page
+      .getByRole("radiogroup", { name: "Original subtitles" })
+      .getByRole("radio", { name: "Chinese (Traditional)" }),
+  ).toBeChecked();
+  await expect(
+    page
+      .getByRole("radiogroup", { name: "Translate into" })
+      .getByRole("radio", { name: "English (US)" }),
+  ).toBeChecked();
+  expect(writes).toBe(0);
+});
+
+test("the island recognizes mixed tags and swaps using the released values", async ({ page }) => {
+  await openOverlay(page);
+  await page.evaluate(() =>
+    window.overlayTest.emit("overlay-session-started", {
+      sessionId: 2,
+      sourceLanguage: "zh-Hant",
+      targetLanguage: "en",
+      ocrEngine: "ppOcrV6",
+    }),
+  );
+  await page.locator("#island-pair").click();
+  const from = page.getByRole("radiogroup", { name: "From" });
+  await expect(from.getByRole("radio", { name: "Chinese (Traditional)" })).toBeChecked();
+  await from.getByRole("radio", { name: "English (US)" }).check();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.overlayTest.calls
+          .filter((c) => c.command === "change_translation_languages")
+          .map((c) => c.args),
+      ),
+    )
+    .toEqual([{ sessionId: 2, sourceLanguage: "en-US", targetLanguage: "zh-TW" }]);
+});

@@ -3,6 +3,9 @@ import {
   applyLanguageSelection,
   ensureDistinctLanguagePair,
   languageLabel,
+  languages,
+  samePair,
+  selectionValue,
 } from "../../src/ui/languages";
 
 describe("language pair selection", () => {
@@ -34,4 +37,31 @@ describe("language pair selection", () => {
       ),
     ).toEqual({ sourceLanguage: "en-US", targetLanguage: "zh-CN" });
   });
+});
+
+it("keeps the released order, labels and write format", () => {
+  expect(languages.map(({ value, label }) => [value, label])).toEqual([
+    ["zh-CN", "Chinese (Simplified)"],
+    ["zh-TW", "Chinese (Traditional)"],
+    ["ja-JP", "Japanese"],
+    ["ko-KR", "Korean"],
+    ["en-US", "English (US)"],
+    ["es-ES", "Spanish"],
+    ["fr-FR", "French"],
+    ["de-DE", "German"],
+  ]);
+  expect(languageLabel("zh-Hant")).toBe(languageLabel("zh-TW"));
+  expect(selectionValue("en")).toBe("en-US");
+  expect(
+    ensureDistinctLanguagePair({ sourceLanguage: "zh-Hant", targetLanguage: "zh-TW" }),
+  ).toEqual({ sourceLanguage: "zh-Hant", targetLanguage: "en-US" });
+  expect(
+    samePair(
+      { sourceLanguage: "zh-Hant", targetLanguage: "en" },
+      { sourceLanguage: "zh-TW", targetLanguage: "en-US" },
+    ),
+  ).toBe(true);
+  expect(
+    applyLanguageSelection({ sourceLanguage: "zh-TW", targetLanguage: "en-US" }, "source", "en"),
+  ).toEqual({ sourceLanguage: "en-US", targetLanguage: "zh-CN" });
 });

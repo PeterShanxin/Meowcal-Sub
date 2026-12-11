@@ -1,3 +1,4 @@
+import { subtitleCatalog } from "../subtitle-catalog.ts";
 import { openOverlay } from "./overlay-fixture.mjs";
 import { expect, test as base } from "@playwright/test";
 
@@ -14,6 +15,7 @@ const test = base.extend({
 async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100 }) {
   // These tests measure resting geometry, not the screen and dialog transitions.
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript((entries) => (window.testCatalog = entries), subtitleCatalog);
   await page.addInitScript((savedRegion) => {
     localStorage.setItem("meowcal.setupAcknowledged", "true");
     const listeners = new Map();
@@ -72,6 +74,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
             app.shortcuts = { config: args.config, active: args.config.enabled, error: null };
             return app.shortcuts;
           }
+          if (command === "get_subtitle_languages") return window.testCatalog;
           if (command === "get_ocr_languages") return [];
           if (command === "get_capture_region") return app.region;
           if (command === "get_translation_shortcut_target")

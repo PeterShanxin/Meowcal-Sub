@@ -228,7 +228,7 @@ live checklist. Sub 2 items are in the Meowcal Sub 2 repository.
 | M0 | This pull request | Sub 1 | Record research, spike and decisions (this plan) | — |
 | M1 | [#477](https://github.com/PeterShanxin/Meowcal-Sub/issues/477) | Sub 1 | Fix the Traditional Chinese target prompt label | — |
 | M2 | [#478](https://github.com/PeterShanxin/Meowcal-Sub/issues/478) | Core | Language capability registry and `languages` API | M0 |
-| M3 | [#482](https://github.com/PeterShanxin/Meowcal-Sub/issues/482) | Sub 1 | Take languages from the registry; no visible change | M2, Core release |
+| M3 | [#482](https://github.com/PeterShanxin/Meowcal-Sub/issues/482) | Sub 1 | Read Core 0.3.0’s catalog and keep the eight released picker choices | M2, Core release |
 | M4 | [#483](https://github.com/PeterShanxin/Meowcal-Sub/issues/483) | Sub 1 | Offer all HY-MT targets with per-script output checks (closes #474) | M3 |
 | M5 | [#484](https://github.com/PeterShanxin/Meowcal-Sub/issues/484) | Sub 1 | Searchable language picker | M3 |
 | M6 | [#485](https://github.com/PeterShanxin/Meowcal-Sub/issues/485) | Sub 1 | Overlay font fallback, `lang` and right-to-left text | M3 |
