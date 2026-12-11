@@ -98,3 +98,45 @@ fn script_specific_length_limits_reject_the_next_character() {
         ));
     }
 }
+
+#[test]
+fn latin_brands_names_and_acronyms_inside_a_translation_are_kept() {
+    let kept = [
+        ("Let's go to Starbucks.", "اذهب إلى Starbucks", "ar"),
+        ("Go to Starbucks.", "ไป Starbucks", "th"),
+        ("GPU and CPU", "GPU और CPU", "hi"),
+        ("Open YouTube now.", "Откройте YouTube сейчас.", "ru"),
+        ("I bought an iPhone 15.", "קניתי iPhone 15.", "he"),
+        ("Buy an iPhone 15 today.", "iPhone 15", "th"),
+        ("McDonald's is closed.", "McDonald's", "hi"),
+        ("李小龙来了。", "Llegó Bruce Lee 李小龙.", "es"),
+    ];
+    for (source, translated, tag) in kept {
+        assert!(
+            validate_translation_output(source, translated, "en", tag, Eligibility::SubtitleLike)
+                .is_ok(),
+            "{tag}: {translated}"
+        );
+    }
+}
+
+#[test]
+fn copied_sentences_and_a_third_script_are_still_the_wrong_language() {
+    let wrong = [
+        // The English cue copied back instead of translated.
+        ("The door is open now.", "The door is open now.", "ar"),
+        // Wrong script for the target, with or without a Latin name in it.
+        ("Open YouTube now.", "YouTube ကိုဖွင့်ပါ", "mn"),
+        ("我们走吧。", "我们走吧。", "th"),
+        ("Hello there", "Hello there", "ar"),
+        // A third script outweighs a stray target letter.
+        ("We are leaving.", "我们现在就走吧 ok", "es"),
+    ];
+    for (source, translated, tag) in wrong {
+        assert_eq!(
+            validate_translation_output(source, translated, "en", tag, Eligibility::SubtitleLike),
+            Err(TranslationOutputRejection::WrongLanguage),
+            "{tag}: {translated}"
+        );
+    }
+}

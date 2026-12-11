@@ -94,7 +94,7 @@ pub(crate) fn validate_for_target(
     if target.tag == "en" && is_probably_non_english_for_en_target(translated) {
         return Err(TranslationOutputRejection::WrongLanguage);
     }
-    if wrong_script(&target.script, translated) {
+    if wrong_script(&target.script, translated) && !keeps_a_latin_name(source_text, translated) {
         return Err(TranslationOutputRejection::WrongLanguage);
     }
     Ok(())
@@ -267,12 +267,16 @@ fn wrong_script(script: &str, text: &str) -> bool {
     if letters == 0 {
         return false;
     }
-    if matches!(script, "Hans" | "Hant" | "Jpan" | "Kore") && expected > 0 {
-        // Keep subtitles with a translated phrase alongside a long Latin name.
-        return false;
-    }
-    if expected * 2 >= letters {
-        return false;
+    if expected > 0 {
+        if matches!(script, "Hans" | "Hant" | "Jpan" | "Kore") {
+            return false;
+        }
+        // Keep a translated phrase alongside a Latin brand, name or acronym
+        // (`اذهب إلى Starbucks`, `GPU और CPU`), unless a third script outweighs the target's.
+        let other = letters - expected - if script == "Latn" { 0 } else { latin };
+        if other < expected {
+            return false;
+        }
     }
     // A short Latin name or acronym may be left untranslated in a subtitle.
     if latin == letters
@@ -282,6 +286,21 @@ fn wrong_script(script: &str, text: &str) -> bool {
         return false;
     }
     true
+}
+
+/// A short Latin name lifted exactly from a longer cue (`iPhone 15` from
+/// `Buy an iPhone 15 today.`), which subtitles often leave untranslated. The whole
+/// cue copied back, the echo the script check exists for, is still rejected.
+fn keeps_a_latin_name(source_text: &str, translated: &str) -> bool {
+    let kept = translated.trim();
+    kept != source_text.trim()
+        && kept.split_whitespace().count() <= 3
+        && kept.chars().any(char::is_alphabetic)
+        && kept
+            .chars()
+            .filter(|ch| ch.is_alphabetic())
+            .all(|ch| output_script::matches("Latn", ch))
+        && source_text.contains(kept)
 }
 
 // Keep the released English/CJK thresholds, including short mixed-language cues.
