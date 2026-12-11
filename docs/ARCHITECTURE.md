@@ -261,6 +261,12 @@ window applies it and emits `ui-appearance-changed`. The overlay uses that event
 to theme the translation island. Subtitle plates use the overlay's style fields,
 including `plateOpacity`.
 
+The plate uses the committed session target. `ui/subtitle-text.ts` resolves its
+catalog tag and script for HTML language, writing direction and Windows font
+fallback. The Subtitle style preview uses the same rules with the target in
+Settings and authored sample dialogue. The island's language names and
+controls follow the interface language.
+
 `SettingsWriter` queues settings and language edits separately. Only explicit
 Retry repeats unrelated failed writes; their unsaved errors remain visible
 after another field saves successfully.

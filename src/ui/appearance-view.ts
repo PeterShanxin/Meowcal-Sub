@@ -1,6 +1,9 @@
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import { html, type TemplateResult } from "lit";
-import type { OverlayConfig } from "./contracts";
+import { styleMap } from "lit/directives/style-map.js";
+import type { AppSettings } from "./contracts";
+import { subtitlePreview } from "./subtitle-preview";
+import { subtitleTextStyle } from "./subtitle-text";
 
 interface SubtitleStyleActions {
   onFontSize(value: number): void;
@@ -9,10 +12,16 @@ interface SubtitleStyleActions {
 }
 
 export function renderAppearance(
-  config: OverlayConfig,
+  settings: AppSettings,
   disabled: boolean,
   actions: SubtitleStyleActions,
 ): TemplateResult {
+  const config = settings.overlay;
+  const sample = subtitlePreview(settings.targetLanguage);
+  const { lang, dir, fontFamily } = subtitleTextStyle(
+    sample ? settings.targetLanguage : getLocale(),
+    config.fontFamily,
+  );
   const { FONT_SIZE_MIN, FONT_SIZE_MAX, clampFontSize, clampPlateOpacity } =
     window.OverlayAppearance;
   const fontSize = clampFontSize(config.fontSize);
@@ -31,9 +40,11 @@ export function renderAppearance(
         <section class="subtitle-preview" aria-label=${t("Subtitle preview")}>
           <span
             class=${light ? "subtitle-plate light" : "subtitle-plate"}
-            style=${`font-size:${fontSize}px;--plate-alpha:${opacity / 100}`}
+            lang=${lang}
+            dir=${dir}
+            style=${styleMap({ fontSize: `${fontSize}px`, fontFamily, "--plate-alpha": String(opacity / 100) })}
           >
-            ${t("Let’s not talk about the clock tower for now.")}
+            ${sample ?? t("Let’s not talk about the clock tower for now.")}
           </span>
         </section>
 

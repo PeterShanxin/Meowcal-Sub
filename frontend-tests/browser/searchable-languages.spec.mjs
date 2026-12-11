@@ -21,6 +21,16 @@ async function openHome(
   return () => stored;
 }
 
+test("Subtitle style previews the target language using the stored font", async ({ page }) => {
+  await openHome(page, { targetLanguage: "he", overlay: { fontFamily: "Georgia" } });
+  await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
+  const sample = page.locator(".subtitle-plate");
+  await expect(sample).toHaveAttribute("lang", "he");
+  await expect(sample).toHaveAttribute("dir", "rtl");
+  await expect(sample).toHaveText(/\p{Script=Hebrew}/u);
+  await expect(sample).toHaveCSS("font-family", /Georgia.*,.*Segoe UI/);
+});
+
 test("search finds the localized name, registry English name, endonym, tag and alias", async ({
   page,
 }) => {
