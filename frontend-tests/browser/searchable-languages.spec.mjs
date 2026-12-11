@@ -321,7 +321,12 @@ test("a button near the bottom stays over its panel above the navigation, and re
   expect(rect.y).toBeLessThan(anchor.y);
   expect(rect.y + rect.height).toBeGreaterThan(centre);
   expect(rect.y + rect.height).toBeLessThanOrEqual(nav);
-  expect(await panel.evaluate((el) => el.getAnimations())).toHaveLength(0);
+  // Reduced motion shortens CSS transitions to 0.01ms rather than removing them,
+  // so placing the panel can leave a momentary `top` transition. The morph is
+  // the scripted animation; only that must be skipped.
+  expect(
+    await panel.evaluate((el) => el.getAnimations().filter((a) => !(a instanceof CSSTransition))),
+  ).toHaveLength(0);
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
   await expect(button).toBeFocused();
