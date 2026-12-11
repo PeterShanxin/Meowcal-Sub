@@ -279,13 +279,10 @@ fn wrong_script(script: &str, text: &str) -> bool {
         }
     }
     // A short Latin name or acronym may be left untranslated in a subtitle.
-    if latin == letters
+    let kept_name = latin == letters
         && (text.chars().filter(|ch| !ch.is_whitespace()).count() < 6
-            || looks_like_a_proper_name(text))
-    {
-        return false;
-    }
-    true
+            || looks_like_a_proper_name(text));
+    !kept_name
 }
 
 /// A short Latin name lifted exactly from a longer cue (`iPhone 15` from
