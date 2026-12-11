@@ -1,12 +1,12 @@
 import type { AppSettings, UiSnapshot } from "./contracts";
 import { mergeSettings } from "./settings-defaults";
-import { ensureDistinctLanguagePair, languages, loadLanguageCatalog } from "./languages";
+import { ensureDistinctLanguagePair, sourceLanguages, loadLanguageCatalog } from "./languages";
 
 export async function refreshLanguageCatalog(owner: {
   current(): UiSnapshot;
   publish(patch: Partial<UiSnapshot>): void;
 }): Promise<void> {
-  if (!languages.length && (await loadLanguageCatalog())) {
+  if (!sourceLanguages.length && (await loadLanguageCatalog())) {
     owner.publish({ settings: ensureDistinctLanguagePair(owner.current().settings) });
   }
 }

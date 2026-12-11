@@ -76,7 +76,9 @@ and verification replace the estimate.
 
 **Unreleased — language pill.** Home shows both languages in one
 **Translation languages** control. Open it to choose **Original subtitles** and
-**Translate into**; the button between the lists swaps them.
+**Translate into**; the button between the lists swaps them when the new source has a reader.
+
+**Unreleased · 38 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Kazakh, Khmer, Malay, Marathi, Mongolian, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair.
 
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
@@ -268,7 +270,7 @@ When translation starts, the island briefly shows the session’s language pair,
 **Waiting for subtitles…** until the first translation. The compact controls show the language pair, the hardware translating (**NPU accelerated**, **GPU accelerated**, or **Running on CPU**), and the median time for the last five translated lines.
 The pair is also available while waiting for the first subtitle. Click it to open **Translation languages**.
 Use the arrow keys to browse a column and Enter or Space to select. Choose **From** or **To** to apply a
-change immediately. Choose **Swap**, or select the language on the other side, to
+change immediately. When the target has a subtitle reader, choose **Swap** or select the language on the other side to
 reverse the pair. Home remembers the new pair. A missing Windows OCR language pack
 makes that source unavailable. Select the missing language at the bottom of the picker and choose **Install**. Windows asks for approval and the picker refreshes the available languages. Close the picker with **Close**, Esc, or a click that
 moves focus outside the island. Moving the pointer away lets the picker fade. Move the pointer near

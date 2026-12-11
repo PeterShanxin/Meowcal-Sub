@@ -4,7 +4,13 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { islandTiming, prefersReducedMotion } from "../scripts/island-motion";
 import { icon } from "./icons";
-import { languageLabel, languages, sameLanguage } from "./languages";
+import {
+  canSwap,
+  languageLabel,
+  sourceLanguages,
+  targetLanguages,
+  sameLanguage,
+} from "./languages";
 
 export type LanguageSide = "source" | "target";
 
@@ -14,7 +20,6 @@ export type LanguageSide = "source" | "target";
  */
 @customElement("meowcal-language-pair")
 export class LanguagePairPicker extends LitElement {
-  @property({ attribute: false }) choices = languages;
   @property() source = "";
   @property() target = "";
   @property({ type: Boolean }) disabled = false;
@@ -83,17 +88,17 @@ export class LanguagePairPicker extends LitElement {
     return html`
       <div class="language-column" role="radiogroup" aria-labelledby=${`language-${side}`}>
         <span id=${`language-${side}`}>${heading}</span>
-        ${this.choices.map(
+        ${(side === "source" ? sourceLanguages : targetLanguages).map(
           (language) => html`
             <label class="language-option">
               <input
                 type="radio"
                 name=${`language-${side}`}
-                .value=${language.value}
-                .checked=${sameLanguage(language.value, value)}
-                @change=${() => this.onPick(side, language.value)}
+                .value=${language}
+                .checked=${sameLanguage(language, value)}
+                @change=${() => this.onPick(side, language)}
               />
-              <span>${t(language.label)}</span>${icon("check", "language-check")}
+              <span>${languageLabel(language)}</span>${icon("check", "language-check")}
             </label>
           `,
         )}
@@ -128,7 +133,8 @@ export class LanguagePairPicker extends LitElement {
                   type="button"
                   class="language-swap"
                   aria-label=${t("Swap languages")}
-                  title=${t("Swap languages")}
+                  title=${canSwap(this.source, this.target) ? t("Swap languages") : t("Swapping requires a subtitle reader for the new source language.")}
+                  ?disabled=${!canSwap(this.source, this.target)}
                   @click=${this.swap}
                 >
                   ${icon("swap")}

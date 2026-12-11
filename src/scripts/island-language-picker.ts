@@ -1,6 +1,9 @@
 import { t } from "../i18n";
 import {
-  languages,
+  canSwap,
+  resolveLanguage,
+  sourceLanguages,
+  targetLanguages,
   languageLabel,
   loadLanguageCatalog,
   sameLanguage,
@@ -75,7 +78,7 @@ export function setupLanguagePicker(
         enabled[next]?.focus();
       };
       const side = index === 0 ? "sourceLanguage" : "targetLanguage";
-      for (const { value } of languages) {
+      for (const value of index === 0 ? sourceLanguages : targetLanguages) {
         const label = document.createElement("label");
         const input = document.createElement("input");
         input.type = "radio";
@@ -186,23 +189,35 @@ export function setupLanguagePicker(
     if (view.kind !== "picker" || !pair) return;
     const ready = (sourceLanguage: string) =>
       !available || recognitionReady(sourceLanguage, view.ocrEngine, available);
-    const missing = languages.filter(({ value }) => !ready(value));
+    const missing = sourceLanguages.filter((value) => !ready(value));
     for (const { input, text, side } of choices) {
       input.checked = sameLanguage(input.value, pair[side]);
-      input.disabled = !input.checked && !ready(selected(pair, side, input.value).sourceLanguage);
+      const next = selected(pair, side, input.value);
+      const supported =
+        !!resolveLanguage(next.sourceLanguage)?.canRead &&
+        !!resolveLanguage(next.targetLanguage)?.translation;
+      input.disabled = !input.checked && (!supported || !ready(next.sourceLanguage));
       text.textContent = languageLabel(input.value);
-      input.parentElement!.title = input.disabled ? t("overlay.packHint") : "";
+      input.parentElement!.title = !supported
+        ? t("Swapping requires a subtitle reader for the new source language.")
+        : input.disabled
+          ? t("overlay.packHint")
+          : "";
     }
     hint.hidden = missing.length === 0;
     pack.disabled = install.disabled = installing;
     if (
-      missing.map(({ value }) => value).join(",") !==
+      missing.map((value) => value).join(",") !==
       [...pack.options].map((option) => option.value).join(",")
     ) {
       const previous = pack.value;
-      pack.replaceChildren(...missing.map(({ value }) => new Option(languageLabel(value), value)));
-      if (missing.some(({ value }) => value === previous)) pack.value = previous;
+      pack.replaceChildren(...missing.map((value) => new Option(languageLabel(value), value)));
+      if (missing.some((value) => value === previous)) pack.value = previous;
     }
-    swapButton.disabled = !ready(pair.targetLanguage);
+    const swappable = canSwap(pair.sourceLanguage, pair.targetLanguage);
+    swapButton.disabled = !swappable || !ready(pair.targetLanguage);
+    swapButton.title = !swappable
+      ? t("Swapping requires a subtitle reader for the new source language.")
+      : "";
   };
 }

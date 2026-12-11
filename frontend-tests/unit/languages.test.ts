@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applyLanguageSelection,
   ensureDistinctLanguagePair,
   languageLabel,
-  languages,
+  sourceLanguages,
+  targetLanguages,
+  canSwap,
   samePair,
   selectionValue,
 } from "../../src/ui/languages";
@@ -40,16 +42,20 @@ describe("language pair selection", () => {
 });
 
 it("keeps the released order, labels and write format", () => {
-  expect(languages.map(({ value, label }) => [value, label])).toEqual([
-    ["zh-CN", "Chinese (Simplified)"],
-    ["zh-TW", "Chinese (Traditional)"],
-    ["ja-JP", "Japanese"],
-    ["ko-KR", "Korean"],
-    ["en-US", "English (US)"],
-    ["es-ES", "Spanish"],
-    ["fr-FR", "French"],
-    ["de-DE", "German"],
+  expect(sourceLanguages).toEqual([
+    "zh-CN",
+    "zh-TW",
+    "ja-JP",
+    "ko-KR",
+    "en-US",
+    "es-ES",
+    "fr-FR",
+    "de-DE",
   ]);
+  expect(targetLanguages.slice(0, 8)).toEqual(sourceLanguages);
+  expect(targetLanguages).toHaveLength(38);
+  expect(targetLanguages).toContain("id");
+  expect(canSwap("en", "id")).toBe(false);
   expect(languageLabel("zh-Hant")).toBe(languageLabel("zh-TW"));
   expect(selectionValue("en")).toBe("en-US");
   expect(
@@ -70,4 +76,17 @@ it("writes both released values when only one side of a canonical pair changes",
   expect(
     applyLanguageSelection({ sourceLanguage: "zh-Hant", targetLanguage: "en" }, "target", "de"),
   ).toEqual({ sourceLanguage: "zh-TW", targetLanguage: "de-DE" });
+});
+
+it("uses the two catalog flags independently and falls back to a registry display name", async () => {
+  vi.resetModules();
+  const catalog = await import("../../src/ui/languages");
+  const entry = { aliases: [], embedded: false, windowsTag: null, englishName: "Fixture language" };
+  await catalog.loadLanguageCatalog(async () => [
+    { ...entry, tag: "en", translation: false, canRead: true },
+    { ...entry, tag: "qaa", translation: true, canRead: false },
+  ]);
+  expect(catalog.sourceLanguages).toEqual(["en-US"]);
+  expect(catalog.targetLanguages).toEqual(["qaa"]);
+  expect(catalog.languageLabel("qaa")).toBe(entry.englishName);
 });

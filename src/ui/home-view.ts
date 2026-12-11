@@ -3,7 +3,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { HomePresentation, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import { isSessionLocked } from "./home-state";
-import { languages } from "./languages";
+import { sourceLanguages, targetLanguages } from "./languages";
 import "./language-pair-picker";
 import type { LanguageSide } from "./language-pair-picker";
 
@@ -55,10 +55,9 @@ export function renderHome(
 
         <section class="session-panel" aria-label=${t("Subtitle session")}>
           <meowcal-language-pair
-            .choices=${languages}
             .source=${snapshot.settings.sourceLanguage}
             .target=${snapshot.settings.targetLanguage}
-            ?disabled=${locked || !languages.length}
+            ?disabled=${locked || !sourceLanguages.length || !targetLanguages.length}
             .onPick=${actions.onLanguage}
           ></meowcal-language-pair>
         </section>

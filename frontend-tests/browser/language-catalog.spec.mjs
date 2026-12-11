@@ -33,18 +33,18 @@ test("Home shows the stored pair during a catalog failure and resolves it on ref
   await expect(picker).toContainText("en");
   fail = false;
   await page.evaluate(() => document.querySelector("meowcal-app").controller.refresh());
-  await expect(picker).toContainText("Chinese (Traditional)");
-  await expect(picker).toContainText("English (US)");
+  await expect(picker).toContainText("Traditional Chinese");
+  await expect(picker).toContainText("English");
   await picker.click();
   await expect(
     page
       .getByRole("radiogroup", { name: "Original subtitles" })
-      .getByRole("radio", { name: "Chinese (Traditional)" }),
+      .getByRole("radio", { name: "Traditional Chinese" }),
   ).toBeChecked();
   await expect(
     page
       .getByRole("radiogroup", { name: "Translate into" })
-      .getByRole("radio", { name: "English (US)" }),
+      .getByRole("radio", { name: "English" }),
   ).toBeChecked();
   expect(writes).toBe(0);
 });
@@ -65,8 +65,8 @@ async function openMixedPair(page) {
 test("the island recognizes mixed tags and swaps using the released values", async ({ page }) => {
   await openMixedPair(page);
   const from = page.getByRole("radiogroup", { name: "From" });
-  await expect(from.getByRole("radio", { name: "Chinese (Traditional)" })).toBeChecked();
-  await from.getByRole("radio", { name: "English (US)" }).check();
+  await expect(from.getByRole("radio", { name: "Traditional Chinese" })).toBeChecked();
+  await from.getByRole("radio", { name: "English" }).check();
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -89,4 +89,23 @@ test("changing only the island target writes two values v0.15.0 can read", async
       ),
     )
     .toEqual({ sessionId: 2, sourceLanguage: "zh-TW", targetLanguage: "de-DE" });
+});
+
+test("Home offers Indonesian only as a target and prevents an unreadable swap", async ({
+  page,
+}) => {
+  await page.route("**/api/subtitle-languages", (route) =>
+    route.fulfill({ json: subtitleCatalog }),
+  );
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({ json: { sourceLanguage: "en", targetLanguage: "id" } }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Translation languages" }).click();
+  const from = page.getByRole("radiogroup", { name: "Original subtitles" });
+  const to = page.getByRole("radiogroup", { name: "Translate into" });
+  await expect(from.getByRole("radio")).toHaveCount(8);
+  await expect(to.getByRole("radio")).toHaveCount(38);
+  await expect(to.getByRole("radio", { name: "Indonesian" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Swap languages" })).toBeDisabled();
 });

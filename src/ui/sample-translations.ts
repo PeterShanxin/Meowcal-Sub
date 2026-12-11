@@ -1,6 +1,6 @@
 import { errorMessage } from "./error-copy";
 import type { AppSettings, UiSnapshot } from "./contracts";
-import { selectionValue } from "./languages";
+import { resolveLanguage, sameLanguage, selectionValue } from "./languages";
 
 export const sampleTranslations: Record<string, readonly string[]> = {
   "zh-CN": [
@@ -52,21 +52,33 @@ function clampRandomValue(value: number): number {
 
 export function pickSampleTranslation(
   sourceLanguage: string,
+  targetLanguage: string,
   randomValue: number = Math.random(),
-): string {
-  const samples = sampleTranslations[selectionValue(sourceLanguage)] ?? sampleTranslations["en-US"];
+): { sourceLanguage: string; sourceText: string } {
+  const selected = selectionValue(sourceLanguage);
+  let sampleLanguage = selected;
+  if (
+    !resolveLanguage(targetLanguage) ||
+    !Object.hasOwn(sampleTranslations, selected) ||
+    sameLanguage(selected, targetLanguage)
+  ) {
+    // Setup can still have a stored tag when the catalog read failed.
+    const english =
+      resolveLanguage(targetLanguage)?.tag === "en" || /^en(?:-|$)/i.test(targetLanguage.trim());
+    sampleLanguage = english ? "zh-CN" : "en-US";
+  }
+  const samples = sampleTranslations[sampleLanguage];
   const index = Math.min(
     samples.length - 1,
     Math.floor(clampRandomValue(randomValue) * samples.length),
   );
-  return samples[index];
+  return { sourceLanguage: sampleLanguage, sourceText: samples[index] };
 }
 
 type WizardTestResult = { translatedText?: string; latencyMs?: number };
 async function testSample(settings: AppSettings) {
   const result = await window.TauriBridge.invoke<WizardTestResult>("wizard_test_translation", {
-    sourceText: pickSampleTranslation(settings.sourceLanguage),
-    sourceLanguage: settings.sourceLanguage,
+    ...pickSampleTranslation(settings.sourceLanguage, settings.targetLanguage),
     targetLanguage: settings.targetLanguage,
   });
   if (!result.translatedText) throw new Error("The sample translation did not return text.");

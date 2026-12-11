@@ -287,6 +287,8 @@ meowcal-language-pair {
 }
 
 .language-column {
+  max-height: 285px;
+  overflow-y: auto;
   display: grid;
   align-content: start;
   gap: 2px;

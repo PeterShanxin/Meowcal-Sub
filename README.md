@@ -89,6 +89,8 @@ interface. See [App language](docs/USAGE.md#app-language).
 
 [Setup, troubleshooting, and frequently asked questions →](docs/USAGE.md)
 
+**Unreleased · 38 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Kazakh, Khmer, Malay, Marathi, Mongolian, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair.
+
 ## Made for watching
 
 <p align="center">

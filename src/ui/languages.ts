@@ -1,15 +1,17 @@
-import { t } from "../i18n";
+import { getLocale } from "../i18n";
 
 export interface SubtitleLanguage {
   tag: string;
   aliases: string[];
   englishName: string;
+  translation: boolean;
+  canRead: boolean;
   embedded: boolean;
   windowsTag: string | null;
 }
 
 // Picker order and the values v0.15.0 can read when a user changes the pair.
-const offered = new Map([
+const releasedValues = new Map([
   ["zh-Hans", "zh-CN"],
   ["zh-Hant", "zh-TW"],
   ["ja", "ja-JP"],
@@ -21,7 +23,8 @@ const offered = new Map([
 ]);
 
 const byTag = new Map<string, SubtitleLanguage>();
-export let languages: ReadonlyArray<{ value: string; label: string }> = [];
+export let sourceLanguages: readonly string[] = [];
+export let targetLanguages: readonly string[] = [];
 let loading: Promise<boolean> | undefined;
 
 export function loadLanguageCatalog(
@@ -32,10 +35,16 @@ export function loadLanguageCatalog(
       for (const entry of entries) {
         for (const tag of [entry.tag, ...entry.aliases]) byTag.set(tag.toLowerCase(), entry);
       }
-      languages = [...offered].flatMap(([tag, value]) => {
-        const entry = resolveLanguage(tag);
-        return entry ? [{ value, label: displayName(entry) }] : [];
-      });
+      const released = [...releasedValues.keys()]
+        .map(resolveLanguage)
+        .filter((entry) => entry !== undefined);
+      const ordered = [...released, ...entries.filter((entry) => !releasedValues.has(entry.tag))];
+      sourceLanguages = ordered
+        .filter((entry) => entry.canRead)
+        .map((entry) => selectionValue(entry.tag));
+      targetLanguages = ordered
+        .filter((entry) => entry.translation)
+        .map((entry) => selectionValue(entry.tag));
       return true;
     })
     .catch(() => {
@@ -48,18 +57,27 @@ export function resolveLanguage(tag: string): SubtitleLanguage | undefined {
   return byTag.get(tag.trim().toLowerCase());
 }
 
-function displayName(entry: SubtitleLanguage): string {
-  return entry.tag === "en" ? "English (US)" : entry.englishName;
-}
+const names = new Map<string, Intl.DisplayNames>();
 
 export function languageLabel(value: string): string {
   const entry = resolveLanguage(value);
-  return entry ? t(displayName(entry)) : value;
+  if (!entry) return value;
+  const locale = getLocale();
+  let display = names.get(locale);
+  if (!display && typeof Intl.DisplayNames === "function") {
+    display = new Intl.DisplayNames(locale, { type: "language", fallback: "none" });
+    names.set(locale, display);
+  }
+  return display?.of(entry.tag) ?? entry.englishName;
+}
+
+export function canSwap(source: string, target: string): boolean {
+  return !!resolveLanguage(target)?.canRead && !!resolveLanguage(source)?.translation;
 }
 
 export function selectionValue(tag: string): string {
   const entry = resolveLanguage(tag);
-  return entry ? (offered.get(entry.tag) ?? entry.tag) : tag;
+  return entry ? (releasedValues.get(entry.tag) ?? entry.tag) : tag;
 }
 
 export function sameLanguage(a: string, b: string): boolean {

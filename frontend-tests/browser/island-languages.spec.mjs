@@ -43,7 +43,7 @@ test("both columns apply immediately, swap on collision, and reset the plate and
   page,
 }) => {
   const pair = await controls(page);
-  await expect(pair).toHaveAccessibleName("Japanese to Chinese (Simplified)");
+  await expect(pair).toHaveAccessibleName("Japanese to Simplified Chinese");
   await pair.click();
   const from = page.getByRole("radiogroup", { name: "From" });
   const to = page.getByRole("radiogroup", { name: "To" });
@@ -55,7 +55,7 @@ test("both columns apply immediately, swap on collision, and reset the plate and
   await expect(
     page.getByRole("dialog").getByRole("button", { name: "Install", exact: true }),
   ).toBeEnabled();
-  await from.getByRole("radio", { name: "Chinese (Simplified)" }).check();
+  await from.getByRole("radio", { name: "Simplified Chinese" }).check();
   await expect(to.getByRole("radio", { name: "Japanese" })).toBeChecked();
   await expect(page.locator("#subtitle-text")).toBeEmpty();
   await to.getByRole("radio", { name: "German" }).check();
@@ -72,7 +72,7 @@ test("both columns apply immediately, swap on collision, and reset the plate and
     window.overlayTest.line(1, 300);
   });
   await page.keyboard.press("Escape");
-  await expect(pair).toHaveAccessibleName("German to Chinese (Simplified)");
+  await expect(pair).toHaveAccessibleName("German to Simplified Chinese");
   await expect(pair).toBeFocused();
   await expect(pair).toHaveClass(/flash/);
   await expect(page.locator(".island-face:not([inert]) .island-time")).toHaveText("Latency 0.3 s");
@@ -202,7 +202,7 @@ test("arrow navigation crosses the opposite language without applying a pick", a
   await radio("Japanese").focus();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await expect(radio("Chinese (Simplified)")).toBeFocused();
+  await expect(radio("Simplified Chinese")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(radio("German")).toBeFocused();
   expect(await calls()).toBe(0);
@@ -211,7 +211,7 @@ test("arrow navigation crosses the opposite language without applying a pick", a
   await expect(radio("German")).toBeChecked();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Space");
-  await expect(radio("Chinese (Simplified)")).toBeChecked();
+  await expect(radio("Simplified Chinese")).toBeChecked();
   expect(await calls()).toBe(2);
 });
 
@@ -243,7 +243,7 @@ test("the waiting face offers the pair before its status and reopens before any 
   await pair.click();
   await page.getByRole("button", { name: "Swap" }).click();
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(pair).toHaveAccessibleName("Chinese (Simplified) to Japanese");
+  await expect(pair).toHaveAccessibleName("Simplified Chinese to Japanese");
   await expect(waiting).toBeVisible();
   await page.evaluate(() => window.overlayTest.line(1, 600));
   await expect(page.locator("#translation-island")).toHaveAttribute("data-state", "controls");
