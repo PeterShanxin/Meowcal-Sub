@@ -26,8 +26,15 @@ pub(super) fn logical_rows(readings: impl Iterator<Item = Reading>) -> Vec<Readi
         row.sort_by_key(|(b, _)| b.x0);
         let (mut bounds, (_, mut confidence)) = row[0];
         let mut visual = String::new();
+        let mut quotes = [('"', false), ('\'', false)];
         for (b, (text, score)) in row {
+            // A straight quote has the same glyph on both sides. A boundary
+            // just inside the quoted phrase needs no space.
+            let inside_quote = quotes
+                .iter()
+                .any(|&(q, open)| open && (visual.ends_with(q) || text.starts_with(q)));
             if !visual.is_empty()
+                && !inside_quote
                 && !visual.ends_with(char::is_whitespace)
                 && !text.starts_with(char::is_whitespace)
                 && !visual.ends_with(['(', '[', '«', '”', '’', '،', '؟', '.', '!'])
@@ -36,6 +43,19 @@ pub(super) fn logical_rows(readings: impl Iterator<Item = Reading>) -> Vec<Readi
                 visual.push(' ');
             }
             visual.push_str(text);
+            for (q, open) in &mut quotes {
+                let count = text
+                    .match_indices(*q)
+                    .filter(|&(i, _)| {
+                        *q != '\''
+                            || !text[..i].ends_with(char::is_alphanumeric)
+                            || !text[i + 1..].starts_with(char::is_alphanumeric)
+                    })
+                    .count();
+                if count % 2 == 1 {
+                    *open = !*open;
+                }
+            }
             bounds.x0 = bounds.x0.min(b.x0);
             bounds.x1 = bounds.x1.max(b.x1);
             bounds.y0 = bounds.y0.min(b.y0);

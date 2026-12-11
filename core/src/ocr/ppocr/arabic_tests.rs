@@ -89,15 +89,20 @@ fn joins_rows_top_to_bottom_and_fragments_right_to_left() {
 
 #[test]
 fn a_latin_phrase_and_detached_punctuation_can_cross_box_boundaries() {
-    let pieces = ["؟", "Luma", "Pro", "تيأر", "له"];
-    let rows = logical_rows(
-        pieces
-            .into_iter()
-            .enumerate()
-            .map(|(i, text)| fragment(i as i32 * 60, 10, 20, text, 1.0)),
-    );
-    let (_, (text, _)) = &rows[0];
-    assert_eq!(text, "هل رأيت Luma Pro؟");
+    for (pieces, expected) in [
+        (["؟", "Luma", "Pro", "تيأر", "له"], "هل رأيت Luma Pro؟"),
+        (["!", "\"", "رون", "\"", "لاق"], "قال \"نور\"!"),
+        ([".", "”", "رون", "“", "لاق"], "قال “نور”."),
+    ] {
+        let rows = logical_rows(
+            pieces
+                .into_iter()
+                .enumerate()
+                .map(|(i, text)| fragment(i as i32 * 60, 10, 20, text, 1.0)),
+        );
+        let (_, (text, _)) = &rows[0];
+        assert_eq!(text, expected);
+    }
 }
 
 #[test]
