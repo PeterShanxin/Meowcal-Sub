@@ -114,6 +114,7 @@ def acquire(root, output, app, core, tag, reader):
             raise RuntimeError(f"Native playback failed. See {attempt.name}/driver.log")
         if not audit["violations"]:
             dump(directory / "accepted.json", dict(attempt=attempt.name))
+            monitor.counters.close()
             return
         print("Discarding comparison:", audit["violations"], flush=True)
 

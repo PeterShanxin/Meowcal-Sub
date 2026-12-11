@@ -19,15 +19,15 @@ Do not install Windows capabilities as part of a run.
 ```powershell
 python -m venv --system-site-packages "$root\reader-venv"
 $py = "$root\reader-venv\Scripts\python.exe"
-& $py -m pip install Pillow psutil
+& $py -m pip install Pillow
 & $py -B -X utf8 evals/ocr-readers/round2/media.py "$root\round2-media"
 & $py -B -X utf8 evals/ocr-readers/round2/run.py $root "$root\round2-native" $app $core
 & $py -B -X utf8 evals/ocr-readers/round2/score.py "$root\round2-native" "$root\round2-scores.json"
 & $py -B -X utf8 evals/ocr-readers/round2/publish.py "$root\round2-scores.json" "$root\round2-tables.md"
 ```
 
-The runner samples Windows processes and CPU time with the evaluation-only
-`psutil` package. It waits for three clear samples before launching a
+The runner reads Windows process IDs, parent IDs and CPU counters in one
+snapshot through the Windows Performance Data Helper API. It waits for three clear samples before launching a
 comparison. During playback it excludes the acquisition process and its
 children (player, app, Core and translation server) from foreign CPU usage.
 Translation servers and compiler processes block immediately when observed.
