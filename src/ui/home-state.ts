@@ -167,7 +167,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
         actionLabel: offer ? packLabel(offer) : t("Reader unavailable"),
         actionIcon: "text",
         actionDisabled: !offer || snapshot.busy !== "idle",
-        supportLine: offer ? "packMissing" : "readerUnavailable",
+        supportLine: offer ? t("Reader download needed") : t("No reader for this profile"),
         supportTone: "warning",
       };
     return {
@@ -179,7 +179,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: t("Install recognition language"),
       actionIcon: "text",
       actionDisabled: snapshot.busy !== "idle",
-      supportLine: t("Recognition language missing") + " · windowsLanguageMissing",
+      supportLine: t("Recognition language missing"),
       supportTone: "warning",
     };
   }

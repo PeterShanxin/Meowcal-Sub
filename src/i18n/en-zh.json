@@ -504,6 +504,8 @@
   "Install the subtitle reader": "安装字幕识别器",
   "Download this reader to read the original subtitles.": "下载此识别器即可识别原文字幕。",
   "Reader unavailable": "识别器不可用",
+  "Reader download needed": "需要下载识别器",
+  "No reader for this profile": "当前方案没有可用的识别器",
   "Reading with {reader} because {reason}.": "正在用{reader}识别，因为{reason}。",
   "the built-in reader": "内置识别器",
   "the downloaded reader": "下载的识别器",

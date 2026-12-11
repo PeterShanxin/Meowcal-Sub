@@ -32,7 +32,7 @@ test("a missing pack shows its download size and a successful install enables St
     return route.fulfill({ json: null });
   });
   await openHome(page, { sourceLanguage: "ru" }, { catalog, ocrLanguages: [] });
-  await expect(page.locator(".support-line")).toContainText("packMissing");
+  await expect(page.locator(".support-line")).toContainText("Reader download needed");
   await page
     .getByRole("button", { name: `Install reader (${(pack.size / 1e6).toFixed(1)} MB)` })
     .click();
