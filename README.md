@@ -92,7 +92,9 @@ interface. See [App language](docs/USAGE.md#app-language).
 
 [Setup, troubleshooting, and frequently asked questions →](docs/USAGE.md)
 
-**Unreleased · 36 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic.
+**Unreleased · 22 subtitle sources.** The built-in reader handles Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese. Korean uses Windows OCR. Kazakh and Mongolian share a Cyrillic reader download. Russian and Ukrainian share another. Tamil and Thai each have their own download. [x64 reader results](docs/evidence/2026-12-12-ocr-reader-intervals-x64.md)
+
+**Unreleased · 36 translation targets.** You can translate into Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic.
 
 ## Made for watching
 
@@ -126,7 +128,7 @@ With the upcoming Core, Automatic measures two short translations on each eligib
 
 | Stays on your PC | Uses the network |
 | --- | --- |
-| Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, Windows recognition-language installation when needed, and application update checks/downloads |
+| Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, subtitle reader packs you choose to download, Windows recognition-language installation when needed, and application update checks/downloads |
 
 Capture, recognition, and translation run locally. The feedback form previews what will appear in your public GitHub issue, including Markdown, inline screenshots and files you choose to share. The app and Windows versions are included unless you clear them. Selected private attachments and diagnostics are encrypted for maintainers; the service deletes its encrypted copy 30 days after the issue closes.
 

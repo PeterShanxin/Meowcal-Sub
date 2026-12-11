@@ -235,7 +235,14 @@
         "zh": "葡萄牙语",
         "en": "Portuguese"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "it",
@@ -246,7 +253,14 @@
         "zh": "意大利语",
         "en": "Italian"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "nl",
@@ -257,7 +271,14 @@
         "zh": "荷兰语",
         "en": "Dutch"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "cs",
@@ -268,7 +289,14 @@
         "zh": "捷克语",
         "en": "Czech"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "pl",
@@ -279,7 +307,14 @@
         "zh": "波兰语",
         "en": "Polish"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "tr",
@@ -312,7 +347,14 @@
         "zh": "马来语",
         "en": "Malay"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "id",
@@ -323,7 +365,14 @@
         "zh": "印尼语",
         "en": "Indonesian"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "fil",
@@ -335,7 +384,14 @@
         "zh": "菲律宾语",
         "en": "Filipino"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "embedded",
+          "id": "ppOcrV6",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "ru",
@@ -346,7 +402,14 @@
         "zh": "俄语",
         "en": "Russian"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "pack",
+          "id": "eslav",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "uk",
@@ -357,7 +420,14 @@
         "zh": "乌克兰语",
         "en": "Ukrainian"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "pack",
+          "id": "eslav",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "kk",
@@ -368,7 +438,14 @@
         "zh": "哈萨克语",
         "en": "Kazakh"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "pack",
+          "id": "cyrillic",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "mn",
@@ -379,7 +456,14 @@
         "zh": "蒙古语",
         "en": "Mongolian"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "pack",
+          "id": "cyrillic",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "ar",
@@ -445,7 +529,14 @@
         "zh": "泰语",
         "en": "Thai"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "pack",
+          "id": "th",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "hi",
@@ -500,7 +591,14 @@
         "zh": "泰米尔语",
         "en": "Tamil"
       },
-      "translation": true
+      "translation": true,
+      "readers": [
+        {
+          "kind": "pack",
+          "id": "ta",
+          "evidence": "admitted"
+        }
+      ]
     },
     {
       "tag": "te",

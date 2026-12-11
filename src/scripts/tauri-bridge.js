@@ -4,8 +4,6 @@
 // This module provides a unified interface for calling backend commands.
 // - In Tauri mode: Uses native IPC (window.__TAURI__.core.invoke)
 // - In Browser mode: Uses HTTP API (fetch to localhost:3001)
-//
-// This allows the frontend to work in both environments without changes.
 // =============================================================================
 
 (function() {
@@ -91,6 +89,7 @@
         // OCR language management
         'get_subtitle_languages': { method: 'GET', path: '/subtitle-languages' },
         'get_ocr_languages': { method: 'GET', path: '/ocr/languages' },
+        'install_source_pack': { method: 'POST', path: '/ocr/install-pack' },
         'install_ocr_language': { method: 'POST', path: '/ocr/install-language' },
 
         // Capture region

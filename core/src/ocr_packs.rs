@@ -161,6 +161,13 @@ mod manifest_tests {
             ("arabic", 747),
         ];
         assert_eq!(PACKS.len(), expected.len());
+        for language in &crate::language_catalog::LanguageCatalog::shipped().languages {
+            for reader in &language.readers {
+                if let crate::language_catalog::Reader::Pack { id, .. } = reader {
+                    assert!(lookup(id).unwrap().tags.contains(&language.tag));
+                }
+            }
+        }
         let spike = include_str!("../../docs/plans/2026-12-11-ocr-language-pack-spike.md");
         for (id, count) in expected {
             let pack = lookup(id).unwrap();

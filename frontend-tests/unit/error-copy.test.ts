@@ -83,3 +83,12 @@ describe("capture warning copy", () => {
     expect(describeCaptureWarning(message)).toBe(text);
   });
 });
+
+it("offers a fresh download when reader files fail verification", () => {
+  setUiLanguage("en");
+  expect(describeError(new Error("packCorrupt"))).toEqual({
+    text: "The reader files failed verification. Download the reader again.",
+    action: { kind: "reinstallReader", label: "Download reader again" },
+  });
+  expect(describeError(new Error("packMissing")).action).toBeNull();
+});

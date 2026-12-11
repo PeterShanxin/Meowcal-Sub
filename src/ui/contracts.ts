@@ -57,7 +57,15 @@ export interface CaptureRegion {
 
 export type OcrEngine = "ppOcrV6" | "windows";
 
+export type ReaderProfile = "automatic" | "compatibility" | "custom";
+export interface SessionRecognition {
+  profile: ReaderProfile;
+  choiceOrigin: "user" | "default" | "unknown";
+  reader: string;
+  reason: string | null;
+}
 export interface OcrConfig {
+  choice?: ReaderProfile | "default" | "unknown";
   confidenceThreshold: number;
   preprocessingEnabled: boolean;
   grayscale: boolean;
@@ -155,6 +163,7 @@ export interface UiSnapshot {
   noticeParameters?: Record<string, string | number>;
   /** The latest non-fatal capture report for this session; capture keeps running. */
   captureWarning: string | null;
+  readerSession?: SessionRecognition & { sourceLanguage: string };
   developerMode: boolean;
   update: UpdateStatus;
   /** `null` until the app reports its own version, and always so in browser mode. */

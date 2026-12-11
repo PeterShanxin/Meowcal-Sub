@@ -147,7 +147,7 @@ impl Preparation {
         }
     }
 
-    fn publish_failure(
+    pub(crate) fn publish_failure(
         &mut self,
         overlay: &impl PreparationOverlay,
         id: &str,

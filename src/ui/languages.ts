@@ -1,5 +1,12 @@
 import { getLocale } from "../i18n";
 
+export type ReaderMode = "automatic" | "windows" | "ppOcrV6" | "legacyPpOcrV6";
+export type CatalogReader = (
+  | { kind: "embedded" }
+  | { kind: "pack"; id: string; installed: boolean; size: number }
+  | { kind: "windows"; tag: string }
+) & { modes: ReaderMode[] };
+
 export interface SubtitleLanguage {
   tag: string;
   script: string;
@@ -8,8 +15,7 @@ export interface SubtitleLanguage {
   promptName?: { en: string; zh: string };
   translation: boolean;
   canRead: boolean;
-  embedded: boolean;
-  windowsTag: string | null;
+  readers: CatalogReader[];
 }
 
 // Picker order and the values v0.15.0 can read when a user changes the pair.
@@ -32,13 +38,25 @@ const heldBackTargets = new Set([
 const byTag = new Map<string, SubtitleLanguage>();
 export let languages: ReadonlyArray<{ value: string }> = [];
 export let sourceLanguages: typeof languages = [];
+let revision = 0;
 let loading: Promise<boolean> | undefined;
+
+export function reloadLanguageCatalog() {
+  ++revision;
+  loading = undefined;
+  return loadLanguageCatalog();
+}
 
 export function loadLanguageCatalog(
   fetch = async () => window.TauriBridge.invoke<SubtitleLanguage[]>("get_subtitle_languages"),
 ): Promise<boolean> {
+  const reading = revision;
   return (loading ??= fetch()
     .then((entries) => {
+      if (reading !== revision) return false;
+      if (!Array.isArray(entries) || !entries.length)
+        throw new Error("CORE_LANGUAGE_CATALOG_INVALID");
+      byTag.clear();
       for (const entry of entries) {
         for (const tag of [entry.tag, ...entry.aliases]) byTag.set(tag.toLowerCase(), entry);
       }
@@ -54,7 +72,7 @@ export function loadLanguageCatalog(
       return true;
     })
     .catch(() => {
-      loading = undefined;
+      if (reading === revision) loading = undefined;
       return false;
     }));
 }

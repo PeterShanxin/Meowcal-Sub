@@ -107,11 +107,13 @@ pub fn configure_storage(
 }
 
 fn process_started() -> bool {
-    [&super::TRANSLATION, &super::OCR].iter().any(|slot| {
-        slot.get()
-            .and_then(|slot| slot.lock().ok())
-            .is_some_and(|slot| slot.is_some())
-    })
+    [&super::TRANSLATION, &super::OCR, &super::PACK_INSTALL]
+        .iter()
+        .any(|slot| {
+            slot.get()
+                .and_then(|slot| slot.lock().ok())
+                .is_some_and(|slot| slot.is_some())
+        })
 }
 
 pub fn select_storage_root(storage_root: Option<PathBuf>) -> Result<(), String> {

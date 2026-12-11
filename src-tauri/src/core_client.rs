@@ -6,7 +6,7 @@ mod config;
 pub(crate) mod idle;
 #[path = "core_client_ocr.rs"]
 mod ocr;
-pub(crate) use ocr::initialize_reader;
+pub(crate) use ocr::{initialize_reader, install_source_pack};
 pub use ocr::{ocr_initialize_blocking, ocr_languages_blocking, ocr_recognize};
 #[path = "core_client_readiness.rs"]
 mod readiness;
@@ -61,6 +61,9 @@ impl LaunchConfig {
 
 static CONFIG: OnceLock<Mutex<Option<LaunchConfig>>> = OnceLock::new();
 static TRANSLATION: OnceLock<Mutex<Option<Transport>>> = OnceLock::new();
+// An accepted download can run beside a session using its fallback reader.
+static PACK_INSTALL: OnceLock<Mutex<Option<Transport>>> = OnceLock::new();
+static PACK_INSTALL_KILL: OnceLock<Mutex<Option<Arc<KillSwitch>>>> = OnceLock::new();
 static OCR: OnceLock<Mutex<Option<Transport>>> = OnceLock::new();
 static TRANSLATION_KILL: OnceLock<Mutex<Option<Arc<KillSwitch>>>> = OnceLock::new();
 static OCR_KILL: OnceLock<Mutex<Option<Arc<KillSwitch>>>> = OnceLock::new();
@@ -154,6 +157,7 @@ pub fn shutdown_owned() {
     invalidate_readiness();
     shutdown_slot(&TRANSLATION, &TRANSLATION_KILL);
     shutdown_slot(&OCR, &OCR_KILL);
+    shutdown_slot(&PACK_INSTALL, &PACK_INSTALL_KILL);
 }
 
 /// Stops Core so the next request starts one with a changed configuration.
@@ -304,6 +308,8 @@ fn kill_slot_for(
 ) -> &'static OnceLock<Mutex<Option<Arc<KillSwitch>>>> {
     if std::ptr::eq(slot, &TRANSLATION) {
         &TRANSLATION_KILL
+    } else if std::ptr::eq(slot, &PACK_INSTALL) {
+        &PACK_INSTALL_KILL
     } else {
         &OCR_KILL
     }

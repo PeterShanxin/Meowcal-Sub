@@ -34,7 +34,11 @@ test("a missing recognition pack can be installed without leaving the session", 
   await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "Missing recognition language" }).selectOption("ko-KR");
   await page.getByRole("button", { name: "Install", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "Missing recognition language" })).toBeHidden();
+  await expect(
+    page
+      .getByRole("combobox", { name: "Missing recognition language" })
+      .locator('option[value="ko-KR"]'),
+  ).toHaveCount(0);
   await source.click();
   await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
   expect(
@@ -53,7 +57,7 @@ test("both sides apply immediately, swap on collision, and reset the plate and m
   const from = page.getByRole("button", { name: /^From / });
   const to = page.getByRole("button", { name: /^To / });
   await from.click();
-  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(8);
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(22);
   await expect(
     page.getByRole("listbox").getByRole("option", { name: "Japanese", selected: true }),
   ).toBeVisible();
@@ -216,9 +220,10 @@ test("arrow navigation crosses the opposite language without applying a pick", a
   await search.press("Enter");
   await expect(from).toContainText("Simplified Chinese");
   await from.click();
+  const lastSource = await page.getByRole("listbox").getByRole("option").last().innerText();
   await search.press("ArrowUp");
   await search.press("Enter");
-  await expect(from).toContainText("German");
+  await expect(from).toContainText(lastSource.trim());
   expect(await calls()).toBe(2);
 });
 

@@ -10,6 +10,8 @@ function harness() {
   });
   vi.stubGlobal("window", {
     TauriBridge: {
+      isBrowserMode: () => false,
+      invoke: async () => null,
       event: {
         listen: async (name: string, listener: (event: { payload: unknown }) => void) => {
           listeners.set(name, listener);
@@ -32,6 +34,29 @@ function harness() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("session status reports", () => {
+  it("updates the active reader and discards late reports from an exited session", async () => {
+    const app = harness();
+    await app.controller.listen();
+    const recognition = {
+      profile: "automatic",
+      choiceOrigin: "unknown",
+      reader: "embedded",
+      reason: "packMissing",
+    };
+    const event = { sessionId: 7, sourceLanguage: "qaa", targetLanguage: "en", recognition };
+    app.emit("overlay-session-started", event);
+    expect(app.current().readerSession).toEqual({ ...recognition, sourceLanguage: "qaa" });
+    app.emit("session-reader-changed", {
+      ...event,
+      recognition: { ...recognition, reason: "initFailed" },
+    });
+    expect(app.current().readerSession?.reason).toBe("initFailed");
+    app.emit("translation-exited", {});
+    app.emit("session-reader-changed", event);
+    expect(app.current().running).toBe(false);
+    expect(app.current().readerSession).toBeUndefined();
+  });
+
   it("keeps healthy activity private without changing Home", async () => {
     const app = harness();
     await app.controller.listen();

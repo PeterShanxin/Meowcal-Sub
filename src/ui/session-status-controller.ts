@@ -1,13 +1,15 @@
 import type { LanguagePair } from "./languages";
-import type { UiSnapshot } from "./contracts";
+import type { SessionRecognition, UiSnapshot } from "./contracts";
 
 type Publish = (patch: Partial<UiSnapshot>) => void;
+type ReaderEvent = LanguagePair & { sessionId: number; recognition?: SessionRecognition };
 type Position = { sessionId: number; captureId: number };
 
 /** Keeps Home errors current without publishing ordinary subtitle activity. */
 export class SessionStatusController {
   private latest: Position = { sessionId: 0, captureId: -1 };
   private retiredSession = 0;
+  private readerGeneration = 0;
   private captureError: string | null = null;
 
   constructor(
@@ -23,27 +25,52 @@ export class SessionStatusController {
     const unlisten = await window.TauriBridge.event.listen(
       "session-languages-changed",
       ({ payload }) => {
-        const { sessionId, sourceLanguage, targetLanguage } = payload as LanguagePair & {
-          sessionId: number;
-        };
-        if (sessionId <= session) return;
+        const { sessionId, sourceLanguage, targetLanguage, recognition } = payload as ReaderEvent;
+        if (sessionId <= Math.max(session, this.retiredSession, this.readerGeneration - 1)) return;
+        this.readerGeneration = sessionId;
         session = sessionId;
         latest = { sourceLanguage, targetLanguage };
         onCommit();
         this.retiredSession = Math.max(this.retiredSession, sessionId - 1);
-        this.publish({ settings: { ...this.current().settings, ...latest } });
+        this.publish({
+          settings: { ...this.current().settings, ...latest },
+          readerSession: recognition && { ...recognition, sourceLanguage },
+        });
       },
     );
     return { unlisten, latest: () => latest };
   }
 
   reset(): void {
-    this.retiredSession = Math.max(this.retiredSession, this.latest.sessionId);
+    this.retiredSession = Math.max(
+      this.retiredSession,
+      this.latest.sessionId,
+      this.readerGeneration,
+    );
     this.captureError = null;
   }
 
+  private readerChanged(session: ReaderEvent | null) {
+    if (
+      !session?.recognition ||
+      session.sessionId <= this.retiredSession ||
+      session.sessionId < this.readerGeneration
+    )
+      return;
+    this.readerGeneration = session.sessionId;
+    this.publish({
+      running: true,
+      readerSession: { ...session.recognition, sourceLanguage: session.sourceLanguage },
+    });
+  }
+
   async listen(): Promise<Array<() => void>> {
-    return Promise.all([
+    const subscriptions = await Promise.all([
+      ...["overlay-session-started", "session-reader-changed"].map((name) =>
+        window.TauriBridge.event.listen(name, ({ payload }) =>
+          this.readerChanged(payload as ReaderEvent),
+        ),
+      ),
       window.TauriBridge.event.listen("subtitle-activity", ({ payload }) => {
         this.activity(payload);
       }),
@@ -111,10 +138,18 @@ export class SessionStatusController {
           busy: "idle",
           error,
           captureWarning: null,
+          readerSession: undefined,
           notice: error ? null : "Translation stopped",
         });
       }),
     ]);
+    if (this.current().running && !window.TauriBridge.isBrowserMode()) {
+      const status = await window.TauriBridge.invoke<ReaderEvent | null>("get_active_reader").catch(
+        () => null,
+      );
+      if (this.current().running) this.readerChanged(status);
+    }
+    return subscriptions;
   }
 
   private activity(payload: unknown): void {

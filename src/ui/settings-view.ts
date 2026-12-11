@@ -88,7 +88,7 @@ function renderDeveloper(snapshot: UiSnapshot, actions: SettingsActions): Templa
 }
 
 const profileDetail: Record<Profile | "custom", string> = {
-  automatic: "PP-OCRv6 reads subtitles. Translation adapts to this PC.",
+  automatic: "The source language determines the reader. Translation adapts to this PC.",
   compatibility: "Windows OCR and CPU translation, for graphics drivers that misbehave",
   custom: "Set under Advanced",
 };

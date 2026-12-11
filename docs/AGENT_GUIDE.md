@@ -17,9 +17,10 @@ Do not silently choose the more convenient interpretation.
 
 ## Product boundary
 
-- Keep Tauri 2 and Rust. Core reads subtitles with PP-OCRv6 by default and
-  with Windows OCR when the user selects it or the source is Korean
-  ([ADR-0007](adr/0007-embedded-pp-ocr-recognizer.md)).
+- Keep Tauri 2 and Rust. Core owns the embedded reader, downloadable readers
+  and Windows OCR. Sub 1 selects among the source language’s shipping and
+  admitted readers. Admit a new reader only on a passing native gate. Korean
+  uses Windows OCR. [Reader policy](adr/0012-downloadable-ocr-recognizer-packs.md)
 - Tencent HY-MT is the only supported normal-mode translation engine.
 - Meowcal Core owns engine installation, verification, lifecycle, health,
   repair, rollback, sample inference, and native OCR. The app consumes a pinned

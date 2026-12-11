@@ -99,7 +99,30 @@ fn readers_reproduce_the_released_routing() {
         .iter()
         .filter(|language| !language.readers.is_empty())
         .count();
-    assert_eq!(sources, 8);
+    assert_eq!(sources, 22);
+    for (id, tags) in [
+        ("ppOcrV6", "cs fil id it ms nl pl pt"),
+        ("cyrillic", "kk mn"),
+        ("eslav", "ru uk"),
+        ("ta", "ta"),
+        ("th", "th"),
+    ] {
+        for tag in tags.split_whitespace() {
+            let evidence = Evidence::Admitted;
+            let reader = if id == "ppOcrV6" {
+                Reader::Embedded {
+                    id: id.into(),
+                    evidence,
+                }
+            } else {
+                Reader::Pack {
+                    id: id.into(),
+                    evidence,
+                }
+            };
+            assert_eq!(catalog().resolve(tag).unwrap().readers, [reader], "{tag}");
+        }
+    }
 }
 
 #[test]

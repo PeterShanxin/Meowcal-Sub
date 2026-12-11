@@ -1,5 +1,5 @@
 import { t, messages, getLocale } from "../i18n";
-export type MessageAction = "selectRegion" | "repair";
+export type MessageAction = "selectRegion" | "repair" | "reinstallReader";
 
 export interface MessagePresentation {
   text: string;
@@ -46,6 +46,30 @@ export function describeCaptureWarning(message: string): string {
 }
 
 export function describeError(error: unknown): MessagePresentation {
+  const code =
+    typeof error === "object" &&
+    error &&
+    "code" in error &&
+    error.code === "OCR_UNAVAILABLE" &&
+    "detail" in error
+      ? error.detail
+      : errorMessage(error);
+  const readerMessages: Record<string, string> = {
+    readerUnavailable: "The selected reader cannot read this source language.",
+    packMissing: "Install the subtitle reader",
+    packCorrupt: "The reader files failed verification. Download the reader again.",
+    initFailed: "The subtitle reader could not start.",
+    windowsLanguageMissing: "Windows needs this language to read the original subtitles.",
+  };
+  if (typeof code === "string" && Object.hasOwn(readerMessages, code))
+    return {
+      text: t(readerMessages[code]),
+      // Core's pack install verifies the files and replaces a damaged copy.
+      action:
+        code === "packCorrupt"
+          ? { kind: "reinstallReader", label: t("Download reader again") }
+          : null,
+    };
   if (
     error &&
     typeof error === "object" &&

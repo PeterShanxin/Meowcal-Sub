@@ -11,7 +11,7 @@ The baseline enforces:
 - production files under `src/`, `src-tauri/src/`, and `core/src/`, plus the
   production `.mjs` modules under `services/feedback/`;
 - 400 lines maximum for a new production file in scope;
-- 9 explicit legacy files above that ceiling;
+- 7 explicit legacy files above that ceiling;
 - 1 existing ESLint warning, with zero allowed errors;
 - frontend coverage floors of 88% statements, 81% branches, 90% functions, and
   90% lines, over the named scope in the machine-readable baseline.
@@ -96,7 +96,6 @@ hotspots are:
 | File                               | Reduction owner   |
 | ---------------------------------- | ----------------- |
 | `src-tauri/src/llm/local_engine.rs` | #32               |
-| `src-tauri/src/commands.rs`         | #31 / #32 surface |
 | `src/scripts/overlay.js`           | #34               |
 | `src-tauri/src/llm/context.rs`      | #32               |
 | `src-tauri/src/llm/manager.rs`      | #32               |
