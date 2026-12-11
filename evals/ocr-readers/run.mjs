@@ -1,0 +1,77 @@
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {createReadStream} from 'node:fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {parseArgs} from 'node:util';
+import {chromium} from 'playwright';
+import {runLeg} from '../native-playback/reader-leg.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const json = async file => JSON.parse(await fs.readFile(file,'utf8'));
+async function digest(file) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+const {values} = parseArgs({options:{root:{type:'string'},app:{type:'string'},core:{type:'string'},
+  output:{type:'string'}, tag:{type:'string'}, practice:{type:'boolean'}, reader:{type:'string'}}});
+const root = path.resolve(values.root);
+process.env.TMP = process.env.TEMP = path.join(root, 'temp');
+const out = path.resolve(root, values.output);
+const relative = path.relative(root,out);
+if (!relative || relative.startsWith('..') || path.isAbsolute(relative))
+  throw Error('Output must be a new directory inside scratch');
+const app = path.resolve(values.app), core = path.resolve(values.core);
+const media = await json(path.join(root,'media/media.json'));
+const installed = await json(path.join(root,'installed.json'));
+const gate = await json(path.join(here,'gate.json'));
+const packPins = await json(path.join(here,'../../core/config/ocr-packs.v1.json'));
+const packFor = new Map(packPins.flatMap(p => p.tags.map(t => [t, 'pack:'+p.id])));
+const embedded = new Set(['pt','it','nl','cs','ms','fil','tr','pl','id','yue']);
+const windows = new Map();
+for (const t of installed.windows) {
+  const l = new Intl.Locale(t).maximize();
+  windows.set(l.language === 'zh' ? 'zh-'+l.script : l.language,'windows:'+t);
+}
+const plan = [];
+for (const fixture of media) {
+  const tag = fixture.tag;
+  if (values.tag && tag !== values.tag) continue;
+  const baseline = tag === 'ko' ? windows.get('ko') : 'embedded';
+  const candidates = values.reader ? [values.reader] :
+    [packFor.get(tag) || (embedded.has(tag) ? 'embedded' : undefined), windows.get(tag)].filter(Boolean);
+  if (!candidates.length && tag === 'vi') candidates.push('embedded');
+  for (const candidate of new Set(candidates)) {
+    plan.push({tag, candidate, baseline:baseline ?? null, clip:fixture.clip, sha256:fixture.sha256});
+  }
+}
+if (!plan.length) throw Error('No runnable fixture for the selected language');
+await fs.mkdir(out);
+const identity = {commit:execFileSync('git',['rev-parse','HEAD'],{cwd:here,encoding:'utf8'}).trim(),
+  architecture:process.arch, core:await digest(core), app:await digest(app), windows:installed.windows,
+  media:await digest(path.join(root,'media/media.json')), practiceOnly:Boolean(values.practice),plan};
+await fs.writeFile(path.join(out,'run.json'),JSON.stringify(identity,null,2));
+const browser = await chromium.launch({channel:'chromium',headless:false,
+  args:['--kiosk','--window-position=0,0','--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding','--autoplay-policy=no-user-gesture-required']});
+try {
+  const player = await browser.newPage({viewport:null});
+  await fs.copyFile(path.join(here,'../native-playback/reader-player.html'),path.join(root,'media/player.html'));
+  await player.goto(pathToFileURL(path.join(root,'media/player.html')).href);
+  for (const pair of plan) {
+    const clip = path.join(root,'media',pair.clip);
+    if (await digest(clip) !== pair.sha256) throw Error('Fixture digest mismatch');
+    const order = values.practice ? ['candidate'] : gate.order;
+    for (const [i,lane] of order.entries()) {
+      const reader = pair[lane];
+      if (!reader) continue;
+      const id = [pair.tag, pair.candidate.replace(':','-'),i,lane].join('_');
+      console.log(id);
+      await runLeg({player,app,core,root,out:path.join(out,id),tag:pair.tag,
+        reader,clip,practiceOnly:values.practice});
+    }
+  }
+} finally {await browser.close();}

@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Subtitle reader fixture</title>
+<style>
+  body { margin: 0; background: #23282c; }
+  main { position: absolute; left: 24px; top: 24px; transform-origin: top left; }
+  video { width: 960px; height: 540px; display: block; }
+  aside { position: absolute; top: 420px; width: 960px; height: 96px; pointer-events: none; }
+  aside::before, aside::after { content: ""; position: absolute; width: 15px; height: 100%; }
+  aside::before { left: 0; background: rgb(26,192,164); }
+  aside::after { right: 0; background: rgb(202,74,141); }
+</style>
+<main><video muted preload="auto"></video><aside></aside></main>
+<script>
+  document.querySelector('main').style.transform = 'scale(' + 1/devicePixelRatio + ')';
+</script>

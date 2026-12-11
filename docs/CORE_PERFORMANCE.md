@@ -12,12 +12,33 @@ result selection. It cannot establish full-episode UX by itself. For where this
 benchmark fits among the other validation layers, see
 [Evaluation and validation](../evals/README.md#choose-a-validation-layer).
 
-The Sub 1 driver measures the **Windows OCR** path: `ocr_benchmark.rs` opens
-Core OCR with a language tag. PP-OCRv6 recognition was measured separately in
+The Sub 1 driver defaults to **Windows OCR** with a language tag. Its optional
+`--baseline-reader` and `--candidate-reader` accept `embedded` or `pack:ID`.
+Use `--storage` for the isolated store prepared with `ocrPackInstall`.
+PP-OCRv6 recognition was also measured separately in
 [the OCR stability experiment](plans/2026-11-05-ocr-stability-experiment.md);
 those numbers are not comparable with this benchmark's.
 
 ## Recognizer pack crop timing
+
+### Per-language pack budgets
+
+Measure the subtitle strip from the start of native capture through Sub 1's
+confidence filter with CPU translation running at the same offered load. Use
+two PP-OCR threads beside CPU inference. The GPU profile uses four and needs a
+separate comparison. Compare against embedded v6 on the same clip and
+hardware. Korean requires its shipping Windows reader as the baseline.
+
+The allowed median increase is the greater of 10 ms or 15% of baseline.
+The allowed p95 increase is the greater of 15 ms or 20%. The share of reads
+above 250 ms may increase by one percentage point. Report initialization,
+first read, sample count and maximum alongside these limits. Count correct
+source cues received by the translating overlay. A candidate must preserve
+that count, have CER at most 5%, at least 70% exact lines and a median of at
+most two distinct readings per unchanged cue. Run the
+[native reader gate](../evals/ocr-readers/README.md) on each architecture.
+
+### Offline diagnostic
 
 With the [spike models and synthetic frames](plans/2026-12-11-ocr-language-pack-spike.md#reproduction-and-limits)
 under `C:\tmp\ocr-spike`, run the offline pack checks from the repository root:
