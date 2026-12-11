@@ -53,3 +53,82 @@ and CPU OCR. No translator or display capture ran in the measurement. The
 synthetic backgrounds, single font per language and repeated references limit
 what these scores say about real subtitles. Per-language admission still
 requires the [multilingual OCR gate](../adr/0012-downloadable-ocr-recognizer-packs.md).
+
+## Which errors remain after reordering?
+
+The two x64 release builds returned identical recognition results on all 176
+frames. The baseline used the logical-order reader above. Commit `20abaca`
+also expands Arabic presentation forms and merges spaces at box boundaries.
+The 80 original frames used the same pixels and references as the first run.
+The 96 fresh frames used six new fictional lines per language, fixed before
+the change, with the same fonts, sizes and backgrounds. Each frame had one
+detected box covering all its text. Neither set produced a presentation form.
+
+| Language | Original CER, both builds | Original exact | Fresh CER, both builds | Fresh exact |
+| --- | ---: | ---: | ---: | ---: |
+| Arabic | 44/380 (11.58%) | 8/20 (40%) | 62/420 (14.76%) | 8/24 (33.33%) |
+| Persian | 66/352 (18.75%) | 0/20 | 111/452 (24.56%) | 0/24 |
+| Urdu | 118/364 (32.42%) | 0/20 | 169/432 (39.12%) | 0/24 |
+| Uyghur | 143/332 (43.07%) | 0/20 | 177/492 (35.98%) | 0/24 |
+
+Each cell below gives original / fresh character edits. Each edit appears
+once. Where equally short alignments existed, the count favored retaining
+matching characters, then substitutions within the same letter or digit family.
+An adjacent swap costs two edits under the CER metric.
+
+| Observed difference | Arabic | Persian | Urdu | Uyghur |
+| --- | ---: | ---: | ---: | ---: |
+| Word space within a box | 4 / 4 | 0 / 3 | 5 / 11 | 9 / 11 |
+| Zero-width non-joiner (ZWNJ) | 0 / 0 | 0 / 8 | 0 / 0 | 0 / 0 |
+| Yeh, kaf or heh family | 0 / 0 | 24 / 48 | 43 / 63 | 0 / 0 |
+| Similar-looking Uyghur letters | 0 / 0 | 0 / 0 | 0 / 0 | 51 / 55 |
+| Diacritic or tatweel | 0 / 2 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Foldable Arabic presentation form | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Punctuation | 14 / 17 | 10 / 20 | 10 / 17 | 12 / 18 |
+| Digit written in another script | 0 / 0 | 8 / 4 | 4 / 4 | 8 / 0 |
+| Other digit error | 9 / 8 | 14 / 10 | 9 / 8 | 8 / 8 |
+| Wrong order | 0 / 14 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Other letter misread, omitted or added | 17 / 17 | 10 / 18 | 47 / 66 | 55 / 85 |
+| **Total** | **44 / 62** | **66 / 111** | **118 / 169** | **143 / 177** |
+
+All 14 order edits came from seven misplaced shaddas, the Arabic consonant
+doubling mark. Three swapped with a letter and four with a space. One other
+shadda was extra and another became a fatha. Tatweel contributed zero edits. Latin
+letters already missing from recognition accounted for 43 of the original
+edits and 61 of the fresh edits. In Uyghur the reader frequently confused
+distinct vowels, including U+06C8 (YU) and U+0648 (WAW).
+
+The pack dictionary has 747 entries and 716 distinct characters. The decoder
+also supplies a space. It can emit every reference character except ZWNJ
+(U+200C), which keeps adjacent Persian letters from joining. Four of the
+eight reference ZWNJs disappeared and four became spaces. The dictionary
+covers the tested Persian, Urdu and Uyghur letters, all three digit sets,
+the common vowel marks, shadda, tatweel and the tested punctuation. Eight
+distinct dictionary characters have Arabic presentation forms that expand
+under Unicode compatibility normalization. The Core tests exercise single-letter
+shapes, multi-letter ligatures and two boxes supplying the same word separator.
+Comparing the two builds also produced byte-identical replies on all 20
+control reads from the embedded recognizer and the seven other packs.
+
+### Language-specific spelling estimate for Sub 1
+
+These offline estimates change only the prediction and score the original
+reference. The first mapping changes Arabic kaf and yeh to Persian kaf and
+yeh for Persian and Urdu (`ك→ک`, `ي→ی`). For Uyghur it changes Persian kaf
+to Arabic kaf (`ک→ك`). The broader mapping also changes `ى→ی` in Persian
+and Urdu, `ه→ہ` in Urdu, and `ه→ە` in Uyghur. Arabic uses the identity mapping.
+
+| Language | First mapping CER, original / fresh | Exact lines, original / fresh | Broader mapping CER, original / fresh | Exact lines, original / fresh |
+| --- | ---: | ---: | ---: | ---: |
+| Arabic | 11.58% / 14.76% | 8/20 / 8/24 | 11.58% / 14.76% | 8/20 / 8/24 |
+| Persian | 15.34% / 16.59% | 8/20 / 0/24 | 11.93% / 13.94% | 8/20 / 4/24 |
+| Urdu | 25.55% / 33.56% | 3/20 / 0/24 | 22.25% / 29.86% | 3/20 / 0/24 |
+| Uyghur | 43.07% / 35.98% | 0/20 / 0/24 | 38.25% / 33.54% | 0/20 / 0/24 |
+
+For #486, Sub 1 could apply a mapping to a copy of each accepted line after
+confidence filtering and cleanup, before duplicate detection and translation.
+The reader would need the selected source language. A blanket heh replacement
+can corrupt Urdu aspirated consonants and quotations in other languages.
+Distinguishing Uyghur vowels also requires more than their visual shape.
+These estimates cover two small fictional sets on x64. The per-language
+admission gate remains pending.

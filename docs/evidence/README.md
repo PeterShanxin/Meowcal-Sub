@@ -35,7 +35,7 @@ without the private material.
 
 ## Recorded evidence
 
-[Arabic-script recognition order on x64](2026-12-12-arabic-pack-x64.md) compares the Arabic pack's raw and logical text on 80 fictional subtitle frames and measures recognition time on the detected crops.
+[Arabic-script recognition order on x64](2026-12-12-arabic-pack-x64.md) measures crop time and reading order on 80 fictional frames, then classifies the remaining errors on those frames and 96 fresh ones.
 
 [All 38 HY-MT targets on x64 CPU](2026-12-11-hy-mt-targets-x64.md) records two authored sentences per target, corrective prompts, and native English-to-Indonesian capture and display.
 
