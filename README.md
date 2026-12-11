@@ -39,14 +39,14 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 **[Install from Microsoft Store](https://apps.microsoft.com/detail/9NNK2X23VLWT)** for x64 or ARM64 and get updates through the Store. For standalone GitHub installers, choose your PC below.
 
-**Windows 11 public beta · v0.15.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.15.0).
+**Windows 11 public beta · v0.16.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.0).
 
 | Your PC | Installer |
 | --- | --- |
-| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-setup.exe)** |
-| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-setup.exe)** |
+| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-setup.exe)** |
+| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-setup.exe)** |
 
-Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-portable.zip).
+Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-portable.zip).
 
 MSI installers and `SHA256SUMS.txt` are on the release page. For newer versions,
 use [the latest application release](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest).
@@ -62,7 +62,7 @@ built-in PP-OCRv6 recognizer needs no Windows language. Windows OCR, used for
 Korean subtitles or when you choose it, needs the Windows recognition language
 for your original subtitles.
 
-**Unreleased:** the installer will include the base translation runtime. Initial setup
+The installer includes the base translation runtime. Initial setup
 still downloads the model and, on eligible devices, optional acceleration components.
 
 **Windows may show an unknown-publisher warning.** The standalone GitHub installers are not
@@ -92,7 +92,7 @@ interface. See [App language](docs/USAGE.md#app-language).
 
 [Setup, troubleshooting, and frequently asked questions →](docs/USAGE.md)
 
-**Unreleased · 36 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic.
+**36 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic.
 
 ## Made for watching
 
