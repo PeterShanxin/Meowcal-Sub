@@ -49,13 +49,14 @@ def evidence(data):
             phases.append([tag, role, reader, s["reads"], f"{s['cer']*100:.2f}", f"{s['exactRate']*100:.2f}",
                            tr["reads"], estimate(tr,"cer"), estimate(tr,"exactRate")])
         base = r["baselineMetrics"]
+        repeated = base or r["candidateMetrics"]
+        cells = []
+        for metric in ("cer","exact"):
+            v = repeated["repeat"][metric]
+            cells.extend((f"{100*v['first']:.3f}", f"{100*v['second']:.3f}",
+                          f"{v['deltaPP']:+.3f}", f"{v['variancePP2']:.6g}"))
+        variances.append([tag,r["baseline"] or r["candidate"]+" (pack only)",*cells])
         if base:
-            cells = []
-            for metric in ("cer","exact"):
-                v = base["repeat"][metric]
-                cells.extend((f"{100*v['first']:.2f}", f"{100*v['second']:.2f}",
-                              f"{v['deltaPP']:+.2f}", f"{v['variancePP2']:.3f}"))
-            variances.append([tag,r["baseline"],*cells])
             if r["latinBaselineAudit"]:
                 rows = []
                 for name in ("empty read","diacritic","spacing","letter substitution","letter deletion",
@@ -79,7 +80,7 @@ def evidence(data):
         table(["Tag","Role","Reader","Settled CER % [95% CI]","Settled exact % [95% CI]","Median distinct",
                "Correct overlay","Decision"],admissions),
         "## Baseline repeatability",
-        "B1 and B2 are fresh sessions with the same baseline. Differences are B2 minus B1 in percentage points. Variance uses the two observations in squared percentage points.",
+        "B1 and B2 pool the first and second baseline sessions across all four clips. Differences are B2 minus B1 in percentage points. Variance uses the two observations in squared percentage points. Korean shows the two standalone pack repeats because its Windows baseline is unavailable.",
         table(["Tag","Baseline","CER B1 %","CER B2 %","CER Δ","CER variance","Exact B1 %","Exact B2 %",
                "Exact Δ","Exact variance"],variances),
         "## Settled and transitional reads",
