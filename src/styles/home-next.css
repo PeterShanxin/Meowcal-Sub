@@ -170,3 +170,43 @@
   color: var(--text-3);
   font-size: var(--type-caption);
 }
+
+/* At high zoom each button needs the full text column for its language name. */
+@media (max-width: 450px) {
+  .home-screen {
+    padding-inline: 16px;
+  }
+
+  .home-screen .language-trigger {
+    grid-template-columns: minmax(0, 1fr) 12px;
+    padding: 5px 8px;
+    gap: 2px;
+  }
+
+  .home-screen .language-trigger .icon {
+    grid-row: 1;
+    width: 12px;
+  }
+
+  .home-screen .language-name {
+    grid-column: 1 / -1;
+    min-height: 2.5em;
+  }
+}
+
+@media (max-width: 360px) {
+  .has-saved-area .primary-button {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-height: 320px) and (max-width: 450px) {
+  .home-screen h1 {
+    font-size: 20px;
+    line-height: 24px;
+  }
+  .home-actions {
+    margin-top: 6px;
+  }
+}
