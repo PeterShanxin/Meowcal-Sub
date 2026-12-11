@@ -21,3 +21,4 @@ the official ONNX models without modification.
   devanagari_PP-OCRv5_mobile_rec PaddlePaddle, Apache-2.0
   ta_PP-OCRv5_mobile_rec         PaddlePaddle, Apache-2.0
   te_PP-OCRv5_mobile_rec         PaddlePaddle, Apache-2.0
+  arabic_PP-OCRv5_mobile_rec     PaddlePaddle, Apache-2.0

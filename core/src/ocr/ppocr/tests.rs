@@ -31,6 +31,28 @@ fn read(png_bytes: &[u8]) -> NativeResult {
 }
 
 #[test]
+#[ignore = "set MEOWCAL_ARABIC_PACK_PARTITION to a partition with the Arabic pack installed"]
+fn arabic_pack_reads_two_rows_from_three_fragments() {
+    let root = std::env::var_os("MEOWCAL_ARABIC_PACK_PARTITION").unwrap();
+    let mut engine = PpOcr::new().unwrap();
+    engine.limit_threads(Some(2));
+    engine
+        .select_pack(Some(std::path::Path::new(&root)), Some("arabic"))
+        .unwrap();
+    let (pixels, w, h) = fixture(include_bytes!(
+        "../../../tests/fixtures/ocr/subtitle-ar.png"
+    ));
+    let result = engine.recognize_bgra(&pixels, w, h).unwrap();
+    assert_eq!(result.lines, ["عاد سامر", "هل رأيت قمرين؟"]);
+    assert_eq!(result.text, "عاد سامر\nهل رأيت قمرين؟");
+    assert_eq!(result.boxes.len(), 2);
+    assert!(result.boxes[0].y + result.boxes[0].height < result.boxes[1].y);
+    let scores = result.line_confidence.unwrap();
+    assert_eq!(scores.len(), 2);
+    assert!(scores.iter().all(Option::is_some));
+}
+
+#[test]
 fn embedded_models_are_the_reviewed_files() {
     let digest = |bytes: &[u8]| {
         crate::sha256::encode_hex(&crate::sha256::digest_reader(&mut &bytes[..]).unwrap())
