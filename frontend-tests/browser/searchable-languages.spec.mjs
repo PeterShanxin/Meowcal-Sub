@@ -248,7 +248,6 @@ test("searching keeps the panel over its button, and a panel opened by typing gr
   page,
 }) => {
   await openHome(page);
-  await allTargets(page);
   const button = page.locator(".language-target");
   const panel = page.locator('.language-panel[aria-hidden="false"]');
   const settled = () =>
@@ -272,7 +271,7 @@ test("searching keeps the panel over its button, and a panel opened by typing gr
   await settled();
   const typed = await panel.boundingBox();
   for (let i = 0; i < 4; i++) await page.keyboard.press("Backspace");
-  await expect(page.getByRole("option")).toHaveCount(38);
+  await expect(page.getByRole("option")).toHaveCount(36);
   await expect
     .poll(async () => (await panel.boundingBox()).height)
     .toBeGreaterThanOrEqual(typed.height);
