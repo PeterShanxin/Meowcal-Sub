@@ -74,9 +74,11 @@ and verification replace the estimate.
    box again. **Exit** or <kbd>Esc</kbd> returns to Home without starting; before
    a box is drawn, use **Cancel**.
 
-**Unreleased — language pill.** Home shows both languages in one
-**Translation languages** control. Open it to choose **Original subtitles** and
-**Translate into**; the button between the lists swaps them.
+**Unreleased — searchable subtitle languages.** Open **Original subtitles** or
+**Translate into** to search by name or language tag. Each list shows your recent
+choices first. Use the arrow keys to browse and Enter to choose. Esc or a click
+outside closes the list. **Swap languages** is available when the app can read
+subtitles in the target language.
 
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
@@ -267,8 +269,9 @@ room for that button, the overlay closes and the error remains on Home.
 When translation starts, the island briefly shows the session’s language pair, then
 **Waiting for subtitles…** until the first translation. The compact controls show the language pair, the hardware translating (**NPU accelerated**, **GPU accelerated**, or **Running on CPU**), and the median time for the last five translated lines.
 The pair is also available while waiting for the first subtitle. Click it to open **Translation languages**.
-Use the arrow keys to browse a column and Enter or Space to select. Choose **From** or **To** to apply a
-change immediately. Choose **Swap**, or select the language on the other side, to
+In the unreleased picker, open **From** or **To**, type a name or language tag,
+and press Enter to apply the highlighted choice. Choose **Swap**, or select the
+language on the other side when both readers are available, to
 reverse the pair. Home remembers the new pair. A missing Windows OCR language pack
 makes that source unavailable. Select the missing language at the bottom of the picker and choose **Install**. Windows asks for approval and the picker refreshes the available languages. Close the picker with **Close**, Esc, or a click that
 moves focus outside the island. Moving the pointer away lets the picker fade. Move the pointer near

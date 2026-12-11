@@ -572,6 +572,10 @@ Shared contracts have one owner before parallel decomposition begins:
   order and the region tags written on selection. A read resolves aliases
   without saving settings. Both prompt templates use the resolved target's
   Core prompt name.
+- Home and the island share a searchable language picker. Each side stores up to
+  five recently chosen canonical tags in WebView local storage under
+  `meowcal.recentLanguages.source` or `meowcal.recentLanguages.target`. The
+  picker intersects that history with the current choices when it opens.
 - A source needs a shipping or admitted reader. A target needs translation
   support. Windows OCR availability and initialization use the reader's own
   Windows tag. The elevated Windows pack installer checks its own allowlist.

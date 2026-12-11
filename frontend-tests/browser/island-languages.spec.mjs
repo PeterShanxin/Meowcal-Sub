@@ -27,11 +27,15 @@ test("a missing recognition pack can be installed without leaving the session", 
     };
   });
   await page.locator("#island-pair").click();
-  const source = page.getByRole("radiogroup", { name: "From" });
-  await expect(source.getByRole("radio", { name: "Korean" })).toBeDisabled();
+  const source = page.getByRole("button", { name: /^From / });
+  await source.click();
+  await expect(page.getByRole("combobox", { name: "Search source languages" })).toBeFocused();
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "Missing recognition language" }).selectOption("ko-KR");
   await page.getByRole("button", { name: "Install", exact: true }).click();
-  await expect(source.getByRole("radio", { name: "Korean" })).toBeEnabled();
+  await source.click();
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
   expect(
     await page.evaluate(() =>
       window.overlayTest.calls.some((call) => call.command === "exit_translation"),
@@ -39,28 +43,29 @@ test("a missing recognition pack can be installed without leaving the session", 
   ).toBe(false);
 });
 
-test("both columns apply immediately, swap on collision, and reset the plate and median", async ({
+test("both sides apply immediately, swap on collision, and reset the plate and median", async ({
   page,
 }) => {
   const pair = await controls(page);
-  await expect(pair).toHaveAccessibleName("Japanese to Chinese (Simplified)");
+  await expect(pair).toHaveAccessibleName("Japanese to Simplified Chinese");
   await pair.click();
-  const from = page.getByRole("radiogroup", { name: "From" });
-  const to = page.getByRole("radiogroup", { name: "To" });
-  await expect(from.getByRole("radio")).toHaveCount(8);
-  await expect(to.getByRole("radio")).toHaveCount(8);
-  await expect(from.getByRole("radio", { name: "Japanese" })).toBeChecked();
-  await expect(from.getByRole("radio", { name: "Korean" })).toBeDisabled();
-  await expect(page.getByRole("combobox", { name: "Missing recognition language" })).toBeVisible();
+  const from = page.getByRole("button", { name: /^From / });
+  const to = page.getByRole("button", { name: /^To / });
+  await from.click();
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(7);
   await expect(
-    page.getByRole("dialog").getByRole("button", { name: "Install", exact: true }),
-  ).toBeEnabled();
-  await from.getByRole("radio", { name: "Chinese (Simplified)" }).check();
-  await expect(to.getByRole("radio", { name: "Japanese" })).toBeChecked();
+    page.getByRole("listbox").getByRole("option", { name: "Japanese", selected: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Missing recognition language" })).toBeVisible();
+  await page.getByRole("listbox").getByRole("option", { name: "Simplified Chinese" }).click();
+  await expect(to).toContainText("Japanese");
   await expect(page.locator("#subtitle-text")).toBeEmpty();
-  await to.getByRole("radio", { name: "German" }).check();
+  await to.click();
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(8);
+  await page.getByRole("listbox").getByRole("option", { name: "German" }).click();
   await page.getByRole("button", { name: "Swap" }).click();
-  await expect(from.getByRole("radio", { name: "German" })).toBeChecked();
+  await expect(from).toContainText("German");
   await page.evaluate(() => {
     window.overlayTest.emit("translation-update", {
       sessionId: 1,
@@ -72,7 +77,7 @@ test("both columns apply immediately, swap on collision, and reset the plate and
     window.overlayTest.line(1, 300);
   });
   await page.keyboard.press("Escape");
-  await expect(pair).toHaveAccessibleName("German to Chinese (Simplified)");
+  await expect(pair).toHaveAccessibleName("German to Simplified Chinese");
   await expect(pair).toBeFocused();
   await expect(pair).toHaveClass(/flash/);
   await expect(page.locator(".island-face:not([inert]) .island-time")).toHaveText("Latency 0.3 s");
@@ -142,9 +147,7 @@ test("Chinese picker reports a failed change and honors reduced motion on close"
   await page.getByRole("button", { name: "互换" }).click();
   await expect(page.getByRole("alert")).toContainText("无法启动该源语言的文字识别");
   await expect(page.locator("#subtitle-text")).toHaveText(line);
-  await expect(
-    page.getByRole("radiogroup", { name: "源语言" }).getByRole("radio", { name: "日语" }),
-  ).toBeChecked();
+  await expect(page.getByRole("button", { name: /源语言.*日语/ })).toBeVisible();
   await page.evaluate(() => delete window.nativeLanguageChange);
   await page.getByRole("button", { name: "互换" }).click();
   await page.getByRole("button", { name: "关闭", exact: true }).click();
@@ -162,10 +165,11 @@ test("rapid picks keep the final intent while a previous change is pending", asy
         delete window.nativeLanguageChange;
       });
   });
-  const to = page.getByRole("radiogroup", { name: "To" });
-  await to.getByRole("radio", { name: "French" }).check();
-  await to.getByRole("radio", { name: "Spanish" }).check();
-  await to.getByRole("radio", { name: "Japanese" }).check();
+  const to = page.getByRole("button", { name: /^To / });
+  for (const name of ["French", "Spanish", "Japanese"]) {
+    await to.click();
+    await page.getByRole("listbox").getByRole("option", { name, exact: true }).click();
+  }
   const calls = () =>
     page.evaluate(() =>
       window.overlayTest.calls
@@ -191,27 +195,30 @@ test("rapid picks keep the final intent while a previous change is pending", asy
 test("arrow navigation crosses the opposite language without applying a pick", async ({ page }) => {
   const pair = await controls(page);
   await pair.click();
-  const from = page.getByRole("radiogroup", { name: "From" });
-  const radio = (name) => from.getByRole("radio", { name, exact: true });
+  const from = page.getByRole("button", { name: /^From / });
+  await from.click();
+  const search = page.getByRole("combobox", { name: "Search source languages" });
   const calls = () =>
     page.evaluate(
       () =>
         window.overlayTest.calls.filter((call) => call.command === "change_translation_languages")
           .length,
     );
-  await radio("Japanese").focus();
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowUp");
-  await expect(radio("Chinese (Simplified)")).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await expect(radio("German")).toBeFocused();
+  await search.press("ArrowUp");
+  await search.press("ArrowUp");
+  await expect(
+    page.locator(`[id="${await search.getAttribute("aria-activedescendant")}"]`),
+  ).toHaveText("Simplified Chinese");
   expect(await calls()).toBe(0);
-  await expect(radio("Japanese")).toBeChecked();
-  await page.keyboard.press("Enter");
-  await expect(radio("German")).toBeChecked();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Space");
-  await expect(radio("Chinese (Simplified)")).toBeChecked();
+  await expect(
+    page.getByRole("listbox").getByRole("option", { name: "Japanese", selected: true }),
+  ).toBeVisible();
+  await search.press("Enter");
+  await expect(from).toContainText("Simplified Chinese");
+  await from.click();
+  await search.press("ArrowUp");
+  await search.press("Enter");
+  await expect(from).toContainText("German");
   expect(await calls()).toBe(2);
 });
 
@@ -234,17 +241,41 @@ test("the waiting face offers the pair before its status and reopens before any 
   await pair.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   // Home now prefers PP-OCRv6, but this session started with Windows OCR.
-  await expect(
-    page.getByRole("radiogroup", { name: "From" }).getByRole("radio", { name: "German" }),
-  ).toBeDisabled();
+  await page.getByRole("button", { name: /^From / }).click();
+  await expect(page.getByRole("listbox").getByRole("option", { name: "German" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(waiting).toBeVisible();
   await expect(pair).toBeFocused();
   await pair.click();
   await page.getByRole("button", { name: "Swap" }).click();
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(pair).toHaveAccessibleName("Chinese (Simplified) to Japanese");
+  await expect(pair).toHaveAccessibleName("Simplified Chinese to Japanese");
   await expect(waiting).toBeVisible();
   await page.evaluate(() => window.overlayTest.line(1, 600));
   await expect(page.locator("#translation-island")).toHaveAttribute("data-state", "controls");
+});
+
+test("the search list stays inside a small island window and accepts the pointer outside the island face", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 560, height: 430 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openOverlay(page, { x: 96, y: 285, width: 320, height: 65 });
+  await page.locator("#island-pair").click();
+  await page.getByRole("button", { name: /^From / }).click();
+  const list = page.getByRole("listbox");
+  const bounds = await list.boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.y).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(560);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(430);
+  const point = { x: bounds.x + 16, y: bounds.y + bounds.height - 6 };
+  const face = await page.locator("#translation-island").boundingBox();
+  expect(point.y).toBeGreaterThan(face.y + face.height);
+  await moveCursor(page, { x: 2, y: 2 });
+  await expect.poll(() => clickThrough(page)).toBe(true);
+  await moveCursor(page, point);
+  await expect.poll(() => clickThrough(page)).toBe(false);
+  await expect(page.getByRole("combobox", { name: "Search source languages" })).toBeFocused();
 });

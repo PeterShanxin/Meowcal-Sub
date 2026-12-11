@@ -1,9 +1,11 @@
+import "../ui/language-pair-picker";
 import { t } from "../i18n";
 import {
   languages,
   languageLabel,
   loadLanguageCatalog,
   sameLanguage,
+  resolveLanguage,
   pairForSelection,
   type LanguagePair,
 } from "../ui/languages";
@@ -31,13 +33,14 @@ export function setupLanguagePicker(
   const find = <T extends HTMLElement>(selector: string) => face.querySelector<T>(selector)!;
   const pairButton = find<HTMLButtonElement>("#island-pair");
   const picker = find("#island-picker");
-  const swapButton = find<HTMLButtonElement>("#island-swap");
+  const controls = picker.querySelector("meowcal-language-pair")!;
+  controls.island = true;
   const hint = find(".picker-pack-hint");
   const pack = find<HTMLSelectElement>("#island-pack-language");
   const install = find<HTMLButtonElement>("#island-install-pack");
   const result = hint.querySelector("small")!;
   let installing = false;
-  const choices: { input: HTMLInputElement; text: HTMLElement; side: Side }[] = [];
+
   let available: Set<string> | undefined;
   let opening = 0;
 
@@ -53,53 +56,12 @@ export function setupLanguagePicker(
     );
   };
 
-  function fillChoices() {
-    if (choices.length) return;
-    for (const [index, group] of picker
-      .querySelectorAll<HTMLElement>('[role="radiogroup"]')
-      .entries()) {
-      group.onkeydown = (event) => {
-        const current = event.target;
-        if (!(current instanceof HTMLInputElement)) return;
-        if (event.key === "Enter") {
-          event.preventDefault();
-          current.click();
-          return;
-        }
-        const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
-        if (!forward && event.key !== "ArrowUp" && event.key !== "ArrowLeft") return;
-        event.preventDefault();
-        const enabled = [...group.querySelectorAll<HTMLInputElement>("input:enabled")];
-        const next =
-          (enabled.indexOf(current) + (forward ? 1 : -1) + enabled.length) % enabled.length;
-        enabled[next]?.focus();
-      };
-      const side = index === 0 ? "sourceLanguage" : "targetLanguage";
-      for (const { value } of languages) {
-        const label = document.createElement("label");
-        const input = document.createElement("input");
-        input.type = "radio";
-        input.name = side;
-        input.value = value;
-        const text = document.createElement("span");
-        const check = document.createElement("span");
-        check.className = "picker-check";
-        check.setAttribute("aria-hidden", "true");
-        check.textContent = "✓";
-        label.append(input, text, check);
-        group.append(label);
-        choices.push({ input, text, side });
-        input.onchange = () => {
-          const pair = model.pair();
-          if (pair) choose(selected(pair, side, value));
-        };
-      }
-    }
-  }
-  void loadLanguageCatalog().then(() => {
-    fillChoices();
-    render();
-  });
+  controls.onPick = (side, value) => {
+    const pair = model.pair();
+    if (pair)
+      choose(selected(pair, side === "source" ? "sourceLanguage" : "targetLanguage", value));
+  };
+  void loadLanguageCatalog().then(render);
   install.onclick = async () => {
     if (installing || !pack.value) return;
     const languageTag = pack.value;
@@ -118,20 +80,18 @@ export function setupLanguagePicker(
       render();
     }
   };
-  swapButton.onclick = () => {
+  controls.onSwap = () => {
     const pair = model.pair();
     if (pair) choose(swap(pair));
   };
   pairButton.onclick = async () => {
-    if (!choices.length) {
-      await loadLanguageCatalog();
-      fillChoices();
-    }
+    if (!languages.length) await loadLanguageCatalog();
     model.openPicker(performance.now());
     const current = ++opening;
     available = undefined;
     render();
-    picker.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
+    await controls.updateComplete;
+    controls.querySelector<HTMLButtonElement>(".language-source")?.focus({ preventScroll: true });
     try {
       const packs = await window.TauriBridge.invoke<string[]>("get_ocr_languages");
       if (current === opening && Array.isArray(packs)) {
@@ -170,6 +130,7 @@ export function setupLanguagePicker(
   return function paint(view: ReturnType<TranslationIsland["view"]>) {
     const kind = view.kind;
     pairButton.hidden = kind !== "controls" && kind !== "waiting";
+    if (!picker.hidden && kind !== "picker") controls.dismiss();
     picker.hidden = kind !== "picker";
     pairButton.setAttribute("aria-expanded", String(!picker.hidden));
     if (pairButton.hidden) pairButton.classList.remove("flash");
@@ -184,15 +145,18 @@ export function setupLanguagePicker(
     }
     const pair = model.pair();
     if (view.kind !== "picker" || !pair) return;
+    const installed = available ?? new Set<string>();
     const ready = (sourceLanguage: string) =>
-      !available || recognitionReady(sourceLanguage, view.ocrEngine, available);
-    const missing = languages.filter(({ value }) => !ready(value));
-    for (const { input, text, side } of choices) {
-      input.checked = sameLanguage(input.value, pair[side]);
-      input.disabled = !input.checked && !ready(selected(pair, side, input.value).sourceLanguage);
-      text.textContent = languageLabel(input.value);
-      input.parentElement!.title = input.disabled ? t("overlay.packHint") : "";
-    }
+      recognitionReady(sourceLanguage, view.ocrEngine, installed);
+    controls.sources = languages.filter(({ value }) => ready(value));
+    controls.targets = languages;
+    controls.source = pair.sourceLanguage;
+    controls.target = pair.targetLanguage;
+    controls.disabled = !languages.length;
+    controls.blockedTarget = ready(pair.targetLanguage) ? "" : pair.sourceLanguage;
+    const missing = available
+      ? languages.filter(({ value }) => resolveLanguage(value)?.windowsTag && !ready(value))
+      : [];
     hint.hidden = missing.length === 0;
     pack.disabled = install.disabled = installing;
     if (
@@ -203,6 +167,5 @@ export function setupLanguagePicker(
       pack.replaceChildren(...missing.map(({ value }) => new Option(languageLabel(value), value)));
       if (missing.some(({ value }) => value === previous)) pack.value = previous;
     }
-    swapButton.disabled = !ready(pair.targetLanguage);
   };
 }

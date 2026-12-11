@@ -253,9 +253,7 @@ test("window activation reveals controls without a ring and Tab keeps them visib
   await page.clock.runFor(4700);
   await expect(settings).toBeHidden();
   await page.keyboard.press("Tab");
-  await expect(
-    page.getByRole("button", { name: "Japanese to Chinese (Simplified)" }),
-  ).toBeFocused();
+  await expect(page.getByRole("button", { name: "Japanese to Simplified Chinese" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(settings).toBeFocused();
   await expect(settings).toHaveCSS("outline-style", "solid");
