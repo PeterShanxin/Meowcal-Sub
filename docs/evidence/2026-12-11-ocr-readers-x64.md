@@ -1,5 +1,10 @@
 # Which subtitle readers passed on Windows x64?
 
+**Superseded for admission.** These historical point estimates combine cue
+changes with settled reads on four unique lines per language. Use the
+[forty-line amendment](../../evals/ocr-readers/README.md#preregistered-second-round)
+for current decisions.
+
 Four of 23 language and reader comparisons passed on x64. Three covered new subtitle sources. All four passing readers delivered the correct source to the overlay in all eight opportunities.
 
 | Language | Reader | Correct cues, baseline → candidate | Character error | Exact reads |

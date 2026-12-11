@@ -35,11 +35,14 @@ The allowed p95 increase is the greater of 15 ms or 20%. The share of reads
 above 250 ms may increase by one percentage point. Report initialization,
 first read, sample count and maximum alongside these limits. Count correct
 source cues received by the translating overlay. A candidate must preserve
-that count, have CER at most 5%, at least 70% exact lines and a median of at
-most two distinct readings per unchanged cue. Run the
+that count and have a median of at most two distinct readings per settled cue.
+Across 40 held-out lines, the upper 95% confidence bound for settled CER
+must be at most 5% and the lower bound for exact lines at least 70%. Report
+transition reads separately. The [preregistered amendment](../evals/ocr-readers/README.md#preregistered-second-round)
+defines uncertainty and repeatability. Run the
 [native reader gate](../evals/ocr-readers/README.md) on each architecture.
-The [x64 language results](evidence/2026-12-11-ocr-readers-x64.md) give
-paired timings, correct overlay counts and decisions for each tested reader.
+The [first four-line x64 comparison](evidence/2026-12-11-ocr-readers-x64.md)
+records the original point estimates.
 
 ## Recognizer pack crop timing
 
