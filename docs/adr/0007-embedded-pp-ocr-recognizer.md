@@ -4,7 +4,9 @@
 **Status:** Accepted  
 **Decision owners:** Meowcal maintainers  
 **Related:** [ADR-0001](0001-curated-local-translation-stack.md),
-[ADR-0004](0004-versioned-meowcal-core.md), issue #59, pull request #298
+[ADR-0004](0004-versioned-meowcal-core.md), issue #59, pull request #298;
+additional recognizers are amended by
+[ADR-0012](0012-downloadable-ocr-recognizer-packs.md)
 
 ## Context
 

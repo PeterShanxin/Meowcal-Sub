@@ -1,0 +1,131 @@
+# ADR-0013: Runtime Diagnostics and opt-in usage statistics
+
+**Date:** 2026-12-11  
+**Status:** Accepted  
+**Decision owners:** Meowcal Sub maintainers  
+**Related:** [ADR-0008](0008-encrypted-feedback.md),
+[ADR-0010](0010-markdown-feedback.md),
+[ADR-0012](0012-downloadable-ocr-recognizer-packs.md), issue #341,
+[plan](../plans/2026-12-11-multilingual-ocr-modernization.md)
+
+## Context
+
+Neither app sends telemetry. The public documents promise that capture,
+recognition and translation stay on the PC and list every network use.
+
+More languages and readers make the actual runtime harder to infer from a bug
+report: the profile, the reader Automatic chose, the pack, the translation
+backend and any fallback. Feedback today encrypts only stage timings. Choosing
+which readers and packs to build next needs usage data that does not exist.
+
+## Decision
+
+### Runtime Diagnostics
+
+A **Runtime Diagnostics** record describes one translation session with codes
+and numbers only:
+
+- app and Core versions, distribution channel, architecture, Windows build;
+- Profile (Automatic, Compatibility or Custom) and the origin of that choice:
+  `user`, `default` or `unknown` (settings saved before this record existed);
+- requested and actual OCR reader, pack id and version, and whether Automatic
+  or an explicit choice selected it;
+- source and target registry tags;
+- translation backend (CPU, GPU, NPU), model id, and why Automatic chose it;
+- fallback reason codes and support-code error counts;
+- recognition, translation and end-to-end latency, and session duration.
+
+It never contains subtitle or OCR text, translations, images, window titles,
+file paths, account names or machine identifiers. The field for the user's
+Profile must not reuse the build-profile label in `app_logging`.
+
+The app keeps the records of recent sessions beside its session logs, deleted
+with the same seven-day retention. When logging is **Off**, it keeps the
+current session's record in memory only.
+
+### Feedback
+
+A feedback report includes the latest session's record in the encrypted ZIP,
+inside `diagnostics.json`. The app validates the record before encryption,
+because the receiver cannot read the ZIP. The preview lists every field in
+plain words, and the reporter can remove it. Nothing from the record enters
+the public issue. ADR-0008 and ADR-0010 otherwise apply unchanged.
+
+### Usage statistics
+
+Usage statistics are **off until the user turns them on**.
+
+- **Asking.** Setup asks once, on its final step. Existing users see one
+  dismissible card on Home after the upgrade. Settings → Privacy holds the
+  switch at all times. The request is short and sincere: a small project that
+  improves by knowing which languages and readers people actually use, with no
+  subtitles, screenshots or personal data. A "See exactly what is sent" link
+  opens a dialog that lists every field and shows the pending summary exactly
+  as it would be sent.
+- **What is sent.** A small summary, not the Runtime Diagnostics record:
+  reported-session counts by app version, architecture, source and target tag,
+  Profile, actual reader, routing origin, translation backend and fallback
+  reason, plus end-to-end latency counts in fixed buckets. Other fields of the
+  record stay in feedback. A field is added only when a named product decision
+  needs it, with a new schema version.
+- **Consent boundary.** Turning the switch on starts an empty summary. Only
+  sessions completed while the switch is on are counted, never earlier
+  records. Turning it off deletes the pending summary and cancels any send.
+- **Sending.** At most once a day, without an installation identifier. The
+  schema is versioned and owned by the receiver in `services/feedback`.
+- **Receiving.** The receiver validates the schema, adds the counts to daily
+  counters keyed by the day it accepted the summary, and discards the payload.
+  It stores no IP address and no raw payload, and keeps counters for 13
+  months. Counters measure reported sessions and accepted summaries, not
+  active users.
+- **Disclosure.** The README, the usage guides, the product site, the Store
+  listing and the Partner Center privacy disclosure change in the same pull
+  request that ships the upload. A Store release enables upload only after the
+  Partner Center disclosure is updated.
+
+### Adoption Dashboard
+
+A maintainer tool builds a private dashboard from the receiver's daily
+counters, GitHub release download counts and an optional Partner Center
+export. It shows each source separately and never adds Store and GitHub counts
+together. It removes cells with fewer than five sessions from both the visible
+tables and the page's embedded data. Exports and the generated page stay out
+of the repository.
+
+## Consequences
+
+- Bug reports carry the environment that actually ran, so maintainers can
+  reproduce without asking.
+- Usage data covers only users who opt in, so it is biased toward engaged
+  users. Decisions read it as direction, not as totals.
+- The "no telemetry" statement becomes "no telemetry unless you turn on usage
+  statistics". Every public copy of the promise changes together.
+- The receiver gains a second route with its own rate limits and abuse
+  handling.
+
+## Alternatives considered
+
+- **Local data and feedback attachments only.** Keeps the promise unchanged
+  but gives no picture of normal use, only of failures.
+- **On by default with an off switch.** Breaks the published promise and needs
+  Store re-review; the maintainer rejected it.
+- **Upload the full Runtime Diagnostics record.** More than the reader and
+  language decisions need; detailed fields already reach maintainers through
+  reviewed feedback.
+- **A third-party analytics SDK.** Adds a vendor and a dependency, with data
+  handling outside this project's control.
+- **A per-installation identifier.** Would count unique users but makes every
+  payload linkable.
+
+## Verification and follow-up
+
+- Sub 1 tests: the record has no free-text field; the ZIP, the public issue
+  and the usage request are each inspected; feedback includes the record only
+  when kept in the preview; off → on → off → on across a restart sends only
+  sessions completed while on; the preview matches the request body; logging
+  Off leaves no record on disk; saved records expire.
+- Receiver tests: invalid payload rejected; counts added by acceptance day; no
+  payload or IP address stored; unequal summaries, delayed delivery and a lost
+  response handled.
+- Plan items M13 to M16 implement the record, the receiver route, the consent
+  flow and the dashboard. M17 brings the record to Sub 2.

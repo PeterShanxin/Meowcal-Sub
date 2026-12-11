@@ -82,6 +82,9 @@ exist for anyone who did not write it.
 | [0008](0008-encrypted-feedback.md)                   | Accepted | Encrypted user-selected evidence and public issue tracking     |
 | [0009](0009-public-feedback-preview.md)             | Superseded by [0010](0010-markdown-feedback.md) | Opt-in public issue content with separate encrypted evidence |
 | [0010](0010-markdown-feedback.md) | Accepted | Reviewed Markdown and public files with separate encrypted attachments |
+| [0011](0011-shared-language-registry.md) | Accepted | One Core-owned language capability registry for both apps |
+| [0012](0012-downloadable-ocr-recognizer-packs.md) | Accepted | Downloadable PP-OCRv5 recognizer packs and Automatic reader choice |
+| [0013](0013-runtime-diagnostics-and-opt-in-usage.md) | Accepted | Text-free Runtime Diagnostics for feedback and opt-in usage statistics |
 
 ## Superseded direction
 

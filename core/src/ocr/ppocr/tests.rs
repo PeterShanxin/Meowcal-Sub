@@ -1,6 +1,9 @@
 use super::*;
 use std::sync::OnceLock;
 
+#[path = "../../../examples/ocr_pack_spike/measure.rs"]
+mod pack_spike;
+
 /// Loading the models takes a moment; share one engine across tests.
 fn engine() -> &'static PpOcr {
     static ENGINE: OnceLock<PpOcr> = OnceLock::new();
