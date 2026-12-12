@@ -58,7 +58,7 @@ function usageSections(usage) {
     ),
     section(
       "Session errors",
-      "affected sessions per code divided by reported sessions with error coverage (schema 2). Repeated errors of the same type count once. Different codes can overlap.",
+      "affected sessions per code divided by measured schema 2 sessions. Groups need five measured sessions, including sessions without a translation or timing. A session counts once per code and can have several codes.",
       table(
         ["Session error code", "Affected sessions", "Measured sessions", "Share"],
         usage.errors.map(({ code, affected, measured }) => [

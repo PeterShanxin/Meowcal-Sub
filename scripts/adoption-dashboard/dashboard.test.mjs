@@ -316,7 +316,7 @@ test("no removed count can be recovered by subtracting one view from another", (
   }
 });
 
-test("cells whose latency-recorded count is under five are removed from every view", () => {
+test("cells under five timed sessions stay out of usage and latency tables", () => {
   const data = parseUsageExport(
     exportText([{ day: "2030-01-01", summaries: 1, sessions: [row({}, [2, 1, 0, 0, 0, 0, 9])] }]),
   );
@@ -400,4 +400,41 @@ test("sparse or inferable complementary error cells stay out of the page and emb
   assert.throws(() => observed(10, 11, errors(5)), /denominator/);
   assert.throws(() => observed(10, 8, errors(9)), /error counts/);
   assert.throws(() => observed(10, 10, errors(5, { RAW_ERROR: "path" })), /error counts/);
+});
+
+test("five failed sessions with no translations or timings still show a 100% error share", () => {
+  const data = observed(5, 5, errors(5));
+  data.rows[0].latency = [0, 0, 0, 0, 0, 0, 5];
+  const usage = buildUsageViews(data);
+  assert.deepEqual(usage.latency, []);
+  assert.deepEqual(usage.errors, [{ code: "OCR_FAILED", affected: 5, measured: 5 }]);
+  const html = renderDashboard({ usage, generatedAt: "test" });
+  assert.match(html, /100\.0%/);
+  assert.match(html, /without a translation or timing/);
+  // Six unrelated legacy observations cannot silence five untimed failures.
+  const legacy = observed(6, 0, errors(0));
+  legacy.rows[0].source = "other";
+  assert.deepEqual(buildUsageViews(mergeUsage([data, legacy])).errors, usage.errors);
+});
+
+test("error coverage has its own five-session threshold per group across days", () => {
+  const untimed = (source, n, day) => {
+    const data = observed(n, n, errors(n));
+    Object.assign(data.rows[0], { source, day, latency: [0, 0, 0, 0, 0, 0, n] });
+    return data;
+  };
+  const usage = buildUsageViews(
+    mergeUsage([
+      observed(5, 5, errors(0)),
+      untimed("failed", 2, "2030-01-01"),
+      untimed("failed", 3, "2030-01-02"),
+      untimed("rare-a", 4, "2030-01-01"),
+      untimed("rare-b", 4, "2030-01-02"),
+    ]),
+  );
+  assert.deepEqual(usage.errors, [{ code: "OCR_FAILED", affected: 5, measured: 10 }]);
+  assert.equal(total(usage.latency), 5);
+  const html = renderDashboard({ usage, generatedAt: "test" });
+  assert.match(html, /50\.0%/);
+  assert.doesNotMatch(html, /rare-a|rare-b/);
 });
