@@ -238,6 +238,10 @@ Settings changes save automatically, with a four-second success notice.
 
 **Unreleased — settings saves.** Successful saves are silent. If a save fails,
 the app shows an error with a **Retry save** button.
+For a direct installation, enter `%APPDATA%\com.meowcal.sub` in File Explorer
+to find `config.json` and its backup, `config.bak.json`. If you redirected
+the folder or either file to another drive, check that the drive is available
+and the destination is writable before retrying.
 
 Settings can be edited once the saved
 profile loads. If reading fails, choose **Try again** to recover the saved

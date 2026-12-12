@@ -199,14 +199,10 @@ fn preserve_app_owned(on_disk: &AppConfig, config: &mut AppConfig) {
 /// recovery net is not there.
 pub fn refresh_backup(path: &Path) {
     let backup = backup_path(path);
-    // Per-refresh name for the same reason the config write has one: two saves
-    // can overlap, and a shared `config.bak.tmp.json` let one truncate or steal
-    // the other's staged backup, leaving the backup stale or missing while both
-    // saves reported success.
-    let staged = staging_path_named(path, "bak");
-    let result = fs::copy(path, &staged).and_then(|_| fs::rename(&staged, &backup));
+    let result = fs::File::open(path).and_then(|mut source| {
+        replace_file(&backup, |file| std::io::copy(&mut source, file).map(|_| ()))
+    });
     if let Err(error) = result {
-        let _ = fs::remove_file(&staged);
         tracing::warn!("Could not refresh the config backup: {error}");
     }
 }
@@ -222,35 +218,44 @@ pub fn write_atomic(path: &Path, config: &AppConfig) -> Result<(), String> {
     config.normalize();
     let json = serde_json::to_string_pretty(&config).map_err(|error| error.to_string())?;
 
-    // Same directory as the target: `fs::rename` is only atomic within a volume,
-    // and a temp dir can easily be on another one.
-    let temp = staging_path(path);
-    if let Err(error) = write_and_sync(&temp, json.as_bytes()) {
-        let _ = fs::remove_file(&temp);
-        return Err(format!("Failed to stage config: {error}"));
-    }
-    fs::rename(&temp, path).map_err(|error| {
-        // The staged file is useless once the rename failed, and leaving it
-        // behind makes the next write look like it interrupted itself.
-        let _ = fs::remove_file(&temp);
-        format!("Failed to replace config: {error}")
-    })
+    use std::io::Write;
+    replace_file(path, |file| file.write_all(json.as_bytes()))
+        .map_err(|error| format!("Failed to replace config.json in the app data folder: {error}"))
 }
 
-/// Write a file and get it onto the disk before anyone renames it into place.
-///
-/// `fs::write` returns once the bytes are in the OS cache. The rename can then
-/// reach the NTFS metadata journal while the data extents have not been flushed,
-/// so a power loss leaves a full-length `config.json` full of zeros. That is
-/// exactly the "exists but reads as nothing" shape this module treats as
-/// corruption - so without the flush, the promise of "wholly old or wholly new"
-/// is not one this code actually keeps.
-fn write_and_sync(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
+// Resolve the file as well as the folder. A linked config and its backup
+// can live on different volumes. Never replace a dangling link with defaults.
+fn destination(path: &Path) -> std::io::Result<PathBuf> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => path.canonicalize(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let Some(name) = path.file_name() else {
+                return Err(error);
+            };
+            let parent = path
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
+            Ok(parent.canonicalize()?.join(name))
+        }
+        Err(error) => Err(error),
+    }
+}
 
-    let mut file = std::fs::File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
+fn replace_file(
+    path: &Path,
+    write: impl FnOnce(&mut fs::File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let target = destination(path)?;
+    let temp = staging_path(&target);
+    let mut file = fs::File::create_new(&temp)?;
+    let result = write(&mut file).and_then(|()| file.sync_all());
+    drop(file);
+    result
+        .and_then(|()| fs::rename(&temp, &target))
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&temp);
+        })
 }
 
 /// A staging name no concurrent save will also be using.
@@ -261,15 +266,11 @@ fn write_and_sync(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// before its rename ran - so a save could report success having written the
 /// other one's state - or steal the file outright and make the rename fail.
 fn staging_path(path: &Path) -> PathBuf {
-    staging_path_named(path, "tmp")
-}
-
-fn staging_path_named(path: &Path, kind: &str) -> PathBuf {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let ticket = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     sibling(
         path,
-        &format!("config.{kind}.{}.{ticket}.json", std::process::id()),
+        &format!("config.tmp.{}.{ticket}.json", std::process::id()),
     )
 }
 
