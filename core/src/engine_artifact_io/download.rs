@@ -123,6 +123,8 @@ impl DownloadError {
 
 mod verified;
 pub(crate) use verified::download_verified_model;
+#[cfg(feature = "ppocr")]
+pub(crate) use verified::{download_verified, VerifiedFile};
 
 async fn download_part(
     client: &Client,

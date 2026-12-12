@@ -28,7 +28,7 @@ export function withEstimate(progress: string, seconds: number): string {
 export interface PackTransfer {
   percent?: number;
   etaSeconds?: number;
-  note?: "waiting" | "reconnecting";
+  note?: "waiting" | "reconnecting" | "backup";
 }
 
 /** Core's progress lines for a recognition pack download. */
@@ -40,6 +40,7 @@ export function packTransfer(line: string): PackTransfer | null {
       etaSeconds: measured[2] ? Number(measured[2]) : undefined,
     };
   if (line === "Recognition pack download waiting for data.") return { note: "waiting" };
+  if (line === "Recognition pack download trying another source.") return { note: "backup" };
   if (line === "Recognition pack download reconnecting.") return { note: "reconnecting" };
   return null;
 }
@@ -51,6 +52,7 @@ export function setupProgress(line: string): string | null {
       t("Downloading recognition pack: {percent}%", { percent: pack.percent }),
       pack.etaSeconds ?? 0,
     );
+  if (pack?.note === "backup") return t("Trying a backup download source…");
   if (pack?.note === "waiting") return t("Waiting for download data…");
   if (pack?.note === "reconnecting") return t("Reconnecting…");
   const acceleration =

@@ -4,6 +4,7 @@
     "script": "Kore",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/5c6f574b8e2230adf4287b33e736d71b9fabd28e/inference.onnx",
+      "fallbackUrl": "https://www.modelscope.cn/models/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/680fae0e83e0b3866d54bd8a4ea1684c9786e19e/inference.onnx",
       "size": 13418787,
       "sha256": "92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08"
     },
@@ -28,6 +29,7 @@
     "script": "Cyrl",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx/resolve/9a32171fc5718746875e1a261818884517975013/inference.onnx",
+      "fallbackUrl": "https://www.modelscope.cn/models/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx/resolve/c21f261c5b4a858315067123f27381468351b67b/inference.onnx",
       "size": 7887627,
       "sha256": "b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd"
     },
@@ -53,6 +55,7 @@
     "script": "Cyrl",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.onnx",
+      "fallbackUrl": "https://www.modelscope.cn/models/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/a4528d69e41a699dac521f47c8ea41741a12e6f9/inference.onnx",
       "size": 8048799,
       "sha256": "5371ee1ddaa7983cc62d0818d99e982b6804638c85e4f960d59a574094e172e5"
     },
@@ -78,6 +81,7 @@
     "script": "Thai",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/th_PP-OCRv5_mobile_rec_onnx/resolve/1d4adbbafb1034a2fd6618498575b81ea7b69f69/inference.onnx",
+      "fallbackUrl": "https://www.modelscope.cn/models/PaddlePaddle/th_PP-OCRv5_mobile_rec_onnx/resolve/484b1b156c94afe243654f64ee374a7568d522a5/inference.onnx",
       "size": 7891015,
       "sha256": "27618be66018f8598ac0a526a593f9f1cebf794e7eded93428e8fb016e537f5f"
     },
@@ -127,6 +131,7 @@
     "script": "Taml",
     "model": {
       "url": "https://huggingface.co/PaddlePaddle/ta_PP-OCRv5_mobile_rec_onnx/resolve/0db89798af0d5218fad9ea7ace0557526e9077f1/inference.onnx",
+      "fallbackUrl": "https://www.modelscope.cn/models/PaddlePaddle/ta_PP-OCRv5_mobile_rec_onnx/resolve/2e1aa287642bb6630167bdcb6918e3ccafbb33b0/inference.onnx",
       "size": 7885691,
       "sha256": "c6d2b682d2a0ea4cb1fccdba295976f93fd439964d16cdc666cadef531accbee"
     },

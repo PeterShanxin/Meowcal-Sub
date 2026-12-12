@@ -37,9 +37,10 @@ impl Drop for Base {
     }
 }
 
-fn fixture() -> Pack {
+pub(super) fn fixture() -> Pack {
     let mut pack = lookup("korean").unwrap().clone();
     pack.model.size = 5;
+    pack.model.fallback_url = None;
     pack.model.sha256 = encode_hex(&digest_reader(&mut b"model".as_slice()).unwrap());
     pack.model.url = "http://127.0.0.1:0/no-download".into();
     pack
