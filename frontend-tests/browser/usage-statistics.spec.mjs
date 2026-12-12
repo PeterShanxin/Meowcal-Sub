@@ -244,9 +244,17 @@ for (const language of ["en", "zh-CN"]) {
         const accept = button(page, language === "en" ? "Agree" : "同意");
         await expect(decline).toBeInViewport({ ratio: 1 });
         await expect(accept).toBeInViewport({ ratio: 1 });
-        const left = await decline.boundingBox();
-        const right = await accept.boundingBox();
-        expect([left.y, left.height, left.width]).toEqual([right.y, right.height, right.width]);
+        // Read both rectangles in one frame while the screen is entering.
+        const sizes = await page
+          .locator(".usage-actions .secondary-button")
+          .evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const { y, height, width } = button.getBoundingClientRect();
+              return [y, height, width];
+            }),
+          );
+        expect(sizes).toHaveLength(2);
+        expect(sizes[0]).toEqual(sizes[1]);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(560);
       expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([]);
