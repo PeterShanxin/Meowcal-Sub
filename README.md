@@ -56,14 +56,14 @@ You do not need to install Rust, Node.js, or Meowcal Core separately to use the 
 and **3 GiB free on the engine installation drive**. These are setup checks,
 not a guarantee of smooth performance; leave headroom for your video player.
 
-First-time setup downloads the local translation runtime and model, about
-**1.1 GB**. Allow additional space for caches and retained versions. The
-built-in PP-OCRv6 recognizer needs no Windows language. Windows OCR, used for
-Korean subtitles or when you choose it, needs the Windows recognition language
-for your original subtitles.
+The translation model takes about **1.1 GB**. Allow additional space for caches
+and retained versions. The built-in PP-OCRv6 reader needs no Windows language.
+Windows OCR requires the Windows recognition language for your original subtitles.
 
-The installer includes the base translation runtime. Initial setup
-still downloads the model and, on eligible devices, optional acceleration components.
+**Unreleased · First setup.** The installer includes the base translation runtime.
+Choose the original and translated languages in step 2. Step 3 preselects only
+the missing reader for your source. You can add other packs or select them all.
+Eligible PCs can also install optional acceleration components.
 
 **Windows may show an unknown-publisher warning.** The standalone GitHub installers are not
 Authenticode-signed. Download only from this repository and compare the file's
@@ -92,9 +92,9 @@ interface. See [App language](docs/USAGE.md#app-language).
 
 [Setup, troubleshooting, and frequently asked questions →](docs/USAGE.md)
 
-**36 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic.
+**Unreleased · 36 translation targets.** You can translate into Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French, German, Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are available as subtitle sources only. HY-MT does not yet write them reliably in Cyrillic.
 
-**Unreleased · 22 subtitle sources.** The built-in reader handles Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese. Korean uses Windows OCR. Kazakh and Mongolian share a Cyrillic reader download. Russian and Ukrainian share another. Tamil and Thai each have their own download. [x64 reader results](docs/evidence/2026-12-12-ocr-reader-intervals-x64.md)
+**Unreleased · 22 subtitle sources.** The built-in reader handles Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese. Automatic prefers the installed Korean pack and tries Windows OCR if the pack is unavailable. Compatibility keeps Windows OCR. Kazakh and Mongolian share a Cyrillic reader download. Russian and Ukrainian share another. Tamil and Thai each have their own download. [x64 reader results](docs/evidence/2026-12-12-ocr-reader-intervals-x64.md)
 
 ## Made for watching
 
