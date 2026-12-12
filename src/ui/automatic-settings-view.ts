@@ -19,7 +19,7 @@ export function renderAutomaticSettings(
     </div>`;
   }
   return snapshot.automatic?.canCalibrate
-    ? html`<div class="list-row">
+    ? html`<div class="list-row automatic-settings">
         <span
           ><strong>${t("Automatic acceleration")}</strong
           ><small

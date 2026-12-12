@@ -126,7 +126,7 @@ export class RecognitionPacks extends LitElement {
     const action =
       activity?.kind === "failed"
         ? activity.retry
-        : row.status === "installed"
+        : row.status === "installed" || row.status === "removing"
           ? "remove"
           : "install";
     const label =

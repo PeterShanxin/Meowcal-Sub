@@ -112,7 +112,8 @@ test("a dismissed reader remains available for install, cancel, retry and remova
   await expect(list).toContainText("Installed");
   await capture("installed");
   await click("Remove");
-  await expect(list.getByRole("button", { name: "Install", exact: true })).toBeVisible();
+  await expect(list.getByRole("button", { name: "Install", exact: true })).toBeEnabled();
+  await expect(list).toContainText("Available");
 });
 
 test("an inactive damaged pack and a healthy active reader stay separate", async ({ page }) => {
@@ -129,4 +130,35 @@ test("an inactive damaged pack and a healthy active reader stay separate", async
   await dialog.getByRole("button", { name: "Download needed files" }).click();
   await expect(dialog).toContainText("Repaired");
   expect(await page.evaluate(() => window.repairDownload)).toBe(true);
+});
+
+test("automatic acceleration keeps both actions clear of the label at laptop width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 680, height: 500 });
+  await openPacks(page);
+  await page.evaluate(() => {
+    const app = document.querySelector("meowcal-app");
+    const settings = structuredClone(app.snapshot.settings);
+    settings.translation.localEngine.cpuOnly = false;
+    app.controller.publish({
+      settings,
+      automatic: {
+        canCalibrate: true,
+        canDownload: true,
+        downloadBytes: 112588240,
+        selected: "cpu",
+      },
+    });
+  });
+  const row = page.locator(".list-row").filter({ hasText: "Automatic acceleration" });
+  await expect(row.getByRole("button")).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  expect(
+    await row.evaluate((element) => {
+      const title = element.querySelector("strong");
+      const actions = element.querySelector(".row-end");
+      return title.scrollWidth <= title.clientWidth && actions.scrollWidth <= actions.clientWidth;
+    }),
+  ).toBe(true);
 });
