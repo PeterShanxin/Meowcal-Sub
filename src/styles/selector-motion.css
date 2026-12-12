@@ -44,14 +44,18 @@
 }
 
 /* Before the window hides, the bars play out so its last frame is empty. */
+.selector-leaving {
+  --bar-exit-duration: 140ms;
+}
+
 .selector-leaving :is(.instructions, .screen-hint) {
   opacity: 0;
-  animation: bar-lift 140ms var(--ease-collapse) both;
+  animation: bar-lift var(--bar-exit-duration) var(--ease-collapse) both;
 }
 
 .selector-leaving .action-buttons.visible {
   opacity: 0;
-  animation: bar-sink 140ms var(--ease-collapse) both;
+  animation: bar-sink var(--bar-exit-duration) var(--ease-collapse) both;
 }
 
 @keyframes bar-lift {

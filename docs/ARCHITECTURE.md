@@ -138,6 +138,11 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
 5. **Stop.** Stop, a region change, or display loss invalidates the session or
    translation generation; see `session_lifecycle.rs` and `display_session.rs`.
 
+On confirm or cancel, `entries/selector.ts` waits for the bars' exit animations
+to finish or cancel, with a one-second limit for stalled animations. Reduced
+motion skips this wait. Both paths allow one frame without bars before hiding
+the window, because the reused window shows its last frame when it reopens.
+
 Every subtitle display event is a `translation-update` carrying `sessionId`,
 `captureId`, `cueId`, and `updateId`. `pipeline_session.rs` issues session,
 capture and update IDs; the subtitle queue issues cue IDs.

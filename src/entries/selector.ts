@@ -4,6 +4,7 @@ import "../scripts/overlay-geometry.js";
 import "../scripts/tauri-bridge.js";
 import "../scripts/selector.js";
 
+import { prefersReducedMotion } from "../scripts/island-motion";
 import { initializeOverlayLocale } from "../scripts/overlay-i18n.js";
 import { followAppAppearance, installMotionTokens } from "../ui/theme";
 installMotionTokens();
@@ -25,7 +26,21 @@ async function framesSettled(limitMs = 700): Promise<void> {
   }
 }
 
-const LEAVE_MS = 140;
+async function waitForExit(): Promise<void> {
+  const bars = document.querySelectorAll(".instructions, .screen-hint, .action-buttons.visible");
+  const exits = [...bars].flatMap((bar) =>
+    bar.getAnimations().map((animation) => animation.finished),
+  );
+  if (!exits.length) return;
+
+  // A paused animation must not trap the user in the full-screen selector.
+  let timeout: number | undefined;
+  const limit = new Promise<void>((done) => {
+    timeout = window.setTimeout(done, 1000);
+  });
+  await Promise.race([Promise.allSettled(exits), limit]);
+  window.clearTimeout(timeout);
+}
 
 declare global {
   interface Window {
@@ -34,11 +49,10 @@ declare global {
 }
 
 /* The window is hidden and reused, and it shows its last frame when it opens
-   again. The bars play out before every close, so that frame has none and the
-   next open eases them in once instead of jumping from the old state. */
+   again. Even without animation, give it a frame with the bars hidden. */
 window.selectorLeave = async (close) => {
   document.body.classList.add("selector-leaving");
-  await new Promise((done) => setTimeout(done, LEAVE_MS));
+  if (!prefersReducedMotion()) await waitForExit();
   await frame();
   try {
     return await close();
