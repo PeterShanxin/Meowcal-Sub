@@ -30,7 +30,8 @@ export type Activity =
   | { kind: "removing" }
   | { kind: "failed"; error: string; retry: "install" | "remove" };
 
-export type PackStatus = "available" | "installed" | "needsRepair" | "downloading" | "removing" | "failed";
+export type PackStatus =
+  "available" | "installed" | "needsRepair" | "downloading" | "removing" | "failed";
 
 export interface PackRow {
   id: string;
@@ -185,6 +186,7 @@ const failures: ReadonlyArray<[RegExp, string]> = [
 /** A plain reason for a failed pack action; the raw code stays in the details. */
 export function failureText(error: string) {
   return t(
-    failures.find(([pattern]) => pattern.test(error))?.[1] ?? "Couldn’t finish this action. Try again.",
+    failures.find(([pattern]) => pattern.test(error))?.[1] ??
+      "Couldn’t finish this action. Try again.",
   );
 }

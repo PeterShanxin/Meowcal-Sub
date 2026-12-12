@@ -1,3 +1,4 @@
+import "./recognition-pack-view";
 import { t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
@@ -127,6 +128,9 @@ export function renderEngineAndUpdates(
           </button>
         </div>
       </fieldset>
+    </div>
+    <div class="list">
+      <meowcal-recognition-packs .snapshot=${snapshot}></meowcal-recognition-packs>
     </div>
     ${snapshot.update.kind === "available" ? renderUpdateNotes(snapshot.update.version, update.notes) : nothing}
   `;

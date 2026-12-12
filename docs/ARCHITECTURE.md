@@ -84,6 +84,10 @@ including packs for languages the client has never selected. Siblings share
 verified models and dictionaries by hard link or verified copy within the same
 storage base. Core also embeds the dictionaries for offline repair. A separate lock for the active pack lets
 other packs be installed or removed while OCR is running.
+Settings and Home share one pack operation. The app reports progress on
+`recognition-pack` and releases the dedicated Core process after completion
+or cancellation. Check & Repair checks the active reader after Core checks
+the packs and preserves both findings. A download requires explicit consent.
 [Pack storage and API](../core/README.md#recognition-pack-storage-and-repair)
 
 ## Live pipeline

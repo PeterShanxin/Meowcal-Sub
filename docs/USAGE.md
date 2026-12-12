@@ -252,6 +252,12 @@ languages, subtitle style, and other preferences before editing.
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
 | **Developer options → Developer mode** | Shows **Show subtitle diagnostics**, the engine phase, and the support code. | For troubleshooting only. |
 
+**Unreleased.** Under **Settings → Engine and updates → Recognition languages**,
+choose **Install** for a downloadable reader. You can cancel a download, retry
+it or remove an installed pack. Dismissing a recommendation on Home keeps the
+pack available here. **Check & Repair** lists damaged packs separately from
+the active reader. Choose **Download needed files** to replace missing files.
+
 The check shows the current operation and elapsed time. Model verification and downloads show measured progress. If Automatic needs calibration, the panel shows which option it is testing. On compatible PCs, **Install acceleration** is available here even if you skipped the earlier offer. The button shows the download size. [View the desktop workflow](evidence/2026-12-check-repair/README.md).
 
 Windows OCR needs the Windows recognition language for the original subtitles.

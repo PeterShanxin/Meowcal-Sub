@@ -14,7 +14,7 @@ import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
 import type { SettingsSection } from "./settings-sections";
 import "./meowcal-titlebar";
-import "./feedback-dialog";
+import { refreshPacks } from "./recognition-pack-view";
 import "./repair-dialog";
 import type { RepairDialog } from "./repair-dialog";
 import type { FeedbackDialog } from "./feedback-dialog";
@@ -322,13 +322,12 @@ export class MeowcalApp extends LitElement {
   protected render() {
     if (!this.snapshot) return nothing;
     return html`
-      <div class="app-frame">
+      <div class="app-frame" @readers-changed=${this.focusRefresh}>
         <meowcal-titlebar
           label=${t("Meowcal Sub")}
           .onFeedback=${() => this.showFeedback(false)}
         ></meowcal-titlebar>
         ${this.renderScreen()}
-
         <nav class="app-nav" aria-label=${t("Main navigation")}>
           <div class="nav-track">
             <span class="nav-pill" aria-hidden="true"></span>
@@ -337,7 +336,6 @@ export class MeowcalApp extends LitElement {
             ${this.navButton("settings", t("Settings"), "gear", isUpdateAvailable(this.snapshot.update))}
           </div>
         </nav>
-
         ${this.renderMessage()}
       </div>
       <dialog
@@ -380,7 +378,10 @@ export class MeowcalApp extends LitElement {
         .snapshot=${this.snapshot}
         .installRecognitionLanguage=${() => this.controller.installRecognitionLanguage()}
         .refreshAutomatic=${() => this.controller.automatic.refresh()}
-        @repair-complete=${this.focusRefresh}
+        @repair-complete=${(event: CustomEvent<Set<string>>) => {
+          this.focusRefresh();
+          refreshPacks(this, event.detail);
+        }}
         @setup-needed=${() => void this.controller.openSetup()}
       ></meowcal-repair>
       <meowcal-feedback

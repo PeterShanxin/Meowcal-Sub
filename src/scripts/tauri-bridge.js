@@ -1,11 +1,4 @@
-// =============================================================================
-// TAURI-BRIDGE.JS - Unified API Bridge for Tauri and Browser Modes
-// =============================================================================
-// This module provides a unified interface for calling backend commands.
-// - In Tauri mode: Uses native IPC (window.__TAURI__.core.invoke)
-// - In Browser mode: Uses HTTP API (fetch to localhost:3001)
-// =============================================================================
-
+// Native commands use Tauri IPC. Browser development uses the local HTTP API.
 (function() {
     'use strict';
 
