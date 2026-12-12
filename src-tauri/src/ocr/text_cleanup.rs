@@ -13,14 +13,13 @@
 // =============================================================================
 
 /// Whether a character belongs to a script written without spaces between
-/// words: CJK ideographs, kana, and the Hangul syllables.
+/// words: CJK ideographs and kana. Korean uses spaces between words.
 fn is_scriptio_continua(ch: char) -> bool {
     matches!(ch as u32,
         0x3000..=0x303F      // CJK punctuation: 。 、 「 」
         | 0x3040..=0x30FF    // hiragana, katakana
         | 0x3400..=0x4DBF    // CJK extension A
         | 0x4E00..=0x9FFF    // CJK unified ideographs
-        | 0xAC00..=0xD7AF    // Hangul syllables
         | 0xF900..=0xFAFF    // CJK compatibility ideographs
         | 0xFF00..=0xFF65    // fullwidth forms
     )
@@ -68,9 +67,12 @@ fn is_stray_mark(token: &str) -> bool {
     only.is_ascii_digit() || only.is_ascii_punctuation() || NOISE_MARKS.contains(&only)
 }
 
-/// Whether a token belongs to a script written without spaces.
-fn starts_scriptio_continua(token: &str) -> bool {
-    token.chars().next().is_some_and(is_scriptio_continua)
+/// Noise at a CJK line edge is independent of whether the script uses word spaces.
+fn starts_cjk(token: &str) -> bool {
+    token
+        .chars()
+        .next()
+        .is_some_and(|ch| is_scriptio_continua(ch) || matches!(ch as u32, 0xAC00..=0xD7AF))
 }
 
 /// Drop stray characters stranded at either end of a line.
@@ -96,13 +98,13 @@ pub fn trim_edge_noise(text: &str) -> String {
         return tokens.join(" ");
     }
 
-    let start = if starts_scriptio_continua(tokens[leading]) {
+    let start = if starts_cjk(tokens[leading]) {
         leading
     } else {
         0
     };
     let end = tokens.len() - trailing;
-    let end = if starts_scriptio_continua(tokens[end - 1]) {
+    let end = if starts_cjk(tokens[end - 1]) {
         end
     } else {
         tokens.len()
@@ -132,9 +134,17 @@ mod tests {
     }
 
     #[test]
-    fn japanese_and_korean_are_joined_the_same_way() {
+    fn japanese_characters_are_joined() {
         assert_eq!(clean_line("魔 術 師 同 士"), "魔術師同士");
-        assert_eq!(clean_line("안 녕 하 세 요"), "안녕하세요");
+    }
+
+    #[test]
+    fn korean_word_spaces_survive_both_readers() {
+        assert_eq!(clean_line("우체국에 누가 있어?"), "우체국에 누가 있어?");
+        assert_eq!(clean_line("내  소포가 젖었어."), "내 소포가 젖었어.");
+        assert_eq!(clean_line("한 글자 더"), "한 글자 더");
+        assert_eq!(clean_line("0 한국어 자막 0"), "한국어 자막");
+        assert_eq!(clean_line("서울 東 京"), "서울 東京");
     }
 
     #[test]
