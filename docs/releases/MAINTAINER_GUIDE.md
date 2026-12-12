@@ -92,6 +92,9 @@ release workflow. This guide does not grant publication permissions.
 - `release-preflight.yml` runs both package jobs and the same asset, checksum,
   and manifest code the release runs, then stops. Use it to prove a pipeline
   change instead of spending a version number.
+- For 0.16.0, use the successful preflight run ID and full commit SHA for
+  [installed upgrade validation](../RELEASE_PACKAGING.md#installed-upgrade-validation).
+  Keep the four reports with the release evidence.
 - Release administration and the legacy bridge stay on `ubuntu-latest`: they
   need no Windows toolchain, and release-write permission belongs on the
   narrowest job that can do the work.

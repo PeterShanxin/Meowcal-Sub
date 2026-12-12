@@ -262,6 +262,11 @@ physical fixture visibility and real capture/OCR/translation/overlay results;
 creating a fixture window is not evidence that another Windows screen has not
 obscured it.
 
+The Store PR check repackages the same binary with a higher version.
+For an installed v0.15.0 upgrade, use the [four hosted upgrade checks](RELEASE_PACKAGING.md#installed-upgrade-validation)
+after preflight. Obtain authorization for the four model license acknowledgements
+before dispatch. Never point the probes at an existing user profile.
+
 Browser mode does not prove Tauri-only capture, OCR, selector, overlay, tray,
 window, installer, or runtime-process behavior.
 

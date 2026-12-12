@@ -223,6 +223,41 @@ Before step 4, product packaging fails closed because there is no reviewed lock.
 This ordering is required only when a Core version changes; ordinary application
 releases keep consuming their existing pin.
 
+## Installed upgrade validation
+
+Use **Installed upgrade validation** on `main` to check v0.15.0 → 0.16.0
+on native x64 and ARM64. Each channel and architecture gets a fresh Windows
+runner. Provide the numeric run ID and full commit SHA of a successful
+`release-preflight.yml` dispatch on `main`. Select the model terms box only
+with authorization to accept the [HY-MT license](../licenses/tencent-hy/License.txt)
+on all four machines. The workflow has read-only repository access.
+
+The check pins both published v0.15.0 installer formats by SHA-256 and verifies
+the preflight archive digest before extracting one installer. It runs NSIS in
+place. For MSIX it checks the original package identity and increasing Store
+version before replacing the name and publisher with a disposable test identity.
+It signs both packages with one temporary certificate. This exercises Windows
+package replacement, separate from Microsoft Store certification and delivery.
+
+The old app completes Setup, restarts and translates with Japanese → English
+and CPU only. The candidate must reach Home without Setup, retain the same
+settings and profile, translate again, and report usage statistics unavailable
+and off. Official builds have separate consent tests. A disabled QA build
+cannot establish how an authorized production endpoint behaves.
+
+Inspect all four `upgrade493-result.json` reports. Require `passed` and `cleanup`
+on each. The model and runtime ZIP must retain both the manifest hash and NTFS
+file identity across the Core version change. Windows network events from the
+upgrade through application shutdown must show local Core and inference server
+traffic, with no external traffic from either process or the app. The runner
+discards traces, private diagnostics and installers. It uploads only the
+summary for 14 days. Record the preflight SHA, run links and outcomes before
+the artifacts expire.
+
+Run `pwsh -NoProfile -File scripts/tests/installed-upgrade.Tests.ps1` locally
+to check rejection cases with synthetic data. The installer tests run only
+after an authorized dispatch.
+
 ## Proving a change to the pipeline without spending a version
 
 `.github/workflows/release-preflight.yml` runs both package jobs, merges the
