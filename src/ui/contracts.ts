@@ -187,6 +187,10 @@ export interface HomePresentation {
   actionLabel: string;
   actionIcon: IconName;
   actionDisabled: boolean;
+  /**
+   * Shown under the primary button only for what the title, description and
+   * button do not already say: a warning, a reader fallback or a support code.
+   */
   supportLine: string;
   /** Shown after `supportLine` in a monospace face so it can be read out exactly. */
   supportCode?: string;
