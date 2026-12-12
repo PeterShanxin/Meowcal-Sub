@@ -73,8 +73,11 @@ not constitute Windows publisher signing.
    - the **translation model**, about 1.13 GB;
    - **Snapdragon NPU acceleration** on a compatible Snapdragon PC, installed
      with the engine. If it fails, the row says so and translation still works;
-   - the **subtitle reader** for your subtitle language when it is a separate
-     download. It is optional: clear its box, or choose **Skip** if it fails.
+   - **Subtitle readers (optional)** lists missing packs. Setup preselects only
+     the pack needed for the subtitle language you chose. Expand the list to
+     change individual packs or choose **Select all**. Languages that share a
+     pack count as one download. If a pack fails, choose **Retry** or **Skip**
+     to continue with the other packs.
 
    A Core that does not report sizes shows the model as "about 1.13 GB".
 4. **Installing** shows each item's own progress and time remaining. If setup

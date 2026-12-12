@@ -1,12 +1,13 @@
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import {
   applyLanguageSelection,
+  languageLabel,
   languages,
+  sourceLanguages,
   resolveLanguage,
   sameLanguage,
   type LanguagePair,
 } from "./languages";
-import type { PackOffer } from "./recognition";
 import { stallText, transferText } from "./recognition-packs";
 import { automaticStep, packTransfer, setupProgress, type PackTransfer } from "./setup-progress";
 
@@ -27,7 +28,7 @@ export interface CoreDownloads {
   accelerationBytes: number | null;
 }
 
-export type ItemId = "runtime" | "model" | "acceleration" | "reader";
+export type ItemId = "runtime" | "model" | "acceleration" | `reader:${string}`;
 export type ItemState = "waiting" | "active" | "done" | "failed" | "skipped";
 
 export interface SetupItem {
@@ -38,7 +39,7 @@ export interface SetupItem {
   bytes: number;
   /** Size known only roughly because this Core does not report it. */
   approximate?: boolean;
-  required: boolean;
+  reader?: { id: string; selected: boolean };
 }
 
 export interface ItemProgress {
@@ -60,16 +61,14 @@ export function stepsFor(existingEngine: boolean): readonly SetupStep[] {
 }
 
 export function formatBytes(bytes: number): string {
+  if (!bytes) return t("{size} MB", { size: "0" });
   if (bytes >= 1e9) return t("{size} GB", { size: (bytes / 1e9).toFixed(2) });
   if (bytes >= 1e6) return t("{size} MB", { size: (bytes / 1e6).toFixed(bytes >= 1e8 ? 0 : 1) });
   return t("{size} KB", { size: Math.max(1, Math.round(bytes / 1e3)) });
 }
 
-/** The items Setup installs, in install order, with their sizes. */
-export function setupItems(
-  downloads: CoreDownloads | null,
-  reader: { language: string; pack?: PackOffer; ready: boolean },
-): SetupItem[] {
+/** Required translation files, in install order. */
+export function engineItems(downloads: CoreDownloads | null): SetupItem[] {
   const items: SetupItem[] = [];
   const bundled = downloads?.runtimeBundled ?? false;
   items.push({
@@ -80,7 +79,6 @@ export function setupItems(
         ? t("Included with the app")
         : t("Runs the model on this PC"),
     bytes: bundled ? 0 : (downloads?.runtimeBytes ?? 0),
-    required: true,
   });
   items.push({
     id: "model",
@@ -88,7 +86,6 @@ export function setupItems(
     detail: t("Tencent HY-MT1.5 · translates on this PC"),
     bytes: downloads?.modelBytes ?? MODEL_BYTES,
     approximate: !downloads,
-    required: true,
   });
   if (downloads?.accelerationBytes) {
     items.push({
@@ -96,25 +93,44 @@ export function setupItems(
       name: t("Snapdragon NPU acceleration"),
       detail: t("Faster translation on this PC. Not required to translate."),
       bytes: downloads.accelerationBytes,
-      required: true,
-    });
-  }
-  if (reader.pack && !reader.ready) {
-    items.push({
-      id: "reader",
-      name: t("{language} subtitle reader", { language: reader.language }),
-      detail: t("Reads {language} subtitles on screen. Optional.", {
-        language: reader.language,
-      }),
-      bytes: reader.pack.size,
-      required: false,
     });
   }
   return items;
 }
 
-export function totalBytes(items: readonly SetupItem[], skipped: ReadonlySet<ItemId>): number {
-  return items.filter((item) => !skipped.has(item.id)).reduce((sum, item) => sum + item.bytes, 0);
+/** A single download can add multiple admitted source languages. */
+export function readerItems(
+  needed: string | undefined,
+  choices: ReadonlyMap<string, boolean>,
+): SetupItem[] {
+  const packs = new Map<string, { bytes: number; names: string[] }>();
+  for (const { value } of sourceLanguages) {
+    for (const reader of resolveLanguage(value)?.readers ?? []) {
+      if (reader.kind !== "pack" || reader.installed) continue;
+      const pack = packs.get(reader.id);
+      if (pack) pack.names.push(languageLabel(value));
+      else packs.set(reader.id, { bytes: reader.size, names: [languageLabel(value)] });
+    }
+  }
+  const list = new Intl.ListFormat(getLocale());
+  return Array.from(packs, ([id, { bytes, names }]) => {
+    const languages = list.format(names);
+    return {
+      id: `reader:${id}`,
+      name: t("{language} subtitle reader", { language: languages }),
+      detail: languages,
+      bytes,
+      reader: { id, selected: choices.get(id) ?? id === needed },
+    };
+  });
+}
+
+export function included(item: SetupItem): boolean {
+  return !item.reader || item.reader.selected;
+}
+
+export function totalBytes(items: readonly SetupItem[]): number {
+  return items.filter(included).reduce((sum, item) => sum + item.bytes, 0);
 }
 
 const itemLines: Array<[ItemId, RegExp]> = [
@@ -191,7 +207,7 @@ export function applyLine(
         },
   };
   for (const id of order.slice(0, order.indexOf(update.id))) {
-    if (id !== "reader") next[id] = { state: "done" };
+    if (!id.startsWith("reader:")) next[id] = { state: "done" };
   }
   return next;
 }

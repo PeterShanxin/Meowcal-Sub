@@ -165,7 +165,8 @@
   padding: 8px 12px;
 }
 
-.setup-item + .setup-item {
+.setup-item + .setup-item,
+.setup-readers {
   border-top: 1px solid var(--line);
 }
 
@@ -173,13 +174,46 @@
   flex: 1;
 }
 
+.setup-readers-toggle,
 .setup-item-choice {
   display: flex;
-  flex: 1;
+  gap: 8px;
   align-items: center;
-  gap: 10px;
   min-width: 0;
   cursor: pointer;
+}
+
+.setup-readers-toggle {
+  flex: 1;
+  gap: 10px;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+}
+
+.setup-readers ul {
+  padding: 0 12px 8px 38px;
+  margin: 0;
+  list-style: none;
+}
+
+.setup-readers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 5px;
+}
+
+.setup-readers .setup-item-choice {
+  font-size: var(--type-label);
+}
+
+.setup-readers .setup-item-size {
+  min-width: 54px;
+  text-align: right;
 }
 
 .setup-item-choice input {
@@ -195,7 +229,7 @@
 }
 
 .setup-item[data-state="done"] .setup-item-mark,
-.setup-item:not([data-state]) .setup-item-mark {
+.setup-item[data-item]:not([data-state]) .setup-item-mark {
   color: var(--success);
 }
 

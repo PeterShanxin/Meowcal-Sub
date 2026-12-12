@@ -14,7 +14,7 @@ import {
   type SetupItem,
   type SetupStep,
 } from "./setup-plan";
-import { downloadRow, installRow } from "./setup-items-view";
+import { downloadList, installRow } from "./setup-items-view";
 import "./language-pair-picker";
 
 export interface SampleResult {
@@ -38,7 +38,7 @@ export interface SetupView {
   modelTermsAccepted: boolean;
   existingEngine: boolean;
   items: readonly SetupItem[];
-  skipped: ReadonlySet<ItemId>;
+  readersOpen: boolean;
   rows: Readonly<Record<string, ItemProgress>>;
 }
 
@@ -46,7 +46,7 @@ export interface SetupActions {
   retryLoad(): void;
   install(): void;
   retry(): void;
-  skipReader(): void;
+  skipReader(id: ItemId): void;
   copyDetails(): void;
   next(): void;
   back(): void;
@@ -54,7 +54,8 @@ export interface SetupActions {
   acceptModelTerms(accepted: boolean): void;
   pickLanguage(side: LanguageSide, value: string): void;
   swapLanguages(): void;
-  toggleItem(id: ItemId, included: boolean): void;
+  toggleReaders(): void;
+  selectReaders(ids: string[], selected: boolean): void;
 }
 
 const copyLabels: Record<CopyState, string> = {
@@ -136,8 +137,8 @@ function chooseLanguages(view: SetupView, actions: SetupActions): TemplateResult
 
 function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult {
   if (!view.settings) return loadingSettings();
-  const total = formatBytes(totalBytes(view.items, view.skipped));
-  const approximate = view.items.some((item) => item.approximate && !view.skipped.has(item.id));
+  const total = formatBytes(totalBytes(view.items));
+  const approximate = view.items.some((item) => item.approximate);
   return html`<section class="wizard-content">
     ${heading(
       t("Review the downloads"),
@@ -147,7 +148,7 @@ function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult
     )}
     <div class="wizard-body">
       <ul class="setup-items" aria-label=${t("Downloads")}>
-        ${view.items.map((item) => downloadRow(item, view, actions))}
+        ${downloadList(view, actions)}
       </ul>
       <label class="model-consent">
         <input
@@ -166,7 +167,9 @@ function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult
 
 function install(view: SetupView, actions: SetupActions): TemplateResult {
   const failed = Boolean(view.error) && !view.working;
-  const readerFailed = view.rows.reader?.state === "failed";
+  const readerFailed = view.items.some(
+    ({ reader, id }) => reader && view.rows[id]?.state === "failed",
+  );
   return html`<section class="wizard-content">
     ${heading(
       failed ? t("Setup couldn’t finish") : t("Installing"),

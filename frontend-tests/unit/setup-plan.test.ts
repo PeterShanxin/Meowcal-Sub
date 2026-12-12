@@ -6,13 +6,15 @@ import {
   itemProgress,
   preferDisplayLanguage,
   progressText,
-  setupItems,
+  engineItems,
+  included,
+  readerItems,
   stepsFor,
   totalBytes,
   type CoreDownloads,
   type ItemProgress,
 } from "../../src/ui/setup-plan";
-import type { PackOffer } from "../../src/ui/recognition";
+import { confirmUiLanguage } from "../../src/i18n";
 
 const shipped: CoreDownloads = {
   modelBytes: 1_133_080_512,
@@ -21,14 +23,6 @@ const shipped: CoreDownloads = {
   verified: false,
   accelerationBytes: null,
 };
-const pack: PackOffer = {
-  kind: "pack",
-  id: "eslav",
-  installed: false,
-  size: 9_400_000,
-  modes: ["automatic"],
-};
-const noReader = { language: "English", ready: true };
 
 describe("setup plan", () => {
   it("shows only the finish screen to an existing installation", () => {
@@ -37,7 +31,7 @@ describe("setup plan", () => {
   });
 
   it("lists the bundled runtime as included and the model at its exact size", () => {
-    const items = setupItems(shipped, noReader);
+    const items = engineItems(shipped);
     expect(items.map((item) => [item.id, item.bytes, item.approximate ?? false])).toEqual([
       ["runtime", 0, false],
       ["model", 1_133_080_512, false],
@@ -46,35 +40,62 @@ describe("setup plan", () => {
   });
 
   it("lists a downloaded runtime with its size", () => {
-    const items = setupItems(
-      { ...shipped, runtimeBundled: false, runtimeBytes: 21_000_000 },
-      noReader,
-    );
+    const items = engineItems({ ...shipped, runtimeBundled: false, runtimeBytes: 21_000_000 });
     expect(items[0]).toMatchObject({ id: "runtime", bytes: 21_000_000 });
   });
 
   it("adds Snapdragon acceleration only where Core would download it", () => {
-    expect(setupItems({ ...shipped, accelerationBytes: 0 }, noReader)).toHaveLength(2);
-    const items = setupItems({ ...shipped, accelerationBytes: 113_000_000 }, noReader);
-    expect(items[2]).toMatchObject({ id: "acceleration", bytes: 113_000_000, required: true });
+    expect(engineItems({ ...shipped, accelerationBytes: 0 })).toHaveLength(2);
+    const items = engineItems({ ...shipped, accelerationBytes: 113_000_000 });
+    expect(items[2]).toMatchObject({ id: "acceleration", bytes: 113_000_000 });
+    expect(items.every(included)).toBe(true);
   });
 
   it("falls back to the model's known size when Core cannot report sizes", () => {
-    const [, model] = setupItems(null, noReader);
+    const [, model] = engineItems(null);
     expect(model).toMatchObject({ bytes: 1_133_080_512, approximate: true });
   });
 
-  it("offers a missing reader pack as optional and leaves out a ready one", () => {
-    expect(setupItems(shipped, { language: "Russian", ready: true, pack })).toHaveLength(2);
-    const items = setupItems(shipped, { language: "Russian", ready: false, pack });
-    expect(items[2]).toMatchObject({
-      id: "reader",
-      name: "Russian subtitle reader",
-      bytes: 9_400_000,
-      required: false,
-    });
-    expect(totalBytes(items, new Set())).toBe(1_142_480_512);
-    expect(totalBytes(items, new Set(["reader"]))).toBe(1_133_080_512);
+  it("preselects only a missing reader needed by the chosen language", () => {
+    expect(readerItems(undefined, new Map()).filter(included)).toEqual([]);
+    const readers = readerItems("eslav", new Map());
+    expect(readers.filter(included)).toEqual([
+      expect.objectContaining({
+        id: "reader:eslav",
+        name: "Russian and Ukrainian subtitle reader",
+        bytes: 7_887_627,
+      }),
+    ]);
+    expect(totalBytes([...engineItems(shipped), ...readers])).toBe(1_140_968_139);
+  });
+
+  it("honors individual choices, including declining the preselected reader", () => {
+    const readers = readerItems(
+      "eslav",
+      new Map([
+        ["eslav", false],
+        ["th", true],
+      ]),
+    );
+    expect(readers.filter(included).map((item) => item.detail)).toEqual(["Thai"]);
+    expect(totalBytes(readers)).toBe(7_891_015);
+  });
+
+  it("counts each shared download once and only lists admitted languages", () => {
+    confirmUiLanguage("zh-CN");
+    const readers = readerItems(
+      undefined,
+      new Map([
+        ["eslav", true],
+        ["cyrillic", true],
+        ["th", true],
+        ["ta", true],
+      ]),
+    );
+    expect(readers.map((row) => row.detail).sort()).toEqual(
+      ["俄语和乌克兰语", "哈萨克语和蒙古语", "泰语", "泰米尔语"].sort(),
+    );
+    expect(totalBytes(readers)).toBe(31_713_132);
   });
 
   it.each([
@@ -82,6 +103,7 @@ describe("setup plan", () => {
     [113_000_000, "113 MB"],
     [9_400_000, "9.4 MB"],
     [512, "1 KB"],
+    [0, "0 MB"],
   ])("formats %d bytes as %s", (bytes, label) => {
     expect(formatBytes(bytes)).toBe(label);
   });

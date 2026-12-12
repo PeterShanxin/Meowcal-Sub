@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { subtitleCatalog } from "../subtitle-catalog";
 import { defaultSettings } from "../../src/ui/settings-defaults";
 
 test("setup advances after the install command completes", async ({ page }) => {
@@ -185,7 +186,7 @@ test("setup shows each item's own Core progress without inventing completed item
     ) => listeners.get("wizard-output")?.({ payload: { line } });
   });
   await toDownloads(page);
-  const items = page.getByRole("list", { name: "Downloads" }).getByRole("listitem");
+  const items = page.getByRole("list", { name: "Downloads" }).locator("li[data-item]");
   await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toContainText("Included");
   await expect(items.nth(1)).toContainText("1.13 GB");
@@ -232,47 +233,105 @@ test("setup shows each item's own Core progress without inventing completed item
   await expect(row("acceleration")).toContainText("Translation still works.");
 });
 
-test("an optional reader can be left out before install and skipped after a failure", async ({
+async function readerDownloads(
+  page: import("@playwright/test").Page,
+  sourceLanguage: string,
+  installed: string[] = [],
+) {
+  await mockSettings(page);
+  const catalog = structuredClone(subtitleCatalog);
+  for (const entry of catalog) {
+    for (const reader of entry.readers) {
+      if (reader.kind === "pack") reader.installed = installed.includes(reader.id);
+    }
+  }
+  await page.route("**/api/subtitle-languages", (route) => route.fulfill({ json: catalog }));
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({ json: { ...defaultSettings, sourceLanguage } }),
+  );
+  await page.goto("/wizard.html");
+  await toDownloads(page);
+}
+
+test("Setup lists optional readers for a built-in source and omits installed packs", async ({
   page,
 }) => {
-  await mockSettings(page);
-  await page.goto("/wizard.html");
-  const pack = {
-    kind: "pack",
-    id: "eslav",
-    installed: false,
-    size: 9_400_000,
-    modes: ["automatic"],
-  };
-  await page.evaluate((offer) => {
-    const setup = document.querySelector("meowcal-setup") as unknown as {
-      reader(): unknown;
-    };
-    setup.reader = () => ({ language: "Russian", ready: false, pack: offer });
+  await page.setViewportSize({ width: 560, height: 430 });
+  await readerDownloads(page, "zh-CN", ["eslav"]);
+  const toggle = page.getByRole("button", { name: /Subtitle readers/ });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("checkbox", { name: "Select all" })).not.toBeChecked();
+  await toggle.press("Enter");
+  const readers = page.locator("#setup-reader-options");
+  await expect(readers.getByRole("checkbox")).toHaveCount(3);
+  await expect(readers).not.toContainText("Russian");
+  await expect(readers).not.toContainText("Korean");
+  await expect(readers.locator("input:checked")).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  await expect(readers.locator("input:checked")).toHaveCount(3);
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.16 GB");
+  await expect(readers.getByRole("checkbox", { name: "Thai" })).toBeChecked();
+  expect(
+    await page.locator(".wizard-content").evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+});
+
+test("Setup omits the reader group when all packs are installed", async ({ page }) => {
+  await readerDownloads(page, "ru", ["cyrillic", "eslav", "ta", "th"]);
+  await expect(page.getByRole("button", { name: /Subtitle readers/ })).toHaveCount(0);
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.13 GB");
+});
+
+test("Setup preselects one shared pack and honors changes across Back", async ({ page }) => {
+  await readerDownloads(page, "ru");
+  const toggle = page.getByRole("button", { name: /Subtitle readers/ });
+  await expect(toggle).toContainText("Russian and Ukrainian");
+  await toggle.click();
+  const reader = page.getByRole("checkbox", { name: "Russian and Ukrainian" });
+  const all = page.getByRole("checkbox", { name: "Select all" });
+  await expect(reader).toBeChecked();
+  await expect(page.locator("#setup-reader-options input:checked")).toHaveCount(1);
+  await expect(all).toHaveJSProperty("indeterminate", true);
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.14 GB");
+  await reader.uncheck();
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.13 GB");
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(reader).not.toBeChecked();
+  await all.check();
+  await expect(page.locator("#setup-reader-options input:checked")).toHaveCount(4);
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.16 GB");
+  await expect(page.locator(".setup-readers")).toContainText("31.7 MB");
+  await all.uncheck();
+  await expect(page.locator("#setup-reader-options input:checked")).toHaveCount(0);
+});
+
+test("retry and skip apply only to the failed pack before continuing the queue", async ({
+  page,
+}) => {
+  await readerDownloads(page, "ru");
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  await page.evaluate(() => {
     const original = window.TauriBridge.invoke;
     const calls = ((window as unknown as { calls: string[] }).calls = [] as string[]);
     window.TauriBridge.invoke = (async (command: string, args?: Record<string, unknown>) => {
-      calls.push(command);
-      if (["wizard_install_engine", "wizard_start_service"].includes(command)) return undefined;
-      if (command === "install_source_pack")
-        throw new Error("ENGINE_DOWNLOAD_HTTP: Recognition pack from example.org: 503");
+      if (command === "wizard_install_engine") return void calls.push("engine");
+      if (command === "wizard_start_service") return undefined;
+      if (command === "install_recognition_pack") {
+        calls.push(String(args?.id));
+        if (calls.length === 3 || calls.length === 4)
+          throw new Error("ENGINE_DOWNLOAD_HTTP: Recognition pack from example.org: 503");
+        return undefined;
+      }
       if (command === "refresh_engine_status") return { phase: "ready", serviceRunning: true };
       if (command === "wizard_test_translation") return { translatedText: "Hello" };
       return original(command, args);
     }) as typeof original;
-  }, pack);
-  await toDownloads(page);
-  const reader = page.getByRole("checkbox", { name: /Russian subtitle reader/ });
-  await expect(reader).toBeChecked();
-  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.14 GB");
-  await reader.uncheck();
-  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.13 GB");
-  await reader.check();
+  });
   await page.getByRole("checkbox", { name: /I agree/ }).check();
   await page.getByRole("button", { name: "Install", exact: true }).click();
-
-  const row = page.locator('.setup-item[data-item="reader"]');
-  await expect(row).toHaveAttribute("data-state", "failed");
+  const row = page.locator('.setup-item[data-state="failed"]');
+  await expect(row).toHaveCount(1);
   await expect(page.getByRole("alert")).toContainText(
     "Couldn’t download the reader from example.org",
   );
@@ -280,10 +339,15 @@ test("an optional reader can be left out before install and skipped after a fail
     "data-state",
     "done",
   );
+  const ids = await page
+    .locator('[data-item^="reader:"]')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-item")?.slice(7)));
+  expect(ids).toHaveLength(4);
+  await row.getByRole("button", { name: "Retry" }).click();
   await row.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByRole("heading", { name: "Ready to watch" })).toBeVisible();
   const calls = await page.evaluate(() => (window as unknown as { calls: string[] }).calls);
-  expect(calls.filter((command) => command === "wizard_install_engine")).toHaveLength(1);
+  expect(calls).toEqual(["engine", ids[0], ids[1], ids[1], ids[2], ids[3]]);
 });
 
 test("failed settings edits can be retried and survive reload", async ({ page }) => {

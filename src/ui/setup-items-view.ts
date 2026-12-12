@@ -1,7 +1,14 @@
 import { t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import { icon } from "./icons";
-import { formatBytes, progressText, type ItemProgress, type SetupItem } from "./setup-plan";
+import {
+  formatBytes,
+  included,
+  totalBytes,
+  progressText,
+  type ItemProgress,
+  type SetupItem,
+} from "./setup-plan";
 import type { SetupActions, SetupView } from "./setup-steps";
 
 function sizeLabel(item: SetupItem): string {
@@ -15,29 +22,75 @@ function itemText(item: SetupItem, detail: TemplateResult | string) {
   return html`<span class="setup-item-text"><strong>${item.name}</strong>${detail}</span>`;
 }
 
-/** A row of the Downloads step: an item, why it is there, and its size. */
-export function downloadRow(
-  item: SetupItem,
-  view: SetupView,
-  actions: SetupActions,
-): TemplateResult {
-  const included = !view.skipped.has(item.id);
-  const text = itemText(item, html`<small>${item.detail}</small>`);
-  return html`<li class="setup-item" data-item=${item.id}>
-    ${
-      item.required
-        ? html`${icon("check", "setup-item-mark")}${text}`
-        : html`<label class="setup-item-choice">
-            <input
-              type="checkbox"
-              .checked=${included}
-              @change=${(event: Event) =>
-                actions.toggleItem(item.id, (event.target as HTMLInputElement).checked)}
-            />${text}
-          </label>`
-    }
-    <span class="setup-item-size">${sizeLabel(item)}</span>
+function readerChoices(readers: readonly SetupItem[], view: SetupView, actions: SetupActions) {
+  const selected = readers.filter(included);
+  const ids = readers.flatMap((item) => (item.reader ? [item.reader.id] : []));
+  const summary =
+    selected.length === 0
+      ? t("Choose languages")
+      : selected.length === 1
+        ? selected[0].detail
+        : t("{count} packs selected", { count: selected.length });
+  return html`<li class="setup-readers">
+    <div class="setup-item">
+      <button
+        class="setup-readers-toggle"
+        type="button"
+        aria-expanded=${String(view.readersOpen)}
+        aria-controls="setup-reader-options"
+        @click=${actions.toggleReaders}
+      >
+        ${icon(view.readersOpen ? "chevron-down" : "chevron-right", "setup-item-mark")}
+        <span class="setup-item-text">
+          <strong>${t("Subtitle readers (optional)")}</strong>
+          <small>${summary}</small>
+        </span>
+      </button>
+      <label class="setup-item-choice">
+        <input
+          type="checkbox"
+          .checked=${selected.length === readers.length}
+          .indeterminate=${selected.length > 0 && selected.length < readers.length}
+          @change=${(event: Event) =>
+            actions.selectReaders(ids, (event.target as HTMLInputElement).checked)}
+        />${t("Select all")}
+      </label>
+      <span class="setup-item-size">${formatBytes(totalBytes(selected))}</span>
+    </div>
+    <ul id="setup-reader-options" ?hidden=${!view.readersOpen}>
+      ${readers.map(
+        ({ reader, detail, bytes }) =>
+          reader &&
+          html` <li>
+            <label class="setup-item-choice">
+              <input
+                type="checkbox"
+                .checked=${reader.selected}
+                @change=${(event: Event) =>
+                  actions.selectReaders([reader.id], (event.target as HTMLInputElement).checked)}
+              />${detail}
+            </label>
+            <span class="setup-item-size">${formatBytes(bytes)}</span>
+          </li>`,
+      )}
+    </ul>
   </li>`;
+}
+
+export function downloadList(view: SetupView, actions: SetupActions): TemplateResult {
+  const readers = view.items.filter((item) => item.reader);
+  return html`
+    ${view.items
+      .filter((item) => !item.reader)
+      .map(
+        (item) =>
+          html`<li class="setup-item" data-item=${item.id}>
+            ${icon("check", "setup-item-mark")}${itemText(item, html`<small>${item.detail}</small>`)}
+            <span class="setup-item-size">${sizeLabel(item)}</span>
+          </li>`,
+      )}
+    ${readers.length ? readerChoices(readers, view, actions) : nothing}
+  `;
 }
 
 const marks: Record<ItemProgress["state"], Parameters<typeof icon>[0]> = {
@@ -66,7 +119,7 @@ export function installRow(
   view: SetupView,
   actions: SetupActions,
 ) {
-  const failedReader = item.id === "reader" && row.state === "failed" && !view.working;
+  const failedReader = item.reader && row.state === "failed" && !view.working;
   const detail = html`<small role=${row.state === "active" ? "status" : nothing}
       >${progressText(row, item.bytes)}</small
     >
@@ -80,7 +133,7 @@ export function installRow(
             <button class="secondary-button" type="button" @click=${actions.retry}>
               ${t("Retry")}
             </button>
-            <button class="quiet-button" type="button" @click=${actions.skipReader}>
+            <button class="quiet-button" type="button" @click=${() => actions.skipReader(item.id)}>
               ${t("Skip")}
             </button>
           </span>`

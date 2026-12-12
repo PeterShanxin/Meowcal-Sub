@@ -29,6 +29,11 @@ completion is recorded when the user opens the app; cancelling it exits the app.
 wizard displays recognized Core progress events without treating the install's
 interleaved download and verification operations as a linear checklist.
 The wizard keeps the latest 200 output lines for copying setup diagnostics.
+Setup groups missing readers from the source catalog by pack ID. It initially
+selects only the pack needed by the chosen subtitle language. Explicit choices
+override this default. Install freezes the list and downloads one pack at a
+time, routing progress by ID. Retry and Skip resume the list without repeating
+finished downloads.
 
 Area selection returns both the saved region and the user's start intent. A
 save-only confirmation persists the region without starting a session; exiting
