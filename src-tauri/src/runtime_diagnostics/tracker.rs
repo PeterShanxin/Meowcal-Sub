@@ -196,8 +196,8 @@ impl Tracker {
             Backend::Gpu | Backend::Npu => BackendReason::Accelerated,
             _ if self.cpu_only => BackendReason::CpuOnlySetting,
             _ if self.cpu_locked => BackendReason::CpuLocked,
-            Backend::Cpu => BackendReason::NoAccelerator,
-            Backend::Unknown => BackendReason::Unknown,
+            // CPU may have won calibration against an available GPU.
+            Backend::Cpu | Backend::Unknown => BackendReason::Unknown,
         };
         record
     }

@@ -280,10 +280,8 @@ fn an_explicit_profile_routes_explicitly_and_cpu_reasons_are_distinguished() {
     assert_eq!(locked.snapshot().backend_reason, BackendReason::CpuLocked);
     let mut plain = tracker_with_lock(false);
     plain.backend("cpu");
-    assert_eq!(
-        plain.snapshot().backend_reason,
-        BackendReason::NoAccelerator
-    );
+    // A CPU result alone does not tell us which alternatives were available.
+    assert_eq!(plain.snapshot().backend_reason, BackendReason::Unknown);
     assert_eq!(
         tracker_with_lock(false).snapshot().backend_reason,
         BackendReason::Unknown

@@ -87,7 +87,7 @@
       "enum": ["cpu", "gpu", "npu", "unknown"]
     },
     "backendReason": {
-      "description": "Why that backend ran. accelerated: a GPU or NPU was available. cpuOnlySetting: the user limited translation to the CPU. cpuLocked: Core withheld acceleration after a fault. noAccelerator: none was available.",
+      "description": "Why that backend ran. accelerated: a GPU or NPU was available. cpuOnlySetting: the user limited translation to the CPU. cpuLocked: Core withheld acceleration after a fault. noAccelerator: confirmed unavailable. A CPU result alone leaves the reason unknown because CPU may have won calibration.",
       "enum": ["accelerated", "cpuLocked", "cpuOnlySetting", "noAccelerator", "unknown"]
     },
     "modelId": {

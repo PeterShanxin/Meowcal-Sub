@@ -47,6 +47,7 @@ function backend(record: RuntimeDiagnostics) {
         : record.translationBackend === "npu"
           ? t("NPU")
           : t("Not reported");
+  if (record.backendReason === "unknown") return name;
   const reason =
     record.backendReason === "accelerated"
       ? t("an accelerator was available")
