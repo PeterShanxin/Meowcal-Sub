@@ -140,6 +140,11 @@ pub(crate) async fn ensure_automatic(
             if gpu_candidate(manifest) {
                 candidates.push(Backend::Gpu)
             }
+            tracing::info!(
+                "Automatic calibration candidates: {candidates:?} (NPU runtime installed: {}, cooling down: {})",
+                npu_installed,
+                npu_installed && crate::snapdragon::cooling_down(paths)
+            );
             progress("Checking Automatic translation performance...".into());
             let mut trials = Vec::new();
             let budget = deadline.min(Instant::now() + Duration::from_secs(45));
@@ -175,6 +180,14 @@ pub(crate) async fn ensure_automatic(
                 }
             }
             if let Some(winner) = automatic::select(&trials) {
+                tracing::info!(
+                    "Automatic calibration selected {winner:?} from {}",
+                    trials
+                        .iter()
+                        .map(|t| format!("{:?} {} ms", t.backend, t.latency_ms))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
                 selected = Some(winner);
                 if let Err(err) = automatic::write(
                     &paths.root,
