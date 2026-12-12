@@ -141,8 +141,21 @@ meowcal-usage {
   margin-top: 4px;
 }
 
+.usage-options {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.usage-reassurance {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .usage-actions .link-button {
-  margin-inline-end: auto;
   padding-inline: 0;
 }
 

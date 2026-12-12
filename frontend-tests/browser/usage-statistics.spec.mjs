@@ -202,6 +202,11 @@ for (const language of ["en", "zh-CN"]) {
       await expect(preview).toBeVisible();
       await capture(page, language + "-" + surface + "-compact");
       await expect(preview).toBeInViewport({ ratio: 1 });
+      const hint = page.locator(".usage-reassurance");
+      await expect(hint).toHaveText(
+        language === "en" ? "Turn off anytime in Settings." : "可随时在设置中关闭",
+      );
+      await expect(hint).toBeInViewport({ ratio: 1 });
       if (!setup) {
         const decline = button(page, language === "en" ? "No thanks" : "暂不");
         const accept = button(page, language === "en" ? "Agree" : "同意");

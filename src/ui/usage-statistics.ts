@@ -208,9 +208,12 @@ export class UsageStatistics extends LitElement {
           : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`
       }
       <div class="usage-actions">
-        <button type="button" class="link-button" @click=${this.showPreview}>
-          ${this.surface === "settings" ? t("See exactly what is sent") : html`${t("Usage details")}${icon("chevron-right")}`}
-        </button>
+        <div class="usage-options">
+          <button type="button" class="link-button" @click=${this.showPreview}>
+            ${this.surface === "settings" ? t("See exactly what is sent") : html`${t("Usage details")}${icon("chevron-right")}`}
+          </button>
+          ${this.surface === "settings" ? nothing : html`<span class="usage-reassurance">${t("Turn off anytime in Settings.")}</span>`}
+        </div>
         ${
           home
             ? html`
