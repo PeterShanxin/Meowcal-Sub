@@ -1,0 +1,150 @@
+//! The receiver owns schema 1 in services/feedback/usage-schema.mjs.
+//! Only fields defined here can cross the network.
+use super::super::record::{
+    Architecture, Backend, ChoiceOrigin, FallbackReason, ReaderKind, RecognitionProfile, Record,
+};
+use meowcal_core::language_catalog::{LanguageCatalog, Reader};
+use serde::Serialize;
+use uuid::Uuid;
+
+const LIMITS: [u32; 5] = [500, 1_000, 2_000, 4_000, 8_000];
+const MAX_BYTES: usize = 65_536;
+const MAX_ROWS: usize = 256;
+// This also bounds every bucket and the number of local retry references.
+const MAX_COUNT: usize = 10_000;
+
+#[derive(Serialize, PartialEq, Eq)]
+struct Dimensions {
+    version: String,
+    arch: Architecture,
+    source: &'static str,
+    target: &'static str,
+    profile: RecognitionProfile,
+    reader: String,
+    routing: ChoiceOrigin,
+    backend: Backend,
+    fallback: Reason,
+}
+
+#[derive(Serialize, PartialEq, Eq)]
+#[serde(untagged)]
+enum Reason {
+    Code(FallbackReason),
+    None(&'static str),
+}
+
+#[derive(Serialize)]
+struct Row {
+    #[serde(flatten)]
+    dimensions: Dimensions,
+    latency: [u16; 7],
+}
+
+#[derive(Serialize)]
+struct Summary {
+    schema: u8,
+    summary: Uuid,
+    sessions: Vec<Row>,
+}
+
+fn valid_version(version: &str) -> bool {
+    let mut parts = version.split('.');
+    (0..3).all(|_| {
+        parts.next().is_some_and(|part| {
+            (1..=4).contains(&part.len())
+                && (part.len() == 1 || !part.starts_with('0'))
+                && part.bytes().all(|b| b.is_ascii_digit())
+        })
+    }) && parts.next().is_none()
+}
+
+impl Dimensions {
+    fn from_record(record: &Record) -> Option<Self> {
+        record.validate().ok()?;
+        if record.architecture == Architecture::Other || !valid_version(&record.app_version) {
+            return None;
+        }
+        // Never pass arbitrary strings from a log file to the receiver. Use the
+        // shipped registry to resolve both languages and the reader pack.
+        let registry = LanguageCatalog::shipped();
+        let source = registry.resolve(&record.source_tag)?;
+        let target = registry.resolve(&record.target_tag)?;
+        let reader = match record.actual_reader.kind {
+            ReaderKind::Embedded => "ppocr-v6".into(),
+            ReaderKind::Windows => "windows-ocr".into(),
+            ReaderKind::Unknown => "unknown".into(),
+            ReaderKind::Pack => {
+                let pack = record.actual_reader.id.as_deref()?;
+                source.readers.iter().find_map(|entry| match entry {
+                    Reader::Pack { id, .. } if id == pack && id.len() <= 35 => Some(format!("pack-{id}")),
+                    _ => None,
+                })?
+            }
+        };
+        Some(Self {
+            version: record.app_version.clone(),
+            arch: record.architecture,
+            source: &source.tag,
+            target: &target.tag,
+            profile: record.recognition_profile,
+            reader,
+            // Wire schema 1 calls the origin of the Profile choice "routing".
+            routing: record.profile_choice_origin,
+            backend: record.translation_backend,
+            // A session counts once, including when several readers failed.
+            fallback: record.fallback_reasons.first().copied().map_or(Reason::None("none"), Reason::Code),
+        })
+    }
+}
+
+pub(super) struct Batch {
+    pub id: Uuid,
+    pub keys: Vec<String>,
+    pub body: String,
+}
+
+impl Batch {
+    pub fn build<'a>(
+        id: Uuid,
+        records: impl Iterator<Item = (&'a String, &'a Record)>,
+    ) -> Option<Self> {
+        if id.get_version() != Some(uuid::Version::Random) || id.get_variant() != uuid::Variant::RFC4122 {
+            return None;
+        }
+        let mut summary = Summary { schema: 1, summary: id, sessions: Vec::new() };
+        let mut keys = Vec::new();
+        let mut bytes = serde_json::to_string(&summary).ok()?.len();
+        for (key, record) in records {
+            let Some(dimensions) = Dimensions::from_record(record) else {
+                continue;
+            };
+            let bucket = record.latency.end_to_end_ms.map_or(6, |n| {
+                LIMITS.partition_point(|&limit| limit <= n)
+            });
+            if let Some(row) = summary.sessions.iter_mut().find(|r| r.dimensions == dimensions) {
+                let count = &mut row.latency[bucket];
+                if matches!(*count, 9 | 99 | 999 | 9999) {
+                    bytes += 1;
+                }
+                if bytes > MAX_BYTES {
+                    break;
+                }
+                *count += 1;
+            } else {
+                let mut row = Row { dimensions, latency: [0; 7] };
+                row.latency[bucket] = 1;
+                bytes += usize::from(!summary.sessions.is_empty()) + serde_json::to_string(&row).ok()?.len();
+                if bytes > MAX_BYTES || summary.sessions.len() == MAX_ROWS {
+                    break;
+                }
+                summary.sessions.push(row);
+            }
+            keys.push(key.clone());
+            if keys.len() == MAX_COUNT {
+                break;
+            }
+        }
+        let body = serde_json::to_string(&summary).ok()?;
+        (!keys.is_empty() && body.len() <= MAX_BYTES).then_some(Self { id, keys, body })
+    }
+}

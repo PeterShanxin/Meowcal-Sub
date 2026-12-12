@@ -19,6 +19,9 @@ In the upcoming version, 36 translation targets are available. Original subtitle
 FULLY LOCAL
 Screen capture, text recognition, and AI translation run on your PC. After the initial model and runtime download, you can translate offline. No account, API key, subscription, or per-translation fees.
 
+OPTIONAL USAGE STATISTICS
+Sharing is off by default. Where available, preview and control it in Settings → Privacy. Sharing sends session counts at most once a day to help improve language and reader support. Counts can include sessions saved in the previous seven days. No subtitles, screenshots, personal data or installation identifiers are included. The service keeps daily totals for 13 months.
+
 MADE FOR YOUR SCREEN
 • Read subtitles with built-in PP-OCRv6 text recognition, or choose Windows OCR.
 • Select an area on the display where the app is open.

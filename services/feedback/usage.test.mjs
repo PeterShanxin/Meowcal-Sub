@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fixture } from "./test-fixture.mjs";
 import { DAILY_KEYS, DAILY_SUMMARIES, retentionCutoff } from "./usage.mjs";
@@ -50,6 +51,12 @@ const exportMonth = (f, month, token = f.env.USAGE_EXPORT_TOKEN) =>
 const at = (f, time) => {
   f.usage.now = () => time;
 };
+
+test("the desktop client's schema fixture is accepted by the receiver", async (t) => {
+  const f = fixture(t);
+  const raw = readFileSync(new URL("./usage-example.v1.json", import.meta.url), "utf8");
+  assert.equal((await send(f, null, { raw })).status, 200);
+});
 
 test("usage adds counts to the acceptance day and merges summaries of unequal size", async (t) => {
   const f = fixture(t);

@@ -1,0 +1,128 @@
+meowcal-usage {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.usage-panel {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  text-align: left;
+}
+
+.home-screen:has(.usage-panel) {
+  padding-top: max(12px, calc(50vh - 246px));
+}
+
+.home-content:has(.usage-panel) .home-title,
+.home-content:has(.usage-panel) .home-description-slot {
+  min-height: 0;
+}
+
+.home-content .usage-panel {
+  margin-top: 16px;
+}
+
+.usage-panel label,
+.usage-actions,
+.usage-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.usage-panel p,
+.usage-dialog dd {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.usage-panel [role="alert"] {
+  color: var(--danger);
+}
+
+.usage-actions {
+  flex-wrap: wrap;
+}
+
+.usage-actions .link-button {
+  margin-inline-end: auto;
+  padding-inline: 0;
+}
+
+.usage-actions .secondary-button {
+  height: 34px;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+
+.usage-dialog {
+  width: min(604px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text-1);
+  background: var(--dialog-bg);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 80px var(--shadow-deep);
+}
+
+.usage-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.usage-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.usage-dialog header {
+  flex: none;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.usage-dialog h2 {
+  font: 600 18px/1.35 var(--font-display);
+}
+
+.usage-details {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  overflow: auto;
+  user-select: text;
+  scrollbar-width: thin;
+}
+
+.usage-details pre {
+  padding: 10px;
+  max-height: 154px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+}
+
+.usage-details dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  padding-block: 8px;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.usage-details dd {
+  margin: 0;
+}

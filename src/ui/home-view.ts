@@ -16,6 +16,8 @@ import {
   sourceLanguages,
 } from "./languages";
 import "./language-pair-picker";
+import "./usage-statistics";
+import { SETUP_DONE_KEY } from "./setup-plan";
 import type { LanguageSide } from "./language-search";
 
 interface HomeActions {
@@ -191,6 +193,14 @@ export function renderHome(
                 ${snapshot.captureWarning && /OCR language .* is not installed/i.test(snapshot.captureWarning) ? html`<button type="button" class="link-button" @click=${actions.onStopAndRepair}>${t(snapshot.running ? "Stop and repair" : "Check & Repair")}</button>` : nothing}
                 ${presentation.action === "repair" || snapshot.captureWarning ? html`<button type="button" class="link-button feedback-error" @click=${actions.onReport}>${t("Report error")}</button>` : nothing}
               </p>`
+            : nothing
+        }
+        ${
+          presentation.action === "start" &&
+          snapshot.busy === "idle" &&
+          snapshot.settingsRead === "ready" &&
+          localStorage.getItem(SETUP_DONE_KEY) === "true"
+            ? html`<meowcal-usage surface="home"></meowcal-usage>`
             : nothing
         }
       </div>

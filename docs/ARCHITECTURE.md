@@ -176,6 +176,7 @@ late results from an old generation are discarded in Rust and in the overlay.
 | Session logs | `%APPDATA%\<log identifier>\logs\meowcal-sub_<dev|prod>_<date>_<time>_<pid>.log`, one file per launch; `MEOWCAL_LOG_DIR` overrides the folder |
 | Runtime Diagnostics records (unreleased) | Beside the session logs: `meowcal-sub_<dev|prod>_<date>_<time>_<pid>_s<session>.runtime.json`, one per translation session, never written while logging is Off (`runtime_diagnostics/`) |
 | Core engines and models | `%LOCALAPPDATA%\Meowcal\Core\sub1\<profile>\<version>\<architecture>`; Store builds use the package `LocalCache` instead |
+| Usage choice and retry metadata (unreleased) | `usage-v1.json` and `usage.lock` in the current application data directory |
 | Band diagnostics | Only where `MEOWCAL_BAND_LOG` points |
 
 The identifier is `com.meowcal.sub` for direct releases, `com.meowcal.sub.dev`
@@ -259,6 +260,26 @@ The composer and receiver use [the same Markdown contract](../services/feedback/
 After a valid GitHub issue receipt, Rust records the issue number, submitted public title, type and receipt time. **My feedback** reads the latest 100 records from the app data directory for the current identifier. The main webview can list or remove records over IPC. Rust serializes changes with a local file lock and replaces the JSON atomically on a blocking worker. A missing file starts an empty history. An unreadable or corrupt file stays in place and the app logs the failure. A save failure leaves the GitHub receipt available.
 
 Deploy the v3 receiver before distributing a v3 client. Released clients keep their existing endpoints.
+
+The unreleased native usage worker (`runtime_diagnostics/usage.rs`) has its
+own consent file and no browser send endpoint. Home and Setup atomically
+claim one shared prompt. A skipped prompt defaults to off. Settings → Privacy
+can change that choice independently of settings autosave. The worker only
+starts for a matching release profile with an HTTPS `MEOWCAL_FEEDBACK_URL`
+and `MEOWCAL_USAGE_ENABLED=1` at build time. Leave the flag unset until the
+deployed route is verified. Store builds additionally require the
+[Partner Center disclosure](STORE_DISTRIBUTION.md#partner-center-privacy-disclosure-for-usage-statistics).
+
+The worker and local preview use the same encoder. It reads validated,
+unexpired records from the current channel and skips the active session.
+For each session it counts the first fallback reason and one latency bucket.
+Preview freezes the summary ID, a body digest and hashes of local record
+filenames. The worker rebuilds the exact bytes from the records. A file lock
+and atomic replacement reserve the next 24 hours before a request. On an
+uncertain result the same summary can be retried while its records are
+available. An attempted summary that can no longer be reconstructed is
+retired to avoid counting a possibly accepted session twice. Turning off
+sharing cancels the worker's request and preserves local feedback records.
 
 The receiver also owns the opt-in usage statistics wire format
 ([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). `POST /v1/usage` validates a

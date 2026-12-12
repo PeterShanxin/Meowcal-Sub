@@ -424,6 +424,7 @@ test("the Settings section list switches content, sits beside the pane, and wrap
     "General",
     "Translation",
     "Engine and updates",
+    "Privacy",
     "Logs",
     "About",
   ]);

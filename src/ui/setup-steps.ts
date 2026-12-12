@@ -16,6 +16,7 @@ import {
 } from "./setup-plan";
 import { downloadRow, installRow } from "./setup-items-view";
 import "./language-pair-picker";
+import "./usage-statistics";
 
 export interface SampleResult {
   translatedText?: string;
@@ -225,6 +226,7 @@ function finish(view: SetupView): TemplateResult {
               <div class="setup-sample">
                 <small>${view.sampleSource}</small><span>${view.sample?.translatedText}</span>
               </div>
+              <meowcal-usage surface="setup"></meowcal-usage>
             `
       }
       ${errorNote(view)}

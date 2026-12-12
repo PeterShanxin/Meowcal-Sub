@@ -12,6 +12,32 @@ to GitHub notes do not update a Store submission.
 Maintain Store descriptions and localized screenshots through the
 [listing sources and publication instructions](store-listing/README.md).
 
+## Partner Center privacy disclosure for usage statistics
+
+Usage uploads are disabled by default. Keep them disabled in Store builds until
+the following checklist is complete. Updating the listing files alone does
+not update Partner Center.
+
+- [ ] Confirm the deployed [usage receiver](../services/feedback/README.md#usage-statistics-unreleased)
+  handles a synthetic opt-in summary and rejects invalid data. Check the
+  [request fields](../services/feedback/USAGE_SCHEMA.md) against the app preview.
+- [ ] Publish matching English and Simplified Chinese privacy copy on the
+  product site and in the Store listing. Verify the privacy link in Partner Center.
+- [ ] Update the Partner Center privacy disclosure for optional app usage and
+  performance counts, purpose, opt-in and withdrawal, seven-day local records,
+  eight-day summary deduplication, and 13-month daily totals. Document that the
+  receiver discards the payload and stores no IP address. Verify the disclosure
+  is live and record the confirmation with the release evidence.
+- [ ] Check a clean Store profile and an upgraded profile. Verify that skipping
+  the one-time question leaves sharing off, the preview matches the actual
+  request, and turning sharing off cancels pending sends.
+
+Only after confirmation, an eligible Store build needs both
+`MEOWCAL_USAGE_ENABLED=1` and `MEOWCAL_STORE_USAGE_DISCLOSED=1` at compile
+time, plus the configured HTTPS `MEOWCAL_FEEDBACK_URL`. Without either flag
+the Store build cannot upload usage. These are build inputs, never a substitute
+for the user's own choice.
+
 ## Build
 
 Use the repository's Windows Rust/Node prerequisites and Windows SDK MakeAppx and

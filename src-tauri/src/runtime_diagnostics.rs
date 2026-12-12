@@ -10,6 +10,7 @@ mod store;
 #[cfg(test)]
 mod tests;
 mod tracker;
+pub mod usage;
 
 pub(crate) use record::{ChoiceOrigin, RecognitionProfile, Record};
 pub(crate) use store::is_record_file;
@@ -50,6 +51,18 @@ static WRITER: Mutex<Writer> = Mutex::new(Writer {
     pending: VecDeque::new(),
     active: false,
 });
+
+// A periodically saved snapshot can still change. Wait for the final
+// snapshot to reach disk before including this session in usage counts.
+fn active_file() -> Option<PathBuf> {
+    let current = lock_or_recover(&CURRENT);
+    let tracker = current.as_ref()?;
+    if tracker.ended.is_none() || lock_or_recover(&WRITER).active {
+        tracker.file.clone()
+    } else {
+        None
+    }
+}
 
 fn with_session<R>(session_id: u64, update: impl FnOnce(&mut Tracker) -> R) -> Option<R> {
     let mut current = lock_or_recover(&CURRENT);
