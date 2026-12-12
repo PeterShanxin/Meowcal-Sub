@@ -141,6 +141,29 @@ describe("selector confirmation adapter", () => {
     expect(actions.desktopSnapshot.src).toBe("http://selector-snapshot.localhost/19.png");
   });
 
+  it.each([null, { selectionId: 17, imageUrl: "old.png" }])(
+    "keeps the new snapshot and confirms on the first try when the initial read returns %j late",
+    async (stale) => {
+      const { actions, invoke, listen, snapshot } = fixture();
+      actions.desktopSnapshot.removeAttribute = vi.fn();
+      invoke.mockImplementationOnce(async () => {
+        const [, update] = listen.mock.calls.find(
+          ([name]) => name === "selector-background-snapshot",
+        );
+        update({ payload: snapshot });
+        return stale;
+      });
+      await actions.setupSelectorSnapshotBackground();
+      expect(actions.state.selectionId).toBe(snapshot.selectionId);
+      expect(actions.desktopSnapshot.src).toBe(snapshot.imageUrl);
+      await actions.confirmSelection();
+      expect(invoke).toHaveBeenLastCalledWith(
+        "complete_area_selection",
+        expect.objectContaining({ requestId: "current", selectionId: snapshot.selectionId }),
+      );
+    },
+  );
+
   it("confirms a cached rectangle with request identity and current DPI", async () => {
     const { invoke, actions, labels } = fixture();
     expect(labels.map((label) => label.textContent)).toEqual([

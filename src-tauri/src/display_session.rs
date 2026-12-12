@@ -139,7 +139,8 @@ pub async fn set_region(
 ) -> Result<(), String> {
     let _transition = state.session_lifecycle.control.lock().await;
     crate::app_state::validate_capture_region(region.width, region.height, scale)?;
-    let monitors = display_monitor::available(app)?;
+    let monitors = display_monitor::available(app)
+        .inspect_err(|_| tracing::warn!("Area selection failed: recheck displays"))?;
     let main_monitor = (window_label == "main" && !state.is_translation_running())
         .then(|| display_monitor::current(app))
         .transpose()?;
@@ -152,6 +153,9 @@ pub async fn set_region(
                     region,
                     &monitors,
                 )
+                .inspect_err(|cause| {
+                    tracing::warn!(?cause, "Area selection failed: recheck selection")
+                })
                 .map_err(|e| e.to_string())?
         } else if let Some(monitor) = main_monitor {
             if (monitor.scale_factor - scale).abs() > 0.001 {
@@ -173,7 +177,9 @@ pub async fn set_region(
             return Err(TargetError::ExpiredSelection.to_string());
         }
     };
-    persist(app, &selection).await
+    persist(app, &selection).await.inspect_err(|_| {
+        tracing::warn!("Area selection failed: persist settings");
+    })
 }
 
 async fn persist(app: &AppHandle, selection: &CaptureSelection) -> Result<(), String> {

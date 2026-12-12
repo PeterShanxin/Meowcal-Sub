@@ -108,8 +108,14 @@ impl SelectionRequests {
         Fut: Future<Output = Result<(), String>>,
     {
         let _control = self.control.lock().await;
-        let token = self.selection_id(request_id)?;
+        let token = self
+            .selection_id(request_id)
+            .inspect_err(|_| tracing::warn!("Area selection failed: inactive request"))?;
         if region.is_some() && selection_id != Some(token) {
+            tracing::warn!(
+                missing = selection_id.is_none(),
+                "Area selection failed: snapshot token"
+            );
             return Err(crate::capture_target::TargetError::ExpiredSelection.to_string());
         }
         // Native display validation, hide and persistence may await. Only this
@@ -196,14 +202,22 @@ pub async fn complete_area_selection(
             start_translation.unwrap_or(false),
             |token| async move {
                 if let Some(region) = region {
-                    let scale = scale_factor.ok_or("Confirmation requires a DPI scale factor")?;
-                    crate::app_state::validate_capture_region(region.width, region.height, scale)?;
-                    let monitors = crate::display_monitor::available(&app)?;
+                    let scale = scale_factor
+                        .ok_or("Confirmation requires a DPI scale factor")
+                        .inspect_err(|_| tracing::warn!("Area selection failed: missing DPI"))?;
+                    crate::app_state::validate_capture_region(region.width, region.height, scale)
+                        .inspect_err(|_| tracing::warn!("Area selection failed: geometry or DPI"))?;
+                    let monitors = crate::display_monitor::available(&app)
+                        .inspect_err(|_| tracing::warn!("Area selection failed: display lookup"))?;
                     lock_or_recover(&state.capture)
                         .selection_to_confirm(token, region, &monitors)
+                        .inspect_err(|cause| {
+                            tracing::warn!(?cause, "Area selection failed: display validation")
+                        })
                         .map_err(|error| error.to_string())?;
                     let snapshot = crate::selector_window::snapshot(&state.selector_snapshot);
-                    crate::selector_window::close(&app, &state.selector_snapshot)?;
+                    crate::selector_window::close(&app, &state.selector_snapshot)
+                        .inspect_err(|_| tracing::warn!("Area selection failed: hide window"))?;
                     if let Err(error) = crate::display_session::set_region(
                         &app,
                         state,
@@ -216,13 +230,19 @@ pub async fn complete_area_selection(
                     {
                         *lock_or_recover(&state.selector_snapshot) = snapshot;
                         if let Some(window) = app.get_webview_window("selector") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
+                            let _ =
+                                window
+                                    .show()
+                                    .and_then(|_| window.set_focus())
+                                    .inspect_err(|_| {
+                                        tracing::warn!("Area selection failed: restore window")
+                                    });
                         }
                         return Err(error);
                     }
                 } else {
-                    crate::selector_window::close(&app, &state.selector_snapshot)?;
+                    crate::selector_window::close(&app, &state.selector_snapshot)
+                        .inspect_err(|_| tracing::warn!("Area selection failed: hide window"))?;
                 }
                 lock_or_recover(&state.capture).cancel_selection();
                 Ok(())
