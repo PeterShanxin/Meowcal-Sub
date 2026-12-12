@@ -391,7 +391,8 @@ capture, OCR, translation and overlay. Include authored blanks when testing
 false translations. A browser-only run cannot establish native behavior.
 
 Use the [fixture report](../evals/band-gate/README.md) with translation events.
-A visible watermark or credit name in the selected area may be translated.
+Expect a translation for each distinct watermark and credit name in the
+selected area. A digits-only clock needs no translation.
 Keep the legacy `negative` counts for comparison only. Check for missing
 translations of visible text and for translations generated from blank
 captures. Attribute late results to the original capture. Do not tighten

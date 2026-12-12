@@ -75,7 +75,7 @@ node .\evals\band-gate\report.mjs .\gate-log.jsonl .\fixture-state.json .\transl
 
 The report reads only `kind: "gate"` entries from a mixed JSONL log and compares normalized OCR source text per authored cue. Raw OCR lines establish recognition; admission evidence must use the frame's `admitted_texts: string[]`, containing only the lines forwarded by the native filter. A missing `admitted_texts` field makes the report partial, and a partial forwarded line cannot admit a multi-line cue. The report records missed and correctly admitted cue IDs and computes first-correct-OCR to first-admission p50/p95 delays.
 
-Negative admissions are counted only when non-empty forwarded text appears after each segment's warmup allowance. A negative segment also needs at least two non-empty post-warmup frames spanning at least half of its remaining authored interval; empty OCR frames do not prove sustained exclusion.
+For historical comparisons, the `negativePostWarmup` count tracks nonempty text forwarded after warmup. It has no pass/fail threshold. To demonstrate coverage, each visible label segment needs at least two nonempty frames after warmup spanning at least half of the remaining interval.
 
 When translation events are supplied, each subtitle needs a nonempty target with
 `displayState` set to `translated` and the matching original. Each distinct
