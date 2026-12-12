@@ -38,14 +38,14 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 **[从 Microsoft Store 安装](https://apps.microsoft.com/detail/9NNK2X23VLWT)**，支持 x64 和 ARM64，由商店提供更新。也可选择下方的 GitHub 安装包。
 
-**Windows 11 公开测试版 · v0.16.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.0)。
+**Windows 11 公开测试版 · v0.15.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.15.0)。
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-setup.exe)** |
-| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-setup.exe)** |
+| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-setup.exe)** |
+| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-setup.exe)** |
 
-便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-portable.zip).
+便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-portable.zip).
 
 MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 更新版本请看[最新应用发布页](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest)。
@@ -120,7 +120,12 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 
 捕获、识别和翻译在本机运行。反馈表单会预览即将公开到 GitHub Issue 的 Markdown 正文、正文截图和你设为公开的文件。应用和 Windows 版本默认公开，可取消勾选。你选择发送的私密附件和诊断资料会加密，仅维护者可查看；Issue 关闭 30 天后，服务端会删除加密副本。
 
-**尚未发布 · 使用统计默认关闭。** 在支持此功能的版本中，你可以在**设置 → 隐私**预览并分享翻译会话次数，帮助我们决定先改进哪些语言和识别器。只统计开启后新开始的会话，包括遇到特定截图、显示器、识别、翻译或浮窗问题的会话次数。每天最多发送一次。统计不含字幕、截图、个人信息或安装标识。关闭后会取消待发送的统计。[查看统计内容](docs/USAGE.zh-CN.md#使用统计)。
+**使用统计默认关闭（尚未发布）。** 只有获准分享统计的稳定版会在你主动同意后发送摘要。在「设置 → 隐私」中点「统计详情」，可以查看统计项目并预览待发送的摘要。这些计数能帮助我们决定先改进哪些语言和识别器、先修复哪些问题。
+
+- **哪些会话计入统计。** 只统计最近一次开启分享后新开始、已完成并保存在本机的翻译会话。关闭日志时，应用不会保存新的会话记录用于统计。应用启动时会删除超过七天的会话记录。
+- **发送什么。** 每 24 小时最多发送一次。摘要按应用版本、处理器架构、语言组合、识别方案及其选择方式、实际使用的识别器、翻译硬件、首次切换识别器的原因和耗时区间汇总次数。另有[六类问题](docs/USAGE.zh-CN.md#使用统计)，每类在一次会话中最多计一次。摘要不含字幕原文、译文、截图、日志、个人信息、设备或安装标识。
+- **服务端保留什么。** 每份摘要都带有格式版本和随机编号。服务端用 IP 地址限制请求频率，不保存 IP 地址，统计后会丢弃摘要正文。为避免重试时重复计数，随机编号保留八天。每日汇总数据保留 13 个月。
+- **如何停止分享。** 在「设置 → 隐私」中关闭分享，就能取消待发送的摘要。本机记录在过期前仍可用于反馈。服务端已收到的计数无法撤回。再次开启分享也不会补发以前的记录。
 
 生产日志默认记录支持代码、耗时和计数，不记录字幕文字。
 本地日志设置可主动开启“详细”级别，在本机保留截图、OCR 文本和翻译结果，

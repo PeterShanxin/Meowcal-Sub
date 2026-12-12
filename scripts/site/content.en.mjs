@@ -105,7 +105,7 @@ export default {
           {
             term: "Translate between the languages you watch in",
             detail:
-              "Read Simplified or Traditional Chinese, Japanese, Korean, English, Spanish, French and German subtitles. Translate into 36 languages, including Indonesian. The upcoming version reads 22 subtitle sources; six use optional reader downloads. Quality varies by language pair.",
+              "Translate between Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French and German. The upcoming version supports 22 subtitle languages and 36 translation targets. The built-in reader covers 15 languages. Five optional packs cover seven more. Quality varies by language pair.",
           },
           {
             term: "Translate readable text beyond subtitles",
@@ -131,6 +131,7 @@ export default {
               "Text recognition (OCR)",
               "Translation inference",
               "The floating overlay",
+              "Session records (unreleased). The app deletes records older than seven days at startup. With logging off, it saves no new session records. Only completed sessions started after your latest opt-in and saved on this PC count toward usage statistics.",
             ],
           },
           {
@@ -139,7 +140,9 @@ export default {
               "Engine and model downloads for setup or repair, and subtitle readers you choose to install",
               "Windows recognition-language installation when needed",
               "Application update checks and downloads",
-              "Usage statistics are off by default. Where available, Settings → Privacy lets you preview and share session counts at most once a day to improve language and reader support. Only sessions started after you opt in count. We also count sessions affected by specific capture, display, recognition, translation or overlay problems. No subtitles, screenshots, personal data or installation identifiers are included. The service keeps daily totals for 13 months.",
+              "**Usage statistics are off by default (unreleased).** Only approved stable releases can share statistics, and only if you opt in. Choose **Usage details** in **Settings → Privacy** to preview a pending summary. Turn off sharing there to cancel pending sends. Counts already received cannot be withdrawn.",
+              `To help prioritize language support and fixes, the app sends [session counts](${SUB1_REPO}/blob/main/docs/USAGE.md#usage-statistics) at most once every 24 hours. These cover language pairs, readers, hardware, delays and six types of problems. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.`,
+              "The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps a random ID per summary for eight days to avoid counting retries twice and daily totals for 13 months.",
               "Before sending feedback, the app shows what anyone can see on GitHub. Only maintainers can open encrypted diagnostics. The service deletes its encrypted copy 30 days after the issue closes.",
             ],
           },
@@ -157,7 +160,7 @@ export default {
               "Windows 11 on x64 or ARM64.",
               "At least 8 GiB of system RAM reported by Windows, and 3 GiB free on the engine installation drive. Translation speed depends on your PC and the text.",
               "An internet connection for first-time setup, which downloads the local translation model, about 1.1 GB. If Hugging Face is unreachable, setup uses a verified mirror.",
-              "For Korean subtitles, or when you choose Windows OCR: the Windows recognition language for the original subtitles. The built-in PP-OCRv6 recognizer needs no Windows language.",
+              "Windows OCR needs the Windows recognition language for the original subtitles. The current release uses it for Korean. In the upcoming version, Automatic prefers the Korean pack when installed and tries Windows OCR if the pack is unavailable. Compatibility uses Windows OCR.",
             ],
           },
           {

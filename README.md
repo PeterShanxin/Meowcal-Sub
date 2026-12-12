@@ -39,14 +39,14 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 **[Install from Microsoft Store](https://apps.microsoft.com/detail/9NNK2X23VLWT)** for x64 or ARM64 and get updates through the Store. For standalone GitHub installers, choose your PC below.
 
-**Windows 11 public beta · v0.16.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.0).
+**Windows 11 public beta · v0.15.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.15.0).
 
 | Your PC | Installer |
 | --- | --- |
-| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-setup.exe)** |
-| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-setup.exe)** |
+| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-setup.exe)** |
+| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-setup.exe)** |
 
-Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-portable.zip).
+Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-portable.zip).
 
 MSI installers and `SHA256SUMS.txt` are on the release page. For newer versions,
 use [the latest application release](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest).
@@ -132,7 +132,12 @@ With the upcoming Core, Automatic measures two short translations on each eligib
 
 Capture, recognition, and translation run locally. The feedback form previews what will appear in your public GitHub issue, including Markdown, inline screenshots and files you choose to share. The app and Windows versions are included unless you clear them. Selected private attachments and diagnostics are encrypted for maintainers; the service deletes its encrypted copy 30 days after the issue closes.
 
-**Unreleased · usage statistics are off by default.** In supported builds, **Settings → Privacy** lets you preview and share counts of translation sessions at most once a day. This helps us decide which languages and readers to improve. Only sessions started after you opt in count. We also count sessions affected by specific capture, display, recognition, translation or overlay problems. They exclude subtitles, screenshots, personal data and installation identifiers. Turning sharing off cancels pending sends. [What goes into the summary](docs/USAGE.md#usage-statistics).
+**Usage statistics are off by default (unreleased).** Only approved stable releases can share statistics, and only if you opt in. In **Settings → Privacy**, choose **Usage details** to see the fields and preview any pending summary. The counts help us decide which languages, readers and reliability issues to work on first.
+
+- **What counts.** Only completed translation sessions started after your latest opt-in and saved on this PC count. With logging **Off**, the app saves no new session records for statistics. At startup it removes records older than seven days.
+- **What leaves your PC.** At most once every 24 hours, the app sends counts by app version, processor architecture, language pair, recognition profile and how it was chosen, reader used, translation hardware, first reason for switching readers and delay range. For each of [six types of problems](docs/USAGE.md#usage-statistics), a session counts at most once. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.
+- **What the service keeps.** Each summary includes a format version and a random ID. The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps the ID for eight days to avoid counting retries twice and daily totals for 13 months.
+- **How to stop.** Turn off sharing in **Settings → Privacy** to cancel pending sends. This leaves local records available for feedback until they expire. It cannot withdraw counts already received. Turning sharing back on skips older sessions.
 
 Production logs record support codes, timings, and counts, not subtitle text by default.
 The Local logs setting can opt into Verbose capture images, OCR text,
