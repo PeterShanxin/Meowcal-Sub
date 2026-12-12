@@ -88,6 +88,23 @@ impl Cue {
         self.last_at = Some(at_ms);
     }
 
+    /// Only the tracker can establish the overlap. For an already static
+    /// reading, ignore a single stray letter after a standalone separator
+    /// at that seam if and only if the entire original identity is restored.
+    pub(super) fn static_split(&self, left: &str, right: &str) -> Option<String> {
+        let (end, extra) = left.trim_end().char_indices().next_back()?;
+        let prefix = left[..end].trim_end();
+        let mut seam = prefix.chars().rev();
+        if !extra.is_ascii_alphabetic()
+            || !seam.next()?.is_ascii_punctuation()
+            || !seam.next()?.is_whitespace()
+        {
+            return None;
+        }
+        let joined = format!("{prefix} {right}");
+        (normalize(&joined) == self.anchor).then_some(joined)
+    }
+
     pub(super) fn missing(&mut self) {
         self.absent = true;
         self.pending.clear();

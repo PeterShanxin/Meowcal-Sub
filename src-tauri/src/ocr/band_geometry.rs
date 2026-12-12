@@ -37,6 +37,22 @@ pub(super) fn tolerance(boxes: &[LineBox]) -> f32 {
     BAND_TOLERANCE * heights[heights.len() / 2]
 }
 
+/// A split OCR line can read part of the right box twice. Require two
+/// word-sized boxes on the same baseline overlapping by about one glyph.
+/// All distances scale with character height, including the outer-edge check.
+pub(super) fn overlapping_split(a: LineBox, b: LineBox, span: (f32, f32)) -> bool {
+    let h = a.height.min(b.height);
+    let tolerance = h * 0.2;
+    let overlap = a.x + a.width - b.x;
+    a.width >= 2.0 * h
+        && b.width >= 2.0 * h
+        && (a.height - b.height).abs() <= tolerance
+        && (a.middle_y() - b.middle_y()).abs() <= tolerance
+        && (0.35 * h..=0.75 * h).contains(&overlap)
+        && (a.x - span.0).abs() <= tolerance
+        && (b.x + b.width - span.1).abs() <= tolerance
+}
+
 /// The horizontal span and vertical centre of the lines that share a band this
 /// frame, as `(left, right, centre_y)`.
 ///

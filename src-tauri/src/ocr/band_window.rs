@@ -80,6 +80,14 @@ impl TrackedBand {
         at_ms.saturating_sub(self.last_seen_ms) > retire_ms
     }
 
+    pub(super) fn static_span(&self, at_ms: u64) -> Option<(f32, f32)> {
+        let last = self.window.back()?;
+        (self.settled == Some(Verdict::Static)
+            && self.present
+            && at_ms.saturating_sub(last.at_ms) <= self.max_gap_ms)
+            .then_some((last.left, last.right))
+    }
+
     pub(super) fn missing(&mut self) {
         self.scattered_since = None;
         self.present = false;

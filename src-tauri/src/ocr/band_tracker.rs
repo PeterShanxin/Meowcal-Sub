@@ -24,6 +24,23 @@ use super::LineBox;
 /// to judge it on, so keeping the band would only preserve a stale verdict.
 const RETIRE_MS: u64 = WINDOW_MS;
 
+/// Identity is private to the tracker. The filter always forwards the
+/// original lines and rectangles for an admitted group.
+fn static_split_identity(
+    band: &TrackedBand,
+    texts: &[String],
+    boxes: &[LineBox],
+    lines: &[usize],
+    at_ms: u64,
+) -> Option<String> {
+    let [a, b] = *lines else { return None };
+    let span = band.static_span(at_ms)?;
+    if !super::band_geometry::overlapping_split(boxes[a], boxes[b], span) {
+        return None;
+    }
+    band.cue.static_split(texts.get(a)?, texts.get(b)?)
+}
+
 /// Remembers what each horizontal band has been doing.
 ///
 /// `at_ms` is supplied by the caller rather than read from a clock here, so the
@@ -79,12 +96,15 @@ impl BandTracker {
             }
         }
         for (band, lines) in per_band {
-            let text = lines
-                .iter()
-                .filter_map(|index| texts.get(*index))
-                .map(String::as_str)
-                .collect::<Vec<_>>()
-                .join(" ");
+            let text = static_split_identity(&self.bands[band], texts, boxes, &lines, at_ms)
+                .unwrap_or_else(|| {
+                    lines
+                        .iter()
+                        .filter_map(|&i| texts.get(i))
+                        .map(String::as_str)
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                });
             self.record(band, &text, boxes, &lines, at_ms);
             let (interval, width) = (self.frame_interval_ms, self.region_width);
             let tracked = &mut self.bands[band];
@@ -189,3 +209,7 @@ mod tests;
 #[cfg(test)]
 #[path = "band_cue_tests.rs"]
 mod cue_tests;
+
+#[cfg(test)]
+#[path = "band_split_tests.rs"]
+mod split_tests;
