@@ -53,6 +53,7 @@ $v6 = [Net.IPAddress]::IPv6Loopback.GetAddressBytes()
 function Get-WinEvent($Path, [switch]$Oldest) {
     New-Packet 21 10 $loopback $loopback
     New-Packet 22 27 $v6 $v6
+    New-Packet 23 11 ([uint32]12345) $loopback
     New-Packet 99 11 $loopback ([uint32]12345)
 }
 $counts = Get-UpgradeTraffic @{20='app';21='core';22='server'}
@@ -64,6 +65,9 @@ $counts.core.localBytes = 120
 Add-Traffic $counts.core 11 ([uint32]12345) $loopback 456
 Assert-Rejected { Assert-UpgradeTraffic $counts } 'external app traffic'
 if ($counts.core.receivedBytes -ne 456) { throw 'Missing download bytes.' }
+$workers = Get-UpgradeTraffic @{20='app';21='core';22='server';23='core'}
+Assert-Rejected { Assert-UpgradeTraffic $workers } 'external app traffic'
+if ($workers.core.receivedBytes -ne 120) { throw 'Second Core worker was not counted.' }
 
 # Exercise both restart checks with a synthetic controller and Core registration.
 $coreRoot = Join-Path $PSScriptRoot 'virtual'
@@ -72,26 +76,54 @@ $machine = 'x86_64'
 $identifier = 'com.meowcal.sub'
 $manifest = Get-Content "$PSScriptRoot/../../core/config/engine-manifest.v1.json" -Raw | ConvertFrom-Json
 $runtime = $manifest.runtimes | Where-Object architecture -eq $machine
-$result = @{}
+$result = @{webviews=@{};stage='old-start'}
+$launch = @{HasExited=$false}
+$store = $false
+function Get-NetTCPConnection { @{OwningProcess=1} }
+function Assert-BenchmarkEndpoint { $script:ownedEndpoint = $true }
+function Connect-AppWebView($Url) {
+    if (-not $script:ownedEndpoint) { throw 'Unchecked endpoint.' }
+}
 $processes = @{}
 $appPid = 20
 function Wait-Check($Expression) {}
-function Invoke-RestMethod($Uri,$TimeoutSec) { @{url=$page} }
+function Invoke-RestMethod($Uri,$TimeoutSec) { [pscustomobject]@{url=$page} }
 function Invoke-AppScript($Expression) {
     switch -Wildcard ($Expression) {
         '*get_settings*' { $fixture }
         '*getVersion*' { $version }
         '*usage_status*' { @{available=$false;enabled=$enabled;ask=$false} }
+        '*controller.engines.ready()*' { $script:readyCalled = $true }
+        '*wizard_test_translation*' {
+            if (-not $script:readyCalled) { throw 'Translation preceded readiness.' }
+            $script:sampleCalled = $true
+            return -not $script:sampleFailed
+        }
         default { $true }
     }
 }
-function Get-AssetProof($Path,$Expected) { @{sha256=$Expected.sha256;id='0x01'} }
+function Get-AssetProof($Path,$Expected) {
+    if (-not $script:sampleCalled) { throw 'The files are imported only on first readiness.' }
+    if ($script:missingArchive -and $Path -like '*.zip') { return @{present=$false} }
+    return @{present=$true;verified=$true;identified=$true;sha256=$Expected.sha256;id='0x01'}
+}
 function Get-Process($Name) {
-    if ($Name -eq 'meowcal-core') { [pscustomobject]@{Id=21; Path=(Join-Path $install 'resources\core\meowcal-core.exe')} }
+    if ($Name -eq 'meowcal-core') {
+        foreach ($child in 21,23) { [pscustomobject]@{Id=$child; Path=(Join-Path $install 'resources\core\meowcal-core.exe')} }
+        [pscustomobject]@{Id=24; Path='unrelated'}
+    }
     else { [pscustomobject]@{Id=22; Path=$engine.managedRuntime.executablePath} }
 }
 
 $page = 'http://tauri.localhost/'
+Wait-Page
+$webview = $result.webviews['old-start']
+if (-not $webview.connected -or -not $webview.ownerVerified -or $webview.mainCount -ne 1) {
+    throw 'Expected verified direct WebView.'
+}
+$launch.HasExited = $true
+Assert-Rejected { Wait-Page } 'exited'
+if ($result.webviews['old-start'].processAlive) { throw 'Missing early exit diagnostic.' }
 $engine = @{cpuOnly=$true;managedRuntime=@{}}
 $fixture = @{sourceLanguage='ja-JP';targetLanguage='en-US';autoCheckUpdates=$false;translation=@{localEngine=$engine}}
 $enabled = $false
@@ -100,9 +132,27 @@ foreach ($version in '0.15.0','0.16.0') {
     $base = Join-Path $coreRoot "sub1\production\$core\$machine"
     $engine.managedRuntime.modelPath = Join-Path $base "models\$($manifest.model.installDirectory)\$($manifest.model.artifact.fileName)"
     $engine.managedRuntime.executablePath = Join-Path $base "runtime\$($runtime.installDirectory)\llama-server.exe"
+    $script:readyCalled = $false
+    $script:sampleCalled = $false
     $check = Test-InstalledProfile $version $core
     if (-not $check.translated) { throw 'Translation not verified.' }
 }
+if ($result.after.beforeReady.model -or -not $result.after.model.reused -or -not $result.after.runtime.reused) {
+    throw 'Delayed model import was not verified.'
+}
+if ($processes.Count -ne 3 -or $processes[23] -ne 'core' -or $processes.ContainsKey(24)) {
+    throw 'Expected both app Core workers and only the installed inference server.'
+}
+$script:missingArchive = $true
+Assert-Rejected { Test-InstalledProfile $version $core } 'Asset could not be verified'
+if ($result.stage -ne '0.16.0-runtime' -or -not $result.after.translated -or -not $result.after.model.reused) {
+    throw 'Runtime failure lost independent evidence.'
+}
+$script:missingArchive = $false
+$script:sampleFailed = $true
+Assert-Rejected { Test-InstalledProfile $version $core } 'translation failed'
+if (-not $result.after.runtime.reused -or $result.after.translated) { throw 'Missing asset evidence after failure.' }
+$script:sampleFailed = $false
 $enabled = $true
 Assert-Rejected { Test-InstalledProfile $version $core } 'Statistics'
 $enabled = $false

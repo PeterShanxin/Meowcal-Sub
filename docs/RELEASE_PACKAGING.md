@@ -242,7 +242,11 @@ package replacement, separate from Microsoft Store certification and delivery.
 The old app completes Setup, restarts and translates with Japanese → English
 and CPU only. The candidate must reach Home without Setup, retain the same
 settings and profile, translate again, and report usage statistics unavailable
-and off. Official builds have separate consent tests. A disabled QA build
+and off. Check the registered paths before starting translation. Home can
+already show an installed engine while the files are still in the old Core
+folder. The probe uses the same readiness call as Start, then verifies the
+files after the sample translation. The report keeps each completed check
+if a later one fails. Official builds have separate consent tests. A disabled QA build
 cannot establish how an authorized production endpoint behaves.
 
 Inspect all four `upgrade493-result.json` reports. Require `passed` and `cleanup`
