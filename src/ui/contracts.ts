@@ -36,7 +36,6 @@ export type IconName =
   | "info"
   | "lock"
   | "paperclip"
-  | "pause"
   | "play"
   | "redo"
   | "ring"

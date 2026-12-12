@@ -46,7 +46,7 @@ meowcal-usage {
   }
 }
 
-.usage-panel label,
+.usage-heading,
 .usage-actions,
 .usage-dialog header {
   display: flex;
@@ -66,37 +66,32 @@ meowcal-usage {
   color: var(--danger);
 }
 
-.usage-invite {
-  display: flex;
-  align-items: center;
+.usage-heading {
+  justify-content: flex-start;
   flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.usage-heading .switch {
+  margin-inline-start: auto;
+}
+
+.usage-invite {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
   color: var(--text-2);
   font-size: var(--type-caption);
 }
 
-.usage-invite .link-button {
-  font: inherit;
-  min-height: 24px;
-}
-
-.usage-invite .icon {
-  width: 14px;
-  height: 14px;
-}
-
-.usage-invite .usage-motion {
-  display: none;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  place-items: center;
-}
-
 .usage-faces {
   display: grid;
-  width: 3em;
-  text-align: center;
+  align-items: center;
+  justify-items: start;
+  min-width: 5em;
+  line-height: 1.5;
+  white-space: nowrap;
+  font-family: "Segoe UI", "Segoe UI Symbol", "Microsoft YaHei UI", sans-serif;
 }
 
 .usage-faces span {
@@ -108,42 +103,42 @@ meowcal-usage {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-reduce-motion="true"]) .usage-motion {
-    display: grid;
-  }
-
   :root:not([data-reduce-motion="true"]) .usage-faces span {
-    animation: usage-expression 18s linear infinite;
-    animation-play-state: inherit;
+    animation: usage-expression 9.6s linear infinite;
   }
 
   :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(2) {
-    animation-delay: -12s;
+    animation-delay: -8s;
   }
-
   :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(3) {
-    animation-delay: -6s;
+    animation-delay: -6.4s;
   }
-}
-
-.usage-faces[data-paused] {
-  animation-play-state: paused;
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(4) {
+    animation-delay: -4.8s;
+  }
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(5) {
+    animation-delay: -3.2s;
+  }
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(6) {
+    animation-delay: -1.6s;
+  }
 }
 
 @keyframes usage-expression {
   0%,
-  31%,
+  15%,
   100% {
     opacity: 1;
   }
-  33.333%,
-  97.667% {
+  16.667%,
+  98.333% {
     opacity: 0;
   }
 }
 
 .usage-actions {
   flex-wrap: wrap;
+  margin-top: 4px;
 }
 
 .usage-actions .link-button {
@@ -151,10 +146,39 @@ meowcal-usage {
   padding-inline: 0;
 }
 
+.usage-panel:has(.usage-invite) .link-button {
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.usage-panel:has(.usage-invite) .link-button:hover {
+  color: var(--text-1);
+}
+
+.usage-actions .icon {
+  width: 14px;
+  height: 14px;
+}
+
 .usage-actions .secondary-button {
-  height: 34px;
+  height: 32px;
+  min-width: 90px;
   padding-inline: 12px;
   font-size: 13px;
+  border-radius: var(--radius-md);
+}
+
+.usage-actions .usage-agree:not(:disabled) {
+  color: var(--text-1);
+  background: color-mix(in srgb, var(--primary-fill) 24%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary-fill) 64%, var(--surface));
+  font-weight: 600;
+}
+
+.usage-actions .usage-agree:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary-fill) 34%, var(--surface));
 }
 
 .usage-dialog {

@@ -7,6 +7,8 @@ import { icon } from "./icons";
 import { showModalFrom } from "./motion";
 import "../styles/usage.css";
 
+const expressions = ["(•ᴗ•)", "(˶ᵔ ᵕ ᵔ˶)", "(｡•́‿•̀｡)", "(づ ◕‿◕)づ", "(≧▽≦)", "(✧ω✧)"];
+
 interface Status {
   available: boolean;
   enabled: boolean;
@@ -55,8 +57,6 @@ export class UsageStatistics extends LitElement {
   @state() private saving = false;
   @state() private preview?: string | null;
   @state() private previewFailed = false;
-  @state() private paused = false;
-  @state() private expanded = false;
   private generation = 0;
 
   constructor() {
@@ -116,36 +116,12 @@ export class UsageStatistics extends LitElement {
   }
 
   private invitation() {
-    const motion = this.paused ? t("Resume emoticons") : t("Pause emoticons");
-    return html`
-      <div class="usage-invite">
-        <span>${t("A note from the developer")}</span>
-        <span class="usage-faces" aria-hidden="true" ?data-paused=${this.paused}>
-          <span>(•‿•)</span><span>(^‿^)</span><span>(•◡•)</span>
-        </span>
-        <button
-          class="quiet-button usage-motion"
-          type="button"
-          aria-label=${motion}
-          title=${motion}
-          @click=${() => (this.paused = !this.paused)}
-        >
-          ${icon(this.paused ? "play" : "pause")}
-        </button>
-        <button
-          class="link-button"
-          type="button"
-          aria-expanded=${String(this.expanded)}
-          aria-controls="usage-purpose"
-          @click=${() => (this.expanded = !this.expanded)}
-        >
-          ${t("How does this help?")}${icon(this.expanded ? "chevron-down" : "chevron-right")}
-        </button>
-      </div>
-      <p id="usage-purpose" ?hidden=${!this.expanded}>
-        ${t("If a reader often fails on Japanese subtitles, I can test it first. Comparing delays by version and processor helps me spot slowdowns.")}
-      </p>
-    `;
+    return html`<span class="usage-invite">
+      <span>${t("Pretty please?")}</span>
+      <span class="usage-faces" aria-hidden="true">
+        ${expressions.map((face) => html`<span>${face}</span>`)}
+      </span>
+    </span>`;
   }
 
   private dialog() {
@@ -155,6 +131,13 @@ export class UsageStatistics extends LitElement {
         <form method="dialog"><button class="quiet-button">${t("Close")}</button></form>
       </header>
       <div class="usage-details">
+        <p>
+          ${t("For example, frequent recognition errors in Japanese tell us which reader to test first.")}
+        </p>
+        <p>
+          ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
+          ${t("Turn this off anytime in Settings → Privacy.")}
+        </p>
         <strong
           >${this.status?.enabled && this.status.available ? t("Your next summary") : t("Local preview only")}</strong
         >
@@ -189,15 +172,19 @@ export class UsageStatistics extends LitElement {
         : nothing;
     }
     const { available, enabled, ask } = this.status;
-    if (!ask && this.surface !== "settings") return nothing;
+    if ((!ask || !available) && this.surface !== "settings") return nothing;
     const home = this.surface === "home";
     return html`<div class="usage-panel">
       ${
         home
-          ? html`<strong>${t("Help improve Meowcal Sub?")}</strong>`
-          : html`<label>
-              <strong>${t("Share usage statistics")}</strong>
+          ? html`<div class="usage-heading">
+              <strong>${t("Help improve Meowcal Sub?")}</strong>${this.invitation()}
+            </div>`
+          : html`<div class="usage-heading">
+              <label for="usage-switch"><strong>${t("Share usage statistics")}</strong></label>
+              ${available && this.surface === "setup" ? this.invitation() : nothing}
               <input
+                id="usage-switch"
                 type="checkbox"
                 role="switch"
                 class="switch"
@@ -205,22 +192,24 @@ export class UsageStatistics extends LitElement {
                 ?disabled=${this.saving || !available}
                 @change=${(event: Event) => this.choose((event.target as HTMLInputElement).checked)}
               />
-            </label>`
+            </div>`
       }
       ${
         available
-          ? html`<p>
-              ${t("Counts by language, reader, delay and error help us prioritize fixes.")}
-              ${t("No subtitles, translations, screenshots, device IDs or personal data.")}
-              ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
-              ${this.surface === "settings" ? nothing : t("Turn this off anytime in Settings → Privacy.")}
-            </p>`
+          ? this.surface === "settings"
+            ? html`<p>
+                ${t("Counts by language, reader, delay and error help us prioritize fixes.")}
+                ${t("No subtitles, translations, screenshots, device IDs or personal data.")}
+                ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
+              </p>`
+            : html`<p>
+                ${t("Share language and timing stats without subtitles, translations, screenshots or device IDs.")}
+              </p>`
           : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`
       }
-      ${available && this.surface !== "settings" ? this.invitation() : nothing}
       <div class="usage-actions">
         <button type="button" class="link-button" @click=${this.showPreview}>
-          ${t("See exactly what is sent")}
+          ${this.surface === "settings" ? t("See exactly what is sent") : html`${t("Usage details")}${icon("chevron-right")}`}
         </button>
         ${
           home
@@ -235,11 +224,11 @@ export class UsageStatistics extends LitElement {
                 </button>
                 <button
                   type="button"
-                  class="secondary-button"
+                  class="secondary-button usage-agree"
                   ?disabled=${this.saving}
                   @click=${() => this.choose(true)}
                 >
-                  ${t("Share usage statistics")}
+                  ${t("Agree")}
                 </button>
               `
             : nothing
