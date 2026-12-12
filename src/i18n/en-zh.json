@@ -1,8 +1,7 @@
 {
   "Privacy": "隐私",
-  "Share usage statistics": "分享使用统计",
   "Help improve Meowcal Sub?": "愿意帮我们改进妙影吗？",
-  "Counts by language, reader, delay and error help us prioritize fixes.": "语言组合、识别器、翻译耗时和出错次数能帮我们决定先改进什么。",
+  "Share statistics on languages, readers, delays and errors.": "分享语言、识别器、耗时和错误等统计。",
   "No subtitles, translations, screenshots, device IDs or personal data.": "统计不含字幕原文、译文、截图、设备标识或个人信息。",
   "Pretty please?": "开发者球球",
   "Turn off anytime in Settings.": "可随时在设置中关闭",

@@ -94,6 +94,9 @@ for (const language of ["en", "zh-CN"]) {
       const zh = language === "zh-CN";
       const card = page.locator("meowcal-usage .usage-panel");
       await expect(card).toBeVisible();
+      await expect(card.locator(".usage-heading strong")).toHaveText(
+        zh ? "愿意帮我们改进妙影吗？" : "Help improve Meowcal Sub?",
+      );
       await expect(card).toContainText(
         zh ? "分享语言、耗时等统计" : "Share language and timing stats",
       );
@@ -101,6 +104,18 @@ for (const language of ["en", "zh-CN"]) {
         zh ? "不含字幕、译文或截图" : "No subtitles, translations or screenshots",
       );
       await expect(card).toContainText(zh ? "开发者球球" : "Pretty please?");
+      const bannerGap = () =>
+        page
+          .locator(".app-nav")
+          .evaluate(
+            (nav) =>
+              nav.getBoundingClientRect().top -
+              document.querySelector(".home-screen .usage-panel").getBoundingClientRect().bottom,
+          );
+      await expect.poll(bannerGap).toBeCloseTo(16, 0);
+      await page.setViewportSize({ width: 880, height: 720 });
+      await expect.poll(bannerGap).toBeCloseTo(16, 0);
+      await page.setViewportSize({ width: 680, height: 500 });
       await capture(page, language + "-home");
       const details = button(page, zh ? "统计详情" : "Usage details");
       await details.press("Enter");
@@ -120,10 +135,13 @@ for (const language of ["en", "zh-CN"]) {
       await button(page, zh ? "设置" : "Settings").click();
       await button(page, zh ? "隐私" : "Privacy").click();
       const toggle = page.getByRole("switch", {
-        name: zh ? "分享使用统计" : "Share usage statistics",
+        name: zh ? "愿意帮我们改进妙影吗？" : "Help improve Meowcal Sub?",
       });
       await expect(toggle).not.toBeChecked();
-      await expect(page.locator(".usage-invite")).toHaveCount(0);
+      const note = page.locator(".usage-actions .usage-invite");
+      await expect(note).toBeVisible();
+      await note.click();
+      await expect(toggle).not.toBeChecked();
       await capture(page, language + "-privacy");
       await button(page, zh ? "查看具体发送内容" : "See exactly what is sent").click();
       const dialog = page.getByRole("dialog");
@@ -138,12 +156,14 @@ for (const language of ["en", "zh-CN"]) {
       await button(page, zh ? "关闭" : "Close").click();
       expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([false]);
       await toggle.check();
+      await expect(note).toHaveCount(0);
       await button(page, zh ? "查看具体发送内容" : "See exactly what is sent").click();
       await expect(dialog.locator("pre")).toHaveText(body);
       await page.setViewportSize({ width: 800, height: 900 });
       await capture(page, language + "-summary");
       await button(page, zh ? "关闭" : "Close").click();
       await toggle.uncheck();
+      await expect(note).toBeVisible();
       expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([false, true, false]);
       await button(page, zh ? "首页" : "Home").click();
       await expect(card).toHaveCount(0);
@@ -154,14 +174,21 @@ for (const language of ["en", "zh-CN"]) {
     await open(page, { setup: true, language });
     const toggle = page.getByRole("switch");
     await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAccessibleName(
+      language === "zh-CN" ? "愿意帮我们改进妙影吗？" : "Help improve Meowcal Sub?",
+    );
+    await expect(toggle).toHaveAccessibleDescription(
+      language === "zh-CN" ? /分享语言/ : /Share language/,
+    );
     await expect(toggle).not.toBeChecked();
     await expect(button(page, language === "en" ? "Open app" : "打开应用")).toBeEnabled();
-    await expect(page.locator(".usage-invite")).toBeVisible();
+    await expect(page.locator(".usage-actions .usage-invite")).toBeVisible();
     await page.locator(".usage-faces").click();
     await expect(toggle).not.toBeChecked();
     expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([]);
     await capture(page, language + "-setup");
     await toggle.check();
+    await expect(page.locator(".usage-invite")).toHaveCount(0);
     await toggle.uncheck();
     expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([true, false]);
   });
@@ -231,6 +258,7 @@ test("a gated build does not ask and keeps the local preview available", async (
   await button(page, "Settings").click();
   await button(page, "Privacy").click();
   await expect(page.getByRole("switch")).toBeDisabled();
+  await expect(page.locator(".usage-invite")).toHaveCount(0);
   await expect(page.locator("meowcal-usage")).toContainText("No usage statistics are sent");
   await page.evaluate(() => {
     window.usageTest.body = null;

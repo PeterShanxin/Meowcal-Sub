@@ -282,7 +282,7 @@ languages, subtitle style, and other preferences before editing.
 | **Advanced → Recognition quality** | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**. | Use **Accurate** for hard-to-read text if your PC has spare capacity. |
 | **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release). | Run it at any time. It tries local recovery first and offers **Download needed files** when required. |
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
-| **Privacy → Share usage statistics** (unreleased) | Off by default. Review the fields before choosing. | [What is shared](#usage-statistics). |
+| **Privacy → Help improve Meowcal Sub?** (unreleased) | Off by default. Review the fields before choosing. | [What is shared](#usage-statistics). |
 | **Developer options → Developer mode** | Shows **Show subtitle diagnostics**, the engine phase, and the support code. | For troubleshooting only. |
 
 **Unreleased.** Under **Settings → Engine and updates → Recognition languages**,
@@ -430,7 +430,7 @@ app. The Download and install action is unchanged.
 **Unreleased.** Sharing is off by default. Where available, Setup asks once on
 the last step. If you already have Meowcal Sub, you can dismiss the one-time
 Home card with **No thanks**. Skipping the question keeps sharing off.
-Use **Settings → Privacy → Share usage statistics** to change your choice.
+Use **Settings → Privacy → Help improve Meowcal Sub?** to change your choice.
 A disabled switch means this build cannot send statistics.
 
 Choose **Usage details** on either invitation or **See exactly what is sent**

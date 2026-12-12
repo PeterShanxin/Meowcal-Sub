@@ -182,10 +182,10 @@ export class UsageStatistics extends LitElement {
               <strong>${t("Help improve Meowcal Sub?")}</strong>${this.invitation()}
             </div>`
           : html`<div class="usage-heading">
-              <label for="usage-switch"><strong>${t("Share usage statistics")}</strong></label>
-              ${available && this.surface === "setup" ? this.invitation() : nothing}
+              <label for="usage-switch"><strong>${t("Help improve Meowcal Sub?")}</strong></label>
               <input
                 id="usage-switch"
+                aria-describedby="usage-disclosure"
                 type="checkbox"
                 role="switch"
                 class="switch"
@@ -198,15 +198,17 @@ export class UsageStatistics extends LitElement {
       ${
         available
           ? this.surface === "settings"
-            ? html`<p>
-                ${t("Counts by language, reader, delay and error help us prioritize fixes.")}
+            ? html`<p id="usage-disclosure">
+                ${t("Share statistics on languages, readers, delays and errors.")}
                 ${t("No subtitles, translations, screenshots, device IDs or personal data.")}
                 ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
               </p>`
-            : html`<p>
+            : html`<p id="usage-disclosure">
                 ${t("Share language and timing stats. No subtitles, translations or screenshots.")}
               </p>`
-          : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`
+          : html`<p id="usage-disclosure">
+              ${t("Sharing is unavailable in this build. No usage statistics are sent.")}
+            </p>`
       }
       <div class="usage-actions">
         <div class="usage-options">
@@ -215,6 +217,7 @@ export class UsageStatistics extends LitElement {
           </button>
           ${this.surface === "settings" ? nothing : html`<span class="usage-reassurance">${t("Turn off anytime in Settings.")}</span>`}
         </div>
+        ${!home && available && !enabled ? this.invitation() : nothing}
         ${
           home
             ? html`

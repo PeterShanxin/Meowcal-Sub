@@ -15,7 +15,16 @@ meowcal-usage {
 }
 
 .home-screen:has(.usage-panel) {
-  padding-top: max(12px, calc(50vh - 246px));
+  padding-top: max(12px, calc(50vh - 218px));
+  padding-bottom: 16px;
+}
+
+.home-content:has(.usage-panel) {
+  flex: 1 0 auto;
+}
+
+.home-content > meowcal-usage {
+  margin-top: auto;
 }
 
 .home-content:has(.usage-panel) .home-title,
@@ -23,7 +32,7 @@ meowcal-usage {
   min-height: 0;
 }
 
-.usage-panel:has(.usage-invite) {
+.usage-panel:has(.usage-reassurance) {
   gap: 4px;
   padding: 10px 12px;
 }
@@ -40,7 +49,7 @@ meowcal-usage {
   .home-content .usage-panel {
     margin-top: 8px;
   }
-  .usage-panel:has(.usage-invite) {
+  .usage-panel:has(.usage-reassurance) {
     gap: 2px;
     padding: 8px 10px;
   }
@@ -72,7 +81,7 @@ meowcal-usage {
   gap: 2px 12px;
 }
 
-.usage-heading:not(:has(.usage-invite)) .switch,
+.usage-heading .switch,
 .usage-invite {
   margin-inline-start: auto;
 }
@@ -142,6 +151,10 @@ meowcal-usage {
   margin-top: 4px;
 }
 
+.usage-actions .usage-invite {
+  flex-shrink: 0;
+}
+
 .usage-options {
   display: flex;
   flex: 1 1 0;
@@ -160,14 +173,14 @@ meowcal-usage {
   padding-inline: 0;
 }
 
-.usage-panel:has(.usage-invite) .link-button {
+.usage-panel:has(.usage-reassurance) .link-button {
   gap: 2px;
   font-size: 13px;
   font-weight: 500;
   color: var(--text-2);
 }
 
-.usage-panel:has(.usage-invite) .link-button:hover {
+.usage-panel:has(.usage-reassurance) .link-button:hover {
   color: var(--text-1);
 }
 
