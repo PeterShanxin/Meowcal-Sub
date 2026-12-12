@@ -108,7 +108,10 @@ export function renderHome(
           ${hasSavedArea ? html`<button class="primary-button home-saved-action" type="button" @click=${actions.onStartSaved} aria-keyshortcuts=${shortcuts?.startSaved.replace("Ctrl+", "Control+") ?? nothing} ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}>${icon("play")}<span>${t("Start with saved area")}</span>${shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.startSaved}</kbd>` : nothing}</button>` : nothing}
         </div>
         ${
-          presentation.supportLine || presentation.supportCode
+          presentation.supportLine ||
+          presentation.supportCode ||
+          presentation.action === "repair" ||
+          snapshot.captureWarning
             ? html`<p class=${`support-line tone-${presentation.supportTone}`}>
                 ${presentation.supportLine}
                 ${

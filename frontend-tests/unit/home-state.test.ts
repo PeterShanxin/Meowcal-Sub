@@ -144,11 +144,9 @@ describe("deriveHomePresentation", () => {
     expect(result.action).toBe(action);
     expect(result.statusLabel).toBe(statusLabel);
     expect(result.actionLabel).toBeTruthy();
-    if (action === "start") {
+    // A line under the button only carries what the rest of Home does not say (#522).
+    if (!result.supportCode && input.engine?.phase !== "backendUnavailable")
       expect(result.supportLine).toBe("");
-    } else {
-      expect(result.supportLine).toBeTruthy();
-    }
   });
 
   it("keeps preparing disabled and never offers start", () => {
@@ -214,14 +212,14 @@ describe("deriveHomePresentation", () => {
 });
 
 describe("Home capture warnings", () => {
-  it("keeps a healthy session running with stable support text", () => {
+  it("keeps a healthy session running without a support line", () => {
     const result = deriveHomePresentation(snapshot({ running: true }));
     expect(result).toMatchObject({
       state: "running",
       statusLabel: "Running",
       action: "stop",
       actionDisabled: false,
-      supportLine: "Overlay active · Local processing",
+      supportLine: "",
       supportTone: "success",
     });
   });

@@ -283,9 +283,11 @@ test("a notification leaves the running controls clear in a short window", async
   await page.setViewportSize({ width: 560, height: 430 });
   await openMain(page);
   await page.evaluate(() =>
-    document
-      .querySelector("meowcal-app")
-      .controller.publish({ running: true, notice: "Translation started" }),
+    document.querySelector("meowcal-app").controller.publish({
+      running: true,
+      notice: "Translation started",
+      captureWarning: "Using GDI fallback - video content may not capture correctly",
+    }),
   );
   const action = await page.getByRole("button", { name: "Stop translation" }).boundingBox();
   const status = page.locator(".support-line");
@@ -399,7 +401,7 @@ test("healthy waiting preserves Home's running controls and support text", async
     app.emit("subtitle-activity", { sessionId: app.sessionId, captureId: 60, state: "waiting" });
   });
   await expect(page.getByRole("heading", { name: "Subtitles are live" })).toBeVisible();
-  await expect(page.locator(".support-line")).toContainText("Overlay active · Local processing");
+  await expect(page.locator(".support-line")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.locator(".region-row")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();

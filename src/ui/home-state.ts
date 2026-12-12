@@ -37,7 +37,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: t("Checking this PC…"),
       actionIcon: "spinner",
       actionDisabled: true,
-      supportLine: t("Everything stays on this PC"),
+      supportLine: "",
       supportTone: "neutral",
     };
   }
@@ -55,9 +55,9 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: snapshot.busy === "stopping" ? t("Stopping…") : t("Stop translation"),
       actionIcon: "stop",
       actionDisabled: snapshot.busy !== "idle",
-      supportLine:
-        [readerLine, warning && describeCaptureWarning(warning)].filter(Boolean).join(" · ") ||
-        t("Overlay active · Local processing"),
+      supportLine: [readerLine, warning && describeCaptureWarning(warning)]
+        .filter(Boolean)
+        .join(" · "),
       supportTone: warning || readerLine ? "warning" : "success",
     };
   }
@@ -81,7 +81,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: t("Starting…"),
       actionIcon: "spinner",
       actionDisabled: true,
-      supportLine: t("Preparing the engine on this PC"),
+      supportLine: "",
       supportTone: "neutral",
     };
   }
@@ -107,12 +107,12 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       state: "notReady",
       statusLabel: t("Setup needed"),
       title: t("Set up private translation"),
-      description: t("A guided setup downloads and tests the translation engine."),
+      description: t("A guided setup downloads and tests the translation engine, about 1.1 GB."),
       action: "setup",
       actionLabel: t("Set up translation"),
       actionIcon: "download",
       actionDisabled: false,
-      supportLine: t("Engine not installed · about 1.1 GB"),
+      supportLine: "",
       supportTone: "warning",
     };
   }
@@ -130,8 +130,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: phase === "busy" ? t("Waiting for engine…") : t("Preparing engine…"),
       actionIcon: "spinner",
       actionDisabled: true,
-      supportLine:
-        phase === "busy" ? t("Engine operation in progress") : t("Preparing the engine on this PC"),
+      supportLine: "",
       supportTone: "neutral",
     };
   }
@@ -147,7 +146,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: t("Check & Repair"),
       actionIcon: "wrench",
       actionDisabled: false,
-      supportLine: supportCode ? t("Support code") : t("Engine check failed · Repair available"),
+      supportLine: supportCode ? t("Support code") : "",
       supportCode,
       supportTone: "danger",
     };
@@ -167,7 +166,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
         actionLabel: offer ? packLabel(offer) : t("Reader unavailable"),
         actionIcon: "text",
         actionDisabled: !offer || snapshot.busy !== "idle",
-        supportLine: offer ? t("Reader download needed") : t("No reader for this profile"),
+        supportLine: "",
         supportTone: "warning",
       };
     return {
@@ -179,7 +178,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: t("Install recognition language"),
       actionIcon: "text",
       actionDisabled: snapshot.busy !== "idle",
-      supportLine: t("Recognition language missing"),
+      supportLine: "",
       supportTone: "warning",
     };
   }
