@@ -63,7 +63,7 @@ pub(crate) fn fingerprint(paths: &HyMtInstallPaths) -> String {
     let mut hash = Sha256::new();
     // Increment with changes to the probes or scoring. Artifact and launch policy pins
     // are already part of the embedded manifests.
-    hash.update(b"automatic-v2");
+    hash.update(b"automatic-v3");
     hash.update(crate::protocol::CORE_VERSION);
     hash.update(include_bytes!("../config/engine-manifest.v1.json"));
     hash.update(include_bytes!("../config/snapdragon-htp.v1.json"));
@@ -154,22 +154,40 @@ pub(crate) fn claim(path: &Path) -> bool {
         && File::create_new(path).is_ok()
 }
 
+// Score the slower of two warm probes. This is not a request timeout.
+const WARM_CUE_BUDGET_MS: u64 = 400;
+
 pub(crate) fn select(trials: &[Trial]) -> Option<Backend> {
-    let fastest = trials.iter().map(|t| t.latency_ms).min()?;
-    // Within half again the fastest warm cue, every lane keeps up with subtitles.
-    // There, CPU competition with capture and OCR matters more than a faster cue,
-    // so prefer less worker CPU time and private commit, then lower latency.
-    trials
+    let lightest = trials
         .iter()
-        .filter(|t| t.latency_ms <= fastest.saturating_mul(150) / 100)
+        .filter(|t| t.latency_ms <= WARM_CUE_BUDGET_MS)
         .min_by_key(|t| {
             (
                 t.cpu_ms.unwrap_or(u64::MAX) / 25,
                 t.private_mib.unwrap_or(u64::MAX) / 64,
                 t.latency_ms,
             )
-        })
-        .map(|t| t.backend)
+        });
+    let (winner, reason) = if let Some(trial) = lightest {
+        (
+            trial,
+            "lowest worker CPU, memory, then latency within budget",
+        )
+    } else {
+        // An accelerator must beat the CPU baseline when all lanes are slow.
+        let fastest = trials
+            .iter()
+            .min_by_key(|t| (t.latency_ms, t.backend != Backend::Cpu))?;
+        (
+            fastest,
+            "no backend met budget, fastest latency with CPU winning ties",
+        )
+    };
+    eprintln!(
+        "Automatic warm cue budget {WARM_CUE_BUDGET_MS} ms: {} ({reason})",
+        winner.backend.as_str()
+    );
+    Some(winner.backend)
 }
 
 #[cfg(windows)]
@@ -284,12 +302,36 @@ mod tests {
     }
 
     #[test]
-    fn slower_lane_only_wins_inside_the_keep_up_band() {
+    fn warm_budget_is_absolute_and_inclusive() {
         let cpu = trial(Backend::Cpu, 100, 1000, 100);
-        let mut npu = trial(Backend::Npu, 150, 200, 10);
+        let mut npu = trial(Backend::Npu, 400, 200, 10);
         assert_eq!(select(&[cpu.clone(), npu.clone()]), Some(Backend::Npu));
-        npu.latency_ms = 151;
+        npu.latency_ms = 401;
         assert_eq!(select(&[cpu, npu]), Some(Backend::Cpu));
+    }
+
+    #[test]
+    fn missed_budget_prefers_speed_and_cpu_on_a_tie() {
+        let mut cpu = trial(Backend::Cpu, 450, 1000, 3000);
+        let gpu = trial(Backend::Gpu, 450, 200, 10);
+        assert_eq!(select(&[gpu.clone(), cpu.clone()]), Some(Backend::Cpu));
+        cpu.latency_ms = 451;
+        assert_eq!(select(&[cpu, gpu.clone()]), Some(Backend::Gpu));
+        let npu = trial(Backend::Npu, 540, 150, 1);
+        assert_eq!(select(&[npu, gpu]), Some(Backend::Gpu));
+        assert_eq!(select(&[]), None);
+    }
+
+    #[test]
+    fn qualifying_trials_prefer_cpu_time_then_memory_then_latency() {
+        let cpu = trial(Backend::Cpu, 150, 1400, 3000);
+        let npu = trial(Backend::Npu, 300, 148, 500);
+        let mut gpu = trial(Backend::Gpu, 200, 1900, 510);
+        assert_eq!(select(&[cpu, npu.clone(), gpu.clone()]), Some(Backend::Npu));
+        gpu.private_mib = Some(150);
+        assert_eq!(select(&[npu.clone(), gpu.clone()]), Some(Backend::Gpu));
+        gpu.cpu_ms = None;
+        assert_eq!(select(&[gpu, npu]), Some(Backend::Npu));
     }
 
     #[test]
