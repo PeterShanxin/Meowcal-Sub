@@ -6,7 +6,7 @@ import { subtitleCatalog } from "../subtitle-catalog.ts";
 
 const body = JSON.stringify(
   JSON.parse(
-    readFileSync(new URL("../../services/feedback/usage-example.v1.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../../services/feedback/usage-example.v2.json", import.meta.url), "utf8"),
   ),
 );
 
@@ -59,7 +59,7 @@ async function open(page, { available = true, language = "en", setup = false } =
           if (ask) state.asked = true;
           return { available, ask, enabled: state.enabled };
         }
-        if (method === "usage_preview") return state.body;
+        if (method === "usage_preview") return available && state.enabled ? state.body : null;
         if (method === "usage_choose") {
           if (state.fail) throw new Error("Save failed");
           state.decisions.push(args.enabled);
@@ -87,7 +87,7 @@ const button = (page, name) => page.getByRole("button", { name, exact: true });
 
 for (const language of ["en", "zh-CN"]) {
   test(
-    language + " Home asks once and Privacy shows the exact preview without opting in",
+    language + " Home asks once and Privacy previews only new opted-in sessions",
     async ({ page }) => {
       await open(page, { language });
       const zh = language === "zh-CN";
@@ -107,14 +107,21 @@ for (const language of ["en", "zh-CN"]) {
       await button(page, zh ? "查看具体发送内容" : "See exactly what is sent").click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText(zh ? "仅在本机预览" : "Local preview only");
-      await expect(dialog.locator("pre")).toHaveText(body);
-      await expect(dialog.locator("dt")).toHaveCount(8);
+      await expect(dialog).toContainText(zh ? "目前没有待统计" : "No new sessions");
+      await expect(dialog.locator("pre")).toHaveCount(0);
+      await expect(dialog.locator("dt")).toHaveCount(9);
+      await expect(dialog).toContainText(
+        zh ? "每种问题每次会话最多计一次" : "Each session counts once per issue",
+      );
       await expect(dialog.locator("dd").last()).toContainText(zh ? "没有计时" : "no timing");
-      await page.setViewportSize({ width: 800, height: 760 });
-      await capture(page, language + "-summary");
       await button(page, zh ? "关闭" : "Close").click();
       expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([false]);
       await toggle.check();
+      await button(page, zh ? "查看具体发送内容" : "See exactly what is sent").click();
+      await expect(dialog.locator("pre")).toHaveText(body);
+      await page.setViewportSize({ width: 800, height: 900 });
+      await capture(page, language + "-summary");
+      await button(page, zh ? "关闭" : "Close").click();
       await toggle.uncheck();
       expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([false, true, false]);
       await button(page, zh ? "首页" : "Home").click();
@@ -146,7 +153,7 @@ test("a gated build does not ask and keeps the local preview available", async (
     window.usageTest.body = null;
   });
   await button(page, "See exactly what is sent").click();
-  await expect(page.getByRole("dialog")).toContainText("No saved sessions");
+  await expect(page.getByRole("dialog")).toContainText("No new sessions");
   expect(await page.evaluate(() => window.usageTest.asked)).toBe(false);
 });
 

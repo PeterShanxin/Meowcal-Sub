@@ -68,11 +68,23 @@ Usage statistics are **off until the user turns them on**.
   reason, plus end-to-end latency counts in fixed buckets. Other fields of the
   record stay in feedback. A field is added only when a named product decision
   needs it, with a new schema version.
-- **On and off.** While the switch is on, each send summarizes the local
-  session records not yet sent. The summary holds only the counts above, so
-  records kept before the switch was turned on may be included. Turning the
-  switch off cancels any pending send. It does not delete local records:
-  feedback reports still use them, and the seven-day retention removes them.
+- **Amendment, 2026-12-12 (#491).** To prioritize reliability fixes, schema 2
+  adds counts of sessions affected by six fixed in-session error codes from
+  feedback diagnostics. Count each code once per affected session and divide
+  only by schema 2 sessions. Exclude free text, paths, raw errors and request
+  bodies. The [schema](../../services/feedback/USAGE_SCHEMA.md) lists the codes.
+- **On and off.** Count only completed sessions started during the current
+  period of consent in a separately authorized stable release. Exclude tests,
+  internal QA, candidates, development and evaluation runs. Turning the switch
+  off cancels pending sends and clears eligibility. Feedback records remain
+  local for seven days. Enabling again never backfills older records.
+- **Downloads.** An install command can use a cache, fetch several artifacts
+  or retry. It cannot measure download attempts. A future schema would need
+  a Core event for each actual uncached transfer started after consent, a
+  fixed artifact category and one terminal result (success, failure or
+  cancellation). Define retry grouping and count only these measured attempts
+  in the denominator. Keep URLs and raw responses out. Earlier installs,
+  including first setup before consent, cannot be reconstructed.
 - **Sending.** At most once a day, without an installation identifier. The
   schema is versioned and owned by the receiver in `services/feedback`.
 - **Receiving.** The receiver validates the schema, adds the counts to daily

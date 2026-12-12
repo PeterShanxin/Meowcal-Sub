@@ -36,7 +36,7 @@ const SAVE_INTERVAL: Duration = Duration::from_secs(30);
 static CURRENT: Mutex<Option<Tracker>> = Mutex::new(None);
 
 enum Write {
-    Save(PathBuf, Box<Record>),
+    Save(PathBuf, Box<Record>, Option<SystemTime>),
     Clear,
 }
 
@@ -51,18 +51,6 @@ static WRITER: Mutex<Writer> = Mutex::new(Writer {
     pending: VecDeque::new(),
     active: false,
 });
-
-// A periodically saved snapshot can still change. Wait for the final
-// snapshot to reach disk before including this session in usage counts.
-fn active_file() -> Option<PathBuf> {
-    let current = lock_or_recover(&CURRENT);
-    let tracker = current.as_ref()?;
-    if tracker.ended.is_none() || lock_or_recover(&WRITER).active {
-        tracker.file.clone()
-    } else {
-        None
-    }
-}
 
 fn with_session<R>(session_id: u64, update: impl FnOnce(&mut Tracker) -> R) -> Option<R> {
     let mut current = lock_or_recover(&CURRENT);
@@ -87,7 +75,12 @@ fn log_dir() -> Option<PathBuf> {
 
 fn save_later(tracker: &Tracker) {
     if let Some(path) = &tracker.file {
-        queue(Write::Save(path.clone(), Box::new(tracker.snapshot())));
+        let finished = tracker.ended.map(|_| tracker.started_at);
+        queue(Write::Save(
+            path.clone(),
+            Box::new(tracker.snapshot()),
+            finished,
+        ));
     }
 }
 
@@ -96,9 +89,9 @@ fn queue(change: Write) {
     match &change {
         Write::Clear => writer.pending.clear(),
         Write::Save(..) if crate::logging_settings::is_off() => return,
-        Write::Save(path, _) => {
+        Write::Save(path, ..) => {
             // A slow disk needs only the newest pending snapshot per session.
-            if matches!(writer.pending.back(), Some(Write::Save(last, _)) if last == path) {
+            if matches!(writer.pending.back(), Some(Write::Save(last, ..)) if last == path) {
                 writer.pending.pop_back();
             }
         }
@@ -122,9 +115,12 @@ fn flush_pending() {
         };
         drop(writer);
         match change {
-            Write::Save(path, record) => {
-                if store::persist(&path, &record, crate::logging_settings::is_off()).is_err() {
+            Write::Save(path, record, finished) => {
+                let off = crate::logging_settings::is_off();
+                if store::persist(&path, &record, off).is_err() {
                     tracing::warn!("Runtime Diagnostics could not be saved");
+                } else if let Some(started) = finished.filter(|_| !off) {
+                    usage::completed(&path, &record, started);
                 }
             }
             Write::Clear => {
@@ -185,6 +181,9 @@ pub(crate) fn failure(session_id: u64, code: &str) {
 
 pub(crate) fn end(session_id: u64) {
     with_session(session_id, |tracker| {
+        if tracker.ended.is_some() {
+            return;
+        }
         tracker.finish();
         save_later(tracker);
     });

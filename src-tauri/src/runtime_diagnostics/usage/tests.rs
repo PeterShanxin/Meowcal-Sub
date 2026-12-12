@@ -1,5 +1,7 @@
 //! No native profiles, listeners or network requests. All state is scoped to
 //! a throwaway directory and every send goes through an injected fake.
+mod privacy;
+
 use super::super::{
     fixture,
     record::{Architecture, Channel, FallbackReason, ReaderRef, Record},
@@ -17,7 +19,7 @@ fn record() -> Record {
     let mut record = fixture();
     record.channel = Channel::Direct;
     record.architecture = Architecture::Arm64;
-    record.app_version = "0.16.0".into();
+    record.app_version = env!("CARGO_PKG_VERSION").into();
     record.source_tag = "ru".into();
     record.actual_reader = ReaderRef::parse("pack:eslav");
     record
@@ -35,17 +37,19 @@ fn sandbox() -> impl std::ops::Deref<Target = Files> {
 }
 
 fn save(files: &Files, session: u64) -> PathBuf {
+    let started = SystemTime::now();
     let file = store::file_in(&files.logs, "usage-test", session);
     let mut current = record();
     current.channel = files.channel;
     store::persist(&file, &current, false).unwrap();
+    files.enroll(&file, &current, started).unwrap();
     file
 }
 
 #[test]
 fn receiver_fixture_matches_the_exact_allowlist_and_bucket_boundaries() {
     let expected: Value = serde_json::from_str(include_str!(
-        "../../../../services/feedback/usage-example.v1.json"
+        "../../../../services/feedback/usage-example.v2.json"
     ))
     .unwrap();
     let sessions: Vec<_> = [
@@ -61,7 +65,12 @@ fn receiver_fixture_matches_the_exact_allowlist_and_bucket_boundaries() {
     .enumerate()
     .map(|(i, latency)| {
         let mut current = record();
+        current.app_version = "0.16.0".into();
         current.latency.end_to_end_ms = latency;
+        current.error_counts.insert("PRIVATE_TOKEN".into(), 42);
+        if i == 0 {
+            current.error_counts.insert("OCR_FAILED".into(), 900);
+        }
         current.fallback_reasons = vec![FallbackReason::PackMissing, FallbackReason::InitFailed];
         (format!("local-key-{i}"), current)
     })
@@ -78,6 +87,8 @@ fn receiver_fixture_matches_the_exact_allowlist_and_bucket_boundaries() {
 #[test]
 fn untrusted_fields_are_never_copied_from_a_local_file() {
     let files = sandbox();
+    let (cancel, _) = watch::channel(false);
+    choose(&files, &cancel, true).unwrap();
     let file = save(&files, 1);
     let mut bad = record();
     bad.actual_reader = ReaderRef::parse("pack:private-user-name");
@@ -95,7 +106,7 @@ fn untrusted_fields_are_never_copied_from_a_local_file() {
     save(&files, 2);
     let preview = files.preview(SystemTime::now()).unwrap().unwrap();
     assert!(!preview.contains("fictional-model"));
-    assert!(!preview.contains("TRANSLATION_TIMEOUT"));
+    assert!(preview.contains("TRANSLATION_TIMEOUT"));
     assert!(!preview.contains("local-key"));
 }
 
@@ -130,7 +141,7 @@ fn the_build_gate_is_closed_until_deployment_and_store_disclosure() {
         assert!(destination_for(profile, false, true).is_none());
         assert_eq!(
             destination_for(profile, true, true).unwrap().as_str(),
-            "https://example.test/v1/usage"
+            "https://example.test/v2/usage"
         );
         assert_eq!(
             destination_for(profile, true, false).is_none(),
@@ -174,13 +185,13 @@ async fn default_off_even_after_preview_and_malformed_consent_fails_closed() {
     let (cancel, _) = watch::channel(false);
     save(&files, 1);
     let now = SystemTime::now();
-    assert!(files.preview(now).unwrap().is_some());
+    assert!(files.preview(now).unwrap().is_none());
     deliver(files.clone(), cancel.subscribe(), now, |_| async {
         panic!("sent while off")
     })
     .await
     .unwrap();
-    fs::write(files.state.join("usage-v1.json"), b"broken").unwrap();
+    fs::write(files.state.join("usage-v2.json"), b"broken").unwrap();
     assert!(deliver(files.clone(), cancel.subscribe(), now, |_| async {
         panic!("sent without consent")
     })
@@ -190,17 +201,17 @@ async fn default_off_even_after_preview_and_malformed_consent_fails_closed() {
 
 #[tokio::test]
 async fn preview_matches_send_and_each_session_counts_once_after_restart() {
-    for channel in [Channel::Direct, Channel::Store] {
+    for channel in [Channel::Direct, Channel::Store, Channel::Portable] {
         let sandbox = sandbox();
         let files = Files {
             channel,
             ..sandbox.clone()
         };
         let (cancel, _) = watch::channel(false);
+        choose(&files, &cancel, true).unwrap();
         let first = save(&files, 1);
         let now = SystemTime::now() + Duration::from_secs(2);
         let preview = files.preview(now).unwrap().unwrap();
-        choose(&files, &cancel, true).unwrap();
         save(&files, 2);
         let mut sent = None;
         deliver(files.clone(), cancel.subscribe(), now, |body| {
@@ -247,10 +258,10 @@ async fn preview_matches_send_and_each_session_counts_once_after_restart() {
 async fn turning_off_drops_an_in_flight_send_and_preserves_feedback() {
     let files = sandbox();
     let (cancel, _) = watch::channel(false);
+    choose(&files, &cancel, true).unwrap();
     let file = save(&files, 1);
     let now = SystemTime::now();
-    choose(&files, &cancel, true).unwrap();
-    let expected = files.preview(now).unwrap();
+    assert!(files.preview(now).unwrap().is_some());
     let (began, started) = tokio::sync::oneshot::channel();
     let task = tokio::spawn(deliver(
         files.clone(),
@@ -273,16 +284,16 @@ async fn turning_off_drops_an_in_flight_send_and_preserves_feedback() {
     assert!(!status(&files, true, true).unwrap().enabled);
     assert!(files.reserve(now + DAY).unwrap().is_none());
     choose(&files, &cancel, true).unwrap();
-    assert_eq!(files.preview(now + DAY).unwrap(), expected);
+    assert!(files.preview(now + DAY).unwrap().is_none());
 }
 
 #[tokio::test]
 async fn lost_response_retries_identical_bytes_and_expiration_stops_retries() {
     let files = sandbox();
     let (cancel, _) = watch::channel(false);
+    choose(&files, &cancel, true).unwrap();
     save(&files, 1);
     let now = SystemTime::now() + Duration::from_secs(2);
-    choose(&files, &cancel, true).unwrap();
     let preview = files.preview(now).unwrap().unwrap();
     deliver(files.clone(), cancel.subscribe(), now, |_| async {
         Outcome::Retry
@@ -300,13 +311,13 @@ async fn lost_response_retries_identical_bytes_and_expiration_stops_retries() {
 async fn native_request_has_exact_preview_bytes_and_no_identity_headers() {
     let files = sandbox();
     let (cancel, _) = watch::channel(false);
+    choose(&files, &cancel, true).unwrap();
     save(&files, 1);
     let now = SystemTime::now();
     let preview = files.preview(now).unwrap().unwrap();
-    choose(&files, &cancel, true).unwrap();
     let body = files.reserve(now).unwrap().unwrap().body;
     let client = Client::builder().no_proxy().build().unwrap();
-    let url = Url::parse("https://example.test/v1/usage").unwrap();
+    let url = Url::parse("https://example.test/v2/usage").unwrap();
     let pending = request(&client, url, body).unwrap();
     assert_eq!(pending.method(), reqwest::Method::POST);
     assert_eq!(pending.headers().len(), 2);
@@ -324,10 +335,10 @@ async fn native_request_has_exact_preview_bytes_and_no_identity_headers() {
 #[test]
 fn concurrent_startups_only_reserve_one_send() {
     let files = sandbox();
-    save(&files, 1);
-    let now = SystemTime::now();
     let (cancel, _) = watch::channel(false);
     choose(&files, &cancel, true).unwrap();
+    save(&files, 1);
+    let now = SystemTime::now();
     let queue = files.clone();
     let first = std::thread::spawn(move || queue.reserve(now).unwrap());
     let second = files.reserve(now).unwrap();
@@ -337,10 +348,10 @@ fn concurrent_startups_only_reserve_one_send() {
 #[test]
 fn no_recount_when_a_received_record_is_temporarily_missing() {
     let files = sandbox();
-    let first = save(&files, 1);
-    let now = SystemTime::now();
     let (cancel, _) = watch::channel(false);
     choose(&files, &cancel, true).unwrap();
+    let first = save(&files, 1);
+    let now = SystemTime::now();
     let attempt = files.reserve(now).unwrap().unwrap();
     files
         .update(|ledger| {

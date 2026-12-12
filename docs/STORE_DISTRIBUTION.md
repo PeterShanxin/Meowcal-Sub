@@ -18,25 +18,28 @@ Usage uploads are disabled by default. Keep them disabled in Store builds until
 the following checklist is complete. Updating the listing files alone does
 not update Partner Center.
 
-- [ ] Confirm the deployed [usage receiver](../services/feedback/README.md#usage-statistics-unreleased)
-  handles a synthetic opt-in summary and rejects invalid data. Check the
+- [ ] Test the [usage receiver](../services/feedback/README.md#usage-statistics-unreleased)
+  with synthetic summaries only in an isolated environment. Verify production
+  configuration without submitting a sample. Check the
   [request fields](../services/feedback/USAGE_SCHEMA.md) against the app preview.
 - [ ] Publish matching English and Simplified Chinese privacy copy on the
   product site and in the Store listing. Verify the privacy link in Partner Center.
 - [ ] Update the Partner Center privacy disclosure for optional app usage and
-  performance counts, purpose, opt-in and withdrawal, seven-day local records,
+  performance and fixed session error counts, purpose, opt-in and withdrawal, seven-day local records,
   eight-day summary deduplication, and 13-month daily totals. Document that the
   receiver discards the payload and stores no IP address. Verify the disclosure
   is live and record the confirmation with the release evidence.
-- [ ] Check a clean Store profile and an upgraded profile. Verify that skipping
+- [ ] Use isolated fixtures and a mock transport to check clean and upgraded profiles. Verify that skipping
   the one-time question leaves sharing off, the preview matches the actual
   request, and turning sharing off cancels pending sends.
 
-Only after confirmation, an eligible Store build needs both
-`MEOWCAL_USAGE_ENABLED=1` and `MEOWCAL_STORE_USAGE_DISCLOSED=1` at compile
-time, plus the configured HTTPS `MEOWCAL_FEEDBACK_URL`. Without either flag
-the Store build cannot upload usage. These are build inputs, never a substitute
-for the user's own choice.
+Only after confirmation, compile the approved Store release with
+`MEOWCAL_USAGE_ENABLED=1`, `MEOWCAL_STORE_USAGE_DISCLOSED=1`,
+`MEOWCAL_USAGE_RELEASE_CHANNEL=store`, the exact stable
+`MEOWCAL_USAGE_RELEASE_VERSION` and the configured HTTPS `MEOWCAL_FEEDBACK_URL`.
+List the version on the receiver only once it is public. Usage still requires
+user opt-in. For internal QA set `MEOWCAL_USAGE_DISABLED=1` before launching
+even an official binary. Never send test summaries to production.
 
 ## Build
 

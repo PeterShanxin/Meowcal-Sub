@@ -96,12 +96,14 @@ client sends. [`USAGE_SCHEMA.md`](USAGE_SCHEMA.md) defines the payload and
 **What it stores.** A second SQLite-backed Durable Object, `UsageCounters`, holds one counter row per
 UTC acceptance day and combination of app version, architecture, source tag, target tag, Profile,
 reader, routing origin, translation backend and fallback reason, with seven latency-bucket counts. A
-summary counts reported sessions, and the day totals count accepted summaries. Neither measures active
+schema 2 row also contributes one denominator count per measured session and
+one count per affected session for each of six fixed error codes. The
+[wire schema](USAGE_SCHEMA.md) lists them. A summary counts reported sessions, and the day totals count accepted summaries. Neither measures active
 users. The body is discarded after validation, and the receiver never stores or logs an IP address. The
 rate limiter sees the address only to key its bucket. A random per-summary ID is kept for eight days so
 that a retry after a lost response is not counted twice; it identifies no installation.
 
-**Limits.** `POST /v1/usage` takes `application/json` with an exact `Content-Length` of 2 bytes to
+**Limits.** `POST /v2/usage` (legacy clients use `/v1/usage`) takes `application/json` with an exact `Content-Length` of 2 bytes to
 64 KiB. The edge limit (`USAGE_LIMIT`) is three summaries per network address per minute and is
 independent of `INTAKE_LIMIT`. A day accepts at most 5,000 summaries and 5,000 distinct counter keys; a
 summary beyond either bound returns 429 and changes nothing. Invalid payloads return
@@ -110,7 +112,7 @@ summary beyond either bound returns 429 and changes nothing. Invalid payloads re
 **Retention.** Counters older than the same calendar day 13 months back are deleted by the existing
 scheduled trigger and by every accepted summary and export.
 
-**Export.** `GET /v1/usage/export/{YYYY-MM}` returns that UTC month's days, with each day's accepted
+**Export.** `GET /v2/usage/export/{YYYY-MM}` returns that UTC month's days, with each day's accepted
 summaries and counter rows. It needs `Authorization: Bearer <USAGE_EXPORT_TOKEN>`, separate from
 `ARCHIVE_READ_TOKEN`; any other request gets 404. The Adoption Dashboard reads it from the
 `feedback-access` Environment, so its secret `FEEDBACK_USAGE_EXPORT_TOKEN` carries the same access
@@ -123,11 +125,32 @@ restrictions as the archive credential. Rows with fewer than five sessions are t
 2. Generate at least 32 random bytes, hex encoded, and provision them as Worker secret
    `USAGE_EXPORT_TOKEN` through a trusted console or standard input. Add the same value as Environment
    secret `FEEDBACK_USAGE_EXPORT_TOKEN` in `feedback-access`.
-3. Run `wrangler deploy --dry-run` in this directory. It must list `USAGE` and `USAGE_LIMIT`. Then
-   deploy. The checked-in migration `v2` creates `UsageCounters`.
-4. Send a test summary to `/v1/usage` from a trusted machine and read it back from the export route.
-   The test day's counts stay for 13 months; they cannot be removed through the Worker.
-5. Only then release a client that sends usage summaries.
+3. Run `wrangler deploy --dry-run` in this directory. It must list `USAGE` and `USAGE_LIMIT`.
+   The checked-in migration `v2` creates `UsageCounters`.
+4. Verify synthetic requests, retry deduplication, rejection and export **only** in
+   the disposable local Worker tests below. Use isolated storage and credentials.
+   Never send test counts to production, including when testing a public binary.
+5. After release approval, verify the deployed bindings and export authorization
+   without writing sample data. The Worker setting `USAGE_RELEASE_VERSIONS` is
+   a comma-separated list of exact public stable versions. An unset list rejects
+   every summary with 503. Add a version only once it is public. Retain earlier
+   authorized versions while their summaries are supported. Either route rejects
+   the entire request if any row is unlisted. Public version claims cannot
+   authenticate the binary or distinguish internal QA using an official installer.
+
+**Client controls.** Leave uploads disabled for development, test, release
+candidates and evaluation. A release profile by itself grants no authorization.
+Only an approved official build may set all four compile-time values
+`MEOWCAL_USAGE_ENABLED=1`, `MEOWCAL_USAGE_RELEASE_VERSION` (exact stable app version),
+`MEOWCAL_USAGE_RELEASE_CHANNEL` (`direct`, `portable` or `store` matching the build)
+and the HTTPS `MEOWCAL_FEEDBACK_URL`. Store additionally requires
+`MEOWCAL_STORE_USAGE_DISCLOSED=1` after [disclosure](../../docs/STORE_DISTRIBUTION.md#partner-center-privacy-disclosure-for-usage-statistics).
+Set `MEOWCAL_USAGE_DISABLED=1` before starting **any** internal QA run,
+including tests of a public installer. Its presence overrides saved consent.
+Tests must use an isolated profile and fresh process. Confirm the switch is disabled
+before proceeding. CI, evaluation and automation markers also disable the worker.
+Only completed sessions started after opt-in in an eligible process can enter a
+summary. Turning sharing off clears all eligibility, including any pending retry.
 
 ## Delivery and recovery
 

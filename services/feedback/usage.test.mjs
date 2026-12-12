@@ -28,10 +28,10 @@ const summary = (sessions = [row()], over = {}) => ({
 const DAY0 = Date.UTC(2026, 11, 12, 10);
 const DAY = 86400000;
 
-function send(f, body, { headers, raw } = {}) {
+function send(f, body, { headers, raw, version = 1 } = {}) {
   const bytes = Buffer.from(raw ?? JSON.stringify(body));
   return f.doFetch(
-    new Request("https://feedback.test/v1/usage", {
+    new Request("https://feedback.test/v" + version + "/usage", {
       method: "POST",
       body: bytes,
       headers: {
@@ -190,19 +190,16 @@ test("usage bounds daily summaries and distinct keys, and rolls back a rejected 
   const f = fixture(t);
   at(f, DAY0);
   let n = 0;
-  const distinct = () =>
-    Array.from({ length: MAX_ROWS }, () =>
-      row({ version: `1.${Math.floor(n / 256)}.${n++ % 256}` }),
-    );
+  const distinct = () => Array.from({ length: MAX_ROWS }, () => row({ reader: "reader-" + n++ }));
   for (let i = 0; i < Math.floor(DAILY_KEYS / MAX_ROWS); i++)
     assert.equal((await send(f, summary(distinct()))).status, 200);
   const before = f.db.prepare("SELECT COUNT(*) AS n FROM usage_counters").get().n;
   assert.equal((await send(f, summary(distinct()))).status, 429);
   assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_counters").get().n, before);
   // Known keys still count after distinct keys are exhausted.
-  assert.equal((await send(f, summary([row({ version: "1.0.0" })]))).status, 200);
+  assert.equal((await send(f, summary([row({ reader: "reader-0" })]))).status, 200);
   f.db.prepare("UPDATE usage_days SET summaries=?").run(DAILY_SUMMARIES);
-  assert.equal((await send(f, summary([row({ version: "1.0.0" })]))).status, 429);
+  assert.equal((await send(f, summary([row({ reader: "reader-0" })]))).status, 429);
   at(f, DAY0 + DAY);
   assert.equal((await send(f, summary())).status, 200);
 });
@@ -253,4 +250,83 @@ test("usage export needs its own bearer credential and a month path", async (t) 
     }),
   );
   assert.equal(archive.status, 404);
+});
+
+const v2 = () =>
+  JSON.parse(readFileSync(new URL("./usage-example.v2.json", import.meta.url), "utf8"));
+const sendV2 = (f, data) => send(f, data, { version: 2 });
+const exportV2 = (f, token = f.env.USAGE_EXPORT_TOKEN) =>
+  f.doFetch(
+    new Request("https://feedback.test/v2/usage/export/2026-12", {
+      headers: { Authorization: "Bearer " + token },
+    }),
+  );
+
+test("only allowlisted versions reach isolated counters, including legacy requests", async (t) => {
+  const f = fixture(t);
+  for (const allowed of [undefined, "", "*", "0.16.0-rc.1", "0.16.1"]) {
+    f.env.USAGE_RELEASE_VERSIONS = allowed;
+    assert.equal((await sendV2(f, v2())).status, 503);
+    assert.equal((await send(f, summary())).status, 503);
+  }
+  f.env.USAGE_RELEASE_VERSIONS = "0.16.0";
+  const mixed = v2();
+  mixed.sessions.push({ ...mixed.sessions[0], version: "0.16.1" });
+  assert.equal((await sendV2(f, mixed)).status, 503);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_days").get().n, 0);
+});
+
+test("v2 exports count affected sessions exactly once and never infer errors for v1", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  const current = v2();
+  const { errorCounts, ...old } = current.sessions[0];
+  assert.equal((await send(f, summary([old]))).status, 200);
+  assert.equal((await sendV2(f, current)).status, 200);
+  assert.equal((await sendV2(f, current)).status, 200);
+  assert.equal((await exportV2(f, f.env.ARCHIVE_READ_TOKEN)).status, 404);
+  const data = await (await exportV2(f)).json();
+  assert.equal(data.schema, 2);
+  assert.equal(data.days[0].summaries, 2);
+  const [row] = data.days[0].sessions;
+  assert.deepEqual(row.errorCounts, errorCounts);
+  assert.equal(row.measuredSessions, 7);
+  assert.deepEqual(row.latency, [2, 2, 2, 2, 2, 2, 2]);
+  assert.equal((await sendV2(f, { ...current, summary: randomUUID() })).status, 200);
+  const merged = (await (await exportV2(f)).json()).days[0].sessions[0];
+  assert.equal(merged.measuredSessions, 14);
+  assert.equal(merged.errorCounts.OCR_FAILED, 2);
+  assert.equal(merged.errorCounts.TRANSLATION_TIMEOUT, 14);
+  const previous = await (await exportMonth(f, "2026-12")).json();
+  assert.equal(previous.schema, 1);
+  assert.ok(!("errorCounts" in previous.days[0].sessions[0]));
+  at(f, Date.UTC(2028, 0, 14));
+  await f.sweep();
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_errors").get().n, 0);
+});
+
+test("v2 rejects free text, uncatalogued values, malformed counts and side channels", async (t) => {
+  const f = fixture(t);
+  const current = v2();
+  const counts = current.sessions[0].errorCounts;
+  for (const patch of [
+    { errorCounts: undefined },
+    { errorCounts: [] },
+    { errorCounts: { ...counts, ACCOUNT: 1 } },
+    { errorCounts: { ...counts, OCR_FAILED: "local/path" } },
+    ...[-1, 1.5, 8].map((n) => ({ errorCounts: { ...counts, OCR_FAILED: n } })),
+    { source: "abc" },
+    { reader: "private-name" },
+    { fallback: "private-name" },
+    { payload: "{}" },
+    { path: "private/path" },
+    { rawError: "boom" },
+    { measuredSessions: 7 },
+  ]) {
+    const malicious = { ...current, sessions: [{ ...current.sessions[0], ...patch }] };
+    assert.equal((await sendV2(f, malicious)).status, 400);
+  }
+  assert.equal((await send(f, current)).status, 400);
+  assert.equal((await sendV2(f, summary())).status, 400);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_seen").get().n, 0);
 });

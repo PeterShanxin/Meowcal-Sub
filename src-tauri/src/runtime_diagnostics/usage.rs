@@ -11,12 +11,56 @@ use reqwest::{Client, StatusCode, Url};
 use serde::Serialize;
 use std::future::Future;
 use std::io;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Manager, WebviewWindow};
 use tokio::sync::watch;
 
 const ERROR: &str = "USAGE_UNAVAILABLE";
+static ACTIVE: OnceLock<Files> = OnceLock::new();
+
+// Distribution identity alone is not proof that a build was published. The
+// release owner must separately authorize this exact stable version and channel.
+fn authorized_build(profile: AppProfile, version: &str, channel: &str) -> bool {
+    version == env!("CARGO_PKG_VERSION")
+        && summary::valid_version(version)
+        && matches!(
+            (profile, channel),
+            (AppProfile::Production, "direct")
+                | (AppProfile::Portable, "portable")
+                | (AppProfile::Store, "store")
+        )
+}
+
+fn isolated_run(present: impl Fn(&str) -> bool) -> bool {
+    [
+        "MEOWCAL_USAGE_DISABLED",
+        "MEOWCAL_QA",
+        "MEOWCAL_AUTOMATION",
+        "CI",
+        "MEOWCAL_EVAL_TRACE",
+        "MEOWCAL_EVAL_CONFIG",
+        "MEOWCAL_EVAL_READER",
+        "MEOWCAL_BAND_LOG",
+        "MEOWCAL_LOG_DIR",
+        "MEOWCAL_CORE_EXECUTABLE",
+        "MEOWCAL_CORE_TEST_STORAGE",
+        "MEOWCAL_CPU_TEST_STORE",
+        "MEOWCAL_HTTP_PORT",
+        "MEOWCAL_FRONTEND_PORT",
+        "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+    ]
+    .into_iter()
+    .any(present)
+}
+
+// Only an eligible native process can enroll its completed sessions. An
+// unmarked file never becomes eligible just because the next run is official.
+pub(super) fn completed(path: &std::path::Path, record: &super::Record, started: SystemTime) {
+    if let Some(files) = ACTIVE.get() {
+        let _ = files.enroll(path, record, started);
+    }
+}
 static CANCEL: LazyLock<watch::Sender<bool>> = LazyLock::new(|| watch::channel(false).0);
 
 #[derive(Serialize)]
@@ -42,12 +86,23 @@ fn destination(
         _ => return None,
     }
     let mut url = crate::feedback_send::receiver_url(origin)?;
-    url.set_path("/v1/usage");
+    url.set_path("/v2/usage");
     Some(url)
 }
 
 fn endpoint(app: &AppHandle) -> Option<Url> {
-    if cfg!(any(test, debug_assertions)) {
+    if cfg!(any(
+        test,
+        debug_assertions,
+        feature = "ocr-reader-eval",
+        feature = "test-windows",
+        feature = "core-source-candidate"
+    )) || !authorized_build(
+        AppProfile::current(),
+        option_env!("MEOWCAL_USAGE_RELEASE_VERSION").unwrap_or_default(),
+        option_env!("MEOWCAL_USAGE_RELEASE_CHANNEL").unwrap_or_default(),
+    ) || isolated_run(|name| std::env::var_os(name).is_some())
+    {
         return None;
     }
     destination(
@@ -85,9 +140,17 @@ async fn blocking<T: Send + 'static>(
 }
 
 fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatus> {
+    if !available {
+        // An internal launch must not inspect or change production consent.
+        return Ok(UsageStatus {
+            available,
+            enabled: false,
+            ask: false,
+        });
+    }
     files.update(|ledger| {
         // Both surfaces claim the same one-time prompt. Ignoring it is a no.
-        let ask = prompt && available && ledger.choice.is_none();
+        let ask = prompt && ledger.choice.is_none();
         if ask {
             ledger.choose(false);
         }
@@ -123,7 +186,7 @@ fn choose(files: &Files, cancel: &watch::Sender<bool>, enabled: bool) -> io::Res
 #[tauri::command]
 pub async fn usage_choose(window: WebviewWindow, enabled: bool) -> Result<(), String> {
     let (files, available) = context(&window)?;
-    if enabled && !available {
+    if !available {
         return Err(ERROR.into());
     }
     blocking(move || choose(&files, &CANCEL, enabled)).await
@@ -131,7 +194,10 @@ pub async fn usage_choose(window: WebviewWindow, enabled: bool) -> Result<(), St
 
 #[tauri::command]
 pub async fn usage_preview(window: WebviewWindow) -> Result<Option<String>, String> {
-    let (files, _) = context(&window)?;
+    let (files, available) = context(&window)?;
+    if !available {
+        return Ok(None);
+    }
     blocking(move || files.preview(SystemTime::now())).await
 }
 
@@ -223,6 +289,9 @@ pub fn start(app: &AppHandle) {
     let Ok(files) = files(app) else {
         return;
     };
+    if ACTIVE.set(files.clone()).is_err() {
+        return;
+    }
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(30)).await;
         loop {

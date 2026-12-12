@@ -276,7 +276,7 @@ languages, subtitle style, and other preferences before editing.
 | **Advanced → Recognition quality** | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**. | Use **Accurate** for hard-to-read text if your PC has spare capacity. |
 | **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release). | Run it at any time. It tries local recovery first and offers **Download needed files** when required. |
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
-| **Privacy → Share usage statistics** (unreleased) | Off by default. Preview session counts before choosing. | [What is shared](#usage-statistics). |
+| **Privacy → Share usage statistics** (unreleased) | Off by default. Review the fields before choosing. | [What is shared](#usage-statistics). |
 | **Developer options → Developer mode** | Shows **Show subtitle diagnostics**, the engine phase, and the support code. | For troubleshooting only. |
 
 **Unreleased.** Under **Settings → Engine and updates → Recognition languages**,
@@ -428,16 +428,25 @@ Use **Settings → Privacy → Share usage statistics** to change your choice.
 A disabled switch means this build cannot send statistics.
 
 **See exactly what is sent** opens a local preview, even while sharing is off.
-It explains each field and shows the next summary. Sharing helps us decide
-which languages and readers to improve. At most once every 24 hours, the app
-sends counts of locally saved sessions it hasn't already reported. This can
-include sessions from the seven days before you switched sharing on.
+It explains each field and shows your next summary when one is waiting.
+Sharing helps us decide which languages and readers to improve. At most once
+every 24 hours, the app sends counts of completed, locally saved translation
+sessions started after you opted in. We exclude internal tests and sessions
+that started before your choice, even if you turn sharing off and back on.
 
 Counts are grouped by app version, processor type, language pair, recognition
 profile and how it was selected, reader used, translation processor and the
 first reason for switching readers. Each session counts once, grouped by its
 typical delay from capture to translation. There is a separate count for
-sessions without timing. The summary has a format version and a random number
+sessions without timing.
+
+Only six kinds of problems during translation are counted. These are failed
+captures, display changes, recognition failures, translation failures,
+translation timeouts and failed overlay updates. If a session has three
+timeouts, it counts once for timeouts. It can also count once for each other
+problem. We send no error messages, file paths or download history.
+
+The summary has a format version and a random number
 to prevent a retry from being counted twice. It has no installation identifier,
 personal information, subtitles, translations, screenshots or log files.
 

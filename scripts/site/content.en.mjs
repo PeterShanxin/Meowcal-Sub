@@ -139,7 +139,7 @@ export default {
               "Engine and model downloads for setup or repair, and subtitle readers you choose to install",
               "Windows recognition-language installation when needed",
               "Application update checks and downloads",
-              "Usage statistics are off by default. Where available, Settings → Privacy lets you preview and share session counts at most once a day to improve language and reader support. This can include the last seven days. No subtitles, screenshots, personal data or installation identifiers are included. The service keeps daily totals for 13 months.",
+              "Usage statistics are off by default. Where available, Settings → Privacy lets you preview and share session counts at most once a day to improve language and reader support. Only sessions started after you opt in count. We also count sessions affected by specific capture, display, recognition, translation or overlay problems. No subtitles, screenshots, personal data or installation identifiers are included. The service keeps daily totals for 13 months.",
               "Before sending feedback, the app shows what anyone can see on GitHub. Only maintainers can open encrypted diagnostics. The service deletes its encrypted copy 30 days after the issue closes.",
             ],
           },

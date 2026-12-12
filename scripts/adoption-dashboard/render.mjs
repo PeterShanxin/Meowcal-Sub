@@ -57,9 +57,17 @@ function usageSections(usage) {
       ),
     ),
     section(
-      "Error codes",
-      "not applicable",
-      "<p>Usage schema 1 carries no error code. Fallback reasons above are the only failure signal it reports.</p>",
+      "Session errors",
+      "affected sessions per code divided by reported sessions with error coverage (schema 2). Repeated errors of the same type count once. Different codes can overlap.",
+      table(
+        ["Session error code", "Affected sessions", "Measured sessions", "Share"],
+        usage.errors.map(({ code, affected, measured }) => [
+          code,
+          number(affected),
+          number(measured),
+          ((affected / measured) * 100).toFixed(1) + "%",
+        ]),
+      ),
     ),
     countView("Versions", ["Version", "Architecture"], usage.versions),
   ].join("");

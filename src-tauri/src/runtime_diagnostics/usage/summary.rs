@@ -1,10 +1,11 @@
-//! The receiver owns schema 1 in services/feedback/usage-schema.mjs.
+//! The receiver owns schema 2 in services/feedback/usage-schema.mjs.
 //! Only fields defined here can cross the network.
 use super::super::record::{
     Architecture, Backend, ChoiceOrigin, FallbackReason, ReaderKind, RecognitionProfile, Record,
 };
 use meowcal_core::language_catalog::{LanguageCatalog, Reader};
 use serde::Serialize;
+use std::collections::BTreeMap;
 use uuid::Uuid;
 
 const LIMITS: [u32; 5] = [500, 1_000, 2_000, 4_000, 8_000];
@@ -12,6 +13,17 @@ const MAX_BYTES: usize = 65_536;
 const MAX_ROWS: usize = 256;
 // This also bounds every bucket and the number of local retry references.
 const MAX_COUNT: usize = 10_000;
+
+// Only diagnostics emitted as failed stages in feedback::trace::observe.
+// Each code counts affected sessions, never individual frame failures.
+const CODES: [&str; 6] = [
+    "CAPTURE_FAILED",
+    "DISPLAY_CHANGED",
+    "OCR_FAILED",
+    "OVERLAY_SEND_FAILED",
+    "TRANSLATION_FAILED",
+    "TRANSLATION_TIMEOUT",
+];
 
 #[derive(Serialize, PartialEq, Eq)]
 struct Dimensions {
@@ -38,6 +50,8 @@ struct Row {
     #[serde(flatten)]
     dimensions: Dimensions,
     latency: [u16; 7],
+    #[serde(rename = "errorCounts")]
+    errors: BTreeMap<&'static str, u16>,
 }
 
 #[derive(Serialize)]
@@ -47,7 +61,7 @@ struct Summary {
     sessions: Vec<Row>,
 }
 
-fn valid_version(version: &str) -> bool {
+pub(super) fn valid_version(version: &str) -> bool {
     let mut parts = version.split('.');
     (0..3).all(|_| {
         parts.next().is_some_and(|part| {
@@ -90,7 +104,7 @@ impl Dimensions {
             target: &target.tag,
             profile: record.recognition_profile,
             reader,
-            // Wire schema 1 calls the origin of the Profile choice "routing".
+            // The wire schema calls the origin of the Profile choice "routing".
             routing: record.profile_choice_origin,
             backend: record.translation_backend,
             // A session counts once, including when several readers failed.
@@ -120,7 +134,7 @@ impl Batch {
             return None;
         }
         let mut summary = Summary {
-            schema: 1,
+            schema: 2,
             summary: id,
             sessions: Vec::new(),
         };
@@ -134,28 +148,45 @@ impl Batch {
                 .latency
                 .end_to_end_ms
                 .map_or(6, |n| LIMITS.partition_point(|&limit| limit <= n));
-            if let Some(row) = summary
+            let existing = summary
                 .sessions
-                .iter_mut()
-                .find(|r| r.dimensions == dimensions)
-            {
-                let count = &mut row.latency[bucket];
+                .iter()
+                .position(|row| row.dimensions == dimensions);
+            if existing.is_none() && summary.sessions.len() == MAX_ROWS {
+                break;
+            }
+            let mut row = Row {
+                dimensions,
+                latency: [0; 7],
+                errors: CODES.into_iter().map(|code| (code, 0)).collect(),
+            };
+            let mut delta = 0;
+            if let Some(index) = existing {
+                row.latency = summary.sessions[index].latency;
+                row.errors = summary.sessions[index].errors.clone();
+            }
+            let mut increment = |count: &mut u16| {
                 if matches!(*count, 9 | 99 | 999 | 9999) {
-                    bytes += 1;
+                    delta += 1;
                 }
+                *count += 1;
+            };
+            increment(&mut row.latency[bucket]);
+            for (code, count) in &mut row.errors {
+                if record.error_counts.get(*code).is_some_and(|n| *n > 0) {
+                    increment(count);
+                }
+            }
+            if let Some(index) = existing {
+                bytes += delta;
                 if bytes > MAX_BYTES {
                     break;
                 }
-                *count += 1;
+                summary.sessions[index] = row;
             } else {
-                let mut row = Row {
-                    dimensions,
-                    latency: [0; 7],
-                };
-                row.latency[bucket] = 1;
                 bytes += usize::from(!summary.sessions.is_empty())
                     + serde_json::to_string(&row).ok()?.len();
-                if bytes > MAX_BYTES || summary.sessions.len() == MAX_ROWS {
+                if bytes > MAX_BYTES {
                     break;
                 }
                 summary.sessions.push(row);

@@ -107,7 +107,7 @@ meowcal-usage {
 .usage-details pre {
   padding: 10px;
   margin: 0;
-  max-height: 154px;
+  max-height: 196px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

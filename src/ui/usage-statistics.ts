@@ -30,6 +30,12 @@ function fields() {
     ["reader, fallback", t("Reader used and the first reason for switching readers, if any.")],
     ["backend", t("Which processor translated the subtitles (CPU, GPU, NPU or unknown).")],
     [
+      "errorCounts",
+      t(
+        "Each session counts once per issue. We count only failed captures, display changes, recognition failures, translation failures, translation timeouts and failed overlay updates.",
+      ),
+    ],
+    [
       "latency",
       t(
         "Counts by typical time to display a translation, in seconds. In order, under 0.5, 0.5–1, 1–2, 2–4, 4–8, 8 or more, and no timing.",
@@ -120,7 +126,7 @@ export class UsageStatistics extends LitElement {
           this.preview
             ? html`<pre dir="ltr">${this.preview}</pre>`
             : html`<p role="status">
-                ${this.previewFailed ? t("Couldn’t prepare a preview.") : this.preview === undefined ? t("Preparing preview…") : t("No saved sessions are waiting to be counted.")}
+                ${this.previewFailed ? t("Couldn’t prepare a preview.") : this.preview === undefined ? t("Preparing preview…") : t("No new sessions to share.")}
               </p>`
         }
         <dl>
@@ -160,7 +166,7 @@ export class UsageStatistics extends LitElement {
                 role="switch"
                 class="switch"
                 .checked=${live(enabled)}
-                ?disabled=${this.saving || (!available && !enabled)}
+                ?disabled=${this.saving || !available}
                 @change=${(event: Event) => this.choose((event.target as HTMLInputElement).checked)}
               />
             </label>`
@@ -168,8 +174,8 @@ export class UsageStatistics extends LitElement {
       ${
         available
           ? html`<p>
-              ${t("Knowing which languages and readers you use helps this small project set priorities. No subtitles, screenshots or personal data.")}
-              ${t("We send counts from the last 7 days at most once a day.")}
+              ${t("Language, reader and error counts help us decide what to improve. No subtitles, screenshots or personal data.")}
+              ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
               ${this.surface === "settings" ? nothing : t("Turn this off anytime in Settings → Privacy.")}
             </p>`
           : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`

@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const MAX_STATE: u64 = 8 * 1024 * 1024;
-const STATE: &str = "usage-v1.json";
+const STATE: &str = "usage-v2.json";
 type Records = BTreeMap<String, Record>;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -33,19 +33,35 @@ pub(super) struct Ledger {
     pub choice: Option<bool>,
     last_attempt: Option<Duration>,
     pending: Option<Pending>,
-    counted: BTreeMap<String, Duration>,
+    enabled_since: Option<SystemTime>,
+    // Only final writes made under the current consent can enqueue anything.
+    eligible: BTreeMap<String, Duration>,
 }
 
 fn digest(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
 }
 
+fn record_key(path: &Path, record: &Record) -> io::Result<String> {
+    let mut hash = Sha256::new();
+    hash.update(
+        path.file_name()
+            .ok_or(io::ErrorKind::InvalidInput)?
+            .as_encoded_bytes(),
+    );
+    hash.update(serde_json::to_vec(record)?);
+    Ok(format!("{:x}", hash.finalize()))
+}
+
 impl Ledger {
     pub fn choose(&mut self, enabled: bool) {
         self.choice = Some(enabled);
-        // Keep only retry keys for requests whose response might have been lost.
-        if !enabled && self.pending.as_ref().is_some_and(|p| !p.attempted) {
+        if enabled {
+            self.enabled_since.get_or_insert_with(SystemTime::now);
+        } else {
+            self.enabled_since = None;
             self.pending = None;
+            self.eligible.clear();
         }
     }
 
@@ -57,22 +73,18 @@ impl Ledger {
     }
 
     fn settle(&mut self, keys: Vec<String>) {
-        // A missing log directory or a partially written file must not make
-        // an already counted record eligible a second time.
-        let until = self
-            .last_attempt
-            .unwrap_or_default()
-            .saturating_add(store::RETENTION);
-        self.counted
-            .extend(keys.into_iter().map(|key| (key, until)));
+        for key in keys {
+            self.eligible.remove(&key);
+        }
     }
 
     fn prepare(&mut self, records: &Records, now: Duration) -> Option<Batch> {
-        self.counted.retain(|_, until| *until > now);
+        self.eligible.retain(|_, until| *until > now);
         if let Some(saved) = &self.pending {
             let candidates = saved
                 .keys
                 .iter()
+                .filter(|key| self.eligible.contains_key(*key))
                 .filter_map(|key| records.get_key_value(key));
             if let Some(batch) = Batch::build(saved.id, candidates) {
                 if batch.keys == saved.keys && digest(&batch.body) == saved.digest {
@@ -88,7 +100,7 @@ impl Ledger {
         }
         let candidates = records
             .iter()
-            .filter(|(key, _)| !self.counted.contains_key(*key));
+            .filter(|(key, _)| self.eligible.contains_key(*key));
         let batch = Batch::build(Uuid::new_v4(), candidates)?;
         self.pending = Some(Pending {
             id: batch.id,
@@ -159,8 +171,32 @@ impl Files {
         Ok(result)
     }
 
+    pub fn enroll(&self, path: &Path, record: &Record, started: SystemTime) -> io::Result<()> {
+        if record.channel != self.channel || record.app_version != env!("CARGO_PKG_VERSION") {
+            return Ok(());
+        }
+        self.update(|ledger| {
+            if ledger.choice == Some(true)
+                && ledger.enabled_since.is_some_and(|since| started >= since)
+            {
+                let now = SystemTime::now()
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .map_err(io::Error::other)?;
+                ledger.eligible.retain(|_, until| *until > now);
+                ledger.eligible.insert(
+                    record_key(path, record)?,
+                    now.saturating_add(store::RETENTION),
+                );
+            }
+            Ok(())
+        })
+    }
+
     pub fn preview(&self, now: SystemTime) -> io::Result<Option<String>> {
         self.update(|ledger| {
+            if ledger.choice != Some(true) || ledger.eligible.is_empty() {
+                return Ok(None);
+            }
             let records = self.records(now)?;
             let elapsed = now
                 .duration_since(SystemTime::UNIX_EPOCH)
@@ -174,7 +210,7 @@ impl Files {
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_err(io::Error::other)?;
         self.update(|ledger| {
-            if !ledger.due(elapsed) {
+            if !ledger.due(elapsed) || ledger.eligible.is_empty() {
                 return Ok(None);
             }
             Ok(ledger.reserve(&self.records(now)?, elapsed))
@@ -188,7 +224,6 @@ impl Files {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(records),
             Err(error) => return Err(error),
         };
-        let active = super::super::active_file();
         for entry in dir {
             let entry = entry?;
             let path = entry.path();
@@ -197,7 +232,6 @@ impl Files {
                     .file_name()
                     .to_string_lossy()
                     .starts_with("meowcal-sub_")
-                || active.as_ref() == Some(&path)
                 || !entry.file_type()?.is_file()
             {
                 continue;
@@ -215,7 +249,7 @@ impl Files {
                 continue;
             };
             if record.channel == self.channel && record.validate().is_ok() {
-                records.insert(digest(&entry.file_name().to_string_lossy()), record);
+                records.insert(record_key(&path, &record)?, record);
             }
         }
         Ok(records)

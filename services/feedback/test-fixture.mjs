@@ -61,8 +61,11 @@ export function fixture(t, beforeMigration) {
     },
   };
   const ledger = new ReportLedger({ storage }, env);
-  const usage = new UsageCounters({ storage });
-  env.USAGE = { idFromName: () => 1, get: () => ({
+  env.USAGE_RELEASE_VERSIONS = "0.16.0";
+  const usage = new UsageCounters({ storage }, env);
+  env.USAGE = {
+    idFromName: () => 1,
+    get: () => ({
       fetch: (route, init) =>
         usage.fetch(typeof route === "string" ? new Request(route, init) : route),
     }),

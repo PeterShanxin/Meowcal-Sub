@@ -13,7 +13,7 @@ node scripts/adoption-dashboard/index.mjs --out "$env:LOCALAPPDATA\meowcal-sub\a
 
 | Option                  | Source                                                                                              |
 | ----------------------- | --------------------------------------------------------------------------------------------------- |
-| `--usage-month YYYY-MM` | Fetches `GET /v1/usage/export/{month}` from the usage receiver. Repeatable.                         |
+| `--usage-month YYYY-MM` | Gets `/v2/usage/export/{month}`, falling back to v1 on 404. Repeatable.                         |
 | `--usage-file <file>`   | A saved export. Repeatable; months are merged.                                                      |
 | `--github`              | Download counts per asset for `vX.Y.Z` releases, through `gh api` (uses your `gh` login).           |
 | `--partner-csv <file>`  | An optional Partner Center export ([#341](https://github.com/PeterShanxin/Meowcal-Sub/issues/341)). |
@@ -30,5 +30,6 @@ Keep exports, CSVs and generated pages in a private folder such as `%LOCALAPPDAT
 - Cells under five reported sessions are removed once, at the finest grain (all nine receiver dimensions, summed over days; the latency-recorded count must also reach five). Every view is a marginal of the same retained cells, so it carries no total of the removed sessions and no difference between two views reveals one. The removed cells are absent from the tables and the embedded JSON, which means sparse combinations drop out of every view.
 - Each view states its unit. Usage counts are reported sessions from opted-in apps; accepted summaries are uploads. Neither is a count of people, installations or active users, and the page shows no such figure.
 - Usage, GitHub and Partner Center data stay in separate sections. Store and GitHub counts are never added together.
-- The usage export carries no error codes, so the page says so and shows fallback reasons as the only failure signal.
+- [Schema 2](../../services/feedback/USAGE_SCHEMA.md) counts only six fixed issues during translation. Each share divides affected sessions by measured schema 2 sessions in the same retained rows. Repeats of a code count once per session and the codes may overlap. Legacy data adds no error observations. Small affected or complementary groups are hidden. A missing row does not mean zero errors.
+- No download attempts are measured. A future Core event would have to distinguish uncached transfers, retries and terminal outcomes after consent. Do not infer a failure rate from installs, release downloads or translation sessions.
 - Latency percentiles are read from the fixed buckets: p50 and p95 are the upper bound of the bucket that contains the percentile, over sessions that recorded a latency.

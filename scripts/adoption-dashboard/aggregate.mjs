@@ -1,3 +1,4 @@
+import { ERROR_CODES } from "../../services/feedback/usage-schema.mjs";
 import { LATENCY_LABELS, sessionsOf } from "./usage-export.mjs";
 
 // Cells below this many reported sessions never leave this module.
@@ -23,7 +24,15 @@ function retainedRows(rows) {
   const cells = new Map();
   for (const row of rows) {
     const id = JSON.stringify(DIMENSIONS.map((key) => row[key]));
-    const cell = cells.get(id) ?? { ...row, day: row.day, latency: Array(7).fill(0) };
+    const cell = cells.get(id) ?? {
+      ...row,
+      day: row.day,
+      latency: Array(7).fill(0),
+      measuredSessions: 0,
+      errorCounts: Object.fromEntries(ERROR_CODES.map((name) => [name, 0])),
+    };
+    cell.measuredSessions += row.measuredSessions ?? 0;
+    for (const name of ERROR_CODES) cell.errorCounts[name] += row.errorCounts?.[name] ?? 0;
     row.latency.forEach((count, i) => (cell.latency[i] += count));
     cells.set(id, cell);
   }
@@ -82,6 +91,19 @@ function latencyTable(rows) {
   });
 }
 
+// Originate every denominator from the same retained cells as the other views.
+// A visible subtraction must not reveal a small legacy or unaffected group.
+function errorTable(rows) {
+  const total = rows.reduce((sum, row) => sum + sessionsOf(row), 0);
+  const measured = rows.reduce((sum, row) => sum + row.measuredSessions, 0);
+  if (measured < MIN_CELL || (measured !== total && total - measured < MIN_CELL)) return [];
+  return ERROR_CODES.flatMap((code) => {
+    const affected = rows.reduce((sum, row) => sum + row.errorCounts[code], 0);
+    if (affected < MIN_CELL || (affected !== measured && measured - affected < MIN_CELL)) return [];
+    return [{ code, affected, measured }];
+  });
+}
+
 /** Builds every dashboard view; the result is the only usage data the page may carry. */
 export function buildUsageViews({ rows: allRows, summaries }) {
   const rows = retainedRows(allRows);
@@ -96,6 +118,7 @@ export function buildUsageViews({ rows: allRows, summaries }) {
     backends: countTable(rows, ["backend"]),
     fallbacks: countTable(rows, ["fallback"]),
     latency: latencyTable(rows),
+    errors: errorTable(rows),
     versions: countTable(rows, ["version", "arch"]),
   };
 }
