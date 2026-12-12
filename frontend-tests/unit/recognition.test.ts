@@ -80,7 +80,7 @@ it("offers the admitted pack with its download size when no reader can start", (
   expect(forSettings(chosen, new Set())).toMatchObject({ ready: false, offer: undefined });
 });
 
-it("limits measured hints to a live automatic fallback, and remembers each language separately", () => {
+it("limits reader offers to a live automatic fallback, and remembers each language separately", () => {
   const hidden = new Set<string>();
   vi.stubGlobal("localStorage", { getItem: (key: string) => (hidden.has(key) ? "1" : null) });
   const session = {
@@ -90,7 +90,7 @@ it("limits measured hints to a live automatic fallback, and remembers each langu
     reason: "packMissing",
     sourceLanguage: "ru",
   };
-  expect(upgradeHint("ru", session)?.message).toContain("100%");
+  expect(upgradeHint("ru", session)?.pack.id).toBe("eslav");
   expect(upgradeHint("ru", { ...session, profile: "custom" })).toBeUndefined();
   expect(upgradeHint("ru", { ...session, reader: "pack:eslav" })).toBeUndefined();
   expect(upgradeHint("ru", { ...session, reason: "initFailed" })?.pack.id).toBe("eslav");
@@ -98,6 +98,6 @@ it("limits measured hints to a live automatic fallback, and remembers each langu
   expect(upgradeHint("ko", { ...session, sourceLanguage: "ko" })).toBeUndefined();
   hidden.add(dismissalKey("ru"));
   expect(upgradeHint("ru", session)).toBeUndefined();
-  expect(upgradeHint("uk", { ...session, sourceLanguage: "uk" })?.message).toContain("97.7%");
+  expect(upgradeHint("uk", { ...session, sourceLanguage: "uk" })?.pack.id).toBe("eslav");
   vi.unstubAllGlobals();
 });

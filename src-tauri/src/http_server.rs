@@ -128,14 +128,8 @@ async fn get_system_info() -> impl IntoResponse {
     })
 }
 
-async fn get_ocr_languages_http() -> impl IntoResponse {
-    use crate::ocr::CoreOcr;
-    let result = tokio::task::spawn_blocking(CoreOcr::available_languages).await;
-    match result {
-        Ok(Ok(langs)) => Json(langs),
-        _ => Json(vec![]),
-    }
-}
+#[path = "http_ocr.rs"]
+mod http_ocr;
 
 /// GET /api/translation/diagnostics - Get translation backend diagnostics
 async fn get_translation_diagnostics(State(state): State<HttpAppState>) -> impl IntoResponse {
@@ -260,18 +254,6 @@ async fn stop_translation() -> impl IntoResponse {
     )
 }
 
-/// OCR install - Not available in browser mode (requires OS-level access)
-async fn ocr_install_not_available() -> impl IntoResponse {
-    (
-        StatusCode::NOT_IMPLEMENTED,
-        Json(BrowserModeInfo {
-            browser_mode: true,
-            message: "OCR language pack installation requires the desktop app. Not available in browser mode."
-                .to_string(),
-        }),
-    )
-}
-
 /// Wizard endpoints - Not available in browser mode (require Tauri window)
 async fn wizard_not_available() -> impl IntoResponse {
     (
@@ -351,10 +333,7 @@ pub fn create_router(state: HttpAppState) -> Router {
                     .map_err(|detail| (StatusCode::SERVICE_UNAVAILABLE, detail))
             }),
         )
-        // OCR language management
-        .route("/api/ocr/languages", get(get_ocr_languages_http))
-        .route("/api/ocr/install-pack", post(ocr_install_not_available))
-        .route("/api/ocr/install-language", post(ocr_install_not_available))
+        .merge(http_ocr::routes())
         // Tauri-only endpoints (return 501)
         .route("/api/display-context", get(display_not_available))
         .route("/api/translation/start", post(start_translation))

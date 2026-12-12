@@ -7,7 +7,7 @@ import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
 import { describeError, type MessageAction, type MessagePresentation } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
-import { renderHome } from "./home-view";
+import { pickLanguage, renderHome } from "./home-view";
 import { icon } from "./icons";
 import { dismissalKey, profiles } from "./recognition";
 import { renderSettings } from "./settings-view";
@@ -176,7 +176,7 @@ export class MeowcalApp extends LitElement {
     const presentation = deriveHomePresentation(snapshot);
     return renderHome(snapshot, presentation, {
       onSwap: () => void this.controller.setLanguage("swap"),
-      onLanguage: (side, value) => void this.controller.setLanguage(side, value),
+      onLanguage: (side, value) => void pickLanguage(this, this.controller, side, value),
       onPrimary: () => void this.runPrimary(presentation),
       onInstallReader: () => void this.controller.installOcr(true),
       onDismissReader: () => {
@@ -322,13 +322,12 @@ export class MeowcalApp extends LitElement {
   protected render() {
     if (!this.snapshot) return nothing;
     return html`
-      <div class="app-frame">
+      <div class="app-frame" @readers-changed=${this.focusRefresh}>
         <meowcal-titlebar
           label=${t("Meowcal Sub")}
           .onFeedback=${() => this.showFeedback(false)}
         ></meowcal-titlebar>
         ${this.renderScreen()}
-
         <nav class="app-nav" aria-label=${t("Main navigation")}>
           <div class="nav-track">
             <span class="nav-pill" aria-hidden="true"></span>
@@ -337,7 +336,6 @@ export class MeowcalApp extends LitElement {
             ${this.navButton("settings", t("Settings"), "gear", isUpdateAvailable(this.snapshot.update))}
           </div>
         </nav>
-
         ${this.renderMessage()}
       </div>
       <dialog
@@ -380,7 +378,10 @@ export class MeowcalApp extends LitElement {
         .snapshot=${this.snapshot}
         .installRecognitionLanguage=${() => this.controller.installRecognitionLanguage()}
         .refreshAutomatic=${() => this.controller.automatic.refresh()}
-        @repair-complete=${this.focusRefresh}
+        @repair-complete=${(event: CustomEvent<Set<string>>) => {
+          this.focusRefresh();
+          this.controller.publish({ damagedPacks: event.detail });
+        }}
         @setup-needed=${() => void this.controller.openSetup()}
       ></meowcal-repair>
       <meowcal-feedback

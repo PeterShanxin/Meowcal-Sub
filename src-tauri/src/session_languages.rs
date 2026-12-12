@@ -80,12 +80,18 @@ pub(crate) async fn start(
     shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
 ) -> Result<(), crate::overlay::preparation::StartError> {
     let id = request_id.as_deref();
+    let mut stop = state.session_lifecycle.stop_requests();
     let mut preparation = state
         .session_lifecycle
         .lock_for_start(id, &state.startup_gate)
         .await?;
     let config = crate::sync_utils::lock_or_recover(&state.config).clone();
-    let opened = async { reader_for_start(&config).await?.open().await }.await;
+    // The reader opens under the transition lock, which Stop also needs.
+    let opened = tokio::select! {
+        biased;
+        _ = stop.changed() => return Err(crate::overlay::preparation::cancelled()),
+        opened = async { reader_for_start(&config).await?.open().await } => opened,
+    };
     let ocr = opened.inspect_err(|code| {
         if let Some(id) = id {
             preparation.publish_failure(&app, id, code);

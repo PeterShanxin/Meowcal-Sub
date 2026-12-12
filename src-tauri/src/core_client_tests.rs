@@ -6,9 +6,7 @@ use std::path::Path;
 #[path = "../build_support/core_version.rs"]
 mod core_version;
 
-/// Readiness is process-global: a recovery flight marks it stale from its own
-/// thread and records a failure that the backend reports as its ready state. A
-/// test that asserts a ready snapshot must not overlap one that recovers.
+/// Serialize readiness assertions with recovery, which updates process-global state.
 static READINESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub(super) fn hold_readiness() -> std::sync::MutexGuard<'static, ()> {
@@ -397,3 +395,5 @@ async fn a_configuration_restart_keeps_transport_recovery_available() {
 
 #[path = "core_client_idle_native_test.rs"]
 mod idle_native;
+#[path = "core_client_pack_tests.rs"]
+mod packs;

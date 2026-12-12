@@ -102,7 +102,7 @@ If Start cannot open a reader, Home says why. Install the Windows recognition la
 
 **Unreleased · 22 subtitle sources.** The built-in reader handles Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese. Korean uses Windows OCR. Kazakh and Mongolian share a Cyrillic reader download. Russian and Ukrainian share another. Tamil and Thai each have their own download. [x64 reader results](evidence/2026-12-12-ocr-reader-intervals-x64.md)
 
-**Unreleased · reader downloads.** In **Automatic**, Home shows the size of a reader download before you accept it, and you can dismiss the download hint for a source language. When a pack is the only reader, install it before starting. When the reader files fail verification, choose **Download reader again**.
+**Unreleased · reader downloads.** In **Automatic**, selecting a source language with a missing reader opens an offer showing its download size. Choose **Not now** to keep the language without downloading. You can also dismiss the hint during translation. When a pack is the only reader, install it before starting. When the reader files fail verification, choose **Download reader again**.
 
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
@@ -262,6 +262,12 @@ languages, subtitle style, and other preferences before editing.
 | **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release). | Run it at any time. It tries local recovery first and offers **Download needed files** when required. |
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
 | **Developer options → Developer mode** | Shows **Show subtitle diagnostics**, the engine phase, and the support code. | For troubleshooting only. |
+
+**Unreleased.** Under **Settings → Engine and updates → Recognition languages**,
+choose **Install** for a downloadable reader. You can cancel a download, retry
+it or remove an installed pack. Dismissing a recommendation on Home keeps the
+pack available here. **Check & Repair** lists damaged packs separately from
+the active reader. Choose **Download needed files** to replace missing files.
 
 The check shows the current operation and elapsed time. Model verification and downloads show measured progress. If Automatic needs calibration, the panel shows which option it is testing. On compatible PCs, **Install acceleration** is available here even if you skipped the earlier offer. The button shows the download size. [View the desktop workflow](evidence/2026-12-check-repair/README.md).
 

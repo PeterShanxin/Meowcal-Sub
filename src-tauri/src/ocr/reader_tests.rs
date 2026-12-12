@@ -188,3 +188,24 @@ fn older_settings_keep_their_reader_and_gain_pack_only_sources() {
         ["pack:eslav"]
     );
 }
+
+#[test]
+fn compatibility_without_cpu_only_reports_a_custom_profile_with_the_same_reader() {
+    let catalog = crate::language_catalog::fixture();
+    let source = catalog.resolve("ja").unwrap();
+    let mut config = TranslationConfig::default();
+    config.ocr.choice = ReaderChoice::Compatibility;
+    config.ocr.engine = Engine::Windows;
+    config.local_engine.cpu_only = true;
+    let readers = |config: &TranslationConfig| {
+        let mut plan = ReaderPlan::for_language(config, source);
+        let profile = plan.profile;
+        let (_, status) = plan.try_open(None, |_| Ok(())).unwrap();
+        (profile, status.reader)
+    };
+    let compatible = readers(&config);
+    config.local_engine.cpu_only = false;
+    let relaxed = readers(&config);
+    assert_eq!(compatible, (Profile::Compatibility, "windows:ja-JP".into()));
+    assert_eq!(relaxed, (Profile::Custom, "windows:ja-JP".into()));
+}
