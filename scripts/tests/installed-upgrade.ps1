@@ -4,7 +4,7 @@ $ProgressPreference = 'SilentlyContinue'
 . "$PSScriptRoot/upgrade-contract.ps1"
 Assert-UpgradeHost
 if ($env:GH_TOKEN -or $env:GITHUB_TOKEN) { throw 'Never run installers with repository credentials.' }
-. "$PSScriptRoot/store-webview.ps1"
+. "$PSScriptRoot/../benchmark-webview.ps1"
 . "$PSScriptRoot/store-lifecycle-process.ps1"
 . "$PSScriptRoot/upgrade-traffic.ps1"
 . "$PSScriptRoot/upgrade-probe.ps1"
@@ -22,7 +22,7 @@ $install = Join-Path $root 'installed'
 $coreRoot = Join-Path $env:LOCALAPPDATA 'Meowcal\Core'
 $result = @{
     source=Get-Content "$root/source.json" -Raw | ConvertFrom-Json
-    stage='isolation'; os=[Environment]::OSVersion.VersionString; passed=$false; cleanup=$true
+    stage='isolation'; webviews=@{}; os=[Environment]::OSVersion.VersionString; passed=$false; cleanup=$true
 }
 
 function Invoke-Installer($File, $Arguments) {
@@ -32,15 +32,19 @@ function Invoke-Installer($File, $Arguments) {
 }
 
 function Start-InstalledApp {
+    if ($script:launch) { $script:launch.Dispose() }
     $script:executable = Join-Path $install 'meowcal-sub.exe'
     if ($store) {
         $script:appPid = [Activation]::Launch($package.PackageFamilyName+'!App')
+        $script:launch = Get-Process -Id $appPid
     } else {
-        $script:appPid = (Start-Process -FilePath $executable -PassThru -WindowStyle Hidden).Id
+        $script:launch = Start-Process -FilePath $executable -PassThru -WindowStyle Hidden
+        $script:appPid = $launch.Id
     }
+    $null = $launch.Handle
+    if ($recording) { $processes[[int]$appPid] = 'app' }
     Wait-Page
-    if ((Get-Process -Id $appPid).Path -ne $executable -or
-        (Invoke-AppScript "window.__TAURI__.app.getIdentifier()") -ne $identifier) {
+    if ($launch.Path -ne $executable -or (Invoke-AppScript "window.__TAURI__.app.getIdentifier()") -ne $identifier) {
         throw 'Wrong installation or application profile.'
     }
 }
@@ -54,12 +58,13 @@ try {
         (Test-Path $coreRoot) -or (Test-Path $install) -or
         (Get-Process meowcal-sub,meowcal-core,llama-server -ErrorAction SilentlyContinue) -or
         (Get-NetTCPConnection -LocalPort 9241 -ErrorAction SilentlyContinue)) { throw 'Expected an empty runner.' }
+    # Use the same WebView2 policy as the hosted direct/Store coexistence check.
+    if (-not (Test-Path $policy)) { $null = New-Item $policy -Force }
+    $null = New-ItemProperty $policy -Name '*' -Value '--remote-debugging-port=9241' -PropertyType String
+    $policySet = $true
     $result.stage = 'old-install'
     if ($store) {
         if (Get-AppxPackage MeowcalSub.StoreCITest) { throw 'Unexpected test registration.' }
-        if (-not (Test-Path $policy)) { $null = New-Item $policy -Force }
-        $null = New-ItemProperty $policy -Name '*' -Value '--remote-debugging-port=9241' -PropertyType String
-        $policySet = $true
         $cert = Import-Certificate -FilePath "$root/local-test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople
         $parameters = @{Path="$root/initial.msix"}
         $framework = Get-AppxPackage Microsoft.VCLibs.140.00.UWPDesktop | Where-Object {
@@ -75,7 +80,6 @@ try {
         $install = $package.InstallLocation
         $result.oldMsix = $package.Version
     } else {
-        $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9241'
         Invoke-Installer "$root/old.exe" "/S /D=$install"
     }
     $result.stage = 'old-start'
@@ -85,12 +89,14 @@ try {
 
     $result.stage = 'old-restart'
     Start-InstalledApp
-    $result.before = Test-InstalledProfile '0.15.0' '0.2.7'
+    $null = Test-InstalledProfile '0.15.0' '0.2.7'
+    $result.stage = 'old-stop'
     Stop-TestApp -ExecutablePath $executable
     if (Test-Path "$coreRoot\sub1\production\0.3.3") { throw 'Candidate cache already present.' }
 
     $result.stage = 'upgrade'
     Start-UpgradeTrace
+    $result.traceStarted = $true
     if ($store) {
         Add-AppxPackage -Path "$root/upgrade.msix"
         $package = Get-AppxPackage MeowcalSub.StoreCITest
@@ -104,35 +110,45 @@ try {
     }
     $result.stage = 'candidate-start'
     Start-InstalledApp
-    $result.after = Test-InstalledProfile '0.16.0' '0.3.3'
+    $null = Test-InstalledProfile '0.16.0' '0.3.3'
+    $result.stage = 'candidate-stop'
     Stop-TestApp -ExecutablePath $executable
-    Stop-UpgradeTrace
     $result.stage = 'network'
+    Stop-UpgradeTrace
+    $result.traceStopped = $true
     $result.traffic = Get-UpgradeTraffic $processes
     Assert-UpgradeTraffic $result.traffic
     $result.stage = 'reuse'
-    foreach ($asset in 'model','runtime') {
-        if ($result.before[$asset].id -ne $result.after[$asset].id) { throw 'Expected the original file on NTFS.' }
+    if (-not $result.after.model.reused -or -not $result.after.runtime.reused) {
+        throw 'Expected the original files on NTFS.'
     }
     $result.stage = 'complete'
     $result.passed = $true
 } catch {
     # Never emit a WebView response, URL, trace, app log or settings dump.
     $result.failureLine = $_.InvocationInfo.ScriptLineNumber
-    $result.failureScript = Split-Path $_.InvocationInfo.ScriptName -Leaf
+    if ($_.InvocationInfo.ScriptName) { $result.failureScript = Split-Path $_.InvocationInfo.ScriptName -Leaf }
 } finally {
-    Invoke-Cleanup { Stop-UpgradeTrace }
     if ($appPid) { Invoke-Cleanup { Stop-TestApp -ExecutablePath $executable } }
+    if ($launch) { $launch.Dispose() }
+    Invoke-Cleanup {
+        Stop-UpgradeTrace
+        if ($result.traceStarted) { $result.traceStopped = $true }
+    }
+    if ($tracePath -and -not $result.traffic -and $processes.Count) {
+        try { $result.traffic = Get-UpgradeTraffic $processes }
+        catch { $result.recordingError = $true }
+    }
     if ($store) {
         if ($package) { Invoke-Cleanup { Remove-AppxPackage $package.PackageFullName } }
         if ($cert) { Invoke-Cleanup { Remove-Item -LiteralPath "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)" } }
-        if ($policySet) { Invoke-Cleanup {
-            $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($policy.Substring(6), $true)
-            try { $key.DeleteValue('*') } finally { $key.Dispose() }
-        } }
     } elseif ($executable -and (Test-Path "$install\uninstall.exe")) {
         Invoke-Cleanup { Invoke-Installer "$install\uninstall.exe" '/S' }
     }
+    if ($policySet) { Invoke-Cleanup {
+        $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($policy.Substring(6), $true)
+        try { $key.DeleteValue('*') } finally { $key.Dispose() }
+    } }
     $result | ConvertTo-Json -Depth 8 | Set-Content "$env:RUNNER_TEMP/upgrade493-result.json" -Encoding utf8
 }
 

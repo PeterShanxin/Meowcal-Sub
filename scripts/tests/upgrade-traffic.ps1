@@ -19,7 +19,9 @@ function Stop-UpgradeTrace {
         $names = @{'meowcal-core.exe'='core'; 'llama-server.exe'='server'; 'meowcal-sub.exe'='app'}
         foreach ($event in Get-Event -SourceIdentifier $traceName -ErrorAction SilentlyContinue) {
             $started = $event.SourceEventArgs.NewEvent
-            $processes[[int]$started.ProcessID] = $names[$started.ProcessName]
+            if ($started.ProcessID -gt 0 -and $names.ContainsKey($started.ProcessName)) {
+                $processes[[int]$started.ProcessID] = $names[$started.ProcessName]
+            }
         }
     }
     if ($script:recording) {
