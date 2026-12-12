@@ -33,6 +33,22 @@ pub(crate) struct Trial {
     pub cpu_ms: Option<u64>,
 }
 
+impl Trial {
+    /// One stderr line per measured candidate; the app keeps Core stderr in its log.
+    pub(crate) fn log_line(&self) -> String {
+        let measured = |value: Option<u64>, unit: &str| {
+            value.map_or_else(|| "unknown".to_string(), |v| format!("{v} {unit}"))
+        };
+        format!(
+            "Automatic trial {}: latency {} ms, private memory {}, worker CPU {}",
+            self.backend.as_str(),
+            self.latency_ms,
+            measured(self.private_mib, "MiB"),
+            measured(self.cpu_ms, "ms"),
+        )
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ResultSet {
@@ -118,10 +134,15 @@ pub(crate) fn calibration_lock(root: &Path) -> Option<File> {
 
 // A component offer belongs to a client/profile/architecture across Core updates.
 // The canonical storage root is formed by storage::resolve_root.
+/// Marks that the optional component was offered for one Core version. Each
+/// version has its own storage partition, so an upgrade that arrives without
+/// the component may offer it once more (#528).
 pub(crate) fn offer_path(root: &Path) -> Option<PathBuf> {
-    let profile = root.parent()?.parent()?;
+    let version = root.parent()?;
+    let profile = version.parent()?;
     Some(profile.join(format!(
-        ".offered-{}-{}",
+        ".offered-{}-{}-{}",
+        version.file_name()?.to_str()?,
         root.file_name()?.to_str()?,
         snapdragon::DIRECTORY
     )))
@@ -194,6 +215,21 @@ pub(crate) fn resources() -> Option<(u64, u64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_upgrade_into_a_new_core_version_can_offer_the_component_again() {
+        let profile = Path::new("C:/store/sub1/production");
+        let old = offer_path(&profile.join("0.3.0").join("aarch64")).unwrap();
+        let new = offer_path(&profile.join("0.3.1").join("aarch64")).unwrap();
+        assert_eq!(old.parent(), Some(profile));
+        assert_eq!(new.parent(), Some(profile));
+        assert_ne!(old, new);
+        assert_eq!(
+            new,
+            offer_path(&profile.join("0.3.1").join("aarch64")).unwrap()
+        );
+    }
+
     #[test]
     fn cache_replacement_invalidates_changed_inputs_and_expired_partial_results() {
         let dir = std::env::temp_dir().join(format!("meowcal-cache-{}", std::process::id()));
@@ -230,6 +266,21 @@ mod tests {
             private_mib: Some(private_mib),
             cpu_ms: Some(cpu_ms),
         }
+    }
+
+    #[test]
+    fn a_trial_log_line_names_the_backend_and_every_measurement() {
+        assert_eq!(
+            trial(Backend::Gpu, 1058, 1937, 266).log_line(),
+            "Automatic trial gpu: latency 1058 ms, private memory 1937 MiB, worker CPU 266 ms"
+        );
+        let mut unmeasured = trial(Backend::Cpu, 551, 0, 0);
+        unmeasured.private_mib = None;
+        unmeasured.cpu_ms = None;
+        assert_eq!(
+            unmeasured.log_line(),
+            "Automatic trial cpu: latency 551 ms, private memory unknown, worker CPU unknown"
+        );
     }
 
     #[test]

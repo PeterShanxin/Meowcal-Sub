@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { t } from "../i18n";
 import { icon } from "./icons";
-import { setupProgress } from "./setup-progress";
+import { automaticStep, setupProgress } from "./setup-progress";
 import "../styles/repair.css";
 
 const groups = {
@@ -66,18 +66,8 @@ export function updateRepairProgress(previous: RepairProgress, message: string):
       percent: stage[2] ? Math.min(100, Number(stage[2])) : undefined,
     };
   }
-  if (message === "Automatic: starting")
-    return { ...previous, percent: undefined, label: t("Starting the translation engine…") };
-  const trial = /^Automatic trial: (\d+)\/(\d+)$/.exec(message);
-  if (trial)
-    return {
-      ...previous,
-      percent: undefined,
-      label: t("Testing translation performance · option {part} of {total}", {
-        part: trial[1],
-        total: trial[2],
-      }),
-    };
+  const step = automaticStep(message);
+  if (step) return { ...previous, percent: undefined, label: step };
   const label = setupProgress(message);
   if (!label) return previous;
   const measured = /: (\d{1,3})%/.exec(message);

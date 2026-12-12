@@ -32,6 +32,7 @@
     "src/ui/home-state.ts",
     "src/ui/initial-setup.ts",
     "src/ui/languages.ts",
+    "src/ui/language-search.ts",
     "src/ui/recognition.ts",
     "src/ui/settings-defaults.ts",
     "src/ui/settings-feedback.ts",

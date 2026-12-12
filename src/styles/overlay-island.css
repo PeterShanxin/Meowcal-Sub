@@ -205,23 +205,49 @@
 .island-picker meowcal-language-pair {
   width: min(330px, 83vw);
 }
+.island-picker .language-caption,
+.island-picker .language-name,
+.picker-head strong {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .picker-pack-hint {
   margin: 8px 0 0;
-  max-width: 44ch;
+  width: min(330px, 83vw);
+  max-width: 100%;
   font-size: 12px;
   color: var(--text-3);
 }
 .picker-pack-hint:not([hidden]) {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   align-items: center;
 }
+.picker-pack-hint label {
+  display: contents;
+}
+.picker-pack-hint label > span {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .picker-pack-hint select {
   font: inherit;
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.picker-pack-hint button {
+  margin: 0;
+  white-space: nowrap;
 }
 .picker-pack-hint small:not(:empty) {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 .island-farewell {

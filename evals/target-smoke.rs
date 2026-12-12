@@ -66,7 +66,7 @@ pub(super) async fn run(path: &Path, config: &Path, review: bool) -> Result<Valu
     {
         return Err("smoke targets differ from the pinned catalog".into());
     }
-    let status = core_client::ready(Duration::from_secs(110)).await?;
+    let status = core_client::ready(Duration::from_secs(110), None).await?;
     if status.acceleration.as_deref() != Some("cpu") {
         return Err("CPU runtime required".into());
     }

@@ -1,4 +1,18 @@
 import { t } from "../i18n";
+
+/** Plain words for Core's Automatic calibration messages, or undefined for any other. */
+export function automaticStep(message: string): string | undefined {
+  if (message === "Checking Automatic translation performance...")
+    return t("Checking translation performance…");
+  if (message === "Automatic: starting") return t("Starting the translation engine…");
+  const trial = /^Automatic trial: (\d+)\/(\d+)$/.exec(message);
+  if (trial)
+    return t("Testing translation performance · option {part} of {total}", {
+      part: trial[1],
+      total: trial[2],
+    });
+}
+
 export function withEstimate(progress: string, seconds: number): string {
   if (seconds >= 3600)
     return t("{progress} · About {hours} hr left", { progress, hours: Math.ceil(seconds / 3600) });

@@ -11,6 +11,7 @@ export const subtitleCatalog: SubtitleLanguage[] = registry.languages.map((langu
     script: language.script,
     aliases: language.aliases ?? [],
     englishName: language.englishName,
+    promptName: language.promptName,
     canRead: readers.length > 0,
     translation: language.translation,
     readers: readers.map((r) => {

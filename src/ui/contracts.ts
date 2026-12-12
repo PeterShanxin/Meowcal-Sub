@@ -164,6 +164,8 @@ export interface UiSnapshot {
   /** The latest non-fatal capture report for this session; capture keeps running. */
   captureWarning: string | null;
   readerSession?: SessionRecognition & { sourceLanguage: string };
+  /** What Core is doing while Start waits for the engine, such as an Automatic trial. */
+  startStep?: string;
   developerMode: boolean;
   update: UpdateStatus;
   /** `null` until the app reports its own version, and always so in browser mode. */
@@ -187,6 +189,10 @@ export interface HomePresentation {
   actionLabel: string;
   actionIcon: IconName;
   actionDisabled: boolean;
+  /**
+   * Shown under the primary button only for what the title, description and
+   * button do not already say: a warning, a reader fallback or a support code.
+   */
   supportLine: string;
   /** Shown after `supportLine` in a monospace face so it can be read out exactly. */
   supportCode?: string;
