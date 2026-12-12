@@ -28,14 +28,23 @@ export function rememberLanguage(side: LanguageSide, value: string): void {
   }
 }
 
+// Traditional forms of the characters in Chinese language names. Folding both
+// the query and the names to Simplified lets either script match.
+const traditional = "體語韓馬蘭烏維爾盧緬賓來粵簡漢國話羅亞";
+const simplified = "体语韩马兰乌维尔卢缅宾来粤简汉国话罗亚";
+const toSimplified = new Map([...traditional].map((char, i) => [char, simplified[i]]));
+
 function fold(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  return [...text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim()]
+    .map((char) => toSimplified.get(char) ?? char)
+    .join("");
 }
 
 function matches(entry: SubtitleLanguage, name: string, query: string): boolean {
   return [
     name,
     entry.englishName,
+    entry.promptName?.zh ?? "",
     localizedName(entry, entry.tag),
     entry.tag,
     ...entry.aliases,
