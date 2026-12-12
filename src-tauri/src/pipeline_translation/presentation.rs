@@ -94,6 +94,13 @@ impl Translator {
                             "pipeline_frame_complete"
                         );
                         if translated {
+                            crate::runtime_diagnostics::cue_displayed(
+                                self.session_id,
+                                job.frame.ocr_ms,
+                                result.model_ms,
+                                result.total_ms,
+                                result.acceleration.as_deref(),
+                            );
                             crate::feedback::trace::observe(
                                 job.frame.token,
                                 "overlay",

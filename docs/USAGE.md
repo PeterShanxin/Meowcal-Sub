@@ -412,6 +412,27 @@ Default logs record timings, character counts, queue depth, engine state,
 support codes, and error codes. They are designed to omit subtitle text and
 translations. Still read a log before you share it.
 
+**Unreleased · runtime record.** For each translation session, the app also
+saves one small file beside the logs, named
+`meowcal-sub_<dev|prod>_<date>_<time>_<pid>_s<session>.runtime.json`. The app
+deletes these files after seven days, together with old logs. The record holds
+only codes and numbers:
+
+- the app and engine versions, how the app was installed, the processor type and
+  the Windows build;
+- your recognition profile, who chose it, and which reader was requested, used
+  and replaced;
+- the subtitle and translation languages, the translation hardware and model,
+  and why that hardware ran;
+- how many times each support code failed a stage, the typical delay of the last
+  five subtitles, and the session length.
+
+It never holds subtitle text, translations, screenshots, window titles, file
+paths, account names or machine identifiers. With logging **Off**, the app keeps
+the current session's record in memory and writes no file. Choosing **Off** also
+deletes the record files this run saved. The record never leaves your PC unless
+you send it in feedback.
+
 Two diagnostics can expose screen content, so use them only for local
 investigation:
 
@@ -445,6 +466,13 @@ not republished when you update.
 Choose **Add attachment** or drop a file. Attachments start with **Encrypt** on. Turn it off to make that file downloadable by anyone. Selected diagnostics are always encrypted for maintainers. You can share up to 8 public files, including inline screenshots, at most 10 MiB each and 20 MiB in total. The encrypted archive can hold up to 64 selected items and must fit in 16 MiB.
 
 **Include app and Windows version** is on by default and adds both to the public issue; clear it to leave it out. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. The app checks the 65,536-character limit after expanding public links and adding the attachment list and footer. If the issue is too long, shorten the body or remove public files. If the app reports a changed draft or expired upload, choose **Post** again. After posting, choose **Open** to view the issue or **Copy link** to share it.
+
+**Unreleased · runtime record.** Under **Suggested diagnostics**, **Runtime
+diagnostics** lists the record of your latest translation session in plain words
+before you send anything. It is selected by default. Clear the box to leave it
+out; then it is not sent. When you send it, it goes into the encrypted archive
+only. The public issue shows only the count of encrypted items, never the record.
+The [schema](schemas/runtime-diagnostics.v1.schema.json) lists every field.
 
 **Unreleased.** In the feedback header, choose **My feedback** to see up to 100 issues you posted from this app profile on this computer. The list stores only the issue number, title, type and posting date. Choose **Open** or **Copy link** to revisit or share an issue. **Remove from list** removes the record from this computer and leaves the issue on GitHub.
 

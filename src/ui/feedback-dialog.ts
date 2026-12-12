@@ -68,6 +68,10 @@ export class FeedbackDialog extends LitElement {
     const result = await preview;
     if (draft === this.draft) {
       this.preview = result;
+      // The record is kept until the reporter clears it.
+      draft.selected = new Set(
+        result?.materials.filter((item) => item.kind === "runtime").map((item) => item.id),
+      );
       this.loading = false;
     }
   }

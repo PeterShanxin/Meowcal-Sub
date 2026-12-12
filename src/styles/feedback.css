@@ -191,8 +191,33 @@
   color: var(--text-3);
   font-size: 12px;
 }
-.feedback-material:has(> .feedback-file input:not(:checked)) :is(pre, img) {
+.feedback-material:has(> .feedback-file input:not(:checked))
+  :is(pre, img, dl, .feedback-runtime-note) {
   opacity: 0.5;
+}
+.feedback-runtime {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  font-size: var(--type-caption);
+}
+.feedback-runtime > div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.feedback-runtime dt {
+  flex: none;
+  color: var(--text-3);
+}
+.feedback-runtime dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+.feedback-runtime-note {
+  margin: 6px 0 0;
 }
 .feedback-material pre {
   margin: 6px 0 0;

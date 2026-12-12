@@ -1,6 +1,7 @@
 use super::{CoreOcr, OcrError};
 use crate::config::TranslationConfig;
 use crate::language_catalog::{Language, Reader};
+use crate::runtime_diagnostics::{ChoiceOrigin, RecognitionProfile};
 use meowcal_core::ocr::Engine;
 use serde::{Deserialize, Serialize};
 
@@ -79,6 +80,30 @@ pub struct ReaderStatus {
     choice_origin: &'static str,
     pub reader: String,
     pub reason: Option<&'static str>,
+    /// The reader the plan tried first. Only Runtime Diagnostics reads it.
+    #[serde(skip)]
+    requested: String,
+}
+
+impl ReaderStatus {
+    pub(crate) fn observation(&self) -> crate::runtime_diagnostics::ReaderObservation {
+        use crate::runtime_diagnostics::ReaderObservation;
+        ReaderObservation {
+            profile: match self.profile {
+                Profile::Automatic => RecognitionProfile::Automatic,
+                Profile::Compatibility => RecognitionProfile::Compatibility,
+                Profile::Custom => RecognitionProfile::Custom,
+            },
+            origin: match self.choice_origin {
+                "user" => ChoiceOrigin::User,
+                "default" => ChoiceOrigin::Default,
+                _ => ChoiceOrigin::Unknown,
+            },
+            requested: self.requested.clone(),
+            actual: self.reader.clone(),
+            reason: self.reason,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -131,6 +156,7 @@ fn reader_failure(error: &OcrError) -> Option<&'static str> {
 
 pub(crate) struct ReaderPlan<'a> {
     candidates: std::collections::VecDeque<SessionReader<'a>>,
+    requested: String,
     profile: Profile,
     choice: ReaderChoice,
 }
@@ -146,7 +172,7 @@ impl<'a> ReaderPlan<'a> {
             Profile::Custom if choice == ReaderChoice::Unknown => ReaderMode::LegacyPpOcrV6,
             Profile::Custom => ReaderMode::PpOcrV6,
         };
-        let candidates = language
+        let candidates: std::collections::VecDeque<_> = language
             .readers
             .iter()
             .filter(|r| r.modes.contains(&mode))
@@ -157,6 +183,7 @@ impl<'a> ReaderPlan<'a> {
             })
             .collect();
         Self {
+            requested: candidates.front().map(|r| r.id()).unwrap_or_default(),
             candidates,
             profile,
             choice,
@@ -167,6 +194,7 @@ impl<'a> ReaderPlan<'a> {
     pub fn evaluation() -> Self {
         Self {
             candidates: [SessionReader::Evaluation].into(),
+            requested: SessionReader::Evaluation.id(),
             profile: Profile::Custom,
             choice: ReaderChoice::Unknown,
         }
@@ -189,6 +217,7 @@ impl<'a> ReaderPlan<'a> {
                             reason,
                             profile: self.profile,
                             choice_origin: self.choice.origin(),
+                            requested: self.requested.clone(),
                         },
                     ))
                 }
@@ -246,6 +275,7 @@ impl ReadingSession {
         }
         let plan = ReaderPlan {
             candidates: std::mem::take(&mut self.remaining.candidates),
+            requested: self.remaining.requested.clone(),
             ..self.remaining
         };
         let (client, status, remaining) = plan.start_at(Some(reason)).await.ok()?;
@@ -264,6 +294,7 @@ impl ReaderStatus {
             choice_origin: "unknown",
             reader: "embedded".into(),
             reason: None,
+            requested: "embedded".into(),
         }))
     }
 }

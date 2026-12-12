@@ -14,7 +14,43 @@ export function feedbackIssueUrl(issue: number) {
   return `https://github.com/PeterShanxin/Meowcal-Sub/issues/${issue}`;
 }
 
-export type MaterialKind = "translation" | "ocr" | "screenshot" | "log" | "path";
+export type MaterialKind = "translation" | "ocr" | "screenshot" | "log" | "path" | "runtime";
+
+export interface RuntimeReader {
+  kind: "embedded" | "windows" | "pack" | "unknown";
+  id?: string;
+}
+
+/** Schema version 1: docs/schemas/runtime-diagnostics.v1.schema.json. */
+export interface RuntimeDiagnostics {
+  schemaVersion: 1;
+  appVersion: string;
+  coreVersion: string;
+  channel: "direct" | "store" | "portable" | "development";
+  architecture: "x64" | "arm64" | "other";
+  windowsBuild: number;
+  recognitionProfile: "automatic" | "compatibility" | "custom";
+  profileChoiceOrigin: "user" | "default" | "unknown";
+  routingOrigin: "automatic" | "explicit";
+  requestedReader: RuntimeReader;
+  actualReader: RuntimeReader;
+  languageRegistryVersion: number | null;
+  sourceTag: string;
+  targetTag: string;
+  translationBackend: "cpu" | "gpu" | "npu" | "unknown";
+  backendReason: "accelerated" | "cpuLocked" | "cpuOnlySetting" | "noAccelerator" | "unknown";
+  modelId: string;
+  fallbackReasons: Array<
+    "packMissing" | "packCorrupt" | "initFailed" | "windowsLanguageMissing" | "readerUnavailable"
+  >;
+  errorCounts: Record<string, number>;
+  latency: {
+    recognitionMs: number | null;
+    translationMs: number | null;
+    endToEndMs: number | null;
+  };
+  durationSeconds: number;
+}
 
 export interface FeedbackMaterial {
   id: string;
@@ -22,6 +58,7 @@ export interface FeedbackMaterial {
   label: string;
   text?: string | null;
   imageDataUrl?: string | null;
+  runtime?: RuntimeDiagnostics | null;
 }
 
 export interface FeedbackPreview {
