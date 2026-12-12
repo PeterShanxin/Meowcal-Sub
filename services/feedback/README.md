@@ -86,6 +86,49 @@ monitor bucket usage. At the daily cap, public uploads can add 2,400 MiB per
 UTC day. If delivery stops after a partial upload, use the ledger's file IDs to
 locate the objects. Confirm the issue and delivery state before removing them.
 
+## Usage statistics (unreleased)
+
+The receiver accepts opt-in usage summaries as daily counters
+([ADR-0013](../../docs/adr/0013-runtime-diagnostics-and-opt-in-usage.md)). Deploy it before any
+client sends. [`USAGE_SCHEMA.md`](USAGE_SCHEMA.md) defines the payload and
+[`usage-schema.mjs`](usage-schema.mjs) is the validator the app mirrors.
+
+**What it stores.** A second SQLite-backed Durable Object, `UsageCounters`, holds one counter row per
+UTC acceptance day and combination of app version, architecture, source tag, target tag, Profile,
+reader, routing origin, translation backend and fallback reason, with seven latency-bucket counts. A
+summary counts reported sessions, and the day totals count accepted summaries. Neither measures active
+users. The body is discarded after validation, and the receiver never stores or logs an IP address. The
+rate limiter sees the address only to key its bucket. A random per-summary ID is kept for eight days so
+that a retry after a lost response is not counted twice; it identifies no installation.
+
+**Limits.** `POST /v1/usage` takes `application/json` with an exact `Content-Length` of 2 bytes to
+64 KiB. The edge limit (`USAGE_LIMIT`) is three summaries per network address per minute and is
+independent of `INTAKE_LIMIT`. A day accepts at most 5,000 summaries and 5,000 distinct counter keys; a
+summary beyond either bound returns 429 and changes nothing. Invalid payloads return
+`400 {"error":"USAGE_INVALID"}`. Counts for a delayed summary go to the day it is accepted.
+
+**Retention.** Counters older than the same calendar day 13 months back are deleted by the existing
+scheduled trigger and by every accepted summary and export.
+
+**Export.** `GET /v1/usage/export/{YYYY-MM}` returns that UTC month's days, with each day's accepted
+summaries and counter rows. It needs `Authorization: Bearer <USAGE_EXPORT_TOKEN>`, separate from
+`ARCHIVE_READ_TOKEN`; any other request gets 404. The Adoption Dashboard reads it from the
+`feedback-access` Environment, so its secret `FEEDBACK_USAGE_EXPORT_TOKEN` carries the same access
+restrictions as the archive credential. Rows with fewer than five sessions are the dashboard's to hide.
+
+**Deploy steps.**
+
+1. Pick an unused rate-limit namespace id in the Cloudflare account and replace the placeholder `341`
+   for `USAGE_LIMIT` in `wrangler.toml`.
+2. Generate at least 32 random bytes, hex encoded, and provision them as Worker secret
+   `USAGE_EXPORT_TOKEN` through a trusted console or standard input. Add the same value as Environment
+   secret `FEEDBACK_USAGE_EXPORT_TOKEN` in `feedback-access`.
+3. Run `wrangler deploy --dry-run` in this directory. It must list `USAGE` and `USAGE_LIMIT`. Then
+   deploy. The checked-in migration `v2` creates `UsageCounters`.
+4. Send a test summary to `/v1/usage` from a trusted machine and read it back from the export route.
+   The test day's counts stay for 13 months; they cannot be removed through the Worker.
+5. Only then release a client that sends usage summaries.
+
 ## Delivery and recovery
 
 `POST /v1/reports` accepts binary age v1 data with a known content length, `Content-Type: application/octet-stream`, a random v4 UUID in `X-Report-Id`, a three-part release version in `X-App-Version`, an optional label such as `Windows 11 (build 26300)` in `X-App-Windows`, and a category in `X-Report-Type`. A confirmed delivery returns `{"issueNumber":184}`. Editing a draft creates a new ID. Retrying an unchanged draft keeps its ID and first accepted ciphertext.
@@ -120,6 +163,6 @@ attempted or was definitively rejected. Uncertain creation requires the same
 lookup and daily retry. Issue edits and search indexing delays can prevent a
 match. Use the delivery recovery procedure above for manual reconciliation.
 
-Run `node --test services/feedback/worker.test.mjs` from the repository root for the intake, privacy, authorization, concurrency and retry tests. With Wrangler 4.165.0, `wrangler deploy --dry-run` from this directory verifies the bundle and binding declarations locally.
+Run `node --test services/feedback/worker.test.mjs` from the repository root for the intake, usage, privacy, authorization, concurrency and retry tests. With Wrangler 4.165.0, `wrangler deploy --dry-run` from this directory verifies the bundle and binding declarations locally.
 
-On Linux, run `npm ci --ignore-scripts` followed by `npm test` in this directory to also exercise the Worker in workerd. The test uses real local R2 and Durable Object bindings and substitutes a local response for GitHub. It checks v1 and v3 delivery, public downloads, authenticated archive retrieval, retention and the largest permitted v3 upload.
+On Linux, run `npm ci --ignore-scripts` followed by `npm test` in this directory to also exercise the Worker in workerd. The test uses real local R2 and Durable Object bindings and substitutes a local response for GitHub. It checks v1 and v3 delivery, public downloads, authenticated archive retrieval, retention, the largest permitted v3 upload and usage counting with its export.
