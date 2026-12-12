@@ -2,7 +2,8 @@ $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('meowcal-package-tests-' + [guid]::NewGuid().ToString('N'))
 $environmentNames = @('TAURI_CONFIG', 'CARGO_BUILD_JOBS', 'CARGO_TARGET_DIR', 'CARGO_PROFILE_RELEASE_CODEGEN_UNITS',
-    'CARGO_PROFILE_RELEASE_LTO', 'CARGO_PROFILE_RELEASE_STRIP', 'CARGO_INCREMENTAL', 'MEOWCAL_CORE_EXECUTABLE', 'PROCESSOR_ARCHITECTURE')
+    'CARGO_PROFILE_RELEASE_LTO', 'CARGO_PROFILE_RELEASE_STRIP', 'CARGO_INCREMENTAL', 'MEOWCAL_CORE_EXECUTABLE', 'PROCESSOR_ARCHITECTURE',
+    'MEOWCAL_USAGE_RELEASE_CHANNEL')
 $savedEnvironment = @{}
 foreach ($name in $environmentNames) { $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name) }
 $previousExitCode = $global:LASTEXITCODE
@@ -20,6 +21,7 @@ function cargo {
         Jobs = $env:CARGO_BUILD_JOBS
         Lto = $env:CARGO_PROFILE_RELEASE_LTO
         Core = $env:MEOWCAL_CORE_EXECUTABLE
+        UsageChannel = $env:MEOWCAL_USAGE_RELEASE_CHANNEL
     })
     $isHandshake = $args -contains 'core_client::tests::real_core_handshake_status_and_shutdown'
     $shouldFail = ($isHandshake -and $global:meowcalPackageTestState.Failure -eq 'handshake') -or
@@ -34,6 +36,7 @@ function npx {
         Jobs = $env:CARGO_BUILD_JOBS
         Lto = $env:CARGO_PROFILE_RELEASE_LTO
         Core = $env:MEOWCAL_CORE_EXECUTABLE
+        UsageChannel = $env:MEOWCAL_USAGE_RELEASE_CHANNEL
     })
     $isPortable = $args -contains 'portable'
     if ($args -contains '--bundles') {
@@ -165,6 +168,8 @@ Export-ModuleMember -Function *
                 $global:meowcalPackageTestState.Failure = $failureMode
                 foreach ($name in $environmentNames) { [Environment]::SetEnvironmentVariable($name, 'caller-value') }
                 $env:CARGO_BUILD_JOBS = $case.Jobs
+                $env:MEOWCAL_USAGE_RELEASE_CHANNEL = if ($variant -eq 'store') { 'store' }
+                    elseif ($case.Jobs -eq '4') { 'direct' } else { $null }
                 $env:PROCESSOR_ARCHITECTURE = 'AMD64'
                 $before = @{}
                 foreach ($name in $environmentNames) { $before[$name] = [Environment]::GetEnvironmentVariable($name) }
@@ -188,6 +193,11 @@ Export-ModuleMember -Function *
                     if (-not $caught) { throw "Packaging accepted $failureMode failure." }
                 } elseif ($caught) { throw $caught }
                 foreach ($command in $global:meowcalPackageTestState.Commands) {
+                    $expectedChannel = $before['MEOWCAL_USAGE_RELEASE_CHANNEL']
+                    if ($expectedChannel -eq 'direct' -and $command.Arguments -contains 'portable') {
+                        $expectedChannel = 'portable'
+                    }
+                    Assert-Equal $expectedChannel $command.UsageChannel 'Unexpected usage channel for this package.'
                     Assert-Equal $case.ExpectedJobs $command.Jobs 'Caller parallelism or local ARM64 default was lost.'
                     $target = if ($case.Architecture -eq 'arm64' -or
                         ($case.Architecture -eq 'auto' -and $case.HostArchitecture -eq 'Arm64')) { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }

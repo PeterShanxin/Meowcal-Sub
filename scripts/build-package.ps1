@@ -108,7 +108,15 @@ try {
     }
 
     Invoke-PackageBuildStep -Name 'Build and verify portable ZIP' -Steps $steps -Action {
-        & (Join-Path $PSScriptRoot 'build-portable.ps1') -TargetTriple $targetTriple -Architecture $Architecture -CargoTargetDir $CargoTargetDir
+        # The release job builds two variants. Scope the channel change to
+        # this step, including when the portable build fails.
+        $direct = $env:MEOWCAL_USAGE_RELEASE_CHANNEL -ceq 'direct'
+        try {
+            if ($direct) { $env:MEOWCAL_USAGE_RELEASE_CHANNEL = 'portable' }
+            & (Join-Path $PSScriptRoot 'build-portable.ps1') -TargetTriple $targetTriple -Architecture $Architecture -CargoTargetDir $CargoTargetDir
+        } finally {
+            if ($direct) { $env:MEOWCAL_USAGE_RELEASE_CHANNEL = 'direct' }
+        }
     }
 
     $bundleDirectory = Join-Path $CargoTargetDir "$targetTriple\release\bundle"

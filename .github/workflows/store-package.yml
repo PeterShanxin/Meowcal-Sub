@@ -3,6 +3,10 @@ name: Microsoft Store Packages
 on:
   workflow_call:
     inputs:
+      usage_release_version:
+        description: Exact approved app version from release.yml only
+        default: ''
+        type: string
       arm64_build_jobs:
         description: Hosted ARM64 Cargo jobs
         default: '4'
@@ -110,6 +114,15 @@ jobs:
       - name: Build unsigned Store package
         shell: pwsh
         env:
+          MEOWCAL_USAGE_ENABLED: >-
+            ${{ inputs.usage_release_version != '' &&
+              github.workflow_ref == 'PeterShanxin/Meowcal-Sub/.github/workflows/release.yml@refs/heads/main' &&
+              github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+              vars.MEOWCAL_USAGE_APPROVED_VERSION == inputs.usage_release_version &&
+              vars.MEOWCAL_USAGE_APPROVED_SHA == github.sha && '1' || '0' }}
+          MEOWCAL_USAGE_RELEASE_VERSION: ${{ inputs.usage_release_version }}
+          MEOWCAL_USAGE_RELEASE_CHANNEL: store
+          MEOWCAL_STORE_USAGE_DISCLOSED: ${{ inputs.usage_release_version != '' && vars.MEOWCAL_STORE_USAGE_DISCLOSED_VERSION == inputs.usage_release_version && '1' || '0' }}
           MEOWCAL_FEEDBACK_URL: ${{ vars.MEOWCAL_FEEDBACK_URL }}
           MEOWCAL_FEEDBACK_RECIPIENT: ${{ vars.MEOWCAL_FEEDBACK_RECIPIENT }}
           PACKAGE_ARCHITECTURE: ${{ inputs.architecture }}
