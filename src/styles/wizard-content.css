@@ -104,3 +104,192 @@
     margin-bottom: 4px;
   }
 }
+
+/* Welcome: what Setup will do. */
+.setup-stages {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.setup-stages li {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+}
+
+.setup-stages li > span:last-child,
+.setup-item-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.setup-stages small,
+.setup-item-text small {
+  color: var(--text-3);
+  font-size: var(--type-caption);
+}
+
+.setup-stage-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--text-2);
+  font-size: var(--type-label);
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+/* Downloads and install: one row per item, its size on the right. */
+.setup-items {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.setup-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+}
+
+.setup-item + .setup-item {
+  border-top: 1px solid var(--line);
+}
+
+.setup-item-text {
+  flex: 1;
+}
+
+.setup-item-choice {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.setup-item-choice input {
+  flex: none;
+  margin: 0;
+}
+
+.setup-item-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+}
+
+.setup-item[data-state="done"] .setup-item-mark,
+.setup-item:not([data-state]) .setup-item-mark {
+  color: var(--success);
+}
+
+.setup-item[data-state="active"] .setup-item-mark {
+  color: var(--accent);
+}
+
+.setup-item[data-state="failed"] .setup-item-mark {
+  color: var(--danger);
+}
+
+.setup-item[data-state="waiting"],
+.setup-item[data-state="skipped"] {
+  color: var(--text-2);
+}
+
+.setup-item-size {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-item-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.setup-progress {
+  width: 100%;
+  height: 4px;
+  margin-top: 4px;
+  appearance: none;
+  overflow: hidden;
+  background: var(--step-dot);
+  border: 0;
+  border-radius: 2px;
+}
+
+.setup-progress::-webkit-progress-bar {
+  background: var(--step-dot);
+}
+
+.setup-progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width var(--motion-fast) ease;
+}
+
+.setup-progress:indeterminate {
+  background: linear-gradient(90deg, transparent 10%, var(--accent) 50%, transparent 90%) no-repeat
+    var(--step-dot);
+  background-size: 40% 100%;
+  animation: setup-scan 1.4s ease-in-out infinite alternate;
+}
+
+.setup-progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
+@keyframes setup-scan {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-progress:indeterminate {
+    animation: none;
+    background-position: 50% 0;
+  }
+}
+
+.setup-languages meowcal-language-pair {
+  width: 100%;
+}
+
+/* The language pair and license sit left-aligned under a centered heading. */
+.wizard-body .model-disclosure {
+  margin-left: 0;
+}
+
+/* At the minimum window height, every item and the model terms consent stay above the fold. */
+@media (max-height: 470px) {
+  .setup-item {
+    min-height: 0;
+    padding-block: 5px;
+  }
+
+  .setup-stages {
+    gap: 6px;
+  }
+}

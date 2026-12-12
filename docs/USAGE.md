@@ -60,20 +60,35 @@ not constitute Windows publisher signing.
 
 ## First translation
 
-First-time setup asks for agreement to the model terms before preparing the
-engine. Choose languages on Home after setup. Setup
-shows the current operation and download progress reported by Core. A previously
-configured installation shows a completion screen; Core still verifies assets
-when starting the engine. After the model terms are accepted, Core can reuse eligible
-local assets. Cancelling initial setup exits the app.
+**Unreleased.** First-time setup has five steps:
 
-With a Core build that reports download estimates, setup shows the model's
-approximate time remaining once enough data arrives. Waiting, reconnecting
-and verification replace the estimate.
+1. **Welcome** says what setup will do.
+2. **Choose your languages** picks the subtitle language and the language to
+   translate into. On a first install the second one starts as the Windows
+   display language when the app can translate into it. You can change both
+   later on Home.
+3. **Review the downloads** lists each item with its size before anything
+   downloads, and asks for agreement to the model terms:
+   - the **translation engine**, included with the app, so nothing downloads;
+   - the **translation model**, about 1.13 GB;
+   - **Snapdragon NPU acceleration** on a compatible Snapdragon PC, installed
+     with the engine. If it fails, the row says so and translation still works;
+   - the **subtitle reader** for your subtitle language when it is a separate
+     download. It is optional: clear its box, or choose **Skip** if it fails.
+
+   A Core that does not report sizes shows the model as "about 1.13 GB".
+4. **Installing** shows each item's own progress and time remaining. If setup
+   stops, finished items stay installed and **Try again** continues from there.
+5. **Ready to watch** shows a sample translation that ran on this PC.
+
+A previously configured installation shows only the completion screen; Core
+still verifies assets when starting the engine. After the model terms are
+accepted, Core can reuse eligible local assets. Cancelling initial setup exits
+the app. Setup changes only your language pair; other settings are kept.
 
 1. Complete the setup wizard, or choose **Set up translation** on Home. Let
    setup download and test the local engine.
-2. On Home, choose **Original subtitles** and **Translate into**.
+2. On Home, check **Original subtitles** and **Translate into**.
 3. Move the Home window onto the screen that plays the video.
 4. Choose **Select subtitle area**. The subtitle-area selector opens.
 5. Drag across the original subtitles, or press <kbd>Enter</kbd> to place a

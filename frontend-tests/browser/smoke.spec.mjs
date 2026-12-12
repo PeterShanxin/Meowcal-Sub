@@ -215,13 +215,20 @@ test("guided engine setup has one install action and no infrastructure choices",
   await expect(page.locator("body")).not.toContainText(
     /\b(?:Foundry|endpoint|port|model ID|cache directory)\b|llama\.cpp/i,
   );
-  await expect(page.locator(".step-dots i")).toHaveCount(4);
+  await expect(page.locator(".step-dots i")).toHaveCount(5);
+  await expect(page.getByText("Step 1 of 5")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Welcome to Meowcal Sub" })).toBeFocused();
 
   await page.getByRole("button", { name: /Continue/ }).click();
-  await expect(page.getByRole("heading", { name: "Set up the translation model" })).toBeVisible();
-  await expect(page.getByLabel("Original subtitles")).toHaveCount(0);
-  await expect(page.getByLabel("Translate into")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Choose your languages" })).toBeFocused();
+  await expect(page.getByRole("button", { name: /^Original subtitles/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Translate into/ })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Welcome to Meowcal Sub" })).toBeFocused();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Review the downloads" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Downloads" })).toContainText("Translation model");
   const consent = page.getByRole("checkbox", { name: /I agree to the model license/ });
   await expect(consent).not.toBeChecked();
   await expect(page.getByText(/Not affiliated with/)).toBeVisible();
@@ -245,7 +252,7 @@ test("guided engine setup has one install action and no infrastructure choices",
   await page.keyboard.press("Enter");
   await expect(restrictions).toBeHidden();
   // Exercise the UI gate without downloading a model or accepting terms for a real user.
-  const prepare = page.getByRole("button", { name: "Set up", exact: true });
+  const prepare = page.getByRole("button", { name: "Install", exact: true });
   await expect(prepare).toBeDisabled();
   await consent.check();
   await expect(prepare).toBeEnabled();

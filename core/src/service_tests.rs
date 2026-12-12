@@ -61,6 +61,43 @@ async fn unhealthy_status_releases_assets_for_another_consumer() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+#[tokio::test]
+async fn status_lists_setup_downloads_from_the_shipped_manifest() {
+    let root = std::env::temp_dir().join(format!("core-status-downloads-{}", std::process::id()));
+    let mut service = Service::default();
+    service
+        .hello(
+            serde_json::from_value(json!({
+                "client":"sub1", "profile":"development", "expectedVersion":CORE_VERSION,
+                "storageRoot":root
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    let session = service.session.as_mut().unwrap();
+    let downloads = session.status().await["downloads"].clone();
+    let manifest = EngineManifest::shipped().unwrap();
+    assert_eq!(downloads["modelBytes"], manifest.model.artifact.size_bytes);
+    assert_eq!(downloads["verified"], false);
+    let bundled = cfg!(meowcal_bundled_runtime);
+    assert_eq!(downloads["runtimeBundled"], bundled);
+    let archive = manifest
+        .runtime_for_current_arch()
+        .unwrap()
+        .archive
+        .size_bytes;
+    assert_eq!(
+        downloads["runtimeBytes"],
+        if bundled { json!(null) } else { json!(archive) }
+    );
+    // Only a qualified Snapdragon X1 lists the NPU runtime; CI hosts have none.
+    if !cfg!(all(windows, target_arch = "aarch64")) {
+        assert_eq!(downloads["accelerationBytes"], json!(null));
+    }
+    drop(service);
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[cfg(feature = "ppocr")]
 #[tokio::test]
 async fn pack_requests_report_unknown_missing_and_damaged_without_installing() {
