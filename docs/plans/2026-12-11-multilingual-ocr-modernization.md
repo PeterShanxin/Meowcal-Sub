@@ -188,8 +188,8 @@ Review findings:
 Sub 1 offers 36 of the 38 HY-MT translation targets. Kazakh and Mongolian stay
 out of the picker until HY-MT reliably produces Cyrillic. See the
 [x64 results](../evidence/2026-12-11-hy-mt-targets-x64.md). The eight current sources
-keep their current readers. Any other source, and any reader that would replace
-a current one, needs a passed M11 gate. "v6" is the embedded recognizer. "Pack"
+keep their current readers except for the Korean decision below. All other new
+sources and replacements need a passed M11 gate. "v6" is the embedded recognizer. "Pack"
 names a PP-OCRv5 recognizer pack. "Candidate" means not yet evaluated or below
 the proposed thresholds; "none known" means no evaluated PP-OCR model reads it.
 
@@ -203,7 +203,7 @@ the proposed thresholds; "none known" means no evaluated PP-OCR model reads it.
 | French, German, Spanish | `fr`, `de`, `es` | Latn | v6 (shipping) | Offered today |
 | Portuguese, Italian, Dutch, Czech, Malay, Filipino | `pt`, `it`, `nl`, `cs`, `ms`, `fil` (model card `tl`) | Latn | v6 candidate | Dictionary covers the letters; gate required |
 | Turkish, Polish, Indonesian | `tr`, `pl`, `id` | Latn | v6 candidate | Spike passed on synthetic frames; gate required |
-| Korean | `ko` | Kore | Windows OCR (shipping); Korean pack candidate | Spike; pack replaces Windows OCR only after the gate |
+| Korean | `ko` | Kore | Korean pack with Windows fallback | [Korean exception, live gate incomplete](../evidence/2026-12-12-korean-reader-comparison.md) |
 | Russian, Ukrainian | `ru`, `uk` | Cyrl | East Slavic pack candidate | Spike |
 | Kazakh | `kk` | Cyrl | Cyrillic pack candidate | Spike |
 | Mongolian | `mn` | Cyrl | Cyrillic pack candidate | Not evaluated |

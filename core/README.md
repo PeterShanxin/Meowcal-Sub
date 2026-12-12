@@ -239,7 +239,8 @@ A reader is `{"kind":"embedded","id":"ppOcrV6"}`,
 `{"kind":"pack","id":"eslav"}` (the `recognizer` on OCR requests), or
 `{"kind":"windows","tag":...}`, where `tag` is the `language` value for
 `ocrInitialize`. `evidence` is `shipping` for routing released before the
-catalog, or `admitted` for a reader that passed the multilingual OCR gate. A
+catalog, or `admitted` for a reader approved under the multilingual OCR gate
+or its [Korean exception](../docs/adr/0012-downloadable-ocr-recognizer-packs.md). A
 language without readers is a translation target only. Installed Windows OCR
 languages stay in `ocrLanguages`. Consumers keep prompt templates, output
 acceptance and reader choice.

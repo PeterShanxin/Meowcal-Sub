@@ -89,6 +89,17 @@ This amends ADR-0007 in two places: additional recognizers are downloadable,
 and Korean uses its pack when installed instead of always using Windows OCR.
 The embedded engine, RTen runtime and thread limits of ADR-0007 stand.
 
+## 2026-12-12 Korean reader exception
+
+For Korean alone, an existing source, prefer the optional pack in Automatic
+under the [comparative decision](../evidence/2026-12-12-korean-reader-comparison.md).
+It delivered more correct lines on the same inputs than the shipping Windows
+reader and stayed within the 250 ms interval in these samples. It was slower
+than the relative latency limit. The full live gate remains incomplete.
+A missing, corrupt or unstartable pack falls back to Windows when available.
+Compatibility and explicit Windows choices keep their existing route.
+This exception does not relax the admission gate for any other reader.
+
 ## Consequences
 
 - Korean, Russian, Ukrainian, Kazakh, Thai, Hindi, Marathi and Tamil can
