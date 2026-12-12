@@ -143,6 +143,11 @@ pub(crate) async fn ensure_automatic(
             if gpu_candidate(manifest) {
                 candidates.push(Backend::Gpu)
             }
+            eprintln!(
+                "Automatic calibration candidates: {candidates:?} (NPU runtime installed: {}, cooling down: {})",
+                npu_installed,
+                npu_installed && crate::snapdragon::cooling_down(paths)
+            );
             progress("Checking Automatic translation performance...".into());
             let mut trials = Vec::new();
             let budget = deadline.min(Instant::now() + Duration::from_secs(45));

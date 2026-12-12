@@ -1,6 +1,7 @@
 import { MAX_ISSUE_BODY } from "./markdown-contract.mjs";
 import { markdownIssue } from "./markdown.mjs";
 import { newFileId, readPublicFile, storePublicFiles } from "./v3.mjs";
+import { UsageCounters, hasBearer, routeUsage } from "./usage.mjs";
 import { isPublic, isV3, minBytes, maxBytes, readSubmission } from "./submission.mjs";
 import {
   appBotLogin,
@@ -38,31 +39,25 @@ function metadata(request) {
     : null;
 }
 
-async function mayDownload(request, env) {
-  if (!env.ARCHIVE_READ_TOKEN || env.ARCHIVE_READ_TOKEN.length < 32) return false;
-  const header = request.headers.get("Authorization") ?? "";
-  if (header.length > 512) return false;
-  const digest = async (input) =>
-    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input)));
-  const [actual, expected] = await Promise.all([
-    digest(header),
-    digest("Bearer " + env.ARCHIVE_READ_TOKEN),
-  ]);
-  return crypto.subtle.timingSafeEqual(actual, expected);
-}
-
 export default {
   async scheduled(_event, env) {
-    const response = await env.REPORTS.get(env.REPORTS.idFromName("repository")).fetch(
-      "https://ledger.internal/sweep",
-      { method: "POST" },
-    );
+    const [response, usage] = await Promise.all([
+      env.REPORTS.get(env.REPORTS.idFromName("repository")).fetch("https://ledger.internal/sweep", {
+        method: "POST",
+      }),
+      env.USAGE.get(env.USAGE.idFromName("counters")).fetch("https://usage.internal/prune", {
+        method: "POST",
+      }),
+    ]);
     if (!response.ok) throw new Error("Archive sweep incomplete");
+    if (!usage.ok) throw new Error("Usage prune incomplete");
   },
   async fetch(request, env) {
     try {
       const { pathname, search, protocol } = new URL(request.url);
       if (search || protocol !== "https:") return reply(404);
+      const usage = await routeUsage(request, env, pathname);
+      if (usage) return usage;
       if (request.method === "GET" && pathname.startsWith("/v1/files/"))
         return await env.REPORTS.get(env.REPORTS.idFromName("repository")).fetch(request);
       if (
@@ -85,7 +80,7 @@ export default {
         request.method === "GET" &&
         /^\/v1\/issues\/[1-9]\d{0,9}\/archive$/.test(pathname)
       ) {
-        if (!(await mayDownload(request, env))) return reply(404);
+        if (!(await hasBearer(request, env.ARCHIVE_READ_TOKEN))) return reply(404);
       } else {
         return reply(404);
       }
@@ -95,6 +90,8 @@ export default {
     }
   },
 };
+
+export { UsageCounters };
 
 export class ReportLedger {
   constructor(ctx, env) {

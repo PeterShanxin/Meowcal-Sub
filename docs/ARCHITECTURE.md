@@ -236,6 +236,14 @@ After a valid GitHub issue receipt, Rust records the issue number, submitted pub
 
 Deploy the v3 receiver before distributing a v3 client. Released clients keep their existing endpoints.
 
+The receiver also owns the opt-in usage statistics wire format
+([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). `POST /v1/usage` validates a
+versioned summary of counts, adds them to a separate Durable Object's daily counters keyed by the
+UTC day it accepted them, and discards the body. It stores no address, keeps counters for 13 months
+and exports them behind its own credential. See the
+[schema](../services/feedback/USAGE_SCHEMA.md) and
+[operations guide](../services/feedback/README.md#usage-statistics-unreleased).
+
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.

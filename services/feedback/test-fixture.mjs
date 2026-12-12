@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import worker, { ReportLedger } from "./worker.mjs";
+import { UsageCounters } from "./usage.mjs";
 
 export function fixture(t, beforeMigration) {
   const db = new DatabaseSync(":memory:");
@@ -45,7 +46,29 @@ export function fixture(t, beforeMigration) {
     ARCHIVE_READ_TOKEN: "x".repeat(48),
   };
   beforeMigration?.(db);
-  const ledger = new ReportLedger({ storage: { sql } }, env);
+  const storage = {
+    sql,
+    transactionSync(work) {
+      db.exec("BEGIN");
+      try {
+        const result = work();
+        db.exec("COMMIT");
+        return result;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
+  const ledger = new ReportLedger({ storage }, env);
+  const usage = new UsageCounters({ storage });
+  env.USAGE = { idFromName: () => 1, get: () => ({
+      fetch: (route, init) =>
+        usage.fetch(typeof route === "string" ? new Request(route, init) : route),
+    }),
+  };
+  env.USAGE_LIMIT = { limit: async () => ({ success: true }) };
+  env.USAGE_EXPORT_TOKEN = "u".repeat(48);
   ledger.token = async () => "test-token";
   ledger.botLogin = async () => "meowcal-sub-feedback[bot]";
   t.mock.method(globalThis, "fetch", async (url, opts) => {
@@ -122,6 +145,7 @@ export function fixture(t, beforeMigration) {
   }
   return {
     db,
+    usage,
     stored,
     publicFiles,
     issues,

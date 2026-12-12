@@ -22,11 +22,25 @@ bucket_name = "meowcal-feedback-public-files"
 name = "REPORTS"
 class_name = "ReportLedger"
 
+[[durable_objects.bindings]]
+name = "USAGE"
+class_name = "UsageCounters"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["ReportLedger"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["UsageCounters"]
 
 [[ratelimits]]
 name = "INTAKE_LIMIT"
 namespace_id = "340"
 simple = { limit = 6, period = 60 }
+
+# PLACEHOLDER namespace id: choose one that is unused in the Cloudflare account.
+[[ratelimits]]
+name = "USAGE_LIMIT"
+namespace_id = "341"
+simple = { limit = 3, period = 60 }
