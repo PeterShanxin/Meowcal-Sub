@@ -97,8 +97,10 @@ if __name__ == "__main__":
     corpus = HERE / "dialogue.tsv"
     with corpus.open(encoding="utf-8") as stream:
         tags = sorted({r["tag"] for r in csv.DictReader(stream, delimiter="\t")})
-    if args.tags:
-        wanted = args.tags.split(",")
+    if args.tags is not None:
+        wanted = {tag.strip() for tag in args.tags.split(",")}
+        if "" in wanted:
+            parser.error("Expected a nonempty list of language tags")
         if unknown := set(wanted) - set(tags):
             parser.error(f"Unknown tags: {', '.join(sorted(unknown))}")
         tags = sorted(wanted)
