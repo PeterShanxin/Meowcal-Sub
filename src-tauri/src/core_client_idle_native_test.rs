@@ -66,7 +66,9 @@ async fn real_core_stopped_session_releases_only_translation() {
     assert!(status.installed && !status.ready);
     idle::capture_started();
     let cold = Instant::now();
-    let restarted = super::ready(READY_TIMEOUT, None).await.expect("cold startup");
+    let restarted = super::ready(READY_TIMEOUT, None)
+        .await
+        .expect("cold startup");
     assert!(restarted.ready);
     check_answer(
         complete(completion_request(&ready.model), 90_000)

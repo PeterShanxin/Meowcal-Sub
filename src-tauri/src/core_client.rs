@@ -148,7 +148,15 @@ pub async fn ready(timeout: Duration, progress: Option<Progress>) -> Result<Core
             progress(message);
         }
     });
-    call_async(&TRANSLATION, "ready", json!({}), timeout, Some(report), false).await
+    call_async(
+        &TRANSLATION,
+        "ready",
+        json!({}),
+        timeout,
+        Some(report),
+        false,
+    )
+    .await
 }
 
 pub async fn complete(request: Value, timeout_ms: u64) -> Result<Value, String> {
