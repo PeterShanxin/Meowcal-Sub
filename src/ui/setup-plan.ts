@@ -74,10 +74,7 @@ export function engineItems(downloads: CoreDownloads | null): SetupItem[] {
   items.push({
     id: "runtime",
     name: t("Translation engine"),
-    detail:
-      bundled || downloads?.runtimeBytes == null
-        ? t("Included with the app")
-        : t("Runs the model on this PC"),
+    detail: bundled || downloads?.runtimeBytes == null ? "" : t("Runs the model on this PC"),
     bytes: bundled ? 0 : (downloads?.runtimeBytes ?? 0),
   });
   items.push({
@@ -96,6 +93,14 @@ export function engineItems(downloads: CoreDownloads | null): SetupItem[] {
     });
   }
   return items;
+}
+
+export function builtInSubtitleLanguages(): string[] {
+  return sourceLanguages
+    .filter(({ value }) =>
+      resolveLanguage(value)?.readers.some((reader) => reader.kind === "embedded"),
+    )
+    .map(({ value }) => languageLabel(value));
 }
 
 /** A single download can add multiple admitted source languages. */

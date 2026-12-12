@@ -1,7 +1,8 @@
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import { icon } from "./icons";
 import {
+  builtInSubtitleLanguages,
   formatBytes,
   included,
   totalBytes,
@@ -22,12 +23,29 @@ function itemText(item: SetupItem, detail: TemplateResult | string) {
   return html`<span class="setup-item-text"><strong>${item.name}</strong>${detail}</span>`;
 }
 
+function builtInReaders() {
+  const names = builtInSubtitleLanguages();
+  if (!names.length) return nothing;
+  return html`<li class="setup-built-in">
+    <details>
+      <summary class="setup-item">
+        ${icon("chevron-right", "setup-item-mark")}
+        <strong class="setup-item-text"
+          >${t("Built-in subtitle languages ({count})", { count: names.length })}</strong
+        >
+        <span class="setup-item-size">${t("No download needed")}</span>
+      </summary>
+      <p>${new Intl.ListFormat(getLocale()).format(names)}</p>
+    </details>
+  </li>`;
+}
+
 function readerChoices(readers: readonly SetupItem[], view: SetupView, actions: SetupActions) {
   const selected = readers.filter(included);
   const ids = readers.flatMap((item) => (item.reader ? [item.reader.id] : []));
   const summary =
     selected.length === 0
-      ? t("Choose languages")
+      ? ""
       : selected.length === 1
         ? selected[0].detail
         : t("{count} packs selected", { count: selected.length });
@@ -42,8 +60,8 @@ function readerChoices(readers: readonly SetupItem[], view: SetupView, actions: 
       >
         ${icon(view.readersOpen ? "chevron-down" : "chevron-right", "setup-item-mark")}
         <span class="setup-item-text">
-          <strong>${t("Subtitle readers (optional)")}</strong>
-          ${view.readersOpen ? nothing : html`<small>${summary}</small>`}
+          <strong>${t("Extra subtitle packs (optional)")}</strong>
+          ${view.readersOpen || !summary ? nothing : html`<small>${summary}</small>`}
         </span>
       </button>
       <label class="setup-item-choice">
@@ -85,11 +103,11 @@ export function downloadList(view: SetupView, actions: SetupActions): TemplateRe
       .map(
         (item) =>
           html`<li class="setup-item" data-item=${item.id}>
-            ${icon("check", "setup-item-mark")}${itemText(item, html`<small>${item.detail}</small>`)}
+            ${icon("check", "setup-item-mark")}${itemText(item, item.detail && html`<small>${item.detail}</small>`)}
             <span class="setup-item-size">${sizeLabel(item)}</span>
           </li>`,
       )}
-    ${readers.length ? readerChoices(readers, view, actions) : nothing}
+    ${builtInReaders()} ${readers.length ? readerChoices(readers, view, actions) : nothing}
   `;
 }
 

@@ -165,13 +165,32 @@
   padding: 8px 12px;
 }
 
-.setup-item + .setup-item,
-.setup-readers {
+.setup-items > li + li {
   border-top: 1px solid var(--line);
 }
 
 .setup-item-text {
   flex: 1;
+}
+
+.setup-item:where(:not([data-state])) {
+  min-height: 36px;
+  padding-block: 6px;
+}
+
+.setup-built-in summary {
+  cursor: pointer;
+}
+
+.setup-built-in details[open] .setup-item-mark {
+  transform: rotate(90deg);
+}
+
+.setup-built-in p {
+  padding: 0 12px 10px 38px;
+  word-break: keep-all;
+  color: var(--text-2);
+  font-size: var(--type-label);
 }
 
 .setup-readers-toggle,
@@ -202,7 +221,7 @@
 .setup-readers ul:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  column-gap: 22px;
+  column-gap: 16px;
 }
 
 .setup-readers li {
@@ -322,11 +341,21 @@
   margin-left: 0;
 }
 
+@media (max-width: 670px) {
+  .wizard-content:has(.setup-built-in) {
+    padding-inline: 16px;
+  }
+}
+
 /* At the minimum window height, every item and the model terms consent stay above the fold. */
 @media (max-height: 470px) {
   .setup-item {
     min-height: 0;
     padding-block: 5px;
+  }
+
+  .setup-readers li {
+    padding-block: 3px;
   }
 
   .setup-stages {
