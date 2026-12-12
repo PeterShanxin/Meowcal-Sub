@@ -17,7 +17,7 @@ function fields() {
     [
       "schema, summary",
       t(
-        "Format version and a random number for this summary. A retry uses the same number to avoid double counting.",
+        "Format version and a random code for this summary. A retry reuses the code so each session counts once.",
       ),
     ],
     ["sessions", t("Each row counts sessions with the same settings and results.")],
@@ -113,7 +113,9 @@ export class UsageStatistics extends LitElement {
         <form method="dialog"><button class="quiet-button">${t("Close")}</button></form>
       </header>
       <div class="usage-details">
-        <strong>${t("Your next summary")}</strong>
+        <strong
+          >${this.status?.enabled && this.status.available ? t("Your next summary") : t("Local preview only")}</strong
+        >
         ${
           this.preview
             ? html`<pre dir="ltr">${this.preview}</pre>`
@@ -166,8 +168,9 @@ export class UsageStatistics extends LitElement {
       ${
         available
           ? html`<p>
-              ${t("This small project gets better when we know which languages and readers you use. No subtitles, screenshots or personal data.")}
-              ${t("We send counts at most once a day for sessions from the last 7 days. Turn this off anytime in Settings → Privacy.")}
+              ${t("Knowing which languages and readers you use helps this small project set priorities. No subtitles, screenshots or personal data.")}
+              ${t("We send counts from the last 7 days at most once a day.")}
+              ${this.surface === "settings" ? nothing : t("Turn this off anytime in Settings → Privacy.")}
             </p>`
           : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`
       }

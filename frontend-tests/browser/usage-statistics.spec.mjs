@@ -53,6 +53,7 @@ async function open(page, { available = true, language = "en", setup = false } =
         body,
       });
       bridge.invoke = async (method, args) => {
+        if (method === "automatic_profile") return null;
         if (method === "usage_status") {
           const ask = available && !state.asked && args.prompt;
           if (ask) state.asked = true;
@@ -105,6 +106,7 @@ for (const language of ["en", "zh-CN"]) {
       await capture(page, language + "-privacy");
       await button(page, zh ? "查看具体发送内容" : "See exactly what is sent").click();
       const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText(zh ? "仅在本机预览" : "Local preview only");
       await expect(dialog.locator("pre")).toHaveText(body);
       await expect(dialog.locator("dt")).toHaveCount(8);
       await expect(dialog.locator("dd").last()).toContainText(zh ? "没有计时" : "no timing");

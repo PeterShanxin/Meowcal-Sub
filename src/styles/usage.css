@@ -91,6 +91,7 @@ meowcal-usage {
 }
 
 .usage-dialog h2 {
+  margin: 0;
   font: 600 18px/1.35 var(--font-display);
 }
 
@@ -105,6 +106,7 @@ meowcal-usage {
 
 .usage-details pre {
   padding: 10px;
+  margin: 0;
   max-height: 154px;
   overflow: auto;
   white-space: pre-wrap;
@@ -117,6 +119,7 @@ meowcal-usage {
 .usage-details dl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
   gap: 6px 12px;
   padding-block: 8px;
   border-block: 1px solid var(--line);
