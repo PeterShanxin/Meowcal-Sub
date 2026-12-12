@@ -1,5 +1,6 @@
 import type { AppController } from "./app-controller";
 import { errorMessage } from "./error-copy";
+import { automaticStep } from "./setup-progress";
 import type { ShortcutMonitor } from "./shortcut-controller";
 
 function wasCancelled(error: unknown) {
@@ -39,6 +40,7 @@ export class TranslationPreparation {
     this.request = requestId;
     this.home.publish({
       busy: "warming",
+      startStep: undefined,
       error: null,
       notice: null,
       captureWarning: null,
@@ -50,7 +52,22 @@ export class TranslationPreparation {
       try {
         await this.home.saveSettings(true);
         if (this.request !== requestId) return;
-        await this.ready();
+        // The first start after a Core install or update measures each translation
+        // option; name the one being measured instead of a bare spinner.
+        const unlisten = await window.TauriBridge.event.listen(
+          "engine-ready-progress",
+          ({ payload }) => {
+            const step = typeof payload === "string" ? automaticStep(payload) : undefined;
+            if (step && this.request === requestId) this.home.publish({ startStep: step });
+          },
+        );
+        try {
+          if (this.request !== requestId) return;
+          await this.ready();
+        } finally {
+          unlisten();
+          if (this.request === requestId) this.home.publish({ startStep: undefined });
+        }
       } catch (error) {
         if (this.request !== requestId) return;
         if (native) {

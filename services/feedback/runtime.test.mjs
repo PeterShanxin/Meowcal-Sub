@@ -10,6 +10,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 function fixture(t) {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const token = randomBytes(32).toString("hex");
+  const usageToken = randomBytes(32).toString("hex");
   const issues = [];
   const events = [];
   const runtime = new Miniflare(
@@ -22,20 +23,29 @@ function fixture(t) {
         "v3.mjs",
         "markdown.mjs",
         "markdown-contract.mjs",
+        "usage.mjs",
+        "usage-schema.mjs",
       ].map((name) => ({
         type: "ESModule",
         path: join(root, name),
       })),
       modulesRoot: root,
       compatibilityDate: "2026-05-01",
-      durableObjects: { REPORTS: { className: "ReportLedger", useSQLite: true } },
+      durableObjects: {
+        REPORTS: { className: "ReportLedger", useSQLite: true },
+        USAGE: { className: "UsageCounters", useSQLite: true },
+      },
       r2Buckets: ["ARCHIVES", "PUBLIC_FILES"],
-      ratelimits: { INTAKE_LIMIT: { namespace_id: "340", simple: { limit: 6, period: 60 } } },
+      ratelimits: {
+        INTAKE_LIMIT: { namespace_id: "340", simple: { limit: 6, period: 60 } },
+        USAGE_LIMIT: { namespace_id: "341", simple: { limit: 3, period: 60 } },
+      },
       bindings: {
         GITHUB_APP_ID: "123",
         GITHUB_INSTALLATION_ID: "456",
         GITHUB_APP_PRIVATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }),
         ARCHIVE_READ_TOKEN: token,
+        USAGE_EXPORT_TOKEN: usageToken,
       },
       async outboundService(request) {
         const url = new URL(request.url);
@@ -74,7 +84,7 @@ function fixture(t) {
     }),
   );
   t.after(() => runtime.dispose());
-  return { runtime, issues, events, token };
+  return { runtime, issues, events, token, usageToken };
 }
 
 test("workerd persists one private archive and publishes only issue metadata", async (t) => {
@@ -268,4 +278,52 @@ test("workerd scheduled sweep expires a linked public-only report", async (t) =>
   await (await runtime.getWorker()).scheduled();
   assert.equal((await runtime.dispatchFetch(url)).status, 404);
   assert.equal((await (await runtime.getR2Bucket("PUBLIC_FILES")).list()).objects.length, 0);
+});
+
+test("workerd counts usage summaries in daily counters behind a separate export credential", async (t) => {
+  const { runtime, token, usageToken } = fixture(t);
+  const body = JSON.stringify({
+    schema: 1,
+    summary: randomUUID(),
+    sessions: [
+      {
+        version: "0.16.0",
+        arch: "x64",
+        source: "ko",
+        target: "en",
+        profile: "automatic",
+        reader: "windows-ocr",
+        routing: "default",
+        backend: "cpu",
+        fallback: "none",
+        latency: [0, 3, 1, 0, 0, 0, 0],
+      },
+    ],
+  });
+  const send = (payload = body) =>
+    runtime.dispatchFetch("https://feedback.test/v1/usage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Content-Length": String(payload.length) },
+      body: payload,
+    });
+  assert.equal((await send()).status, 200);
+  assert.equal((await send()).status, 200);
+  assert.equal((await send("{}")).status, 400);
+  const day = new Date().toISOString().slice(0, 10);
+  const url = `https://feedback.test/v1/usage/export/${day.slice(0, 7)}`;
+  assert.equal((await runtime.dispatchFetch(url)).status, 404);
+  assert.equal(
+    (await runtime.dispatchFetch(url, { headers: { Authorization: "Bearer " + token } })).status,
+    404,
+  );
+  const exported = await runtime.dispatchFetch(url, {
+    headers: { Authorization: "Bearer " + usageToken },
+  });
+  assert.equal(exported.status, 200);
+  const { days } = await exported.json();
+  assert.equal(days.length, 1);
+  assert.equal(days[0].day, day);
+  assert.equal(days[0].summaries, 1);
+  assert.deepEqual(days[0].sessions[0].latency, [0, 3, 1, 0, 0, 0, 0]);
+  await (await runtime.getWorker()).scheduled();
 });

@@ -50,7 +50,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       state: "running",
       statusLabel: t("Running"),
       title: t("Subtitles are live"),
-      description: t("Translated subtitles appear above your selected area."),
+      description: "",
       action: "stop",
       actionLabel: snapshot.busy === "stopping" ? t("Stopping…") : t("Stop translation"),
       actionIcon: "stop",
@@ -76,7 +76,8 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       state: "checking",
       statusLabel: t("Starting"),
       title: t("Starting translation"),
-      description: t("The first start takes a little longer while the engine warms up."),
+      description:
+        snapshot.startStep ?? t("The first start takes a little longer while the engine warms up."),
       action: "none",
       actionLabel: t("Starting…"),
       actionIcon: "spinner",

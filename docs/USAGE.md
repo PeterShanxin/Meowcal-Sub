@@ -87,6 +87,8 @@ outside closes the list. **Swap languages** is available when the target is also
 a supported source. If the selected source needs a Windows OCR language, Home
 offers **Install recognition language** before you start.
 
+**Unreleased · Chinese names in search.** Search also matches each language's Simplified and Traditional Chinese name, such as 日语 or 日語, in any app language.
+
 **36 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic. If either is already saved, Start uses that target. A line in the wrong script can still be rejected after a retry. [x64 test results](evidence/2026-12-11-hy-mt-targets-x64.md)
 
 **Reader choice.** In **Automatic**, each source language starts with its preferred reader. If the built-in reader cannot start, subtitles use Windows OCR for the same language when that language is installed, and Home names the reader in use and the reason, including when this happens during a session. **Compatibility** uses Windows OCR and CPU translation. Choosing **Text recognition** under **Advanced** keeps that engine for the session.
@@ -499,6 +501,16 @@ translate** to install and calibrate it, or **Skip and translate** to use the
 installed engine immediately. To revisit the choice, open **Settings → Engine
 and updates → Automatic acceleration**. Compatibility runs translation on CPU.
 The current release pin determines which controls appear.
+
+**Unreleased — offer after an upgrade.** If an update arrives without the
+optional runtime on a compatible Snapdragon PC, Start offers it once more for
+that version. The app log records whether the PC qualified, whether the offer
+appeared, and which backend calibration chose.
+
+**Unreleased — progress at Start.** When Automatic needs to compare translation
+options, Home shows which option it is testing. With the upcoming Core update,
+the log lists each trial's latency and resource use or says when Automatic
+used a saved choice.
 
 **Unreleased — lighter Automatic choice.** When several backends translate
 fast enough for subtitles, Automatic picks the one that uses the least CPU and

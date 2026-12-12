@@ -90,7 +90,7 @@ async fn native_cpu_timeout_recovery() {
         .with_ansi(false)
         .try_init();
     crate::core_client::select_cpu_only(true).unwrap();
-    let ready = crate::core_client::ready(Duration::from_secs(90))
+    let ready = crate::core_client::ready(Duration::from_secs(90), None)
         .await
         .unwrap();
     assert!(ready.ready && ready.acceleration.as_deref() == Some("cpu"));

@@ -36,21 +36,25 @@ pub struct EngineStatusSnapshot {
 // ---------------------------------------------------------------------------
 
 pub async fn get_status_tauri(config: LocalEngineConfig) -> Result<EngineStatusSnapshot, String> {
-    managed_status(&config, false).await
+    managed_status(&config, false, None).await
 }
 
 pub async fn refresh_status_tauri(
     config: LocalEngineConfig,
 ) -> Result<EngineStatusSnapshot, String> {
-    managed_status(&config, false).await
+    managed_status(&config, false, None).await
 }
 
 pub async fn prepare_tauri(config: LocalEngineConfig) -> Result<EngineStatusSnapshot, String> {
-    managed_status(&config, true).await
+    managed_status(&config, true, None).await
 }
 
-pub async fn make_ready_tauri(config: LocalEngineConfig) -> Result<EngineStatusSnapshot, String> {
-    managed_status(&config, true).await
+/// `progress` receives Core's readiness messages, such as the Automatic trial in progress.
+pub async fn make_ready_tauri(
+    config: LocalEngineConfig,
+    progress: crate::core_client::Progress,
+) -> Result<EngineStatusSnapshot, String> {
+    managed_status(&config, true, Some(progress)).await
 }
 
 // ---------------------------------------------------------------------------
@@ -81,12 +85,13 @@ pub async fn make_ready_http(config: LocalEngineConfig) -> EngineStatusSnapshot 
 async fn managed_status(
     config: &LocalEngineConfig,
     start_if_needed: bool,
+    progress: Option<crate::core_client::Progress>,
 ) -> Result<EngineStatusSnapshot, String> {
     if crate::core_client::recovering() {
         return Ok(busy_snapshot(config, None));
     }
     let status = if start_if_needed {
-        crate::core_client::ready(crate::core_client::READY_TIMEOUT).await?
+        crate::core_client::ready(crate::core_client::READY_TIMEOUT, progress).await?
     } else {
         match crate::core_client::status_if_idle().await? {
             crate::core_client::StatusPoll::Status(status) => *status,

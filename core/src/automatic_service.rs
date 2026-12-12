@@ -119,11 +119,17 @@ impl Session {
             .runtime_for_current_arch()
             .is_ok_and(|spec| self.paths.is_complete(&self.manifest, spec))
             || self.assets_available_offline().await;
-        let eligible = usable && installed && snapdragon::device::identity().is_some();
+        let device = snapdragon::device::identity();
+        let eligible = usable && installed && device.is_some();
         let missing = eligible && !automatic::component_present(&self.paths);
         let offer = missing && automatic::offer_path(&self.paths.root).is_some_and(|p| !p.exists());
         let selected = automatic::read(&self.paths.root, &automatic::fingerprint(&self.paths))
             .map(|r| r.selected);
+        log_component_state(format!(
+            "Optional NPU component: eligible={eligible} (CPU lock: {}, base installed: {installed}, NPU: {}), missing={missing}, offer={offer}",
+            !usable,
+            device.as_deref().unwrap_or("none qualified")
+        ));
         json!({
             "componentId": eligible.then_some(snapdragon::DIRECTORY),
             "downloadBytes": if missing { snapdragon::download_bytes() } else { 0 },
@@ -149,6 +155,12 @@ impl Session {
                 let claim = view["offer"] == true
                     && automatic::offer_path(&self.paths.root)
                         .is_some_and(|p| automatic::claim(&p));
+                if view["offer"] == true {
+                    eprintln!(
+                        "Optional NPU component offer {}",
+                        if claim { "shown" } else { "already claimed" }
+                    );
+                }
                 view["offer"] = claim.into();
                 return Ok(view);
             }
@@ -208,5 +220,15 @@ impl Session {
             return Err(error);
         }
         Ok(())
+    }
+}
+
+/// Logs the optional component's eligibility when it changes, not on every poll.
+fn log_component_state(state: String) {
+    static LAST: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if last.as_deref() != Some(state.as_str()) {
+        eprintln!("{state}");
+        *last = Some(state);
     }
 }

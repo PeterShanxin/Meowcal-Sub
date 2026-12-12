@@ -9,7 +9,7 @@ async fn real_core_stopped_session_releases_only_translation() {
     register_headless(Some(storage), Vec::new()).expect("register Core");
     let _shutdown = scopeguard::guard((), |_| shutdown_owned());
     idle::capture_started();
-    let ready = super::ready(READY_TIMEOUT).await.expect("warm Core");
+    let ready = super::ready(READY_TIMEOUT, None).await.expect("warm Core");
     assert!(ready.ready);
     let translation = owned_pid().expect("translation process");
     ocr_languages_blocking().expect("independent OCR process");
@@ -66,7 +66,9 @@ async fn real_core_stopped_session_releases_only_translation() {
     assert!(status.installed && !status.ready);
     idle::capture_started();
     let cold = Instant::now();
-    let restarted = super::ready(READY_TIMEOUT).await.expect("cold startup");
+    let restarted = super::ready(READY_TIMEOUT, None)
+        .await
+        .expect("cold startup");
     assert!(restarted.ready);
     check_answer(
         complete(completion_request(&ready.model), 90_000)

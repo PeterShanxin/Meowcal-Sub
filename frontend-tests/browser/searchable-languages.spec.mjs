@@ -432,7 +432,7 @@ for (const [width, height] of [
   [1000, 700],
   [560, 430],
 ]) {
-  test(`the spring grows out of its button's centre and stays inside ${width} × ${height}`, async ({
+  test(`the open animation is a short eased fade that grows out of its button's centre and stays inside ${width} × ${height}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -446,18 +446,29 @@ for (const [width, height] of [
       motion.pause();
       const { duration } = motion.effect.getTiming();
       const boxes = [];
+      const opacities = [];
       for (let i = 0; i <= 40; i++) {
         motion.currentTime = (duration * i) / 40;
         boxes.push(panel.getBoundingClientRect().toJSON());
+        opacities.push(Number(getComputedStyle(panel).opacity));
       }
       motion.finish();
-      return { button: button.getBoundingClientRect().toJSON(), boxes };
+      return { button: button.getBoundingClientRect().toJSON(), boxes, opacities, duration };
     });
     const [first, last] = [frames.boxes[0], frames.boxes.at(-1)];
     const { button } = frames;
-    // The first frame is a smaller panel around the button's centre, not a slide from an edge.
-    expect(first.width).toBeLessThan(last.width * 0.7);
-    expect(first.height).toBeLessThan(last.height * 0.7);
+    // Short and eased, starting invisible and slightly smaller, never overshooting its final size.
+    expect(frames.duration).toBeGreaterThanOrEqual(150);
+    expect(frames.duration).toBeLessThanOrEqual(220);
+    expect(frames.opacities[0]).toBe(0);
+    expect(frames.opacities.at(-1)).toBe(1);
+    expect(first.width).toBeLessThan(last.width);
+    expect(first.width).toBeGreaterThan(last.width * 0.9);
+    for (const rect of frames.boxes) {
+      expect(rect.width).toBeLessThanOrEqual(last.width + 0.5);
+      expect(rect.height).toBeLessThanOrEqual(last.height + 0.5);
+    }
+    // The first frame is around the button's centre, not a slide from an edge.
     const centre = [button.x + button.width / 2, button.y + button.height / 2];
     expect(centre[0]).toBeGreaterThanOrEqual(first.left);
     expect(centre[0]).toBeLessThanOrEqual(first.right);

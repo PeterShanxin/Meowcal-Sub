@@ -117,9 +117,15 @@ pub async fn prepare_engine(state: State<'_, AppState>) -> Result<LocalEngineSta
 
 /// Make the local engine ready (start service if needed + keep probing until ready or timeout).
 #[tauri::command]
-pub async fn make_engine_ready(state: State<'_, AppState>) -> Result<LocalEngineStatus, String> {
+pub async fn make_engine_ready(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LocalEngineStatus, String> {
     let config = state.loaded_config().await?.translation.local_engine;
-    engine_status::make_ready_tauri(config)
+    let progress = std::sync::Arc::new(move |message: String| {
+        let _ = tauri::Emitter::emit(&app, "engine-ready-progress", message);
+    });
+    engine_status::make_ready_tauri(config, progress)
         .await
         .map(local_engine_status_from_snapshot)
 }
