@@ -291,3 +291,71 @@ test("the search list stays inside a small island window and accepts the pointer
   await expect.poll(() => clickThrough(page)).toBe(false);
   await expect(page.getByRole("combobox", { name: "Search source languages" })).toBeFocused();
 });
+
+for (const [locale, dialog, targetButton, pack] of [
+  ["zh-CN", "翻译语言", /^目标语言/, "虚构识别包（7.9MB）"],
+  ["en", "Translation languages", /^To /, "Fictional Recognition Pack (7.9 MB)"],
+]) {
+  test(`the ${locale} island language controls stay on one line in a narrow window`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 340, height: 430 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openOverlay(page, { x: 10, y: 285, width: 320, height: 65 }, locale);
+    await page.locator("#island-pair").click();
+    await expect(page.getByRole("dialog", { name: dialog })).toBeVisible();
+    // Pick the longest-named target so the check covers the worst real label.
+    await page.getByRole("button", { name: targetButton }).click();
+    const options = page.getByRole("listbox").getByRole("option");
+    const labels = await options.allTextContents();
+    const longest = labels.reduce((a, b) => (b.length > a.length ? b : a));
+    await options.filter({ hasText: longest }).first().click();
+    await page.evaluate((pack) => {
+      const hint = document.querySelector(".picker-pack-hint");
+      hint.querySelector("select").innerHTML = `<option>${pack}</option>`;
+      hint.hidden = false;
+    }, pack);
+    const measured = await page.evaluate(() => {
+      const lines = (element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      };
+      const text = [
+        "#island-pair span",
+        ".island-picker .language-name",
+        ".island-picker .language-caption",
+        ".picker-head strong",
+        ".picker-pack-hint label > span",
+        ".picker-pack-hint button",
+      ].flatMap((selector) =>
+        [...document.querySelectorAll(selector)]
+          .filter((element) => element.getClientRects().length > 0)
+          .map((element) => ({
+            name: `${selector}: ${element.textContent.trim()}`,
+            lines: lines(element),
+          })),
+      );
+      const select = document.querySelector(".picker-pack-hint select").getBoundingClientRect();
+      const install = document.querySelector("#island-install-pack").getBoundingClientRect();
+      const label = document
+        .querySelector(".picker-pack-hint label > span")
+        .getBoundingClientRect();
+      return {
+        text,
+        selectHeight: select.height,
+        sameRow: Math.abs(select.top + select.height / 2 - (install.top + install.height / 2)) < 4,
+        labelAbove: label.bottom <= select.top + 1,
+      };
+    });
+    expect(measured.text.some((row) => row.name.includes("language-name"))).toBe(true);
+    for (const row of measured.text) expect(row.lines, row.name).toBe(1);
+    expect(measured.selectHeight).toBeLessThan(30);
+    // The pack select and its install button share one row under the label.
+    expect(measured.sameRow).toBe(true);
+    expect(measured.labelAbove).toBe(true);
+    const face = await page.locator("#translation-island").boundingBox();
+    const hint = await page.locator(".picker-pack-hint").boundingBox();
+    expect(hint.x + hint.width).toBeLessThanOrEqual(face.x + face.width + 1);
+  });
+}

@@ -252,9 +252,15 @@ pub(super) async fn install(
     paths: &HyMtInstallPaths,
     progress: &(dyn Fn(String) + Send + Sync),
 ) -> Result<(), String> {
-    if crate::hy_mt_runtime::cpu_locked() || !device::present() {
+    if crate::hy_mt_runtime::cpu_locked() {
+        tracing::info!("Optional Snapdragon runtime skipped: translation is locked to CPU");
         return Ok(());
     }
+    let Some(identity) = device::identity() else {
+        tracing::info!("Optional Snapdragon runtime skipped: no qualified Snapdragon X1 NPU found");
+        return Ok(());
+    };
+    tracing::info!("Optional Snapdragon runtime: qualified NPU {identity}");
     let dir = directory(paths);
     recover_pending_asset(&dir).await?;
     let valid = installed_integrity(paths).await? == Some(true);
@@ -274,6 +280,7 @@ pub(super) async fn install(
             .commit()
             .await?;
     }
+    tracing::info!("Optional Snapdragon runtime ready: {DIRECTORY}");
     REJECTED.store(false, std::sync::atomic::Ordering::Relaxed);
     let mark = cooldown_path(paths);
     if mark.exists() {
