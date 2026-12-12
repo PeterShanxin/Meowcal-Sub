@@ -5,11 +5,19 @@ use crate::engine_config::ManagedLocalRuntimeConfig;
 use std::fs;
 use std::path::PathBuf;
 
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("meowcal-config-save-{name}"));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).expect("temp dir");
-    dir
+fn temp_dir(name: &str) -> impl std::ops::Deref<Target = PathBuf> {
+    scratch_in(&std::env::temp_dir(), name)
+}
+
+fn scratch_in(parent: &Path, name: &str) -> impl std::ops::Deref<Target = PathBuf> {
+    let dir = parent.join(format!(
+        "meowcal-config-save-{name}-{}",
+        uuid::Uuid::new_v4()
+    ));
+    fs::create_dir(&dir).expect("unique test directory");
+    scopeguard::guard(dir, |dir| {
+        fs::remove_dir_all(dir).expect("remove test directory")
+    })
 }
 
 fn registered() -> AppConfig {
@@ -311,39 +319,8 @@ fn a_failed_live_save_does_not_publish_unpersisted_settings() {
     );
 }
 
-#[test]
-fn linked_settings_and_backup_are_replaced_at_their_destinations() {
-    #[cfg(unix)]
-    use std::os::unix::fs::symlink as link;
-    #[cfg(windows)]
-    use std::os::windows::fs::symlink_file as link;
-
-    let dir = temp_dir("linked");
-    let storage = dir.join("storage");
-    fs::create_dir(&storage).unwrap();
-    let path = dir.join("config.json");
-    let backup = backup_path(&path);
-    let real = storage.join("settings.json");
-    let copy = storage.join("backup.json");
-    write_atomic(&real, &AppConfig::default()).unwrap();
-    fs::write(&copy, b"{}").unwrap();
-    if let Err(error) = link(&real, &path) {
-        if cfg!(windows) && error.raw_os_error() == Some(1314) {
-            eprintln!("Windows requires Developer Mode or symlink privileges for this test");
-            return;
-        }
-        panic!("{error}");
-    }
-    link(&copy, &backup).unwrap();
-    save_to(&path, &registered(), Provenance::Authoritative).unwrap();
-    assert!(path.is_symlink() && backup.is_symlink());
-    assert_eq!(fs::read(&real).unwrap(), fs::read(&copy).unwrap());
-    let LoadOutcome::Loaded(saved) = read_from(&real) else {
-        panic!("missing settings")
-    };
-    assert!(saved.translation.local_engine.managed_runtime.is_some());
-    assert_eq!(fs::read_dir(storage).unwrap().count(), 2);
-}
+#[path = "config_save_link_tests.rs"]
+mod links;
 
 #[test]
 fn failed_replacement_names_settings_and_preserves_the_destination() {
@@ -353,5 +330,5 @@ fn failed_replacement_names_settings_and_preserves_the_destination() {
     let error = write_atomic(&path, &registered()).unwrap_err();
     assert!(error.contains("config.json"), "{error}");
     assert!(path.is_dir());
-    assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
+    assert_eq!(fs::read_dir(dir.as_path()).unwrap().count(), 1);
 }
