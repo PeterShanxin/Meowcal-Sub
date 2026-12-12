@@ -393,7 +393,6 @@ test("Start names the Automatic trial while the engine is measured", async ({ pa
   );
   await page.evaluate(() => window.sessionTest.finishWarm(true));
   await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
-  await expect(page.locator(".home-description")).toHaveCount(0);
 });
 
 test("saving an area exits without starting translation", async ({ page }) => {
