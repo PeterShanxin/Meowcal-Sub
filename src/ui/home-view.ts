@@ -1,10 +1,20 @@
 import { t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { HomePresentation, UiSnapshot } from "./contracts";
-import { upgradeHint, packLabel } from "./recognition";
+import { forSettings, upgradeHint, packLabel } from "./recognition";
 import { icon } from "./icons";
 import { isSessionLocked } from "./home-state";
-import { applyLanguageSelection, isSourceLanguage, languages, sourceLanguages } from "./languages";
+import type { LitElement } from "lit";
+import type { AppController } from "./app-controller";
+import { showModalFrom } from "./motion";
+import {
+  languageLabel,
+  sameLanguage,
+  applyLanguageSelection,
+  isSourceLanguage,
+  languages,
+  sourceLanguages,
+} from "./languages";
 import "./language-pair-picker";
 import type { LanguageSide } from "./language-search";
 
@@ -17,6 +27,66 @@ interface HomeActions {
   onStartSaved(): void;
   onReport(): void;
   onStopAndRepair(): void;
+}
+
+/** Ask only on an explicit source pick, never on startup, refresh or target edits. */
+export async function pickLanguage(
+  host: LitElement,
+  controller: AppController,
+  side: LanguageSide,
+  value: string,
+) {
+  const previous = controller.current().settings.sourceLanguage;
+  const saved = controller.setLanguage(side, value);
+  if (side === "source" && !sameLanguage(previous, value)) {
+    await host.updateComplete;
+    const dialog = host.querySelector<HTMLDialogElement>("#reader-offer");
+    if (dialog && !dialog.open && sameLanguage(value, controller.current().settings.sourceLanguage))
+      showModalFrom(dialog, host.querySelector(".language-source"));
+  }
+  await saved;
+}
+
+function readerOffer(snapshot: UiSnapshot, actions: HomeActions) {
+  if (snapshot.running || snapshot.busy !== "idle" || snapshot.settingsRead !== "ready")
+    return nothing;
+  const { ready, offer } = forSettings(snapshot.settings, snapshot.ocrLanguages);
+  if (!offer) return nothing;
+  return html`<dialog
+    id="reader-offer"
+    class="feedback-confirm"
+    aria-labelledby="reader-offer-title"
+  >
+    <header class="feedback-header">
+      <h2 id="reader-offer-title">
+        ${t("Install a reader for {language}?", { language: languageLabel(snapshot.settings.sourceLanguage) })}
+      </h2>
+    </header>
+    <div class="feedback-confirm-body">
+      <p>
+        ${ready ? t("You can keep using the current reader if you skip this download.") : t("This language needs the reader before translation can start.")}
+      </p>
+    </div>
+    <footer>
+      <button
+        type="button"
+        class="secondary-button"
+        @click=${(event: Event) => (event.currentTarget as HTMLElement).closest("dialog")?.close()}
+      >
+        ${t("Not now")}
+      </button>
+      <button
+        type="button"
+        class="primary-button compact"
+        @click=${(event: Event) => {
+          (event.currentTarget as HTMLElement).closest("dialog")?.close();
+          actions.onInstallReader();
+        }}
+      >
+        ${packLabel(offer)}
+      </button>
+    </footer>
+  </dialog>`;
 }
 
 export function renderHome(
@@ -125,5 +195,6 @@ export function renderHome(
         }
       </div>
     </main>
+    ${readerOffer(snapshot, actions)}
   `;
 }

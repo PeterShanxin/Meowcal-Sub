@@ -7,7 +7,7 @@ import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
 import { describeError, type MessageAction, type MessagePresentation } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
-import { renderHome } from "./home-view";
+import { pickLanguage, renderHome } from "./home-view";
 import { icon } from "./icons";
 import { dismissalKey, profiles } from "./recognition";
 import { renderSettings } from "./settings-view";
@@ -176,7 +176,7 @@ export class MeowcalApp extends LitElement {
     const presentation = deriveHomePresentation(snapshot);
     return renderHome(snapshot, presentation, {
       onSwap: () => void this.controller.setLanguage("swap"),
-      onLanguage: (side, value) => void this.controller.setLanguage(side, value),
+      onLanguage: (side, value) => void pickLanguage(this, this.controller, side, value),
       onPrimary: () => void this.runPrimary(presentation),
       onInstallReader: () => void this.controller.installOcr(true),
       onDismissReader: () => {

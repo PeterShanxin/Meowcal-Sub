@@ -102,7 +102,7 @@ If Start cannot open a reader, Home says why. Install the Windows recognition la
 
 **Unreleased · 22 subtitle sources.** The built-in reader handles Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese. Korean uses Windows OCR. Kazakh and Mongolian share a Cyrillic reader download. Russian and Ukrainian share another. Tamil and Thai each have their own download. [x64 reader results](evidence/2026-12-12-ocr-reader-intervals-x64.md)
 
-**Unreleased · reader downloads.** In **Automatic**, Home shows the size of a reader download before you accept it, and you can dismiss the download hint for a source language. When a pack is the only reader, install it before starting. When the reader files fail verification, choose **Download reader again**.
+**Unreleased · reader downloads.** In **Automatic**, selecting a source language with a missing reader opens an offer showing its download size. Choose **Not now** to keep the language without downloading. You can also dismiss the hint during translation. When a pack is the only reader, install it before starting. When the reader files fail verification, choose **Download reader again**.
 
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
