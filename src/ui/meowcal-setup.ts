@@ -5,6 +5,7 @@ import { customElement, state } from "lit/decorators.js";
 import type { AppSettings, EngineStatus } from "./contracts";
 import { ensureDistinctLanguagePair, loadLanguageCatalog } from "./languages";
 import { pickSampleTranslation } from "./sample-translations";
+import { downloadFailure } from "./error-copy";
 import { setupProgress } from "./setup-progress";
 import { renderFooter, renderStep, type CopyState, type SampleResult } from "./setup-steps";
 import "./meowcal-titlebar";
@@ -140,7 +141,9 @@ export class MeowcalSetup extends LitElement {
 
   private fail(error: string): void {
     this.working = false;
-    this.error = "Setup couldn’t finish. Try again or copy the details for help.";
+    this.error = downloadFailure(error)
+      ? error
+      : "Setup couldn’t finish. Try again or copy the details for help.";
     this.supportCode = error.match(/\bENGINE_[A-Z0-9_]+\b/)?.[0] ?? "ENGINE_SETUP_FAILED";
     this.details.push(error);
   }

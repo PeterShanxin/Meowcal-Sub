@@ -140,3 +140,24 @@ async fn interrupted_primary_gets_one_same_source_resume_before_switching() {
     assert_eq!(fs::read(&file).await.unwrap(), b"abcdefgh");
     fs::remove_dir_all(root).await.unwrap();
 }
+
+#[tokio::test]
+async fn failed_mirror_names_the_host_and_artifact_without_exposing_the_url() {
+    let root = fixture_path("model-mirror-details", "dir");
+    fs::create_dir_all(&root).await.unwrap();
+    let missing = ("", "HTTP/1.1 404 Not Found\r\ncontent-length: 0", "");
+    let (primary, first) = local_download_server(vec![missing]);
+    let (backup, second) = local_download_server(vec![missing]);
+    let artifact = model_artifact(primary, format!("{backup}?signature=private"));
+    let error = download_verified_model(&|_| {}, &artifact, &root.join("model.gguf"))
+        .await
+        .unwrap_err();
+    first.join().unwrap();
+    second.join().unwrap();
+    fs::remove_dir_all(root).await.unwrap();
+    assert!(
+        error.starts_with("ENGINE_DOWNLOAD_HTTP: Model from 127.0.0.1: 404"),
+        "{error}"
+    );
+    assert!(!error.contains("private") && !error.contains("/asset"));
+}

@@ -33,6 +33,11 @@ model only after its SHA-256 matches.
 That is a download estimate, **not a total installed-disk requirement**: allow
 additional space for extraction, caches, and retained runtime versions.
 
+**Unreleased.** If a download fails, Setup identifies the file and the source
+host when Core provides them. Check your connection and choose **Try again**.
+Optional Snapdragon acceleration files come from GitHub. If that download
+fails, you can still use the base translation engine.
+
 ### Check a download
 
 Download the installer and `SHA256SUMS.txt` from the **same application release**.

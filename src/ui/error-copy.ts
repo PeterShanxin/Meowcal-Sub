@@ -45,6 +45,35 @@ export function describeCaptureWarning(message: string): string {
   );
 }
 
+export function downloadFailure(message: string): string | undefined {
+  const match =
+    /\bENGINE_DOWNLOAD_(?:REQUEST|HTTP|STREAM|RANGE|INCOMPLETE): (Model|Runtime|Acceleration|Recognition pack) from ([a-z0-9.-]{1,253}):/i.exec(
+      message,
+    );
+  if (!match) return;
+  const host = match[2];
+  switch (match[1]) {
+    case "Model":
+      return t(
+        "Couldn’t download the translation model from {host}. Check your connection and try again.",
+        { host },
+      );
+    case "Runtime":
+      return t(
+        "Couldn’t download the translation engine from {host}. Check your connection and try again.",
+        { host },
+      );
+    case "Acceleration":
+      return t("Couldn’t download the optional acceleration files from {host}. Try again later.", {
+        host,
+      });
+    case "Recognition pack":
+      return t("Couldn’t download the reader from {host}. Check your connection and try again.", {
+        host,
+      });
+  }
+}
+
 export function describeError(error: unknown): MessagePresentation {
   const code =
     typeof error === "object" &&
@@ -83,6 +112,8 @@ export function describeError(error: unknown): MessagePresentation {
         error.code === "OCR_UNAVAILABLE" ? { kind: "repair", label: t("Check & Repair") } : null,
     };
   const message = errorMessage(error);
+  const download = downloadFailure(message);
+  if (download) return { text: download, action: null };
   if (message.startsWith("Text recognition could not start:"))
     return {
       text: t("Text recognition could not start. Technical details: {details}", {
