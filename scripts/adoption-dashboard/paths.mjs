@@ -14,7 +14,9 @@ function realTarget(target) {
 
 export function assertOutsideRepository(target, what, root = repositoryRoot) {
   const relative = path.relative(realTarget(root).toLowerCase(), realTarget(target).toLowerCase());
-  if (relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))) {
+  const escapes =
+    relative === ".." || relative.startsWith(".." + path.sep) || relative.startsWith("../");
+  if (relative === "" || (!escapes && !path.isAbsolute(relative))) {
     throw new Error(
       `Refusing ${what} inside the repository: ${target}. Use a private folder outside it.`,
     );

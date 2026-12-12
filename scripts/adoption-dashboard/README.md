@@ -18,7 +18,7 @@ node scripts/adoption-dashboard/index.mjs --out "$env:LOCALAPPDATA\meowcal-sub\a
 | `--github`              | Download counts per asset for `vX.Y.Z` releases, through `gh api` (uses your `gh` login).           |
 | `--partner-csv <file>`  | An optional Partner Center export ([#341](https://github.com/PeterShanxin/Meowcal-Sub/issues/341)). |
 
-Any source may be omitted. The parser for the receiver's export lives in `usage-export.mjs` and follows [`services/feedback/USAGE_SCHEMA.md`](../../services/feedback/USAGE_SCHEMA.md); a new export shape changes only that file.
+Any source may be omitted. The parser for the receiver's export lives in `usage-export.mjs` and follows `services/feedback/USAGE_SCHEMA.md`; a new export shape changes only that file.
 
 ## Where files live
 
@@ -27,7 +27,7 @@ Keep exports, CSVs and generated pages in a private folder such as `%LOCALAPPDAT
 ## Privacy rules
 
 - The export token is read from `USAGE_EXPORT_TOKEN` only, is sent only over HTTPS, and is never stored or written to the page.
-- Cells under five reported sessions are removed before rendering, so they appear neither in the visible tables nor in the page's embedded JSON. Pages show no totals or shares that would reveal a removed cell by subtraction.
+- Cells under five reported sessions are removed once, at the finest grain (all nine receiver dimensions, summed over days; the latency-recorded count must also reach five). Every view is a marginal of the same retained cells, so it carries no total of the removed sessions and no difference between two views reveals one. The removed cells are absent from the tables and the embedded JSON, which means sparse combinations drop out of every view.
 - Each view states its unit. Usage counts are reported sessions from opted-in apps; accepted summaries are uploads. Neither is a count of people, installations or active users, and the page shows no such figure.
 - Usage, GitHub and Partner Center data stay in separate sections. Store and GitHub counts are never added together.
 - The usage export carries no error codes, so the page says so and shows fallback reasons as the only failure signal.

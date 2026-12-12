@@ -268,3 +268,66 @@ test("fetching needs HTTPS, a valid month and an environment token", async () =>
 test("help is returned without an output path", async () => {
   assert.match(await main([]), /Usage:/);
 });
+
+const COUNT_VIEWS = [
+  "profileMix",
+  "choices",
+  "readerBySource",
+  "languagePairs",
+  "backends",
+  "fallbacks",
+  "versions",
+];
+const total = (cells) => cells.reduce((sum, cell) => sum + cell.sessions, 0);
+
+test("no removed count can be recovered by subtracting one view from another", () => {
+  // 10 default-choice sessions are kept; 3 user-choice sessions (same profile) are removed, and
+  // so are 4 sessions of a separate reader and language pair. The counts 3 and 13 and 4 are
+  // distinctive: 13 is the profile total a leaky page would show next to the visible 10.
+  const data = parseUsageExport(
+    exportText([
+      {
+        day: "2030-01-01",
+        summaries: 2,
+        sessions: [
+          row({}, [4, 3, 2, 1, 0, 0, 0]),
+          row({ routing: "user" }, [1, 1, 1, 0, 0, 0, 0]),
+          row(
+            { source: "ww", target: "vv", reader: "reader-quiet", backend: "npu" },
+            [2, 2, 0, 0, 0, 0, 0],
+          ),
+        ],
+      },
+    ]),
+  );
+  const v = buildUsageViews(data);
+  const totals = COUNT_VIEWS.map((name) => total(v[name]));
+  assert.deepEqual([...new Set(totals)], [10], "every view sums to the same retained total");
+  assert.equal(total(v.latency), 10);
+  const html = renderDashboard({ usage: v, github: null, store: null, generatedAt: "t" });
+  const embedded = JSON.parse(
+    html.match(/<script type="application\/json" id="dashboard-data">([\s\S]*?)<\/script>/)[1],
+  );
+  assert.deepEqual(embedded.usage, JSON.parse(JSON.stringify(v)));
+  for (const text of [html, JSON.stringify(embedded)]) {
+    for (const hidden of ["reader-quiet", "npu", "ww", "vv", '"user"', ">13<", ">3<", ">4<"]) {
+      assert.ok(!text.includes(hidden), hidden);
+    }
+  }
+});
+
+test("cells whose latency-recorded count is under five are removed from every view", () => {
+  const data = parseUsageExport(
+    exportText([{ day: "2030-01-01", summaries: 1, sessions: [row({}, [2, 1, 0, 0, 0, 0, 9])] }]),
+  );
+  const v = buildUsageViews(data);
+  for (const name of [...COUNT_VIEWS, "latency"]) assert.deepEqual(v[name], []);
+});
+
+test("a directory named like a parent segment inside the repository is refused", () => {
+  const root = path.resolve(import.meta.dirname, "..", "..");
+  assert.throws(
+    () => assertOutsideRepository(path.join(root, "..exports", "page.html"), "output"),
+    /inside the repository/,
+  );
+});
