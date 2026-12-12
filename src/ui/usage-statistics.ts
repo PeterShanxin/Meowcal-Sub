@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
+import { icon } from "./icons";
 import { showModalFrom } from "./motion";
 import "../styles/usage.css";
 
@@ -54,6 +55,8 @@ export class UsageStatistics extends LitElement {
   @state() private saving = false;
   @state() private preview?: string | null;
   @state() private previewFailed = false;
+  @state() private paused = false;
+  @state() private expanded = false;
   private generation = 0;
 
   constructor() {
@@ -110,6 +113,39 @@ export class UsageStatistics extends LitElement {
     } catch {
       if (generation === this.generation) this.previewFailed = true;
     }
+  }
+
+  private invitation() {
+    const motion = this.paused ? t("Resume emoticons") : t("Pause emoticons");
+    return html`
+      <div class="usage-invite">
+        <span>${t("A note from the developer")}</span>
+        <span class="usage-faces" aria-hidden="true" ?data-paused=${this.paused}>
+          <span>(•‿•)</span><span>(^‿^)</span><span>(•◡•)</span>
+        </span>
+        <button
+          class="quiet-button usage-motion"
+          type="button"
+          aria-label=${motion}
+          title=${motion}
+          @click=${() => (this.paused = !this.paused)}
+        >
+          ${icon(this.paused ? "play" : "pause")}
+        </button>
+        <button
+          class="link-button"
+          type="button"
+          aria-expanded=${String(this.expanded)}
+          aria-controls="usage-purpose"
+          @click=${() => (this.expanded = !this.expanded)}
+        >
+          ${t("How does this help?")}${icon(this.expanded ? "chevron-down" : "chevron-right")}
+        </button>
+      </div>
+      <p id="usage-purpose" ?hidden=${!this.expanded}>
+        ${t("If a reader often fails on Japanese subtitles, I can test it first. Comparing delays by version and processor helps me spot slowdowns.")}
+      </p>
+    `;
   }
 
   private dialog() {
@@ -174,12 +210,14 @@ export class UsageStatistics extends LitElement {
       ${
         available
           ? html`<p>
-              ${t("Language, reader and error counts help us decide what to improve. No subtitles, screenshots or personal data.")}
+              ${t("Counts by language, reader, delay and error help us prioritize fixes.")}
+              ${t("No subtitles, translations, screenshots, device IDs or personal data.")}
               ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
               ${this.surface === "settings" ? nothing : t("Turn this off anytime in Settings → Privacy.")}
             </p>`
           : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`
       }
+      ${available && this.surface !== "settings" ? this.invitation() : nothing}
       <div class="usage-actions">
         <button type="button" class="link-button" @click=${this.showPreview}>
           ${t("See exactly what is sent")}
@@ -189,7 +227,7 @@ export class UsageStatistics extends LitElement {
             ? html`
                 <button
                   type="button"
-                  class="quiet-button"
+                  class="secondary-button"
                   ?disabled=${this.saving}
                   @click=${() => this.choose(false)}
                 >

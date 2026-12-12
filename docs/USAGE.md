@@ -433,6 +433,10 @@ Home card with **No thanks**. Skipping the question keeps sharing off.
 Use **Settings → Privacy → Share usage statistics** to change your choice.
 A disabled switch means this build cannot send statistics.
 
+On either invitation, expand **How does this help?** for an example. The pause
+button stops the changing faces. They stay still when Reduce motion is on.
+Neither control changes your sharing choice.
+
 **See exactly what is sent** opens a local preview, even while sharing is off.
 It explains each field and shows your next summary when one is waiting.
 Sharing helps us decide which languages and readers to improve. At most once

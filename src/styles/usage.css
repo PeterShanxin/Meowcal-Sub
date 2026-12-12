@@ -23,8 +23,27 @@ meowcal-usage {
   min-height: 0;
 }
 
+.usage-panel:has(.usage-invite) {
+  gap: 4px;
+  padding: 10px 12px;
+}
+
 .home-content .usage-panel {
-  margin-top: 16px;
+  margin-top: 12px;
+}
+
+@media (max-height: 470px) {
+  .home-screen:has(.usage-panel) {
+    padding-top: 8px;
+  }
+  .home-content:has(.usage-panel) .home-actions,
+  .home-content .usage-panel {
+    margin-top: 8px;
+  }
+  .usage-panel:has(.usage-invite) {
+    gap: 2px;
+    padding: 8px 10px;
+  }
 }
 
 .usage-panel label,
@@ -45,6 +64,82 @@ meowcal-usage {
 
 .usage-panel [role="alert"] {
   color: var(--danger);
+}
+
+.usage-invite {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: var(--type-caption);
+}
+
+.usage-invite .link-button {
+  font: inherit;
+  min-height: 24px;
+}
+
+.usage-invite .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.usage-invite .usage-motion {
+  display: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+}
+
+.usage-faces {
+  display: grid;
+  width: 3em;
+  text-align: center;
+}
+
+.usage-faces span {
+  grid-area: 1 / 1;
+}
+
+.usage-faces span + span {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"]) .usage-motion {
+    display: grid;
+  }
+
+  :root:not([data-reduce-motion="true"]) .usage-faces span {
+    animation: usage-expression 18s linear infinite;
+    animation-play-state: inherit;
+  }
+
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(2) {
+    animation-delay: -12s;
+  }
+
+  :root:not([data-reduce-motion="true"]) .usage-faces span:nth-child(3) {
+    animation-delay: -6s;
+  }
+}
+
+.usage-faces[data-paused] {
+  animation-play-state: paused;
+}
+
+@keyframes usage-expression {
+  0%,
+  31%,
+  100% {
+    opacity: 1;
+  }
+  33.333%,
+  97.667% {
+    opacity: 0;
+  }
 }
 
 .usage-actions {

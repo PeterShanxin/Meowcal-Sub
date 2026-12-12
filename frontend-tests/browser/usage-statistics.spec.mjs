@@ -20,6 +20,7 @@ async function capture(page, name) {
 async function open(page, { available = true, language = "en", setup = false } = {}) {
   await page.setViewportSize({ width: 680, height: 500 });
   const settings = { ...defaultSettings, uiLanguage: language };
+  await page.route("**/api/capture-region", (route) => route.fulfill({ json: null }));
   await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
   await page.route("**/api/subtitle-languages", (route) =>
     route.fulfill({ json: subtitleCatalog }),
@@ -94,7 +95,23 @@ for (const language of ["en", "zh-CN"]) {
       const card = page.locator("meowcal-usage .usage-panel");
       await expect(card).toBeVisible();
       await expect(card).toContainText(zh ? "不含字幕" : "No subtitles");
+      await expect(card).toContainText(
+        zh
+          ? "字幕原文、译文、截图、设备标识或个人信息"
+          : "translations, screenshots, device IDs or personal data",
+      );
+      await expect(card).toContainText(zh ? "开发者球球了" : "from the developer");
       await capture(page, language + "-home");
+      const purpose = button(page, zh ? "这些统计有什么用？" : "How does this help?");
+      await purpose.press("Enter");
+      await expect(purpose).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator("#usage-purpose")).toContainText(
+        zh ? "日语字幕经常识别失败" : "fails on Japanese subtitles",
+      );
+      await capture(page, language + "-details");
+      await purpose.press("Space");
+      await expect(page.locator("#usage-purpose")).toBeHidden();
+      expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([]);
       await button(page, zh ? "暂不分享" : "No thanks").click();
       await expect(card).toHaveCount(0);
       await button(page, zh ? "设置" : "Settings").click();
@@ -103,6 +120,7 @@ for (const language of ["en", "zh-CN"]) {
         name: zh ? "分享使用统计" : "Share usage statistics",
       });
       await expect(toggle).not.toBeChecked();
+      await expect(page.locator(".usage-invite")).toHaveCount(0);
       await capture(page, language + "-privacy");
       await button(page, zh ? "查看具体发送内容" : "See exactly what is sent").click();
       const dialog = page.getByRole("dialog");
@@ -135,11 +153,67 @@ for (const language of ["en", "zh-CN"]) {
     await expect(toggle).toBeVisible();
     await expect(toggle).not.toBeChecked();
     await expect(button(page, language === "en" ? "Open app" : "打开应用")).toBeEnabled();
+    await expect(page.locator(".usage-invite")).toBeVisible();
     await capture(page, language + "-setup");
     await toggle.check();
     await toggle.uncheck();
     expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([true, false]);
   });
+}
+
+test("decorative faces pause independently and honor both motion preferences", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page);
+  const faces = page.locator(".usage-faces");
+  await expect(faces).toHaveAttribute("aria-hidden", "true");
+  const share = button(page, "Share usage statistics");
+  const placement = () =>
+    share.evaluate((el) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]);
+  const before = await placement();
+  const animationStates = () =>
+    faces.evaluate((el) =>
+      el.getAnimations({ subtree: true }).map((animation) => animation.playState),
+    );
+  await expect.poll(animationStates).toEqual(["running", "running", "running"]);
+  await button(page, "Pause emoticons").press("Enter");
+  await expect.poll(animationStates).toEqual(["paused", "paused", "paused"]);
+  await button(page, "Resume emoticons").press("Enter");
+  await expect.poll(animationStates).toEqual(["running", "running", "running"]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(animationStates).toEqual([]);
+  await expect(page.locator(".usage-motion")).toBeHidden();
+  await page.evaluate(() => (document.documentElement.dataset.reduceMotion = "true"));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(animationStates).toEqual([]);
+  await expect(page.locator(".usage-motion")).toBeHidden();
+  expect(await placement()).toEqual(before);
+  expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([]);
+});
+
+for (const language of ["en", "zh-CN"]) {
+  for (const setup of [true, false]) {
+    const surface = setup ? "setup" : "home";
+    test(language + " compact " + surface + " keeps the invitation optional", async ({ page }) => {
+      await open(page, { setup, language });
+      await page.setViewportSize({ width: 560, height: 430 });
+      const preview = button(
+        page,
+        language === "en" ? "See exactly what is sent" : "查看具体发送内容",
+      );
+      await expect(preview).toBeVisible();
+      await capture(page, language + "-" + surface + "-compact");
+      await expect(preview).toBeInViewport({ ratio: 1 });
+      if (!setup) {
+        const decline = button(page, language === "en" ? "No thanks" : "暂不分享");
+        const accept = button(page, language === "en" ? "Share usage statistics" : "分享使用统计");
+        await expect(decline).toBeInViewport({ ratio: 1 });
+        await expect(accept).toBeInViewport({ ratio: 1 });
+        expect((await decline.boundingBox()).y).toEqual((await accept.boundingBox()).y);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(560);
+      expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([]);
+    });
+  }
 }
 
 test("a gated build does not ask and keeps the local preview available", async ({ page }) => {
