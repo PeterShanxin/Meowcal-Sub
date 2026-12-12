@@ -132,10 +132,11 @@ export class UsageStatistics extends LitElement {
       </header>
       <div class="usage-details">
         <p>
-          ${t("We group errors and delays by language and reader without device IDs.")}
+          ${t("We group errors and delays by language and reader.")}
           ${t("For example, frequent recognition errors in Japanese tell us which reader to test first.")}
         </p>
         <p>
+          ${t("No subtitles, translations, screenshots, device IDs or personal data.")}
           ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
           ${t("Turn this off anytime in Settings → Privacy.")}
         </p>
@@ -197,15 +198,9 @@ export class UsageStatistics extends LitElement {
       }
       ${
         available
-          ? this.surface === "settings"
-            ? html`<p id="usage-disclosure">
-                ${t("Share statistics on languages, readers, delays and errors.")}
-                ${t("No subtitles, translations, screenshots, device IDs or personal data.")}
-                ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
-              </p>`
-            : html`<p id="usage-disclosure">
-                ${t("Share language and timing stats. No subtitles, translations or screenshots.")}
-              </p>`
+          ? html`<p id="usage-disclosure">
+              ${t("Share language and timing stats. No subtitles, translations or screenshots.")}
+            </p>`
           : html`<p id="usage-disclosure">
               ${t("Sharing is unavailable in this build. No usage statistics are sent.")}
             </p>`
@@ -213,11 +208,11 @@ export class UsageStatistics extends LitElement {
       <div class="usage-actions">
         <div class="usage-options">
           <button type="button" class="link-button" @click=${this.showPreview}>
-            ${this.surface === "settings" ? t("See exactly what is sent") : html`${t("Usage details")}${icon("chevron-right")}`}
+            ${t("Usage details")}${icon("chevron-right")}
           </button>
           ${this.surface === "settings" ? nothing : html`<span class="usage-reassurance">${t("Turn off anytime in Settings.")}</span>`}
         </div>
-        ${!home && available && !enabled ? this.invitation() : nothing}
+        ${this.surface === "setup" && !enabled ? this.invitation() : nothing}
         ${
           home
             ? html`

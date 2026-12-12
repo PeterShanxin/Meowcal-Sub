@@ -433,9 +433,9 @@ Home card with **No thanks**. Skipping the question keeps sharing off.
 Use **Settings → Privacy → Help improve Meowcal Sub?** to change your choice.
 A disabled switch means this build cannot send statistics.
 
-Choose **Usage details** on either invitation or **See exactly what is sent**
-in Privacy to preview the data without changing your choice. The faces stay
-still when Reduce motion is on.
+Choose **Usage details** on Home, in Setup or in Privacy to preview the data
+without changing your choice. The faces appear only on the initial invitation
+and stay still when Reduce motion is on.
 
 The preview explains each field and shows your next summary when one is waiting.
 Sharing helps us decide which languages and readers to improve. At most once

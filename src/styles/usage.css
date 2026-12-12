@@ -171,16 +171,13 @@ meowcal-usage {
 
 .usage-actions .link-button {
   padding-inline: 0;
-}
-
-.usage-panel:has(.usage-reassurance) .link-button {
   gap: 2px;
   font-size: 13px;
   font-weight: 500;
   color: var(--text-2);
 }
 
-.usage-panel:has(.usage-reassurance) .link-button:hover {
+.usage-actions .link-button:hover {
   color: var(--text-1);
 }
 

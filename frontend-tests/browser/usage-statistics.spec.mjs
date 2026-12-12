@@ -116,6 +116,7 @@ for (const language of ["en", "zh-CN"]) {
       await page.setViewportSize({ width: 880, height: 720 });
       await expect.poll(bannerGap).toBeCloseTo(16, 0);
       await page.setViewportSize({ width: 680, height: 500 });
+      const disclosure = await card.locator("#usage-disclosure").innerText();
       await capture(page, language + "-home");
       const details = button(page, zh ? "统计详情" : "Usage details");
       await details.press("Enter");
@@ -123,7 +124,9 @@ for (const language of ["en", "zh-CN"]) {
       await expect(preview).toContainText(
         zh ? "日语字幕经常识别失败" : "recognition errors in Japanese",
       );
-      await expect(preview).toContainText(zh ? "不记录设备标识" : "without device IDs");
+      await expect(preview).toContainText(
+        zh ? "设备标识或个人信息" : "device IDs or personal data",
+      );
       await expect(preview).toContainText(zh ? "每天最多" : "once a day");
       await expect(preview.locator("dt")).toHaveCount(9);
       await capture(page, language + "-details");
@@ -138,12 +141,11 @@ for (const language of ["en", "zh-CN"]) {
         name: zh ? "愿意帮我们改进妙影吗？" : "Help improve Meowcal Sub?",
       });
       await expect(toggle).not.toBeChecked();
-      const note = page.locator(".usage-actions .usage-invite");
-      await expect(note).toBeVisible();
-      await note.click();
-      await expect(toggle).not.toBeChecked();
+      const note = page.locator(".usage-invite");
+      await expect(note).toHaveCount(0);
+      await expect(page.locator("#usage-disclosure")).toHaveText(disclosure);
       await capture(page, language + "-privacy");
-      await button(page, zh ? "查看具体发送内容" : "See exactly what is sent").click();
+      await button(page, zh ? "统计详情" : "Usage details").click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText(zh ? "仅在本机预览" : "Local preview only");
       await expect(dialog).toContainText(zh ? "目前没有待统计" : "No new sessions");
@@ -157,13 +159,13 @@ for (const language of ["en", "zh-CN"]) {
       expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([false]);
       await toggle.check();
       await expect(note).toHaveCount(0);
-      await button(page, zh ? "查看具体发送内容" : "See exactly what is sent").click();
+      await button(page, zh ? "统计详情" : "Usage details").click();
       await expect(dialog.locator("pre")).toHaveText(body);
       await page.setViewportSize({ width: 800, height: 900 });
       await capture(page, language + "-summary");
       await button(page, zh ? "关闭" : "Close").click();
       await toggle.uncheck();
-      await expect(note).toBeVisible();
+      await expect(note).toHaveCount(0);
       expect(await page.evaluate(() => window.usageTest.decisions)).toEqual([false, true, false]);
       await button(page, zh ? "首页" : "Home").click();
       await expect(card).toHaveCount(0);
@@ -263,7 +265,7 @@ test("a gated build does not ask and keeps the local preview available", async (
   await page.evaluate(() => {
     window.usageTest.body = null;
   });
-  await button(page, "See exactly what is sent").click();
+  await button(page, "Usage details").click();
   await expect(page.getByRole("dialog")).toContainText("No new sessions");
   expect(await page.evaluate(() => window.usageTest.asked)).toBe(false);
 });
