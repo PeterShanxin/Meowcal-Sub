@@ -122,19 +122,19 @@ export function upgradeHint(
     localStorage.getItem(dismissalKey(entry.tag))
   )
     return;
-  const accuracy = settledExact[entry.tag];
-  return {
-    pack,
-    message:
-      accuracy === undefined
-        ? t("A subtitle reader is available.")
-        : t(
-            "In our tests, the downloadable reader read {percent}% of clear subtitle lines exactly.",
-            {
-              percent: accuracy,
-            },
-          ),
-  };
+  return { pack, message: gateMessage(entry.tag) };
+}
+
+export const hasGateResult = (tag: string) => settledExact[tag] !== undefined;
+
+/** What the admission gate measured for a language's downloadable reader. */
+export function gateMessage(tag: string) {
+  const accuracy = settledExact[tag];
+  return accuracy === undefined
+    ? t("A subtitle reader is available.")
+    : t("In our tests, the downloadable reader read {percent}% of clear subtitle lines exactly.", {
+        percent: accuracy,
+      });
 }
 
 export function dismissalKey(source: string) {
@@ -162,8 +162,10 @@ export const profiles: Record<Profile, RecognitionChoice> = {
 
 export function profileOf(settings: AppSettings): Profile | "custom" {
   const { engine, choice } = settings.translation.ocr;
-  if (choice && choice !== "unknown") return choice === "default" ? "automatic" : choice;
   const cpuOnly = settings.translation.localEngine.cpuOnly;
+  // Compatibility promises CPU translation; without it the reader is a custom one.
+  if (choice === "compatibility" && !cpuOnly) return "custom";
+  if (choice && choice !== "unknown") return choice === "default" ? "automatic" : choice;
   const match = (Object.keys(profiles) as Profile[]).find(
     (name) => profiles[name].engine === engine && profiles[name].cpuOnly === cpuOnly,
   );

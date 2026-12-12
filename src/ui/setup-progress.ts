@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-function withEstimate(progress: string, seconds: number): string {
+export function withEstimate(progress: string, seconds: number): string {
   if (seconds >= 3600)
     return t("{progress} · About {hours} hr left", { progress, hours: Math.ceil(seconds / 3600) });
   if (seconds >= 60)
@@ -11,7 +11,34 @@ function withEstimate(progress: string, seconds: number): string {
   return progress;
 }
 
+export interface PackTransfer {
+  percent?: number;
+  etaSeconds?: number;
+  note?: "waiting" | "reconnecting";
+}
+
+/** Core's progress lines for a recognition pack download. */
+export function packTransfer(line: string): PackTransfer | null {
+  const measured = /^Recognition pack: (\d{1,3})%(?: \(ETA: ([1-9]\d{0,4})s\))?$/.exec(line);
+  if (measured)
+    return {
+      percent: Math.min(100, Number(measured[1])),
+      etaSeconds: measured[2] ? Number(measured[2]) : undefined,
+    };
+  if (line === "Recognition pack download waiting for data.") return { note: "waiting" };
+  if (line === "Recognition pack download reconnecting.") return { note: "reconnecting" };
+  return null;
+}
+
 export function setupProgress(line: string): string | null {
+  const pack = packTransfer(line);
+  if (pack?.percent !== undefined)
+    return withEstimate(
+      t("Downloading recognition pack: {percent}%", { percent: pack.percent }),
+      pack.etaSeconds ?? 0,
+    );
+  if (pack?.note === "waiting") return t("Waiting for download data…");
+  if (pack?.note === "reconnecting") return t("Reconnecting…");
   const acceleration =
     /^Acceleration(?: (\d+)\/(\d+))?: (\d{1,3})%(?: \(ETA: ([1-9]\d*)s\))?$/.exec(line);
   if (acceleration) {

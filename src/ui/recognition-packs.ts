@@ -1,0 +1,190 @@
+import { t } from "../i18n";
+import type { AppSettings } from "./contracts";
+import { localizedName, resolveLanguage, type SubtitleLanguage } from "./languages";
+import { gateMessage, hasGateResult, profileOf } from "./recognition";
+import { packTransfer, withEstimate, type PackTransfer } from "./setup-progress";
+
+/** A recognizer pack as Core lists it (ADR-0012). */
+export interface PackInfo {
+  id: string;
+  size: number;
+  installed: boolean;
+  tags: string[];
+  license: string;
+}
+
+export interface PackList {
+  packs: PackInfo[];
+  installing: string | null;
+}
+
+export type PackEvent = { id: string } & (
+  | { state: "started" | "finished" | "cancelled" }
+  | { state: "progress"; line: string }
+  | { state: "failed"; error: string }
+);
+
+/** What a pack is doing now, or why its last action failed. */
+export type Activity =
+  | { kind: "downloading"; transfer: PackTransfer }
+  | { kind: "removing" }
+  | { kind: "failed"; error: string; retry: "install" | "remove" };
+
+export type PackStatus = "available" | "installed" | "needsRepair" | "downloading" | "removing" | "failed";
+
+export interface PackRow {
+  id: string;
+  languages: string[];
+  size: number;
+  license: string;
+  status: PackStatus;
+  activity?: Activity;
+  recommended?: { language: string; reason?: string };
+}
+
+export const CANCELLED = "PACK_INSTALL_CANCELLED";
+
+export function applyPackEvent(
+  activity: ReadonlyMap<string, Activity>,
+  event: PackEvent,
+): Map<string, Activity> {
+  const next = new Map(activity);
+  const current = next.get(event.id);
+  switch (event.state) {
+    case "started":
+      next.set(event.id, { kind: "downloading", transfer: {} });
+      break;
+    case "progress": {
+      const transfer = packTransfer(event.line);
+      if (transfer && current?.kind === "downloading")
+        // A stall note keeps the last measured percentage on screen.
+        next.set(event.id, {
+          kind: "downloading",
+          transfer: transfer.note ? { ...current.transfer, note: transfer.note } : transfer,
+        });
+      break;
+    }
+    case "failed":
+      next.set(event.id, { kind: "failed", error: event.error, retry: "install" });
+      break;
+    case "finished":
+    case "cancelled":
+      next.delete(event.id);
+      break;
+  }
+  return next;
+}
+
+/** Whether `entry` can read with `pack`: only admitted readers count. */
+function usesPack(entry: SubtitleLanguage, id: string) {
+  return entry.readers.some((r) => r.kind === "pack" && r.id === id);
+}
+
+function languagesOf(pack: PackInfo, locale: string) {
+  const entries = pack.tags
+    .map((tag) => resolveLanguage(tag))
+    .filter((entry) => entry !== undefined);
+  const admitted = entries.filter((entry) => usesPack(entry, pack.id));
+  return (admitted.length ? admitted : entries).map((entry) => localizedName(entry, locale));
+}
+
+/**
+ * The pack Automatic prefers for the language the user reads, when it is not
+ * installed. The measured reason is the one Home's hint quotes.
+ */
+function recommendation(settings: AppSettings, locale: string) {
+  if (profileOf(settings) !== "automatic") return;
+  const entry = resolveLanguage(settings.sourceLanguage);
+  const first = entry?.readers.find((r) => r.modes.includes("automatic"));
+  if (!entry || first?.kind !== "pack" || first.installed) return;
+  return {
+    id: first.id,
+    language: localizedName(entry, locale),
+    reason: hasGateResult(entry.tag) ? gateMessage(entry.tag) : undefined,
+  };
+}
+
+/**
+ * Every pack an admitted reader uses, plus any other pack already on disk so
+ * its space can be reclaimed. Dismissing Home's hint never removes a row.
+ */
+export function packRows(
+  list: readonly PackInfo[],
+  activity: ReadonlyMap<string, Activity>,
+  needsRepair: ReadonlySet<string>,
+  settings: AppSettings,
+  locale: string,
+): PackRow[] {
+  const recommended = recommendation(settings, locale);
+  const rows = list
+    .filter(
+      (pack) =>
+        pack.installed ||
+        pack.tags.some((tag) => {
+          const entry = resolveLanguage(tag);
+          return entry && usesPack(entry, pack.id);
+        }),
+    )
+    .map((pack): PackRow => {
+      const busy = activity.get(pack.id);
+      const status: PackStatus = busy
+        ? busy.kind
+        : needsRepair.has(pack.id)
+          ? "needsRepair"
+          : pack.installed
+            ? "installed"
+            : "available";
+      return {
+        id: pack.id,
+        languages: languagesOf(pack, locale),
+        size: pack.size,
+        license: pack.license,
+        status,
+        activity: busy,
+        recommended: recommended?.id === pack.id ? recommended : undefined,
+      };
+    });
+  return rows.sort((a, b) => Number(!!b.recommended) - Number(!!a.recommended));
+}
+
+export const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(1);
+
+/** "5.2 of 11.9 MB · About 12 sec left" while the size and percentage are known. */
+export function transferText(size: number, transfer: PackTransfer) {
+  if (transfer.percent === undefined) return t("Starting download…");
+  const text = t("{done} of {total} MB", {
+    done: megabytes((size * transfer.percent) / 100),
+    total: megabytes(size),
+  });
+  return withEstimate(text, transfer.etaSeconds ?? 0);
+}
+
+export function stallText(transfer: PackTransfer) {
+  if (transfer.note === "waiting") return t("Waiting for download data…");
+  if (transfer.note === "reconnecting") return t("Reconnecting…");
+  return null;
+}
+
+const failures: ReadonlyArray<[RegExp, string]> = [
+  [
+    /ENGINE_DOWNLOAD_(?:HTTP|REQUEST|STREAM|INCOMPLETE|CLIENT)|CORE_REQUEST_TIMEOUT/,
+    "Couldn’t download this reader. Check your connection and try again.",
+  ],
+  [
+    /OCR_PACK_DAMAGED|OCR_PACK_CLASS_MISMATCH/,
+    "The reader files failed verification. Try again to download them.",
+  ],
+  [
+    /OCR_PACK_STORAGE|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_(?:PARTIAL|REPLACE)/,
+    "Couldn’t write the reader files. Check free disk space and try again.",
+  ],
+  [/OCR_PACK_IN_USE|TRANSLATION_ACTIVE/, "Stop translation first, then try again."],
+  [/PACK_OPERATION_BUSY/, "Another reader download is running. Try again when it finishes."],
+];
+
+/** A plain reason for a failed pack action; the raw code stays in the details. */
+export function failureText(error: string) {
+  return t(
+    failures.find(([pattern]) => pattern.test(error))?.[1] ?? "Couldn’t finish this action. Try again.",
+  );
+}
