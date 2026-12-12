@@ -14,23 +14,33 @@ Meowcal Sub reads subtitles already visible in videos, games, and desktop apps, 
 
 Choose the original and translation languages, select the subtitle area, and start watching. Next time, start with your saved area. Move the overlay and adjust its text size and background to suit what you are watching.
 
-In the upcoming version, 36 translation targets are available. Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic.
+The upcoming version supports 22 subtitle languages and 36 translation targets. The built-in reader recognizes Simplified Chinese, Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese.
+
+Five optional subtitle packs cover seven more languages (about 45.1 MB for all five). Russian and Ukrainian share one pack. Kazakh and Mongolian share another. Korean, Tamil and Thai each have their own pack. For Korean, Automatic prefers the installed pack and tries Windows OCR if the pack is unavailable. Compatibility uses Windows OCR.
+
+You can translate into any of these languages except Kazakh and Mongolian. Other targets include Arabic, Bengali, Burmese, Cantonese, Gujarati, Hebrew, Hindi, Khmer, Marathi, Persian, Telugu, Tibetan, Turkish, Urdu, Uyghur and Vietnamese. Translation quality varies by language pair.
 
 FULLY LOCAL
-Screen capture, text recognition, and AI translation run on your PC. After the initial model and runtime download, you can translate offline. No account, API key, subscription, or per-translation fees.
+Screen capture, text recognition, and AI translation run on your PC. After setup, you can translate offline. No account, API key, subscription, or per-translation fees.
 
 OPTIONAL USAGE STATISTICS
-Sharing is off by default. Where available, preview and control it in Settings → Privacy. Sharing sends session counts at most once a day to help improve language and reader support. Only sessions started after you opt in count. We also count sessions affected by specific capture, display, recognition, translation or overlay problems. No subtitles, screenshots, personal data or installation identifiers are included. The service keeps daily totals for 13 months.
+Sharing is off by default in the upcoming version. Only approved stable releases can share statistics, and only if you opt in. Choose Usage details in Settings → Privacy to preview a pending summary. Sharing these counts helps us prioritize language support and fixes.
+
+Only completed translation sessions started after your latest opt-in and saved on this PC count. Turning logging off stops new records. The app removes records older than seven days at startup. Turn off sharing in Settings → Privacy to cancel pending sends. Counts already received cannot be withdrawn.
+
+At most once every 24 hours, the app sends session counts by app version, processor architecture, language pair, recognition profile and how it was chosen, reader used, translation hardware, first reason for switching readers and delay range. It counts sessions affected by capture failures, display changes, recognition failures, translation failures or timeouts and failed overlay updates. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.
+
+Each summary includes a format version and a random ID. The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps the ID for eight days to avoid counting retries twice and daily totals for 13 months.
 
 MADE FOR YOUR SCREEN
-• Read subtitles with built-in PP-OCRv6 text recognition, or choose Windows OCR.
+• Use the built-in PP-OCRv6 reader, add a subtitle pack or choose Windows OCR for supported languages.
 • Select an area on the display where the app is open.
 • Translate a selected passage with Translate any text.
 • Use the app in English or Simplified Chinese, independently of your subtitle languages.
 • Adjust subtitle size and choose a dark or light background.
 
 GET STARTED
-Windows 11 on x64 or ARM64, at least 8 GB RAM and 3 GB free disk space. Initial setup downloads approximately 1.1 GB of model and runtime files and requires an internet connection. Microsoft Edge WebView2 is required. Windows OCR language resources are needed only when using Windows OCR, including for Korean. App updates come through Microsoft Store.
+Windows 11 on x64 or ARM64, at least 8 GB RAM and 3 GB free disk space. Initial setup requires an internet connection to download the translation model (about 1.1 GB). The upcoming installer includes the base runtime. Optional acceleration and subtitle packs add to the download. Microsoft Edge WebView2 is required. Windows OCR needs the Windows recognition language for the original subtitles. App updates come through Microsoft Store.
 
 Meowcal Sub is open source under AGPL-3.0-only. Source code, user guide, and third-party notices:
 https://github.com/PeterShanxin/Meowcal-Sub
