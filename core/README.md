@@ -251,7 +251,8 @@ installing Korean its entry is
 `size` is the ONNX download size in bytes. Read `languages` again after install
 or removal. Each pack's `script` is its ISO 15924 code. The Arabic pack
 serves the candidate tags `ar`, `fa`, `ur` and `ug`. Adding a reader to
-a language requires the multilingual OCR gate.
+a language requires the multilingual OCR gate. All four failed the
+[x64 exact-line threshold](../docs/evidence/2026-12-12-arabic-script-readers-x64.md).
 
 With the `arabic` recognizer, `ocrRecognizeBgra` returns Arabic-script text
 in logical Unicode order. Digits and embedded Latin words keep their reading
