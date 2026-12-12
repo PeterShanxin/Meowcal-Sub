@@ -211,7 +211,7 @@ the proposed thresholds; "none known" means no evaluated PP-OCR model reads it.
 | Hindi, Marathi | `hi`, `mr` | Deva | Devanagari pack candidate | Spike |
 | Tamil | `ta` | Taml | Tamil pack candidate | Spike |
 | Telugu | `te` | Telu | Telugu pack candidate | Spike: 50% exact, below the proposed 70% floor |
-| Arabic, Persian, Urdu, Uyghur | `ar`, `fa`, `ur`, `ug` | Arab | Arabic pack candidate after M8; Windows OCR candidate | Spike: 0% exact without reading-order work |
+| Arabic, Persian, Urdu, Uyghur | `ar`, `fa`, `ur`, `ug` | Arab | Translation targets only. Windows OCR remains unverified. | [All four failed the x64 exact-line gate after the reading-order fix](../evidence/2026-12-12-arabic-script-readers-x64.md) |
 | Vietnamese | `vi` | Latn | Windows OCR candidate | v6 small and the Latin v5 pack both failed (0% exact) |
 | Hebrew | `he` | Hebr | Windows OCR candidate | None known in PP-OCR |
 | Bengali, Gujarati, Khmer, Burmese, Tibetan | `bn`, `gu`, `km`, `my`, `bo` | various | Target only | None known |

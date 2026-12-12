@@ -28,6 +28,10 @@ $py = "$root\reader-venv\Scripts\python.exe"
 & $py -B -X utf8 evals/ocr-readers/round2/publish.py "$root\round2-scores.json" "$root\round2-tables.md"
 ```
 
+Pass `--tags ar,fa,ur,ug` to `media.py` to encode and plan only those
+languages. Repeated tags are encoded once. The manifest and the run identity
+then list exactly those tags. See the [x64 Arabic pack results](../../../docs/evidence/2026-12-12-arabic-script-readers-x64.md).
+
 The runner reads Windows process IDs, parent IDs and CPU counters in one
 snapshot through the Windows Performance Data Helper API. It checks for a
 quiet host, prepares one idle app and CPU translation service per leg, and

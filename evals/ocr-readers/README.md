@@ -85,7 +85,7 @@ in video. [Windows font licensing](https://learn.microsoft.com/en-us/typography/
 Use a physical Windows 11 desktop with a visible, unlocked primary display,
 a native Rust MSVC toolchain and Windows SDK, PowerShell 7, Node with npm,
 Python 3.11 or later with Pillow, and FFmpeg with libvpx-vp9. Use the
-architecture-matched pinned Core 0.3.0. Close programs covering the fixture.
+architecture-matched Core pinned in `config/meowcal-core.lock.json`. Close programs covering the fixture.
 The player marks the strip edges with two colors. Every timed read verifies
 both in the actual Windows capture. Allow about 1.4 GB for engine files plus
 build outputs. Use a new scratch output name for each native run.
