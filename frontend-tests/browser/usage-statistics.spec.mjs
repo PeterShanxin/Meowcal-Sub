@@ -94,11 +94,13 @@ for (const language of ["en", "zh-CN"]) {
       const zh = language === "zh-CN";
       const card = page.locator("meowcal-usage .usage-panel");
       await expect(card).toBeVisible();
-      await expect(card).toContainText(zh ? "不含字幕" : "without subtitles");
       await expect(card).toContainText(
-        zh ? "字幕、译文、截图或设备标识" : "translations, screenshots or device IDs",
+        zh ? "分享语言、耗时等统计" : "Share language and timing stats",
       );
-      await expect(card).toContainText(zh ? "开发者球球了" : "Pretty please?");
+      await expect(card).toContainText(
+        zh ? "不含字幕、译文或截图" : "No subtitles, translations or screenshots",
+      );
+      await expect(card).toContainText(zh ? "开发者球球" : "Pretty please?");
       await capture(page, language + "-home");
       const details = button(page, zh ? "统计详情" : "Usage details");
       await details.press("Enter");
@@ -106,6 +108,7 @@ for (const language of ["en", "zh-CN"]) {
       await expect(preview).toContainText(
         zh ? "日语字幕经常识别失败" : "recognition errors in Japanese",
       );
+      await expect(preview).toContainText(zh ? "不记录设备标识" : "without device IDs");
       await expect(preview).toContainText(zh ? "每天最多" : "once a day");
       await expect(preview.locator("dt")).toHaveCount(9);
       await capture(page, language + "-details");

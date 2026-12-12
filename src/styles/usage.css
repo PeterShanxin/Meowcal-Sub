@@ -72,7 +72,8 @@ meowcal-usage {
   gap: 2px 12px;
 }
 
-.usage-heading .switch {
+.usage-heading:not(:has(.usage-invite)) .switch,
+.usage-invite {
   margin-inline-start: auto;
 }
 
@@ -81,14 +82,14 @@ meowcal-usage {
   align-items: center;
   gap: 4px;
   color: var(--text-2);
-  font-size: var(--type-caption);
+  font-size: 12px;
 }
 
 .usage-faces {
   display: grid;
   align-items: center;
   justify-items: start;
-  min-width: 5em;
+  min-width: 4.6em;
   line-height: 1.5;
   white-space: nowrap;
   font-family: "Segoe UI", "Segoe UI Symbol", "Microsoft YaHei UI", sans-serif;

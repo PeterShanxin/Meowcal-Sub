@@ -132,6 +132,7 @@ export class UsageStatistics extends LitElement {
       </header>
       <div class="usage-details">
         <p>
+          ${t("We group errors and delays by language and reader without device IDs.")}
           ${t("For example, frequent recognition errors in Japanese tell us which reader to test first.")}
         </p>
         <p>
@@ -203,7 +204,7 @@ export class UsageStatistics extends LitElement {
                 ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
               </p>`
             : html`<p>
-                ${t("Share language and timing stats without subtitles, translations, screenshots or device IDs.")}
+                ${t("Share language and timing stats. No subtitles, translations or screenshots.")}
               </p>`
           : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`
       }
