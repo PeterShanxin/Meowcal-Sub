@@ -18,7 +18,7 @@ test("a profile sets the advanced recognition choices, and a manual change is cu
   const profile = page.getByRole("combobox", { name: /^Profile/ });
   await expect(profile).toHaveValue("automatic");
   await expect(
-    page.getByRole("img", { name: /Korean subtitles always use Windows OCR/ }),
+    page.getByRole("img", { name: /Automatic uses the Korean reader pack when installed/ }),
   ).toBeVisible();
 
   await profile.selectOption("compatibility");

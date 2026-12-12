@@ -10,43 +10,64 @@ async function controls(page, locale = "en") {
   return page.locator("#island-pair");
 }
 
-test("a missing recognition pack can be installed without leaving the session", async ({
-  page,
-}) => {
-  await openOverlay(page);
-  await page.evaluate(() => {
-    const original = window.TauriBridge.invoke;
-    let installed = false;
-    window.TauriBridge.invoke = async (command, params) => {
-      if (command === "install_ocr_language" && params.languageTag === "ko-KR") {
-        installed = true;
-        return;
-      }
-      if (installed && command === "get_ocr_languages") return ["ja-JP", "en-US", "ko-KR"];
-      return original(command, params);
-    };
-  });
-  await page.locator("#island-pair").click();
-  const source = page.getByRole("button", { name: /^From / });
-  await source.click();
-  await expect(page.getByRole("combobox", { name: "Search source languages" })).toBeFocused();
-  await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
-  await page.keyboard.press("Escape");
-  await page.getByRole("combobox", { name: "Missing recognition language" }).selectOption("ko-KR");
-  await page.getByRole("button", { name: "Install", exact: true }).click();
-  await expect(
-    page
+for (const engine of ["ppOcrV6", "windows"]) {
+  test(`a missing Korean reader installs during the session via ${engine === "windows" ? "Windows" : "the pack"}`, async ({
+    page,
+  }) => {
+    await openOverlay(page, undefined, "en", true, false);
+    await page.evaluate((engine) => {
+      window.overlayTest.start(1, undefined, engine);
+      const original = window.TauriBridge.invoke;
+      let installed = false;
+      window.TauriBridge.invoke = async (command, params) => {
+        if (command === "install_ocr_language" || command === "install_source_pack") {
+          window.overlayTest.install = { command, params };
+          installed = true;
+          return;
+        }
+        if (installed && engine === "windows" && command === "get_ocr_languages")
+          return ["ja-JP", "en-US", "ko-KR"];
+        const response = await original(command, params);
+        if (installed && engine !== "windows" && command === "get_subtitle_languages") {
+          const catalog = structuredClone(response);
+          catalog
+            .find((entry) => entry.tag === "ko")
+            .readers.find((r) => r.id === "korean").installed = true;
+          return catalog;
+        }
+        return response;
+      };
+    }, engine);
+    await page.locator("#island-pair").click();
+    const source = page.getByRole("button", { name: /^From / });
+    await source.click();
+    await expect(page.getByRole("combobox", { name: "Search source languages" })).toBeFocused();
+    await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await page
       .getByRole("combobox", { name: "Missing recognition language" })
-      .locator('option[value="ko-KR"]'),
-  ).toHaveCount(0);
-  await source.click();
-  await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
-  expect(
-    await page.evaluate(() =>
-      window.overlayTest.calls.some((call) => call.command === "exit_translation"),
-    ),
-  ).toBe(false);
-});
+      .selectOption("ko-KR");
+    await page.getByRole("button", { name: "Install", exact: true }).click();
+    expect(await page.evaluate(() => window.overlayTest.install)).toEqual(
+      engine === "windows"
+        ? { command: "install_ocr_language", params: { languageTag: "ko-KR" } }
+        : { command: "install_source_pack", params: { language: "ko-KR" } },
+    );
+    await expect(source).toBeVisible();
+    await expect(
+      page
+        .getByRole("combobox", { name: "Missing recognition language" })
+        .locator('option[value="ko-KR"]'),
+    ).toHaveCount(0);
+    await source.click();
+    await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
+    expect(
+      await page.evaluate(() =>
+        window.overlayTest.calls.some((call) => call.command === "exit_translation"),
+      ),
+    ).toBe(false);
+  });
+}
 
 test("both sides apply immediately, swap on collision, and reset the plate and median", async ({
   page,
