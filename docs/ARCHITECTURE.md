@@ -167,7 +167,7 @@ late results from an old generation are discarded in Rust and in the overlay.
 
 | Data | Location |
 | --- | --- |
-| Settings | `%APPDATA%\<identifier>\config.json`, with `config.bak.json` as the last known-good copy (`config_store.rs`, `config_save.rs`) |
+| Settings | `%APPDATA%\<identifier>\config.json`, with `config.bak.json` as the last known-good copy. Resolve each destination independently, flush a unique temporary file beside it, then rename it on the same volume. An unresolved link fails closed (`config_store.rs`, `config_save.rs`) |
 | My feedback (unreleased) | `%APPDATA%\<identifier>\feedback-history.json` (`feedback/history.rs`) |
 | Session logs | `%APPDATA%\<log identifier>\logs\meowcal-sub_<dev|prod>_<date>_<time>_<pid>.log`, one file per launch; `MEOWCAL_LOG_DIR` overrides the folder |
 | Core engines and models | `%LOCALAPPDATA%\Meowcal\Core\sub1\<profile>\<version>\<architecture>`; Store builds use the package `LocalCache` instead |

@@ -310,3 +310,48 @@ fn a_failed_live_save_does_not_publish_unpersisted_settings() {
         original
     );
 }
+
+#[test]
+fn linked_settings_and_backup_are_replaced_at_their_destinations() {
+    #[cfg(unix)]
+    use std::os::unix::fs::symlink as link;
+    #[cfg(windows)]
+    use std::os::windows::fs::symlink_file as link;
+
+    let dir = temp_dir("linked");
+    let storage = dir.join("storage");
+    fs::create_dir(&storage).unwrap();
+    let path = dir.join("config.json");
+    let backup = backup_path(&path);
+    let real = storage.join("settings.json");
+    let copy = storage.join("backup.json");
+    write_atomic(&real, &AppConfig::default()).unwrap();
+    fs::write(&copy, b"{}").unwrap();
+    if let Err(error) = link(&real, &path) {
+        if cfg!(windows) && error.raw_os_error() == Some(1314) {
+            eprintln!("Windows requires Developer Mode or symlink privileges for this test");
+            return;
+        }
+        panic!("{error}");
+    }
+    link(&copy, &backup).unwrap();
+    save_to(&path, &registered(), Provenance::Authoritative).unwrap();
+    assert!(path.is_symlink() && backup.is_symlink());
+    assert_eq!(fs::read(&real).unwrap(), fs::read(&copy).unwrap());
+    let LoadOutcome::Loaded(saved) = read_from(&real) else {
+        panic!("missing settings")
+    };
+    assert!(saved.translation.local_engine.managed_runtime.is_some());
+    assert_eq!(fs::read_dir(storage).unwrap().count(), 2);
+}
+
+#[test]
+fn failed_replacement_names_settings_and_preserves_the_destination() {
+    let dir = temp_dir("failed-replace");
+    let path = dir.join("config.json");
+    fs::create_dir(&path).unwrap();
+    let error = write_atomic(&path, &registered()).unwrap_err();
+    assert!(error.contains("config.json"), "{error}");
+    assert!(path.is_dir());
+    assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
+}
