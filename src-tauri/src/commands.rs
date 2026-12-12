@@ -27,8 +27,7 @@ pub async fn get_ocr_languages(state: State<'_, AppState>) -> Result<Vec<String>
     Ok(crate::ocr_language_packs::available().await)
 }
 
-/// Install an OCR language pack via an elevated PowerShell window.
-/// Triggers a UAC prompt — the user must approve the elevation.
+/// Windows asks for approval before running the language pack installer.
 #[tauri::command]
 pub async fn install_ocr_language(
     app: AppHandle,
@@ -37,10 +36,7 @@ pub async fn install_ocr_language(
     crate::ocr_language_packs::install(language_tag, crate::ui_language::current(&app)).await
 }
 
-// =============================================================================
 // LOCAL ENGINE COMMANDS
-// =============================================================================
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalEngineStatus {
@@ -129,10 +125,7 @@ pub async fn make_engine_ready(
         .await
         .map(local_engine_status_from_snapshot)
 }
-// =============================================================================
 // SETTINGS COMMANDS
-// =============================================================================
-
 /// Get the current app settings
 ///
 /// Called from JavaScript: `const settings = await invoke('get_settings');`
@@ -141,10 +134,7 @@ pub async fn get_settings(state: State<'_, AppState>) -> Result<AppConfig, Strin
     crate::settings_service::current(&state).await
 }
 
-// =============================================================================
 // CAPTURE REGION COMMANDS
-// =============================================================================
-
 /// Set the screen region to capture
 ///
 /// Called from JavaScript:
@@ -302,14 +292,8 @@ pub async fn stop_translation(state: State<'_, AppState>, app: AppHandle) -> Res
     overlay::commands::stop_session(&state, &app, overlay::preparation::OVERLAY_FOLD_GRACE).await
 }
 
-// =============================================================================
 // OVERLAY COMMANDS
-// =============================================================================
-
-// =============================================================================
 // ENGINE SETUP WIZARD COMMANDS
-// =============================================================================
-
 /// Show the foundry-wizard window, resetting state for a fresh run
 #[tauri::command]
 pub async fn open_engine_wizard(app: AppHandle, existing: Option<bool>) -> Result<(), String> {
