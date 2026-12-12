@@ -37,7 +37,9 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 ## Download
 
-**[Install from Microsoft Store](https://apps.microsoft.com/detail/9NNK2X23VLWT)** for x64 or ARM64 and get updates through the Store. For standalone GitHub installers, choose your PC below.
+- **[Microsoft Store](https://apps.microsoft.com/detail/9NNK2X23VLWT): stable channel.** Versions go through Store certification, and updates are delivered automatically.
+- **GitHub installer: newest updates first.** Choose the x64 or ARM64 installer below.
+- **Portable ZIP: no installation.** Extract the ZIP and run the app.
 
 **Windows 11 public beta · v0.15.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.15.0).
 

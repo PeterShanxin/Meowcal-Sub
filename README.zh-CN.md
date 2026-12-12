@@ -36,7 +36,9 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 ## 下载
 
-**[从 Microsoft Store 安装](https://apps.microsoft.com/detail/9NNK2X23VLWT)**，支持 x64 和 ARM64，由商店提供更新。也可选择下方的 GitHub 安装包。
+- **[微软商店版](https://apps.microsoft.com/detail/9NNK2X23VLWT)：稳定省心。** 新版通过商店审核后上架，由商店自动更新。
+- **GitHub 安装版：更新最先到。** 想第一时间用新版，选下方对应的 x64 或 ARM64 安装包。
+- **便携版：解压即用。** 不用安装，下载下面对应的 ZIP 就能运行。
 
 **Windows 11 公开测试版 · v0.15.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.15.0)。
 
