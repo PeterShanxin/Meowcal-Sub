@@ -90,6 +90,7 @@ test("a dismissed reader remains available for install, cancel, retry and remova
         locale,
       );
       await expect(list).toContainText(locale === "en" ? "Recognition languages" : "识别语言");
+      await expect(list).not.toContainText(/Recommended for|In our tests|推荐用于|在我们的测试中/);
       await test.info().attach(state + "-" + locale, {
         body: await list.locator("..").screenshot({ animations: "disabled" }),
         contentType: "image/png",
@@ -97,7 +98,7 @@ test("a dismissed reader remains available for install, cancel, retry and remova
     }
   }
   const click = (name) => list.getByRole("button", { name, exact: true }).click();
-  await expect(list).toContainText("Recommended for Russian");
+
   await capture("idle");
   await click("Install");
   await expect(list.locator("progress")).toHaveAttribute("value", "42");

@@ -6,7 +6,6 @@
   "Available": "可下载",
   "Installed": "已安装",
   "Removing…": "正在移除…",
-  "Recommended for {language}": "推荐用于{language}",
   "Starting download…": "正在开始下载…",
   "{done} of {total} MB": "已下载 {done} MB，共 {total} MB",
   "Downloading recognition pack: {percent}%": "正在下载识别包：{percent}%",

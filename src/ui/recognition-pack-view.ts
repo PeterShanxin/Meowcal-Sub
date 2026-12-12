@@ -122,7 +122,7 @@ export class RecognitionPacks extends LitElement {
   }
 
   private row(row: PackRow, busy: boolean) {
-    const { activity, id, recommended } = row;
+    const { activity, id } = row;
     const action =
       activity?.kind === "failed"
         ? activity.retry
@@ -154,7 +154,6 @@ export class RecognitionPacks extends LitElement {
         <small
           >${[status, megabytes(row.size) + " MB", row.license].filter(Boolean).join(" · ")}</small
         >
-        ${recommended ? html`<small>${t("Recommended for {language}", { language: recommended.language })}</small><small>${recommended.reason}</small>` : nothing}
         ${
           activity?.kind === "downloading"
             ? html`<progress

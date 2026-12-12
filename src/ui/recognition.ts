@@ -125,10 +125,8 @@ export function upgradeHint(
   return { pack, message: gateMessage(entry.tag) };
 }
 
-export const hasGateResult = (tag: string) => settledExact[tag] !== undefined;
-
 /** What the admission gate measured for a language's downloadable reader. */
-export function gateMessage(tag: string) {
+function gateMessage(tag: string) {
   const accuracy = settledExact[tag];
   return accuracy === undefined
     ? t("A subtitle reader is available.")

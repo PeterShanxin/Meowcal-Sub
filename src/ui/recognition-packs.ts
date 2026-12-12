@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import type { AppSettings } from "./contracts";
 import { localizedName, resolveLanguage, type SubtitleLanguage } from "./languages";
-import { gateMessage, hasGateResult, profileOf } from "./recognition";
+import { profileOf } from "./recognition";
 import { packTransfer, withEstimate, type PackTransfer } from "./setup-progress";
 
 /** A recognizer pack as Core lists it (ADR-0012). */
@@ -40,7 +40,6 @@ export interface PackRow {
   license: string;
   status: PackStatus;
   activity?: Activity;
-  recommended?: { language: string; reason?: string };
 }
 
 export const CANCELLED = "PACK_INSTALL_CANCELLED";
@@ -89,20 +88,11 @@ function languagesOf(pack: PackInfo, locale: string) {
   return (admitted.length ? admitted : entries).map((entry) => localizedName(entry, locale));
 }
 
-/**
- * The pack Automatic prefers for the language the user reads, when it is not
- * installed. The measured reason is the one Home's hint quotes.
- */
-function recommendation(settings: AppSettings, locale: string) {
+function preferredPack(settings: AppSettings) {
   if (profileOf(settings) !== "automatic") return;
   const entry = resolveLanguage(settings.sourceLanguage);
-  const first = entry?.readers.find((r) => r.modes.includes("automatic"));
-  if (!entry || first?.kind !== "pack" || first.installed) return;
-  return {
-    id: first.id,
-    language: localizedName(entry, locale),
-    reason: hasGateResult(entry.tag) ? gateMessage(entry.tag) : undefined,
-  };
+  const first = entry?.readers.find((reader) => reader.modes.includes("automatic"));
+  return first?.kind === "pack" && !first.installed ? first.id : undefined;
 }
 
 /**
@@ -116,7 +106,7 @@ export function packRows(
   settings: AppSettings,
   locale: string,
 ): PackRow[] {
-  const recommended = recommendation(settings, locale);
+  const preferred = preferredPack(settings);
   const rows = list
     .filter(
       (pack) =>
@@ -142,10 +132,9 @@ export function packRows(
         license: pack.license,
         status,
         activity: busy,
-        recommended: recommended?.id === pack.id ? recommended : undefined,
       };
     });
-  return rows.sort((a, b) => Number(!!b.recommended) - Number(!!a.recommended));
+  return rows.sort((a, b) => Number(b.id === preferred) - Number(a.id === preferred));
 }
 
 export const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(1);
