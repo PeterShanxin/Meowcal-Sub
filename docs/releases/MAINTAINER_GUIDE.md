@@ -95,6 +95,8 @@ release workflow. This guide does not grant publication permissions.
 - For 0.16.0, use the successful preflight run ID and full commit SHA for
   [installed upgrade validation](../RELEASE_PACKAGING.md#installed-upgrade-validation).
   Keep the four reports with the release evidence.
+- Record the separate [fresh x64 setup](../RELEASE_PACKAGING.md#fresh-x64-setup)
+  result for the ModelScope fallback and redirected settings checks.
 - Release administration and the legacy bridge stay on `ubuntu-latest`: they
   need no Windows toolchain, and release-write permission belongs on the
   narrowest job that can do the work.

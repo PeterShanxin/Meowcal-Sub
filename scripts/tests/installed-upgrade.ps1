@@ -25,12 +25,6 @@ $result = @{
     stage='isolation'; webviews=@{}; os=[Environment]::OSVersion.VersionString; passed=$false; cleanup=$true
 }
 
-function Invoke-Installer($File, $Arguments) {
-    $process = Start-Process -FilePath $File -ArgumentList $Arguments -WindowStyle Hidden -PassThru
-    if (-not $process.WaitForExit(180000)) { throw 'Installer timed out.' }
-    if ($process.ExitCode -ne 0) { throw 'Installer failed.' }
-}
-
 function Start-InstalledApp {
     if ($script:launch) { $script:launch.Dispose() }
     $script:executable = Join-Path $install 'meowcal-sub.exe'
@@ -47,10 +41,6 @@ function Start-InstalledApp {
     if ($launch.Path -ne $executable -or (Invoke-AppScript "window.__TAURI__.app.getIdentifier()") -ne $identifier) {
         throw 'Wrong installation or application profile.'
     }
-}
-
-function Invoke-Cleanup([scriptblock]$Action) {
-    try { & $Action } catch { $result.cleanup = $false }
 }
 
 try {

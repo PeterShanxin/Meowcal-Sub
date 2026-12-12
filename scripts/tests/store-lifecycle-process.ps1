@@ -5,6 +5,16 @@ using System.Runtime.InteropServices;
 interface IActivation { void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id,[MarshalAs(UnmanagedType.LPWStr)] string args,uint options,out uint pid); }
 public static class Activation { public static uint Launch(string id) { var a=(IActivation)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C"))); uint pid; a.ActivateApplication(id,null,0,out pid); return pid; } }
 '@
+function Invoke-Installer($File, $Arguments) {
+    $process = Start-Process -FilePath $File -ArgumentList $Arguments -WindowStyle Hidden -PassThru
+    if (-not $process.WaitForExit(180000)) { throw 'Installer timed out.' }
+    if ($process.ExitCode -ne 0) { throw 'Installer failed.' }
+}
+
+function Invoke-Cleanup([scriptblock]$Action) {
+    try { & $Action } catch { $result.cleanup = $false }
+}
+
 function Stop-TestApp([string]$ExecutablePath) {
     if ($script:socket -and $script:socket.State -eq [Net.WebSockets.WebSocketState]::Open) {
         try { $null = Invoke-AppScript "window.__TAURI__.core.invoke('prepare_for_update')" } catch { $_.Exception.Message | Add-Content "$output/stop-errors.txt" }

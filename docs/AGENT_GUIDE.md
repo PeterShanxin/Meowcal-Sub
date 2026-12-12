@@ -268,6 +268,9 @@ after preflight. Obtain authorization for the four model license acknowledgement
 before dispatch. Never point the probes at an existing user profile.
 Check settings on arrival at Home. Verify file reuse after the first
 translation. Core registers the new paths before it imports the files.
+Use [Fresh x64 setup through ModelScope](RELEASE_PACKAGING.md#fresh-x64-setup)
+for the separate first-run gate. Confirm model license authorization for
+that run. Keep the simulated outage inside the test app's process tree.
 
 Browser mode does not prove Tauri-only capture, OCR, selector, overlay, tray,
 window, installer, or runtime-process behavior.

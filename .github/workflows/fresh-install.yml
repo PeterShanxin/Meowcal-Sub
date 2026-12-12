@@ -1,0 +1,77 @@
+name: Fresh x64 setup through ModelScope
+
+on:
+  workflow_dispatch:
+    inputs:
+      preflight:
+        description: Successful main release-preflight run ID for 0.16.0
+        type: string
+        required: true
+      revision:
+        description: Full main commit SHA used by that preflight
+        type: string
+        required: true
+      model_terms:
+        description: I am authorized to accept the HY-MT license for this single x64 test
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  setup:
+    if: >-
+      github.repository == 'PeterShanxin/Meowcal-Sub' && github.ref == 'refs/heads/main' &&
+      (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow') &&
+      (github.triggering_actor == 'PeterShanxin' || github.triggering_actor == 'ianmeowmeow') &&
+      inputs.model_terms
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      UPGRADE_ARCH: x64
+      UPGRADE_CHANNEL: direct
+      UPGRADE_RUN: ${{ inputs.preflight }}
+      UPGRADE_SHA: ${{ inputs.revision }}
+      UPGRADE_MODEL_TERMS: ${{ inputs.model_terms }}
+      MEOWCAL_USAGE_DISABLED: '1'
+    steps:
+      - name: Require trusted operators on a disposable runner
+        shell: pwsh
+        run: |
+          $trusted = @('PeterShanxin', 'ianmeowmeow')
+          if ($trusted -notcontains $env:GITHUB_ACTOR -or $trusted -notcontains $env:GITHUB_TRIGGERING_ACTOR -or
+              $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Unauthorized setup test.' }
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the x64 installer from preflight
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/tests/upgrade-assets.ps1 -CandidateOnly
+      - name: Complete first setup and verify redirected settings
+        shell: pwsh
+        run: ./scripts/tests/fresh-install.ps1
+      - name: Discard installers and private diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'upgrade493'
+          if (Test-Path -LiteralPath $root) {
+            $resolved = (Resolve-Path -LiteralPath $root).Path
+            if ((Split-Path $resolved) -ne $env:RUNNER_TEMP -or (Split-Path $resolved -Leaf) -ne 'upgrade493') {
+              throw 'Unexpected test folder.'
+            }
+            Remove-Item -LiteralPath $resolved -Recurse -Force
+          }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: setup-x64
+          path: ${{ runner.temp }}/fresh-install-result.json
+          if-no-files-found: error
+          retention-days: 14
