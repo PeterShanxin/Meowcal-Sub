@@ -3,10 +3,9 @@
 [Back to the project](../README.md) · [简体中文](USAGE.zh-CN.md)
 
 Meowcal Sub translates **visible text in a selected screen region**, not audio.
-Start with a video that already displays subtitles in Chinese, Japanese,
-Korean, English, Spanish, French, or German.
+Turn on subtitles in the video and select the language you see on screen.
 
-This guide covers Meowcal Sub v0.12.1. For each version, see its notes under
+Features marked **Unreleased** are planned for a future version. See the notes under
 [`releases/`](releases/).
 
 ## Installation
@@ -112,7 +111,7 @@ offers **Install recognition language** before you start.
 
 **Unreleased · Chinese names in search.** Search also matches each language's Simplified and Traditional Chinese name, such as 日语 or 日語, in any app language.
 
-**36 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic. If either is already saved, Start uses that target. A line in the wrong script can still be rejected after a retry. [x64 test results](evidence/2026-12-11-hy-mt-targets-x64.md)
+**Unreleased · 36 translation targets.** You can translate into Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French, German, Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are available as subtitle sources only. HY-MT does not yet write them reliably in Cyrillic. If either is already saved, Start uses that target. A line in the wrong script can still be rejected after a retry. [x64 test results](evidence/2026-12-11-hy-mt-targets-x64.md)
 
 You can translate into Arabic, Persian, Urdu and Uyghur. They remain unavailable as original subtitle languages because the [x64 recognition tests](evidence/2026-12-12-arabic-script-readers-x64.md) found too many errors in complete lines.
 
@@ -389,7 +388,7 @@ visible. Short gaps and successful retries do not show a notice.
 
 | Symptom | Check first |
 | --- | --- |
-| Home says the recognition language is missing | Windows OCR is reading the subtitles (Korean, **Compatibility**, or **Text recognition → Windows OCR**). Install the Windows OCR language for the original subtitles, not the target language. |
+| Home says the recognition language is missing | Windows OCR is active, for example when the Korean pack is unavailable or you select **Compatibility** or **Windows OCR**. Install the Windows OCR language for the original subtitles, not the target language. |
 | Home offers **Check & Repair** | Use that action to check and restore the managed engine. Keep the displayed support code if repair fails. |
 | Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE` | Check the Windows 11, 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
 | Text is missing or misread | Check that the area is aligned, visible, contains every subtitle line, and excludes player controls and the overlay. Try clearer, larger source subtitles, or the other **Text recognition** engine. |
