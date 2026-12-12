@@ -283,10 +283,13 @@ test("Setup omits the reader group when all packs are installed", async ({ page 
 });
 
 test("Setup preselects one shared pack and honors changes across Back", async ({ page }) => {
+  await page.setViewportSize({ width: 680, height: 500 });
   await readerDownloads(page, "ru");
   const toggle = page.getByRole("button", { name: /Subtitle readers/ });
   await expect(toggle).toContainText("Russian and Ukrainian");
   await toggle.click();
+  await expect(page.getByRole("checkbox", { name: /I agree/ })).toBeInViewport({ ratio: 1 });
+  await expect(toggle).not.toContainText("Russian and Ukrainian");
   const reader = page.getByRole("checkbox", { name: "Russian and Ukrainian" });
   const all = page.getByRole("checkbox", { name: "Select all" });
   await expect(reader).toBeChecked();

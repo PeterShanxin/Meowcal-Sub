@@ -199,6 +199,12 @@
   list-style: none;
 }
 
+.setup-readers ul:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  column-gap: 22px;
+}
+
 .setup-readers li {
   display: flex;
   align-items: center;

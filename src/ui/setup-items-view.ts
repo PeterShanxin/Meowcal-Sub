@@ -43,7 +43,7 @@ function readerChoices(readers: readonly SetupItem[], view: SetupView, actions: 
         ${icon(view.readersOpen ? "chevron-down" : "chevron-right", "setup-item-mark")}
         <span class="setup-item-text">
           <strong>${t("Subtitle readers (optional)")}</strong>
-          <small>${summary}</small>
+          ${view.readersOpen ? nothing : html`<small>${summary}</small>`}
         </span>
       </button>
       <label class="setup-item-choice">
@@ -55,13 +55,13 @@ function readerChoices(readers: readonly SetupItem[], view: SetupView, actions: 
             actions.selectReaders(ids, (event.target as HTMLInputElement).checked)}
         />${t("Select all")}
       </label>
-      <span class="setup-item-size">${formatBytes(totalBytes(selected))}</span>
+      <span class="setup-item-size" aria-live="polite">${formatBytes(totalBytes(selected))}</span>
     </div>
     <ul id="setup-reader-options" ?hidden=${!view.readersOpen}>
       ${readers.map(
         ({ reader, detail, bytes }) =>
           reader &&
-          html` <li>
+          html`<li>
             <label class="setup-item-choice">
               <input
                 type="checkbox"
