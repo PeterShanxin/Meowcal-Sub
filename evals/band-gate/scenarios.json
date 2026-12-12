@@ -329,11 +329,11 @@
     },
     {
       "id": "negative-band-recovery-120s",
-      "label": "120-second negative-band recovery",
+      "label": "120-second visible text and dialogue",
       "durationSeconds": 120,
       "repeatable": true,
       "similarSubtitleCardWidthPx": 720,
-      "notes": "The same subtitle card shows a static watermark (0-40s), an updating timer (40-80s), changing credits (80-100s), then five stable four-second English cues (100-120s). Each negative block has a short cycle-0 warmup allowance.",
+      "notes": "The same subtitle card shows a static watermark (0-40s), an updating timer (40-80s), changing credits (80-100s), then five stable four-second English cues (100-120s). Translating visible labels is allowed. Blank captures must not produce translations.",
       "segments": [
         {
           "id": "nb-watermark-band",
