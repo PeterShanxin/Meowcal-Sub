@@ -37,6 +37,17 @@
     return normalized;
   }
 
+  // Windows can report a recognizer with a bare tag ("ko") while the catalog
+  // asks for a regional one ("ko-KR"), or the reverse. One tag covers the
+  // other when it is a whole-subtag prefix of it; distinct regions such as
+  // en-GB and en-US stay distinct. Chinese families are already resolved to a
+  // script, so a bare "zh" never stands in for Simplified or Traditional.
+  function coversOcrLanguage(a, b) {
+    if (a === b) return true;
+    if (a.split("-")[0] === "zh") return false;
+    return b.startsWith(`${a}-`) || a.startsWith(`${b}-`);
+  }
+
   function isOcrLanguageAvailable(installedTags, requestedTag) {
     const requestedFamily = getOcrLanguageFamily(requestedTag);
 
@@ -45,7 +56,8 @@
     }
 
     for (const installedTag of installedTags) {
-      if (getOcrLanguageFamily(installedTag) === requestedFamily) {
+      const installedFamily = getOcrLanguageFamily(installedTag);
+      if (installedFamily && coversOcrLanguage(installedFamily, requestedFamily)) {
         return true;
       }
     }

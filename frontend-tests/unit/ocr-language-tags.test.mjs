@@ -38,6 +38,30 @@ describe("isOcrLanguageAvailable", () => {
     expect(isOcrLanguageAvailable(installed, requested)).toBe(false);
   });
 
+  it.each([
+    [["en-GB", "en-US", "ko", "zh-Hans-CN"], "ko-KR"],
+    [["ja"], "ja-JP"],
+    [["ko-KR"], "ko"],
+    [["sr-Latn"], "sr-Latn-RS"],
+  ])(
+    "accepts a bare or regional recognizer for the same language: %j provides %s",
+    (installed, requested) => {
+      expect(isOcrLanguageAvailable(installed, requested)).toBe(true);
+    },
+  );
+
+  it.each([
+    [["ko"], "kok-IN"],
+    [["zh"], "zh-CN"],
+    [["zh"], "zh-TW"],
+    [["sr-Cyrl"], "sr-Latn-RS"],
+  ])(
+    "keeps different languages and scripts apart: %j does not provide %s",
+    (installed, requested) => {
+      expect(isOcrLanguageAvailable(installed, requested)).toBe(false);
+    },
+  );
+
   it("matches ordinary tags case-insensitively", () => {
     expect(isOcrLanguageAvailable(new Set(["JA-jp"]), "ja-JP")).toBe(true);
   });
