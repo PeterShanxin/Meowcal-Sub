@@ -289,6 +289,13 @@ The check shows the current operation and elapsed time. Model verification and d
 Windows OCR needs the Windows recognition language for the original subtitles.
 When it is missing, Home shows **Install recognition language**.
 
+**Unreleased — install result.** When an install does not leave the language
+usable, Home keeps the reason under the button until you try again: the Windows
+error code, a request to restart Windows when the language becomes usable only
+after a restart, or a note that the installer was closed. If Windows is already
+waiting to restart after an update, Home asks you to restart before it starts an
+install.
+
 While translation runs on the CPU, PP-OCRv6 uses two CPU threads to leave room
 for translation; with GPU translation it uses up to four.
 

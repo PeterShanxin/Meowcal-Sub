@@ -13,6 +13,7 @@ import {
 } from "../ui/languages";
 import {
   availability,
+  describeInstall,
   installRecognitionLanguage,
   installSourcePack,
   packLabel,
@@ -84,10 +85,9 @@ export function setupLanguagePicker(
         await installSourcePack(languageTag);
         result.textContent = t("OCR check complete");
       } else {
-        available = await installRecognitionLanguage(languageTag);
-        result.textContent = availability(languageTag, "windows", available, "compatibility").ready
-          ? ""
-          : t("overlay.packStillMissing");
+        const { languages, failure } = await installRecognitionLanguage(languageTag);
+        available = languages;
+        result.textContent = failure ? describeInstall(failure) : "";
       }
     } catch {
       result.textContent = t("overlay.packStillMissing");

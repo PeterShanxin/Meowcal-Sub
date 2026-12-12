@@ -171,6 +171,12 @@
   font-size: var(--type-caption);
 }
 
+/* The line is only shown for something to act on; a warning or failure reads as one. */
+.support-line.tone-warning,
+.support-line.tone-danger {
+  color: var(--tone);
+}
+
 /* At high zoom each button needs the full text column for its language name. */
 @media (max-width: 450px) {
   .home-screen {

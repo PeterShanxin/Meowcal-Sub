@@ -7,6 +7,8 @@ import {
   upgradeHint,
   packLabel,
   dismissalKey,
+  describeInstall,
+  installRecognitionLanguage,
 } from "../../src/ui/recognition";
 import { defaultSettings } from "../../src/ui/settings-defaults";
 
@@ -100,4 +102,58 @@ it("limits reader offers to a live automatic fallback, and remembers each langua
   expect(upgradeHint("ru", session)).toBeUndefined();
   expect(upgradeHint("uk", { ...session, sourceLanguage: "uk" })?.pack.id).toBe("eslav");
   vi.unstubAllGlobals();
+});
+
+describe("Windows recognizer install", () => {
+  function windowsReturning(outcome: unknown, languages: string[]) {
+    const calls: string[] = [];
+    vi.stubGlobal("window", {
+      OcrLanguageTags: {
+        isOcrLanguageAvailable: (installed: ReadonlySet<string>, tag: string) => installed.has(tag),
+      },
+      TauriBridge: {
+        invoke: async (command: string) => {
+          calls.push(command);
+          return command === "install_ocr_language" ? outcome : languages;
+        },
+      },
+    });
+    return calls;
+  }
+
+  it("reports success only when the recognizer is listed afterwards", async () => {
+    const calls = windowsReturning({ status: "completed" }, ["en-US", "ko-KR"]);
+    const result = await installRecognitionLanguage("ko");
+    expect(calls).toEqual(["install_ocr_language", "get_ocr_languages"]);
+    expect(result.failure).toBeUndefined();
+    expect(result.languages.has("ko-KR")).toBe(true);
+  });
+
+  it("asks for a restart when Windows installed the capability but the recognizer is not listed", async () => {
+    windowsReturning({ status: "completed" }, ["en-US"]);
+    const { failure } = await installRecognitionLanguage("ko");
+    expect(failure).toEqual({ source: "ko", outcome: "restartRequired", code: undefined });
+    expect(describeInstall(failure!)).toBe(
+      "Restart Windows to finish installing Korean recognition.",
+    );
+  });
+
+  it("keeps the Windows error code of a failed install", async () => {
+    windowsReturning({ status: "failed", code: "0x800F081F" }, ["en-US"]);
+    const { failure } = await installRecognitionLanguage("ko");
+    expect(describeInstall(failure!)).toBe(
+      "Couldn’t install Korean recognition (0x800F081F). Restart Windows and try again, or install it in Settings > Time & language > Language & region.",
+    );
+  });
+
+  it("names a declined or closed installer and a pending restart", async () => {
+    windowsReturning({ status: "cancelled" }, []);
+    expect((await installRecognitionLanguage("ko")).failure?.outcome).toBe("cancelled");
+    windowsReturning({ status: "restartPending" }, []);
+    const { failure } = await installRecognitionLanguage("ko");
+    expect(describeInstall(failure!)).toContain(
+      "Restart Windows, then install Korean recognition.",
+    );
+    vi.unstubAllGlobals();
+  });
 });
