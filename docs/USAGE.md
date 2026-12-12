@@ -500,6 +500,11 @@ optional runtime on a compatible Snapdragon PC, Start offers it once more for
 that version. The app log records whether the PC qualified, whether the offer
 appeared, and which backend calibration chose.
 
+**Unreleased — progress at Start.** When Automatic needs to compare translation
+options, Home shows which option it is testing. With the upcoming Core update,
+the log lists each trial's latency and resource use or says when Automatic
+used a saved choice.
+
 **Unreleased — lighter Automatic choice.** When several backends translate
 fast enough for subtitles, Automatic picks the one that uses the least CPU and
 memory, so a Snapdragon PC usually translates on the NPU. After updating,

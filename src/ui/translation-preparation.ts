@@ -40,6 +40,7 @@ export class TranslationPreparation {
     this.request = requestId;
     this.home.publish({
       busy: "warming",
+      startStep: undefined,
       error: null,
       notice: null,
       captureWarning: null,
@@ -61,6 +62,7 @@ export class TranslationPreparation {
           },
         );
         try {
+          if (this.request !== requestId) return;
           await this.ready();
         } finally {
           unlisten();
