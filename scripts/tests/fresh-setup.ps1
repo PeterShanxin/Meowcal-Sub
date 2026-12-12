@@ -66,10 +66,7 @@ function Complete-FreshSetup {
     $deadline = (Get-Date).AddMinutes(30)
     do {
         Receive-PrimaryAttempts $listener $result.download
-        $part = [IO.FileInfo]::new($mirrorPartial)
-        if ($part.Exists) {
-            $result.download.mirrorBytesObserved = [Math]::Max([long]$result.download.mirrorBytesObserved, $part.Length)
-        }
+        Measure-MirrorPartial $mirrorPartial $result.download
         $state = Invoke-AppScript @'
 (()=>{
   const setup=document.querySelector('meowcal-setup');

@@ -29,7 +29,24 @@ function Get-MirrorPartial($Model, $Artifact) {
         ([uri]$Artifact.fallbackUrl).Host -ne 'www.modelscope.cn') { throw 'Unexpected model sources.' }
     $key = [Text.Encoding]::UTF8.GetBytes($Artifact.sha256 + $Artifact.fallbackUrl)
     $suffix = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($key)).ToLowerInvariant().Substring(0,32)
-    return [IO.Path]::ChangeExtension($Model, "$suffix.mirror.part")
+    # installer::candidate_path appends .candidate before VerifiedFile::mirror_part
+    # replaces the last extension. The original .gguf stays in the partial name.
+    return [IO.Path]::ChangeExtension("$Model.candidate", "$suffix.mirror.part")
+}
+
+function Measure-MirrorPartial($Path, $Evidence) {
+    if (-not [IO.File]::Exists($Path)) { return }
+    # Directory metadata can lag while Core writes. Read only the length and
+    # share deletion so this observation cannot block promotion of the file.
+    $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+    try {
+        $file = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, $share)
+        try {
+            $Evidence.mirrorBytesObserved = [Math]::Max([long]$Evidence.mirrorBytesObserved, $file.Length)
+        } finally { $file.Dispose() }
+    } catch [IO.FileNotFoundException] {
+        # A rename after Exists does not count as an observation.
+    }
 }
 
 function Assert-MirrorDownload($Evidence) {

@@ -1,4 +1,4 @@
-# In-memory fixtures only. No network listener, installation or real profiles.
+# Synthetic fixtures only. No network listener, installation or real profiles.
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/fresh-checks.ps1"
 . "$PSScriptRoot/fresh-setup.ps1"
@@ -42,8 +42,37 @@ function New-FakeListener($HostName) {
 
 $model = (Get-Content "$PSScriptRoot/../../core/config/engine-manifest.v1.json" -Raw | ConvertFrom-Json).model.artifact
 $part = Get-MirrorPartial $model.fileName $model
-if ($part -ne 'HY-MT1.5-1.8B-Q4_K_M.2f94117ecdfc95015c2b013a47a85a6c.mirror.part') {
+$knownName = 'HY-MT1.5-1.8B-Q4_K_M.gguf.2f94117ecdfc95015c2b013a47a85a6c.mirror.part'
+if ($part -cne $knownName) {
     throw 'ModelScope partial does not match the reviewed download manifest.'
+}
+# Mirror Core 0.3.3 staging a .gguf.candidate, with an independent filename
+# fixture. A final model or the old probe's extensionless name must not count.
+$fixture = [IO.Directory]::CreateTempSubdirectory('meowcal-partial-')
+$staged = Join-Path $fixture.FullName $knownName
+$wrong = Join-Path $fixture.FullName ($knownName.Replace('.gguf.', '.'))
+$final = Join-Path $fixture.FullName 'HY-MT1.5-1.8B-Q4_K_M.gguf'
+try {
+    $observed = @{mirrorBytesObserved=0L}
+    $watched = Get-MirrorPartial $final $model
+    [IO.File]::WriteAllBytes($wrong, [byte[]]::new(8))
+    [IO.File]::WriteAllBytes($final, [byte[]]::new(9))
+    Measure-MirrorPartial $watched $observed
+    if ($observed.mirrorBytesObserved -ne 0) { throw 'Counted unrelated model bytes.' }
+    $writer = [IO.File]::Open($staged, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite)
+    try {
+        Measure-MirrorPartial $watched $observed
+        if ($observed.mirrorBytesObserved -ne 0) { throw 'Counted an empty mirror file.' }
+        $writer.Write([byte[]]::new(17), 0, 17)
+        $writer.Flush()
+        Measure-MirrorPartial $watched $observed
+    } finally { $writer.Dispose() }
+    [IO.File]::Delete($staged)
+    Measure-MirrorPartial $watched $observed
+    if ($observed.mirrorBytesObserved -ne 17) { throw 'Missing or lost the open mirror file observation.' }
+} finally {
+    foreach ($path in $staged,$wrong,$final) { [IO.File]::Delete($path) }
+    $fixture.Delete()
 }
 $model.fallbackUrl = 'https://invalid.example/'
 Assert-Rejected { Get-MirrorPartial $model.fileName $model }
@@ -54,6 +83,9 @@ $evidence = @{
 Assert-Rejected { Assert-MirrorDownload $evidence }
 Receive-PrimaryAttempts (New-FakeListener 'huggingface.co') $evidence
 Assert-MirrorDownload $evidence
+$evidence.fallback = $false
+Assert-Rejected { Assert-MirrorDownload $evidence }
+$evidence.fallback = $true
 $evidence.mirrorBytesObserved = 0
 Assert-Rejected { Assert-MirrorDownload $evidence }
 $evidence.mirrorBytesObserved = 64

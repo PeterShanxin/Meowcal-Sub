@@ -109,7 +109,8 @@ try {
         $proof.sizeMatches = $proof.present -and (Get-Item -LiteralPath $path).Length -eq $expected.sizeBytes
         $result.download[$name] = $proof
     }
-    Assert-MirrorDownload $result.download
+    # Collect independent translation and restart evidence before judging the
+    # mirror observations. All proofs remain mandatory for a successful run.
     Test-FreshTranslation
     $result.stage = 'linked-after-setup'
     $result.settings = Test-LinkedProfile $links $changed.after $true
@@ -121,6 +122,8 @@ try {
     $result.restartHome = $true
     $result.restartUsageOff = Test-StatisticsOff
     $result.reopened = Test-LinkedProfile $links $changed.after $true
+    $result.stage = 'verify-mirror'
+    Assert-MirrorDownload $result.download
     $result.stage = 'verify-results'
     Assert-TranslationEvidence $result
     if ($result.reopened.Values -contains $false) { throw 'Restart lost the redirected save.' }
