@@ -86,15 +86,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
-    // Load the latest background snapshot (if available).
-    // This is a workaround for transparency regressions: instead of relying on a truly transparent
-    // webview, we render a screenshot behind the selection UI.
-    await setupSelectorSnapshotBackground();
-
     subtitleSpace = createSubtitleSpaceNotice(window.TauriBridge.invoke, () => {
         confirmBtn?.focus({ preventScroll: true });
         updateSelectionBox();
     });
+
+    // A desktop snapshot works around WebView2 transparency regressions.
+    await setupSelectorSnapshotBackground();
     await loadSelectionRequest();
     const unsubscribeLocale = subscribeLocale(() => {
         applySelectionRequest(state.request);
@@ -103,11 +101,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener("pagehide", unsubscribeLocale, { once: true });
 
     setupEventListeners();
-
-    // Dim the entire screen until the user makes a selection.
     dimOverlayFull();
-
-    // If a region is already set, preload it so the user can tweak it quickly.
     await restoreExistingSelection();
 
     try {
@@ -162,7 +156,11 @@ function applySelectionRequest(request) {
 
 function applySelectorSnapshot(snapshot) {
     if (!desktopSnapshot) return;
-    state.selectionId = snapshot?.selectionId ?? null;
+    // The initial IPC read can resolve after a newer snapshot event. Tokens
+    // increase with each open, even when native capture produced no image.
+    const id = snapshot?.selectionId ?? null;
+    if (state.selectionId !== null && (id === null || id < state.selectionId)) return;
+    state.selectionId = id;
     if (snapshot?.imageUrl) desktopSnapshot.src = snapshot.imageUrl;
     else desktopSnapshot.removeAttribute('src');
 }
