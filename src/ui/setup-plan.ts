@@ -133,6 +133,12 @@ export function itemProgress(
     return { id: "acceleration", unavailable: true };
   if (line === "Translation runtime verified.") return { id: "runtime", percent: 100 };
   if (line === "HY-MT model already downloaded.") return { id: "model", percent: 100 };
+  // The sample check runs on the downloaded model, so it stays on that row.
+  if (
+    line.startsWith("Warming up and checking") ||
+    line.startsWith("Local Translation Engine verified")
+  )
+    return { id: "model" };
   const id = itemLines.find(([, pattern]) => pattern.test(line))?.[0];
   if (!id) return null;
   if (line === "Verifying the HY-MT model...") return { id, percent: 100 };

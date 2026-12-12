@@ -97,6 +97,8 @@ describe("setup item progress", () => {
     ["Model download reconnecting.", "model", undefined],
     ["HY-MT model already downloaded.", "model", 100],
     ["Verifying the HY-MT model...", "model", 100],
+    ["Warming up and checking a sample translation...", "model", undefined],
+    ["Local Translation Engine verified.", "model", undefined],
     ["Downloading the optional Snapdragon translation runtime...", "acceleration", undefined],
     ["Acceleration 2/4: 50% (ETA: 9s)", "acceleration", 38],
     ["Acceleration: 100%", "acceleration", 100],
@@ -106,7 +108,6 @@ describe("setup item progress", () => {
 
   it("ignores lines that name no item", () => {
     expect(itemProgress("Checking Windows, memory, and storage...")).toBeNull();
-    expect(itemProgress("Warming up and checking a sample translation...")).toBeNull();
   });
 
   const order = ["runtime", "model", "acceleration"] as const;
@@ -121,6 +122,13 @@ describe("setup item progress", () => {
     expect(rows.runtime.state).toBe("done");
     expect(rows.model).toMatchObject({ state: "active", percent: 5 });
     expect(rows.acceleration.state).toBe("waiting");
+  });
+
+  it("shows the sample check on the model row after an existing model", () => {
+    let rows = applyLine(waiting(), order, "HY-MT model already downloaded.")!;
+    rows = applyLine(rows, order, "Warming up and checking a sample translation...")!;
+    expect(rows.model).toMatchObject({ state: "active", percent: 100 });
+    expect(progressText(rows.model)).toBe("Checking the engine…");
   });
 
   it("keeps the last percent and wording through status-only lines", () => {
