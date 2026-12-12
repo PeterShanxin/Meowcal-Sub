@@ -6,12 +6,13 @@ import type { AppSettings, EngineStatus } from "./contracts";
 import {
   applyLanguageSelection,
   ensureDistinctLanguagePair,
-  languageLabel,
   loadLanguageCatalog,
+  reloadLanguageCatalog,
   samePair,
 } from "./languages";
 import type { LanguageSide } from "./language-search";
-import { forSettings, installSourcePack } from "./recognition";
+import { forSettings } from "./recognition";
+import type { PackEvent } from "./recognition-packs";
 import { pickSampleTranslation } from "./sample-translations";
 import { downloadFailure } from "./error-copy";
 import {
@@ -19,7 +20,9 @@ import {
   applyPackLine,
   preferDisplayLanguage,
   SETUP_DONE_KEY,
-  setupItems,
+  engineItems,
+  readerItems,
+  included,
   stepsFor,
   type CoreDownloads,
   type ItemId,
@@ -49,7 +52,8 @@ export class MeowcalSetup extends LitElement {
   @state() private existingEngine = false;
   @state() private downloads: CoreDownloads | null = null;
   @state() private installedReaders: ReadonlySet<string> = new Set();
-  @state() private skipped: ReadonlySet<ItemId> = new Set();
+  @state() private choices: ReadonlyMap<string, boolean> = new Map();
+  @state() private readersOpen = false;
   @state() private rows: Record<string, ItemProgress> = {};
   /** The plan the install step runs, fixed when it starts. */
   @state() private items: SetupItem[] = [];
@@ -143,11 +147,12 @@ export class MeowcalSetup extends LitElement {
     );
     this.unlisten.push(
       await window.TauriBridge.event.listen("recognition-pack", (event) => {
-        const payload = event.payload as { state?: string; line?: string };
-        const reader = this.rows.reader;
-        if (payload.state !== "progress" || !payload.line || !reader) return;
-        const row = applyPackLine(reader, payload.line);
-        if (row) this.rows = { ...this.rows, reader: row };
+        const payload = event.payload as PackEvent;
+        if (payload.state !== "progress") return;
+        const id = `reader:${payload.id}`;
+        const reader = this.rows[id];
+        const row = reader && applyPackLine(reader, payload.line);
+        if (row) this.rows = { ...this.rows, [id]: row };
       }),
     );
   }
@@ -156,16 +161,11 @@ export class MeowcalSetup extends LitElement {
     return error instanceof Error ? error.message : String(error);
   }
 
-  /** The source language's reader: ready, or the pack Setup can install. */
-  private reader() {
-    const settings = this.settings;
-    if (!settings) return { language: "", ready: true };
-    const { ready, offer } = forSettings(settings, this.installedReaders);
-    return { language: languageLabel(settings.sourceLanguage), ready, pack: offer };
-  }
-
   private plan(): SetupItem[] {
-    return setupItems(this.downloads, this.reader());
+    const items = engineItems(this.downloads);
+    if (!this.settings || this.step !== "downloads") return items;
+    const { ready, offer } = forSettings(this.settings, this.installedReaders);
+    return [...items, ...readerItems(ready ? undefined : offer?.id, this.choices)];
   }
 
   private pickLanguage(side: LanguageSide, value: string): void {
@@ -196,7 +196,7 @@ export class MeowcalSetup extends LitElement {
 
   private async beginInstall(): Promise<void> {
     if (this.working || !this.modelTermsAccepted || !this.settings) return;
-    this.items = this.plan().filter((item) => !this.skipped.has(item.id));
+    this.items = this.plan().filter(included);
     this.rows = Object.fromEntries(
       this.items.map((item) => [item.id, { state: "waiting" } as ItemProgress]),
     );
@@ -214,23 +214,23 @@ export class MeowcalSetup extends LitElement {
     try {
       await this.saveLanguages();
       const pending = this.items.filter(
-        (item) => item.required && this.rows[item.id]?.state !== "done",
+        (item) =>
+          !item.reader &&
+          this.rows[item.id]?.state !== "done" &&
+          this.rows[item.id]?.state !== "skipped",
       );
       if (pending.length) {
         this.markActive(pending[0].id);
         await window.TauriBridge.invoke("wizard_install_engine");
         this.finishRequired();
       }
-      const reader = this.rows.reader;
-      if (reader && reader.state !== "done" && reader.state !== "skipped") {
-        this.rows = { ...this.rows, reader: { state: "active" } };
-        try {
-          await installSourcePack(this.settings.sourceLanguage);
-          this.rows = { ...this.rows, reader: { state: "done" } };
-        } catch (error) {
-          this.rows = { ...this.rows, reader: { state: "failed" } };
-          throw error;
-        }
+      for (const { id, reader } of this.items) {
+        if (!reader || this.rows[id].state === "done" || this.rows[id].state === "skipped")
+          continue;
+        this.markActive(id);
+        await window.TauriBridge.invoke("install_recognition_pack", { id: reader.id });
+        this.rows = { ...this.rows, [id]: { state: "done" } };
+        await reloadLanguageCatalog();
       }
       await this.verifyReady();
     } catch (error) {
@@ -245,14 +245,14 @@ export class MeowcalSetup extends LitElement {
   private finishRequired(): void {
     const rows = { ...this.rows };
     for (const item of this.items) {
-      if (item.required && rows[item.id]?.state !== "skipped") rows[item.id] = { state: "done" };
+      if (!item.reader && rows[item.id]?.state !== "skipped") rows[item.id] = { state: "done" };
     }
     this.rows = rows;
   }
 
-  private skipReader(): void {
-    if (this.working || !this.rows.reader) return;
-    this.rows = { ...this.rows, reader: { state: "skipped" } };
+  private skipReader(id: ItemId): void {
+    if (this.working || this.rows[id]?.state !== "failed") return;
+    this.rows = { ...this.rows, [id]: { state: "skipped" } };
     void this.runInstall();
   }
 
@@ -300,7 +300,8 @@ export class MeowcalSetup extends LitElement {
     this.sampleSource = "";
     this.copyState = "idle";
     this.details = [];
-    this.skipped = new Set();
+    this.choices = new Map();
+    this.readersOpen = false;
     this.rows = {};
     this.items = [];
   }
@@ -333,11 +334,10 @@ export class MeowcalSetup extends LitElement {
     if (next) this.step = next;
   }
 
-  private toggleItem(id: ItemId, included: boolean): void {
-    const skipped = new Set(this.skipped);
-    if (included) skipped.delete(id);
-    else skipped.add(id);
-    this.skipped = skipped;
+  private selectReaders(ids: string[], selected: boolean): void {
+    const choices = new Map(this.choices);
+    for (const id of ids) choices.set(id, selected);
+    this.choices = choices;
   }
 
   protected render() {
@@ -355,14 +355,14 @@ export class MeowcalSetup extends LitElement {
       modelTermsAccepted: this.modelTermsAccepted,
       existingEngine: this.existingEngine,
       items: this.step === "install" ? this.items : this.plan(),
-      skipped: this.skipped,
+      readersOpen: this.readersOpen,
       rows: this.rows,
     };
     const actions = {
       retryLoad: () => void (this.unlisten.length ? this.loadSettings() : this.initialize()),
       install: () => void this.beginInstall(),
       retry: () => void this.runInstall(),
-      skipReader: () => this.skipReader(),
+      skipReader: (id: ItemId) => this.skipReader(id),
       copyDetails: () => void this.copyDetails(),
       next: () => this.go(1),
       back: () => this.go(-1),
@@ -370,7 +370,8 @@ export class MeowcalSetup extends LitElement {
       acceptModelTerms: (accepted: boolean) => (this.modelTermsAccepted = accepted),
       pickLanguage: (side: LanguageSide, value: string) => this.pickLanguage(side, value),
       swapLanguages: () => this.swapLanguages(),
-      toggleItem: (id: ItemId, included: boolean) => this.toggleItem(id, included),
+      toggleReaders: () => (this.readersOpen = !this.readersOpen),
+      selectReaders: (ids: string[], selected: boolean) => this.selectReaders(ids, selected),
     };
     return html`
       <div class="wizard-frame">
