@@ -12,6 +12,7 @@ static CATALOG: OnceCell<Catalog> = OnceCell::const_new();
 pub struct Catalog {
     version: u32,
     languages: Vec<Language>,
+    packs: Vec<Pack>,
 }
 
 #[derive(Deserialize)]
@@ -22,11 +23,16 @@ struct WireCatalog {
     packs: Vec<Pack>,
 }
 
-#[derive(Deserialize)]
-struct Pack {
-    id: String,
-    size: u64,
-    installed: bool,
+/// A recognizer pack as Core lists it; `tags` name the languages it reads.
+#[derive(Clone, Deserialize, Serialize)]
+pub struct Pack {
+    pub id: String,
+    pub size: u64,
+    pub installed: bool,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub license: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -150,6 +156,7 @@ impl From<WireCatalog> for Catalog {
         Self {
             version: wire.version,
             languages,
+            packs: wire.packs,
         }
     }
 }
@@ -191,6 +198,11 @@ pub(crate) fn cached_language(tag: &str) -> Option<&'static Language> {
     catalog.and_then(|catalog| catalog.resolve_target(tag))
 }
 
+/// The registry version of the loaded catalog, when it has loaded.
+pub(crate) fn registry_version() -> Option<u32> {
+    CATALOG.get().map(|catalog| catalog.version)
+}
+
 /// Read the stable identity without making a request during a cue or a settings save.
 pub(crate) fn canonical_tag(tag: &str) -> &str {
     CATALOG
@@ -203,28 +215,31 @@ pub async fn get() -> Result<&'static Catalog, String> {
     CATALOG.get_or_try_init(read).await
 }
 
-#[tauri::command]
-pub async fn install_source_pack(
-    state: State<'_, AppState>,
-    language: String,
-) -> Result<(), String> {
-    state.startup_gate.wait_until_ready().await?;
-    let source = get().await?.resolve(&language).ok_or("readerUnavailable")?;
-    let Some(Reader::Pack { id, .. }) = source
+/// The pack that Automatic prefers for `language`, if its reader list names one.
+pub(crate) async fn preferred_pack(language: &str) -> Result<String, String> {
+    let source = get().await?.resolve(language).ok_or("readerUnavailable")?;
+    match source
         .readers
         .iter()
         .find(|r| r.modes.contains(&crate::ocr::ReaderMode::Automatic))
         .map(|r| &r.reader)
-    else {
-        return Err("readerUnavailable".into());
-    };
-    crate::core_client::install_source_pack(id).await
+    {
+        Some(Reader::Pack { id, .. }) => Ok(id.clone()),
+        _ => Err("readerUnavailable".into()),
+    }
 }
 
 #[tauri::command]
 pub async fn get_subtitle_languages(state: State<'_, AppState>) -> Result<Vec<Language>, String> {
     state.startup_gate.wait_until_ready().await?;
     entries().await
+}
+
+/// Every pack Core lists, with its current installed state.
+pub(crate) async fn packs() -> Result<Vec<Pack>, String> {
+    let catalog = read().await?;
+    CATALOG.get_or_init(|| async { catalog.clone() }).await;
+    Ok(catalog.packs)
 }
 
 pub(crate) async fn entries() -> Result<Vec<Language>, String> {

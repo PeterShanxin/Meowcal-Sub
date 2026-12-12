@@ -14,10 +14,20 @@ struct CaptureTask {
 }
 
 /// Serializes session transitions and engine maintenance.
-#[derive(Default)]
 pub struct SessionLifecycle {
     pub control: tokio::sync::Mutex<Preparation>,
     task: Mutex<Option<CaptureTask>>,
+    stops: watch::Sender<u64>,
+}
+
+impl Default for SessionLifecycle {
+    fn default() -> Self {
+        Self {
+            control: Default::default(),
+            task: Default::default(),
+            stops: watch::channel(0).0,
+        }
+    }
 }
 
 impl SessionLifecycle {
@@ -43,7 +53,15 @@ impl SessionLifecycle {
         Ok(self.control.lock().await)
     }
 
+    /// Resolves when a Stop is requested after this call. A Start takes it
+    /// before it queues for the transition, so a Stop never waits for the
+    /// reader that Start is still opening.
+    pub fn stop_requests(&self) -> watch::Receiver<u64> {
+        self.stops.subscribe()
+    }
+
     pub async fn lock_for_stop(&self) -> MutexGuard<'_, Preparation> {
+        self.stops.send_modify(|requests| *requests += 1);
         let mut pending = self.control.lock().await;
         pending.clear();
         pending
@@ -138,6 +156,25 @@ mod tests {
             lifecycle.try_lock_for_maintenance(|| false).err(),
             Some("TRANSLATION_ACTIVE")
         );
+    }
+
+    #[tokio::test]
+    async fn stop_signals_a_start_that_holds_the_transition_for_its_reader() {
+        let lifecycle = SessionLifecycle::default();
+        let mut stops = lifecycle.stop_requests();
+        let start = lifecycle.control.lock().await;
+        assert!(!stops.has_changed().unwrap());
+        let stop = lifecycle.lock_for_stop();
+        tokio::pin!(stop);
+        tokio::select! {
+            biased;
+            _ = &mut stop => panic!("Stop entered while Start held the transition"),
+            () = std::future::ready(()) => (),
+        }
+        stops.changed().await.unwrap();
+        drop(start);
+        drop(stop.await);
+        assert!(!lifecycle.stop_requests().has_changed().unwrap());
     }
 
     #[tokio::test]

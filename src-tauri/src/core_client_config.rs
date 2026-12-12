@@ -161,7 +161,7 @@ pub fn select_cpu_only(cpu_only: bool) -> Result<(), String> {
         }
         config.force_cpu = cpu_only;
     }
-    super::restart_owned();
+    super::restart_engines();
     Ok(())
 }
 

@@ -1,3 +1,4 @@
+import { listenForRepairedPacks } from "./recognition-packs";
 import { AutomaticProfile } from "./automatic-profile";
 import { TranslationPreparation } from "./translation-preparation";
 import { errorMessage } from "./error-copy";
@@ -154,6 +155,7 @@ export class AppController {
       await window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
       await this.preparation.listen(),
       await this.automatic.listen(),
+      await listenForRepairedPacks(this),
       await this.shortcuts.listen(),
     );
   }

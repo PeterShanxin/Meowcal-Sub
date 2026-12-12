@@ -156,6 +156,7 @@ export interface UiSnapshot {
   region: CaptureRegion | null;
   engine: EngineStatus | null;
   ocrLanguages: ReadonlySet<string>;
+  damagedPacks?: ReadonlySet<string>;
   running: boolean;
   error: string | null;
   captureFault?: { message: string; code: string; token?: string };

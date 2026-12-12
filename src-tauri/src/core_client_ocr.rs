@@ -4,20 +4,31 @@ use super::{
     OcrRecognizeResult, Request, OCR,
 };
 use serde_json::json;
+use std::sync::Arc;
 use std::time::Duration;
 
-pub(crate) async fn install_source_pack(id: &str) -> Result<(), String> {
+/// Runs `ocrPackInstall` or `ocrPackRemove` on its own Core process, so a
+/// download can run beside a session using its fallback reader. The process
+/// ends with the request: an idle one would keep the storage configuration
+/// fixed and be killed by an unrelated restart.
+pub(crate) async fn manage_pack(
+    method: &'static str,
+    id: &str,
+    progress: Option<Arc<dyn Fn(String) + Send + Sync>>,
+) -> Result<(), String> {
     let _activity = super::idle::activity();
-    let _: serde_json::Value = call_async(
+    let result = call_async::<serde_json::Value>(
         &super::PACK_INSTALL,
-        "ocrPackInstall",
+        method,
         json!({"id": id}),
         Duration::from_secs(30 * 60),
-        None,
+        progress,
         false,
     )
-    .await?;
-    Ok(())
+    .await
+    .map(|_| ());
+    let _ = tokio::task::spawn_blocking(super::release_pack_process).await;
+    result
 }
 
 pub fn ocr_languages_blocking() -> Result<Vec<String>, String> {
