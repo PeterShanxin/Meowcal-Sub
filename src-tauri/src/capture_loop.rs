@@ -25,6 +25,11 @@ pub(crate) fn launch(
 ) {
     let pipeline_clock = Arc::clone(&state.pipeline_clock);
     let scale_factor = selection.monitor.scale_factor;
+    crate::runtime_diagnostics::begin(
+        session_id,
+        &config,
+        lock_or_recover(&ocr.status).observation(),
+    );
     let AppConfig {
         source_language,
         target_language,
@@ -242,6 +247,10 @@ pub(crate) fn launch(
                     warn!("⚠️ {}: {}", what, error);
                     match ocr.recover(&error, scale_factor).await {
                         Some(reader) => {
+                            crate::runtime_diagnostics::reader_changed(
+                                session_id,
+                                &reader.observation(),
+                            );
                             let _ = app.emit(
                                 "session-reader-changed",
                                 serde_json::json!({"sessionId":session_id,
@@ -372,6 +381,7 @@ pub(crate) fn launch(
             let _ = app.emit("translation-update", stopped);
         }
 
+        crate::runtime_diagnostics::end(session_id);
         info!("Translation loop ended");
     });
 

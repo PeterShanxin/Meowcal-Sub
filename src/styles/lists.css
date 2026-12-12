@@ -59,6 +59,18 @@ label.list-row {
   gap: 8px;
 }
 
+/* The optional download and recalibration buttons need a whole line on laptops. */
+.automatic-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.automatic-settings .row-end {
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
 /* A tone class sets `--tone`; the pill, chip, or dot decides how to paint it. */
 .tone-neutral {
   --tone: var(--accent);

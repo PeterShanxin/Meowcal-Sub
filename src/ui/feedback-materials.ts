@@ -2,6 +2,7 @@ import { live } from "lit/directives/live.js";
 import { html, nothing } from "lit";
 import { t } from "../i18n";
 import type { FeedbackMaterial, FeedbackPreview, FeedbackType } from "./feedback-model";
+import { renderRuntimeRecord } from "./feedback-runtime";
 
 const stages: Record<string, string> = {
   capture: "Capture",
@@ -96,6 +97,14 @@ export function renderMaterials(
             >
             <small class="feedback-material-lock">${t("Always encrypted")}</small>
           </div>
+          ${
+            item.runtime
+              ? html`<p class="feedback-runtime-note">
+                    ${t("Codes and numbers only. It has no subtitles, screenshots or file paths. Clear the box to leave it out.")}
+                  </p>
+                  ${renderRuntimeRecord(item.runtime)}`
+              : nothing
+          }
           ${item.text ? html`<pre>${item.text}</pre>` : nothing}
           ${item.imageDataUrl?.startsWith("data:image/png;base64,") ? html`<img src=${item.imageDataUrl} alt=${t("Captured region preview")} />` : nothing}
         </div>`,

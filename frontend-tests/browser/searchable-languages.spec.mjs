@@ -55,7 +55,8 @@ test("a live Automatic fallback hint stays dismissed across reloads", async ({ p
       }),
     );
   await fallback();
-  await expect(page.getByText(/100% of clear subtitle lines/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Install reader/ })).toBeVisible();
+  await expect(page.getByText(/of clear subtitle lines/)).toHaveCount(0);
   await expect(
     page.getByText("Reading with Windows OCR because its reader pack is not installed."),
   ).toBeVisible();
@@ -63,7 +64,7 @@ test("a live Automatic fallback hint stays dismissed across reloads", async ({ p
   await page.reload();
   await expect(page.locator(".language-source")).toBeEnabled();
   await fallback();
-  await expect(page.getByText(/100% of clear subtitle lines/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Install reader/ })).toHaveCount(0);
   await expect(
     page.getByText("Reading with Windows OCR because its reader pack is not installed."),
   ).toBeVisible();
@@ -486,3 +487,35 @@ for (const [width, height] of [
     }
   });
 }
+
+test("source choice offers a missing reader without starting a download", async ({ page }) => {
+  const catalog = structuredClone(subtitleCatalog);
+  const pack = catalog.find((l) => l.tag === "ru").readers[0];
+  let requests = 0;
+  await page.route("**/api/ocr/install-pack", (route) => {
+    requests++;
+    pack.installed = true;
+    return route.fulfill({ json: null });
+  });
+  const stored = await openHome(page, {}, { catalog, ocrLanguages: [] });
+  const pick = async (name) => {
+    await page.locator(".language-source").click();
+    await page.getByRole("option", { name, exact: true }).click();
+  };
+  await pick("Russian");
+  const dialog = page.getByRole("dialog", { name: "Install a reader for Russian?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toContainText("100%");
+  await dialog.getByRole("button", { name: "Not now" }).click();
+  await expect.poll(() => stored().sourceLanguage).toBe("ru");
+  expect(requests).toBe(0);
+  await pick("Japanese");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await pick("Russian");
+  await dialog.getByRole("button", { name: /Install reader/ }).click();
+  await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeEnabled();
+  expect(requests).toBe(1);
+  await pick("Japanese");
+  await pick("Russian");
+  await expect(dialog).toHaveCount(0);
+});

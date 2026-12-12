@@ -5,11 +5,19 @@ use crate::engine_config::ManagedLocalRuntimeConfig;
 use std::fs;
 use std::path::PathBuf;
 
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("meowcal-config-save-{name}"));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).expect("temp dir");
-    dir
+fn temp_dir(name: &str) -> impl std::ops::Deref<Target = PathBuf> {
+    scratch_in(&std::env::temp_dir(), name)
+}
+
+fn scratch_in(parent: &Path, name: &str) -> impl std::ops::Deref<Target = PathBuf> {
+    let dir = parent.join(format!(
+        "meowcal-config-save-{name}-{}",
+        uuid::Uuid::new_v4()
+    ));
+    fs::create_dir(&dir).expect("unique test directory");
+    scopeguard::guard(dir, |dir| {
+        fs::remove_dir_all(dir).expect("remove test directory")
+    })
 }
 
 fn registered() -> AppConfig {
@@ -309,4 +317,18 @@ fn a_failed_live_save_does_not_publish_unpersisted_settings() {
         serde_json::to_value(live.lock().unwrap().clone()).unwrap(),
         original
     );
+}
+
+#[path = "config_save_link_tests.rs"]
+mod links;
+
+#[test]
+fn failed_replacement_names_settings_and_preserves_the_destination() {
+    let dir = temp_dir("failed-replace");
+    let path = dir.join("config.json");
+    fs::create_dir(&path).unwrap();
+    let error = write_atomic(&path, &registered()).unwrap_err();
+    assert!(error.contains("config.json"), "{error}");
+    assert!(path.is_dir());
+    assert_eq!(fs::read_dir(dir.as_path()).unwrap().count(), 1);
 }

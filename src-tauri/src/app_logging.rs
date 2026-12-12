@@ -168,8 +168,8 @@ fn choose_log_dir(custom: Option<&str>, appdata: Option<&str>, profile: AppProfi
     PathBuf::from("logs")
 }
 
-/// Delete `.log` files under `logs_dir` whose last modification predates
-/// `max_age_days`.
+/// Delete session logs and Runtime Diagnostics records under `logs_dir` whose
+/// last modification predates `max_age_days`.
 fn cleanup_old_logs(logs_dir: &std::path::Path, max_age_days: u64) {
     let max_age = Duration::from_secs(max_age_days * 24 * 60 * 60);
     let now = SystemTime::now();
@@ -182,8 +182,10 @@ fn cleanup_old_logs(logs_dir: &std::path::Path, max_age_days: u64) {
     for entry in entries.flatten() {
         let path = entry.path();
 
-        // Only process .log files
-        if path.extension().is_none_or(|ext| ext != "log") {
+        // Only session logs and the records saved beside them.
+        let session_file = path.extension().is_some_and(|ext| ext == "log")
+            || crate::runtime_diagnostics::is_record_file(&path);
+        if !session_file {
             continue;
         }
 

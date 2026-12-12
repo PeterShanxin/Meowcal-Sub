@@ -202,3 +202,25 @@ fn marker_uses_runtime_identity_not_rust_build_profile() {
     assert_eq!(label_for_identifier("com.meowcal.sub.store.dev"), "dev");
     assert_eq!(label_for_identifier("com.meowcal.sub"), "prod");
 }
+
+#[test]
+fn cleanup_also_retires_old_runtime_records() -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("meowcal-records-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir)?;
+    let old = dir.join("meowcal-sub_dev_a_1_s1.runtime.json");
+    let fresh = dir.join("meowcal-sub_dev_b_2_s1.runtime.json");
+    let other = dir.join("settings.json");
+    for path in [&old, &fresh, &other] {
+        std::fs::write(path, "{}")?;
+    }
+    set_modified(&old, Duration::from_secs(8 * 24 * 60 * 60))?;
+    set_modified(&other, Duration::from_secs(8 * 24 * 60 * 60))?;
+
+    cleanup_old_logs(&dir, 7);
+
+    assert!(!old.exists(), "an expired record must be deleted");
+    assert!(fresh.exists(), "a recent record must be kept");
+    assert!(other.exists(), "unrelated files must never be deleted");
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(())
+}

@@ -1,7 +1,57 @@
-use crate::{app_state::AppState, core_client, ocr};
+use crate::{app_state::AppState, core_client, language_catalog, ocr, recognition_packs};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
+
+/// A reader that opened only after another reader was skipped for one of these
+/// reasons is a defect to show. A pack that is not installed is an offer.
+const FALLBACK_DEFECTS: [&str; 3] = ["packCorrupt", "initFailed", "readerUnavailable"];
+
+fn recognition_report(opened: Result<(String, Option<&'static str>), String>) -> Value {
+    match opened {
+        Ok((reader, Some(reason))) if FALLBACK_DEFECTS.contains(&reason) => {
+            json!({"state":"fallback", "reader":reader, "detail":reason})
+        }
+        Ok((reader, _)) => json!({"state":"healthy", "reader":reader}),
+        Err(detail) if detail == "windowsLanguageMissing" => {
+            json!({"state":"needsLanguage", "detail":detail})
+        }
+        Err(detail) => json!({"state":"failed", "detail":detail}),
+    }
+}
+
+/// Downloads each pack Core could not restore from a local copy. Only those
+/// packs are fetched; the report keeps Core's other findings unchanged.
+async fn download_missing_packs(app: &AppHandle, findings: &mut [Value]) {
+    for finding in findings
+        .iter_mut()
+        .filter(|f| f["state"] == "needsDownload")
+    {
+        let Some(id) = finding["id"].as_str().map(str::to_owned) else {
+            continue;
+        };
+        match recognition_packs::install_pack(app, &id).await {
+            Ok(()) => finding["state"] = "restored".into(),
+            Err(detail) => {
+                finding["state"] = "failed".into();
+                finding["detail"] = detail.into();
+            }
+        }
+    }
+}
+
+/// Adds each pack's size and languages, so the dialog can name it.
+async fn describe_packs(findings: &mut [Value]) {
+    let Ok(packs) = language_catalog::packs().await else {
+        return;
+    };
+    for finding in findings {
+        if let Some(pack) = packs.iter().find(|p| finding["id"] == p.id.as_str()) {
+            finding["size"] = pack.size.into();
+            finding["tags"] = json!(pack.tags);
+        }
+    }
+}
 
 #[tauri::command]
 pub async fn check_repair(
@@ -19,8 +69,33 @@ pub async fn check_repair(
     let progress = Arc::new(move |line: String| {
         let _ = progress_app.emit_to("main", "repair-progress", line);
     });
-    let recognition = async {
-        let source = crate::language_catalog::get()
+    // Keep the idle interval from starting while the checks run.
+    let _activity = core_client::idle::activity();
+    // Core replaces a damaged pack under an exclusive lease, which the OCR
+    // worker's retained recognizer would block. Core's repair runs first and
+    // alone; the reader check then starts from whatever it left installed.
+    let _ = tokio::task::spawn_blocking(core_client::release_ocr_worker).await;
+    let mut report = match core_client::check_repair(require, allow_download, progress).await {
+        Ok(report) => {
+            let _ = app.emit_to("main", "repair-progress", "Repair: coreDone");
+            report
+        }
+        Err(detail) => json!({
+            "translation":{"state":"failed", "detail":detail},
+            "acceleration":{"state":"unchecked"}
+        }),
+    };
+    let mut packs = report["recognitionPacks"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    if allow_download {
+        download_missing_packs(&app, &mut packs).await;
+    }
+    describe_packs(&mut packs).await;
+    report["recognitionPacks"] = Value::Array(packs);
+    let opened = async {
+        let source = language_catalog::get()
             .await?
             .resolve(source)
             .ok_or("OCR_LANGUAGE_UNAVAILABLE")?;
@@ -31,37 +106,43 @@ pub async fn check_repair(
             .client
             .recognize_without_preprocessing(&[0u8; 32 * 32 * 4], 32, 32)
             .await
-            .map(|_| ())
-            .map_err(|error| error.to_string())
-    };
-    // Keep the idle interval from starting while the recognition check runs.
-    let _activity = core_client::idle::activity();
-    let (translation, recognition) = tokio::join!(
-        async {
-            let result = core_client::check_repair(require, allow_download, progress).await;
-            if result.is_ok() {
-                let _ = app.emit_to("main", "repair-progress", "Repair: coreDone");
-            }
-            result
-        },
-        async {
-            let result = recognition.await;
-            let _ = app.emit_to("main", "repair-progress", "Repair: ocrDone");
-            result
-        }
-    );
-    let mut report = translation.unwrap_or_else(|detail| {
-        json!({
-            "translation":{"state":"failed", "detail":detail},
-            "acceleration":{"state":"unchecked"}
-        })
-    });
-    report["recognition"] = match recognition {
-        Ok(()) => json!({"state":"healthy"}),
-        Err(detail) if detail == "windowsLanguageMissing" => {
-            json!({"state":"needsLanguage", "detail":detail})
-        }
-        Err(detail) => json!({"state":"failed", "detail":detail}),
-    };
+            .map_err(|error| error.to_string())?;
+        let status = crate::sync_utils::lock_or_recover(&recognizer.status).clone();
+        Ok((status.reader, status.reason))
+    }
+    .await;
+    let _ = app.emit_to("main", "repair-progress", "Repair: ocrDone");
+    report["recognition"] = recognition_report(opened.map_err(|e: String| e));
     Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fallback_from_a_broken_pack_is_not_reported_as_healthy() {
+        let broken = recognition_report(Ok(("embedded".into(), Some("packCorrupt"))));
+        assert_eq!(broken["state"], "fallback");
+        assert_eq!(broken["detail"], "packCorrupt");
+        assert_eq!(broken["reader"], "embedded");
+    }
+
+    #[test]
+    fn a_pack_that_is_simply_not_installed_is_not_a_defect() {
+        for reason in [Some("packMissing"), None] {
+            let report = recognition_report(Ok(("windows:ko".into(), reason)));
+            assert_eq!(report["state"], "healthy");
+        }
+    }
+
+    #[test]
+    fn a_missing_windows_language_keeps_its_install_offer() {
+        let report = recognition_report(Err("windowsLanguageMissing".into()));
+        assert_eq!(report["state"], "needsLanguage");
+        assert_eq!(
+            recognition_report(Err("initFailed".into()))["state"],
+            "failed"
+        );
+    }
 }

@@ -187,9 +187,14 @@ subtitle translations on each eligible installed backend, sequentially. Setup
 and the first uncached offline `ready` use the same GGUF and prompts. The Core
 limits the comparison to 45 seconds. Each candidate first translates one
 unscored warm-up cue. Candidates must then finish both scored translations
-with plausible meaning and a clean stop. Among candidates whose slower scored
-cue is within 50% of the fastest, it prefers lower worker CPU time, then lower
-private commit, then lower latency.
+with plausible meaning and a clean stop. Automatic v3 admits candidates whose slower
+scored cue took at most 400 ms. It ranks them by worker CPU time in 25 ms
+bands, then private commit in 64 MiB bands, then latency. Missing resource
+measurements rank last in their dimension. If every successful trial exceeds
+400 ms, the fastest wins, with CPU preferred on a tie. The budget only scores
+calibration probes and never interrupts a live translation. Core logs each
+trial, the budget and the reason for its choice. The policy revision
+invalidates earlier measurements once.
 Low system headroom defers measurement. Compatibility selects CPU directly.
 
 The partition's `automatic-profile.v1.json` holds only the authored probe

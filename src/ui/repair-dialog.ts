@@ -9,6 +9,7 @@ import {
   updateRepairProgress,
   type RepairProgress,
 } from "./repair-progress";
+import { languageLabel } from "./languages";
 import { errorMessage } from "./error-copy";
 
 type State =
@@ -18,17 +19,19 @@ type State =
   | "needsLanguage"
   | "needsDownload"
   | "failed"
+  | "fallback"
   | "unchecked";
 type Report = Record<
   "translation" | "acceleration" | "recognition",
   { state: State; detail?: string }
->;
+> & { recognitionPacks?: { id: string; tags?: string[]; detail?: string; state: State }[] };
 const labels = {
   translation: "Local translation",
   recognition: "Text recognition",
   acceleration: "Hardware acceleration",
 } as const;
 const outcomes = {
+  fallback: "Using a fallback reader",
   healthy: "Ready",
   restored: "Repaired",
   notInstalled: "Optional · not installed",
@@ -109,7 +112,12 @@ export class RepairDialog extends LitElement {
       this.accelerationEligible =
         report.acceleration.state === "notInstalled" && profile?.canDownload === true;
       this.report = report;
-      this.dispatchEvent(new Event("repair-complete"));
+      const damaged = new Set(
+        report.recognitionPacks
+          ?.filter((pack) => ["needsDownload", "failed"].includes(pack.state))
+          .map((pack) => pack.id),
+      );
+      this.dispatchEvent(new CustomEvent("repair-complete", { detail: damaged }));
     } catch (error) {
       const detail = errorMessage(error);
       this.error =
@@ -148,16 +156,21 @@ export class RepairDialog extends LitElement {
       report &&
       !this.snapshot.settings.translation.localEngine.model &&
       report.translation.state === "notInstalled";
-    const needsDownload =
-      report && Object.values(report).some((row) => row.state === "needsDownload");
+    const packs = report?.recognitionPacks ?? [];
+    const findings = report
+      ? [report.recognition, report.translation, report.acceleration, ...packs]
+      : [];
+    const needsDownload = report && findings.some((row) => row.state === "needsDownload");
     const retryDownload =
       this.downloadAttempted &&
       (this.error ||
-        [report?.translation, report?.acceleration].some((row) => row?.state === "failed"));
+        [report?.translation, report?.acceleration, ...packs].some(
+          (row) => row?.state === "failed",
+        ));
     const needsAttention =
       report &&
-      Object.values(report).some((row) =>
-        ["needsLanguage", "needsDownload", "unchecked", "failed"].includes(row.state),
+      findings.some((row) =>
+        ["needsLanguage", "needsDownload", "unchecked", "failed", "fallback"].includes(row.state),
       );
     const summary = retryDownload
       ? "Download failed. Check your connection and try again."
@@ -172,7 +185,7 @@ export class RepairDialog extends LitElement {
           report && !this.working
             ? html`${this.error ? nothing : html`<p role="status">${t(summary)}</p>`}
                 <dl class="list repair-results">
-                  ${(Object.keys(labels) as (keyof Report)[]).map((key) => {
+                  ${(Object.keys(labels) as (keyof typeof labels)[]).map((key) => {
                     const row = report[key];
                     return html`<div class="list-row">
                       <dt>${t(labels[key])}</dt>
@@ -204,6 +217,23 @@ export class RepairDialog extends LitElement {
                       </dd>
                     </div>`;
                   })}
+                  ${packs.map(
+                    (pack) =>
+                      html`<div class="list-row">
+                        <dt>${pack.tags?.map(languageLabel).join(", ") || pack.id}</dt>
+                        <dd>
+                          ${t(outcomes[pack.state])}
+                          ${
+                            pack.detail
+                              ? html`<details>
+                                  <summary>${t("Technical details")}</summary>
+                                  ${pack.detail}
+                                </details>`
+                              : nothing
+                          }
+                        </dd>
+                      </div>`,
+                  )}
                 </dl>`
             : nothing
         }
@@ -228,7 +258,7 @@ export class RepairDialog extends LitElement {
           }
           ${needsDownload || retryDownload ? html`<button type="button" class="primary-button compact" ?disabled=${this.working} @click=${() => this.check(true)}>${t(retryDownload ? "Retry download" : "Download needed files")}</button>` : nothing}
           ${report?.recognition.state === "needsLanguage" ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${this.installLanguage}>${t("Install recognition language")}</button>` : nothing}
-          ${!retryDownload && ((!report && this.error) || (report && Object.values(report).some((row) => row.state === "failed"))) ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${() => this.check(false)}>${t("Try again")}</button>` : nothing}
+          ${!retryDownload && ((!report && this.error) || (report && findings.some((row) => row.state === "failed"))) ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${() => this.check(false)}>${t("Try again")}</button>` : nothing}
           <button
             type="button"
             class="secondary-button"

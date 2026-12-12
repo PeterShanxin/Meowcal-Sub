@@ -213,6 +213,10 @@ pub(crate) fn observe(
     ms: Option<u64>,
     code: Option<&'static str>,
 ) {
+    // Counted for the session record even when logging is Off.
+    if let (Some(code), "failed") = (code, status) {
+        crate::runtime_diagnostics::failure(token.session_id, code);
+    }
     if !crate::logging_settings::enabled(&tracing::Level::INFO) {
         return;
     }

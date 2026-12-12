@@ -36,7 +36,7 @@ impl From<String> for StartError {
         Self::Message(message)
     }
 }
-fn cancelled() -> StartError {
+pub(crate) fn cancelled() -> StartError {
     StartError::Cancelled {
         code: StartCode::PreparationCancelled,
     }

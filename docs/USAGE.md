@@ -117,7 +117,7 @@ If Start cannot open a reader, Home says why. Install the Windows recognition la
 
 **Unreleased · 22 subtitle sources.** The built-in reader handles Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese. Korean uses Windows OCR. Kazakh and Mongolian share a Cyrillic reader download. Russian and Ukrainian share another. Tamil and Thai each have their own download. [x64 reader results](evidence/2026-12-12-ocr-reader-intervals-x64.md)
 
-**Unreleased · reader downloads.** In **Automatic**, Home shows the size of a reader download before you accept it, and you can dismiss the download hint for a source language. When a pack is the only reader, install it before starting. When the reader files fail verification, choose **Download reader again**.
+**Unreleased · reader downloads.** In **Automatic**, selecting a source language with a missing reader opens an offer showing its download size. Choose **Not now** to keep the language without downloading. You can also dismiss the hint during translation. When a pack is the only reader, install it before starting. When the reader files fail verification, choose **Download reader again**.
 
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
@@ -253,6 +253,10 @@ Settings changes save automatically, with a four-second success notice.
 
 **Unreleased — settings saves.** Successful saves are silent. If a save fails,
 the app shows an error with a **Retry save** button.
+For a direct installation, enter `%APPDATA%\com.meowcal.sub` in File Explorer
+to find `config.json` and its backup, `config.bak.json`. If you redirected
+the folder or either file to another drive, check that the drive is available
+and the destination is writable before retrying.
 
 Settings can be edited once the saved
 profile loads. If reading fails, choose **Try again** to recover the saved
@@ -273,6 +277,12 @@ languages, subtitle style, and other preferences before editing.
 | **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release). | Run it at any time. It tries local recovery first and offers **Download needed files** when required. |
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
 | **Developer options → Developer mode** | Shows **Show subtitle diagnostics**, the engine phase, and the support code. | For troubleshooting only. |
+
+**Unreleased.** Under **Settings → Engine and updates → Recognition languages**,
+choose **Install** for a downloadable reader. You can cancel a download, retry
+it or remove an installed pack. Dismissing a recommendation on Home keeps the
+pack available here. **Check & Repair** lists damaged packs separately from
+the active reader. Choose **Download needed files** to replace missing files.
 
 The check shows the current operation and elapsed time. Model verification and downloads show measured progress. If Automatic needs calibration, the panel shows which option it is testing. On compatible PCs, **Install acceleration** is available here even if you skipped the earlier offer. The button shows the download size. [View the desktop workflow](evidence/2026-12-check-repair/README.md).
 
@@ -434,6 +444,27 @@ Default logs record timings, character counts, queue depth, engine state,
 support codes, and error codes. They are designed to omit subtitle text and
 translations. Still read a log before you share it.
 
+**Unreleased · runtime record.** For each translation session, the app also
+saves one small file beside the logs, named
+`meowcal-sub_<dev|prod>_<date>_<time>_<pid>_s<session>.runtime.json`. The app
+deletes these files after seven days, together with old logs. The record holds
+only codes and numbers:
+
+- the app and engine versions, how the app was installed, the processor type and
+  the Windows build;
+- your recognition profile, who chose it, and which reader was requested, used
+  and replaced;
+- the subtitle and translation languages, the translation hardware and model,
+  and why that hardware ran;
+- how many times each support code failed a stage, the typical delay of the last
+  five subtitles, and the session length.
+
+It never holds subtitle text, translations, screenshots, window titles, file
+paths, account names or machine identifiers. With logging **Off**, the app keeps
+the current session's record in memory and writes no file. Choosing **Off** also
+deletes the record files this run saved. The record never leaves your PC unless
+you send it in feedback.
+
 Two diagnostics can expose screen content, so use them only for local
 investigation:
 
@@ -467,6 +498,13 @@ not republished when you update.
 Choose **Add attachment** or drop a file. Attachments start with **Encrypt** on. Turn it off to make that file downloadable by anyone. Selected diagnostics are always encrypted for maintainers. You can share up to 8 public files, including inline screenshots, at most 10 MiB each and 20 MiB in total. The encrypted archive can hold up to 64 selected items and must fit in 16 MiB.
 
 **Include app and Windows version** is on by default and adds both to the public issue; clear it to leave it out. Choose **Post to GitHub** or press Ctrl+Enter. Check the counts in the confirmation dialog, then choose **Post**. The app checks the 65,536-character limit after expanding public links and adding the attachment list and footer. If the issue is too long, shorten the body or remove public files. If the app reports a changed draft or expired upload, choose **Post** again. After posting, choose **Open** to view the issue or **Copy link** to share it.
+
+**Unreleased · runtime record.** Under **Suggested diagnostics**, **Runtime
+diagnostics** lists the record of your latest translation session in plain words
+before you send anything. It is selected by default. Clear the box to leave it
+out; then it is not sent. When you send it, it goes into the encrypted archive
+only. The public issue shows only the count of encrypted items, never the record.
+The [schema](schemas/runtime-diagnostics.v1.schema.json) lists every field.
 
 **Unreleased.** In the feedback header, choose **My feedback** to see up to 100 issues you posted from this app profile on this computer. The list stores only the issue number, title, type and posting date. Choose **Open** or **Copy link** to revisit or share an issue. **Remove from list** removes the record from this computer and leaves the issue on GitHub.
 
@@ -525,10 +563,11 @@ options, Home shows which option it is testing. With the upcoming Core update,
 the log lists each trial's latency and resource use or says when Automatic
 used a saved choice.
 
-**Unreleased — lighter Automatic choice.** When several backends translate
-fast enough for subtitles, Automatic picks the one that uses the least CPU and
-memory, so a Snapdragon PC usually translates on the NPU. After updating,
-Automatic measures again once.
+**Unreleased — Automatic calibration.** After the Core update, Automatic
+repeats calibration once. It prefers options that translate both test lines
+within 400 ms each. Among those it favors lower CPU use, then lower memory
+use. If none qualify, it picks the fastest option. Live subtitles can take
+longer than 400 ms and still appear.
 
 Earlier Core packages use the following GPU rules.
 

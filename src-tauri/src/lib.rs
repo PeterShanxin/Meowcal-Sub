@@ -24,6 +24,7 @@ pub mod diagnostic_artifacts;
 pub mod feedback;
 pub mod feedback_send;
 pub mod logging_settings;
+pub mod runtime_diagnostics;
 pub mod ui_language;
 
 /// Screen capture functionality - takes screenshots of selected areas
@@ -35,6 +36,7 @@ pub mod display_monitor;
 pub mod display_session;
 pub mod language_catalog;
 mod pipeline_capture;
+pub mod recognition_packs;
 pub mod session_languages;
 
 /// OCR (Optical Character Recognition) - reads text from images

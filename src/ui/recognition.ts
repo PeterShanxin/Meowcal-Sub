@@ -89,15 +89,6 @@ export async function installFromHome(
   }
 }
 
-const settledExact: Record<string, number> = {
-  kk: 92.47,
-  mn: 97.44,
-  ru: 100,
-  uk: 97.7,
-  ta: 83.48,
-  th: 90.45,
-};
-
 export function packLabel(pack: PackOffer) {
   return t("Install reader ({size} MB)", { size: (pack.size / 1_000_000).toFixed(1) });
 }
@@ -122,19 +113,7 @@ export function upgradeHint(
     localStorage.getItem(dismissalKey(entry.tag))
   )
     return;
-  const accuracy = settledExact[entry.tag];
-  return {
-    pack,
-    message:
-      accuracy === undefined
-        ? t("A subtitle reader is available.")
-        : t(
-            "In our tests, the downloadable reader read {percent}% of clear subtitle lines exactly.",
-            {
-              percent: accuracy,
-            },
-          ),
-  };
+  return { pack };
 }
 
 export function dismissalKey(source: string) {
@@ -162,8 +141,10 @@ export const profiles: Record<Profile, RecognitionChoice> = {
 
 export function profileOf(settings: AppSettings): Profile | "custom" {
   const { engine, choice } = settings.translation.ocr;
-  if (choice && choice !== "unknown") return choice === "default" ? "automatic" : choice;
   const cpuOnly = settings.translation.localEngine.cpuOnly;
+  // Compatibility promises CPU translation; without it the reader is a custom one.
+  if (choice === "compatibility" && !cpuOnly) return "custom";
+  if (choice && choice !== "unknown") return choice === "default" ? "automatic" : choice;
   const match = (Object.keys(profiles) as Profile[]).find(
     (name) => profiles[name].engine === engine && profiles[name].cpuOnly === cpuOnly,
   );

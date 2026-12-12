@@ -34,6 +34,7 @@
     "src/ui/languages.ts",
     "src/ui/language-search.ts",
     "src/ui/recognition.ts",
+    "src/ui/recognition-packs.ts",
     "src/ui/settings-defaults.ts",
     "src/ui/settings-feedback.ts",
     "src/ui/sample-translations.ts",

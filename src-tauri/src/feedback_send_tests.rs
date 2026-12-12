@@ -221,6 +221,59 @@ fn encrypted_count_includes_selected_materials_but_excludes_generated_zip_metada
 }
 
 #[test]
+fn the_runtime_record_reaches_only_the_encrypted_archive_and_can_be_removed() {
+    let team = age::x25519::Identity::generate();
+    let record = serde_json::to_value(crate::runtime_diagnostics::fixture()).unwrap();
+    let mut req = draft();
+    req["snapshotId"] = json!(crate::feedback::runtime::preview_with_record(
+        crate::runtime_diagnostics::fixture()
+    ));
+    req["materialIds"] = json!(["runtime"]);
+    let body = encode(&req, b"", &team.to_public()).unwrap();
+    let end = 4 + u32::from_be_bytes(body[..4].try_into().unwrap()) as usize;
+    let public = &body[4..end];
+    let meta: Value = serde_json::from_slice(public).unwrap();
+    assert_eq!(meta["encrypted"], 1);
+    assert_eq!(
+        meta,
+        json!({"title":"A title","description":"A fictional report","basic":true,
+            "encrypted":1,"files":[]})
+    );
+    for text in [
+        "fictional-model",
+        "windowsBuild",
+        "TRANSLATION_TIMEOUT",
+        "npu",
+    ] {
+        assert!(!body[..end]
+            .windows(text.len())
+            .any(|w| w == text.as_bytes()));
+    }
+    let mut zip =
+        zip::ZipArchive::new(Cursor::new(age::decrypt(&team, &body[end..]).unwrap())).unwrap();
+    assert_eq!(zip.len(), 1);
+    let mut text = String::new();
+    zip.by_name("diagnostics.json")
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap()["runtime"],
+        record
+    );
+
+    req["materialIds"] = json!([]);
+    let removed = encode(&req, b"", &team.to_public()).unwrap();
+    let end = 4 + u32::from_be_bytes(removed[..4].try_into().unwrap()) as usize;
+    assert_eq!(
+        removed.len(),
+        end,
+        "nothing is encrypted once the record is removed"
+    );
+    assert!(!removed.windows(7).any(|w| w == b"runtime"));
+}
+
+#[test]
 fn upload_budget_allows_a_full_report_on_a_512_kibibit_uplink() {
     let max = (36 << 20) + 65536 + 4;
     assert_eq!(upload_timeout(0), Duration::from_secs(40));
