@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import {
   applyLanguageSelection,
+  languages,
   resolveLanguage,
   sameLanguage,
   type LanguagePair,
@@ -210,7 +211,8 @@ export function preferDisplayLanguage<T extends LanguagePair>(
 ): T {
   for (const tag of displayLanguages) {
     const entry = resolveLanguage(tag) ?? resolveLanguage(tag.split("-")[0]);
-    if (!entry?.translation) continue;
+    // Only a target the pickers offer: some registry targets are held back.
+    if (!entry || !languages.some((choice) => sameLanguage(choice.value, entry.tag))) continue;
     if (sameLanguage(entry.tag, settings.sourceLanguage)) return settings;
     return applyLanguageSelection(settings, "target", entry.tag);
   }

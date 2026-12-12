@@ -184,6 +184,13 @@ describe("first-run language pair", () => {
     expect(preferDisplayLanguage(pair, ["en-GB", "ja-JP"])).toBe(pair);
   });
 
+  it("skips display languages held back from the target pickers", () => {
+    expect(preferDisplayLanguage(pair, ["kk-KZ", "mn-MN", "ja-JP"])).toMatchObject({
+      targetLanguage: "ja-JP",
+    });
+    expect(preferDisplayLanguage(pair, ["kk-KZ"])).toBe(pair);
+  });
+
   it("keeps the pair when no display language is offered", () => {
     expect(preferDisplayLanguage(pair, ["xx-YY"])).toBe(pair);
   });
