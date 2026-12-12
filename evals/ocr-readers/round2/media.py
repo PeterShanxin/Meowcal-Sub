@@ -91,11 +91,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--tags", help="Comma-separated language tags to encode; the manifest lists only these")
     args = parser.parse_args()
     root = args.output.resolve()
     corpus = HERE / "dialogue.tsv"
     with corpus.open(encoding="utf-8") as stream:
         tags = sorted({r["tag"] for r in csv.DictReader(stream, delimiter="\t")})
+    if args.tags:
+        wanted = args.tags.split(",")
+        if unknown := set(wanted) - set(tags):
+            parser.error(f"Unknown tags: {', '.join(sorted(unknown))}")
+        tags = sorted(wanted)
     subprocess.run(["pwsh", "-NoProfile", "-STA", "-File", HERE.parent / "render.ps1",
                     root / "captions", corpus], check=True)
     with ThreadPoolExecutor(args.jobs) as pool:
