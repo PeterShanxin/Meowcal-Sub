@@ -164,6 +164,8 @@ export interface UiSnapshot {
   /** The latest non-fatal capture report for this session; capture keeps running. */
   captureWarning: string | null;
   readerSession?: SessionRecognition & { sourceLanguage: string };
+  /** The last Windows recognizer install that did not leave the language usable. */
+  recognitionInstall?: import("./recognition").RecognitionInstall;
   developerMode: boolean;
   update: UpdateStatus;
   /** `null` until the app reports its own version, and always so in browser mode. */

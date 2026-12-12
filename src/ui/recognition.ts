@@ -7,6 +7,7 @@ import type {
   UiSnapshot,
 } from "./contracts";
 import {
+  languageLabel,
   reloadLanguageCatalog,
   resolveLanguage,
   sameLanguage,
@@ -55,11 +56,67 @@ export function forSettings(settings: AppSettings, installed: ReadonlySet<string
   );
 }
 
-export async function installRecognitionLanguage(source: string): Promise<Set<string>> {
+/** How Windows reported an install attempt; see `ocr_language_packs::InstallOutcome`. */
+export type InstallOutcome =
+  | { status: "completed" | "restartRequired" | "restartPending" | "cancelled" }
+  | { status: "failed"; code?: string | null };
+
+/** An install attempt that did not leave the recognizer usable. */
+export interface RecognitionInstall {
+  source: string;
+  outcome: Exclude<InstallOutcome["status"], "completed">;
+  code?: string | null;
+}
+
+/**
+ * Installs the source language's Windows recognizer, then lists languages again:
+ * an install can report success while the recognizer only appears after a restart.
+ */
+export async function installRecognitionLanguage(source: string) {
   const tag = resolveLanguage(source)?.readers.find((r) => r.kind === "windows")?.tag;
   if (!tag) throw new Error("readerUnavailable");
-  await window.TauriBridge.invoke("install_ocr_language", { languageTag: tag });
-  return new Set(await window.TauriBridge.invoke<string[]>("get_ocr_languages"));
+  const outcome = await window.TauriBridge.invoke<InstallOutcome | null>("install_ocr_language", {
+    languageTag: tag,
+  });
+  const languages = new Set(await window.TauriBridge.invoke<string[]>("get_ocr_languages"));
+  if (window.OcrLanguageTags.isOcrLanguageAvailable(languages, tag))
+    return { languages, failure: undefined };
+  const status = outcome?.status ?? "failed";
+  const failure: RecognitionInstall = {
+    source,
+    outcome: status === "completed" ? "restartRequired" : status,
+    code: outcome && "code" in outcome ? outcome.code : undefined,
+  };
+  return { languages, failure };
+}
+
+/** Plain words for an install that did not leave the recognizer usable. */
+export function describeInstall({ source, outcome, code }: RecognitionInstall): string {
+  const language = languageLabel(source);
+  switch (outcome) {
+    case "restartRequired":
+      return t("Restart Windows to finish installing {language} recognition.", { language });
+    case "restartPending":
+      return t(
+        "Windows is waiting to restart after an update. Restart Windows, then install {language} recognition.",
+        { language },
+      );
+    case "cancelled":
+      return t(
+        "{language} recognition was not installed because the installer was closed or not allowed to run.",
+        { language },
+      );
+    case "failed":
+      return code
+        ? t(
+            "Couldn’t install {language} recognition ({code}). Restart Windows and try again, or install it in Settings > Time & language > Language & region.",
+            { language, code },
+          )
+        : t(
+            "Couldn’t install {language} recognition. Restart Windows and try again, or install it in Settings > Time & language > Language & region.",
+            { language },
+          );
+  }
 }
 
 export async function installSourcePack(source: string) {
@@ -79,11 +136,23 @@ export async function installFromHome(
     busy: "saving",
     error: null,
     notice: pack ? "Downloading subtitle reader…" : "Opening Windows language setup…",
+    recognitionInstall: undefined,
   });
   try {
-    if (pack) await installSourcePack(source);
-    else owner.publish({ ocrLanguages: await installRecognitionLanguage(source) });
-    owner.publish({ busy: "idle", notice: "OCR check complete" });
+    if (pack) {
+      await installSourcePack(source);
+      owner.publish({ busy: "idle", notice: "OCR check complete" });
+      return;
+    }
+    const { languages, failure } = await installRecognitionLanguage(source);
+    // A failure stays on Home until the next attempt instead of expiring like a notice.
+    owner.publish({
+      busy: "idle",
+      ocrLanguages: languages,
+      recognitionInstall: failure,
+      notice: failure ? null : "{language} recognition installed.",
+      noticeParameters: { language: languageLabel(source) },
+    });
   } catch (error) {
     owner.publish({ busy: "idle", notice: null, error: errorMessage(error) });
   }
