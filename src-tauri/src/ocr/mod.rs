@@ -23,6 +23,7 @@ mod glyph_mask;
 mod language;
 mod line_geometry;
 mod preprocessing;
+mod reader;
 mod recognition_mode;
 mod subtitle_confidence;
 mod text_cleanup;
@@ -40,8 +41,9 @@ mod band_replay;
 pub use band_filter::BandFilter;
 pub use core_ocr::*;
 pub use language::normalize_language_tag;
-pub(crate) use language::SessionReader;
 pub use preprocessing::*;
+pub use reader::{ReaderChoice, ReaderMode, ReaderStatus};
+pub(crate) use reader::{ReaderPlan, ReadingSession};
 pub use recognition_mode::RecognitionMode;
 
 use thiserror::Error;

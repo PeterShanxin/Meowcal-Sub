@@ -12,6 +12,8 @@ import type {
 import {
   applyRecognition,
   installRecognitionLanguage,
+  installFromHome,
+  forSettings,
   type RecognitionChoice,
 } from "./recognition";
 import { runSampleTest } from "./sample-translations";
@@ -235,17 +237,10 @@ export class AppController {
     const ocrLanguages = await installRecognitionLanguage(this.snapshot.settings.sourceLanguage);
     this.publish({ ocrLanguages });
   }
-  async installOcr(): Promise<void> {
-    this.publish({ busy: "saving", error: null, notice: "Opening Windows language setup…" });
-    try {
-      await this.installRecognitionLanguage();
-      this.publish({
-        busy: "idle",
-        notice: "OCR check complete",
-      });
-    } catch (error) {
-      this.publish({ busy: "idle", notice: null, error: errorMessage(error) });
-    }
+  async installOcr(
+    pack = !!forSettings(this.snapshot.settings, this.snapshot.ocrLanguages).offer,
+  ): Promise<void> {
+    await installFromHome(this, pack);
   }
   async openSetup(): Promise<void> {
     try {
@@ -255,7 +250,7 @@ export class AppController {
     }
   }
   async refresh(): Promise<void> {
-    void refreshLanguageCatalog(this);
+    void refreshLanguageCatalog(this, true);
     const revision = ++this.refreshRevision;
     const before = this.snapshot;
     const engineFallback = window.TauriBridge.isBrowserMode()
@@ -332,8 +327,7 @@ export class AppController {
     await this.editSettings((settings) => (settings.translation.translateAllOcrText = enabled));
   }
   async setCpuOnly(enabled: boolean): Promise<void> {
-    await this.editSettings((settings) => (settings.translation.localEngine.cpuOnly = enabled));
-    if (this.snapshot.screen === "settings") await this.automatic.refresh();
+    await this.setRecognition({ cpuOnly: enabled });
   }
   async setContinuity(enabled: boolean): Promise<void> {
     await this.editSettings((settings) => {

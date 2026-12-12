@@ -23,6 +23,8 @@ license = "AGPL-3.0-only"
 [features]
 # Enable Windows-specific E2E tests
 test-windows = []
+# Native admission runs can select readers outside the released source list.
+ocr-reader-eval = []
 # Explicitly bind development commands to the locally built Core candidate.
 core-source-candidate = []
 # Microsoft Store owns application updates and has an isolated data namespace.

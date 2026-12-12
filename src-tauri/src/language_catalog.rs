@@ -7,27 +7,39 @@ use tokio::sync::OnceCell;
 
 static CATALOG: OnceCell<Catalog> = OnceCell::const_new();
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
+#[serde(from = "WireCatalog")]
 pub struct Catalog {
     version: u32,
     languages: Vec<Language>,
 }
 
-/// Keep only language facts. Pack installation state in the same reply can change.
-#[derive(Serialize, Deserialize)]
-#[serde(from = "WireLanguage", rename_all = "camelCase")]
+#[derive(Deserialize)]
+struct WireCatalog {
+    version: u32,
+    languages: Vec<WireLanguage>,
+    #[serde(default)]
+    packs: Vec<Pack>,
+}
+
+#[derive(Deserialize)]
+struct Pack {
+    id: String,
+    size: u64,
+    installed: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Language {
     pub tag: String,
     pub aliases: Vec<String>,
     pub english_name: String,
-    // The UI names a language from Windows' locale data and falls back to these
-    // where that data has no name in the UI language (Tibetan in Chinese, for one).
     pub prompt_name: PromptName,
     pub script: String,
     pub translation: bool,
     pub can_read: bool,
-    pub embedded: bool,
-    pub windows_tag: Option<String>,
+    pub readers: Vec<AdmittedReader>,
 }
 
 #[derive(Deserialize)]
@@ -41,11 +53,11 @@ struct WireLanguage {
     script: String,
     translation: bool,
     #[serde(default)]
-    readers: Vec<Reader>,
+    readers: Vec<WireReader>,
 }
 
 #[derive(Deserialize)]
-struct Reader {
+struct WireReader {
     #[serde(flatten)]
     kind: ReaderKind,
     evidence: String,
@@ -57,6 +69,9 @@ enum ReaderKind {
     Embedded {
         id: String,
     },
+    Pack {
+        id: String,
+    },
     Windows {
         tag: String,
     },
@@ -64,27 +79,77 @@ enum ReaderKind {
     Other,
 }
 
-impl From<WireLanguage> for Language {
-    fn from(entry: WireLanguage) -> Self {
-        let mut readers = entry
-            .readers
-            .iter()
-            .filter(|r| matches!(r.evidence.as_str(), "shipping" | "admitted"));
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Reader {
+    Embedded,
+    Pack {
+        id: String,
+        installed: bool,
+        size: u64,
+    },
+    Windows {
+        tag: String,
+    },
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct AdmittedReader {
+    #[serde(flatten)]
+    pub reader: Reader,
+    pub modes: &'static [crate::ocr::ReaderMode],
+}
+
+impl From<WireCatalog> for Catalog {
+    fn from(wire: WireCatalog) -> Self {
+        let languages = wire
+            .languages
+            .into_iter()
+            .map(|entry| {
+                let readers: Vec<_> = entry
+                    .readers
+                    .into_iter()
+                    .filter(|r| matches!(r.evidence.as_str(), "shipping" | "admitted"))
+                    .filter_map(|r| match r.kind {
+                        ReaderKind::Embedded { id } if id == "ppOcrV6" => Some(Reader::Embedded),
+                        ReaderKind::Windows { tag } => Some(Reader::Windows { tag }),
+                        ReaderKind::Pack { id } => {
+                            wire.packs
+                                .iter()
+                                .find(|p| p.id == id)
+                                .map(|p| Reader::Pack {
+                                    id,
+                                    installed: p.installed,
+                                    size: p.size,
+                                })
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let windows_only = readers.iter().all(|r| matches!(r, Reader::Windows { .. }));
+                let readers: Vec<_> = readers
+                    .into_iter()
+                    .map(|reader| {
+                        let modes =
+                            crate::ocr::ReaderMode::for_reader(&reader, &entry.tag, windows_only);
+                        AdmittedReader { reader, modes }
+                    })
+                    .collect();
+                Language {
+                    tag: entry.tag,
+                    aliases: entry.aliases,
+                    english_name: entry.english_name,
+                    prompt_name: entry.prompt_name,
+                    script: entry.script,
+                    translation: entry.translation,
+                    can_read: !readers.is_empty(),
+                    readers,
+                }
+            })
+            .collect();
         Self {
-            tag: entry.tag,
-            aliases: entry.aliases,
-            english_name: entry.english_name,
-            prompt_name: entry.prompt_name,
-            script: entry.script,
-            translation: entry.translation,
-            can_read: readers.clone().next().is_some(),
-            embedded: readers
-                .clone()
-                .any(|r| matches!(&r.kind, ReaderKind::Embedded { id } if id == "ppOcrV6")),
-            windows_tag: readers.find_map(|r| match &r.kind {
-                ReaderKind::Windows { tag } => Some(tag.clone()),
-                _ => None,
-            }),
+            version: wire.version,
+            languages,
         }
     }
 }
@@ -135,27 +200,46 @@ pub(crate) fn canonical_tag(tag: &str) -> &str {
 }
 
 pub async fn get() -> Result<&'static Catalog, String> {
-    CATALOG
-        .get_or_try_init(|| async {
-            let catalog = crate::core_client::read_language_catalog().await?;
-            if catalog.version != 1 || catalog.languages.is_empty() {
-                return Err("CORE_LANGUAGE_CATALOG_INVALID".into());
-            }
-            Ok(catalog)
-        })
-        .await
+    CATALOG.get_or_try_init(read).await
 }
 
 #[tauri::command]
-pub async fn get_subtitle_languages(
+pub async fn install_source_pack(
     state: State<'_, AppState>,
-) -> Result<&'static [Language], String> {
+    language: String,
+) -> Result<(), String> {
+    state.startup_gate.wait_until_ready().await?;
+    let source = get().await?.resolve(&language).ok_or("readerUnavailable")?;
+    let Some(Reader::Pack { id, .. }) = source
+        .readers
+        .iter()
+        .find(|r| r.modes.contains(&crate::ocr::ReaderMode::Automatic))
+        .map(|r| &r.reader)
+    else {
+        return Err("readerUnavailable".into());
+    };
+    crate::core_client::install_source_pack(id).await
+}
+
+#[tauri::command]
+pub async fn get_subtitle_languages(state: State<'_, AppState>) -> Result<Vec<Language>, String> {
     state.startup_gate.wait_until_ready().await?;
     entries().await
 }
 
-pub(crate) async fn entries() -> Result<&'static [Language], String> {
-    Ok(&get().await?.languages)
+pub(crate) async fn entries() -> Result<Vec<Language>, String> {
+    let catalog = read().await?;
+    // Settings and prompts also resolve aliases after the first picker read.
+    CATALOG.get_or_init(|| async { catalog.clone() }).await;
+    Ok(catalog.languages)
+}
+
+async fn read() -> Result<Catalog, String> {
+    let catalog = crate::core_client::read_language_catalog().await?;
+    if catalog.version != 1 || catalog.languages.is_empty() {
+        return Err("CORE_LANGUAGE_CATALOG_INVALID".into());
+    }
+    Ok(catalog)
 }
 
 #[cfg(test)]

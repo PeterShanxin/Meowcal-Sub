@@ -53,6 +53,9 @@ def main() -> None:
     parser.add_argument("--engine", choices=("windows", "ppOcrV6"), default="windows")
     parser.add_argument("--interval-ms", type=int, default=0, help="Time between calls (0 for saturation)")
     parser.add_argument("--fixtures", type=Path, required=True, help="fixtures.json")
+    parser.add_argument("--baseline-reader", help="embedded, pack:ID, or a Windows language tag")
+    parser.add_argument("--candidate-reader", help="embedded, pack:ID, or a Windows language tag")
+    parser.add_argument("--storage", type=Path, help="Prepared scratch Core store containing packs")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--runs", type=int, default=20, help="Measured calls per ABBA block")
     parser.add_argument("--warmup", type=int, default=3)
@@ -78,6 +81,8 @@ def main() -> None:
                         for name, path in executables.items()},
         "coreExecutable": os.environ.get("MEOWCAL_CORE_EXECUTABLE"),
         "engine": args.engine, "intervalMs": args.interval_ms,
+        "readers": {"baseline": args.baseline_reader or args.engine,
+                    "candidate": args.candidate_reader or args.engine},
         "coreExecutables": {lane: {"path": str(path), "sha256": digest(path)} for lane, path in cores.items()},
         "runsPerBlock": args.runs, "warmupPerBlock": args.warmup,
         "abbaCycles": args.blocks, "cases": [],
@@ -99,12 +104,16 @@ def main() -> None:
             for block, lane in enumerate(["baseline", "candidate", "candidate", "baseline"] * args.blocks):
                 stem = f"{fixture['name']}-{policy}-{block:02d}-{lane}"
                 output = args.output / f"{stem}.json"
+                default_reader = "ppOcrV6" if args.engine == "ppOcrV6" else fixture["language"]
+                reader = getattr(args, f"{lane}_reader") or default_reader
                 command = [str(executables[lane]), str(pixels), str(fixture["width"]),
-                           str(fixture["height"]), "ppOcrV6" if args.engine == "ppOcrV6" else fixture["language"], policy,
+                           str(fixture["height"]), reader, policy,
                            str(args.runs), str(args.warmup), str(output)]
                 if args.interval_ms:
                     command.append(str(args.interval_ms))
                 env = os.environ.copy()
+                if args.storage:
+                    env["MEOWCAL_BENCH_STORAGE"] = str(args.storage.resolve(strict=True))
                 if lane in cores:
                     env["MEOWCAL_CORE_EXECUTABLE"] = str(cores[lane])
                 started = time.perf_counter()

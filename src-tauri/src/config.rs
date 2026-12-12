@@ -134,12 +134,10 @@ pub struct OcrConfig {
     pub confidence_threshold: f32,
 
     /// Enable image preprocessing before OCR (grayscale, contrast enhancement, binarization).
-    /// This can improve OCR accuracy for noisy or low-contrast images.
     #[serde(default = "default_preprocessing_enabled")]
     pub preprocessing_enabled: bool,
 
     /// Convert image to grayscale before OCR.
-    /// Recommended: true for most subtitle scenarios.
     pub grayscale: bool,
 
     /// Apply a linear contrast stretch before OCR. Not equalisation: on a
@@ -163,7 +161,8 @@ pub struct OcrConfig {
     /// How many significant characters a line must carry to be worth
     /// translating. See `ValidationStrictness::min_significant_chars`.
     pub validation_strictness: ValidationStrictness,
-    /// Subtitle recognizer; `ocr::session_engine` keeps Korean on Windows OCR.
+    /// Older settings record the engine and CPU mode but omit who chose them.
+    pub choice: crate::ocr::ReaderChoice,
     pub engine: meowcal_core::ocr::Engine,
 }
 
@@ -396,6 +395,7 @@ impl Default for OcrConfig {
             enable_multi_pass: default_multi_pass_enabled(),
             multi_pass_count: default_multi_pass_count(),
             validation_strictness: ValidationStrictness::default(),
+            choice: Default::default(),
             engine: meowcal_core::ocr::Engine::PpOcrV6,
         }
     }

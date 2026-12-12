@@ -4,6 +4,10 @@ mod async_call;
 mod config;
 #[path = "core_client_idle.rs"]
 pub(crate) mod idle;
+#[path = "core_client_ocr.rs"]
+mod ocr;
+pub(crate) use ocr::{initialize_reader, install_source_pack};
+pub use ocr::{ocr_initialize_blocking, ocr_languages_blocking, ocr_recognize};
 #[path = "core_client_readiness.rs"]
 mod readiness;
 #[path = "core_client_recovery.rs"]
@@ -57,6 +61,9 @@ impl LaunchConfig {
 
 static CONFIG: OnceLock<Mutex<Option<LaunchConfig>>> = OnceLock::new();
 static TRANSLATION: OnceLock<Mutex<Option<Transport>>> = OnceLock::new();
+// An accepted download can run beside a session using its fallback reader.
+static PACK_INSTALL: OnceLock<Mutex<Option<Transport>>> = OnceLock::new();
+static PACK_INSTALL_KILL: OnceLock<Mutex<Option<Arc<KillSwitch>>>> = OnceLock::new();
 static OCR: OnceLock<Mutex<Option<Transport>>> = OnceLock::new();
 static TRANSLATION_KILL: OnceLock<Mutex<Option<Arc<KillSwitch>>>> = OnceLock::new();
 static OCR_KILL: OnceLock<Mutex<Option<Arc<KillSwitch>>>> = OnceLock::new();
@@ -138,58 +145,6 @@ pub async fn complete(request: Value, timeout_ms: u64) -> Result<Value, String> 
     complete_with_deadline(request, timeout_ms, None).await
 }
 
-pub fn ocr_languages_blocking() -> Result<Vec<String>, String> {
-    call::<OcrLanguagesResult>(
-        &OCR,
-        "ocrLanguages",
-        json!({}),
-        Duration::from_secs(5),
-        None,
-        None,
-        false,
-    )
-    .map(|result| result.languages)
-}
-
-/// Starts `engine` in the OCR process and returns the language Windows OCR
-/// resolved, or `None` for PP-OCRv6, which takes no language.
-pub fn ocr_initialize_blocking(
-    engine: meowcal_core::ocr::Engine,
-    language: Option<String>,
-    max_threads: Option<u8>,
-) -> Result<Option<String>, String> {
-    let mut params = json!({"engine":engine,"language":language});
-    if let Some(threads) = max_threads {
-        params["maxThreads"] = threads.into();
-    }
-    call::<OcrInitializeResult>(
-        &OCR,
-        "ocrInitialize",
-        params,
-        Duration::from_secs(5),
-        None,
-        None,
-        false,
-    )
-    .map(|result| result.resolved_language)
-}
-
-pub async fn ocr_recognize(
-    params: OcrRecognizeParams,
-    payload: Vec<u8>,
-) -> Result<OcrRecognizeResult, String> {
-    let timeout = Duration::from_millis(params.timeout_ms.min(30_000) + 2_000);
-    call_async(
-        &OCR,
-        "ocrRecognizeBgra",
-        Request::ocr(params, payload)?,
-        timeout,
-        None,
-        false,
-    )
-    .await
-}
-
 pub fn owned_pid() -> Option<u32> {
     TRANSLATION
         .get()
@@ -202,6 +157,7 @@ pub fn shutdown_owned() {
     invalidate_readiness();
     shutdown_slot(&TRANSLATION, &TRANSLATION_KILL);
     shutdown_slot(&OCR, &OCR_KILL);
+    shutdown_slot(&PACK_INSTALL, &PACK_INSTALL_KILL);
 }
 
 /// Stops Core so the next request starts one with a changed configuration.
@@ -352,6 +308,8 @@ fn kill_slot_for(
 ) -> &'static OnceLock<Mutex<Option<Arc<KillSwitch>>>> {
     if std::ptr::eq(slot, &TRANSLATION) {
         &TRANSLATION_KILL
+    } else if std::ptr::eq(slot, &PACK_INSTALL) {
+        &PACK_INSTALL_KILL
     } else {
         &OCR_KILL
     }

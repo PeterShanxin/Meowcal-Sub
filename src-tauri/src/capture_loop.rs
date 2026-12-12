@@ -21,8 +21,7 @@ pub(crate) fn launch(
     selection: CaptureSelection,
     session_id: u64,
     config: AppConfig,
-    reader: crate::ocr::SessionReader<'static>,
-    prepared_ocr: Option<crate::ocr::CoreOcr>,
+    mut ocr: crate::ocr::ReadingSession,
 ) {
     let pipeline_clock = Arc::clone(&state.pipeline_clock);
     let scale_factor = selection.monitor.scale_factor;
@@ -86,8 +85,6 @@ pub(crate) fn launch(
             SessionStatus::new(app.clone(), session_id, stop_rx.clone(), pacer.period());
 
         info!("Translation loop started");
-        info!("Initializing OCR engine (language={})", source_language);
-
         #[cfg(target_os = "windows")]
         {
             use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
@@ -96,12 +93,7 @@ pub(crate) fn launch(
             }
         }
 
-        let Some(ocr) =
-            prepared_ocr.or_else(|| crate::pipeline_ocr::open(&app, reader, session_id))
-        else {
-            return;
-        };
-        let ocr = ocr.for_capture_scale(scale_factor);
+        ocr.client = ocr.client.for_capture_scale(scale_factor);
 
         let translator = crate::pipeline_translation::Translator::new(
             app.clone(),
@@ -200,6 +192,20 @@ pub(crate) fn launch(
                 }
             };
             let capture_ms = capture_started.elapsed().as_millis() as u64;
+            #[cfg(feature = "ocr-reader-eval")]
+            if std::env::var_os("MEOWCAL_EVAL_TRACE").is_some()
+                && !crate::reader_eval::visible(&capture_result)
+            {
+                crate::reader_eval::read(
+                    token.capture_id,
+                    captured_at,
+                    capture_started.elapsed(),
+                    None,
+                    &capture_result,
+                );
+                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
+                continue;
+            }
 
             if *stop_rx.borrow() {
                 info!("🛑 Stop signal received, aborting current frame");
@@ -222,7 +228,7 @@ pub(crate) fn launch(
                     session_id,
                     token.capture_id,
                     &capture_result,
-                    recognition_mode.recognize(&ocr, frame_data, frame_width, frame_height),
+                    recognition_mode.recognize(&ocr.client, frame_data, frame_width, frame_height),
                 ),
                 &mut stop_rx,
             )
@@ -234,12 +240,30 @@ pub(crate) fn launch(
                 Ok(result) => result,
                 Err((error, what)) => {
                     warn!("⚠️ {}: {}", what, error);
-                    activity.recognition_failed(token);
+                    match ocr.recover(&error, scale_factor).await {
+                        Some(reader) => {
+                            let _ = app.emit(
+                                "session-reader-changed",
+                                serde_json::json!({"sessionId":session_id,
+                                "sourceLanguage":source_language, "recognition":reader}),
+                            );
+                            activity.interrupt();
+                        }
+                        None => activity.recognition_failed(token),
+                    }
                     sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
                     continue;
                 }
             };
             let ocr_ms = ocr_started.elapsed().as_millis() as u64;
+            #[cfg(feature = "ocr-reader-eval")]
+            crate::reader_eval::read(
+                token.capture_id,
+                captured_at,
+                capture_started.elapsed(),
+                Some(&ocr_result.text),
+                &capture_result,
+            );
             let sample_ms = pacer.observed_interval(frame_started).as_millis() as u64;
             let previous_period = pacer.period();
             pacer.observe_work(frame_started.elapsed());

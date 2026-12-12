@@ -94,10 +94,14 @@ async fn pack_requests_report_unknown_missing_and_damaged_without_installing() {
         .await
         .unwrap();
     let packs = catalog["packs"].as_array().unwrap();
-    assert_eq!(packs.len(), 7);
+    assert_eq!(packs.len(), 8);
     assert!(packs.iter().all(|p| p["installed"] == false));
+    let arabic = packs.iter().find(|p| p["id"] == "arabic").unwrap();
+    assert_eq!(arabic["tags"], json!(["ar", "fa", "ur", "ug"]));
+    assert_eq!(arabic["script"], "Arab");
     for (method, id, code) in [
-        ("ocrInitialize", "arabic", "OCR_PACK_UNKNOWN"),
+        ("ocrInitialize", "arabic", "OCR_PACK_NOT_INSTALLED"),
+        ("ocrInitialize", "unknown", "OCR_PACK_UNKNOWN"),
         ("ocrRecognizeBgra", "korean", "OCR_PACK_NOT_INSTALLED"),
         ("ocrRecognizeBgra", "../unknown", "OCR_PACK_UNKNOWN"),
         ("ocrInitialize", "th", "OCR_PACK_NOT_INSTALLED"),

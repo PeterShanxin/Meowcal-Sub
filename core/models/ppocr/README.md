@@ -20,7 +20,7 @@ model is a recognition behaviour change: rerun the stability comparison in
 The [pack manifest](../../config/ocr-packs.v1.json) pins each official ONNX
 model, its source YAML and the JSON dictionary in [packs](packs/).
 Core embeds the JSON and downloads only the ONNX. PaddlePaddle distributes
-all seven models and dictionaries under Apache-2.0.
+these models and dictionaries under Apache-2.0.
 
 To reproduce a dictionary with Node and js-yaml 3 or 4, verify the pinned
 `inference.yml` size and SHA-256, then run the following in its directory.

@@ -1,5 +1,9 @@
 # Real-time subtitle policy replay
 
+The [reader admission runner](../ocr-readers/README.md) selects a real reader
+and uses `reader_score.py` here to align the native reads and delivered
+overlay cues with video frames. The policy replay below simulates recognition.
+
 Run on Windows with Git and the repository Rust toolchain:
 
 ```powershell

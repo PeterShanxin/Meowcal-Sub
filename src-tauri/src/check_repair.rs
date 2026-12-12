@@ -13,7 +13,7 @@ pub async fn check_repair(
         .session_lifecycle
         .try_lock_for_maintenance(|| state.is_translation_running())?;
     let config = state.loaded_config().await?;
-    let source = config.source_language;
+    let source = &config.source_language;
     let require = config.translation.local_engine.model.is_some();
     let progress_app = app.clone();
     let progress = Arc::new(move |line: String| {
@@ -22,14 +22,13 @@ pub async fn check_repair(
     let recognition = async {
         let source = crate::language_catalog::get()
             .await?
-            .resolve(&source)
+            .resolve(source)
             .ok_or("OCR_LANGUAGE_UNAVAILABLE")?;
-        let reader = ocr::SessionReader::for_language(config.translation.ocr.engine, source)?;
-        let recognizer = tauri::async_runtime::spawn_blocking(move || reader.open())
-            .await
-            .map_err(|error| error.to_string())?
-            .map_err(|error| error.to_string())?;
+        let recognizer = ocr::ReaderPlan::for_language(&config.translation, source)
+            .open()
+            .await?;
         recognizer
+            .client
             .recognize_without_preprocessing(&[0u8; 32 * 32 * 4], 32, 32)
             .await
             .map(|_| ())
@@ -59,7 +58,7 @@ pub async fn check_repair(
     });
     report["recognition"] = match recognition {
         Ok(()) => json!({"state":"healthy"}),
-        Err(detail) if detail.contains("OCR_LANGUAGE_UNAVAILABLE") => {
+        Err(detail) if detail == "windowsLanguageMissing" => {
             json!({"state":"needsLanguage", "detail":detail})
         }
         Err(detail) => json!({"state":"failed", "detail":detail}),

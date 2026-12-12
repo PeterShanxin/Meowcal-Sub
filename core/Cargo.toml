@@ -16,10 +16,12 @@ path = "src/main.rs"
 default = ["ppocr"]
 # PP-OCRv6 recognition. Consumers that link only Core's protocol types turn it
 # off to skip compiling the inference runtime and embedding the models.
-ppocr = ["dep:rten", "dep:rten-tensor"]
+ppocr = ["dep:icu_normalizer", "dep:icu_properties", "dep:rten", "dep:rten-tensor"]
 
 [dependencies]
 fs2 = "0.4"
+icu_normalizer = { version = "2.3", optional = true, default-features = false, features = ["compiled_data"] }
+icu_properties = { version = "2.3", optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "stream"] }
 rten = { version = "0.28", optional = true, default-features = false, features = ["onnx_format"] }
 rten-tensor = { version = "0.28", optional = true }

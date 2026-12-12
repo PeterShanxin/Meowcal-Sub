@@ -6,6 +6,10 @@ combine layers when one test cannot explain the result.
 
 ## Choose a validation layer
 
+Use the [per-language reader gate](ocr-readers/README.md) for source admission.
+It measures authored, burned-in video through the native application and
+compares the translated cues received by its overlay.
+
 Each layer answers a different question. A pass in one layer is not evidence
 for another.
 

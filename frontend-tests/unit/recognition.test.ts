@@ -1,6 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { applyRecognition, profileOf, profiles } from "../../src/ui/recognition";
+import { describe, expect, it, vi } from "vitest";
+import {
+  applyRecognition,
+  profileOf,
+  profiles,
+  forSettings,
+  upgradeHint,
+  packLabel,
+  dismissalKey,
+} from "../../src/ui/recognition";
 import { defaultSettings } from "../../src/ui/settings-defaults";
+
+vi.stubGlobal("window", {
+  OcrLanguageTags: {
+    isOcrLanguageAvailable: (installed: ReadonlySet<string>, tag: string) => installed.has(tag),
+  },
+});
 
 function settings() {
   return structuredClone(defaultSettings);
@@ -19,10 +33,71 @@ describe("recognition profiles", () => {
     expect(profileOf(chosen)).toBe("compatibility");
   });
 
-  it("reports a mixed choice as custom and leaves the other choice alone", () => {
+  it("keeps the reader profile when only CPU-only changes", () => {
+    for (const choice of ["automatic", undefined] as const) {
+      const chosen = settings();
+      chosen.translation.ocr.choice = choice;
+      applyRecognition(chosen, { cpuOnly: true });
+      expect(chosen.translation.ocr.engine).toBe("ppOcrV6");
+      expect(chosen.translation.localEngine.cpuOnly).toBe(true);
+      expect(chosen.translation.ocr.choice).toBe(choice);
+      expect(profileOf(chosen)).toBe(choice ? "automatic" : "custom");
+      chosen.sourceLanguage = "ko";
+      expect(forSettings(chosen, new Set(["ko-KR"])).ready).toBe(true);
+      chosen.sourceLanguage = "ru";
+      expect(forSettings(chosen, new Set()).offer?.id).toBe("eslav");
+    }
+  });
+
+  it("reports an older mixed choice as custom", () => {
     const mixed = settings();
-    applyRecognition(mixed, { cpuOnly: true });
-    expect(mixed.translation.ocr.engine).toBe("ppOcrV6");
+    mixed.translation.ocr.choice = "unknown";
+    mixed.translation.localEngine.cpuOnly = true;
     expect(profileOf(mixed)).toBe("custom");
   });
+});
+
+it("keeps an Advanced engine custom even when the engine and CPU match Automatic", () => {
+  const chosen = settings();
+  applyRecognition(chosen, { engine: "ppOcrV6" });
+  expect(profileOf(chosen)).toBe("custom");
+  chosen.sourceLanguage = "ko";
+  expect(forSettings(chosen, new Set(["ko-KR"]))).toMatchObject({
+    ready: false,
+    offer: undefined,
+    windowsTag: undefined,
+  });
+});
+
+it("offers the admitted pack with its download size when no reader can start", () => {
+  const chosen = settings();
+  chosen.sourceLanguage = "ru";
+  const { ready, offer } = forSettings(chosen, new Set(["en-US"]));
+  expect(ready).toBe(false);
+  expect(offer?.id).toBe("eslav");
+  expect(packLabel(offer!)).toBe(`Install reader (${(offer!.size / 1e6).toFixed(1)} MB)`);
+  applyRecognition(chosen, profiles.compatibility);
+  expect(forSettings(chosen, new Set())).toMatchObject({ ready: false, offer: undefined });
+});
+
+it("limits measured hints to a live automatic fallback, and remembers each language separately", () => {
+  const hidden = new Set<string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => (hidden.has(key) ? "1" : null) });
+  const session = {
+    profile: "automatic" as const,
+    reader: "windows:ru-RU",
+    choiceOrigin: "user" as const,
+    reason: "packMissing",
+    sourceLanguage: "ru",
+  };
+  expect(upgradeHint("ru", session)?.message).toContain("100%");
+  expect(upgradeHint("ru", { ...session, profile: "custom" })).toBeUndefined();
+  expect(upgradeHint("ru", { ...session, reader: "pack:eslav" })).toBeUndefined();
+  expect(upgradeHint("ru", { ...session, reason: "initFailed" })?.pack.id).toBe("eslav");
+  expect(upgradeHint("ru")).toBeUndefined();
+  expect(upgradeHint("ko", { ...session, sourceLanguage: "ko" })).toBeUndefined();
+  hidden.add(dismissalKey("ru"));
+  expect(upgradeHint("ru", session)).toBeUndefined();
+  expect(upgradeHint("uk", { ...session, sourceLanguage: "uk" })?.message).toContain("97.7%");
+  vi.unstubAllGlobals();
 });

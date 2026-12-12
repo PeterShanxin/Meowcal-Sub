@@ -282,24 +282,7 @@ pub async fn start_translation(
     request_id: Option<String>,
     shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
 ) -> Result<(), overlay::preparation::StartError> {
-    let id = request_id.as_deref();
-    let mut preparation = state
-        .session_lifecycle
-        .lock_for_start(id, &state.startup_gate)
-        .await?;
-    let config = lock_or_recover(&state.config).clone();
-    let reader = crate::session_languages::reader_for_start(&config).await?;
-    let selection =
-        overlay::preparation::for_capture(&app, &state, &mut preparation, id, shortcut_monitor)
-            .await?;
-    let session_id = state.pipeline_clock.begin_session();
-    preparation.started(
-        &app,
-        &state.pipeline_clock,
-        crate::active_session::ActiveSession::new(session_id, request_id, config.clone()),
-    )?;
-    crate::capture_loop::launch(app, &state, selection, session_id, config, reader, None);
-    Ok(())
+    crate::session_languages::start(app, state, request_id, shortcut_monitor).await
 }
 
 /// Stop the translation process

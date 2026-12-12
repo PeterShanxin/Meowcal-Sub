@@ -105,7 +105,7 @@ export default {
           {
             term: "Translate between the languages you watch in",
             detail:
-              "Read Simplified or Traditional Chinese, Japanese, Korean, English, Spanish, French and German subtitles. Translate into 36 languages, including Indonesian. Quality varies by language pair.",
+              "Read Simplified or Traditional Chinese, Japanese, Korean, English, Spanish, French and German subtitles. Translate into 36 languages, including Indonesian. The upcoming version reads 22 subtitle sources; six use optional reader downloads. Quality varies by language pair.",
           },
           {
             term: "Translate readable text beyond subtitles",
@@ -136,7 +136,7 @@ export default {
           {
             title: "Uses the network",
             items: [
-              "Engine and model downloads for setup or repair",
+              "Engine and model downloads for setup or repair, and subtitle readers you choose to install",
               "Windows recognition-language installation when needed",
               "Application update checks and downloads",
               "Before sending feedback, the app shows what anyone can see on GitHub. Only maintainers can open encrypted diagnostics. The service deletes its encrypted copy 30 days after the issue closes.",

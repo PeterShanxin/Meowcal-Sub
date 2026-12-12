@@ -32,6 +32,7 @@ struct Dictionary {
 #[derive(Clone, Deserialize)]
 pub(crate) struct Pack {
     pub id: String,
+    pub script: String,
     pub model: Pin,
     dictionary: Dictionary,
     tags: Vec<String>,
@@ -68,6 +69,7 @@ impl Pack {
             "devanagari.dict.json" => include_str!("../models/ppocr/packs/devanagari.dict.json"),
             "ta.dict.json" => include_str!("../models/ppocr/packs/ta.dict.json"),
             "te.dict.json" => include_str!("../models/ppocr/packs/te.dict.json"),
+            "arabic.dict.json" => include_str!("../models/ppocr/packs/arabic.dict.json"),
             _ => return Err("OCR_PACK_DAMAGED: unknown embedded dictionary".into()),
         })
     }
@@ -117,6 +119,7 @@ pub(crate) fn catalog(root: &Path) -> Result<Vec<Value>, String> {
                 "id": pack.id,
                 "size": pack.model.size,
                 "tags": pack.tags,
+                "script": pack.script,
                 "license": pack.license,
                 "installed": pack.installed(root)?
             }))
@@ -155,8 +158,16 @@ mod manifest_tests {
             ("devanagari", 568),
             ("ta", 513),
             ("te", 540),
+            ("arabic", 747),
         ];
         assert_eq!(PACKS.len(), expected.len());
+        for language in &crate::language_catalog::LanguageCatalog::shipped().languages {
+            for reader in &language.readers {
+                if let crate::language_catalog::Reader::Pack { id, .. } = reader {
+                    assert!(lookup(id).unwrap().tags.contains(&language.tag));
+                }
+            }
+        }
         let spike = include_str!("../../docs/plans/2026-12-11-ocr-language-pack-spike.md");
         for (id, count) in expected {
             let pack = lookup(id).unwrap();
@@ -195,13 +206,11 @@ mod manifest_tests {
                 assert!(revision.bytes().all(|c| c.is_ascii_hexdigit()));
             }
             for tag in &pack.tags {
-                assert_eq!(
-                    crate::language_catalog::LanguageCatalog::shipped()
-                        .resolve(tag)
-                        .unwrap()
-                        .tag,
-                    *tag
-                );
+                let language = crate::language_catalog::LanguageCatalog::shipped()
+                    .resolve(tag)
+                    .unwrap();
+                assert_eq!(language.tag, *tag);
+                assert_eq!(language.script, pack.script);
             }
         }
     }

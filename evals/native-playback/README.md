@@ -1,5 +1,9 @@
 # Native playback regression
 
+For a language comparison, the [reader admission runner](../ocr-readers/README.md)
+drives `reader-player.html` and `reader-leg.mjs` here. Select a reader with
+`--tag ru --reader pack:eslav` or omit both options for the matrix.
+
 Generate an authored MP4 with burned-in subtitles and its cue manifest.
 The same source cues also run in the [native band fixture](../band-gate/README.md).
 This adds real video decoding and player behavior, not a recording of the

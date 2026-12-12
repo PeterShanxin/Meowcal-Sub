@@ -77,8 +77,8 @@ async fn manage(
 }
 
 #[tokio::test]
-#[ignore = "requires the seven pinned OCR spike models"]
-async fn real_pack_models_match_all_seven_dictionaries() {
+#[ignore = "requires the pinned OCR spike models and frames"]
+async fn real_pack_models_match_their_dictionaries() {
     let frames: Vec<Frame> =
         serde_json::from_slice(&std::fs::read(spike().join("frames.json")).unwrap()).unwrap();
     let base = Base::new();
@@ -105,6 +105,7 @@ async fn real_pack_models_match_all_seven_dictionaries() {
             "eslav" => "ru",
             "cyrillic" => "kk",
             "devanagari" => "hi",
+            "arabic" => "ar",
             id => id,
         };
         let mut samples = Vec::new();

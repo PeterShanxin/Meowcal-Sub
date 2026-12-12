@@ -69,9 +69,19 @@ pub struct PromptName {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Reader {
     /// A recognizer compiled into Core.
-    Embedded { id: String, evidence: Evidence },
+    Embedded {
+        id: String,
+        evidence: Evidence,
+    },
+    Pack {
+        id: String,
+        evidence: Evidence,
+    },
     /// Windows OCR; `tag` is the `language` value for `ocrInitialize`.
-    Windows { tag: String, evidence: Evidence },
+    Windows {
+        tag: String,
+        evidence: Evidence,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

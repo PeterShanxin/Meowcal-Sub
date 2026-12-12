@@ -9,7 +9,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if !(8..=9).contains(&args.len()) {
         return Err(
-            "Usage: ocr_benchmark FRAME WIDTH HEIGHT LANGUAGE|ppOcrV6 POLICY RUNS WARMUP OUTPUT [INTERVAL_MS]".into(),
+            "Usage: ocr_benchmark FRAME WIDTH HEIGHT LANGUAGE|ppOcrV6|pack:ID POLICY RUNS WARMUP OUTPUT [INTERVAL_MS]".into(),
         );
     }
     let pixels = std::fs::read(&args[0])?;
@@ -22,13 +22,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let interval = Duration::from_millis(args.get(8).map(|s| s.parse()).transpose()?.unwrap_or(0));
     let output = PathBuf::from(&args[7]);
-    meowcal_sub::core_client::register_headless(Some(output.with_extension("storage")), vec![])?;
+    let storage = std::env::var_os("MEOWCAL_BENCH_STORAGE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| output.with_extension("storage"));
+    meowcal_sub::core_client::register_headless(Some(storage), vec![])?;
     let _shutdown = scopeguard::guard((), |_| meowcal_sub::core_client::shutdown_owned());
     let initialized = Instant::now();
-    let ocr = if args[3] == "ppOcrV6" {
-        CoreOcr::pp_ocr()?
-    } else {
-        CoreOcr::with_language(&args[3])?
+    let ocr = match args[3].as_str() {
+        "embedded" | "ppOcrV6" => CoreOcr::pp_ocr()?,
+        selector if selector.starts_with("pack:") => {
+            CoreOcr::pp_reader(selector.strip_prefix("pack:"))?
+        }
+        tag => CoreOcr::with_language(tag)?,
     };
     let initialization_ms = initialized.elapsed().as_secs_f64() * 1000.0;
     let mut samples = Vec::with_capacity(runs);

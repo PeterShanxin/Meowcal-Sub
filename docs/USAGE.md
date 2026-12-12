@@ -89,6 +89,14 @@ offers **Install recognition language** before you start.
 
 **36 translation targets.** Original subtitles can be in Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French or German. You can translate into any of those eight, or into Arabic, Bengali, Burmese, Cantonese, Czech, Dutch, Filipino, Gujarati, Hebrew, Hindi, Indonesian, Italian, Khmer, Malay, Marathi, Persian, Polish, Portuguese, Russian, Tamil, Telugu, Thai, Tibetan, Turkish, Ukrainian, Urdu, Uyghur or Vietnamese. Translation quality varies by language pair. Kazakh and Mongolian are held back until HY-MT reliably writes them in Cyrillic. If either is already saved, Start uses that target. A line in the wrong script can still be rejected after a retry. [x64 test results](evidence/2026-12-11-hy-mt-targets-x64.md)
 
+**Reader choice.** In **Automatic**, each source language starts with its preferred reader. If the built-in reader cannot start, subtitles use Windows OCR for the same language when that language is installed, and Home names the reader in use and the reason, including when this happens during a session. **Compatibility** uses Windows OCR and CPU translation. Choosing **Text recognition** under **Advanced** keeps that engine for the session.
+
+If Start cannot open a reader, Home says why. Install the Windows recognition language it names, or open **Check & Repair** when the reader cannot start. If the selected engine cannot read the source language, choose **Automatic** or another source language.
+
+**Unreleased · 22 subtitle sources.** The built-in reader handles Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese. Korean uses Windows OCR. Kazakh and Mongolian share a Cyrillic reader download. Russian and Ukrainian share another. Tamil and Thai each have their own download. [x64 reader results](evidence/2026-12-12-ocr-reader-intervals-x64.md)
+
+**Unreleased · reader downloads.** In **Automatic**, Home shows the size of a reader download before you accept it, and you can dismiss the download hint for a source language. When a pack is the only reader, install it before starting. When the reader files fail verification, choose **Download reader again**.
+
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
 
@@ -234,11 +242,11 @@ languages, subtitle style, and other preferences before editing.
 | **Appearance → Reduce motion** | Replaces springs, slides, and fades with instant changes. Windows' own reduce-motion setting has the same effect (upcoming release). | Turn it on if movement distracts you. |
 | **Translate any text** | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default. | Turn it on for slides or apps. Keep it off for video: it also admits watermarks, timers, and scene text. |
 | **Keep names consistent** | Sends recent lines as context so names and terms stay consistent. Off by default. | Leave it off unless names change between lines; context can make the model repeat an earlier line. |
-| **Profile → Automatic** | Reads with PP-OCRv6. A calibration-capable Core measures the available translation backends on your PC. | The default for most PCs. |
+| **Profile → Automatic** | Starts the first available reader tested for the source language. A calibration-capable Core measures the available translation backends on your PC. | The default for most PCs. |
 | **Profile → Compatibility** | Reads with Windows OCR and translates on the CPU. | Use it when translations are garbled, the graphics driver misbehaves, or the PC stalls. |
-| **Profile → Custom** | Shown when a choice under **Advanced** differs from both profiles. | Not selectable; choose a profile to return to it. |
-| **Advanced → Text recognition** | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. Korean subtitles always use Windows OCR. | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads. |
-| **Advanced → Run the engine on CPU only** | Starts translation without GPU offload. Changing it restarts the engine. | Use it for garbled output or stalls while keeping PP-OCRv6. Translation can be slower. |
+| **Profile → Custom** | Shown after you choose a recognition engine under **Advanced**, and for settings saved by earlier versions that mix the two profiles. | Select Automatic or Compatibility to return to that preset. |
+| **Advanced → Text recognition** | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. Choose Windows OCR for Korean. If it cannot read the source language, Home says why. | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads. |
+| **Advanced → Run the engine on CPU only** | Starts translation without GPU offload. Changing it restarts the engine. | Use it for garbled output or stalls. Your recognition profile stays the same. Translation can be slower. |
 | **Advanced → Recognition quality** | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**. | Use **Accurate** for hard-to-read text if your PC has spare capacity. |
 | **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release). | Run it at any time. It tries local recovery first and offers **Download needed files** when required. |
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
@@ -471,7 +479,7 @@ For subtitle-file search and playback-aligned sessions, see
 
 OCR and translation can run offline after the local engine is installed, and
 after the Windows recognition language is installed when Windows OCR is used.
-Setup, repair downloads, missing Windows language components, and update
+Setup, repair downloads, subtitle reader packs you choose to download, missing Windows language components, and update
 checks/downloads use the network. Your video service has its own connectivity
 requirements.
 
