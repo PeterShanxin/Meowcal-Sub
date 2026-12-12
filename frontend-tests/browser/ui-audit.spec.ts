@@ -258,7 +258,18 @@ test("Setup lists optional readers for a built-in source and omits installed pac
 }) => {
   await page.setViewportSize({ width: 560, height: 430 });
   await readerDownloads(page, "zh-CN", ["eslav"]);
-  const toggle = page.getByRole("button", { name: /Subtitle readers/ });
+  const builtIn = page.locator("summary").filter({ hasText: "Built-in subtitle languages (15)" });
+  await expect(builtIn).toContainText("No download needed");
+  const names = page.locator(".setup-built-in p");
+  await expect(names).toBeHidden();
+  await builtIn.press("Enter");
+  await expect(names).toBeVisible();
+  await expect(names).toContainText("Japanese");
+  await expect(names).not.toContainText(/Russian|Korean|Arabic/);
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.13 GB");
+  await builtIn.press("Space");
+  await expect(names).toBeHidden();
+  const toggle = page.getByRole("button", { name: /Extra subtitle packs \(optional\)/ });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("checkbox", { name: "Select all" })).not.toBeChecked();
   await toggle.press("Enter");
@@ -271,6 +282,7 @@ test("Setup lists optional readers for a built-in source and omits installed pac
   await expect(readers.locator("input:checked")).toHaveCount(4);
   await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.17 GB");
   await expect(readers.getByRole("checkbox", { name: "Thai" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /I agree/ })).toBeInViewport({ ratio: 1 });
   expect(
     await page.locator(".wizard-content").evaluate((el) => el.scrollWidth <= el.clientWidth),
   ).toBe(true);
@@ -278,14 +290,17 @@ test("Setup lists optional readers for a built-in source and omits installed pac
 
 test("Setup omits the reader group when all packs are installed", async ({ page }) => {
   await readerDownloads(page, "ru", ["cyrillic", "eslav", "ta", "th", "korean"]);
-  await expect(page.getByRole("button", { name: /Subtitle readers/ })).toHaveCount(0);
+  await expect(page.getByText("Built-in subtitle languages (15)")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Extra subtitle packs \(optional\)/ })).toHaveCount(
+    0,
+  );
   await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.13 GB");
 });
 
 test("Setup preselects one shared pack and honors changes across Back", async ({ page }) => {
   await page.setViewportSize({ width: 680, height: 500 });
   await readerDownloads(page, "ru");
-  const toggle = page.getByRole("button", { name: /Subtitle readers/ });
+  const toggle = page.getByRole("button", { name: /Extra subtitle packs \(optional\)/ });
   await expect(toggle).toContainText("Russian and Ukrainian");
   await toggle.click();
   await expect(page.getByRole("checkbox", { name: /I agree/ })).toBeInViewport({ ratio: 1 });

@@ -7,6 +7,7 @@ import {
   preferDisplayLanguage,
   progressText,
   engineItems,
+  builtInSubtitleLanguages,
   included,
   readerItems,
   stepsFor,
@@ -36,7 +37,7 @@ describe("setup plan", () => {
       ["runtime", 0, false],
       ["model", 1_133_080_512, false],
     ]);
-    expect(items[0].detail).toBe("Included with the app");
+    expect(items[0].detail).toBe("");
   });
 
   it("lists a downloaded runtime with its size", () => {
@@ -54,6 +55,16 @@ describe("setup plan", () => {
   it("falls back to the model's known size when Core cannot report sizes", () => {
     const [, model] = engineItems(null);
     expect(model).toMatchObject({ bytes: 1_133_080_512, approximate: true });
+  });
+
+  it("counts each embedded subtitle language once, in the interface language", () => {
+    const builtIn = builtInSubtitleLanguages();
+    expect(builtIn).toHaveLength(15);
+    expect(new Set(builtIn).size).toBe(15);
+    expect(builtIn).toContain("Filipino");
+    expect(builtIn).not.toContain("Korean");
+    confirmUiLanguage("zh-CN");
+    expect(builtInSubtitleLanguages()).toContain("日语");
   });
 
   it("preselects only a missing reader needed by the chosen language", () => {
