@@ -8,7 +8,7 @@ import {
 } from "./languages";
 import type { PackOffer } from "./recognition";
 import { stallText, transferText } from "./recognition-packs";
-import { packTransfer, setupProgress, type PackTransfer } from "./setup-progress";
+import { automaticStep, packTransfer, setupProgress, type PackTransfer } from "./setup-progress";
 
 /** Written by `InitialSetup` once Setup completes. */
 export const SETUP_DONE_KEY = "meowcal.setupAcknowledged";
@@ -153,6 +153,20 @@ export function itemProgress(
   return percent ? { id, percent: Math.min(100, Number(percent[1])) } : { id };
 }
 
+/** Plain words for a Core install line, or null for a status-only line. */
+function lineText(line: string): string | null {
+  return setupProgress(line) ?? automaticStep(line) ?? null;
+}
+
+/**
+ * Core's backend comparison runs after the optional acceleration and measures
+ * it, so it stays on that row, or on the model row when there is none.
+ */
+function calibrationItem(rows: Readonly<Record<string, ItemProgress>>): ItemId | null {
+  if (!("acceleration" in rows)) return "model";
+  return rows.acceleration.state === "skipped" ? null : "acceleration";
+}
+
 /**
  * Applies a Core line to the rows. An item that becomes active completes every
  * earlier engine item, because Core installs them in this order.
@@ -162,7 +176,8 @@ export function applyLine(
   order: readonly ItemId[],
   line: string,
 ): Record<string, ItemProgress> | null {
-  const update = itemProgress(line);
+  const calibration = automaticStep(line) === undefined ? null : calibrationItem(rows);
+  const update = itemProgress(line) ?? (calibration && { id: calibration });
   if (!update || !(update.id in rows)) return null;
   const previous = rows[update.id];
   const next: Record<string, ItemProgress> = {
@@ -172,7 +187,7 @@ export function applyLine(
       : {
           state: "active",
           percent: update.percent ?? previous.percent,
-          line: setupProgress(line) === null ? previous.line : line,
+          line: lineText(line) === null ? previous.line : line,
         },
   };
   for (const id of order.slice(0, order.indexOf(update.id))) {
@@ -198,7 +213,7 @@ export function progressText(item: ItemProgress, bytes = 0): string {
   if (item.state === "failed") return t("Failed");
   if (item.state === "waiting") return t("Waiting");
   if (item.transfer) return stallText(item.transfer) ?? transferText(bytes, item.transfer);
-  return (item.line && setupProgress(item.line)) || t("Preparing…");
+  return (item.line && lineText(item.line)) || t("Preparing…");
 }
 
 /**

@@ -131,6 +131,33 @@ describe("setup item progress", () => {
     expect(progressText(rows.model)).toBe("Checking the engine…");
   });
 
+  it("shows the backend comparison on the acceleration row after its download", () => {
+    let rows = applyLine(waiting(), order, "Acceleration 2/2: 100%")!;
+    rows = applyLine(rows, order, "Checking Automatic translation performance...")!;
+    rows = applyLine(rows, order, "Automatic trial: 2/3")!;
+    expect(rows.model.state).toBe("done");
+    expect(rows.acceleration).toMatchObject({ state: "active", percent: 100 });
+    expect(progressText(rows.acceleration)).toBe("Testing translation performance · option 2 of 3");
+  });
+
+  it("shows the backend comparison on the model row without acceleration", () => {
+    const rows = applyLine(
+      { runtime: { state: "done" }, model: { state: "active", percent: 100 } },
+      ["runtime", "model"],
+      "Checking Automatic translation performance...",
+    )!;
+    expect(progressText(rows.model)).toBe("Checking translation performance…");
+  });
+
+  it("leaves skipped acceleration alone during the backend comparison", () => {
+    const rows = applyLine(
+      waiting(),
+      order,
+      "The existing translation runtime is ready; Snapdragon acceleration is unavailable.",
+    )!;
+    expect(applyLine(rows, order, "Automatic trial: 1/2")).toBeNull();
+  });
+
   it("keeps the last percent and wording through status-only lines", () => {
     let rows = applyLine(waiting(), order, "Model: 40% (ETA: 90s)")!;
     rows = applyLine(rows, order, "Model download waiting for data.")!;
