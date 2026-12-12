@@ -136,9 +136,19 @@ pub fn ready_blocking(timeout: Duration) -> Result<CoreStatus, String> {
     call(&TRANSLATION, "ready", json!({}), timeout, None, None, false)
 }
 
-pub async fn ready(timeout: Duration) -> Result<CoreStatus, String> {
+pub type Progress = Arc<dyn Fn(String) + Send + Sync>;
+
+/// Readiness can include Automatic calibration, so its progress always reaches the
+/// app log as well as `progress`.
+pub async fn ready(timeout: Duration, progress: Option<Progress>) -> Result<CoreStatus, String> {
     recovery::clear_failure();
-    call_async(&TRANSLATION, "ready", json!({}), timeout, None, false).await
+    let report: Progress = Arc::new(move |message: String| {
+        tracing::info!(%message, "Core readiness");
+        if let Some(progress) = &progress {
+            progress(message);
+        }
+    });
+    call_async(&TRANSLATION, "ready", json!({}), timeout, Some(report), false).await
 }
 
 pub async fn complete(request: Value, timeout_ms: u64) -> Result<Value, String> {

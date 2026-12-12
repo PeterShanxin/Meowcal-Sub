@@ -371,6 +371,31 @@ test("first use confirms and starts without returning for a second Start", async
   ).toHaveLength(1);
 });
 
+test("Start names the Automatic trial while the engine is measured", async ({ page }) => {
+  await openMain(page);
+  await page.evaluate(() => (window.sessionTest.holdWarm = true));
+  await page.getByRole("button", { name: "Start with saved area" }).click();
+  await expect
+    .poll(() => page.evaluate(() => typeof window.sessionTest.finishWarm))
+    .toBe("function");
+  await expect(page.locator(".home-description")).toHaveText(
+    "The first start takes a little longer while the engine warms up.",
+  );
+  await page.evaluate(() =>
+    window.sessionTest.emit("engine-ready-progress", "Automatic trial: 2/3"),
+  );
+  await expect(page.locator(".home-description")).toHaveText(
+    "Testing translation performance · option 2 of 3",
+  );
+  await page.evaluate(() => window.sessionTest.emit("engine-ready-progress", "Runtime: 35%"));
+  await expect(page.locator(".home-description")).toHaveText(
+    "Testing translation performance · option 2 of 3",
+  );
+  await page.evaluate(() => window.sessionTest.finishWarm(true));
+  await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
+  await expect(page.locator(".home-description")).toHaveCount(0);
+});
+
 test("saving an area exits without starting translation", async ({ page }) => {
   await openMain(page, null);
   await page.getByRole("button", { name: "Select subtitle area", exact: true }).click();

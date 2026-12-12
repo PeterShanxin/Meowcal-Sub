@@ -28,7 +28,7 @@ pub async fn ensure_ready(
     _runtime: &ManagedLocalRuntimeConfig,
     timeout: Duration,
 ) -> Result<String, String> {
-    let status = crate::core_client::ready(timeout.max(crate::core_client::READY_TIMEOUT)).await?;
+    let status = crate::core_client::ready(timeout.max(crate::core_client::READY_TIMEOUT), None).await?;
     if !status.ready {
         return Err("ENGINE_NOT_READY".to_string());
     }

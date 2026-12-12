@@ -33,6 +33,22 @@ pub(crate) struct Trial {
     pub cpu_ms: Option<u64>,
 }
 
+impl Trial {
+    /// One stderr line per measured candidate; the app keeps Core stderr in its log.
+    pub(crate) fn log_line(&self) -> String {
+        let measured = |value: Option<u64>, unit: &str| {
+            value.map_or_else(|| "unknown".to_string(), |v| format!("{v} {unit}"))
+        };
+        format!(
+            "Automatic trial {}: latency {} ms, private memory {}, worker CPU {}",
+            self.backend.as_str(),
+            self.latency_ms,
+            measured(self.private_mib, "MiB"),
+            measured(self.cpu_ms, "ms"),
+        )
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ResultSet {
@@ -230,6 +246,21 @@ mod tests {
             private_mib: Some(private_mib),
             cpu_ms: Some(cpu_ms),
         }
+    }
+
+    #[test]
+    fn a_trial_log_line_names_the_backend_and_every_measurement() {
+        assert_eq!(
+            trial(Backend::Gpu, 1058, 1937, 266).log_line(),
+            "Automatic trial gpu: latency 1058 ms, private memory 1937 MiB, worker CPU 266 ms"
+        );
+        let mut unmeasured = trial(Backend::Cpu, 551, 0, 0);
+        unmeasured.private_mib = None;
+        unmeasured.cpu_ms = None;
+        assert_eq!(
+            unmeasured.log_line(),
+            "Automatic trial cpu: latency 551 ms, private memory unknown, worker CPU unknown"
+        );
     }
 
     #[test]

@@ -283,7 +283,7 @@ async fn real_core_active_completion_cancel_preserves_warm_process() {
     );
     register_headless(Some(storage), Vec::new()).expect("register real Core");
     let _shutdown = scopeguard::guard((), |_| shutdown_owned());
-    let status = ready(READY_TIMEOUT).await.expect("ready Core");
+    let status = ready(READY_TIMEOUT, None).await.expect("ready Core");
     assert!(status.ready);
     let pid = owned_pid().expect("owned Core PID");
 
