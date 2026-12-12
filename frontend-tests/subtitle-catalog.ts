@@ -21,7 +21,7 @@ export const subtitleCatalog: SubtitleLanguage[] = registry.languages.map((langu
           tag: r.tag!,
           modes: ["en", "zh-Hans"].includes(language.tag)
             ? ["windows"]
-            : readers.every((r) => r.kind === "windows")
+            : language.tag === "ko" || readers.every((r) => r.kind === "windows")
               ? ["automatic", "windows", "legacyPpOcrV6"]
               : ["automatic", "windows"],
         };
@@ -29,7 +29,7 @@ export const subtitleCatalog: SubtitleLanguage[] = registry.languages.map((langu
         return { kind: "embedded", modes: ["automatic", "ppOcrV6", "legacyPpOcrV6"] };
       return {
         kind: "pack",
-        modes: ["automatic", "legacyPpOcrV6"],
+        modes: language.tag === "ko" ? ["automatic"] : ["automatic", "legacyPpOcrV6"],
         id: r.id!,
         installed: false,
         size: packs.find((p) => p.id === r.id)!.model.size,

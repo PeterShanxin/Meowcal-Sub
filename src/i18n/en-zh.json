@@ -115,7 +115,7 @@
   "None": "无",
   "Windows OCR and CPU translation, for graphics drivers that misbehave": "使用 Windows OCR 和 CPU 翻译，适合显卡驱动异常时使用",
   "Set under Advanced": "已在高级选项中自定义",
-  "Korean subtitles always use Windows OCR, because PP-OCRv6 cannot read Korean.": "韩语字幕始终使用 Windows OCR，因为 PP-OCRv6 不支持韩语。",
+  "Automatic uses the Korean reader pack when installed. Otherwise it tries Windows OCR.": "自动模式优先使用已安装的韩语识别包。没有安装时会尝试使用 Windows OCR。",
   "Profile": "运行方案",
   "Automatic": "自动",
   "Compatibility": "兼容",

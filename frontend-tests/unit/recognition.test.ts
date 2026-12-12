@@ -46,6 +46,7 @@ describe("recognition profiles", () => {
       expect(profileOf(chosen)).toBe(choice ? "automatic" : "custom");
       chosen.sourceLanguage = "ko";
       expect(forSettings(chosen, new Set(["ko-KR"])).ready).toBe(true);
+      expect(forSettings(chosen, new Set()).offer?.id).toBe(choice ? "korean" : undefined);
       chosen.sourceLanguage = "ru";
       expect(forSettings(chosen, new Set()).offer?.id).toBe("eslav");
     }
@@ -97,7 +98,9 @@ it("limits reader offers to a live automatic fallback, and remembers each langua
   expect(upgradeHint("ru", { ...session, reader: "pack:eslav" })).toBeUndefined();
   expect(upgradeHint("ru", { ...session, reason: "initFailed" })?.pack.id).toBe("eslav");
   expect(upgradeHint("ru")).toBeUndefined();
-  expect(upgradeHint("ko", { ...session, sourceLanguage: "ko" })).toBeUndefined();
+  expect(
+    upgradeHint("ko", { ...session, reader: "windows:ko-KR", sourceLanguage: "ko" })?.pack.id,
+  ).toBe("korean");
   hidden.add(dismissalKey("ru"));
   expect(upgradeHint("ru", session)).toBeUndefined();
   expect(upgradeHint("uk", { ...session, sourceLanguage: "uk" })?.pack.id).toBe("eslav");

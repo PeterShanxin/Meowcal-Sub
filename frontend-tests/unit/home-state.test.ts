@@ -109,8 +109,11 @@ describe("recognition readiness", () => {
     expect(deriveHomePresentation(withEngine("windows")).action).toBe("installOcr");
   });
 
-  it("asks for the Windows language pack for Korean even with PP-OCRv6 selected", () => {
-    expect(deriveHomePresentation(withEngine("ppOcrV6", "ko-KR")).action).toBe("installOcr");
+  it("offers the Korean pack in Automatic when Windows cannot read Korean", () => {
+    expect(deriveHomePresentation(withEngine("ppOcrV6", "ko-KR"))).toMatchObject({
+      action: "installOcr",
+      actionLabel: "Install reader (13.4 MB)",
+    });
   });
 });
 
@@ -270,9 +273,12 @@ describe("Home after a recognition language install", () => {
   const missing = { sourceLanguage: "ko-KR" };
   function korean(patch: Partial<UiSnapshot>) {
     const base = snapshot(patch);
+    const settings = structuredClone(base.settings);
+    settings.translation.ocr.engine = "windows";
+    settings.translation.ocr.choice = "custom";
     return {
       ...base,
-      settings: { ...base.settings, ...missing },
+      settings: { ...settings, ...missing },
       ocrLanguages: new Set(["en-US"]),
     };
   }

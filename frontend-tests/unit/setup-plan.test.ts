@@ -88,14 +88,15 @@ describe("setup plan", () => {
       new Map([
         ["eslav", true],
         ["cyrillic", true],
+        ["korean", true],
         ["th", true],
         ["ta", true],
       ]),
     );
     expect(readers.map((row) => row.detail).sort()).toEqual(
-      ["俄语和乌克兰语", "哈萨克语和蒙古语", "泰语", "泰米尔语"].sort(),
+      ["韩语", "俄语和乌克兰语", "哈萨克语和蒙古语", "泰语", "泰米尔语"].sort(),
     );
-    expect(totalBytes(readers)).toBe(31_713_132);
+    expect(totalBytes(readers)).toBe(45_131_919);
   });
 
   it.each([

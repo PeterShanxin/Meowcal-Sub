@@ -123,6 +123,46 @@ fn legacy_and_explicit_choices_on_shipping_languages() {
 }
 
 #[test]
+fn automatic_korean_uses_the_pack_then_falls_back_to_windows() {
+    // The static reply lacks the runtime pack inventory that Core appends on Windows.
+    let mut reply = meowcal_core::language_catalog::reply();
+    reply["packs"] = json!([{"id":"korean","installed":true,"size":13418787}]);
+    let catalog: Catalog = serde_json::from_value(reply).unwrap();
+    let source = catalog.resolve("ko").unwrap();
+    let mut config = TranslationConfig::default();
+    config.ocr.choice = ReaderChoice::Automatic;
+    for failure in [
+        None,
+        Some("packMissing"),
+        Some("packCorrupt"),
+        Some("initFailed"),
+    ] {
+        let mut attempts = vec![];
+        let (_, status) = ReaderPlan::for_language(&config, source)
+            .try_open(None, |reader| {
+                attempts.push(reader.id());
+                if let (SessionReader::Pack("korean"), Some(code)) = (reader, failure) {
+                    return Err(code);
+                }
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(status.reason, failure);
+        if failure.is_some() {
+            assert_eq!(attempts, ["pack:korean", "windows:ko-KR"]);
+        } else {
+            assert_eq!(attempts, ["pack:korean"]);
+        }
+    }
+    config.ocr.choice = ReaderChoice::Unknown;
+    config.local_engine.cpu_only = true;
+    let (_, status) = ReaderPlan::for_language(&config, source)
+        .try_open(None, |_| Ok(()))
+        .unwrap();
+    assert_eq!(status.reader, "windows:ko-KR");
+}
+
+#[test]
 fn reinitialization_advances_from_the_active_reader_only() {
     let catalog = crate::language_catalog::fixture();
     let source = catalog.resolve("ja").unwrap();
