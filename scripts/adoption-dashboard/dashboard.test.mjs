@@ -1,0 +1,270 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { buildUsageViews, percentileBucket } from "./aggregate.mjs";
+import { main } from "./index.mjs";
+import { assertOutsideRepository } from "./paths.mjs";
+import { renderDashboard } from "./render.mjs";
+import { downloadsByChannel, parseCsv, summarizeReleases } from "./sources.mjs";
+import { mergeUsage, parseUsageExport } from "./usage-export.mjs";
+
+const row = (overrides, latency) => ({
+  version: "9.1.0",
+  arch: "x64",
+  source: "xx",
+  target: "yy",
+  profile: "automatic",
+  reader: "reader-alpha",
+  routing: "default",
+  backend: "cpu",
+  fallback: "none",
+  latency,
+  ...overrides,
+});
+
+const exportText = (days) => JSON.stringify({ schema: 1, days });
+const fixture = exportText([
+  {
+    day: "2030-01-01",
+    summaries: 3,
+    sessions: [
+      row({}, [4, 3, 2, 1, 0, 0, 0]),
+      row({ reader: "reader-beta", arch: "arm64", fallback: "slow-start" }, [1, 1, 1, 0, 0, 0, 0]),
+      row({ source: "zz", reader: "reader-rare-marker" }, [2, 1, 0, 0, 0, 0, 0]),
+    ],
+  },
+  {
+    day: "2030-01-02",
+    summaries: 1,
+    sessions: [
+      row({ reader: "reader-beta", arch: "arm64", fallback: "slow-start" }, [0, 0, 2, 0, 0, 0, 1]),
+    ],
+  },
+]);
+const views = () => buildUsageViews(parseUsageExport(fixture));
+
+test("percentiles come from bucket counts", () => {
+  assert.equal(percentileBucket([5, 5, 0, 0, 0, 0, 0], 0.5), "< 500 ms");
+  assert.equal(percentileBucket([5, 5, 0, 0, 0, 0, 0], 0.51), "< 1 s");
+  assert.equal(percentileBucket([0, 0, 0, 0, 0, 3, 9], 0.95), "≥ 8 s");
+  assert.equal(percentileBucket([0, 0, 0, 0, 0, 0, 4], 0.5), null);
+  const view = views().latency.find((c) => c.values[0] === "reader-alpha");
+  assert.deepEqual([view.sessions, view.p50, view.p95], [10, "< 1 s", "< 4 s"]);
+});
+
+test("sessions without latency do not shift percentiles", () => {
+  const beta = views().latency.find((c) => c.values[0] === "reader-beta");
+  assert.equal(beta.sessions, 5);
+});
+
+test("cells under five sessions are removed from views", () => {
+  const v = views();
+  assert.ok(!v.readerBySource.some((c) => c.values.includes("zz")));
+  assert.ok(
+    v.readerBySource.some((c) => c.values.join() === "xx,reader-alpha" && c.sessions === 10),
+  );
+  assert.ok(!v.latency.some((c) => c.values[0] === "reader-rare-marker"));
+  assert.equal(v.fallbacks.find((c) => c.values[0] === "slow-start").sessions, 6);
+});
+
+test("suppressed values are absent from the page source", () => {
+  const html = renderDashboard({
+    usage: views(),
+    github: null,
+    store: null,
+    generatedAt: "2030-01-03T00:00:00Z",
+  });
+  for (const hidden of ["reader-rare-marker", "zz"]) assert.ok(!html.includes(hidden), hidden);
+  assert.ok(html.includes("reader-alpha"));
+  assert.ok(html.includes('id="dashboard-data"'));
+  assert.ok(!html.includes("Active users"));
+});
+
+test("embedded data cannot close its script element", () => {
+  const html = renderDashboard({
+    usage: null,
+    github: null,
+    store: { columns: ["a"], rows: [["</script><b>x"]] },
+    generatedAt: "t",
+  });
+  assert.equal(html.split("</script>").length, 2);
+  assert.ok(!html.includes("<b>x"));
+});
+
+test("Store and GitHub counts are never added", () => {
+  const assets = summarizeReleases([
+    {
+      tag_name: "v9.1.0",
+      prerelease: false,
+      assets: [{ name: "Meowcal.Sub_9.1.0_x64-setup.exe", download_count: 1111 }],
+    },
+  ]);
+  const html = renderDashboard({
+    usage: null,
+    github: { assets, byChannel: downloadsByChannel(assets) },
+    store: parseCsv(Buffer.from("Date,Acquisitions\n2030-01-01,2222\n")),
+    generatedAt: "t",
+  });
+  assert.ok(html.includes("1,111") && html.includes("2222"));
+  assert.ok(!html.includes("3,333") && !html.includes("3333"));
+});
+
+test("releases are split by channel and asset kind, skipping Core and drafts", () => {
+  const rows = summarizeReleases([
+    { tag_name: "core-v9.0.0", assets: [{ name: "core.zip", download_count: 50 }] },
+    { tag_name: "v9.2.0", draft: true, assets: [{ name: "x-setup.exe", download_count: 7 }] },
+    {
+      tag_name: "v9.2.0-rc.1",
+      prerelease: true,
+      assets: [{ name: "Meowcal.Sub_9.2.0_x64-portable.zip", download_count: 2 }],
+    },
+    {
+      tag_name: "v9.1.0",
+      assets: [
+        { name: "a-setup.exe", download_count: 3 },
+        { name: "b-setup.exe", download_count: 4 },
+        { name: "MeowcalSub-1.0.0.0-x64-Release.msix", download_count: 5 },
+      ],
+    },
+  ]);
+  assert.deepEqual(downloadsByChannel(rows), [
+    { values: ["Pre-release", "Portable ZIP"], downloads: 2 },
+    { values: ["Stable", "Installer"], downloads: 7 },
+    { values: ["Stable", "MSIX"], downloads: 5 },
+  ]);
+});
+
+test("Partner Center CSV handles BOM, quotes, CRLF and UTF-16", () => {
+  const text = '﻿Name,Note,Count\r\n"Alpha, Inc","say ""hi""",3\r\nBeta,"two\nlines",4\r\n';
+  assert.deepEqual(parseCsv(Buffer.from(text)), {
+    columns: ["Name", "Note", "Count"],
+    rows: [
+      ["Alpha, Inc", 'say "hi"', "3"],
+      ["Beta", "two\nlines", "4"],
+    ],
+  });
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("A,B\n1\n", "utf16le")]);
+  assert.deepEqual(parseCsv(utf16), { columns: ["A", "B"], rows: [["1", ""]] });
+  assert.throws(() => parseCsv(Buffer.from("")), /empty/);
+});
+
+test("the export parser rejects other shapes", () => {
+  assert.throws(() => parseUsageExport("nope"), /JSON/);
+  assert.throws(() => parseUsageExport('{"schema":2,"days":[]}'), /Unsupported/);
+  assert.throws(
+    () =>
+      parseUsageExport(
+        exportText([{ day: "2030-01-01", summaries: 1, sessions: [row({}, [1, 2])] }]),
+      ),
+    /latency/,
+  );
+  assert.throws(
+    () => parseUsageExport(exportText([{ day: "bad", summaries: 1, sessions: [] }])),
+    /malformed/,
+  );
+  const merged = mergeUsage([parseUsageExport(fixture), parseUsageExport(fixture)]);
+  assert.equal(buildUsageViews(merged).acceptedSummaries, 8);
+});
+
+test("output and input paths inside the repository are refused", async () => {
+  const inside = path.resolve(import.meta.dirname, "..", "..", "dashboard.html");
+  assert.throws(() => assertOutsideRepository(inside, "output"), /inside the repository/);
+  assert.throws(
+    () => assertOutsideRepository(path.dirname(inside), "output"),
+    /inside the repository/,
+  );
+  assert.doesNotThrow(() =>
+    assertOutsideRepository(path.join(tmpdir(), "x", "dashboard.html"), "output"),
+  );
+  await assert.rejects(main(["--out", inside]), /inside the repository/);
+  await assert.rejects(
+    main([
+      "--out",
+      path.join(tmpdir(), "d.html"),
+      "--usage-file",
+      path.join(import.meta.dirname, "index.mjs"),
+    ]),
+    /inside the repository/,
+  );
+});
+
+test("the command writes a page from files and injected GitHub data", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "adoption-"));
+  try {
+    await writeFile(path.join(dir, "usage.json"), fixture);
+    await writeFile(path.join(dir, "store.csv"), "Date,Acquisitions\n2030-01-01,2\n");
+    const out = path.join(dir, "out", "page.html");
+    await main(
+      [
+        "--out",
+        out,
+        "--usage-file",
+        path.join(dir, "usage.json"),
+        "--partner-csv",
+        path.join(dir, "store.csv"),
+        "--github",
+      ],
+      {
+        releases: async () => [
+          { tag_name: "v9.1.0", assets: [{ name: "a-setup.exe", download_count: 9 }] },
+        ],
+        now: () => new Date("2030-02-01T00:00:00Z"),
+      },
+    );
+    const html = await readFile(out, "utf8");
+    assert.ok(
+      html.includes("2030-02-01") && html.includes("a-setup.exe") && html.includes("Acquisitions"),
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("fetching needs HTTPS, a valid month and an environment token", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "adoption-"));
+  const out = path.join(dir, "p.html");
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    seen.push([String(url), init.headers.Authorization]);
+    return { ok: true, text: async () => fixture };
+  };
+  try {
+    await assert.rejects(
+      main(["--out", out, "--usage-month", "2030-01"], { env: {} }),
+      /MEOWCAL_FEEDBACK_URL/,
+    );
+    await assert.rejects(
+      main(["--out", out, "--usage-month", "2030-13"], { env: {} }),
+      /Invalid month/,
+    );
+    const http = { MEOWCAL_FEEDBACK_URL: "http://example.test", USAGE_EXPORT_TOKEN: "t" };
+    await assert.rejects(
+      main(["--out", out, "--usage-month", "2030-01"], { env: http, fetchImpl }),
+      /HTTPS/,
+    );
+    const env = {
+      MEOWCAL_FEEDBACK_URL: "https://example.test",
+      USAGE_EXPORT_TOKEN: "fictional-token",
+    };
+    await main(["--out", out, "--usage-month", "2030-01"], { env, fetchImpl });
+    assert.deepEqual(seen, [
+      ["https://example.test/v1/usage/export/2030-01", "Bearer fictional-token"],
+    ]);
+    assert.ok(!(await readFile(out, "utf8")).includes("fictional-token"));
+    await assert.rejects(
+      main(["--out", out, "--usage-month", "2030-01"], {
+        env,
+        fetchImpl: async () => ({ ok: false, status: 404 }),
+      }),
+      /status 404/,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("help is returned without an output path", async () => {
+  assert.match(await main([]), /Usage:/);
+});
