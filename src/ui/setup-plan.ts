@@ -1,6 +1,16 @@
 import { t } from "../i18n";
+import {
+  applyLanguageSelection,
+  resolveLanguage,
+  sameLanguage,
+  type LanguagePair,
+} from "./languages";
 import type { PackOffer } from "./recognition";
-import { setupProgress } from "./setup-progress";
+import { stallText, transferText } from "./recognition-packs";
+import { packTransfer, setupProgress, type PackTransfer } from "./setup-progress";
+
+/** Written by `InitialSetup` once Setup completes. */
+export const SETUP_DONE_KEY = "meowcal.setupAcknowledged";
 
 /** Setup's screens, in order. An existing installation sees only `ready`. */
 export const setupSteps = ["welcome", "languages", "downloads", "install", "ready"] as const;
@@ -37,6 +47,8 @@ export interface ItemProgress {
   line?: string;
   /** Snapdragon acceleration could not be installed; translation still works. */
   unavailable?: boolean;
+  /** The subtitle reader's download, from Core's pack progress. */
+  transfer?: PackTransfer;
 }
 
 // HY-MT1.5 1.8B Q4_K_M in the engine manifest; a Core without `downloads` installs the same file.
@@ -162,11 +174,39 @@ export function applyLine(
   return next;
 }
 
-export function progressText(item: ItemProgress): string {
+/** Applies a recognition pack progress line to the reader's row. */
+export function applyPackLine(row: ItemProgress, line: string): ItemProgress | null {
+  const transfer = packTransfer(line);
+  if (!transfer || row.state !== "active") return null;
+  // A stall note keeps the last measured percentage on screen.
+  const next = transfer.note ? { ...row.transfer, note: transfer.note } : transfer;
+  return { ...row, transfer: next, percent: next.percent };
+}
+
+/** What a row says now; `bytes` sizes a reader download. */
+export function progressText(item: ItemProgress, bytes = 0): string {
   if (item.state === "done") return t("Done");
   if (item.state === "skipped")
     return item.unavailable ? t("Unavailable on this PC. Translation still works.") : t("Skipped");
   if (item.state === "failed") return t("Failed");
   if (item.state === "waiting") return t("Waiting");
+  if (item.transfer) return stallText(item.transfer) ?? transferText(bytes, item.transfer);
   return (item.line && setupProgress(item.line)) || t("Preparing…");
+}
+
+/**
+ * A first install translates into the Windows display language when the app
+ * can translate into it and it is not the source. The Languages step shows it.
+ */
+export function preferDisplayLanguage<T extends LanguagePair>(
+  settings: T,
+  displayLanguages: readonly string[],
+): T {
+  for (const tag of displayLanguages) {
+    const entry = resolveLanguage(tag) ?? resolveLanguage(tag.split("-")[0]);
+    if (!entry?.translation) continue;
+    if (sameLanguage(entry.tag, settings.sourceLanguage)) return settings;
+    return applyLanguageSelection(settings, "target", entry.tag);
+  }
+  return settings;
 }

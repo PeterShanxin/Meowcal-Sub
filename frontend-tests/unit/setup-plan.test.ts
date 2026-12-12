@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   applyLine,
+  applyPackLine,
   formatBytes,
   itemProgress,
+  preferDisplayLanguage,
   progressText,
   setupItems,
   stepsFor,
@@ -144,5 +146,37 @@ describe("setup item progress", () => {
     const rows = waiting();
     delete rows.acceleration;
     expect(applyLine(rows, ["runtime", "model"], "Acceleration 1/2: 10%")).toBeNull();
+  });
+
+  it("shows the reader's download and keeps its percent through a stall", () => {
+    let row: ItemProgress | null = { state: "active" };
+    expect(progressText(row, 9_400_000)).toBe("Preparing…");
+    row = applyPackLine(row, "Recognition pack: 50% (ETA: 12s)")!;
+    expect(row.percent).toBe(50);
+    expect(progressText(row, 9_400_000)).toBe("4.7 of 9.4 MB · About 12 sec left");
+    row = applyPackLine(row, "Recognition pack download reconnecting.")!;
+    expect(row.percent).toBe(50);
+    expect(progressText(row, 9_400_000)).toBe("Reconnecting…");
+    expect(applyPackLine({ state: "waiting" }, "Recognition pack: 10%")).toBeNull();
+    expect(applyPackLine({ state: "active" }, "Model: 10%")).toBeNull();
+  });
+});
+
+describe("first-run language pair", () => {
+  const pair = { sourceLanguage: "en-US", targetLanguage: "zh-CN" };
+
+  it("translates into the first display language the app can translate into", () => {
+    expect(preferDisplayLanguage(pair, ["xx-YY", "ja-JP", "fr-FR"])).toMatchObject({
+      sourceLanguage: "en-US",
+      targetLanguage: "ja-JP",
+    });
+  });
+
+  it("keeps the pair when the display language is the subtitle language", () => {
+    expect(preferDisplayLanguage(pair, ["en-GB", "ja-JP"])).toBe(pair);
+  });
+
+  it("keeps the pair when no display language is offered", () => {
+    expect(preferDisplayLanguage(pair, ["xx-YY"])).toBe(pair);
   });
 });

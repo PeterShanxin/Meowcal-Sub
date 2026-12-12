@@ -68,7 +68,7 @@ export function installRow(
 ) {
   const failedReader = item.id === "reader" && row.state === "failed" && !view.working;
   const detail = html`<small role=${row.state === "active" ? "status" : nothing}
-      >${progressText(row)}</small
+      >${progressText(row, item.bytes)}</small
     >
     ${row.state === "active" ? progressBar(item, row) : nothing}`;
   return html`<li class="setup-item" data-item=${item.id} data-state=${row.state}>

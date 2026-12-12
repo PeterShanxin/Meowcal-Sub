@@ -8,8 +8,6 @@ import {
   ensureDistinctLanguagePair,
   languageLabel,
   loadLanguageCatalog,
-  resolveLanguage,
-  sameLanguage,
   samePair,
 } from "./languages";
 import type { LanguageSide } from "./language-search";
@@ -18,6 +16,9 @@ import { pickSampleTranslation } from "./sample-translations";
 import { downloadFailure } from "./error-copy";
 import {
   applyLine,
+  applyPackLine,
+  preferDisplayLanguage,
+  SETUP_DONE_KEY,
   setupItems,
   stepsFor,
   type CoreDownloads,
@@ -28,9 +29,6 @@ import {
 } from "./setup-plan";
 import { renderFooter, renderStep, type CopyState, type SampleResult } from "./setup-steps";
 import "./meowcal-titlebar";
-
-// Written by `InitialSetup` once Setup completes.
-const SETUP_DONE_KEY = "meowcal.setupAcknowledged";
 
 @customElement("meowcal-setup")
 export class MeowcalSetup extends LitElement {
@@ -103,7 +101,7 @@ export class MeowcalSetup extends LitElement {
       const pair = ensureDistinctLanguagePair(settings);
       // Someone who finished Setup before already chose a pair; keep it on a repair run.
       const firstRun = !this.existingEngine && localStorage.getItem(SETUP_DONE_KEY) !== "true";
-      this.settings = firstRun ? preferDisplayLanguage(pair) : pair;
+      this.settings = firstRun ? preferDisplayLanguage(pair, navigator.languages) : pair;
     } catch (error) {
       console.warn("[Meowcal] setup settings unavailable", error);
       this.error = "Couldn’t load settings. Check the app connection and try again.";
@@ -141,6 +139,15 @@ export class MeowcalSetup extends LitElement {
         const order = this.items.map((item) => item.id);
         const rows = applyLine(this.rows, order, payload.line);
         if (rows) this.rows = rows;
+      }),
+    );
+    this.unlisten.push(
+      await window.TauriBridge.event.listen("recognition-pack", (event) => {
+        const payload = event.payload as { state?: string; line?: string };
+        const reader = this.rows.reader;
+        if (payload.state !== "progress" || !payload.line || !reader) return;
+        const row = applyPackLine(reader, payload.line);
+        if (row) this.rows = { ...this.rows, reader: row };
       }),
     );
   }
@@ -372,20 +379,6 @@ export class MeowcalSetup extends LitElement {
       </div>
     `;
   }
-}
-
-/**
- * A first install translates into the Windows display language when the app
- * can translate into it and it is not the source. The Languages step shows it.
- */
-function preferDisplayLanguage(settings: AppSettings): AppSettings {
-  for (const tag of navigator.languages ?? [navigator.language]) {
-    const entry = resolveLanguage(tag) ?? resolveLanguage(tag.split("-")[0]);
-    if (!entry?.translation) continue;
-    if (sameLanguage(entry.tag, settings.sourceLanguage)) return settings;
-    return applyLanguageSelection(settings, "target", entry.tag);
-  }
-  return settings;
 }
 
 declare global {
