@@ -1,0 +1,34 @@
+# Adoption Dashboard
+
+A maintainer-only tool for OCR and language decisions ([ADR-0013](../../docs/adr/0013-runtime-diagnostics-and-opt-in-usage.md)). It writes one self-contained HTML page from up to three sources. It has no dependencies beyond Node and, for GitHub data, the GitHub CLI.
+
+## Run
+
+```powershell
+$env:MEOWCAL_FEEDBACK_URL = "https://<receiver origin>"
+$env:USAGE_EXPORT_TOKEN = "<export credential>"   # environment only; never an argument
+node scripts/adoption-dashboard/index.mjs --out "$env:LOCALAPPDATA\meowcal-sub\adoption\2026-12.html" `
+  --usage-month 2026-12 --github --partner-csv "$env:LOCALAPPDATA\meowcal-sub\adoption\partner-center.csv"
+```
+
+| Option                  | Source                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `--usage-month YYYY-MM` | Fetches `GET /v1/usage/export/{month}` from the usage receiver. Repeatable.                         |
+| `--usage-file <file>`   | A saved export. Repeatable; months are merged.                                                      |
+| `--github`              | Download counts per asset for `vX.Y.Z` releases, through `gh api` (uses your `gh` login).           |
+| `--partner-csv <file>`  | An optional Partner Center export ([#341](https://github.com/PeterShanxin/Meowcal-Sub/issues/341)). |
+
+Any source may be omitted. The parser for the receiver's export lives in `usage-export.mjs` and follows `services/feedback/USAGE_SCHEMA.md`; a new export shape changes only that file.
+
+## Where files live
+
+Keep exports, CSVs and generated pages in a private folder such as `%LOCALAPPDATA%\meowcal-sub\adoption\`. The tool refuses any input or output path inside the repository, so nothing it reads or writes can be committed by accident.
+
+## Privacy rules
+
+- The export token is read from `USAGE_EXPORT_TOKEN` only, is sent only over HTTPS, and is never stored or written to the page.
+- Cells under five reported sessions are removed once, at the finest grain (all nine receiver dimensions, summed over days; the latency-recorded count must also reach five). Every view is a marginal of the same retained cells, so it carries no total of the removed sessions and no difference between two views reveals one. The removed cells are absent from the tables and the embedded JSON, which means sparse combinations drop out of every view.
+- Each view states its unit. Usage counts are reported sessions from opted-in apps; accepted summaries are uploads. Neither is a count of people, installations or active users, and the page shows no such figure.
+- Usage, GitHub and Partner Center data stay in separate sections. Store and GitHub counts are never added together.
+- The usage export carries no error codes, so the page says so and shows fallback reasons as the only failure signal.
+- Latency percentiles are read from the fixed buckets: p50 and p95 are the upper bound of the bucket that contains the percentile, over sessions that recorded a latency.
