@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -330,4 +330,19 @@ test("a directory named like a parent segment inside the repository is refused",
     () => assertOutsideRepository(path.join(root, "..exports", "page.html"), "output"),
     /inside the repository/,
   );
+});
+
+test("a dangling output link cannot create private files inside the checkout", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "adoption-link-"));
+  try {
+    const repo = path.join(dir, "repo");
+    await mkdir(repo);
+    const link = path.join(dir, "out");
+    const windows = process.platform === "win32";
+    await symlink(path.join(repo, "private"), link, windows ? "junction" : "file");
+    const target = windows ? path.join(link, "dashboard.html") : link;
+    assert.throws(() => assertOutsideRepository(target, "output", repo));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

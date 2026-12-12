@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,7 +8,13 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 function realTarget(target) {
   const resolved = path.resolve(target);
   let ancestor = resolved;
-  while (!existsSync(ancestor)) ancestor = path.dirname(ancestor);
+  // A dangling link is an existing entry. Let realpath reject it instead of
+  // falling back to its parent and approving a path the write would follow.
+  while (!lstatSync(ancestor, { throwIfNoEntry: false })) {
+    const parent = path.dirname(ancestor);
+    if (parent === ancestor) throw new Error("Cannot resolve the filesystem root");
+    ancestor = parent;
+  }
   return path.join(realpathSync.native(ancestor), path.relative(ancestor, resolved));
 }
 
