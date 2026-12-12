@@ -56,10 +56,28 @@ fn simplified_chinese_targets_keep_the_chinese_label() {
 
 #[test]
 fn wrong_language_retry_names_traditional_chinese() {
-    let built = test_prompt("Hello", Some("en-US"), "zh-TW", None, options(true)).unwrap();
-    assert!(built.prompt.starts_with(
-        "Translate into Traditional Chinese. Output only the Traditional Chinese translation"
-    ));
+    for tag in ["zh-Hant", "zh-TW", "zh-Hant-TW", "zh-HK", "zht"] {
+        let initial = test_prompt("Hello", Some("en-US"), tag, None, options(false)).unwrap();
+        let retry = test_prompt(
+            "Hello again",
+            Some("en-US"),
+            tag,
+            Some("unrelated context"),
+            PromptRouterOptions {
+                enable_context: true,
+                max_source_chars: 5,
+                ..options(true)
+            },
+        )
+        .unwrap();
+        assert_eq!(retry.template_language, PromptTemplateLanguage::Chinese);
+        assert!(retry.prompt.contains("繁体中文"));
+        assert!(retry.prompt.contains("繁体字"));
+        assert!(retry.prompt.ends_with("Hello"));
+        assert_ne!(retry.prompt, initial.prompt);
+        assert!(!retry.used_context);
+        assert!(!retry.prompt.contains("unrelated context"));
+    }
 
     let simplified = test_prompt("Hello", Some("en-US"), "zh-CN", None, options(true)).unwrap();
     assert!(simplified.prompt.starts_with("Translate into Chinese. "));
@@ -231,7 +249,7 @@ fn prompt_templates_match_hy_mt_contract() {
 }
 
 #[test]
-fn released_language_prompts_are_byte_identical() {
+fn released_language_prompts_match_expected_templates() {
     for (tag, zh, en) in [
         ("zh-CN", "中文", "Chinese"),
         ("zh-TW", "繁体中文", "Traditional Chinese"),
@@ -253,10 +271,12 @@ fn released_language_prompts_are_byte_identical() {
             "将以下文本翻译为{zh}，注意只需要输出翻译后的结果，不要额外解释：\n\nThe bell rang."
         )
         );
-        // Recovery uses the English instruction even for Chinese targets.
-        assert_eq!(prompt("ja-JP", true), format!(
-            "Translate into {en}. Output only the {en} translation, without copying the source or adding explanations:\n\nThe bell rang."
-        ));
+        let recovery = if tag == "zh-TW" {
+            format!("将以下文本翻译为{zh}，只输出繁体字译文，不要照抄原文或添加解释：\n\nThe bell rang.")
+        } else {
+            format!("Translate into {en}. Output only the {en} translation, without copying the source or adding explanations:\n\nThe bell rang.")
+        };
+        assert_eq!(prompt("ja-JP", true), recovery);
         let english = format!("Translate the following segment into {en}, without additional explanation.\n\nThe bell rang.");
         let target = language_catalog::fixture().resolve(tag).unwrap();
         assert_eq!(

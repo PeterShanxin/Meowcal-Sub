@@ -671,7 +671,9 @@ Shared contracts have one owner before parallel decomposition begins:
   order and stored region tags. A read resolves aliases
   without saving settings. Both prompt templates use the resolved target's
   Core prompt name. Chinese or Cantonese on either side selects the Chinese
-  template. A wrong-language retry uses the target’s English prompt name and clears context.
+  template. A wrong-language retry clears context. For Traditional Chinese, the
+  retry uses the Chinese prompt name and explicitly asks for traditional characters.
+  Other retries use the target’s English prompt name.
   Output checks use the target script and a source-relative length budget. Only
   subtitle-shaped cues have an absolute limit of 240 Unicode scalar values.
   A translation may keep Latin brands, names and acronyms beside target-script

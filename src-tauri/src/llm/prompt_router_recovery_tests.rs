@@ -49,8 +49,11 @@ fn every_catalog_target_uses_its_prompt_names_in_both_templates_and_recovery() {
                 };
                 let built =
                     test_prompt("A new bell.", Some(source), &target.tag, None, options).unwrap();
-                let chinese = !retry_wrong_language
-                    && (source == "zh" || target.tag.starts_with("zh-") || target.tag == "yue");
+                let chinese = if retry_wrong_language {
+                    target.tag == "zh-Hant"
+                } else {
+                    source == "zh" || target.tag.starts_with("zh-") || target.tag == "yue"
+                };
                 let (template, label) = if chinese {
                     (PromptTemplateLanguage::Chinese, &target.prompt_name.zh)
                 } else {

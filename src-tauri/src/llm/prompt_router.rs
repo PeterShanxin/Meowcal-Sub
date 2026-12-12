@@ -72,6 +72,16 @@ fn build_prompt(
 
     let clipped_source = truncate_chars(&cleaned_source, options.max_source_chars);
     if options.retry_wrong_language {
+        if target.tag == "zh-Hant" {
+            let label = &target.prompt_name.zh;
+            return Ok(Some(BuiltPrompt {
+                prompt: format!(
+                    "将以下文本翻译为{label}，只输出繁体字译文，不要照抄原文或添加解释：\n\n{clipped_source}"
+                ),
+                template_language: PromptTemplateLanguage::Chinese,
+                used_context: false,
+            }));
+        }
         let target = &target.prompt_name.en;
         return Ok(Some(BuiltPrompt {
             prompt: format!(
