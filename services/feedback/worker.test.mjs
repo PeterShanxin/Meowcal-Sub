@@ -3,6 +3,7 @@ import "./v3.test.mjs";
 import "./public-retention.test.mjs";
 import "./public-boundary.test.mjs";
 import "./markdown.test.mjs";
+import "./usage.test.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { appBotLogin, installationToken, issuePayload } from "./github.mjs";
