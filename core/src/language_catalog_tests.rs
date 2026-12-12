@@ -69,7 +69,7 @@ fn traditional_chinese_has_its_own_prompt_names() {
 }
 
 #[test]
-fn readers_reproduce_the_released_routing() {
+fn readers_keep_shipping_choices_and_prefer_the_korean_pack() {
     let embedded = Reader::Embedded {
         id: "ppOcrV6".into(),
         evidence: Evidence::Shipping,
@@ -86,7 +86,16 @@ fn readers_reproduce_the_released_routing() {
         ("es-ES", vec![embedded.clone(), windows("es-ES")]),
         ("fr-FR", vec![embedded.clone(), windows("fr-FR")]),
         ("de-DE", vec![embedded.clone(), windows("de-DE")]),
-        ("ko-KR", vec![windows("ko-KR")]),
+        (
+            "ko-KR",
+            vec![
+                Reader::Pack {
+                    id: "korean".into(),
+                    evidence: Evidence::Admitted,
+                },
+                windows("ko-KR"),
+            ],
+        ),
     ] {
         assert_eq!(
             catalog().resolve(stored).unwrap().readers,

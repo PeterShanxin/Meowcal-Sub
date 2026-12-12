@@ -263,13 +263,13 @@ test("Setup lists optional readers for a built-in source and omits installed pac
   await expect(page.getByRole("checkbox", { name: "Select all" })).not.toBeChecked();
   await toggle.press("Enter");
   const readers = page.locator("#setup-reader-options");
-  await expect(readers.getByRole("checkbox")).toHaveCount(3);
+  await expect(readers.getByRole("checkbox")).toHaveCount(4);
   await expect(readers).not.toContainText("Russian");
-  await expect(readers).not.toContainText("Korean");
+  await expect(readers).toContainText("Korean");
   await expect(readers.locator("input:checked")).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Select all" }).check();
-  await expect(readers.locator("input:checked")).toHaveCount(3);
-  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.16 GB");
+  await expect(readers.locator("input:checked")).toHaveCount(4);
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.17 GB");
   await expect(readers.getByRole("checkbox", { name: "Thai" })).toBeChecked();
   expect(
     await page.locator(".wizard-content").evaluate((el) => el.scrollWidth <= el.clientWidth),
@@ -277,7 +277,7 @@ test("Setup lists optional readers for a built-in source and omits installed pac
 });
 
 test("Setup omits the reader group when all packs are installed", async ({ page }) => {
-  await readerDownloads(page, "ru", ["cyrillic", "eslav", "ta", "th"]);
+  await readerDownloads(page, "ru", ["cyrillic", "eslav", "ta", "th", "korean"]);
   await expect(page.getByRole("button", { name: /Subtitle readers/ })).toHaveCount(0);
   await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.13 GB");
 });
@@ -302,9 +302,9 @@ test("Setup preselects one shared pack and honors changes across Back", async ({
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(reader).not.toBeChecked();
   await all.check();
-  await expect(page.locator("#setup-reader-options input:checked")).toHaveCount(4);
-  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.16 GB");
-  await expect(page.locator(".setup-readers")).toContainText("31.7 MB");
+  await expect(page.locator("#setup-reader-options input:checked")).toHaveCount(5);
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.18 GB");
+  await expect(page.locator(".setup-readers")).toContainText("45.1 MB");
   await all.uncheck();
   await expect(page.locator("#setup-reader-options input:checked")).toHaveCount(0);
 });
@@ -345,12 +345,12 @@ test("retry and skip apply only to the failed pack before continuing the queue",
   const ids = await page
     .locator('[data-item^="reader:"]')
     .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-item")?.slice(7)));
-  expect(ids).toHaveLength(4);
+  expect(ids).toHaveLength(5);
   await row.getByRole("button", { name: "Retry" }).click();
   await row.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByRole("heading", { name: "Ready to watch" })).toBeVisible();
   const calls = await page.evaluate(() => (window as unknown as { calls: string[] }).calls);
-  expect(calls).toEqual(["engine", ids[0], ids[1], ids[1], ids[2], ids[3]]);
+  expect(calls).toEqual(["engine", ids[0], ids[1], ids[1], ids[2], ids[3], ids[4]]);
 });
 
 test("failed settings edits can be retried and survive reload", async ({ page }) => {

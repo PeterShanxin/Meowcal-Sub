@@ -39,7 +39,11 @@ impl ReaderMode {
         use ReaderMode::*;
         match reader {
             Reader::Embedded => &[Automatic, PpOcrV6, LegacyPpOcrV6],
-            // Packs read languages that had no reader before #486, so an older
+            // Before pack support, a custom CPU-only PP-OCR configuration read
+            // Korean using Windows. Keep that explicit legacy choice on upgrade.
+            Reader::Pack { .. } if tag == "ko" => &[Automatic],
+            Reader::Windows { .. } if tag == "ko" => &[Automatic, Windows, LegacyPpOcrV6],
+            // Other packs read languages that had no reader before #486, so an older
             // configuration gains them without changing any reader it already used.
             Reader::Pack { .. } => &[Automatic, LegacyPpOcrV6],
             // These shipping Windows options failed the x64 overlay gate (#481).

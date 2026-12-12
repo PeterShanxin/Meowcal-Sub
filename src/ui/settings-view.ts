@@ -93,7 +93,8 @@ const profileDetail: Record<Profile | "custom", string> = {
   custom: "Set under Advanced",
 };
 
-const koreanNote = "Korean subtitles always use Windows OCR, because PP-OCRv6 cannot read Korean.";
+const koreanNote =
+  "Automatic uses the Korean reader pack when installed. Otherwise it tries Windows OCR.";
 
 function renderProfile(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   const profile = profileOf(snapshot.settings);

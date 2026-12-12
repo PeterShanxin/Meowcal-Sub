@@ -142,6 +142,11 @@
       "translation": true,
       "readers": [
         {
+          "kind": "pack",
+          "id": "korean",
+          "evidence": "admitted"
+        },
+        {
           "kind": "windows",
           "tag": "ko-KR",
           "evidence": "shipping"

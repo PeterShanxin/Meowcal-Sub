@@ -2,6 +2,8 @@
 
 ## Features
 
+- Korean now lists the downloadable PP-OCRv5 reader before Windows OCR. Automatic can try the pack first and keep Windows OCR as a fallback.
+
 - `status` reports `downloads`: the HY-MT model size, whether the runtime is bundled or its download size, whether the engine is already verified, and the optional Snapdragon NPU download size when this PC would get it. Sub 1 first-run Setup lists each download from it (#488). API 1 is unchanged; the field is additive.
 
 ## Fixes
