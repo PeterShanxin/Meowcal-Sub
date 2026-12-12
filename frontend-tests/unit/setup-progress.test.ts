@@ -18,6 +18,7 @@ describe("setup progress", () => {
     ["Model: 10% (ETA: 3600s)", "Downloading model: 10% · About 1 hr left"],
     ["Model download waiting for data.", "Waiting for download data…"],
     ["Model download reconnecting.", "Reconnecting…"],
+    ["Recognition pack download trying another source.", "Trying a backup download source…"],
     ["Model download trying another source.", "Trying a backup download source…"],
     ["Verifying the HY-MT model...", "Verifying the model…"],
     ["Warming up and checking a sample translation...", "Checking the engine…"],

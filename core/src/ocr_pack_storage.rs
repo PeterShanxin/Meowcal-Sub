@@ -1,5 +1,5 @@
 use super::{import, Pack};
-use crate::engine_artifact_io::{download_file, file_matches, ArtifactKind};
+use crate::engine_artifact_io::{download_verified, file_matches, ArtifactKind, VerifiedFile};
 use crate::sha256::{digest_reader, encode_hex};
 use crate::storage::Lease;
 use std::io::{ErrorKind, Read};
@@ -210,18 +210,17 @@ async fn download(
     fs::create_dir_all(&work).await.map_err(io_error)?;
     let download = checked(root, work.join("download.onnx"))?;
     checked(root, download.with_extension("download.part"))?;
-    download_file(
-        progress,
-        &pack.model.url,
-        &download,
-        Some(pack.model.size),
-        ArtifactKind::RecognitionPack,
-    )
-    .await?;
-    if !file_matches(&download, pack.model.size, &pack.model.sha256).await? {
-        fs::remove_file(download).await.map_err(io_error)?;
-        return Err("OCR_PACK_DAMAGED: downloaded recognition model digest mismatch".into());
+    let file = VerifiedFile {
+        url: &pack.model.url,
+        fallback_url: pack.model.fallback_url.as_deref(),
+        size_bytes: pack.model.size,
+        sha256: &pack.model.sha256,
+        kind: ArtifactKind::RecognitionPack,
+    };
+    if let Some(part) = file.mirror_part(&download) {
+        checked(root, part)?;
     }
+    download_verified(progress, &file, &download).await?;
     promote(pack, root, &download, None).await
 }
 

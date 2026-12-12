@@ -15,6 +15,8 @@ pub(crate) use storage::{readers_busy, PackLease};
 #[derive(Clone, Deserialize)]
 pub(super) struct Pin {
     pub url: String,
+    #[serde(rename = "fallbackUrl")]
+    pub fallback_url: Option<String>,
     pub size: u64,
     pub sha256: String,
 }
@@ -142,6 +144,10 @@ pub(crate) async fn check(root: &Path) -> Vec<Value> {
 #[cfg(test)]
 #[path = "ocr_pack_storage_tests.rs"]
 pub(crate) mod tests;
+
+#[cfg(test)]
+#[path = "ocr_pack_mirror_tests.rs"]
+mod mirror_tests;
 
 #[cfg(test)]
 mod manifest_tests {

@@ -76,6 +76,8 @@ async fn verify_file(
 
 mod download;
 pub(crate) use download::{download_file, download_verified_model, ArtifactKind};
+#[cfg(feature = "ppocr")]
+pub(crate) use download::{download_verified, VerifiedFile};
 
 /// Unpack a downloaded archive while preserving a useful failure reason.
 pub async fn extract_zip(archive: &Path, destination: &Path) -> Result<(), String> {

@@ -166,6 +166,7 @@ export function transferText(size: number, transfer: PackTransfer) {
 }
 
 export function stallText(transfer: PackTransfer) {
+  if (transfer.note === "backup") return t("Trying a backup download source…");
   if (transfer.note === "waiting") return t("Waiting for download data…");
   if (transfer.note === "reconnecting") return t("Reconnecting…");
   return null;

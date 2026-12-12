@@ -275,6 +275,11 @@ for both the model and its ordered dictionary. Core publishes `model.onnx` and
 `dictionary.json` together under `ocr-packs/<id>-<model-sha256>/` in the client
 partition. Interrupted downloads stay in staging until a later install. Core
 embeds a verified copy of each dictionary for offline install and repair.
+Korean, East Slavic, Cyrillic, Thai and Tamil models have a second source on
+PaddlePaddle's ModelScope account. After an unavailable primary or a digest
+mismatch, Core reports `Recognition pack download trying another source.`
+Both hosts have independent partial downloads and the same pinned size and
+SHA-256. A storage failure stops the operation.
 When importing a Core 0.3.0 pack, it keeps the model and supplies the dictionary.
 
 When preparing a version, Core carries forward every still-pinned pack from
