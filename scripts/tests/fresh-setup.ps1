@@ -19,26 +19,26 @@ function Test-StatisticsOff {
     return $true
 }
 
-function Complete-FreshSetup {
-    $result.stage = 'empty-profile'
+function Confirm-EmptyProfile {
     Wait-Check "document.querySelector('meowcal-app')?.controller?.current().settingsRead === 'ready'"
-    $result.initialUsageOff = Test-StatisticsOff
-    $clean = Invoke-AppScript @'
-(async()=>{
-  const app=document.querySelector('meowcal-app').controller;
-  if (localStorage.getItem('meowcal.setupAcknowledged')!==null ||
-      app.current().settings.translation.localEngine.managedRuntime) return false;
-  await app.updatePreference('autoCheckUpdates',false);
-  await app.setCpuOnly(true);
-  return true;
-})()
+    $empty = Invoke-AppScript @'
+localStorage.getItem('meowcal.setupAcknowledged')===null &&
+  !document.querySelector('meowcal-app').controller.current().settings.translation.localEngine.managedRuntime
 '@
-    if (-not $clean) { throw 'Expected first Setup.' }
-    $result.stage = 'welcome'
+    if ($empty -ne $true) { throw 'Expected first Setup.' }
+}
+
+function Wait-Welcome {
     Wait-Page 'http://tauri.localhost/wizard.html'
+    Wait-Check "document.querySelector('meowcal-setup')?.step==='welcome' && !!document.querySelector('.wizard-footer .primary-button:enabled')"
+}
+
+function Complete-FreshSetup {
+    $result.stage = 'linked-welcome'
+    Wait-Welcome
+    $result.linkedWelcome = $true
     $wizard = "document.querySelector('meowcal-setup')"
     $button = "document.querySelector('.wizard-footer .primary-button:enabled')"
-    Wait-Check "$($wizard)?.step==='welcome' && !!$button"
     $null = Invoke-AppScript "$button.click()"
     Wait-Check "$wizard.step==='languages' && !!$button"
     $null = Invoke-AppScript "$wizard.pickLanguage('source','en-US');$wizard.pickLanguage('target','zh-CN')"
@@ -57,6 +57,10 @@ function Complete-FreshSetup {
 })()
 '@
     Wait-Check "!!$button"
+    Receive-PrimaryAttempts $listener $result.download
+    if ($result.download.primaryRejected -or (Test-Path $modelPath) -or (Test-Path $mirrorPartial)) {
+        throw 'Unexpected download before starting Setup.'
+    }
     $result.stage = 'model-download'
     $null = Invoke-AppScript "$button.click()"
     $deadline = (Get-Date).AddMinutes(30)

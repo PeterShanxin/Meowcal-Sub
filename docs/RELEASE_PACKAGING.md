@@ -232,6 +232,11 @@ One disposable x64 runner verifies and installs the direct NSIS candidate.
 Use `pwsh -NoProfile -File scripts/tests/fresh-install.Tests.ps1` for
 local checks with synthetic data.
 
+First launch creates the settings and backup and stops at Welcome.
+Before any download, the runner redirects both files through symlinks,
+restarts into first Setup and checks that a preference change reaches
+both targets. Only claim a cross-drive result if `crossDrive` is true.
+
 The test app and its Core child receive a loopback HTTPS proxy setting.
 The listener closes the primary host's connection request. ModelScope and
 its download hosts bypass the listener. The test requires a rejected
@@ -244,9 +249,9 @@ Check `fresh-install-result.json` for a visible sample with a distinct
 translation, arrival at Home, and a separate English sentence translated to
 Chinese by the local engine. These checks exercise text translation only.
 Screen capture, OCR and overlay have their own gates. Statistics must stay
-off. On restart, the runner redirects the settings and backup through two
-file symlinks. Both targets must change together and both links must survive
-the save. Only claim a cross-drive result if `crossDrive` is true.
+off. After Setup and a further restart, both links must remain intact.
+Both targets must contain the saved preference and newly installed engine
+and have identical file hashes.
 
 Require `passed` and `cleanup` and a successful workflow. The runner
 uninstalls the app and discards the test files. The uploaded summary omits

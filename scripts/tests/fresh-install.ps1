@@ -59,29 +59,32 @@ try {
     $network = Get-TestNetwork $listener.LocalEndpoint.Port
     $result.stage = 'first-launch'
     Start-FreshApp
-    Complete-FreshSetup
-
-    $result.stage = 'download-verification'
-    foreach ($name in 'model','runtime') {
-        $path = if ($name -eq 'model') { $modelPath } else { $archivePath }
-        $expected = if ($name -eq 'model') { $model } else { $runtime }
-        $proof = Get-AssetProof $path $expected
-        $proof.sizeMatches = $proof.present -and (Get-Item -LiteralPath $path).Length -eq $expected.sizeBytes
-        $result.download[$name] = $proof
-    }
-    Test-FreshTranslation
+    Confirm-EmptyProfile
+    $result.initialUsageOff = Test-StatisticsOff
+    # Create the two real settings files through the app before accepting terms.
+    $result.stage = 'create-settings'
+    $null = Invoke-AppScript @'
+(async()=>{
+  const app=document.querySelector('meowcal-app').controller;
+  await app.updatePreference('autoCheckUpdates',false);
+  await app.setCpuOnly(true);
+})()
+'@
+    Wait-Welcome
+    $result.initialWelcome = $true
+    Wait-Page
     Stop-TestApp -ExecutablePath $executable
     $result.stage = 'link-settings'
     $target = New-Item -ItemType Directory -Path "$root/redirected"
     $result.crossDrive = [IO.Path]::GetPathRoot($settingsDir) -ne [IO.Path]::GetPathRoot($target.FullName)
     $links = [Collections.Generic.List[object]]::new()
     New-LinkedProfile $settingsDir $target.FullName $links
-    $result.stage = 'restart'
+    $result.stage = 'linked-first-launch'
     Start-FreshApp
-    Confirm-FreshHome
-    $result.restartHome = $true
+    Confirm-EmptyProfile
+    $result.linkedUsageOff = Test-StatisticsOff
     $original = Invoke-AppScript "window.__TAURI__.core.invoke('get_settings').then(s=>s.minimizeToTray)"
-    $result.initialSettings = Test-LinkedProfile $links $original
+    $result.initialSettings = Test-LinkedProfile $links $original $false
     if ($original -isnot [bool] -or $result.initialSettings.Values -contains $false) { throw 'Unexpected initial settings.' }
     $result.stage = 'save-settings'
     $changed = Invoke-AppScript @'
@@ -94,11 +97,33 @@ try {
 })()
 '@
     if ($changed.before -ne $original -or $changed.after -ne (-not $original)) { throw 'Setting did not change.' }
-    $result.settings = Test-LinkedProfile $links $changed.after
-    $result.stage = 'verify-results'
+    $result.beforeDownload = Test-LinkedProfile $links $changed.after $false
+    if ($result.beforeDownload.Values -contains $false) { throw 'Redirected configuration or backup mismatch.' }
+    Complete-FreshSetup
+
+    $result.stage = 'download-verification'
+    foreach ($name in 'model','runtime') {
+        $path = if ($name -eq 'model') { $modelPath } else { $archivePath }
+        $expected = if ($name -eq 'model') { $model } else { $runtime }
+        $proof = Get-AssetProof $path $expected
+        $proof.sizeMatches = $proof.present -and (Get-Item -LiteralPath $path).Length -eq $expected.sizeBytes
+        $result.download[$name] = $proof
+    }
     Assert-MirrorDownload $result.download
+    Test-FreshTranslation
+    $result.stage = 'linked-after-setup'
+    $result.settings = Test-LinkedProfile $links $changed.after $true
+    if ($result.settings.Values -contains $false) { throw 'Setup lost the redirected save.' }
+    Stop-TestApp -ExecutablePath $executable
+    $result.stage = 'restart'
+    Start-FreshApp
+    Confirm-FreshHome
+    $result.restartHome = $true
+    $result.restartUsageOff = Test-StatisticsOff
+    $result.reopened = Test-LinkedProfile $links $changed.after $true
+    $result.stage = 'verify-results'
     Assert-TranslationEvidence $result
-    if ($result.settings.Values -contains $false) { throw 'Redirected configuration or backup mismatch.' }
+    if ($result.reopened.Values -contains $false) { throw 'Restart lost the redirected save.' }
     $result.passed = $true
     $result.stage = 'complete'
 } catch {

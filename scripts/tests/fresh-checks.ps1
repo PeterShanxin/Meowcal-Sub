@@ -57,16 +57,17 @@ function New-LinkedProfile($SettingsDirectory, $TargetDirectory, $Links) {
     }
 }
 
-function Test-LinkedProfile($Links, [bool]$Value) {
+function Test-LinkedProfile($Links, [bool]$Value, [bool]$Installed) {
     $hashes = @()
-    $proof = @{linksPreserved=$true; targetsUpdated=$true}
+    $proof = @{linksPreserved=$true; targetsUpdated=$true; expectedEngine=$true}
     foreach ($entry in $Links) {
         $link = Get-Item -LiteralPath $entry.path
         $proof.linksPreserved = $proof.linksPreserved -and $link.LinkType -eq 'SymbolicLink' -and
             $link.LinkTarget -eq $entry.target -and $link.CreationTimeUtc.Ticks -eq $entry.created
         $config = Get-Content -LiteralPath $entry.target -Raw | ConvertFrom-Json
-        $proof.targetsUpdated = $proof.targetsUpdated -and $config.minimizeToTray -eq $Value -and
-            $null -ne $config.translation.localEngine.managedRuntime
+        $proof.targetsUpdated = $proof.targetsUpdated -and $config.minimizeToTray -eq $Value
+        $proof.expectedEngine = $proof.expectedEngine -and
+            ($null -ne $config.translation.localEngine.managedRuntime) -eq $Installed
         $hashes += (Get-FileHash -LiteralPath $entry.target).Hash
     }
     $proof.backupMatches = $hashes.Count -eq 2 -and $hashes[0] -and $hashes[0] -eq $hashes[1]

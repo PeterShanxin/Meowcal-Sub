@@ -14,6 +14,15 @@ if ($workflow -match 'pull_request|matrix:|windows-11-arm|secrets:|: write' -or
     $workflow -notmatch "github.ref == 'refs/heads/main'" -or $workflow -notmatch 'inputs.model_terms' -or
     $workflow -notmatch 'upgrade-assets.ps1 -CandidateOnly') { throw 'Unexpected test scope.' }
 
+$probe = Get-Content "$PSScriptRoot/fresh-install.ps1" -Raw
+$previous = -1
+foreach ($marker in 'New-LinkedProfile', '$result.beforeDownload = Test-LinkedProfile', 'Complete-FreshSetup',
+    'Test-FreshTranslation', '$result.settings = Test-LinkedProfile', '$result.reopened = Test-LinkedProfile') {
+    $position = $probe.IndexOf($marker)
+    if ($position -le $previous) { throw 'Expected linked settings before Setup and verification after translation and restart.' }
+    $previous = $position
+}
+
 $network = Get-TestNetwork 32123
 if ($network.HTTPS_PROXY -ne 'http://127.0.0.1:32123' -or
     $network.NO_PROXY -match 'huggingface|\*' -or 'modelscope.cn' -notin $network.NO_PROXY.Split(',')) {
@@ -79,14 +88,20 @@ Assert-Rejected { Assert-TranslationEvidence $report }
     }
     function Get-Item($LiteralPath) { return $fixtures[$LiteralPath] }
     function Get-Content($LiteralPath,[switch]$Raw) {
+        if ($beforeInstall) { return '{"minimizeToTray":false,"translation":{"localEngine":{}}}' }
         return '{"minimizeToTray":false,"translation":{"localEngine":{"managedRuntime":{}}}}'
     }
     function Get-FileHash($LiteralPath) { return @{Hash=$fixtureDigests[$LiteralPath]} }
     $fixtureDigests = @{a='same';b='same'}
-    if ((Test-LinkedProfile $links $false).Values -contains $false) { throw 'Valid backup rejected.' }
+    $beforeInstall = $true
+    if ((Test-LinkedProfile $links $false $false).Values -contains $false) { throw 'Setup profile rejected.' }
+    if ((Test-LinkedProfile $links $false $true).expectedEngine) { throw 'Missing engine accepted.' }
+    $beforeInstall = $false
+    if ((Test-LinkedProfile $links $false $true).Values -contains $false) { throw 'Valid backup rejected.' }
+    if ((Test-LinkedProfile $links $false $false).expectedEngine) { throw 'Pre-existing installation accepted.' }
     $fixtureDigests.b = 'stale'
     $fixtures.second.LinkType = 'File'
-    $bad = Test-LinkedProfile $links $true
+    $bad = Test-LinkedProfile $links $true $true
     if ($bad.linksPreserved -or $bad.backupMatches -or $bad.targetsUpdated) { throw 'Bad linked save accepted.' }
 }
 Write-Host 'Fresh install contract tests passed.'
