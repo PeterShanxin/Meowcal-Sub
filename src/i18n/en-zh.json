@@ -1,4 +1,8 @@
 {
+  "Couldn’t download the translation model from {host}. Check your connection and try again.": "无法从 {host} 下载翻译模型。请检查网络连接后重试。",
+  "Couldn’t download the translation engine from {host}. Check your connection and try again.": "无法从 {host} 下载翻译引擎。请检查网络连接后重试。",
+  "Couldn’t download the optional acceleration files from {host}. Try again later.": "无法从 {host} 下载可选加速组件。请稍后重试。",
+  "Couldn’t download the reader from {host}. Check your connection and try again.": "无法从 {host} 下载识别器。请检查网络连接后重试。",
   "Meowcal Sub": "Meowcal Sub · 妙影",
   "Meowcal Sub Setup": "Meowcal Sub · 妙影设置向导",
   "Welcome to Meowcal Sub": "欢迎使用 Meowcal Sub · 妙影",

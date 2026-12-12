@@ -1,3 +1,5 @@
+mod range;
+use range::resumed_size;
 mod estimate;
 
 use estimate::DownloadEstimate;
@@ -199,12 +201,19 @@ async fn download_attempt(
         existing = 0;
     }
 
+    // Only the configured source host is safe to show. Redirects can contain signed URLs.
+    let source = reqwest::Url::parse(url).ok();
+    let host = source
+        .as_ref()
+        .and_then(|u| u.host_str())
+        .unwrap_or("unknown");
     let mut request = client.get(url);
     if existing > 0 {
         request = request.header(header::RANGE, format!("bytes={existing}-"));
     }
     let mut response = request.send().await.map_err(|error| {
-        let message = format!("ENGINE_DOWNLOAD_REQUEST: {label}: {error}");
+        let error = error.without_url();
+        let message = format!("ENGINE_DOWNLOAD_REQUEST: {label} from {host}: {error}");
         if error.is_connect()
             || error.is_timeout()
             || (error.is_request() && !error.is_builder() && !error.is_redirect())
@@ -216,7 +225,7 @@ async fn download_attempt(
     })?;
     let status = response.status();
     if !status.is_success() {
-        let message = format!("ENGINE_DOWNLOAD_HTTP: {label}: {status}");
+        let message = format!("ENGINE_DOWNLOAD_HTTP: {label} from {host}: {status}");
         return Err(
             if status.is_server_error()
                 || matches!(
@@ -240,14 +249,14 @@ async fn download_attempt(
     let total = if resumed {
         let total = resumed_size(&response, existing, expected_size).ok_or_else(|| {
             DownloadError::Stop(format!(
-                "ENGINE_DOWNLOAD_RANGE: {label}: unexpected Content-Range"
+                "ENGINE_DOWNLOAD_RANGE: {label} from {host}: unexpected Content-Range"
             ))
         })?;
         Some(total)
     } else {
         if status != StatusCode::OK {
             return Err(DownloadError::Stop(format!(
-                "ENGINE_DOWNLOAD_HTTP: {label}: {status}"
+                "ENGINE_DOWNLOAD_HTTP: {label} from {host}: {status}"
             )));
         }
         if existing > 0 {
@@ -295,14 +304,15 @@ async fn download_attempt(
                     DownloadError::Stop(format!("ENGINE_DOWNLOAD_FLUSH: {label}: {error}"))
                 })?;
                 return Err(DownloadError::Retry(format!(
-                    "ENGINE_DOWNLOAD_STREAM: {label}: {error}"
+                    "ENGINE_DOWNLOAD_STREAM: {label} from {host}: {}",
+                    error.without_url()
                 )));
             }
         };
         written = written.saturating_add(chunk.len() as u64);
         if total.is_some_and(|total| written > total) {
             return Err(DownloadError::Stop(format!(
-                "ENGINE_DOWNLOAD_INCOMPLETE: {label}: received more than the expected size"
+                "ENGINE_DOWNLOAD_INCOMPLETE: {label} from {host}: received more than the expected size"
             )));
         }
         file.write_all(&chunk).await.map_err(|error| {
@@ -333,7 +343,7 @@ async fn download_attempt(
         .map_err(|error| DownloadError::Stop(format!("ENGINE_DOWNLOAD_FLUSH: {label}: {error}")))?;
     if let Some(total) = total.filter(|&total| written != total) {
         return Err(DownloadError::Retry(format!(
-            "ENGINE_DOWNLOAD_INCOMPLETE: {label}: expected {total} bytes, received {written}"
+            "ENGINE_DOWNLOAD_INCOMPLETE: {label} from {host}: expected {total} bytes, received {written}"
         )));
     }
     Ok(())
@@ -359,38 +369,6 @@ fn report_progress(
         progress("Downloading Tencent HY-MT...".into());
         *last_bucket = Some(0);
     }
-}
-
-fn resumed_size(response: &reqwest::Response, offset: u64, expected: Option<u64>) -> Option<u64> {
-    if offset == 0 {
-        return None;
-    }
-    let value = response
-        .headers()
-        .get(reqwest::header::CONTENT_RANGE)?
-        .to_str()
-        .ok()?;
-    let (range, total) = value.strip_prefix("bytes ")?.split_once('/')?;
-    let (start, end) = range.split_once('-')?;
-    let (start, end, total) = (
-        start.parse::<u64>().ok()?,
-        end.parse::<u64>().ok()?,
-        total.parse::<u64>().ok()?,
-    );
-    if start != offset
-        || end < start
-        || end.checked_add(1)? != total
-        || expected.is_some_and(|size| size != total)
-    {
-        return None;
-    }
-    if response
-        .content_length()
-        .is_some_and(|length| length != total - start)
-    {
-        return None;
-    }
-    Some(total)
 }
 
 #[cfg(test)]
