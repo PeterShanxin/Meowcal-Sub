@@ -19,8 +19,10 @@ Do not silently choose the more convenient interpretation.
 
 - Keep Tauri 2 and Rust. Core owns the embedded reader, downloadable readers
   and Windows OCR. Sub 1 selects among the source language’s shipping and
-  admitted readers. Admit a new reader only on a passing native gate. Korean
-  uses Windows OCR. [Reader policy](adr/0012-downloadable-ocr-recognizer-packs.md)
+  admitted readers. Require a passing native gate for new readers. Under the
+  [Korean exception](adr/0012-downloadable-ocr-recognizer-packs.md#2026-12-12-korean-reader-exception),
+  Automatic prefers the installed Korean pack and falls back to Windows OCR
+  when available. Compatibility keeps Windows OCR.
 - Tencent HY-MT is the only supported normal-mode translation engine.
 - Meowcal Core owns engine installation, verification, lifecycle, health,
   repair, rollback, sample inference, and native OCR. The app consumes a pinned
