@@ -66,7 +66,9 @@ mod tests {
 
         let without = preview.files(&[]).unwrap();
         assert_eq!(without.len(), 1);
-        assert!(!String::from_utf8(without[0].1.clone()).unwrap().contains("runtime"));
+        assert!(!String::from_utf8(without[0].1.clone())
+            .unwrap()
+            .contains("runtime"));
 
         let with = preview.files(&[ID.to_owned()]).unwrap();
         assert_eq!(with.len(), 1, "the record adds no file of its own");
@@ -84,7 +86,10 @@ mod tests {
         let mut forced = Preview::from_frame(None).with_runtime(Some(fixture()));
         forced.materials[0].runtime = Some(invalid);
         let ids = [ID.to_owned()];
-        assert_eq!(forced.summary(&selected(&ids)).unwrap_err(), "FEEDBACK_ENCODING_FAILED");
+        assert_eq!(
+            forced.summary(&selected(&ids)).unwrap_err(),
+            "FEEDBACK_ENCODING_FAILED"
+        );
     }
 
     #[test]

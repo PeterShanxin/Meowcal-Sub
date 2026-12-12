@@ -239,8 +239,15 @@ fn the_runtime_record_reaches_only_the_encrypted_archive_and_can_be_removed() {
         json!({"title":"A title","description":"A fictional report","basic":true,
             "encrypted":1,"files":[]})
     );
-    for text in ["fictional-model", "windowsBuild", "TRANSLATION_TIMEOUT", "npu"] {
-        assert!(!body[..end].windows(text.len()).any(|w| w == text.as_bytes()));
+    for text in [
+        "fictional-model",
+        "windowsBuild",
+        "TRANSLATION_TIMEOUT",
+        "npu",
+    ] {
+        assert!(!body[..end]
+            .windows(text.len())
+            .any(|w| w == text.as_bytes()));
     }
     let mut zip =
         zip::ZipArchive::new(Cursor::new(age::decrypt(&team, &body[end..]).unwrap())).unwrap();
@@ -250,12 +257,19 @@ fn the_runtime_record_reaches_only_the_encrypted_archive_and_can_be_removed() {
         .unwrap()
         .read_to_string(&mut text)
         .unwrap();
-    assert_eq!(serde_json::from_str::<Value>(&text).unwrap()["runtime"], record);
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap()["runtime"],
+        record
+    );
 
     req["materialIds"] = json!([]);
     let removed = encode(&req, b"", &team.to_public()).unwrap();
     let end = 4 + u32::from_be_bytes(removed[..4].try_into().unwrap()) as usize;
-    assert_eq!(removed.len(), end, "nothing is encrypted once the record is removed");
+    assert_eq!(
+        removed.len(),
+        end,
+        "nothing is encrypted once the record is removed"
+    );
     assert!(!removed.windows(7).any(|w| w == b"runtime"));
 }
 

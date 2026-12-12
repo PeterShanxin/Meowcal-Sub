@@ -69,7 +69,7 @@ pub(super) fn latest(dir: &Path, now: SystemTime) -> Option<Record> {
             (age <= RETENTION).then_some((modified, path))
         })
         .collect();
-    files.sort_by(|a, b| b.0.cmp(&a.0));
+    files.sort_by_key(|entry| std::cmp::Reverse(entry.0));
     files.into_iter().find_map(|(_, path)| {
         let record: Record = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
         record.validate().ok()?;
