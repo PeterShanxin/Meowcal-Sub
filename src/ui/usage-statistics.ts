@@ -3,8 +3,11 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
+import { icon } from "./icons";
 import { showModalFrom } from "./motion";
 import "../styles/usage.css";
+
+const expressions = ["(•ᴗ•)", "(˶ᵔ ᵕ ᵔ˶)", "(｡•́‿•̀｡)", "(づ ◕‿◕)づ", "(≧▽≦)", "(✧ω✧)"];
 
 interface Status {
   available: boolean;
@@ -112,6 +115,15 @@ export class UsageStatistics extends LitElement {
     }
   }
 
+  private invitation() {
+    return html`<span class="usage-invite">
+      <span>${t("Pretty please?")}</span>
+      <span class="usage-faces" aria-hidden="true">
+        ${expressions.map((face) => html`<span>${face}</span>`)}
+      </span>
+    </span>`;
+  }
+
   private dialog() {
     return html`<dialog class="usage-dialog" aria-labelledby="usage-heading">
       <header>
@@ -119,6 +131,15 @@ export class UsageStatistics extends LitElement {
         <form method="dialog"><button class="quiet-button">${t("Close")}</button></form>
       </header>
       <div class="usage-details">
+        <p>
+          ${t("We group errors and delays by language and reader.")}
+          ${t("For example, frequent recognition errors in Japanese tell us which reader to test first.")}
+        </p>
+        <p>
+          ${t("No subtitles, translations, screenshots, device IDs or personal data.")}
+          ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
+          ${t("Turn this off anytime in Settings → Privacy.")}
+        </p>
         <strong
           >${this.status?.enabled && this.status.available ? t("Your next summary") : t("Local preview only")}</strong
         >
@@ -153,15 +174,19 @@ export class UsageStatistics extends LitElement {
         : nothing;
     }
     const { available, enabled, ask } = this.status;
-    if (!ask && this.surface !== "settings") return nothing;
+    if ((!ask || !available) && this.surface !== "settings") return nothing;
     const home = this.surface === "home";
     return html`<div class="usage-panel">
       ${
         home
-          ? html`<strong>${t("Help improve Meowcal Sub?")}</strong>`
-          : html`<label>
-              <strong>${t("Share usage statistics")}</strong>
+          ? html`<div class="usage-heading">
+              <strong>${t("Help improve Meowcal Sub?")}</strong>${this.invitation()}
+            </div>`
+          : html`<div class="usage-heading">
+              <label for="usage-switch"><strong>${t("Help improve Meowcal Sub?")}</strong></label>
               <input
+                id="usage-switch"
+                aria-describedby="usage-disclosure"
                 type="checkbox"
                 role="switch"
                 class="switch"
@@ -169,27 +194,31 @@ export class UsageStatistics extends LitElement {
                 ?disabled=${this.saving || !available}
                 @change=${(event: Event) => this.choose((event.target as HTMLInputElement).checked)}
               />
-            </label>`
+            </div>`
       }
       ${
         available
-          ? html`<p>
-              ${t("Language, reader and error counts help us decide what to improve. No subtitles, screenshots or personal data.")}
-              ${t("Only new sessions after you opt in count. We send a summary at most once a day.")}
-              ${this.surface === "settings" ? nothing : t("Turn this off anytime in Settings → Privacy.")}
+          ? html`<p id="usage-disclosure">
+              ${t("Share language and timing stats. No subtitles, translations or screenshots.")}
             </p>`
-          : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`
+          : html`<p id="usage-disclosure">
+              ${t("Sharing is unavailable in this build. No usage statistics are sent.")}
+            </p>`
       }
       <div class="usage-actions">
-        <button type="button" class="link-button" @click=${this.showPreview}>
-          ${t("See exactly what is sent")}
-        </button>
+        <div class="usage-options">
+          <button type="button" class="link-button" @click=${this.showPreview}>
+            ${t("Usage details")}${icon("chevron-right")}
+          </button>
+          ${this.surface === "settings" ? nothing : html`<span class="usage-reassurance">${t("Turn off anytime in Settings.")}</span>`}
+        </div>
+        ${this.surface === "setup" && !enabled ? this.invitation() : nothing}
         ${
           home
             ? html`
                 <button
                   type="button"
-                  class="quiet-button"
+                  class="secondary-button"
                   ?disabled=${this.saving}
                   @click=${() => this.choose(false)}
                 >
@@ -197,11 +226,11 @@ export class UsageStatistics extends LitElement {
                 </button>
                 <button
                   type="button"
-                  class="secondary-button"
+                  class="secondary-button usage-agree"
                   ?disabled=${this.saving}
                   @click=${() => this.choose(true)}
                 >
-                  ${t("Share usage statistics")}
+                  ${t("Agree")}
                 </button>
               `
             : nothing
