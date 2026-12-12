@@ -89,15 +89,6 @@ export async function installFromHome(
   }
 }
 
-const settledExact: Record<string, number> = {
-  kk: 92.47,
-  mn: 97.44,
-  ru: 100,
-  uk: 97.7,
-  ta: 83.48,
-  th: 90.45,
-};
-
 export function packLabel(pack: PackOffer) {
   return t("Install reader ({size} MB)", { size: (pack.size / 1_000_000).toFixed(1) });
 }
@@ -122,17 +113,7 @@ export function upgradeHint(
     localStorage.getItem(dismissalKey(entry.tag))
   )
     return;
-  return { pack, message: gateMessage(entry.tag) };
-}
-
-/** What the admission gate measured for a language's downloadable reader. */
-function gateMessage(tag: string) {
-  const accuracy = settledExact[tag];
-  return accuracy === undefined
-    ? t("A subtitle reader is available.")
-    : t("In our tests, the downloadable reader read {percent}% of clear subtitle lines exactly.", {
-        percent: accuracy,
-      });
+  return { pack };
 }
 
 export function dismissalKey(source: string) {

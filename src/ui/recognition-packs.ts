@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import type { AppSettings } from "./contracts";
+import type { AppSettings, UiSnapshot } from "./contracts";
 import { localizedName, resolveLanguage, type SubtitleLanguage } from "./languages";
 import { profileOf } from "./recognition";
 import { packTransfer, withEstimate, type PackTransfer } from "./setup-progress";
@@ -29,6 +29,21 @@ export type Activity =
   | { kind: "downloading"; transfer: PackTransfer }
   | { kind: "removing" }
   | { kind: "failed"; error: string; retry: "install" | "remove" };
+
+/** Downloads can finish while Settings is closed. Keep other repair findings intact. */
+export function listenForRepairedPacks(owner: {
+  current(): Pick<UiSnapshot, "damagedPacks">;
+  publish(patch: Partial<UiSnapshot>): void;
+}) {
+  return window.TauriBridge.event.listen("recognition-pack", ({ payload }) => {
+    const event = payload as PackEvent;
+    const damaged = owner.current().damagedPacks;
+    if (event.state !== "finished" || !damaged?.has(event.id)) return;
+    const next = new Set(damaged);
+    next.delete(event.id);
+    owner.publish({ damagedPacks: next });
+  });
+}
 
 export type PackStatus =
   "available" | "installed" | "needsRepair" | "downloading" | "removing" | "failed";
@@ -111,6 +126,7 @@ export function packRows(
     .filter(
       (pack) =>
         pack.installed ||
+        needsRepair.has(pack.id) ||
         pack.tags.some((tag) => {
           const entry = resolveLanguage(tag);
           return entry && usesPack(entry, pack.id);

@@ -14,7 +14,7 @@ import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
 import type { SettingsSection } from "./settings-sections";
 import "./meowcal-titlebar";
-import { refreshPacks } from "./recognition-pack-view";
+import "./feedback-dialog";
 import "./repair-dialog";
 import type { RepairDialog } from "./repair-dialog";
 import type { FeedbackDialog } from "./feedback-dialog";
@@ -380,7 +380,7 @@ export class MeowcalApp extends LitElement {
         .refreshAutomatic=${() => this.controller.automatic.refresh()}
         @repair-complete=${(event: CustomEvent<Set<string>>) => {
           this.focusRefresh();
-          refreshPacks(this, event.detail);
+          this.controller.publish({ damagedPacks: event.detail });
         }}
         @setup-needed=${() => void this.controller.openSetup()}
       ></meowcal-repair>

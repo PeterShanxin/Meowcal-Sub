@@ -162,3 +162,29 @@ test("automatic acceleration keeps both actions clear of the label at laptop wid
     }),
   ).toBe(true);
 });
+
+test("pack findings survive navigation and a completed repair clears them", async ({ page }) => {
+  const list = await openPacks(page);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Home").click();
+  await expect(list).toHaveCount(0);
+  await page.evaluate(() => document.querySelector("meowcal-app").openRepair());
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  await expect(dialog).toContainText("Download needed");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await button("Settings").click();
+  await button("Engine and updates").click();
+  await expect(list).toContainText("Needs repair");
+  await button("General").click();
+  await expect(list).toHaveCount(0);
+  await button("Engine and updates").click();
+  await expect(list).toContainText("Needs repair");
+  await button("Check & Repair").click();
+  await dialog.getByRole("button", { name: "Download needed files" }).click();
+  await expect(dialog).toContainText("Repaired");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await button("General").click();
+  await button("Engine and updates").click();
+  await expect(list).toContainText("Available");
+  await expect(list).not.toContainText("Needs repair");
+});

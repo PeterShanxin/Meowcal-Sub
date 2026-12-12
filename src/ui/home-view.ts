@@ -78,7 +78,6 @@ export function renderHome(
         ${
           hint
             ? html`<p class="support-line">
-                ${hint.message}
                 <button
                   type="button"
                   class="link-button"

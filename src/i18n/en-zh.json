@@ -505,8 +505,6 @@
   "Install reader ({size} MB)": "安装识别器（{size} MB）",
   "Downloading subtitle reader…": "正在下载字幕识别器…",
   "Could not refresh the recognition languages.": "无法刷新识别语言列表。",
-  "In our tests, the downloadable reader read {percent}% of clear subtitle lines exactly.": "在我们的测试中，可下载的识别器完全读对了 {percent}% 的清晰字幕行。",
-  "A subtitle reader is available.": "有可用的字幕识别器。",
   "This source language is unavailable as a translation target.": "此原字幕语言暂不可用作译文语言。",
   "Choose another recognition profile": "请选择其他识别模式",
   "The selected reader cannot read this source language.": "所选识别器无法识别此源语言。",

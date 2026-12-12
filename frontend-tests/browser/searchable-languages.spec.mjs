@@ -55,7 +55,8 @@ test("a live Automatic fallback hint stays dismissed across reloads", async ({ p
       }),
     );
   await fallback();
-  await expect(page.getByText(/100% of clear subtitle lines/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Install reader/ })).toBeVisible();
+  await expect(page.getByText(/of clear subtitle lines/)).toHaveCount(0);
   await expect(
     page.getByText("Reading with Windows OCR because its reader pack is not installed."),
   ).toBeVisible();
@@ -63,7 +64,7 @@ test("a live Automatic fallback hint stays dismissed across reloads", async ({ p
   await page.reload();
   await expect(page.locator(".language-source")).toBeEnabled();
   await fallback();
-  await expect(page.getByText(/100% of clear subtitle lines/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Install reader/ })).toHaveCount(0);
   await expect(
     page.getByText("Reading with Windows OCR because its reader pack is not installed."),
   ).toBeVisible();

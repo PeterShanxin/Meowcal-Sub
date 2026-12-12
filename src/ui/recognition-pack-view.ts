@@ -24,7 +24,6 @@ export class RecognitionPacks extends LitElement {
   @state() private packs?: PackInfo[];
   @state() private activity = new Map<string, Activity>();
   @state() private failed = false;
-  @state() private damaged = new Set<string>();
   private unlisten?: () => void;
   private generation = 0;
   private revision = 0;
@@ -55,7 +54,7 @@ export class RecognitionPacks extends LitElement {
         if (generation !== this.generation) return;
         const event = payload as PackEvent;
         this.activity = applyPackEvent(this.activity, event);
-        if (event.state === "finished") this.changed(event.id);
+        if (event.state === "finished") this.changed();
       });
       if (generation !== this.generation) return stop();
       this.unlisten = stop;
@@ -65,8 +64,12 @@ export class RecognitionPacks extends LitElement {
     }
   }
 
-  async refresh(damaged = this.damaged) {
-    this.damaged = damaged;
+  protected updated(changes: Map<PropertyKey, unknown>) {
+    const before = changes.get("snapshot") as UiSnapshot | undefined;
+    if (before && before.damagedPacks !== this.snapshot.damagedPacks) void this.refresh();
+  }
+
+  private async refresh() {
     const revision = ++this.revision;
     try {
       const list = await window.TauriBridge.invoke<PackList>("get_recognition_packs");
@@ -84,8 +87,7 @@ export class RecognitionPacks extends LitElement {
     }
   }
 
-  private changed(id: string) {
-    this.damaged = new Set([...this.damaged].filter((key) => key !== id));
+  private changed() {
     this.dispatchEvent(new Event("readers-changed", { bubbles: true }));
     void this.refresh();
   }
@@ -104,7 +106,7 @@ export class RecognitionPacks extends LitElement {
         { id },
       );
       this.activity = applyPackEvent(this.activity, { id, state: "finished" });
-      if (action === "remove" || revision === this.revision) this.changed(id);
+      if (action === "remove" || revision === this.revision) this.changed();
     } catch (error) {
       const updated = new Map(this.activity);
       if (String(error) === CANCELLED) updated.delete(id);
@@ -199,7 +201,7 @@ export class RecognitionPacks extends LitElement {
     const rows = packRows(
       this.packs ?? [],
       this.activity,
-      this.damaged,
+      this.snapshot.damagedPacks ?? new Set(),
       this.snapshot.settings,
       getLocale(),
     );
@@ -221,8 +223,4 @@ export class RecognitionPacks extends LitElement {
       }
       ${rows.map((row) => this.row(row, busy))}`;
   }
-}
-
-export function refreshPacks(host: HTMLElement, damaged: Set<string>) {
-  void host.querySelector<RecognitionPacks>("meowcal-recognition-packs")?.refresh(damaged);
 }
