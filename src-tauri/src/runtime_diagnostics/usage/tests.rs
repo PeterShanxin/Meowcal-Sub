@@ -220,7 +220,9 @@ async fn preview_matches_send_and_each_session_counts_once_after_restart() {
         );
         // A fresh cancellation channel models a new process.
         let (restart, _) = watch::channel(false);
-        let early = now + DAY - Duration::from_nanos(1);
+        // A nanosecond rounds away on Windows file-time clocks.
+        let early = now + DAY - Duration::from_millis(1);
+        assert!(early < now + DAY);
         deliver(files.clone(), restart.subscribe(), early, |_| async {
             panic!("second send")
         })
