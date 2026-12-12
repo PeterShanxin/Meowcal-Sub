@@ -283,9 +283,11 @@ test("a notification leaves the running controls clear in a short window", async
   await page.setViewportSize({ width: 560, height: 430 });
   await openMain(page);
   await page.evaluate(() =>
-    document
-      .querySelector("meowcal-app")
-      .controller.publish({ running: true, notice: "Translation started" }),
+    document.querySelector("meowcal-app").controller.publish({
+      running: true,
+      notice: "Translation started",
+      captureWarning: "Using GDI fallback - video content may not capture correctly",
+    }),
   );
   const action = await page.getByRole("button", { name: "Stop translation" }).boundingBox();
   const status = page.locator(".support-line");
@@ -371,6 +373,30 @@ test("first use confirms and starts without returning for a second Start", async
   ).toHaveLength(1);
 });
 
+test("Start names the Automatic trial while the engine is measured", async ({ page }) => {
+  await openMain(page);
+  await page.evaluate(() => (window.sessionTest.holdWarm = true));
+  await page.getByRole("button", { name: "Start with saved area" }).click();
+  await expect
+    .poll(() => page.evaluate(() => typeof window.sessionTest.finishWarm))
+    .toBe("function");
+  await expect(page.locator(".home-description")).toHaveText(
+    "The first start takes a little longer while the engine warms up.",
+  );
+  await page.evaluate(() =>
+    window.sessionTest.emit("engine-ready-progress", "Automatic trial: 2/3"),
+  );
+  await expect(page.locator(".home-description")).toHaveText(
+    "Testing translation performance · option 2 of 3",
+  );
+  await page.evaluate(() => window.sessionTest.emit("engine-ready-progress", "Runtime: 35%"));
+  await expect(page.locator(".home-description")).toHaveText(
+    "Testing translation performance · option 2 of 3",
+  );
+  await page.evaluate(() => window.sessionTest.finishWarm(true));
+  await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
+});
+
 test("saving an area exits without starting translation", async ({ page }) => {
   await openMain(page, null);
   await page.getByRole("button", { name: "Select subtitle area", exact: true }).click();
@@ -399,7 +425,7 @@ test("healthy waiting preserves Home's running controls and support text", async
     app.emit("subtitle-activity", { sessionId: app.sessionId, captureId: 60, state: "waiting" });
   });
   await expect(page.getByRole("heading", { name: "Subtitles are live" })).toBeVisible();
-  await expect(page.locator(".support-line")).toContainText("Overlay active · Local processing");
+  await expect(page.locator(".support-line")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.locator(".region-row")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();

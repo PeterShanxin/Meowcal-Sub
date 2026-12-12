@@ -1,11 +1,11 @@
-import { islandTiming, prefersReducedMotion, springCurve } from "../scripts/island-motion";
+import { islandTiming, prefersReducedMotion } from "../scripts/island-motion";
 
 // Top-layer popovers use viewport coordinates, even inside the island's clipped face.
 // Like a macOS pop-up menu, the panel is centred on its button and grows both ways,
 // so it can use the room above and below; it is only pushed off-centre at an edge.
 export function placePanel(panel: HTMLElement, button: HTMLElement): void {
   const anchor = button.getBoundingClientRect();
-  // Leave room for the spring's overshoot at the window edge.
+  // Keep clear of the window edge.
   const inset = 16;
   const gap = 4;
   // Keep the window's own controls usable: never cover the title bar or the main navigation.
@@ -38,9 +38,11 @@ function edge(selector: string, side: "top" | "bottom"): number {
   return side === "bottom" ? 0 : innerHeight;
 }
 
-// A pop rather than a stretch: the panel scales up from its button's centre,
-// overshoots slightly and settles, like a macOS or iOS popover.
-const pop = springCurve(420, 22);
+// A short fade with a small scale from the button's centre, like a native popover.
+// Only transform and opacity change, so the compositor can run it, and nothing
+// overshoots: a slow first frame can never show the panel larger than its final size.
+const open = { duration: 190, easing: "cubic-bezier(.2,.8,.2,1)" };
+const close = { duration: 140, easing: "cubic-bezier(.4,0,1,1)" };
 
 export function morphPanel(panel: HTMLElement, button: HTMLElement, closing: boolean) {
   if (!islandTiming(prefersReducedMotion(), closing).duration) return;
@@ -51,21 +53,12 @@ export function morphPanel(panel: HTMLElement, button: HTMLElement, closing: boo
   const x = clamp(from.left + from.width / 2 - to.left, to.width);
   const y = clamp(from.top + from.height / 2 - to.top, to.height);
   panel.style.transformOrigin = `${x}px ${y}px`;
-  if (closing) {
-    return panel.animate(
-      [
-        { transform: "none", opacity: 1 },
-        { transform: "scale(0.86)", opacity: 0 },
-      ],
-      { duration: 140, easing: "cubic-bezier(.4,0,1,1)" },
-    );
-  }
-  return panel.animate(
-    [
-      { transform: "scale(0.6)", opacity: 0 },
-      { opacity: 1, offset: 0.18 },
-      { transform: "none", opacity: 1 },
-    ],
-    pop,
-  );
+  const rest = { transform: "none", opacity: 1 };
+  const away = { transform: `scale(${closing ? 0.97 : 0.95})`, opacity: 0 };
+  panel.style.willChange = "transform, opacity";
+  const motion = panel.animate(closing ? [rest, away] : [away, rest], closing ? close : open);
+  const settle = () => (panel.style.willChange = "");
+  motion.addEventListener("finish", settle);
+  motion.addEventListener("cancel", settle);
+  return motion;
 }

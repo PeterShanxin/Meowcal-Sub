@@ -1,0 +1,249 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { fixture } from "./test-fixture.mjs";
+import { DAILY_KEYS, DAILY_SUMMARIES, retentionCutoff } from "./usage.mjs";
+import { LATENCY_BUCKETS, MAX_ROWS } from "./usage-schema.mjs";
+
+const row = (over = {}) => ({
+  version: "0.16.0",
+  arch: "arm64",
+  source: "ja",
+  target: "en",
+  profile: "automatic",
+  reader: "ppocr-v6",
+  routing: "default",
+  backend: "npu",
+  fallback: "none",
+  latency: [1, 2, 0, 0, 0, 0, 0],
+  ...over,
+});
+const summary = (sessions = [row()], over = {}) => ({
+  schema: 1,
+  summary: randomUUID(),
+  sessions,
+  ...over,
+});
+const DAY0 = Date.UTC(2026, 11, 12, 10);
+const DAY = 86400000;
+
+function send(f, body, { headers, raw } = {}) {
+  const bytes = Buffer.from(raw ?? JSON.stringify(body));
+  return f.doFetch(
+    new Request("https://feedback.test/v1/usage", {
+      method: "POST",
+      body: bytes,
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": String(bytes.length),
+        ...headers,
+      },
+    }),
+  );
+}
+const exportMonth = (f, month, token = f.env.USAGE_EXPORT_TOKEN) =>
+  f.doFetch(
+    new Request("https://feedback.test/v1/usage/export/" + month, {
+      headers: token ? { Authorization: "Bearer " + token } : {},
+    }),
+  );
+const at = (f, time) => {
+  f.usage.now = () => time;
+};
+
+test("usage adds counts to the acceptance day and merges summaries of unequal size", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  const other = row({
+    reader: "windows-ocr",
+    fallback: "reader-start-failed",
+    latency: [0, 0, 0, 0, 0, 0, 4],
+  });
+  assert.equal((await send(f, summary([row(), other]))).status, 200);
+  assert.equal((await send(f, summary([row({ latency: [0, 0, 5, 0, 0, 0, 0] })]))).status, 200);
+  at(f, DAY0 + DAY);
+  assert.equal((await send(f, summary([row()]))).status, 200);
+  const { days, schema } = await (await exportMonth(f, "2026-12")).json();
+  assert.equal(schema, 1);
+  assert.deepEqual(
+    days.map((d) => [d.day, d.summaries, d.sessions.length]),
+    [
+      ["2026-12-12", 2, 2],
+      ["2026-12-13", 1, 1],
+    ],
+  );
+  const merged = days[0].sessions.find((s) => s.reader === "ppocr-v6");
+  assert.deepEqual(merged.latency, [1, 2, 5, 0, 0, 0, 0]);
+  assert.deepEqual(days[0].sessions.find((s) => s.reader === "windows-ocr").latency, other.latency);
+  assert.equal((await (await exportMonth(f, "2026-11")).json()).days.length, 0);
+});
+
+test("usage rejects invalid payloads without storing anything", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  const bad = {
+    "unknown field": summary([row()], { extra: 1 }),
+    "unknown row field": summary([row({ window: "title" })]),
+    "missing row field": summary([{ ...row(), fallback: undefined }]),
+    "schema version": summary([row()], { schema: 2 }),
+    "summary id": summary([row()], { summary: "installation-1" }),
+    "no sessions": summary([]),
+    "too many rows": summary(
+      Array.from({ length: MAX_ROWS + 1 }, (_, i) => row({ version: `0.1.${i}` })),
+    ),
+    "enum value": summary([row({ arch: "riscv" })]),
+    "profile value": summary([row({ profile: "Automatic" })]),
+    "language tag": summary([row({ source: "ja_JP" })]),
+    "free text": summary([row({ reader: "subtitle text here" })]),
+    "long token": summary([row({ fallback: "a".repeat(41) })]),
+    "version shape": summary([row({ version: "0.16.0-beta" })]),
+    "bucket count": summary([row({ latency: [1, 2, 0, 0, 0, 0] })]),
+    "bucket count long": summary([row({ latency: Array(LATENCY_BUCKETS + 1).fill(1) })]),
+    "negative count": summary([row({ latency: [-1, 2, 0, 0, 0, 0, 0] })]),
+    "fraction count": summary([row({ latency: [1.5, 0, 0, 0, 0, 0, 0] })]),
+    "string count": summary([row({ latency: ["1", 0, 0, 0, 0, 0, 0] })]),
+    "huge count": summary([row({ latency: [10_001, 0, 0, 0, 0, 0, 0] })]),
+    "empty row": summary([row({ latency: [0, 0, 0, 0, 0, 0, 0] })]),
+    "huge summary": summary(
+      Array.from({ length: 11 }, (_, i) =>
+        row({ version: `0.1.${i}`, latency: [10_000, 0, 0, 0, 0, 0, 0] }),
+      ),
+    ),
+    array: [],
+  };
+  for (const [name, body] of Object.entries(bad)) {
+    const response = await send(f, body);
+    assert.equal(response.status, 400, name);
+    assert.deepEqual(await response.json(), { error: "USAGE_INVALID" }, name);
+  }
+  assert.equal((await send(f, null, { raw: "" })).status, 413);
+  for (const raw of ["{{", "null", '{"schema":1', "\uFFFD"])
+    assert.equal((await send(f, null, { raw })).status, 400, raw);
+  assert.equal(
+    (await send(f, summary(), { headers: { "Content-Type": "text/plain" } })).status,
+    415,
+  );
+  assert.equal((await send(f, summary(), { headers: { "Content-Length": "70000" } })).status, 413);
+  assert.equal((await send(f, summary(), { headers: { "Content-Length": "10" } })).status, 400);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_counters").get().n, 0);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_seen").get().n, 0);
+});
+
+test("usage counts a retried summary once and accepts it again after the retry window", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  const body = summary();
+  assert.equal((await send(f, body)).status, 200);
+  // The first response was lost; the client retries two days later.
+  at(f, DAY0 + 2 * DAY);
+  const retry = await send(f, body);
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), { accepted: true });
+  const sessions = (await (await exportMonth(f, "2026-12")).json()).days.map((d) => d.sessions);
+  assert.equal(sessions.length, 1);
+  assert.deepEqual(sessions[0][0].latency, [1, 2, 0, 0, 0, 0, 0]);
+  at(f, DAY0 + 9 * DAY);
+  await send(f, body);
+  assert.equal((await (await exportMonth(f, "2026-12")).json()).days.length, 2);
+});
+
+test("usage applies its own rate limit and stores no payload or address", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  const keys = [];
+  f.env.USAGE_LIMIT.limit = async ({ key }) => {
+    keys.push(key);
+    return { success: keys.length < 2 };
+  };
+  const ip = "203.0.113.77";
+  const headers = { "CF-Connecting-IP": ip };
+  assert.equal((await send(f, summary(), { headers })).status, 200);
+  assert.equal((await send(f, summary(), { headers })).status, 429);
+  assert.deepEqual(keys, [ip, ip]);
+  assert.equal(f.db.prepare("SELECT SUM(summaries) AS n FROM usage_days").get().n, 1);
+  const tables = f.db
+    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'usage_%'")
+    .all();
+  const stored = JSON.stringify(
+    tables.flatMap(({ name }) => f.db.prepare(`SELECT * FROM ${name}`).all()),
+  );
+  assert.ok(!stored.includes(ip));
+  const columns = f.db
+    .prepare("PRAGMA table_info(usage_seen)")
+    .all()
+    .map((c) => c.name);
+  assert.deepEqual(columns, ["id", "day"]);
+  // The intake limiter is separate from the usage limiter.
+  f.env.INTAKE_LIMIT.limit = async () => assert.fail("usage must not use the report limiter");
+  f.env.USAGE_LIMIT.limit = async () => ({ success: true });
+  assert.equal((await send(f, summary())).status, 200);
+});
+
+test("usage bounds daily summaries and distinct keys, and rolls back a rejected summary", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  let n = 0;
+  const distinct = () =>
+    Array.from({ length: MAX_ROWS }, () =>
+      row({ version: `1.${Math.floor(n / 256)}.${n++ % 256}` }),
+    );
+  for (let i = 0; i < Math.floor(DAILY_KEYS / MAX_ROWS); i++)
+    assert.equal((await send(f, summary(distinct()))).status, 200);
+  const before = f.db.prepare("SELECT COUNT(*) AS n FROM usage_counters").get().n;
+  assert.equal((await send(f, summary(distinct()))).status, 429);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_counters").get().n, before);
+  // Known keys still count after distinct keys are exhausted.
+  assert.equal((await send(f, summary([row({ version: "1.0.0" })]))).status, 200);
+  f.db.prepare("UPDATE usage_days SET summaries=?").run(DAILY_SUMMARIES);
+  assert.equal((await send(f, summary([row({ version: "1.0.0" })]))).status, 429);
+  at(f, DAY0 + DAY);
+  assert.equal((await send(f, summary())).status, 200);
+});
+
+test("usage keeps counters for 13 months and prunes them on schedule", async (t) => {
+  const f = fixture(t);
+  at(f, Date.UTC(2025, 10, 12, 8));
+  assert.equal((await send(f, summary())).status, 200);
+  at(f, Date.UTC(2025, 10, 13, 8));
+  assert.equal((await send(f, summary())).status, 200);
+  assert.equal(retentionCutoff(Date.UTC(2026, 11, 12)), "2025-11-12");
+  assert.equal(retentionCutoff(Date.UTC(2026, 2, 31)), "2025-02-28");
+  at(f, Date.UTC(2026, 11, 12, 23));
+  assert.equal((await (await exportMonth(f, "2025-11")).json()).days.length, 2);
+  at(f, Date.UTC(2026, 11, 13, 1));
+  assert.deepEqual(
+    (await (await exportMonth(f, "2025-11")).json()).days.map((d) => d.day),
+    ["2025-11-13"],
+  );
+  at(f, Date.UTC(2026, 11, 14, 1));
+  await f.sweep();
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_counters").get().n, 0);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_days").get().n, 0);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_seen").get().n, 0);
+});
+
+test("usage export needs its own bearer credential and a month path", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  await send(f, summary());
+  for (const token of [null, "wrong", f.env.ARCHIVE_READ_TOKEN, f.env.USAGE_EXPORT_TOKEN + "x"])
+    assert.equal((await exportMonth(f, "2026-12", token)).status, 404, String(token));
+  assert.equal((await exportMonth(f, "2026-12")).status, 200);
+  for (const month of ["2026-13", "2026-12-12", "202612", "all"])
+    assert.equal((await exportMonth(f, month)).status, 404, month);
+  f.env.USAGE_EXPORT_TOKEN = "short";
+  assert.equal((await exportMonth(f, "2026-12", "short")).status, 404);
+  const post = await f.doFetch(
+    new Request("https://feedback.test/v1/usage/export/2026-12", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + "u".repeat(48) },
+    }),
+  );
+  assert.equal(post.status, 404);
+  const archive = await f.doFetch(
+    new Request("https://feedback.test/v1/issues/1/archive", {
+      headers: { Authorization: "Bearer " + "u".repeat(48) },
+    }),
+  );
+  assert.equal(archive.status, 404);
+});
