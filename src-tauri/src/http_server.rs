@@ -354,6 +354,18 @@ pub fn create_router(state: HttpAppState) -> Router {
         // OCR language management
         .route("/api/ocr/languages", get(get_ocr_languages_http))
         .route("/api/ocr/install-pack", post(ocr_install_not_available))
+        .route(
+            "/api/ocr/packs",
+            get(|| async {
+                crate::language_catalog::packs()
+                    .await
+                    .map(|packs| Json(serde_json::json!({"packs": packs, "installing": null})))
+                    .map_err(|detail| (StatusCode::SERVICE_UNAVAILABLE, detail))
+            }),
+        )
+        .route("/api/ocr/packs/install", post(ocr_install_not_available))
+        .route("/api/ocr/packs/cancel", post(ocr_install_not_available))
+        .route("/api/ocr/packs/remove", post(ocr_install_not_available))
         .route("/api/ocr/install-language", post(ocr_install_not_available))
         // Tauri-only endpoints (return 501)
         .route("/api/display-context", get(display_not_available))

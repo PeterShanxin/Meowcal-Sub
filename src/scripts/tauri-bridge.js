@@ -90,6 +90,10 @@
         'get_subtitle_languages': { method: 'GET', path: '/subtitle-languages' },
         'get_ocr_languages': { method: 'GET', path: '/ocr/languages' },
         'install_source_pack': { method: 'POST', path: '/ocr/install-pack' },
+        'get_recognition_packs': { method: 'GET', path: '/ocr/packs' },
+        'install_recognition_pack': { method: 'POST', path: '/ocr/packs/install' },
+        'cancel_recognition_pack': { method: 'POST', path: '/ocr/packs/cancel' },
+        'remove_recognition_pack': { method: 'POST', path: '/ocr/packs/remove' },
         'install_ocr_language': { method: 'POST', path: '/ocr/install-language' },
 
         // Capture region

@@ -53,7 +53,10 @@ impl ReaderChoice {
     fn profile(self, config: &TranslationConfig) -> Profile {
         match self {
             Self::Custom => Profile::Custom,
-            Self::Compatibility => Profile::Compatibility,
+            // Compatibility promises CPU translation; with CPU-only turned
+            // off the choice is a custom one that still reads with Windows OCR.
+            Self::Compatibility if config.local_engine.cpu_only => Profile::Compatibility,
+            Self::Compatibility => Profile::Custom,
             Self::Automatic | Self::Default => Profile::Automatic,
             Self::Unknown => match (config.ocr.engine, config.local_engine.cpu_only) {
                 (Engine::PpOcrV6, false) => Profile::Automatic,

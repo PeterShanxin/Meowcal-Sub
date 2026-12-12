@@ -6,7 +6,7 @@ mod config;
 pub(crate) mod idle;
 #[path = "core_client_ocr.rs"]
 mod ocr;
-pub(crate) use ocr::{initialize_reader, install_source_pack};
+pub(crate) use ocr::{initialize_reader, manage_pack};
 pub use ocr::{ocr_initialize_blocking, ocr_languages_blocking, ocr_recognize};
 #[path = "core_client_readiness.rs"]
 mod readiness;
@@ -153,16 +153,39 @@ pub fn owned_pid() -> Option<u32> {
 }
 
 pub fn shutdown_owned() {
+    stop_engines();
+    release_pack_process();
+}
+
+fn stop_engines() {
     recovery::cancel();
     invalidate_readiness();
     shutdown_slot(&TRANSLATION, &TRANSLATION_KILL);
     shutdown_slot(&OCR, &OCR_KILL);
+}
+
+/// Ends the pack process. It holds no state between requests, and ending it
+/// while a request runs cancels that request; Core resumes the partial file.
+pub(crate) fn release_pack_process() {
     shutdown_slot(&PACK_INSTALL, &PACK_INSTALL_KILL);
+}
+
+/// Ends the OCR worker, which retains its recognizer pack until it exits.
+/// A pack replacement or removal needs the worker not to hold the pack.
+pub(crate) fn release_ocr_worker() {
+    shutdown_slot(&OCR, &OCR_KILL);
 }
 
 /// Stops Core so the next request starts one with a changed configuration.
 /// Unlike `shutdown_owned`, which ends recovery for app exit and update
-/// handoff, a running session can still start the replacement (#245).
+/// handoff, a running session can still start the replacement (#245). A pack
+/// download is independent of the engine configuration and keeps running.
+fn restart_engines() {
+    stop_engines();
+    recovery::clear_failure();
+}
+
+/// A changed storage root also ends a download into the previous one.
 fn restart_owned() {
     shutdown_owned();
     recovery::clear_failure();

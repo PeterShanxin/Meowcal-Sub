@@ -35,6 +35,7 @@ pub mod display_monitor;
 pub mod display_session;
 pub mod language_catalog;
 mod pipeline_capture;
+pub mod recognition_packs;
 pub mod session_languages;
 
 /// OCR (Optical Character Recognition) - reads text from images
