@@ -170,6 +170,7 @@ late results from an old generation are discarded in Rust and in the overlay.
 | Settings | `%APPDATA%\<identifier>\config.json`, with `config.bak.json` as the last known-good copy (`config_store.rs`, `config_save.rs`) |
 | My feedback (unreleased) | `%APPDATA%\<identifier>\feedback-history.json` (`feedback/history.rs`) |
 | Session logs | `%APPDATA%\<log identifier>\logs\meowcal-sub_<dev|prod>_<date>_<time>_<pid>.log`, one file per launch; `MEOWCAL_LOG_DIR` overrides the folder |
+| Runtime Diagnostics records (unreleased) | Beside the session logs: `meowcal-sub_<dev|prod>_<date>_<time>_<pid>_s<session>.runtime.json`, one per translation session, never written while logging is Off (`runtime_diagnostics/`) |
 | Core engines and models | `%LOCALAPPDATA%\Meowcal\Core\sub1\<profile>\<version>\<architecture>`; Store builds use the package `LocalCache` instead |
 | Band diagnostics | Only where `MEOWCAL_BAND_LOG` points |
 
@@ -180,7 +181,26 @@ debug Store builds. An identifier ending in `.dev` selects Core's `development`
 profile; any other selects `production`. The log identifier comes from
 `app_profile.rs` and follows the Rust build profile instead: a release-profile
 build writes logs under `com.meowcal.sub` even with the development config.
-At startup the app deletes `.log` files in that folder older than seven days.
+At startup the app deletes `.log` files and Runtime Diagnostics records in that folder older than seven days.
+
+`runtime_diagnostics.rs` owns the Runtime Diagnostics record of
+[ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md). Its schema is
+[`schemas/runtime-diagnostics.v1.schema.json`](schemas/runtime-diagnostics.v1.schema.json);
+Meowcal Sub 2 follows the same file. `capture_loop::launch` starts a record for
+each session from the reader status, the languages and Core's status. The
+pipeline adds events: a translated cue reaches the overlay with its timings and
+backend, a stage fails with a support code, and Automatic changes reader. The
+latency fields are medians over the last five displayed cues, as the translation
+island shows. The latest record always stays in memory, including while logging is Off.
+Each displayed translation refreshes the cached Core facts used for the
+record, including the CPU lock after inference recovery. Unless logging is
+Off, the session queues a snapshot and its own file path at start, at
+30-second intervals while displaying cues and at the end. A worker writes in
+queue order. Selecting Off drops pending saves and deletes the records of
+the running process. Feedback reads the latest record
+(`feedback/runtime.rs`), validates it, and offers it as the **Runtime
+diagnostics** item. Only while that item is selected does `diagnostics.json` in
+the encrypted archive gain a `runtime` key. The public issue never receives it.
 
 `logging_settings.rs` owns the persisted `logging.level` (`off`, `basic`,
 `verbose`, default `basic`) and live event filtering. Tauri and HTTP settings

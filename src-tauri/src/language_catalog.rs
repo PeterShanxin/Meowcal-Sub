@@ -191,6 +191,11 @@ pub(crate) fn cached_language(tag: &str) -> Option<&'static Language> {
     catalog.and_then(|catalog| catalog.resolve_target(tag))
 }
 
+/// The registry version of the loaded catalog, when it has loaded.
+pub(crate) fn registry_version() -> Option<u32> {
+    CATALOG.get().map(|catalog| catalog.version)
+}
+
 /// Read the stable identity without making a request during a cue or a settings save.
 pub(crate) fn canonical_tag(tag: &str) -> &str {
     CATALOG

@@ -25,7 +25,12 @@ pub fn apply(level: LogLevel) {
     let previous = LEVEL.swap(level as u8, Ordering::SeqCst);
     if level == LogLevel::Off && previous != LogLevel::Off as u8 {
         crate::feedback::trace::stop_recording();
+        crate::runtime_diagnostics::logging_off();
     }
+}
+
+pub fn is_off() -> bool {
+    LEVEL.load(Ordering::SeqCst) == LogLevel::Off as u8
 }
 
 pub fn verbose() -> bool {

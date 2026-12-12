@@ -1,6 +1,7 @@
 //! Immutable, locally previewed feedback snapshots. Only the main webview can request them.
 pub mod attachment;
 pub mod history;
+pub(crate) mod runtime;
 pub(crate) mod session_log;
 pub(crate) mod trace;
 
@@ -20,6 +21,9 @@ struct Material {
     text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     image_data_url: Option<String>,
+    /// The Runtime Diagnostics record. It goes into `diagnostics.json`, not a file of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    runtime: Option<crate::runtime_diagnostics::Record>,
 }
 
 #[derive(Clone, Serialize)]
@@ -50,6 +54,7 @@ fn text_material(kind: &'static str, label: &'static str, text: String) -> Mater
         label,
         text: Some(text),
         image_data_url: None,
+        runtime: None,
     }
 }
 
@@ -78,6 +83,7 @@ impl Preview {
                         "data:image/png;base64,{}",
                         STANDARD.encode(png.as_ref())
                     )),
+                    runtime: None,
                 });
             }
             stages = frame.stages;
@@ -104,13 +110,9 @@ impl Preview {
         {
             return Err("FEEDBACK_INVALID_SELECTION".into());
         }
-        let summary = serde_json::to_vec_pretty(
-            &serde_json::json!({"version":self.version,"stages":self.stages}),
-        )
-        .map_err(|_| "FEEDBACK_ENCODING_FAILED".to_owned())?;
-        let mut files = vec![("diagnostics.json".into(), summary)];
+        let mut files = vec![("diagnostics.json".into(), self.summary(&selected)?)];
         for item in &self.materials {
-            if !selected.contains(&item.id) {
+            if !selected.contains(&item.id) || item.runtime.is_some() {
                 continue;
             }
             let (name, data) = match (&item.text, &item.image_data_url) {
@@ -215,7 +217,8 @@ pub async fn feedback_preview(
     let frame = trace::select(fault_code.as_deref(), fault_token.as_deref())
         .or_else(|| fault_code.as_deref().map(error_frame));
     tokio::task::spawn_blocking(move || {
-        let preview = Arc::new(Preview::from_frame(frame));
+        let runtime = crate::runtime_diagnostics::latest();
+        let preview = Arc::new(Preview::from_frame(frame).with_runtime(runtime));
         crate::sync_utils::lock_or_recover(&PREVIEWS).save(Arc::clone(&preview), is_fault);
         (*preview).clone()
     })

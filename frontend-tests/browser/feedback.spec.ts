@@ -1,6 +1,10 @@
 import { crc32 } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
-import type { FeedbackPreview, FeedbackType } from "../../src/ui/feedback-model";
+import type {
+  FeedbackPreview,
+  FeedbackType,
+  RuntimeDiagnostics,
+} from "../../src/ui/feedback-model";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -18,6 +22,36 @@ const preview: FeedbackPreview = {
       text: "Moonrise at the observatory.\n天文台上空的月亮。",
     },
     { id: "folder", kind: "path", label: "Session log path", text: "C:\\fixture\\session.log" },
+  ],
+};
+
+const runtimeRecord: RuntimeDiagnostics = {
+  schemaVersion: 1,
+  appVersion: "0.16.0",
+  coreVersion: "0.3.2",
+  channel: "direct",
+  architecture: "arm64",
+  windowsBuild: 26300,
+  recognitionProfile: "automatic",
+  profileChoiceOrigin: "default",
+  routingOrigin: "automatic",
+  requestedReader: { kind: "pack", id: "korean" },
+  actualReader: { kind: "windows", id: "ko" },
+  languageRegistryVersion: 3,
+  sourceTag: "ko",
+  targetTag: "en",
+  translationBackend: "npu",
+  backendReason: "accelerated",
+  modelId: "fictional-model-1.8b",
+  fallbackReasons: ["packMissing"],
+  errorCounts: { TRANSLATION_TIMEOUT: 2 },
+  latency: { recognitionMs: 42, translationMs: 310, endToEndMs: 780 },
+  durationSeconds: 95,
+};
+const previewWithRuntime: FeedbackPreview = {
+  ...preview,
+  materials: [
+    { id: "runtime", kind: "runtime", label: "Runtime diagnostics", runtime: runtimeRecord },
   ],
 };
 
@@ -64,6 +98,7 @@ async function start(
   page: Page,
   failOnce: boolean | string = false,
   history: { records?: HistoryFixture[]; unavailable?: boolean; openerUnavailable?: boolean } = {},
+  setup: { preview?: FeedbackPreview; uiLanguage?: string } = {},
 ) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -72,7 +107,7 @@ async function start(
         path === "/api/engine/status"
           ? { phase: "ready" }
           : path === "/api/settings"
-            ? { uiLanguage: "en" }
+            ? { uiLanguage: setup.uiLanguage ?? "en" }
             : path === "/api/ocr/languages"
               ? ["en-US"]
               : null,
@@ -152,7 +187,7 @@ async function start(
         return original(command, args);
       };
     },
-    { preview, failOnce, history },
+    { preview: setup.preview ?? preview, failOnce, history },
   );
 }
 const dialog = (p: Page) => p.getByRole("dialog", { name: "Feedback", exact: true });
@@ -877,4 +912,105 @@ test("main window cancels file drops outside the composer and preserves text dra
     );
   });
   expect(canceled).toEqual([true, true, false, false]);
+});
+
+const runtimeLabels = [
+  "App and engine versions",
+  "Distribution",
+  "This PC",
+  "Recognition profile",
+  "Reader selection",
+  "Reader requested",
+  "Reader used",
+  "Reader fallbacks",
+  "Languages",
+  "Translation hardware",
+  "Translation model",
+  "Errors by support code",
+  "Typical delay, last five subtitles",
+  "Session length",
+];
+
+test("the runtime record is shown in plain words, sent by default and left out when cleared", async ({
+  page,
+}, info) => {
+  await start(page, false, {}, { preview: previewWithRuntime });
+  await compose(page);
+  const d = dialog(page);
+  await d.getByText("Suggested diagnostics").click();
+  const record = d.getByLabel("Runtime diagnostics");
+  await expect(record).toBeChecked();
+  await expect(d.locator(".feedback-runtime dt")).toHaveText(runtimeLabels);
+  const shown = d.locator(".feedback-runtime");
+  for (const words of [
+    "0.16.0 · 0.3.2",
+    "Direct download",
+    "ARM64, Windows build 26300",
+    "Automatic, app default",
+    "Automatic chose the reader",
+    "Downloaded reader (korean)",
+    "Windows OCR (ko)",
+    "the reader download is missing",
+    "ko to en, language list version 3",
+    "NPU: an accelerator was available",
+    "fictional-model-1.8b",
+    "TRANSLATION_TIMEOUT × 2",
+    "Reading 42 ms, translation 310 ms, in total 780 ms",
+    "95 s",
+  ])
+    await expect(shown).toContainText(words);
+  await expect(d.getByText("Encrypted for maintainers only: 1")).toBeVisible();
+  if (process.env.MEOWCAL_SHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.MEOWCAL_SHOT_DIR}/feedback-runtime-en.png`,
+      animations: "disabled",
+    });
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(d.getByText("Posted as issue #482")).toBeVisible();
+  expect(await page.evaluate(() => window.feedbackRequests[0].header)).toMatchObject({
+    materialIds: ["runtime"],
+  });
+
+  await d.getByRole("button", { name: "Close", exact: true }).click();
+  await compose(page);
+  await d.getByText("Suggested diagnostics").click();
+  await d.getByLabel("Runtime diagnostics").uncheck();
+  await expect(d.getByText(/Encrypted for maintainers only/)).toHaveCount(0);
+  await postButton(page).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(d.getByText("Posted as issue #482")).toBeVisible();
+  const [, removed] = await page.evaluate(() => window.feedbackRequests.map((r) => r.header));
+  expect(removed).toMatchObject({ materialIds: [] });
+  info.annotations.push({ type: "runtime", description: "record cleared before sending" });
+});
+
+test.describe("Chinese interface", () => {
+  test.use({ locale: "zh-CN" });
+  test("the runtime record is listed in Chinese", async ({ page }) => {
+    await start(page, false, {}, { preview: previewWithRuntime, uiLanguage: "zh-CN" });
+    await page.getByRole("button", { name: "反馈", exact: true }).click();
+    const d = page.getByRole("dialog", { name: "反馈", exact: true });
+    await d.getByText("建议附上的诊断资料").click();
+    await expect(d.getByLabel("运行环境诊断")).toBeChecked();
+    const shown = d.locator(".feedback-runtime");
+    for (const words of [
+      "ARM64，Windows 版本号 26300",
+      "自动（应用默认）",
+      "由自动方案选择识别器",
+      "已下载的识别器（korean）",
+      "NPU：有可用的加速器",
+      "识别 42 毫秒，翻译 310 毫秒，合计 780 毫秒",
+      "TRANSLATION_TIMEOUT × 2",
+    ])
+      await expect(shown).toContainText(words);
+    await expect(d.locator(".feedback-runtime")).not.toContainText(
+      /Reader|Direct download|chosen by you/,
+    );
+    if (process.env.MEOWCAL_SHOT_DIR)
+      await page.screenshot({
+        path: `${process.env.MEOWCAL_SHOT_DIR}/feedback-runtime-zh-CN.png`,
+        animations: "disabled",
+      });
+  });
 });

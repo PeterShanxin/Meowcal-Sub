@@ -24,6 +24,7 @@ pub mod diagnostic_artifacts;
 pub mod feedback;
 pub mod feedback_send;
 pub mod logging_settings;
+pub mod runtime_diagnostics;
 pub mod ui_language;
 
 /// Screen capture functionality - takes screenshots of selected areas
