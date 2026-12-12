@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "summary": "423f4144-9936-49be-ae1c-32c8f1336b14",
+  "sessions": [
+    {
+      "version": "0.16.0",
+      "arch": "arm64",
+      "source": "ru",
+      "target": "en",
+      "profile": "automatic",
+      "reader": "pack-eslav",
+      "routing": "default",
+      "backend": "npu",
+      "fallback": "packMissing",
+      "latency": [1, 1, 1, 1, 1, 1, 1]
+    }
+  ]
+}

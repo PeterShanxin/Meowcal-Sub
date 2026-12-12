@@ -1,21 +1,24 @@
-# Usage summary schema, version 1
+# Usage summary schema, versions 1 and 2
 
 The receiver owns this schema. A new field needs a named product decision and a new `schema`
-number; new values of an open field (reader, fallback reason, language tag) do not.
+number. Update the schema 2 allowlists before adding readers, fallback reasons or language tags.
 [`usage-schema.mjs`](usage-schema.mjs) is the validator and the source of the limits below.
 
 ## Request
 
-`POST /v1/usage` with `Content-Type: application/json` and an exact `Content-Length` (at most
+`POST /v2/usage` (legacy `POST /v1/usage`) with `Content-Type: application/json` and an exact `Content-Length` (at most
 65,536 bytes). The body is a UTF-8 JSON object with exactly these fields; any other field is rejected.
 
 | Field      | Value                                                                                                                                                         |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema`   | The integer `1`.                                                                                                                                              |
+| `schema`   | The integer `2` or `1` matching the route.                                                                                                                                              |
 | `summary`  | A random v4 UUID for this summary. A client reuses it when retrying the same summary and generates a new one for the next. It is not tied to an installation. |
 | `sessions` | 1 to 256 rows.                                                                                                                                                |
 
-Each row holds exactly these fields. A row counts sessions that share every dimension.
+Each row counts sessions that share every dimension. Both versions require the
+following fields. Schema 2 additionally requires `errorCounts` as specified below.
+The receiver accepts only explicitly listed public versions. See the
+[release and QA controls](README.md#usage-statistics-unreleased).
 
 | Field              | Value                                                                                              |
 | ------------------ | -------------------------------------------------------------------------------------------------- |
@@ -34,6 +37,27 @@ sessions that recorded no latency. A row's session count is the sum of its `late
 summary holds at most 100,000 sessions. Rows may repeat a dimension combination, and summaries may
 differ in size; the receiver adds everything.
 
+### Schema 2 session errors
+
+See the [synthetic example](usage-example.v2.json). Schema 2 restricts language
+tags, reader IDs and fallback reasons to fixed values in the validator. The
+`errorCounts` object contains exactly six named integers, each between zero and
+the sum of the row's seven latency counts, inclusive.
+
+| Code | Affected session |
+| --- | --- |
+| `CAPTURE_FAILED` | A capture failed. |
+| `DISPLAY_CHANGED` | The display configuration changed during capture. |
+| `OCR_FAILED` | Text recognition failed. |
+| `OVERLAY_SEND_FAILED` | Sending an update to the overlay failed. |
+| `TRANSLATION_FAILED` | A translation failed. |
+| `TRANSLATION_TIMEOUT` | A translation timed out. |
+
+Each code counts a session at most once, even for repeated failures. A session can
+contribute to several codes. Exclude raw errors, paths, payloads, arbitrary codes
+and free text. No install or download attempts are measured. Schema 1 omits the
+field and contributes no observations to error statistics.
+
 ## Responses
 
 | Status                          | Meaning                                                                  |
@@ -42,11 +66,18 @@ differ in size; the receiver adds everything.
 | 400 `{"error":"USAGE_INVALID"}` | Invalid payload. Do not retry unchanged.                                 |
 | 413 / 415                       | Bad `Content-Length` or `Content-Type`.                                  |
 | 429                             | Rate limit or a daily bound. Retry later with the same `summary`.        |
-| 503                             | Receiver error. Retry later with the same `summary`.                     |
+| 503                             | Receiver unavailable or version unlisted. Retry later.                     |
 
 ## Export
 
-`GET /v1/usage/export/{YYYY-MM}` with the export bearer credential returns:
+`GET /v2/usage/export/{YYYY-MM}` with the export bearer credential returns schema
+2, with all accepted sessions in `latency`. Each row additionally includes
+`measuredSessions` (schema 2 sessions only) and `errorCounts` (the six totals).
+For each code divide affected sessions by the matching `measuredSessions`.
+When that is zero there is no measurement. Do not sum different codes.
+
+The legacy `GET /v1/usage/export/{YYYY-MM}` projects the same sessions onto
+the original shape, omitting both additional fields. Example output follows.
 
 ```json
 {

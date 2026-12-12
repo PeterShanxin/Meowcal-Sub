@@ -128,9 +128,11 @@ With the upcoming Core, Automatic measures two short translations on each eligib
 
 | Stays on your PC | Uses the network |
 | --- | --- |
-| Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, subtitle reader packs you choose to download, Windows recognition-language installation when needed, and application update checks/downloads |
+| Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, subtitle reader packs you choose to download, Windows recognition-language installation when needed, application update checks/downloads, feedback you send, and optional usage statistics (unreleased) |
 
 Capture, recognition, and translation run locally. The feedback form previews what will appear in your public GitHub issue, including Markdown, inline screenshots and files you choose to share. The app and Windows versions are included unless you clear them. Selected private attachments and diagnostics are encrypted for maintainers; the service deletes its encrypted copy 30 days after the issue closes.
+
+**Unreleased · usage statistics are off by default.** In supported builds, **Settings → Privacy** lets you preview and share counts of translation sessions at most once a day. This helps us decide which languages and readers to improve. Only sessions started after you opt in count. We also count sessions affected by specific capture, display, recognition, translation or overlay problems. They exclude subtitles, screenshots, personal data and installation identifiers. Turning sharing off cancels pending sends. [What goes into the summary](docs/USAGE.md#usage-statistics).
 
 Production logs record support codes, timings, and counts, not subtitle text by default.
 The Local logs setting can opt into Verbose capture images, OCR text,

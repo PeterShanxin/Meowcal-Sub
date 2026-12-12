@@ -30,9 +30,13 @@ async function fetchMonth(month, env, fetchImpl) {
   const token = env.USAGE_EXPORT_TOKEN;
   if (!origin || !token)
     throw new Error("Set MEOWCAL_FEEDBACK_URL and USAGE_EXPORT_TOKEN to fetch an export.");
-  const url = new URL(`/v1/usage/export/${month}`, origin);
+  const url = new URL(`/v2/usage/export/${month}`, origin);
   if (url.protocol !== "https:") throw new Error("The usage receiver URL must use HTTPS.");
-  const response = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
+  const options = { headers: { Authorization: `Bearer ${token}` }, redirect: "error" };
+  let response = await fetchImpl(url, options);
+  if (response.status === 404) {
+    response = await fetchImpl(new URL(`/v1/usage/export/${month}`, origin), options);
+  }
   if (!response.ok)
     throw new Error(`The usage export request failed with status ${response.status}.`);
   return response.text();

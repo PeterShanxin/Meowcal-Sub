@@ -2,7 +2,40 @@
 // the app mirrors this file, and a new field needs a named product decision
 // and a new SCHEMA_VERSION. USAGE_SCHEMA.md describes the same shape.
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+export const ERROR_CODES = [
+  "CAPTURE_FAILED",
+  "DISPLAY_CHANGED",
+  "OCR_FAILED",
+  "OVERLAY_SEND_FAILED",
+  "TRANSLATION_FAILED",
+  "TRANSLATION_TIMEOUT",
+];
+
+// New recognized tokens require an explicit receiver update. No free text
+// from diagnostics, environments or third-party services enters schema 2.
+const LANGUAGES = new Set(
+  "zh-Hans zh-Hant yue en ja ko es fr de pt it nl cs pl tr vi ms id fil ru uk kk mn ar fa ur ug he th hi mr bn gu ta te km my bo".split(
+    " ",
+  ),
+);
+const READERS = new Set([
+  "ppocr-v6",
+  "windows-ocr",
+  "unknown",
+  "pack-eslav",
+  "pack-cyrillic",
+  "pack-th",
+  "pack-ta",
+]);
+const FALLBACKS = new Set([
+  "none",
+  "packMissing",
+  "packCorrupt",
+  "initFailed",
+  "windowsLanguageMissing",
+  "readerUnavailable",
+]);
 export const MAX_BODY_BYTES = 65_536;
 export const MAX_ROWS = 256;
 export const MAX_BUCKET_COUNT = 10_000;
@@ -42,6 +75,7 @@ export const DIMENSIONS = [
   "fallback",
 ];
 const ROW_KEYS = [...DIMENSIONS, "latency"].sort();
+const NEW_KEYS = [...ROW_KEYS, "errorCounts"].sort();
 const TOP_KEYS = ["schema", "sessions", "summary"].sort();
 
 const exactKeys = (value, keys) => {
@@ -50,8 +84,8 @@ const exactKeys = (value, keys) => {
 };
 const plain = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-function parseRow(row) {
-  if (!plain(row) || !exactKeys(row, ROW_KEYS)) return null;
+function parseRow(row, schema) {
+  if (!plain(row) || !exactKeys(row, schema === 1 ? ROW_KEYS : NEW_KEYS)) return null;
   for (const name of DIMENSIONS) {
     const value = row[name];
     const allowed = ENUMS[name];
@@ -69,7 +103,28 @@ function parseRow(row) {
   )
     return null;
   const total = latency.reduce((sum, n) => sum + n, 0);
-  return total > 0 ? { ...Object.fromEntries(DIMENSIONS.map((k) => [k, row[k]])), latency } : null;
+  if (!total) return null;
+  const parsed = { ...Object.fromEntries(DIMENSIONS.map((k) => [k, row[k]])), latency };
+  if (schema === 2) {
+    const { errorCounts } = row;
+    if (
+      !LANGUAGES.has(row.source) ||
+      !LANGUAGES.has(row.target) ||
+      !READERS.has(row.reader) ||
+      !FALLBACKS.has(row.fallback) ||
+      !plain(errorCounts) ||
+      !exactKeys(errorCounts, ERROR_CODES) ||
+      !ERROR_CODES.every(
+        (code) =>
+          Number.isSafeInteger(errorCounts[code]) &&
+          errorCounts[code] >= 0 &&
+          errorCounts[code] <= total,
+      )
+    )
+      return null;
+    parsed.errorCounts = errorCounts;
+  }
+  return parsed;
 }
 
 // Returns { summary, rows } for a valid summary, otherwise null.
@@ -83,7 +138,7 @@ export function parseUsage(text) {
   if (
     !plain(body) ||
     !exactKeys(body, TOP_KEYS) ||
-    body.schema !== SCHEMA_VERSION ||
+    ![1, SCHEMA_VERSION].includes(body.schema) ||
     typeof body.summary !== "string" ||
     !UUID.test(body.summary) ||
     !Array.isArray(body.sessions) ||
@@ -91,8 +146,10 @@ export function parseUsage(text) {
     body.sessions.length > MAX_ROWS
   )
     return null;
-  const rows = body.sessions.map(parseRow);
+  const rows = body.sessions.map((row) => parseRow(row, body.schema));
   if (rows.includes(null)) return null;
   const sessions = rows.reduce((sum, row) => sum + row.latency.reduce((a, n) => a + n, 0), 0);
-  return sessions > MAX_SUMMARY_SESSIONS ? null : { summary: body.summary, rows };
+  return sessions > MAX_SUMMARY_SESSIONS
+    ? null
+    : { schema: body.schema, summary: body.summary, rows };
 }

@@ -46,6 +46,7 @@ function fixture(t) {
         GITHUB_APP_PRIVATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }),
         ARCHIVE_READ_TOKEN: token,
         USAGE_EXPORT_TOKEN: usageToken,
+        USAGE_RELEASE_VERSIONS: "0.16.0",
       },
       async outboundService(request) {
         const url = new URL(request.url);
@@ -326,4 +327,27 @@ test("workerd counts usage summaries in daily counters behind a separate export 
   assert.equal(days[0].summaries, 1);
   assert.deepEqual(days[0].sessions[0].latency, [0, 3, 1, 0, 0, 0, 0]);
   await (await runtime.getWorker()).scheduled();
+});
+
+test("workerd validates the desktop v2 fixture entirely inside the disposable worker", async (t) => {
+  const { runtime, usageToken } = fixture(t);
+  const { readFileSync } = await import("node:fs");
+  const data = readFileSync(new URL("./usage-example.v2.json", import.meta.url), "utf8");
+  const local = "https://feedback.test/v2/usage";
+  const response = await runtime.dispatchFetch(local, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Length": String(Buffer.byteLength(data)),
+    },
+    body: data,
+  });
+  assert.equal(response.status, 200);
+  const month = new Date().toISOString().slice(0, 7);
+  const result = await runtime.dispatchFetch(local + "/export/" + month, {
+    headers: { Authorization: "Bearer " + usageToken },
+  });
+  const row = (await result.json()).days[0].sessions[0];
+  assert.equal(row.measuredSessions, 7);
+  assert.equal(row.errorCounts.TRANSLATION_TIMEOUT, 7);
 });

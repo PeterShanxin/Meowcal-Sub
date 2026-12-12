@@ -10,6 +10,7 @@ mod store;
 #[cfg(test)]
 mod tests;
 mod tracker;
+pub mod usage;
 
 pub(crate) use record::{ChoiceOrigin, RecognitionProfile, Record};
 pub(crate) use store::is_record_file;
@@ -35,7 +36,7 @@ const SAVE_INTERVAL: Duration = Duration::from_secs(30);
 static CURRENT: Mutex<Option<Tracker>> = Mutex::new(None);
 
 enum Write {
-    Save(PathBuf, Box<Record>),
+    Save(PathBuf, Box<Record>, Option<SystemTime>),
     Clear,
 }
 
@@ -74,7 +75,12 @@ fn log_dir() -> Option<PathBuf> {
 
 fn save_later(tracker: &Tracker) {
     if let Some(path) = &tracker.file {
-        queue(Write::Save(path.clone(), Box::new(tracker.snapshot())));
+        let finished = tracker.ended.map(|_| tracker.started_at);
+        queue(Write::Save(
+            path.clone(),
+            Box::new(tracker.snapshot()),
+            finished,
+        ));
     }
 }
 
@@ -83,9 +89,9 @@ fn queue(change: Write) {
     match &change {
         Write::Clear => writer.pending.clear(),
         Write::Save(..) if crate::logging_settings::is_off() => return,
-        Write::Save(path, _) => {
+        Write::Save(path, ..) => {
             // A slow disk needs only the newest pending snapshot per session.
-            if matches!(writer.pending.back(), Some(Write::Save(last, _)) if last == path) {
+            if matches!(writer.pending.back(), Some(Write::Save(last, ..)) if last == path) {
                 writer.pending.pop_back();
             }
         }
@@ -109,9 +115,12 @@ fn flush_pending() {
         };
         drop(writer);
         match change {
-            Write::Save(path, record) => {
-                if store::persist(&path, &record, crate::logging_settings::is_off()).is_err() {
+            Write::Save(path, record, finished) => {
+                let off = crate::logging_settings::is_off();
+                if store::persist(&path, &record, off).is_err() {
                     tracing::warn!("Runtime Diagnostics could not be saved");
+                } else if let Some(started) = finished.filter(|_| !off) {
+                    usage::completed(&path, &record, started);
                 }
             }
             Write::Clear => {
@@ -172,6 +181,9 @@ pub(crate) fn failure(session_id: u64, code: &str) {
 
 pub(crate) fn end(session_id: u64) {
     with_session(session_id, |tracker| {
+        if tracker.ended.is_some() {
+            return;
+        }
         tracker.finish();
         save_later(tracker);
     });

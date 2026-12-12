@@ -1,13 +1,15 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { t } from "../i18n";
 
-export type SettingsSection = "general" | "translation" | "shortcuts" | "engine" | "logs" | "about";
+export type SettingsSection =
+  "general" | "translation" | "shortcuts" | "engine" | "privacy" | "logs" | "about";
 
 const labels: Record<SettingsSection, string> = {
   general: "General",
   translation: "Translation",
   shortcuts: "Shortcuts",
   engine: "Engine and updates",
+  privacy: "Privacy",
   logs: "Logs",
   about: "About",
 };

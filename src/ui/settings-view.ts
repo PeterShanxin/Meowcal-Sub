@@ -10,6 +10,7 @@ import type { AppearancePreferences } from "./theme";
 import { renderThemeSettings } from "./theme-settings-view";
 import { renderAbout } from "./about-view";
 import { renderEngineAndUpdates } from "./engine-settings-view";
+import "./usage-statistics";
 import { switchRow } from "./switch-row";
 import {
   availableSections,
@@ -263,6 +264,8 @@ function renderSection(
         : html``;
     case "engine":
       return renderEngineAndUpdates(snapshot, actions);
+    case "privacy":
+      return html`<meowcal-usage surface="settings"></meowcal-usage>`;
     case "logs":
       return controls(
         html`${renderLogging(snapshot.settings.logging.level, actions.onLogLevel)}

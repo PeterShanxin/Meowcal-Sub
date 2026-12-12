@@ -280,6 +280,7 @@ languages, subtitle style, and other preferences before editing.
 | **Advanced → Recognition quality** | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**. | Use **Accurate** for hard-to-read text if your PC has spare capacity. |
 | **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release). | Run it at any time. It tries local recovery first and offers **Download needed files** when required. |
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
+| **Privacy → Share usage statistics** (unreleased) | Off by default. Review the fields before choosing. | [What is shared](#usage-statistics). |
 | **Developer options → Developer mode** | Shows **Show subtitle diagnostics**, the engine phase, and the support code. | For troubleshooting only. |
 
 **Unreleased.** Under **Settings → Engine and updates → Recognition languages**,
@@ -422,6 +423,43 @@ available when the update has no summary.
 when the update includes them. Inline emphasis and code are formatted in the
 app. The Download and install action is unchanged.
 
+## Usage statistics
+
+**Unreleased.** Sharing is off by default. Where available, Setup asks once on
+the last step. If you already have Meowcal Sub, you can dismiss the one-time
+Home card with **No thanks**. Skipping the question keeps sharing off.
+Use **Settings → Privacy → Share usage statistics** to change your choice.
+A disabled switch means this build cannot send statistics.
+
+**See exactly what is sent** opens a local preview, even while sharing is off.
+It explains each field and shows your next summary when one is waiting.
+Sharing helps us decide which languages and readers to improve. At most once
+every 24 hours, the app sends counts of completed, locally saved translation
+sessions started after you opted in. We exclude internal tests and sessions
+that started before your choice, even if you turn sharing off and back on.
+
+Counts are grouped by app version, processor type, language pair, recognition
+profile and how it was selected, reader used, translation processor and the
+first reason for switching readers. Each session counts once, grouped by its
+typical delay from capture to translation. There is a separate count for
+sessions without timing.
+
+Only six kinds of problems during translation are counted. These are failed
+captures, display changes, recognition failures, translation failures,
+translation timeouts and failed overlay updates. If a session has three
+timeouts, it counts once for timeouts. It can also count once for each other
+problem. We send no error messages, file paths or download history.
+
+The summary has a format version and a random number
+to prevent a retry from being counted twice. It has no installation identifier,
+personal information, subtitles, translations, screenshots or log files.
+
+Turning sharing off cancels pending sends. It leaves local records available
+for feedback until they expire after seven days. The service discards the
+request body, saves no IP address, keeps the retry number for eight days and
+keeps daily counts for 13 months. Turning sharing off cannot recall counts
+the service already received.
+
 ## Logs and diagnostics
 
 With logging enabled, the app writes one session log per launch and removes
@@ -473,8 +511,9 @@ only codes and numbers:
 It never holds subtitle text, translations, screenshots, window titles, file
 paths, account names or machine identifiers. With logging **Off**, the app keeps
 the current session's record in memory and writes no file. Choosing **Off** also
-deletes the record files this run saved. The record never leaves your PC unless
-you send it in feedback.
+deletes the record files this run saved. The full record leaves your PC only if you send
+it in feedback. Optional [usage statistics](#usage-statistics) use counts from
+saved records.
 
 Two diagnostics can expose screen content, so use them only for local
 investigation:
@@ -551,7 +590,8 @@ For subtitle-file search and playback-aligned sessions, see
 OCR and translation can run offline after the local engine is installed, and
 after the Windows recognition language is installed when Windows OCR is used.
 Setup, repair downloads, subtitle reader packs you choose to download, missing Windows language components, and update
-checks/downloads use the network. Your video service has its own connectivity
+checks/downloads use the network. So do feedback reports you send and optional
+[usage statistics](#usage-statistics). Your video service has its own connectivity
 requirements.
 
 ### How does GPU support differ by architecture?

@@ -65,6 +65,21 @@ pub(crate) fn receiver_origin() -> &'static str {
     option_env!("MEOWCAL_FEEDBACK_URL").unwrap_or_default()
 }
 
+pub(crate) fn receiver_url(origin: &str) -> Option<Url> {
+    let endpoint = Url::parse(origin).ok()?;
+    if endpoint.scheme() != "https"
+        || endpoint.host_str().is_none()
+        || !endpoint.username().is_empty()
+        || endpoint.password().is_some()
+        || endpoint.query().is_some()
+        || endpoint.fragment().is_some()
+        || endpoint.path() != "/"
+    {
+        return None;
+    }
+    Some(endpoint)
+}
+
 struct Destination {
     endpoint: Url,
     recipient: Recipient,
@@ -72,17 +87,7 @@ struct Destination {
 
 impl Destination {
     fn new(origin: &str, recipient: &str) -> Result<Self, String> {
-        let mut endpoint = Url::parse(origin).map_err(|_| CONFIG)?;
-        if endpoint.scheme() != "https"
-            || endpoint.host_str().is_none()
-            || !endpoint.username().is_empty()
-            || endpoint.password().is_some()
-            || endpoint.query().is_some()
-            || endpoint.fragment().is_some()
-            || endpoint.path() != "/"
-        {
-            return Err(CONFIG.into());
-        }
+        let mut endpoint = receiver_url(origin).ok_or(CONFIG)?;
         endpoint.set_path("/v3/reports");
         Ok(Self {
             endpoint,

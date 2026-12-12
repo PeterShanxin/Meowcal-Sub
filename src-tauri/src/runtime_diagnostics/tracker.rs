@@ -61,7 +61,8 @@ pub(crate) struct Tracker {
     pub(super) session_id: u64,
     record: Record,
     started: Instant,
-    ended: Option<Duration>,
+    pub(super) ended: Option<Duration>,
+    pub(super) started_at: std::time::SystemTime,
     cpu_only: bool,
     cpu_locked: bool,
     recognition: Recent,
@@ -110,6 +111,7 @@ impl Tracker {
             },
             started: Instant::now(),
             ended: None,
+            started_at: std::time::SystemTime::now(),
             cpu_only,
             cpu_locked: false,
             recognition: Recent::default(),
@@ -206,7 +208,7 @@ impl Tracker {
     }
 }
 
-fn channel() -> Channel {
+pub(super) fn channel() -> Channel {
     use crate::app_profile::AppProfile::*;
     match crate::app_profile::AppProfile::current() {
         Production => Channel::Direct,

@@ -2,7 +2,7 @@ import {
   DIMENSIONS,
   LATENCY_BUCKETS,
   MAX_BODY_BYTES,
-  SCHEMA_VERSION,
+  ERROR_CODES,
   parseUsage,
 } from "./usage-schema.mjs";
 
@@ -12,7 +12,8 @@ const RETENTION_MONTHS = 13;
 const DEDUPE_DAYS = 8;
 export const DAILY_SUMMARIES = 5000;
 export const DAILY_KEYS = 5000;
-const MONTH = /^\/v1\/usage\/export\/(\d{4}-(?:0[1-9]|1[0-2]))$/;
+const MONTH = /^\/v([12])\/usage\/export\/(\d{4}-(?:0[1-9]|1[0-2]))$/;
+const ERROR_COLUMNS = ERROR_CODES.map((_, i) => "e" + i);
 const LATENCY = Array.from({ length: LATENCY_BUCKETS }, (_, i) => "l" + i);
 
 const reply = (status, fields = {}) =>
@@ -34,7 +35,7 @@ export async function hasBearer(request, token) {
 // Handles the usage routes in the stateless Worker; null means "not a usage route".
 export async function routeUsage(request, env, pathname) {
   const counters = () => env.USAGE.get(env.USAGE.idFromName("counters"));
-  if (pathname === "/v1/usage" && request.method === "POST") {
+  if ((pathname === "/v1/usage" || pathname === "/v2/usage") && request.method === "POST") {
     const length = request.headers.get("Content-Length");
     if (request.headers.get("Content-Type") !== "application/json") return reply(415);
     if (!/^\d+$/.test(length) || Number(length) < 2 || Number(length) > MAX_BODY_BYTES)
@@ -66,7 +67,8 @@ export function retentionCutoff(now) {
 class Full extends Error {}
 
 export class UsageCounters {
-  constructor(ctx) {
+  constructor(ctx, env) {
+    this.env = env;
     this.storage = ctx.storage;
     this.sql = ctx.storage.sql;
     this.now = () => Date.now();
@@ -78,6 +80,14 @@ export class UsageCounters {
       ${LATENCY.map((l) => l + " INTEGER NOT NULL").join(", ")},
       PRIMARY KEY (day, ${DIMENSIONS.join(", ")})
     ) WITHOUT ROWID`);
+    // A separate table keeps v1 installations and stored rows compatible.
+    // Only v2 sessions have a measured error denominator.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS usage_errors (
+      day TEXT NOT NULL, ${DIMENSIONS.map((d) => d + " TEXT NOT NULL").join(", ")},
+      measured INTEGER NOT NULL,
+      ${ERROR_COLUMNS.map((c) => c + " INTEGER NOT NULL").join(", ")},
+      PRIMARY KEY (day, ${DIMENSIONS.join(", ")})
+    ) WITHOUT ROWID`);
     // Random per-summary ids only; they carry no installation identity and expire quickly.
     this.sql.exec("CREATE TABLE IF NOT EXISTS usage_seen (id TEXT PRIMARY KEY, day TEXT NOT NULL)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS usage_seen_day ON usage_seen(day)");
@@ -86,6 +96,7 @@ export class UsageCounters {
   prune(now) {
     const cutoff = retentionCutoff(now);
     this.sql.exec("DELETE FROM usage_counters WHERE day<?", cutoff);
+    this.sql.exec("DELETE FROM usage_errors WHERE day<?", cutoff);
     this.sql.exec("DELETE FROM usage_days WHERE day<?", cutoff);
     this.sql.exec("DELETE FROM usage_seen WHERE day<?", dayOf(now - DEDUPE_DAYS * DAY));
   }
@@ -93,14 +104,27 @@ export class UsageCounters {
   async fetch(request) {
     const { pathname } = new URL(request.url);
     const now = this.now();
-    if (request.method === "GET") return this.export(pathname.match(MONTH)[1], now);
+    if (request.method === "GET") {
+      const [, version, month] = pathname.match(MONTH);
+      return this.export(month, now, Number(version));
+    }
     if (pathname === "/prune") {
       this.storage.transactionSync(() => this.prune(now));
       return reply(200);
     }
     const text = await readBody(request);
     const usage = text === null ? null : parseUsage(text);
-    if (!usage) return reply(400, { error: "USAGE_INVALID" });
+    if (!usage || pathname !== "/v" + usage.schema + "/usage") {
+      return reply(400, { error: "USAGE_INVALID" });
+    }
+    // Fail closed in production until each stable release is listed. Staging
+    // and local fixtures use an independent binding and separate storage.
+    const versions = new Set(
+      (this.env.USAGE_RELEASE_VERSIONS ?? "").split(",").map((v) => v.trim()),
+    );
+    if (usage.rows.some((row) => !versions.has(row.version))) {
+      return reply(503, { error: "USAGE_UNAVAILABLE" });
+    }
     try {
       this.storage.transactionSync(() => this.accept(usage, now));
     } catch (error) {
@@ -122,8 +146,23 @@ export class UsageCounters {
       VALUES (${columns.map(() => "?").join(",")})
       ON CONFLICT (day, ${DIMENSIONS.join(",")}) DO UPDATE SET
       ${LATENCY.map((l) => `${l}=${l}+excluded.${l}`).join(",")}`;
-    for (const row of rows)
-      this.sql.exec(upsert, day, ...DIMENSIONS.map((d) => row[d]), ...row.latency);
+    const measurements = ["measured", ...ERROR_COLUMNS];
+    const errorColumns = ["day", ...DIMENSIONS, ...measurements];
+    const recordErrors = `INSERT INTO usage_errors (${errorColumns.join(",")})
+      VALUES (${errorColumns.map(() => "?").join(",")})
+      ON CONFLICT (day, ${DIMENSIONS.join(",")}) DO UPDATE SET
+      ${measurements.map((c) => `${c}=${c}+excluded.${c}`).join(",")}`;
+    for (const row of rows) {
+      const key = [day, ...DIMENSIONS.map((d) => row[d])];
+      this.sql.exec(upsert, ...key, ...row.latency);
+      if (row.errorCounts)
+        this.sql.exec(
+          recordErrors,
+          ...key,
+          row.latency.reduce((a, b) => a + b, 0),
+          ...ERROR_CODES.map((code) => row.errorCounts[code]),
+        );
+    }
     // Bounds storage against a flood of distinct dimension values.
     const keys = this.sql.exec("SELECT COUNT(*) AS n FROM usage_counters WHERE day=?", day);
     if (keys.toArray()[0].n > DAILY_KEYS) throw new Full();
@@ -131,22 +170,34 @@ export class UsageCounters {
     this.sql.exec("INSERT INTO usage_seen (id, day) VALUES (?, ?)", summary, day);
   }
 
-  export(month, now) {
+  export(month, now, schema) {
     this.storage.transactionSync(() => this.prune(now));
     const days = this.sql
       .exec("SELECT day, summaries FROM usage_days WHERE day LIKE ? ORDER BY day", month + "-%")
       .toArray();
     return reply(200, {
-      schema: SCHEMA_VERSION,
+      schema,
       days: days.map(({ day, summaries }) => ({
         day,
         summaries,
         sessions: this.sql
-          .exec(`SELECT * FROM usage_counters WHERE day=? ORDER BY ${DIMENSIONS.join(",")}`, day)
+          .exec(
+            `SELECT * FROM usage_counters LEFT JOIN usage_errors
+            USING (day, ${DIMENSIONS.join(",")}) WHERE day=? ORDER BY ${DIMENSIONS.join(",")}`,
+            day,
+          )
           .toArray()
           .map((row) => ({
             ...Object.fromEntries(DIMENSIONS.map((d) => [d, row[d]])),
             latency: LATENCY.map((l) => row[l]),
+            ...(schema === 2
+              ? {
+                  measuredSessions: row.measured ?? 0,
+                  errorCounts: Object.fromEntries(
+                    ERROR_CODES.map((c, i) => [c, row[ERROR_COLUMNS[i]] ?? 0]),
+                  ),
+                }
+              : {}),
           })),
       })),
     });

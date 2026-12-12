@@ -12,6 +12,35 @@ to GitHub notes do not update a Store submission.
 Maintain Store descriptions and localized screenshots through the
 [listing sources and publication instructions](store-listing/README.md).
 
+## Partner Center privacy disclosure for usage statistics
+
+Usage uploads are disabled by default. Keep them disabled in Store builds until
+the following checklist is complete. Updating the listing files alone does
+not update Partner Center.
+
+- [ ] Test the [usage receiver](../services/feedback/README.md#usage-statistics-unreleased)
+  with synthetic summaries only in an isolated environment. Verify production
+  configuration without submitting a sample. Check the
+  [request fields](../services/feedback/USAGE_SCHEMA.md) against the app preview.
+- [ ] Publish matching English and Simplified Chinese privacy copy on the
+  product site and in the Store listing. Verify the privacy link in Partner Center.
+- [ ] Update the Partner Center privacy disclosure for optional app usage and
+  performance and fixed session error counts, purpose, opt-in and withdrawal, seven-day local records,
+  eight-day summary deduplication, and 13-month daily totals. Document that the
+  receiver discards the payload and stores no IP address. Verify the disclosure
+  is live and record the confirmation with the release evidence.
+- [ ] Use isolated fixtures and a mock transport to check clean and upgraded profiles. Verify that skipping
+  the one-time question leaves sharing off, the preview matches the actual
+  request, and turning sharing off cancels pending sends.
+
+Only after confirmation, compile the approved Store release with
+`MEOWCAL_USAGE_ENABLED=1`, `MEOWCAL_STORE_USAGE_DISCLOSED=1`,
+`MEOWCAL_USAGE_RELEASE_CHANNEL=store`, the exact stable
+`MEOWCAL_USAGE_RELEASE_VERSION` and the configured HTTPS `MEOWCAL_FEEDBACK_URL`.
+List the version on the receiver only once it is public. Usage still requires
+user opt-in. For internal QA set `MEOWCAL_USAGE_DISABLED=1` before launching
+even an official binary. Never send test summaries to production.
+
 ## Build
 
 Use the repository's Windows Rust/Node prerequisites and Windows SDK MakeAppx and

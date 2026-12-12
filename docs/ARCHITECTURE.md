@@ -181,6 +181,7 @@ late results from an old generation are discarded in Rust and in the overlay.
 | Session logs | `%APPDATA%\<log identifier>\logs\meowcal-sub_<dev|prod>_<date>_<time>_<pid>.log`, one file per launch; `MEOWCAL_LOG_DIR` overrides the folder |
 | Runtime Diagnostics records (unreleased) | Beside the session logs: `meowcal-sub_<dev|prod>_<date>_<time>_<pid>_s<session>.runtime.json`, one per translation session, never written while logging is Off (`runtime_diagnostics/`) |
 | Core engines and models | `%LOCALAPPDATA%\Meowcal\Core\sub1\<profile>\<version>\<architecture>`; Store builds use the package `LocalCache` instead |
+| Usage choice and retry metadata (unreleased) | `usage-v2.json`, `usage.lock` and `usage-delivery.lock` in the current application data directory |
 | Band diagnostics | Only where `MEOWCAL_BAND_LOG` points |
 
 The identifier is `com.meowcal.sub` for direct releases, `com.meowcal.sub.dev`
@@ -265,8 +266,33 @@ After a valid GitHub issue receipt, Rust records the issue number, submitted pub
 
 Deploy the v3 receiver before distributing a v3 client. Released clients keep their existing endpoints.
 
+The unreleased native usage worker (`runtime_diagnostics/usage.rs`) has its
+own consent file and no browser send endpoint. Home and Setup atomically
+claim one shared prompt. A skipped prompt defaults to off. Settings → Privacy
+can change that choice independently of settings autosave. The worker only
+starts for an explicitly authorized stable version and channel. A release
+profile alone cannot enable uploads. See the [build and QA controls](../services/feedback/README.md#usage-statistics-unreleased). Store builds additionally require the
+[Partner Center disclosure](STORE_DISTRIBUTION.md#partner-center-privacy-disclosure-for-usage-statistics).
+
+The worker and local preview use the same encoder. It reads validated,
+unexpired records from the current channel. Only a final saved record from
+a permitted process can be enrolled, and its session must have started after
+the current opt-in. The local ledger stores hashes of filenames and record
+contents. Each session contributes one latency bucket, the first fallback
+reason and at most one count per fixed in-session error category.
+Preview freezes the summary ID, a body digest and the eligible record keys. The worker rebuilds the exact bytes from the records. A file lock
+and atomic replacement reserve the next 24 hours before a request. On an
+uncertain result the same summary can be retried while its records are
+available. An attempted summary that can no longer be reconstructed is
+retired to avoid counting a possibly accepted session twice. Turning off
+sharing invalidates the reservation and preserves local feedback records.
+The sender holds a separate per-profile delivery lock while checking the
+reservation before and during a request. Opt-out releases the ledger lock
+before waiting for the delivery lock so another instance can observe the
+revocation and drop the request. Counts already received cannot be recalled.
+
 The receiver also owns the opt-in usage statistics wire format
-([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). `POST /v1/usage` validates a
+([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). `POST /v2/usage` validates a
 versioned summary of counts, adds them to a separate Durable Object's daily counters keyed by the
 UTC day it accepted them, and discards the body. It stores no address, keeps counters for 13 months
 and exports them behind its own credential. See the

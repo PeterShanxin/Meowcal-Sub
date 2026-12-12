@@ -152,7 +152,7 @@ test("Partner Center CSV handles BOM, quotes, CRLF and UTF-16", () => {
 
 test("the export parser rejects other shapes", () => {
   assert.throws(() => parseUsageExport("nope"), /JSON/);
-  assert.throws(() => parseUsageExport('{"schema":2,"days":[]}'), /Unsupported/);
+  assert.throws(() => parseUsageExport('{"schema":3,"days":[]}'), /Unsupported/);
   assert.throws(
     () =>
       parseUsageExport(
@@ -250,7 +250,7 @@ test("fetching needs HTTPS, a valid month and an environment token", async () =>
     };
     await main(["--out", out, "--usage-month", "2030-01"], { env, fetchImpl });
     assert.deepEqual(seen, [
-      ["https://example.test/v1/usage/export/2030-01", "Bearer fictional-token"],
+      ["https://example.test/v2/usage/export/2030-01", "Bearer fictional-token"],
     ]);
     assert.ok(!(await readFile(out, "utf8")).includes("fictional-token"));
     await assert.rejects(
@@ -316,7 +316,7 @@ test("no removed count can be recovered by subtracting one view from another", (
   }
 });
 
-test("cells whose latency-recorded count is under five are removed from every view", () => {
+test("cells under five timed sessions stay out of usage and latency tables", () => {
   const data = parseUsageExport(
     exportText([{ day: "2030-01-01", summaries: 1, sessions: [row({}, [2, 1, 0, 0, 0, 0, 9])] }]),
   );
@@ -345,4 +345,96 @@ test("a dangling output link cannot create private files inside the checkout", a
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+const errors = (ocr, extra = {}) => ({
+  CAPTURE_FAILED: 0,
+  DISPLAY_CHANGED: 0,
+  OCR_FAILED: ocr,
+  OVERLAY_SEND_FAILED: 0,
+  TRANSLATION_FAILED: 0,
+  TRANSLATION_TIMEOUT: 0,
+  ...extra,
+});
+const observed = (n, measured, counts) =>
+  parseUsageExport(
+    JSON.stringify({
+      schema: 2,
+      days: [
+        {
+          day: "2030-01-01",
+          summaries: 2,
+          sessions: [
+            row({ measuredSessions: measured, errorCounts: counts }, [n, 0, 0, 0, 0, 0, 0]),
+          ],
+        },
+      ],
+    }),
+  );
+
+test("schema 2 error denominators exclude legacy sessions, including merged days", () => {
+  const old = parseUsageExport(
+    exportText([{ day: "2030-01-01", summaries: 1, sessions: [row({}, [20, 0, 0, 0, 0, 0, 0])] }]),
+  );
+  const usage = buildUsageViews(
+    mergeUsage([old, observed(20, 10, errors(5)), observed(10, 10, errors(5))]),
+  );
+  assert.deepEqual(usage.errors, [{ code: "OCR_FAILED", affected: 10, measured: 20 }]);
+  const html = renderDashboard({ usage, generatedAt: "test" });
+  assert.match(html, /50.0%/);
+  assert.ok(!html.includes("CAPTURE_FAILED"));
+  assert.deepEqual(views().errors, []);
+});
+
+test("sparse or inferable complementary error cells stay out of the page and embedded data", () => {
+  for (const data of [
+    observed(10, 10, errors(4)),
+    observed(10, 10, errors(8)),
+    observed(14, 10, errors(5)),
+    observed(4, 4, errors(4)),
+  ]) {
+    const usage = buildUsageViews(data);
+    assert.deepEqual(usage.errors, []);
+    assert.ok(!renderDashboard({ usage, generatedAt: "test" }).includes("OCR_FAILED"));
+  }
+  assert.throws(() => observed(10, 11, errors(5)), /denominator/);
+  assert.throws(() => observed(10, 8, errors(9)), /error counts/);
+  assert.throws(() => observed(10, 10, errors(5, { RAW_ERROR: "path" })), /error counts/);
+});
+
+test("five failed sessions with no translations or timings still show a 100% error share", () => {
+  const data = observed(5, 5, errors(5));
+  data.rows[0].latency = [0, 0, 0, 0, 0, 0, 5];
+  const usage = buildUsageViews(data);
+  assert.deepEqual(usage.latency, []);
+  assert.deepEqual(usage.errors, [{ code: "OCR_FAILED", affected: 5, measured: 5 }]);
+  const html = renderDashboard({ usage, generatedAt: "test" });
+  assert.match(html, /100\.0%/);
+  assert.match(html, /without a translation or timing/);
+  // Six unrelated legacy observations cannot silence five untimed failures.
+  const legacy = observed(6, 0, errors(0));
+  legacy.rows[0].source = "other";
+  assert.deepEqual(buildUsageViews(mergeUsage([data, legacy])).errors, usage.errors);
+});
+
+test("error coverage has its own five-session threshold per group across days", () => {
+  const untimed = (source, n, day) => {
+    const data = observed(n, n, errors(n));
+    Object.assign(data.rows[0], { source, day, latency: [0, 0, 0, 0, 0, 0, n] });
+    return data;
+  };
+  const usage = buildUsageViews(
+    mergeUsage([
+      observed(5, 5, errors(0)),
+      untimed("failed", 2, "2030-01-01"),
+      untimed("failed", 3, "2030-01-02"),
+      untimed("rare-a", 4, "2030-01-01"),
+      untimed("rare-b", 4, "2030-01-02"),
+    ]),
+  );
+  assert.deepEqual(usage.errors, [{ code: "OCR_FAILED", affected: 5, measured: 10 }]);
+  assert.equal(total(usage.latency), 5);
+  const html = renderDashboard({ usage, generatedAt: "test" });
+  assert.match(html, /50\.0%/);
+  assert.doesNotMatch(html, /rare-a|rare-b/);
 });
