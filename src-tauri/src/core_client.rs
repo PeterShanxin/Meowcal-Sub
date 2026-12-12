@@ -21,7 +21,7 @@ mod types;
 pub use recovery::{recover_inference, recover_transport, recovering, recovery_failed};
 
 use async_call::call_async;
-pub use async_call::{automatic_profile, check_repair};
+pub use async_call::{automatic_profile, check_repair, setup_downloads};
 pub(crate) use async_call::{complete_with_deadline, read_language_catalog, CUE_TIMEOUT};
 pub use config::{
     configure_storage, register, register_headless, select_cpu_only, select_storage_root,

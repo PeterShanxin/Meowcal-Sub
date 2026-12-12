@@ -4,10 +4,11 @@ import { defaultSettings } from "../../src/ui/settings-defaults";
 test("setup advances after the install command completes", async ({ page }) => {
   await mockSettings(page);
   await page.goto("/wizard.html");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await toDownloads(page);
   await page.evaluate(() => {
     const original = window.TauriBridge.invoke;
     window.TauriBridge.invoke = (async (command: string, args?: Record<string, unknown>) => {
+      // The pair was not changed, so Setup writes nothing over Home's settings.
       if (command === "save_settings") throw new Error("Setup must preserve Home edits");
       if (["wizard_install_engine", "wizard_start_service"].includes(command)) return undefined;
       if (command === "refresh_engine_status") return { phase: "ready", serviceRunning: true };
@@ -16,10 +17,50 @@ test("setup advances after the install command completes", async ({ page }) => {
     }) as typeof original;
   });
   await page.getByRole("checkbox", { name: /I agree/ }).check();
-  await page.getByRole("button", { name: "Set up", exact: true }).click();
+  await page.getByRole("button", { name: "Install", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ready to watch" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open app" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Select subtitle area" })).toHaveCount(0);
+});
+
+test("setup saves a changed pair onto the latest stored settings only", async ({ page }) => {
+  await mockSettings(page);
+  await page.goto("/wizard.html");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: /^Translate into/ }).click();
+  await page.getByRole("option", { name: "Japanese", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Translate into/ })).toContainText("Japanese");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const saved = await page.evaluate(async () => {
+    const original = window.TauriBridge.invoke;
+    const writes: unknown[] = [];
+    window.TauriBridge.invoke = (async (command: string, args?: Record<string, unknown>) => {
+      // Home changed the theme while Setup was open.
+      if (command === "get_settings")
+        return {
+          ...(await original<Record<string, unknown>>(command, args)),
+          appearance: { theme: "aurora" },
+        };
+      if (command === "save_settings") return void writes.push(args);
+      if (command === "wizard_install_engine") return new Promise(() => {});
+      return original(command, args);
+    }) as typeof original;
+    const setup = document.querySelector("meowcal-setup") as unknown as {
+      saveLanguages(): Promise<void>;
+    };
+    await setup.saveLanguages();
+    return writes;
+  });
+  expect(saved).toEqual([
+    expect.objectContaining({
+      preserveLanguages: false,
+      settings: expect.objectContaining({
+        sourceLanguage: "zh-CN",
+        targetLanguage: "ja-JP",
+        appearance: { theme: "aurora" },
+      }),
+    }),
+  ]);
 });
 
 test("existing engine shows a completion screen and opens the app", async ({ page }) => {
@@ -41,6 +82,7 @@ test("existing engine shows a completion screen and opens the app", async ({ pag
   });
   await expect(page.getByRole("heading", { name: "Existing setup detected" })).toBeVisible();
   await expect(page.locator(".setup-sample")).toHaveCount(0);
+  await expect(page.locator(".step-indicator")).toHaveCount(0);
   const footer = await page.locator(".wizard-footer").boundingBox();
   const open = await page.getByRole("button", { name: "Open app" }).boundingBox();
   expect(open!.x + open!.width).toBeGreaterThan(footer!.x + footer!.width - 30);
@@ -49,6 +91,13 @@ test("existing engine shows a completion screen and opens the app", async ({ pag
     .poll(() => page.evaluate(() => (window as unknown as { closeArgs: unknown }).closeArgs))
     .toMatchObject({ modelDownloaded: true });
 });
+
+async function toDownloads(page: import("@playwright/test").Page) {
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Choose your languages" })).toBeFocused();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Review the downloads" })).toBeFocused();
+}
 
 async function mockSettings(page: import("@playwright/test").Page) {
   await page.route("**/api/ocr/languages", (route) =>
@@ -61,28 +110,29 @@ async function mockSettings(page: import("@playwright/test").Page) {
 test("setup ignores a repeated install request while installation is pending", async ({ page }) => {
   await mockSettings(page);
   await page.goto("/wizard.html");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await toDownloads(page);
   await page.getByRole("checkbox", { name: /I agree/ }).check();
-  const requests = await page.evaluate(async () => {
+  await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
-      beginEngineSetup(): Promise<void>;
+      beginInstall(): Promise<void>;
     };
-    let installs = 0;
+    const counter = window as unknown as { installs: number };
+    counter.installs = 0;
     const original = window.TauriBridge.invoke;
     window.TauriBridge.invoke = ((command: string, args?: Record<string, unknown>) => {
-      if (command === "save_settings") return Promise.resolve();
       if (command === "wizard_install_engine") {
-        installs++;
+        counter.installs++;
         return new Promise(() => {});
       }
       return original(command, args);
     }) as typeof original;
-    void setup.beginEngineSetup();
-    void setup.beginEngineSetup();
-    await Promise.resolve();
-    return installs;
+    void setup.beginInstall();
+    void setup.beginInstall();
   });
-  expect(requests).toBe(1);
+  const installs = () => page.evaluate(() => (window as unknown as { installs: number }).installs);
+  await expect.poll(installs).toBe(1);
+  await page.getByRole("heading", { name: "Installing" }).waitFor();
+  expect(await installs()).toBe(1);
 });
 
 test("setup stays recoverable when initialization fails", async ({ page }) => {
@@ -98,17 +148,15 @@ test("setup stays recoverable when initialization fails", async ({ page }) => {
   await expect(page.getByRole("alert")).toBeVisible();
   offline = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Set up the translation model" })).toBeFocused();
-  await expect(page.getByRole("button", { name: "Set up", exact: true })).toBeDisabled();
+  await toDownloads(page);
+  await expect(page.getByRole("button", { name: "Install", exact: true })).toBeDisabled();
 });
 
-test("setup displays Core download progress without inventing completed steps", async ({
+test("setup shows each item's own Core progress without inventing completed items", async ({
   page,
 }) => {
   await mockSettings(page);
   await page.goto("/wizard.html");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.evaluate(async () => {
     const listeners = new Map<string, (event: { payload: unknown }) => void>();
     window.TauriBridge.event.listen = async (name, callback) => {
@@ -122,15 +170,45 @@ test("setup displays Core download progress without inventing completed steps", 
     }) as typeof original;
     const setup = document.querySelector("meowcal-setup") as unknown as {
       listenForSetup(): Promise<void>;
+      downloads: unknown;
     };
     await setup.listenForSetup();
+    setup.downloads = {
+      modelBytes: 1_133_080_512,
+      runtimeBundled: true,
+      runtimeBytes: null,
+      verified: false,
+      accelerationBytes: 113_000_000,
+    };
     (window as unknown as { emitSetupProgress: (line: string) => void }).emitSetupProgress = (
       line,
     ) => listeners.get("wizard-output")?.({ payload: { line } });
   });
+  await toDownloads(page);
+  const items = page.getByRole("list", { name: "Downloads" }).getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toContainText("Included");
+  await expect(items.nth(1)).toContainText("1.13 GB");
+  await expect(items.nth(2)).toContainText("Snapdragon NPU acceleration");
+  await expect(items.nth(2)).toContainText("113 MB");
+  await expect(page.getByRole("heading", { name: "Review the downloads" })).toBeVisible();
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: 1.25 GB");
+
   await page.getByRole("checkbox", { name: /I agree/ }).check();
-  await page.getByRole("button", { name: "Set up", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Setting up the app" })).toBeVisible();
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Installing" })).toBeVisible();
+  const row = (id: string) => page.locator(`.setup-item[data-item="${id}"]`);
+  await expect(row("runtime")).toHaveAttribute("data-state", "active");
+  await expect(row("model")).toHaveAttribute("data-state", "waiting");
+  await expect(row("acceleration")).toHaveAttribute("data-state", "waiting");
+  const emit = (line: string) =>
+    page.evaluate(
+      (progress) =>
+        (window as unknown as { emitSetupProgress: (line: string) => void }).emitSetupProgress(
+          progress,
+        ),
+      line,
+    );
   for (const [line, label] of [
     ["Model: 2%", "Downloading model: 2%"],
     ["Model: 42% (ETA: 168s)", "Downloading model: 42% · About 3 min left"],
@@ -139,16 +217,73 @@ test("setup displays Core download progress without inventing completed steps", 
     ["Model: 42%", "Downloading model: 42%"],
     ["Verifying the HY-MT model...", "Verifying the model…"],
   ]) {
-    await page.evaluate(
-      (progress) =>
-        (window as unknown as { emitSetupProgress: (line: string) => void }).emitSetupProgress(
-          progress,
-        ),
-      line,
-    );
-    await expect(page.getByRole("status")).toHaveText(label);
+    await emit(line);
+    await expect(row("model").getByRole("status")).toHaveText(label);
   }
-  await expect(page.getByText("1 of 5")).toHaveCount(0);
+  await expect(row("runtime")).toHaveAttribute("data-state", "done");
+  await expect(row("acceleration")).toHaveAttribute("data-state", "waiting");
+  await expect(row("model").getByRole("progressbar")).toHaveAttribute("value", "100");
+
+  await emit("Acceleration 2/4: 50%");
+  await expect(row("model")).toHaveAttribute("data-state", "done");
+  await expect(row("acceleration").getByRole("status")).toHaveText("Acceleration file 2/4: 50%");
+  await emit("The existing translation runtime is ready; Snapdragon acceleration is unavailable.");
+  await expect(row("acceleration")).toHaveAttribute("data-state", "skipped");
+  await expect(row("acceleration")).toContainText("Translation still works.");
+});
+
+test("an optional reader can be left out before install and skipped after a failure", async ({
+  page,
+}) => {
+  await mockSettings(page);
+  await page.goto("/wizard.html");
+  const pack = {
+    kind: "pack",
+    id: "eslav",
+    installed: false,
+    size: 9_400_000,
+    modes: ["automatic"],
+  };
+  await page.evaluate((offer) => {
+    const setup = document.querySelector("meowcal-setup") as unknown as {
+      reader(): unknown;
+    };
+    setup.reader = () => ({ language: "Russian", ready: false, pack: offer });
+    const original = window.TauriBridge.invoke;
+    const calls = ((window as unknown as { calls: string[] }).calls = [] as string[]);
+    window.TauriBridge.invoke = (async (command: string, args?: Record<string, unknown>) => {
+      calls.push(command);
+      if (["wizard_install_engine", "wizard_start_service"].includes(command)) return undefined;
+      if (command === "install_source_pack")
+        throw new Error("ENGINE_DOWNLOAD_HTTP: Recognition pack from example.org: 503");
+      if (command === "refresh_engine_status") return { phase: "ready", serviceRunning: true };
+      if (command === "wizard_test_translation") return { translatedText: "Hello" };
+      return original(command, args);
+    }) as typeof original;
+  }, pack);
+  await toDownloads(page);
+  const reader = page.getByRole("checkbox", { name: /Russian subtitle reader/ });
+  await expect(reader).toBeChecked();
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.14 GB");
+  await reader.uncheck();
+  await expect(page.locator(".wizard-lead")).toHaveText("Total download: about 1.13 GB");
+  await reader.check();
+  await page.getByRole("checkbox", { name: /I agree/ }).check();
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+
+  const row = page.locator('.setup-item[data-item="reader"]');
+  await expect(row).toHaveAttribute("data-state", "failed");
+  await expect(page.getByRole("alert")).toContainText(
+    "Couldn’t download the reader from example.org",
+  );
+  await expect(page.locator('.setup-item[data-item="model"]')).toHaveAttribute(
+    "data-state",
+    "done",
+  );
+  await row.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByRole("heading", { name: "Ready to watch" })).toBeVisible();
+  const calls = await page.evaluate(() => (window as unknown as { calls: string[] }).calls);
+  expect(calls.filter((command) => command === "wizard_install_engine")).toHaveLength(1);
 });
 
 test("failed settings edits can be retried and survive reload", async ({ page }) => {

@@ -1,5 +1,9 @@
 # Meowcal Core — unreleased
 
+## Features
+
+- `status` reports `downloads`: the HY-MT model size, whether the runtime is bundled or its download size, whether the engine is already verified, and the optional Snapdragon NPU download size when this PC would get it. Sub 1 first-run Setup lists each download from it (#488). API 1 is unchanged; the field is additive.
+
 ## Fixes
 
 - Optional Snapdragon NPU runtime: the once-only offer is now recorded per Core version. An upgrade that lands in a new storage partition without the runtime can offer it again at Start (#528).

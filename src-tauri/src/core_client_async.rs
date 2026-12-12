@@ -66,6 +66,24 @@ pub async fn automatic_profile(
     .await
 }
 
+/// Core's `status.downloads`: what an install would fetch, for Setup to list
+/// with exact sizes. `None` from a Core that does not report it.
+pub async fn setup_downloads() -> Result<Option<Value>, String> {
+    let status: Value = call_async(
+        &TRANSLATION,
+        "status",
+        json!({}),
+        Duration::from_secs(5),
+        None,
+        false,
+    )
+    .await?;
+    Ok(status
+        .get("downloads")
+        .filter(|value| value.is_object())
+        .cloned())
+}
+
 pub(crate) async fn complete_with_deadline(
     request: Value,
     timeout_ms: u64,

@@ -86,10 +86,10 @@ test("setup failures and in-flight progress relocalize, while sample text stays 
   await expect(page.getByRole("heading", { name: "欢迎使用 Meowcal Sub · 妙影" })).toBeVisible();
   await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
-      step: number;
+      step: string;
       fail(error: string): void;
     };
-    setup.step = 3;
+    setup.step = "install";
     setup.fail("ENGINE_DOWNLOAD_FAILED");
   });
   await expect(page.getByRole("alert")).toContainText("设置未能完成");
@@ -100,24 +100,28 @@ test("setup failures and in-flight progress relocalize, while sample text stays 
     const setup = document.querySelector("meowcal-setup") as unknown as {
       working: boolean;
       error: null;
-      progress: string;
+      items: unknown[];
+      rows: Record<string, unknown>;
     };
     setup.working = true;
     setup.error = null;
-    setup.progress = "Model: 65%";
+    setup.items = [
+      { id: "model", name: "Translation model", detail: "", bytes: 1, required: true },
+    ];
+    setup.rows = { model: { state: "active", percent: 65, line: "Model: 65%" } };
   });
   await expect(page.getByRole("status")).toContainText("Downloading model: 65%");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "zh-CN"));
   await expect(page.getByRole("status")).toContainText("正在下载模型：65%");
   await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
-      step: number;
+      step: string;
       working: boolean;
       existingEngine: boolean;
       sampleSource: string;
       sample: { translatedText: string };
     };
-    setup.step = 4;
+    setup.step = "ready";
     setup.working = false;
     setup.existingEngine = false;
     setup.sampleSource = "Keep this original subtitle.";
@@ -159,10 +163,10 @@ test("Setup shows the failed mirror and file in either language", async ({ page 
   await expect(page.getByRole("heading", { name: "欢迎使用 Meowcal Sub · 妙影" })).toBeVisible();
   await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
-      step: number;
+      step: string;
       fail(error: string): void;
     };
-    setup.step = 3;
+    setup.step = "install";
     setup.fail(
       "CORE_ENGINE_DOWNLOAD_HTTP: ENGINE_DOWNLOAD_HTTP: Model from www.modelscope.cn: 404",
     );

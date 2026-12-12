@@ -21,6 +21,28 @@ pub fn bundled_runtime_sha256() -> Result<Option<String>, String> {
         .transpose()
 }
 
+/// What `install` would fetch, from the shipped manifest, so Setup can list
+/// each item with its exact size before any download starts. A bundled
+/// runtime needs no download; acceleration is `null` where it is skipped.
+pub(crate) async fn setup_downloads(
+    manifest: &EngineManifest,
+    paths: &HyMtInstallPaths,
+    installed: bool,
+) -> serde_json::Value {
+    let bundled = runtime_archive::BUNDLED.is_some();
+    let runtime_bytes = match manifest.runtime_for_current_arch() {
+        Ok(runtime) if !bundled => Some(runtime.archive.size_bytes),
+        _ => None,
+    };
+    serde_json::json!({
+        "modelBytes": manifest.model.artifact.size_bytes,
+        "runtimeBundled": bundled,
+        "runtimeBytes": runtime_bytes,
+        "verified": installed,
+        "accelerationBytes": crate::snapdragon::pending_download(paths).await,
+    })
+}
+
 pub async fn install(
     progress: &(dyn Fn(String) + Send + Sync),
     root: PathBuf,

@@ -1,6 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { rollGreeting } from "./home-greeting";
 import {
+  APPEARANCE_CACHE_KEY,
   applyAppearance,
   followSystemTheme,
   installMotionTokens,
@@ -11,7 +12,7 @@ import {
 type Host = ReactiveControllerHost & HTMLElement;
 
 // Settings arrive after the first paint; the last applied choice paints it instead.
-const CACHE_KEY = "meowcal.appearance";
+const CACHE_KEY = APPEARANCE_CACHE_KEY;
 
 /** Keeps the window's theme and motion preference in step with settings. */
 export class AppearanceController implements ReactiveController {

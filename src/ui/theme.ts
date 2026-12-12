@@ -11,6 +11,9 @@ export interface AppearancePreferences {
 
 export const defaultAppearance: AppearancePreferences = { theme: "midnight", reduceMotion: false };
 
+/** Where Home keeps the last appearance, so another window paints it before settings load. */
+export const APPEARANCE_CACHE_KEY = "meowcal.appearance";
+
 /** The event the main window sends so the overlay island follows the theme. */
 export const APPEARANCE_EVENT = "ui-appearance-changed";
 
@@ -52,7 +55,8 @@ export function applyAppearance(target: HTMLElement, preferences: AppearancePref
  * saved choice, then follows the main window's changes and Windows light/dark.
  */
 export async function followAppAppearance(target: HTMLElement): Promise<void> {
-  let current = normalizeAppearance(null);
+  let current = normalizeAppearance(cachedAppearance());
+  applyAppearance(target, current);
   const paint = (next: AppearancePreferences) => {
     current = next;
     applyAppearance(target, next);
@@ -81,4 +85,12 @@ export function followSystemTheme(onChange: () => void): () => void {
   const query = lightScheme();
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
+}
+
+function cachedAppearance(): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(APPEARANCE_CACHE_KEY) ?? "null");
+  } catch {
+    return null;
+  }
 }

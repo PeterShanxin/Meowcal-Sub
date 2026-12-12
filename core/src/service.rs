@@ -352,9 +352,12 @@ impl Session {
             self.reject_npu();
             self.stop();
         }
+        let downloads =
+            crate::installer::setup_downloads(&self.manifest, &self.paths, installed).await;
         json!({"installed":installed,"ready":ready,"model":self.manifest.model.id,"version":CORE_VERSION,
             "storageRoot":self.paths.root,"managedConfig":config,"installPaths":self.paths,
-            "acceleration":hy_mt_runtime::owned_backend(),"cpuLocked":hy_mt_runtime::cpu_locked()})
+            "acceleration":hy_mt_runtime::owned_backend(),"cpuLocked":hy_mt_runtime::cpu_locked(),
+            "downloads":downloads})
     }
 }
 

@@ -39,6 +39,7 @@
     "src/ui/settings-feedback.ts",
     "src/ui/sample-translations.ts",
     "src/ui/setup-progress.ts",
+    "src/ui/setup-plan.ts",
     "src/ui/update-controller.ts",
     "src/ui/update-state.ts",
     "src/ui/update-notes.ts",

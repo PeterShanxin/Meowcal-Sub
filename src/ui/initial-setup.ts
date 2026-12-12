@@ -1,6 +1,6 @@
 import type { EngineStatus } from "./contracts";
 
-const COMPLETED_KEY = "meowcal.setupAcknowledged";
+import { SETUP_DONE_KEY as COMPLETED_KEY } from "./setup-plan";
 
 export class InitialSetup {
   private pending = false;

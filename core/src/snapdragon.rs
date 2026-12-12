@@ -127,6 +127,16 @@ fn verified(dir: &Path, packages: &[Package]) -> Result<bool, String> {
     Ok(names.is_empty())
 }
 
+/// Bytes the next online install downloads for the NPU runtime on this PC,
+/// or `None` where that install skips it. Setup lists it with its size.
+pub(crate) async fn pending_download(paths: &HyMtInstallPaths) -> Option<u64> {
+    if crate::hy_mt_runtime::cpu_locked() || !device::present() {
+        return None;
+    }
+    let installed = installed_integrity(paths).await.ok().flatten() == Some(true);
+    Some(if installed { 0 } else { download_bytes() })
+}
+
 pub(super) async fn installed_integrity(paths: &HyMtInstallPaths) -> Result<Option<bool>, String> {
     let dir = directory(paths);
     if !dir.try_exists().map_err(|error| error.to_string())? {

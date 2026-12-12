@@ -127,6 +127,7 @@ fn main() {
             // Engine setup wizard commands
             commands::open_engine_wizard,
             meowcal_sub::wizard_window::wizard_existing_engine,
+            meowcal_sub::wizard_window::wizard_downloads,
             commands::close_engine_wizard,
             meowcal_sub::window_startup::show_main_after_setup,
             meowcal_sub::window_startup::quit_initial_setup,

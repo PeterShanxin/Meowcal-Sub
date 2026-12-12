@@ -4,6 +4,18 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { AppSettings } from "./contracts";
 import { icon } from "./icons";
 import { renderModelLicense, renderProvider } from "./model-license";
+import { isSourceLanguage, languages, sourceLanguages } from "./languages";
+import type { LanguageSide } from "./language-search";
+import {
+  formatBytes,
+  totalBytes,
+  type ItemId,
+  type ItemProgress,
+  type SetupItem,
+  type SetupStep,
+} from "./setup-plan";
+import { downloadRow, installRow } from "./setup-items-view";
+import "./language-pair-picker";
 
 export interface SampleResult {
   translatedText?: string;
@@ -13,28 +25,36 @@ export interface SampleResult {
 export type CopyState = "idle" | "copied" | "failed";
 
 export interface SetupView {
-  step: number;
+  step: SetupStep;
+  steps: readonly SetupStep[];
   settings: AppSettings | null;
   loading: boolean;
   working: boolean;
   error: string | null;
   supportCode: string;
-  progress: string;
   sample: SampleResult | null;
   sampleSource: string;
   copyState: CopyState;
   modelTermsAccepted: boolean;
   existingEngine: boolean;
+  items: readonly SetupItem[];
+  skipped: ReadonlySet<ItemId>;
+  rows: Readonly<Record<string, ItemProgress>>;
 }
 
 export interface SetupActions {
   retryLoad(): void;
-  prepare(): void;
+  install(): void;
+  retry(): void;
+  skipReader(): void;
   copyDetails(): void;
   next(): void;
   back(): void;
   close(): void;
   acceptModelTerms(accepted: boolean): void;
+  pickLanguage(side: LanguageSide, value: string): void;
+  swapLanguages(): void;
+  toggleItem(id: ItemId, included: boolean): void;
 }
 
 const copyLabels: Record<CopyState, string> = {
@@ -43,9 +63,9 @@ const copyLabels: Record<CopyState, string> = {
   failed: "Couldn’t copy",
 };
 
-function heading(title: string, lead: string): TemplateResult {
+function heading(title: string, lead?: string): TemplateResult {
   return html`<h1 tabindex="-1">${title}</h1>
-    <p class="wizard-lead">${lead}</p>`;
+    ${lead ? html`<p class="wizard-lead">${lead}</p>` : nothing}`;
 }
 
 function errorNote(view: SetupView): TemplateResult | typeof nothing {
@@ -56,22 +76,79 @@ function errorNote(view: SetupView): TemplateResult | typeof nothing {
     : nothing;
 }
 
-function welcome(view: SetupView): TemplateResult {
+function loadingSettings(): TemplateResult {
   return html`<section class="wizard-content">
-    <h1 tabindex="-1">${t("Welcome to Meowcal Sub")}</h1>
-    <div class="wizard-body">${errorNote(view)}</div>
+    <p class="wizard-loading">${t("Loading settings…")}</p>
   </section>`;
 }
 
-function modelTerms(view: SetupView, actions: SetupActions): TemplateResult {
-  if (!view.settings) {
-    return html`<section class="wizard-content">
-      <p class="wizard-loading">${t("Loading settings…")}</p>
-    </section>`;
-  }
+function welcome(view: SetupView): TemplateResult {
+  const stages = [
+    [t("Choose your languages"), t("The language you watch and the one you read.")],
+    [t("Review the downloads"), t("Each item and its size, before anything downloads.")],
+    [t("Install and test"), t("Setup checks the engine with a sample translation.")],
+  ];
   return html`<section class="wizard-content">
-    ${heading(t("Set up the translation model"), t("The model download is about 1.1 GB. Review the model terms before continuing."))}
+    ${heading(
+      t("Welcome to Meowcal Sub"),
+      t("Meowcal Sub reads subtitles on your screen and translates them on this PC."),
+    )}
     <div class="wizard-body">
+      <ol class="setup-stages">
+        ${stages.map(
+          ([title, detail], index) =>
+            html`<li>
+              <span class="setup-stage-number" aria-hidden="true">${index + 1}</span>
+              <span><strong>${title}</strong><small>${detail}</small></span>
+            </li>`,
+        )}
+      </ol>
+      ${errorNote(view)}
+    </div>
+  </section>`;
+}
+
+function chooseLanguages(view: SetupView, actions: SetupActions): TemplateResult {
+  const settings = view.settings;
+  if (!settings) return loadingSettings();
+  return html`<section class="wizard-content">
+    ${heading(
+      t("Choose your languages"),
+      t(
+        "Meowcal Sub reads subtitles in the first language and translates them into the second. You can change them later on Home.",
+      ),
+    )}
+    <div class="wizard-body setup-languages">
+      <meowcal-language-pair
+        .sources=${sourceLanguages}
+        .targets=${languages}
+        .blockedTarget=${isSourceLanguage(settings.targetLanguage) ? "" : settings.sourceLanguage}
+        .source=${settings.sourceLanguage}
+        .target=${settings.targetLanguage}
+        ?disabled=${!languages.length}
+        .onPick=${actions.pickLanguage}
+        .onSwap=${actions.swapLanguages}
+      ></meowcal-language-pair>
+      ${errorNote(view)}
+    </div>
+  </section>`;
+}
+
+function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult {
+  if (!view.settings) return loadingSettings();
+  const total = formatBytes(totalBytes(view.items, view.skipped));
+  const approximate = view.items.some((item) => item.approximate && !view.skipped.has(item.id));
+  return html`<section class="wizard-content">
+    ${heading(
+      t("Review the downloads"),
+      approximate
+        ? t("Total download: about {size}", { size: total })
+        : t("Total download: {size}", { size: total }),
+    )}
+    <div class="wizard-body">
+      <ul class="setup-items" aria-label=${t("Downloads")}>
+        ${view.items.map((item) => downloadRow(item, view, actions))}
+      </ul>
       <label class="model-consent">
         <input
           type="checkbox"
@@ -87,33 +164,40 @@ function modelTerms(view: SetupView, actions: SetupActions): TemplateResult {
   </section>`;
 }
 
-function preparation(view: SetupView, actions: SetupActions): TemplateResult {
+function install(view: SetupView, actions: SetupActions): TemplateResult {
   const failed = Boolean(view.error) && !view.working;
+  const readerFailed = view.rows.reader?.state === "failed";
   return html`<section class="wizard-content">
-    <h1 tabindex="-1">${t("Setting up the app")}</h1>
+    ${heading(
+      failed ? t("Setup couldn’t finish") : t("Installing"),
+      failed
+        ? t("Finished items stay installed. Try again to continue where it stopped.")
+        : t("You can keep using this PC while Setup works."),
+    )}
     <div class="wizard-body">
+      <ul class="setup-items" aria-label=${t("Install progress")}>
+        ${view.items.map((item) =>
+          installRow(item, view.rows[item.id] ?? { state: "waiting" }, view, actions),
+        )}
+      </ul>
       ${
-        failed
+        !failed
           ? nothing
-          : html`<p class="wizard-note" role="status">
-              ${icon("spinner", "spin")}${view.progress}
-            </p>`
-      }
-      ${
-        failed
-          ? html`<div class="error-box" role="alert">
-              ${icon("alert")}<span>${describeError(view.error ?? "").text}</span>
-              <div class="error-actions">
-                <button class="primary-button compact" type="button" @click=${actions.prepare}>
-                  ${icon("redo")}${t("Try again")}
-                </button>
-                <button class="secondary-button" type="button" @click=${actions.copyDetails}>
-                  ${icon(view.copyState === "copied" ? "check" : "copy")}${t(copyLabels[view.copyState])}
-                </button>
-                ${view.supportCode ? html`<span class="support-code">${view.supportCode}</span>` : nothing}
-              </div>
-            </div>`
-          : nothing
+          : readerFailed
+            ? // The reader's row carries Retry and Skip; the engine is already installed.
+              errorNote(view)
+            : html`<div class="error-box" role="alert">
+                ${icon("alert")}<span>${describeError(view.error ?? "").text}</span>
+                <div class="error-actions">
+                  <button class="primary-button compact" type="button" @click=${actions.retry}>
+                    ${icon("redo")}${t("Try again")}
+                  </button>
+                  <button class="secondary-button" type="button" @click=${actions.copyDetails}>
+                    ${icon(view.copyState === "copied" ? "check" : "copy")}${t(copyLabels[view.copyState])}
+                  </button>
+                  ${view.supportCode ? html`<span class="support-code">${view.supportCode}</span>` : nothing}
+                </div>
+              </div>`
       }
     </div>
   </section>`;
@@ -125,7 +209,7 @@ function finish(view: SetupView): TemplateResult {
     ${icon("check-circle", "finish-mark")}
     ${
       view.existingEngine
-        ? html`<h1 tabindex="-1">${t("Existing setup detected")}</h1>`
+        ? heading(t("Existing setup detected"))
         : heading(
             t("Ready to watch"),
             latency
@@ -149,20 +233,28 @@ function finish(view: SetupView): TemplateResult {
 }
 
 export function renderStep(view: SetupView, actions: SetupActions): TemplateResult {
-  if (view.step === 1) return welcome(view);
-  if (view.step === 2) return modelTerms(view, actions);
-  if (view.step === 3) return preparation(view, actions);
-  return finish(view);
+  switch (view.step) {
+    case "welcome":
+      return welcome(view);
+    case "languages":
+      return chooseLanguages(view, actions);
+    case "downloads":
+      return reviewDownloads(view, actions);
+    case "install":
+      return install(view, actions);
+    default:
+      return finish(view);
+  }
 }
 
 function quietAction(view: SetupView, actions: SetupActions): TemplateResult {
-  if (view.step === 4) return html`<span></span>`;
-  if (view.step === 2) {
+  if (view.step === "ready") return html`<span></span>`;
+  if (view.step === "languages" || view.step === "downloads") {
     return html`<button class="quiet-button" type="button" @click=${actions.back}>
       ${t("Back")}
     </button>`;
   }
-  const label = view.step === 3 && !view.working ? t("Cancel setup") : t("Cancel");
+  const label = view.step === "install" && !view.working ? t("Cancel setup") : t("Cancel");
   return html`<button
     class="quiet-button"
     type="button"
@@ -174,7 +266,7 @@ function quietAction(view: SetupView, actions: SetupActions): TemplateResult {
 }
 
 function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
-  if (view.step === 1) {
+  if (view.step === "welcome") {
     return html`<button
       class="primary-button compact"
       type="button"
@@ -185,17 +277,27 @@ function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
       ${icon(view.loading ? "spinner" : view.settings ? "arrow-right" : "redo", view.loading ? "spin" : "")}
     </button>`;
   }
-  if (view.step === 2) {
+  if (view.step === "languages") {
     return html`<button
       class="primary-button compact"
       type="button"
-      @click=${actions.prepare}
-      ?disabled=${!view.settings || !view.modelTermsAccepted}
+      ?disabled=${!view.settings}
+      @click=${actions.next}
     >
-      ${t("Set up")} ${icon("arrow-right")}
+      ${t("Continue")} ${icon("arrow-right")}
     </button>`;
   }
-  if (view.step === 3) {
+  if (view.step === "downloads") {
+    return html`<button
+      class="primary-button compact"
+      type="button"
+      @click=${actions.install}
+      ?disabled=${!view.settings || !view.modelTermsAccepted}
+    >
+      ${t("Install")} ${icon("arrow-right")}
+    </button>`;
+  }
+  if (view.step === "install") {
     return view.working
       ? html`<button class="primary-button compact" type="button" disabled>
           ${icon("spinner", "spin")}${t("Setting up…")}
@@ -208,21 +310,21 @@ function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
 }
 
 export function renderFooter(view: SetupView, actions: SetupActions): TemplateResult {
-  return html`<footer
-    class="wizard-footer"
-    aria-label=${t("Step {step} of 4", { step: view.step })}
-  >
+  const index = view.steps.indexOf(view.step) + 1;
+  const total = view.steps.length;
+  const label = t("Step {step} of {total}", { step: index, total });
+  return html`<footer class="wizard-footer" aria-label=${label}>
     ${quietAction(view, actions)}
     ${
-      view.existingEngine
+      total < 2
         ? nothing
         : html`<div class="step-indicator">
-            <span>${t("Step {step} of 4", { step: view.step })}</span>
+            <span>${label}</span>
             <span class="step-dots" aria-hidden="true">
-              ${[1, 2, 3, 4].map(
-                (value) =>
+              ${view.steps.map(
+                (_, position) =>
                   html`<i
-                    class=${value === view.step ? "current" : value < view.step ? "done" : ""}
+                    class=${position + 1 === index ? "current" : position + 1 < index ? "done" : ""}
                   ></i>`,
               )}
             </span>

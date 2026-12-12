@@ -15,6 +15,19 @@ pub fn wizard_existing_engine() -> bool {
     EXISTING_ENGINE.load(Ordering::Acquire)
 }
 
+/// What Setup's install would download, with exact sizes, or `null` when Core
+/// cannot report it; Setup then shows the model's approximate size.
+#[tauri::command]
+pub async fn wizard_downloads() -> Option<serde_json::Value> {
+    match crate::core_client::setup_downloads().await {
+        Ok(downloads) => downloads,
+        Err(error) => {
+            tracing::warn!("Setup download sizes unavailable: {error}");
+            None
+        }
+    }
+}
+
 /// Show the foundry-wizard window, resetting state for a fresh run
 pub fn open(app: &AppHandle, existing: bool) -> Result<(), String> {
     info!("Opening Foundry setup wizard");

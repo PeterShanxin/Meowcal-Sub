@@ -70,6 +70,12 @@ Optional acceleration uses `Acceleration download waiting for data.` and
 `Acceleration download reconnecting.` without a part number.
 The API 1 status field `acceleration` reports `cpu`, `gpu`, or `npu` for
 the running translation worker. It is `null` when Core has no running worker.
+Unreleased: the status field `downloads` says what `install` would fetch, from
+the shipped manifest, so a first-run screen can list sizes before downloading:
+`modelBytes`; `runtimeBundled` and `runtimeBytes` (`null` when the runtime is
+bundled); `verified` (the installed state); and `accelerationBytes`, the
+Snapdragon runtime bytes `install` adds (`0` when already installed, `null`
+where it is skipped: no qualified NPU, or CPU-only mode). Older Cores omit it.
 Consumers verify version, API, required capabilities, IDs, and reply shape.
 
 | Method             | Parameters                                                                                            | Result                                                                                     |
