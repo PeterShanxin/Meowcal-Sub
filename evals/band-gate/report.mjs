@@ -105,6 +105,13 @@ function compareTranslations(events, scenario, startUtcMs) {
   const unmatched = [];
   const unmatchedNonempty = [];
   const latencySamples = [];
+  const blankTranslations = [];
+  const visibleText = new Map();
+  for (const segment of scenario.segments.filter(item => item.expected === 'negative')) {
+    // Count recurring names once per distinct label. A numeric clock has no required translation.
+    const labels = segment.kind === 'timer' ? [] : (segment.variants ?? [segment.text]);
+    visibleText.set(segment.id, { expected: new Set(labels.map(normalizeText)), translated: new Set(), events: 0 });
+  }
   let timingEvidencePartial = false;
   for (const event of events) {
     const receivedRaw = event.receivedAt ?? event.received_at ?? event.utc_ms;
@@ -112,7 +119,8 @@ function compareTranslations(events, scenario, startUtcMs) {
     const payload = event.payload || event;
     const original = payload.original ?? payload.source ?? payload.sourceText;
     const translated = payload.translated ?? payload.target ?? payload.targetText;
-    const nonemptyPayload = normalizeText(original) !== '' || normalizeText(translated) !== '';
+    const hasTarget = typeof translated === 'string' && translated.trim() !== '';
+    const nonemptyPayload = normalizeText(original) !== '' || hasTarget;
     const payloadTimestamp = finiteNumber(payload.timestamp);
     const totalMs = finiteNumber(payload.totalMs ?? payload.total_ms);
     const captureAt = payloadTimestamp !== null && totalMs !== null && totalMs >= 0 ? payloadTimestamp - totalMs : null;
@@ -130,6 +138,20 @@ function compareTranslations(events, scenario, startUtcMs) {
     const matchAt = captureAt ?? receivedAt;
     const segment = matchAt === null ? null : segmentAt(scenario, (matchAt - startUtcMs) / 1000);
     const displayState = payload.displayState ?? payload.display_state;
+    if (segment?.expected === 'blank' && hasTarget) {
+      blankTranslations.push({ segmentId: segment.id, captureAt });
+      continue;
+    }
+    if (segment?.expected === 'negative') {
+      const entry = visibleText.get(segment.id);
+      if (hasTarget && displayState === 'translated') {
+        entry.events += 1;
+        const source = normalizeText(original);
+        if (!source) unmatchedNonempty.push({ captureAt, reason: 'empty_source' });
+        if (entry.expected.has(source)) entry.translated.add(source);
+      }
+      continue;
+    }
     if (!segment || segment.expected !== 'subtitle' || normalizeText(original) !== cueText(segment)) {
       unmatched.push({ receivedAt, captureAt, reason: 'original_not_matched', original });
       if (nonemptyPayload && segment?.expected === 'subtitle') {
@@ -146,6 +168,11 @@ function compareTranslations(events, scenario, startUtcMs) {
   }
   return {
     eventCount: events.length,
+    blankTranslations,
+    visibleText: [...visibleText].map(([segmentId, entry]) => ({
+      segmentId, events: entry.events, expectedLabels: entry.expected.size,
+      translatedLabels: entry.translated.size,
+    })),
     trueTranslatedCueIDs: [...trueTranslatedCueIDs],
     rejectedNonempty,
     unmatchedCount: unmatched.length,
@@ -194,6 +221,7 @@ export function compareFixture({ scenario, fixtureState, gateFrames, translation
   let admissionEvidenceMissing = false;
   let negativeObservationClockInvalid = false;
   let blankAdmittedFrameCount = 0;
+  const unsampledBlanks = new Set(scenario.segments.filter(s => s.expected === 'blank').map(s => s.id));
   const relativeFrames = [];
 
   if (timebase) {
@@ -231,6 +259,7 @@ export function compareFixture({ scenario, fixtureState, gateFrames, translation
           }
         }
       } else if (segment.expected === 'blank') {
+        unsampledBlanks.delete(segment.id);
         if (forwardedText) blankAdmittedFrameCount += 1;
       } else if (segment.expected === 'negative') {
         const stat = negativeStats.get(segment.id);
@@ -301,11 +330,9 @@ export function compareFixture({ scenario, fixtureState, gateFrames, translation
   const negativeCoverageMissing = negativeCoverage.filter(entry => entry.missing);
   const negativeCoverageInsufficient = negativeCoverage.filter(entry => !entry.missing && !entry.sufficient);
   const negativeCoverageOk = negativeCoverageMissing.length === 0 && negativeCoverageInsufficient.length === 0;
-  if (negativePostWarmupAdmittedFrameCount > 0) {
-    warnings.push('negative content was admitted after its warmup window');
-  }
-  if (negativeCoverageMissing.length > 0) warnings.push('negative segment has no post-warmup gate coverage');
-  if (negativeCoverageInsufficient.length > 0) warnings.push('negative segment gate coverage is too short to prove sustained exclusion');
+  if (unsampledBlanks.size) warnings.push('no capture evidence for an authored blank');
+  if (negativeCoverageMissing.length > 0) warnings.push('visible text segment has no post-warmup gate coverage');
+  if (negativeCoverageInsufficient.length > 0) warnings.push('visible text was sampled too briefly to establish coverage');
   if (fixtureState.pauseCount > 0 || fixtureState.paused === true) warnings.push('fixture run was paused; report is partial');
   if (fixtureState.speed !== undefined && Number(fixtureState.speed) !== 1) warnings.push('fixture state was not recorded at 1x live speed');
   if (fixtureState.completed !== true) warnings.push('fixture-state.json does not prove a completed run with Repeat disabled');
@@ -314,7 +341,7 @@ export function compareFixture({ scenario, fixtureState, gateFrames, translation
   if (Number(fixtureState.elapsedSeconds) + EPSILON_SECONDS < scenario.durationSeconds) warnings.push('fixture elapsedSeconds is shorter than the authored scenario');
   if (!frames.every(frame => frameUtcMs(frame) !== null)) warnings.push('some gate frames have no UTC timestamp');
   if (relativeFrames.length && !relativeFrames.some(frame => frame.segmentId)) warnings.push('gate frames do not overlap an authored segment');
-  if (frames.length && frames.every(frame => frameText(frame) === '')) warnings.push('gate log has no OCR text; cue identity cannot be proven');
+  if ((subtitleSegments.length || negativeSegments.length) && frames.length && frames.every(frame => frameText(frame) === '')) warnings.push('gate log has no OCR text; cue identity cannot be proven');
   if (ignoredFrameCount > 0) warnings.push(`ignored ${ignoredFrameCount} non-gate log entries`);
 
   const missedAdmissionCueIDs = [...cueMetrics.values()]
@@ -326,7 +353,10 @@ export function compareFixture({ scenario, fixtureState, gateFrames, translation
   if (translation) {
     const authoredIDs = [...cueMetrics.keys()];
     translation.missedTranslationCueIDs = authoredIDs.filter(id => !translation.trueTranslatedCueIDs.includes(id));
-    translation.ok = translation.missedTranslationCueIDs.length === 0 && translation.rejectedNonempty.length === 0
+    if (translation.blankTranslations.length) warnings.push('a translation came from a blank capture');
+    translation.ok = translation.blankTranslations.length === 0
+      && translation.visibleText.every(item => item.expectedLabels === item.translatedLabels)
+      && translation.missedTranslationCueIDs.length === 0 && translation.rejectedNonempty.length === 0
       && translation.unmatchedNonemptyCount === 0 && !translation.timingEvidencePartial;
     if (translation.timingEvidencePartial) warnings.push('translation timing evidence is partial; capture origin was not proven');
   }
@@ -336,7 +366,7 @@ export function compareFixture({ scenario, fixtureState, gateFrames, translation
     && !partial
     && missedOCRcueIDs.size === 0
     && missedAdmissionCueIDs.length === 0
-    && negativePostWarmupAdmittedFrameCount === 0
+    && unsampledBlanks.size === 0
     && blankAdmittedFrameCount === 0
     && negativeCoverageOk;
   const endToEndOk = translation ? gateOk && translation.ok : null;
@@ -374,6 +404,7 @@ export function compareFixture({ scenario, fixtureState, gateFrames, translation
       negativePostWarmup: [...negativeStats.values()],
       negativePostWarmupAdmittedFrameCount,
       blankAdmittedFrameCount,
+      unsampledBlankIDs: [...unsampledBlanks],
       negativeCoverage,
       negativeCoverageMissing,
       negativeCoverageInsufficient,

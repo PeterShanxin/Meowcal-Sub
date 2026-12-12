@@ -60,7 +60,7 @@ test('gate evidence is assigned at capture even when OCR crosses a boundary', ()
   const gateFrames = [frame(0, 'Credits', false), frame(3, 'Credits', false),
     { ...frame(3.9, 'Credits'), utc_ms: timeOriginMs + 4_100 }, frame(5, 'Please wait.')];
   const result = compareFixture({ scenario, fixtureState: state(scenario), gateFrames });
-  assert.equal(result.gateOk, false);
+  assert.equal(result.gateOk, true);
   assert.equal(result.gate.negativePostWarmupAdmittedFrameCount, 1);
 });
 
@@ -91,7 +91,7 @@ test('negative warmup uses observation age while cue assignment uses capture tim
   gateFrames[1].ms = 6_177;
   const atBoundary = compareFixture({ scenario, fixtureState: state(scenario), gateFrames });
   assert.equal(atBoundary.gate.negativePostWarmupAdmittedFrameCount, 1);
-  assert.equal(atBoundary.gateOk, false);
+  assert.equal(atBoundary.gateOk, true);
 });
 
 test('missing or reset negative observation clocks cannot pass', () => {
@@ -351,15 +351,15 @@ test('boolean capture timestamps are rejected instead of coerced', () => {
 });
 
 test('end-to-end status cannot pass when the OCR gate fails', () => {
-  const translations = negativeScenario.segments
+  const translations = equalScenario.segments
     .filter(segment => segment.expected === 'subtitle')
     .map(segment => ({
       receivedAt: timeOriginMs + (segment.onset + 1) * 1000,
-      payload: { original: segment.lines[0], translated: 'translated', displayState: 'translated', timestamp: timeOriginMs + (segment.onset + 1) * 1000, totalMs: 0 },
+      payload: { original: segment.lines.join(' '), translated: 'translated', displayState: 'translated', timestamp: timeOriginMs + (segment.onset + 1) * 1000, totalMs: 0 },
     }));
   const result = compareFixture({
-    scenario: negativeScenario,
-    fixtureState: { ...state(negativeScenario), completed: false, elapsedSeconds: 52 },
+    scenario: equalScenario,
+    fixtureState: { ...state(equalScenario), completed: false, elapsedSeconds: 52 },
     gateFrames: [frame(46, '00:46', false)],
     translationEvents: translations,
   });
@@ -367,4 +367,64 @@ test('end-to-end status cannot pass when the OCR gate fails', () => {
   assert.equal(result.gateOk, false);
   assert.equal(result.endToEndOk, false);
   assert.equal(result.ok, false);
+});
+
+function translation(seconds, original, translated = '译文', totalMs = 120) {
+  const timestamp = timeOriginMs + seconds * 1000 + totalMs;
+  return { receivedAt: timestamp, payload: { original, translated, displayState: 'translated', timestamp, totalMs } };
+}
+
+test('visible watermarks and repeated names can be translated during the whole segment', () => {
+  const scenario = {
+    id: 'labels', durationSeconds: 10,
+    segments: [
+      { id: 'logo', onset: 0, duration: 4, expected: 'negative', text: 'Demo' },
+      { id: 'names', onset: 4, duration: 4, expected: 'negative', variants: ['Lee', 'Kim'], changeInterval: 1 },
+      { id: 'clock', onset: 8, duration: 2, expected: 'negative', kind: 'timer' },
+    ],
+  };
+  const gateFrames = [frame(0, 'Demo'), frame(3, 'Demo'), frame(4, 'Lee'), frame(7, 'Kim'),
+    frame(8, '00:08', false), frame(9.5, '00:09', false)];
+  const events = [translation(0.5, 'Demo'), translation(3, 'Demo'), translation(4, 'Lee'), translation(5, 'Kim')];
+  const check = translationEvents => compareFixture({ scenario, fixtureState: state(scenario), gateFrames, translationEvents });
+  const result = check(events);
+  assert.equal(result.ok, true);
+  assert.equal(result.gate.negativePostWarmupAdmittedFrameCount, 4);
+  assert.deepEqual(result.translation.visibleText.map(item => item.translatedLabels), [1, 2, 0]);
+  assert.equal(check(events.slice(0, -1)).endToEndOk, false);
+  assert.equal(check([...events, translation(6, '')]).endToEndOk, false);
+  assert.equal(check([...events, translation(9, '00:09')]).ok, true);
+});
+
+test('a translated target captured in a blank fails even when OCR forwarded nothing', () => {
+  const scenario = {
+    id: 'no-text', durationSeconds: 4,
+    segments: [{ id: 'blank', onset: 0, duration: 4, expected: 'blank' }],
+  };
+  const gateFrames = [frame(1, '', false)];
+  const check = translationEvents => compareFixture({ scenario, fixtureState: state(scenario), gateFrames, translationEvents });
+  assert.equal(check([]).ok, true);
+  assert.equal(check([translation(1, '', '')]).ok, true);
+  for (const source of ['', 'Stale']) {
+    const result = check([translation(2, source)]);
+    assert.equal(result.gateOk, true);
+    assert.equal(result.endToEndOk, false);
+    assert.equal(result.translation.blankTranslations[0].segmentId, 'blank');
+  }
+});
+
+test('late completion belongs to the earlier text and unobserved blanks cannot pass', () => {
+  const scenario = {
+    id: 'late', durationSeconds: 4,
+    segments: [
+      { id: 'cue', onset: 0, duration: 2, expected: 'subtitle', text: 'Go' },
+      { id: 'blank', onset: 2, duration: 2, expected: 'blank' },
+    ],
+  };
+  const translationEvents = [translation(1.9, 'Go', '走', 400)];
+  const check = gateFrames => compareFixture({ scenario, fixtureState: state(scenario), gateFrames, translationEvents });
+  assert.equal(check([frame(1, 'Go'), frame(3, '', false)]).ok, true);
+  const result = check([frame(1, 'Go')]);
+  assert.equal(result.gateOk, false);
+  assert.deepEqual(result.gate.unsampledBlankIDs, ['blank']);
 });

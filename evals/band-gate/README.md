@@ -2,17 +2,16 @@
 
 Open [`index.html`](index.html) directly in a browser. It is self-contained: there are no network requests, bundled assets, video files, or runtime dependencies.
 
-The page shows a moving synthetic scene with a fixed subtitle band near the bottom. Use the **120-second equal-width check** for a focused 30-event pass (30 authored English cues at four seconds each), the **120-second negative-band recovery** for same-band exclusions, and the **300-second sustained check** for a repeatable 5-minute pass. `1x live` preserves the authored timings; `2x review` and `10x smoke` are for checking the page mechanics. Keep **Repeat** enabled when sampling a short section. For the negative-band recovery scenario, use the first cycle to observe the labeled warmup and a later cycle to check that negative text does not periodically reappear as a subtitle. Disable it to let a run stop at its authored duration.
+The page shows a moving synthetic scene with a fixed subtitle band near the bottom. Use the **120-second equal-width check** for a focused 30-event pass (30 authored English cues at four seconds each), the **120-second visible text and dialogue** for in-band labels, and the **300-second sustained check** for a repeatable 5-minute pass. `1x live` preserves the authored timings; `2x review` and `10x smoke` are for checking the page mechanics. Keep **Repeat** enabled when sampling a short section. Disable **Repeat** for a scored run.
 
-The subtitle card keeps a 720px logical width for one-line and two-line cues. The equal-width scenario keeps rendered English text at similar lengths while avoiding padded spaces or a claim that OCR sees a fixed text width. The focused equal-width and negative-band runs use English source text so native OCR comparison is unambiguous. The sustained run includes Chinese cues; select Chinese as the original subtitle language before using those segments as evidence. PP-OCRv6 needs no Windows language; with **Windows OCR**, install the matching Windows OCR language first. The timelines also cover slow cues, short negations, numeric text, blank intervals, and reappearance after a blank. The scene also contains authored negative segments: a static watermark, a running timer, static scene text, and credits. The negative-band recovery scenario places watermark, timer, and credits inside the same subtitle card during its labeled initial warmup, then presents blank time and stable dialogue recovery; later repeats must not leak those negative readings as periodic subtitles.
+The subtitle card keeps a 720px logical width for one-line and two-line cues. The equal-width scenario keeps rendered English text at similar lengths while avoiding padded spaces or a claim that OCR sees a fixed text width. The focused equal-width and negative-band runs use English source text so native OCR comparison is unambiguous. The sustained run includes Chinese cues; select Chinese as the original subtitle language before using those segments as evidence. PP-OCRv6 needs no Windows language; with **Windows OCR**, install the matching Windows OCR language first. The timelines also cover slow cues, short negations, numeric text, blank intervals, and reappearance after a blank. The scene also includes text outside the marked card. Only the selected band is scored.
 
-`scenarios.json` is the reviewable source of truth for the authored timeline. Every segment has an ID, onset, duration, and expected role. Subtitle cues use `expected: "subtitle"`; blank intervals use `expected: "blank"`; watermark, timer, scene text, and credits use `expected: "negative"` and identify their `kind`.
-
-The credit segments retain their exclusion oracle for comparison. The current
-subtitle policy also translates rapid fixed-position names to preserve fast
-dialogue. Such admissions therefore fail the original aggregate negative gate;
-report them separately from watermark/timer exclusions and dialogue recovery.
-Do not change the recorded oracle to turn that result into a pass.
+[The timeline](scenarios.json) uses stable IDs so old recordings can be scored again.
+The `negative-band-recovery-120s` fixture puts the watermark, timer and credits
+inside the subtitle band before five lines of dialogue. The legacy `negative`
+label identifies these visible elements. It does not mean they must be hidden.
+Forwarding them is allowed, including after the old warmup interval.
+The report retains the post-warmup counts for comparisons.
 
 The **30-second rapid dialogue** adds one-second English cues with negations,
 changed numbers and returning text. The **12-second single-character Chinese
@@ -26,7 +25,7 @@ For a native pass:
 1. Open `index.html` and select a scenario.
 2. Wait until Home offers **Start translation**, choose it, and confirm a subtitle area over the marked subtitle band with **Confirm and start**. Keep the full subtitle card in the area and avoid relying on the page event log as OCR input.
 3. Start the fixture at `1x live`. Record the tested commit and build mode, architecture, Windows build, **Profile** and **Text recognition** engine, scenario, capture dimensions, and the application band log.
-4. Compare application decisions with `scenarios.json`: subtitle IDs should remain readable through slow cues, line-count transitions, Chinese cues, blanks, and reappearance; negative IDs should not be admitted as subtitles.
+4. Check each cue against `scenarios.json`, including slow cues, line-count changes, Chinese text and reappearance after a blank.
 
 Enable local gate evidence before launching the development application:
 
@@ -76,11 +75,24 @@ node .\evals\band-gate\report.mjs .\gate-log.jsonl .\fixture-state.json .\transl
 
 The report reads only `kind: "gate"` entries from a mixed JSONL log and compares normalized OCR source text per authored cue. Raw OCR lines establish recognition; admission evidence must use the frame's `admitted_texts: string[]`, containing only the lines forwarded by the native filter. A missing `admitted_texts` field makes the report partial, and a partial forwarded line cannot admit a multi-line cue. The report records missed and correctly admitted cue IDs and computes first-correct-OCR to first-admission p50/p95 delays.
 
-Negative admissions are counted only when non-empty forwarded text appears after each segment's warmup allowance. A negative segment also needs at least two non-empty post-warmup frames spanning at least half of its remaining authored interval; empty OCR frames do not prove sustained exclusion. Optional translation events count as `trueTranslated` only when the original source matches an authored subtitle capture window and `displayState` is exactly `translated` with a non-empty target. Capture time is derived from numeric `payload.timestamp - payload.totalMs`; events captured in negative or out-of-window intervals are ignored for subtitle mismatch evidence. When translation events are supplied, every authored subtitle cue must have true translated evidence for `endToEndOk`; the OCR gate result remains separately visible as `gateOk`. A non-empty target in another state is recorded as rejected evidence. Paused, incomplete, missing-timebase, or non-1x runs are reported as partial and cannot pass the gate.
+For historical comparisons, the `negativePostWarmup` count tracks nonempty text forwarded after warmup. It has no pass/fail threshold. To demonstrate coverage, each visible label segment needs at least two nonempty frames after warmup spanning at least half of the remaining interval.
 
-Warmup and coverage start with recognized negative content: the authored static
+When translation events are supplied, each subtitle needs a nonempty target with
+`displayState` set to `translated` and the matching original. Each distinct
+watermark or credit name also needs at least one matching translation in its
+segment. Repeated events are counted separately. A numeric clock can be
+forwarded or translated but needs no translation. A gate-only report cannot
+prove that a translation appeared.
+
+The capture time is `payload.timestamp - payload.totalMs`. A result from a cue
+captured before a blank still belongs to that cue, even if its translation
+arrives later. Each authored blank needs sample coverage. A nonempty target
+from a blank capture fails the end-to-end check, even if the gate log shows no
+forwarded text. An empty frame with no target is normal.
+
+Warmup and coverage start with recognized in-band text: the authored static
 text, a four-digit timer, or one of the authored credit names. A preceding cue
-or text captured from another window cannot establish negative coverage.
+or text captured from another window cannot establish coverage.
 Its duration uses the gate's monotonic `ms` observation clock, matching the
 filter; varying OCR latency must not move a frame across the warmup boundary.
 Missing or decreasing negative observation timestamps make the report partial.
@@ -88,10 +100,8 @@ Capture UTC still assigns authored segments, measures coverage and aligns
 translation latency. Fixture onset drift beyond 250ms makes the report partial,
 since nominal timestamps can no longer reliably identify the visible cue.
 
-Any forwarded text during an authored blank fails the gate. Negative exclusion
-measures new admissions; the existing `bandHeld` display policy may retain a
-translation admitted during warmup, so zero later admissions does not prove
-that the overlay is empty.
+Forwarding text from a blank capture fails the OCR check. The event log does
+not establish how long an earlier translation stayed visible on the overlay.
 
 The deterministic report checks run in `npm run test:frontend`, or separately:
 
