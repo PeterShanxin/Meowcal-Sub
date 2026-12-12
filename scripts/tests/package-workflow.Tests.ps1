@@ -29,8 +29,34 @@ foreach ($required in @(
 )) {
     if ($action -notmatch $required) { throw "Package dependency cache contract missing: $required" }
 }
+$releaseWorkflow = Get-Content "$repositoryRoot/.github/workflows/release.yml" -Raw
+$preflight = Get-Content "$repositoryRoot/.github/workflows/release-preflight.yml" -Raw
+$approval = 'usage_release_version: ${{ vars.MEOWCAL_USAGE_APPROVED_VERSION == needs.validate.outputs.version && needs.validate.outputs.version || '''' }}'
+if ([regex]::Matches($releaseWorkflow, [regex]::Escape($approval)).Count -ne 3 -or
+    $preflight.Contains('usage_release_version')) {
+    throw 'Only the release jobs may pass the explicitly approved product version.'
+}
+$usageGuard = @'
+MEOWCAL_USAGE_ENABLED: >-
+  ${{ inputs.usage_release_version != '' &&
+    github.workflow_ref == 'PeterShanxin/Meowcal-Sub/.github/workflows/release.yml@refs/heads/main' &&
+    github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+    vars.MEOWCAL_USAGE_APPROVED_VERSION == inputs.usage_release_version &&
+    vars.MEOWCAL_USAGE_APPROVED_SHA == github.sha && '1' || '0' }}
+MEOWCAL_USAGE_RELEASE_VERSION: ${{ inputs.usage_release_version }}
+'@
 foreach ($variant in @('package', 'store-package')) {
     $workflow = Get-Content "$repositoryRoot/.github/workflows/$variant.yml" -Raw
+    $channel = if ($variant -eq 'package') { 'direct' } else { 'store' }
+    $expected = ($usageGuard -replace '\s+', ' ').Trim() + " MEOWCAL_USAGE_RELEASE_CHANNEL: $channel"
+    if (-not ($workflow -replace '\s+', ' ').Contains($expected) -or
+        [regex]::Matches($workflow, '(?m)^      usage_release_version:').Count -ne 1 -or
+        $workflow -notmatch '(?m)^  workflow_call:\r?\n    inputs:\r?\n      usage_release_version:') {
+        throw "$variant must exclude manual, preflight, wrong-version and unapproved builds."
+    }
+    if ($channel -eq 'store' -and -not $workflow.Contains(
+        'MEOWCAL_STORE_USAGE_DISCLOSED: ${{ inputs.usage_release_version != '''' && vars.MEOWCAL_STORE_USAGE_DISCLOSED_VERSION == inputs.usage_release_version && ''1'' || ''0'' }}'
+    )) { throw 'Store disclosure must cover the exact release.' }
     if ([regex]::Matches($workflow, '(?ms)^      use_rust_cache:\r?\n(?:(?!^      \w).)*?^        default: false\r?$').Count -ne 2) {
         throw 'Manual and reusable packaging must leave target caching opt-in.'
     }

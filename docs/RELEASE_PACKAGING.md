@@ -132,6 +132,24 @@ can update the GitHub body without changing the tag or published assets.
 The `.sig` files are not published. The updater reads the signature text out of
 `latest.json` and never fetches a separate file.
 
+## Optional usage statistics
+
+All packaging jobs leave reporting off by default. Only the official
+`release.yml` run on `main` may prepare eligible binaries. Before an authorized
+release, set the repository variables `MEOWCAL_USAGE_APPROVED_VERSION` to the
+stable application version without a leading v and `MEOWCAL_USAGE_APPROVED_SHA`
+to the full reviewed commit. The Store build separately requires
+`MEOWCAL_STORE_USAGE_DISCLOSED_VERSION` to match that version after Partner
+Center disclosure. Manual builds and release preflight receive no approval.
+Clear the approvals after packaging. Client consent is still required.
+
+Keep the receiver closed to that version until publication. Follow the
+[receiver instructions](../services/feedback/README.md) for the public version
+list. Never submit test data there. For QA, including tests of a released
+installer, launch a fresh process with `MEOWCAL_USAGE_DISABLED=1` and an
+isolated profile. An ordinary launch of an official installer cannot tell
+whether its operator is testing. Do not reuse a running production process.
+
 ## Standalone Core releases
 
 Core version `X.Y.Z` is published under tag `core-vX.Y.Z` with four assets:
