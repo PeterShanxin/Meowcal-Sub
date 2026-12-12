@@ -176,7 +176,7 @@ late results from an old generation are discarded in Rust and in the overlay.
 | Session logs | `%APPDATA%\<log identifier>\logs\meowcal-sub_<dev|prod>_<date>_<time>_<pid>.log`, one file per launch; `MEOWCAL_LOG_DIR` overrides the folder |
 | Runtime Diagnostics records (unreleased) | Beside the session logs: `meowcal-sub_<dev|prod>_<date>_<time>_<pid>_s<session>.runtime.json`, one per translation session, never written while logging is Off (`runtime_diagnostics/`) |
 | Core engines and models | `%LOCALAPPDATA%\Meowcal\Core\sub1\<profile>\<version>\<architecture>`; Store builds use the package `LocalCache` instead |
-| Usage choice and retry metadata (unreleased) | `usage-v2.json` and `usage.lock` in the current application data directory |
+| Usage choice and retry metadata (unreleased) | `usage-v2.json`, `usage.lock` and `usage-delivery.lock` in the current application data directory |
 | Band diagnostics | Only where `MEOWCAL_BAND_LOG` points |
 
 The identifier is `com.meowcal.sub` for direct releases, `com.meowcal.sub.dev`
@@ -280,7 +280,11 @@ and atomic replacement reserve the next 24 hours before a request. On an
 uncertain result the same summary can be retried while its records are
 available. An attempted summary that can no longer be reconstructed is
 retired to avoid counting a possibly accepted session twice. Turning off
-sharing cancels the worker's request and preserves local feedback records.
+sharing invalidates the reservation and preserves local feedback records.
+The sender holds a separate per-profile delivery lock while checking the
+reservation before and during a request. Opt-out releases the ledger lock
+before waiting for the delivery lock so another instance can observe the
+revocation and drop the request. Counts already received cannot be recalled.
 
 The receiver also owns the opt-in usage statistics wire format
 ([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). `POST /v2/usage` validates a

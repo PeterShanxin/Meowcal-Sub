@@ -136,15 +136,36 @@ pub(super) struct Files {
 }
 
 impl Files {
-    pub fn update<T>(&self, change: impl FnOnce(&mut Ledger) -> io::Result<T>) -> io::Result<T> {
+    fn lock(&self, name: &str) -> io::Result<File> {
         fs::create_dir_all(&self.state)?;
         let lock = File::options()
             .write(true)
             .read(true)
             .create(true)
             .truncate(false)
-            .open(self.state.join("usage.lock"))?;
+            .open(self.state.join(name))?;
         lock.lock()?;
+        Ok(lock)
+    }
+
+    // Shared by every process using this profile. Never acquire this lock
+    // while holding the ledger lock. The sender still needs to read consent.
+    pub fn delivery_lock(&self) -> io::Result<File> {
+        self.lock("usage-delivery.lock")
+    }
+
+    pub fn authorized(&self, id: Uuid) -> io::Result<bool> {
+        self.update(|ledger| {
+            Ok(ledger.choice == Some(true)
+                && ledger
+                    .pending
+                    .as_ref()
+                    .is_some_and(|p| p.id == id && p.attempted))
+        })
+    }
+
+    pub fn update<T>(&self, change: impl FnOnce(&mut Ledger) -> io::Result<T>) -> io::Result<T> {
+        let _lock = self.lock("usage.lock")?;
         let destination = self.state.join(STATE);
         let mut ledger = match read_limited(&destination, MAX_STATE) {
             Ok(bytes) => serde_json::from_slice(&bytes)?,

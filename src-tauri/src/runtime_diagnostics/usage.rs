@@ -61,7 +61,7 @@ pub(super) fn completed(path: &std::path::Path, record: &super::Record, started:
         let _ = files.enroll(path, record, started);
     }
 }
-static CANCEL: LazyLock<watch::Sender<bool>> = LazyLock::new(|| watch::channel(false).0);
+static CANCEL: LazyLock<watch::Sender<()>> = LazyLock::new(|| watch::channel(()).0);
 
 #[derive(Serialize)]
 pub struct UsageStatus {
@@ -168,17 +168,19 @@ pub async fn usage_status(window: WebviewWindow, prompt: bool) -> Result<UsageSt
     blocking(move || status(&files, available, prompt)).await
 }
 
-fn choose(files: &Files, cancel: &watch::Sender<bool>, enabled: bool) -> io::Result<()> {
+fn choose(files: &Files, cancel: &watch::Sender<()>, enabled: bool) -> io::Result<()> {
     if !enabled {
         // Also stop a request which has already reserved the day's slot.
-        cancel.send_replace(true);
+        cancel.send_replace(());
     }
     files.update(|ledger| {
         ledger.choose(enabled);
         Ok(())
     })?;
-    if enabled && *cancel.borrow() {
-        cancel.send_replace(false);
+    if !enabled {
+        // The opt-out is already durable. Only acknowledge it after any
+        // sender in this profile has dropped its request future.
+        drop(files.delivery_lock()?);
     }
     Ok(())
 }
@@ -251,23 +253,53 @@ async fn upload(endpoint: Url, body: String) -> Result<Outcome, reqwest::Error> 
 
 async fn deliver<F: Future<Output = Outcome>>(
     files: Files,
-    mut cancel: watch::Receiver<bool>,
+    cancel: watch::Receiver<()>,
     now: SystemTime,
     send: impl FnOnce(String) -> F,
 ) -> Result<(), String> {
-    if *cancel.borrow() {
-        return Ok(());
-    }
     let queue = files.clone();
     let Some(batch) = blocking(move || queue.reserve(now)).await? else {
         return Ok(());
     };
+    send_reserved(files, cancel, batch, send).await
+}
+
+// A second running app has a different watch channel. Check its persisted
+// choice before starting and throughout the short lifetime of a request.
+// A new opt-in cannot revive a batch revoked by an intervening opt-out.
+async fn revoked(files: Files, id: uuid::Uuid) {
+    loop {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let queue = files.clone();
+        if !matches!(blocking(move || queue.authorized(id)).await, Ok(true)) {
+            return;
+        }
+    }
+}
+
+async fn send_reserved<F: Future<Output = Outcome>>(
+    files: Files,
+    mut cancel: watch::Receiver<()>,
+    batch: summary::Batch,
+    send: impl FnOnce(String) -> F,
+) -> Result<(), String> {
     let id = batch.id;
+    let queue = files.clone();
+    let Some(guard) = blocking(move || {
+        let guard = queue.delivery_lock()?;
+        Ok(queue.authorized(id)?.then_some(guard))
+    })
+    .await?
+    else {
+        return Ok(());
+    };
     let outcome = tokio::select! {
         biased;
         _ = cancel.changed() => return Ok(()),
+        _ = revoked(files.clone(), id) => return Ok(()),
         result = async { send(batch.body).await } => result,
     };
+    drop(guard);
     if matches!(outcome, Outcome::Settled) {
         blocking(move || {
             files.update(|ledger| {

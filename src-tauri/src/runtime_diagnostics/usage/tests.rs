@@ -87,7 +87,7 @@ fn receiver_fixture_matches_the_exact_allowlist_and_bucket_boundaries() {
 #[test]
 fn untrusted_fields_are_never_copied_from_a_local_file() {
     let files = sandbox();
-    let (cancel, _) = watch::channel(false);
+    let (cancel, _) = watch::channel(());
     choose(&files, &cancel, true).unwrap();
     let file = save(&files, 1);
     let mut bad = record();
@@ -182,7 +182,7 @@ fn only_an_eligible_prompt_claims_the_one_time_question() {
 #[tokio::test]
 async fn default_off_even_after_preview_and_malformed_consent_fails_closed() {
     let files = sandbox();
-    let (cancel, _) = watch::channel(false);
+    let (cancel, _) = watch::channel(());
     save(&files, 1);
     let now = SystemTime::now();
     assert!(files.preview(now).unwrap().is_none());
@@ -207,7 +207,7 @@ async fn preview_matches_send_and_each_session_counts_once_after_restart() {
             channel,
             ..sandbox.clone()
         };
-        let (cancel, _) = watch::channel(false);
+        let (cancel, _) = watch::channel(());
         choose(&files, &cancel, true).unwrap();
         let first = save(&files, 1);
         let now = SystemTime::now() + Duration::from_secs(2);
@@ -230,7 +230,7 @@ async fn preview_matches_send_and_each_session_counts_once_after_restart() {
             serde_json::json!([0, 1, 0, 0, 0, 0, 0])
         );
         // A fresh cancellation channel models a new process.
-        let (restart, _) = watch::channel(false);
+        let (restart, _) = watch::channel(());
         // A nanosecond rounds away on Windows file-time clocks.
         let early = now + DAY - Duration::from_millis(1);
         assert!(early < now + DAY);
@@ -257,7 +257,7 @@ async fn preview_matches_send_and_each_session_counts_once_after_restart() {
 #[tokio::test]
 async fn turning_off_drops_an_in_flight_send_and_preserves_feedback() {
     let files = sandbox();
-    let (cancel, _) = watch::channel(false);
+    let (cancel, _) = watch::channel(());
     choose(&files, &cancel, true).unwrap();
     let file = save(&files, 1);
     let now = SystemTime::now();
@@ -273,7 +273,11 @@ async fn turning_off_drops_an_in_flight_send_and_preserves_feedback() {
         },
     ));
     started.await.unwrap();
-    choose(&files, &cancel, false).unwrap();
+    let profile = files.clone();
+    let sender = cancel.clone();
+    blocking(move || choose(&profile, &sender, false))
+        .await
+        .unwrap();
     tokio::time::timeout(Duration::from_secs(5), task)
         .await
         .unwrap()
@@ -290,7 +294,7 @@ async fn turning_off_drops_an_in_flight_send_and_preserves_feedback() {
 #[tokio::test]
 async fn lost_response_retries_identical_bytes_and_expiration_stops_retries() {
     let files = sandbox();
-    let (cancel, _) = watch::channel(false);
+    let (cancel, _) = watch::channel(());
     choose(&files, &cancel, true).unwrap();
     save(&files, 1);
     let now = SystemTime::now() + Duration::from_secs(2);
@@ -310,7 +314,7 @@ async fn lost_response_retries_identical_bytes_and_expiration_stops_retries() {
 #[tokio::test]
 async fn native_request_has_exact_preview_bytes_and_no_identity_headers() {
     let files = sandbox();
-    let (cancel, _) = watch::channel(false);
+    let (cancel, _) = watch::channel(());
     choose(&files, &cancel, true).unwrap();
     save(&files, 1);
     let now = SystemTime::now();
@@ -335,7 +339,7 @@ async fn native_request_has_exact_preview_bytes_and_no_identity_headers() {
 #[test]
 fn concurrent_startups_only_reserve_one_send() {
     let files = sandbox();
-    let (cancel, _) = watch::channel(false);
+    let (cancel, _) = watch::channel(());
     choose(&files, &cancel, true).unwrap();
     save(&files, 1);
     let now = SystemTime::now();
@@ -348,7 +352,7 @@ fn concurrent_startups_only_reserve_one_send() {
 #[test]
 fn no_recount_when_a_received_record_is_temporarily_missing() {
     let files = sandbox();
-    let (cancel, _) = watch::channel(false);
+    let (cancel, _) = watch::channel(());
     choose(&files, &cancel, true).unwrap();
     let first = save(&files, 1);
     let now = SystemTime::now();

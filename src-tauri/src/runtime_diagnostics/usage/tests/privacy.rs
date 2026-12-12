@@ -48,7 +48,7 @@ fn a_disabled_launch_cannot_read_or_consume_a_real_users_choice() {
     let files = sandbox();
     assert!(!status(&files, false, true).unwrap().ask);
     assert_eq!(fs::read_dir(&files.state).unwrap().count(), 0);
-    let (cancel, _) = watch::channel(false);
+    let (cancel, _) = watch::channel(());
     choose(&files, &cancel, true).unwrap();
     assert!(!status(&files, false, true).unwrap().enabled);
     assert!(status(&files, true, false).unwrap().enabled);
@@ -59,7 +59,7 @@ fn a_disabled_launch_cannot_read_or_consume_a_real_users_choice() {
 #[test]
 fn opting_in_never_backfills_old_sessions_or_internal_qa_records() {
     let files = sandbox();
-    let (cancel, _) = watch::channel(false);
+    let (cancel, _) = watch::channel(());
     let old = save(&files, 1);
     choose(&files, &cancel, true).unwrap();
     // This one started before the choice, but its final write arrived later.
@@ -105,4 +105,60 @@ fn thresholds_keep_multi_code_summaries_inside_receiver_limits() {
     assert_eq!(batch.keys.len(), 10000);
     assert_eq!(data["sessions"][0]["errorCounts"]["OCR_FAILED"], 10000);
     assert!(batch.body.len() <= 65_536);
+}
+
+#[tokio::test]
+async fn a_second_instance_can_revoke_a_reservation_even_after_opt_back_in() {
+    let files = sandbox();
+    let (sender, _) = watch::channel(());
+    let (other, _) = watch::channel(());
+    choose(&files, &sender, true).unwrap();
+    let record = save(&files, 1);
+    let batch = files.reserve(SystemTime::now()).unwrap().unwrap();
+    choose(&files, &other, false).unwrap();
+    choose(&files, &other, true).unwrap();
+    send_reserved(files.clone(), sender.subscribe(), batch, |_| async {
+        panic!("the other instance invalidated this reservation")
+    })
+    .await
+    .unwrap();
+    assert!(record.exists());
+}
+
+#[tokio::test]
+async fn opt_out_waits_for_the_other_instances_in_flight_request_to_be_dropped() {
+    let files = sandbox();
+    let (sender, _) = watch::channel(());
+    let (other, _) = watch::channel(());
+    choose(&files, &sender, true).unwrap();
+    let record = save(&files, 1);
+    let (began, started) = tokio::sync::oneshot::channel();
+    let (held, mut dropped) = tokio::sync::oneshot::channel::<()>();
+    let task = tokio::spawn(deliver(
+        files.clone(),
+        sender.subscribe(),
+        SystemTime::now(),
+        |_| async move {
+            let _held = held;
+            began.send(()).unwrap();
+            std::future::pending::<Outcome>().await
+        },
+    ));
+    started.await.unwrap();
+    let profile = files.clone();
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        blocking(move || choose(&profile, &other, false)),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        dropped.try_recv(),
+        Err(tokio::sync::oneshot::error::TryRecvError::Closed)
+    );
+    task.await.unwrap().unwrap();
+    assert!(record.exists());
+    assert!(!status(&files, true, false).unwrap().enabled);
+    assert!(files.reserve(SystemTime::now() + DAY).unwrap().is_none());
 }
