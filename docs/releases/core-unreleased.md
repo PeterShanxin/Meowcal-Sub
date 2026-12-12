@@ -4,3 +4,4 @@
 
 - Optional Snapdragon NPU runtime: the once-only offer is now recorded per Core version. An upgrade that lands in a new storage partition without the runtime can offer it again at Start (#528).
 - Logs record NPU qualification (with the detected SKU and driver), the offer outcome, why an optional install was skipped, the calibration candidates and the selected backend with each trial's latency (#528).
+- Automatic recalibrates once. It favors lower worker CPU time and memory when both warm test lines finish within 400 ms each. If every option misses that budget, the fastest one wins. Logs explain the choice (#546).

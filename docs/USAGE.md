@@ -538,10 +538,11 @@ options, Home shows which option it is testing. With the upcoming Core update,
 the log lists each trial's latency and resource use or says when Automatic
 used a saved choice.
 
-**Unreleased — lighter Automatic choice.** When several backends translate
-fast enough for subtitles, Automatic picks the one that uses the least CPU and
-memory, so a Snapdragon PC usually translates on the NPU. After updating,
-Automatic measures again once.
+**Unreleased — Automatic calibration.** After the Core update, Automatic
+repeats calibration once. It prefers options that translate both test lines
+within 400 ms each. Among those it favors lower CPU use, then lower memory
+use. If none qualify, it picks the fastest option. Live subtitles can take
+longer than 400 ms and still appear.
 
 Earlier Core packages use the following GPU rules.
 
