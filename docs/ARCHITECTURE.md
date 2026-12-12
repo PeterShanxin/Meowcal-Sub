@@ -408,7 +408,9 @@ Shared contracts have one owner before parallel decomposition begins:
 - Automatic compares CPU, eligible GPU and optional signed Hexagon on authored
   subtitle translations. It persists the choice by model, runtime and device
   fingerprint. Ordinary starts use the cached choice and verify worker health.
-  Compatibility remains CPU-only. The full selection and fallback contract is
+  During Start, the app forwards calibration progress to Home through
+  `engine-ready-progress`. Core reports trial measurements and cache hits on
+  stderr, which the app captures in the session log. Compatibility remains CPU-only. The full selection and fallback contract is
   in the [Shared Core guide](../core/README.md#automatic-profile).
 - First setup may provision the optional component on eligible Qualcomm devices.
   Returning users can accept it or skip at Start. Manual download and

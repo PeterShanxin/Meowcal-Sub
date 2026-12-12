@@ -156,7 +156,7 @@ impl Session {
                     && automatic::offer_path(&self.paths.root)
                         .is_some_and(|p| automatic::claim(&p));
                 if view["offer"] == true {
-                    tracing::info!(
+                    eprintln!(
                         "Optional NPU component offer {}",
                         if claim { "shown" } else { "already claimed" }
                     );
@@ -228,7 +228,7 @@ fn log_component_state(state: String) {
     static LAST: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if last.as_deref() != Some(state.as_str()) {
-        tracing::info!("{state}");
+        eprintln!("{state}");
         *last = Some(state);
     }
 }

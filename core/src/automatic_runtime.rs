@@ -126,6 +126,9 @@ pub(crate) async fn ensure_automatic(
     let cached = automatic::read(&paths.root, &key);
     let enough_memory = crate::engine_gpu_gate::accelerator_headroom();
     let mut selected = cached.as_ref().map(|r| r.selected);
+    if let (Some(lane), false) = (selected, force_calibration) {
+        eprintln!("Automatic uses the saved {} selection", lane.as_str());
+    }
     let mut active = None;
     if !defer && enough_memory && (force_calibration || cached.is_none()) {
         if let Some(_guard) = automatic::calibration_lock(&paths.root) {
@@ -140,7 +143,7 @@ pub(crate) async fn ensure_automatic(
             if gpu_candidate(manifest) {
                 candidates.push(Backend::Gpu)
             }
-            tracing::info!(
+            eprintln!(
                 "Automatic calibration candidates: {candidates:?} (NPU runtime installed: {}, cooling down: {})",
                 npu_installed,
                 npu_installed && crate::snapdragon::cooling_down(paths)
@@ -163,30 +166,31 @@ pub(crate) async fn ensure_automatic(
                 let limit = budget.min(Instant::now() + allowance);
                 match timeout_at(limit, trial(paths, runtime, manifest, lane)).await {
                     Ok(Ok((endpoint, result))) => {
+                        eprintln!("{}", result.log_line());
                         trials.push(result);
                         active = Some((lane, endpoint));
                     }
                     Ok(Err(error)) => {
                         shutdown_owned();
-                        tracing::warn!("Automatic {lane:?} qualification failed: {error}");
+                        eprintln!("Automatic trial {} failed: {error}", lane.as_str());
                         if lane == Backend::Npu && crate::engine_gpu_gate::accelerator_headroom() {
                             crate::snapdragon::quarantine(paths);
                         }
                     }
                     Err(_) => {
                         shutdown_owned();
-                        tracing::info!("Automatic {lane:?} exceeded the measurement budget");
+                        eprintln!(
+                            "Automatic trial {} exceeded the measurement budget",
+                            lane.as_str()
+                        );
                     }
                 }
             }
             if let Some(winner) = automatic::select(&trials) {
-                tracing::info!(
-                    "Automatic calibration selected {winner:?} from {}",
-                    trials
-                        .iter()
-                        .map(|t| format!("{:?} {} ms", t.backend, t.latency_ms))
-                        .collect::<Vec<_>>()
-                        .join(", ")
+                eprintln!(
+                    "Automatic selected {} after {} of {expected} trials",
+                    winner.as_str(),
+                    trials.len()
                 );
                 selected = Some(winner);
                 if let Err(err) = automatic::write(
@@ -199,7 +203,7 @@ pub(crate) async fn ensure_automatic(
                         trials,
                     },
                 ) {
-                    tracing::warn!("Could not cache Automatic measurements: {err}")
+                    eprintln!("Could not save Automatic measurements: {err}")
                 }
             }
         }

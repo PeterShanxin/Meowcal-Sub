@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setupProgress } from "../../src/ui/setup-progress";
+import { automaticStep, setupProgress } from "../../src/ui/setup-progress";
 
 describe("setup progress", () => {
   it.each([
@@ -23,6 +23,14 @@ describe("setup progress", () => {
     ["Warming up and checking a sample translation...", "Checking the engine…"],
   ])("maps Core progress %s", (line, expected) => {
     expect(setupProgress(line)).toBe(expected);
+  });
+
+  it("names Automatic calibration steps and nothing else", () => {
+    expect(automaticStep("Automatic trial: 1/2")).toBe(
+      "Testing translation performance · option 1 of 2",
+    );
+    expect(automaticStep("Automatic: starting")).toBe("Starting the translation engine…");
+    expect(automaticStep("Model: 80%")).toBeUndefined();
   });
 
   it("does not replace progress with unrelated diagnostics", () => {
