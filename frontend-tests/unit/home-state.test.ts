@@ -265,3 +265,36 @@ it("names a fallback reader and its reason in words, not internal ids", () => {
     "Reading with the built-in reader because the preferred reader is unavailable.",
   );
 });
+
+describe("Home after a recognition language install", () => {
+  const missing = { sourceLanguage: "ko-KR" };
+  function korean(patch: Partial<UiSnapshot>) {
+    const base = snapshot(patch);
+    return {
+      ...base,
+      settings: { ...base.settings, ...missing },
+      ocrLanguages: new Set(["en-US"]),
+    };
+  }
+
+  it("keeps a failed install on Home for the same source language", () => {
+    const failed = korean({
+      recognitionInstall: { source: "ko", outcome: "failed", code: "0x800F081F" },
+    });
+    expect(deriveHomePresentation(failed)).toMatchObject({
+      action: "installOcr",
+      supportLine: expect.stringContaining("(0x800F081F)"),
+      supportTone: "danger",
+    });
+  });
+
+  it("asks for a restart as a warning, and forgets the attempt for another source", () => {
+    const restart = korean({ recognitionInstall: { source: "ko", outcome: "restartRequired" } });
+    expect(deriveHomePresentation(restart)).toMatchObject({
+      supportLine: "Restart Windows to finish installing Korean recognition.",
+      supportTone: "warning",
+    });
+    const other = korean({ recognitionInstall: { source: "ja", outcome: "failed" } });
+    expect(deriveHomePresentation(other).supportLine).toBe("");
+  });
+});

@@ -165,6 +165,8 @@ export interface UiSnapshot {
   /** The latest non-fatal capture report for this session; capture keeps running. */
   captureWarning: string | null;
   readerSession?: SessionRecognition & { sourceLanguage: string };
+  /** The last Windows recognizer install that did not leave the language usable. */
+  recognitionInstall?: import("./recognition").RecognitionInstall;
   /** What Core is doing while Start waits for the engine, such as an Automatic trial. */
   startStep?: string;
   developerMode: boolean;

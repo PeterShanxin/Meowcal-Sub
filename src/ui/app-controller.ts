@@ -12,6 +12,7 @@ import type {
 } from "./contracts";
 import {
   applyRecognition,
+  describeInstall,
   installRecognitionLanguage,
   installFromHome,
   forSettings,
@@ -236,8 +237,11 @@ export class AppController {
     }
   }
   async installRecognitionLanguage(): Promise<void> {
-    const ocrLanguages = await installRecognitionLanguage(this.snapshot.settings.sourceLanguage);
-    this.publish({ ocrLanguages });
+    const { languages, failure } = await installRecognitionLanguage(
+      this.snapshot.settings.sourceLanguage,
+    );
+    this.publish({ ocrLanguages: languages, recognitionInstall: failure });
+    if (failure) throw new Error(describeInstall(failure));
   }
   async installOcr(
     pack = !!forSettings(this.snapshot.settings, this.snapshot.ocrLanguages).offer,

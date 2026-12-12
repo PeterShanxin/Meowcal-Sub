@@ -2,8 +2,8 @@ import { t } from "../i18n";
 import type { HomePresentation, UiSnapshot } from "./contracts";
 import { describeCaptureWarning } from "./error-copy";
 import { homeGreeting } from "./home-greeting";
-import { resolveLanguage } from "./languages";
-import { forSettings, packLabel } from "./recognition";
+import { resolveLanguage, sameLanguage } from "./languages";
+import { describeInstall, forSettings, packLabel } from "./recognition";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
 const missingPhases = new Set(["notInstalled", "notinstalled"]);
@@ -154,6 +154,9 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
   }
 
   const { ready, offer, windowsTag } = forSettings(snapshot.settings, snapshot.ocrLanguages);
+  const attempt = snapshot.recognitionInstall;
+  const install =
+    attempt && sameLanguage(attempt.source, snapshot.settings.sourceLanguage) ? attempt : undefined;
   if (resolveLanguage(snapshot.settings.sourceLanguage) && !ready) {
     if (offer || !windowsTag)
       return {
@@ -179,8 +182,8 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       actionLabel: t("Install recognition language"),
       actionIcon: "text",
       actionDisabled: snapshot.busy !== "idle",
-      supportLine: "",
-      supportTone: "warning",
+      supportLine: install ? describeInstall(install) : "",
+      supportTone: install?.outcome.startsWith("restart") ? "warning" : "danger",
     };
   }
 
