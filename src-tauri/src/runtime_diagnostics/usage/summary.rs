@@ -76,7 +76,9 @@ impl Dimensions {
             ReaderKind::Pack => {
                 let pack = record.actual_reader.id.as_deref()?;
                 source.readers.iter().find_map(|entry| match entry {
-                    Reader::Pack { id, .. } if id == pack && id.len() <= 35 => Some(format!("pack-{id}")),
+                    Reader::Pack { id, .. } if id == pack && id.len() <= 35 => {
+                        Some(format!("pack-{id}"))
+                    }
                     _ => None,
                 })?
             }
@@ -92,7 +94,11 @@ impl Dimensions {
             routing: record.profile_choice_origin,
             backend: record.translation_backend,
             // A session counts once, including when several readers failed.
-            fallback: record.fallback_reasons.first().copied().map_or(Reason::None("none"), Reason::Code),
+            fallback: record
+                .fallback_reasons
+                .first()
+                .copied()
+                .map_or(Reason::None("none"), Reason::Code),
         })
     }
 }
@@ -108,20 +114,31 @@ impl Batch {
         id: Uuid,
         records: impl Iterator<Item = (&'a String, &'a Record)>,
     ) -> Option<Self> {
-        if id.get_version() != Some(uuid::Version::Random) || id.get_variant() != uuid::Variant::RFC4122 {
+        if id.get_version() != Some(uuid::Version::Random)
+            || id.get_variant() != uuid::Variant::RFC4122
+        {
             return None;
         }
-        let mut summary = Summary { schema: 1, summary: id, sessions: Vec::new() };
+        let mut summary = Summary {
+            schema: 1,
+            summary: id,
+            sessions: Vec::new(),
+        };
         let mut keys = Vec::new();
         let mut bytes = serde_json::to_string(&summary).ok()?.len();
         for (key, record) in records {
             let Some(dimensions) = Dimensions::from_record(record) else {
                 continue;
             };
-            let bucket = record.latency.end_to_end_ms.map_or(6, |n| {
-                LIMITS.partition_point(|&limit| limit <= n)
-            });
-            if let Some(row) = summary.sessions.iter_mut().find(|r| r.dimensions == dimensions) {
+            let bucket = record
+                .latency
+                .end_to_end_ms
+                .map_or(6, |n| LIMITS.partition_point(|&limit| limit <= n));
+            if let Some(row) = summary
+                .sessions
+                .iter_mut()
+                .find(|r| r.dimensions == dimensions)
+            {
                 let count = &mut row.latency[bucket];
                 if matches!(*count, 9 | 99 | 999 | 9999) {
                     bytes += 1;
@@ -131,9 +148,13 @@ impl Batch {
                 }
                 *count += 1;
             } else {
-                let mut row = Row { dimensions, latency: [0; 7] };
+                let mut row = Row {
+                    dimensions,
+                    latency: [0; 7],
+                };
                 row.latency[bucket] = 1;
-                bytes += usize::from(!summary.sessions.is_empty()) + serde_json::to_string(&row).ok()?.len();
+                bytes += usize::from(!summary.sessions.is_empty())
+                    + serde_json::to_string(&row).ok()?.len();
                 if bytes > MAX_BYTES || summary.sessions.len() == MAX_ROWS {
                     break;
                 }

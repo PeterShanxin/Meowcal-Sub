@@ -9,10 +9,10 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use uuid::Uuid;
 
-const DAY: u64 = 24 * 60 * 60;
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const MAX_STATE: u64 = 8 * 1024 * 1024;
 const STATE: &str = "usage-v1.json";
 type Records = BTreeMap<String, Record>;
@@ -31,9 +31,9 @@ struct Pending {
 pub(super) struct Ledger {
     // None means neither Setup nor Home has asked yet.
     pub choice: Option<bool>,
-    last_attempt: Option<u64>,
+    last_attempt: Option<Duration>,
     pending: Option<Pending>,
-    counted: BTreeMap<String, u64>,
+    counted: BTreeMap<String, Duration>,
 }
 
 fn digest(value: &str) -> String {
@@ -49,22 +49,31 @@ impl Ledger {
         }
     }
 
-    fn due(&self, now: u64) -> bool {
+    fn due(&self, now: Duration) -> bool {
         self.choice == Some(true)
-            && self.last_attempt.is_none_or(|last| now.saturating_sub(last) >= DAY)
+            && self
+                .last_attempt
+                .is_none_or(|last| now.saturating_sub(last) >= DAY)
     }
 
     fn settle(&mut self, keys: Vec<String>) {
         // A missing log directory or a partially written file must not make
         // an already counted record eligible a second time.
-        let until = self.last_attempt.unwrap_or(0).saturating_add(store::RETENTION.as_secs());
-        self.counted.extend(keys.into_iter().map(|key| (key, until)));
+        let until = self
+            .last_attempt
+            .unwrap_or_default()
+            .saturating_add(store::RETENTION);
+        self.counted
+            .extend(keys.into_iter().map(|key| (key, until)));
     }
 
-    fn prepare(&mut self, records: &Records, now: u64) -> Option<Batch> {
+    fn prepare(&mut self, records: &Records, now: Duration) -> Option<Batch> {
         self.counted.retain(|_, until| *until > now);
         if let Some(saved) = &self.pending {
-            let candidates = saved.keys.iter().filter_map(|key| records.get_key_value(key));
+            let candidates = saved
+                .keys
+                .iter()
+                .filter_map(|key| records.get_key_value(key));
             if let Some(batch) = Batch::build(saved.id, candidates) {
                 if batch.keys == saved.keys && digest(&batch.body) == saved.digest {
                     return Some(batch);
@@ -77,7 +86,9 @@ impl Ledger {
             }
             self.pending = None;
         }
-        let candidates = records.iter().filter(|(key, _)| !self.counted.contains_key(*key));
+        let candidates = records
+            .iter()
+            .filter(|(key, _)| !self.counted.contains_key(*key));
         let batch = Batch::build(Uuid::new_v4(), candidates)?;
         self.pending = Some(Pending {
             id: batch.id,
@@ -88,7 +99,7 @@ impl Ledger {
         Some(batch)
     }
 
-    fn reserve(&mut self, records: &Records, now: u64) -> Option<Batch> {
+    fn reserve(&mut self, records: &Records, now: Duration) -> Option<Batch> {
         if !self.due(now) {
             return None;
         }
@@ -139,9 +150,11 @@ impl Files {
             let mut file = File::create_new(&temp)?;
             let written = file.write_all(&bytes).and_then(|()| file.sync_all());
             drop(file);
-            written.and_then(|()| fs::rename(&temp, &destination)).inspect_err(|_| {
-                let _ = fs::remove_file(temp);
-            })?;
+            written
+                .and_then(|()| fs::rename(&temp, &destination))
+                .inspect_err(|_| {
+                    let _ = fs::remove_file(temp);
+                })?;
         }
         Ok(result)
     }
@@ -149,18 +162,22 @@ impl Files {
     pub fn preview(&self, now: SystemTime) -> io::Result<Option<String>> {
         self.update(|ledger| {
             let records = self.records(now)?;
-            let seconds = now.duration_since(SystemTime::UNIX_EPOCH).map_err(io::Error::other)?.as_secs();
-            Ok(ledger.prepare(&records, seconds).map(|b| b.body))
+            let elapsed = now
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map_err(io::Error::other)?;
+            Ok(ledger.prepare(&records, elapsed).map(|b| b.body))
         })
     }
 
     pub fn reserve(&self, now: SystemTime) -> io::Result<Option<Batch>> {
-        let seconds = now.duration_since(SystemTime::UNIX_EPOCH).map_err(io::Error::other)?.as_secs();
+        let elapsed = now
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_err(io::Error::other)?;
         self.update(|ledger| {
-            if !ledger.due(seconds) {
+            if !ledger.due(elapsed) {
                 return Ok(None);
             }
-            Ok(ledger.reserve(&self.records(now)?, seconds))
+            Ok(ledger.reserve(&self.records(now)?, elapsed))
         })
     }
 
@@ -175,7 +192,14 @@ impl Files {
         for entry in dir {
             let entry = entry?;
             let path = entry.path();
-            if !store::is_record_file(&path) || active.as_ref() == Some(&path) || !entry.file_type()?.is_file() {
+            if !store::is_record_file(&path)
+                || !entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("meowcal-sub_")
+                || active.as_ref() == Some(&path)
+                || !entry.file_type()?.is_file()
+            {
                 continue;
             }
             let metadata = entry.metadata()?;

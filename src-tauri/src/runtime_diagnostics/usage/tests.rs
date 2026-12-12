@@ -26,7 +26,11 @@ fn record() -> Record {
 fn sandbox() -> impl std::ops::Deref<Target = Files> {
     let state = std::env::temp_dir().join(format!("meowcal-usage-{}", Uuid::new_v4()));
     fs::create_dir(&state).unwrap();
-    let files = Files { logs: state.join("logs"), state, channel: Channel::Direct };
+    let files = Files {
+        logs: state.join("logs"),
+        state,
+        channel: Channel::Direct,
+    };
     scopeguard::guard(files, |files| fs::remove_dir_all(files.state).unwrap())
 }
 
@@ -42,17 +46,32 @@ fn save(files: &Files, session: u64) -> PathBuf {
 fn receiver_fixture_matches_the_exact_allowlist_and_bucket_boundaries() {
     let expected: Value = serde_json::from_str(include_str!(
         "../../../../services/feedback/usage-example.v1.json"
-    )).unwrap();
-    let sessions: Vec<_> = [Some(499), Some(500), Some(1000), Some(2000), Some(4000), Some(8000), None]
-        .into_iter().enumerate().map(|(i, latency)| {
-            let mut current = record();
-            current.latency.end_to_end_ms = latency;
-            current.fallback_reasons = vec![FallbackReason::PackMissing, FallbackReason::InitFailed];
-            (format!("local-key-{i}"), current)
-        }).collect();
+    ))
+    .unwrap();
+    let sessions: Vec<_> = [
+        Some(499),
+        Some(500),
+        Some(1000),
+        Some(2000),
+        Some(4000),
+        Some(8000),
+        None,
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, latency)| {
+        let mut current = record();
+        current.latency.end_to_end_ms = latency;
+        current.fallback_reasons = vec![FallbackReason::PackMissing, FallbackReason::InitFailed];
+        (format!("local-key-{i}"), current)
+    })
+    .collect();
     let id = Uuid::parse_str(expected["summary"].as_str().unwrap()).unwrap();
-    let batch = summary::Batch::build(id, sessions.iter().map(|(k,v)| (k,v))).unwrap();
-    assert_eq!(serde_json::from_str::<Value>(&batch.body).unwrap(), expected);
+    let batch = summary::Batch::build(id, sessions.iter().map(|(k, v)| (k, v))).unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&batch.body).unwrap(),
+        expected
+    );
     assert_eq!(batch.keys.len(), 7);
 }
 
@@ -83,34 +102,60 @@ fn untrusted_fields_are_never_copied_from_a_local_file() {
 #[test]
 fn limits_apply_before_creating_the_request() {
     let mut current = record();
-    let rows: Vec<_> = (0..300).map(|i| {
-        current.app_version = format!("1.1.{i}");
-        (i.to_string(), current.clone())
-    }).collect();
-    let batch = summary::Batch::build(Uuid::new_v4(), rows.iter().map(|(k,v)| (k,v))).unwrap();
+    let rows: Vec<_> = (0..300)
+        .map(|i| {
+            current.app_version = format!("1.1.{i}");
+            (i.to_string(), current.clone())
+        })
+        .collect();
+    let batch = summary::Batch::build(Uuid::new_v4(), rows.iter().map(|(k, v)| (k, v))).unwrap();
     assert!(batch.body.len() <= 65_536);
     assert!((1..=256).contains(&batch.keys.len()));
-    assert!(summary::Batch::build(Uuid::nil(), rows.iter().map(|(k,v)| (k,v))).is_none());
+    assert!(summary::Batch::build(Uuid::nil(), rows.iter().map(|(k, v)| (k, v))).is_none());
 }
 
 #[test]
 fn the_build_gate_is_closed_until_deployment_and_store_disclosure() {
     use AppProfile::*;
     let destination_for = |profile: AppProfile, deployed, disclosed| {
-        destination(profile, profile.identifier(), "https://example.test", deployed, disclosed)
+        destination(
+            profile,
+            profile.identifier(),
+            "https://example.test",
+            deployed,
+            disclosed,
+        )
     };
     for profile in [Production, Portable, Store] {
         assert!(destination_for(profile, false, true).is_none());
-        assert_eq!(destination_for(profile, true, true).unwrap().as_str(), "https://example.test/v1/usage");
-        assert_eq!(destination_for(profile, true, false).is_none(), profile == Store);
+        assert_eq!(
+            destination_for(profile, true, true).unwrap().as_str(),
+            "https://example.test/v1/usage"
+        );
+        assert_eq!(
+            destination_for(profile, true, false).is_none(),
+            profile == Store
+        );
     }
     for profile in [Development, StoreDevelopment] {
         assert!(destination_for(profile, true, true).is_none());
     }
-    for origin in ["", "http://example.test", "https://example.test/path", "https://user@example.test"] {
+    for origin in [
+        "",
+        "http://example.test",
+        "https://example.test/path",
+        "https://user@example.test",
+    ] {
         assert!(destination(Production, Production.identifier(), origin, true, true).is_none());
     }
-    assert!(destination(Production, Development.identifier(), "https://example.test", true, true).is_none());
+    assert!(destination(
+        Production,
+        Development.identifier(),
+        "https://example.test",
+        true,
+        true
+    )
+    .is_none());
 }
 
 #[test]
@@ -130,16 +175,27 @@ async fn default_off_even_after_preview_and_malformed_consent_fails_closed() {
     save(&files, 1);
     let now = SystemTime::now();
     assert!(files.preview(now).unwrap().is_some());
-    deliver(files.clone(), cancel.subscribe(), now, |_| async { panic!("sent while off") }).await.unwrap();
+    deliver(files.clone(), cancel.subscribe(), now, |_| async {
+        panic!("sent while off")
+    })
+    .await
+    .unwrap();
     fs::write(files.state.join("usage-v1.json"), b"broken").unwrap();
-    assert!(deliver(files.clone(), cancel.subscribe(), now, |_| async { panic!("sent without consent") }).await.is_err());
+    assert!(deliver(files.clone(), cancel.subscribe(), now, |_| async {
+        panic!("sent without consent")
+    })
+    .await
+    .is_err());
 }
 
 #[tokio::test]
 async fn preview_matches_send_and_each_session_counts_once_after_restart() {
     for channel in [Channel::Direct, Channel::Store] {
         let sandbox = sandbox();
-        let files = Files { channel, ..sandbox.clone() };
+        let files = Files {
+            channel,
+            ..sandbox.clone()
+        };
         let (cancel, _) = watch::channel(false);
         let first = save(&files, 1);
         let now = SystemTime::now() + Duration::from_secs(2);
@@ -150,21 +206,37 @@ async fn preview_matches_send_and_each_session_counts_once_after_restart() {
         deliver(files.clone(), cancel.subscribe(), now, |body| {
             sent = Some(body);
             async { Outcome::Settled }
-        }).await.unwrap();
+        })
+        .await
+        .unwrap();
         assert_eq!(sent.unwrap(), preview);
         assert!(first.exists());
         let next = files.preview(now).unwrap().unwrap();
         assert_ne!(next, preview);
         let json: Value = serde_json::from_str(&next).unwrap();
-        assert_eq!(json["sessions"][0]["latency"], serde_json::json!([0, 1, 0, 0, 0, 0, 0]));
+        assert_eq!(
+            json["sessions"][0]["latency"],
+            serde_json::json!([0, 1, 0, 0, 0, 0, 0])
+        );
         // A fresh cancellation channel models a new process.
         let (restart, _) = watch::channel(false);
-        let early = now + DAY - Duration::from_secs(1);
-        deliver(files.clone(), restart.subscribe(), early, |_| async { panic!("second send") }).await.unwrap();
-        deliver(files.clone(), restart.subscribe(), now + DAY, |body| async move {
-            assert_eq!(body, next);
-            Outcome::Settled
-        }).await.unwrap();
+        let early = now + DAY - Duration::from_nanos(1);
+        deliver(files.clone(), restart.subscribe(), early, |_| async {
+            panic!("second send")
+        })
+        .await
+        .unwrap();
+        deliver(
+            files.clone(),
+            restart.subscribe(),
+            now + DAY,
+            |body| async move {
+                assert_eq!(body, next);
+                Outcome::Settled
+            },
+        )
+        .await
+        .unwrap();
         assert!(files.preview(now + DAY).unwrap().is_none());
     }
 }
@@ -178,13 +250,22 @@ async fn turning_off_drops_an_in_flight_send_and_preserves_feedback() {
     choose(&files, &cancel, true).unwrap();
     let expected = files.preview(now).unwrap();
     let (began, started) = tokio::sync::oneshot::channel();
-    let task = tokio::spawn(deliver(files.clone(), cancel.subscribe(), now, |_| async move {
-        began.send(()).unwrap();
-        std::future::pending::<Outcome>().await
-    }));
+    let task = tokio::spawn(deliver(
+        files.clone(),
+        cancel.subscribe(),
+        now,
+        |_| async move {
+            began.send(()).unwrap();
+            std::future::pending::<Outcome>().await
+        },
+    ));
     started.await.unwrap();
     choose(&files, &cancel, false).unwrap();
-    tokio::time::timeout(Duration::from_secs(5), task).await.unwrap().unwrap().unwrap();
+    tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
     assert!(file.exists());
     assert!(store::latest(&files.logs, now).is_some());
     assert!(!status(&files, true, true).unwrap().enabled);
@@ -201,10 +282,73 @@ async fn lost_response_retries_identical_bytes_and_expiration_stops_retries() {
     let now = SystemTime::now() + Duration::from_secs(2);
     choose(&files, &cancel, true).unwrap();
     let preview = files.preview(now).unwrap().unwrap();
-    deliver(files.clone(), cancel.subscribe(), now, |_| async { Outcome::Retry }).await.unwrap();
+    deliver(files.clone(), cancel.subscribe(), now, |_| async {
+        Outcome::Retry
+    })
+    .await
+    .unwrap();
     save(&files, 2);
     assert!(files.reserve(now).unwrap().is_none());
     assert_eq!(files.reserve(now + DAY).unwrap().unwrap().body, preview);
     assert!(files.reserve(now + store::RETENTION).unwrap().is_none());
     assert!(files.preview(now + store::RETENTION).unwrap().is_none());
+}
+
+#[tokio::test]
+async fn native_request_has_exact_preview_bytes_and_no_identity_headers() {
+    let files = sandbox();
+    let (cancel, _) = watch::channel(false);
+    save(&files, 1);
+    let now = SystemTime::now();
+    let preview = files.preview(now).unwrap().unwrap();
+    choose(&files, &cancel, true).unwrap();
+    let body = files.reserve(now).unwrap().unwrap().body;
+    let client = Client::builder().no_proxy().build().unwrap();
+    let url = Url::parse("https://example.test/v1/usage").unwrap();
+    let pending = request(&client, url, body).unwrap();
+    assert_eq!(pending.method(), reqwest::Method::POST);
+    assert_eq!(pending.headers().len(), 2);
+    assert_eq!(pending.headers()["Content-Type"], "application/json");
+    assert_eq!(
+        pending.headers()["Content-Length"],
+        preview.len().to_string()
+    );
+    assert_eq!(
+        pending.body().unwrap().as_bytes().unwrap(),
+        preview.as_bytes()
+    );
+}
+
+#[test]
+fn concurrent_startups_only_reserve_one_send() {
+    let files = sandbox();
+    save(&files, 1);
+    let now = SystemTime::now();
+    let (cancel, _) = watch::channel(false);
+    choose(&files, &cancel, true).unwrap();
+    let queue = files.clone();
+    let first = std::thread::spawn(move || queue.reserve(now).unwrap());
+    let second = files.reserve(now).unwrap();
+    assert_ne!(first.join().unwrap().is_some(), second.is_some());
+}
+
+#[test]
+fn no_recount_when_a_received_record_is_temporarily_missing() {
+    let files = sandbox();
+    let first = save(&files, 1);
+    let now = SystemTime::now();
+    let (cancel, _) = watch::channel(false);
+    choose(&files, &cancel, true).unwrap();
+    let attempt = files.reserve(now).unwrap().unwrap();
+    files
+        .update(|ledger| {
+            ledger.finish(attempt.id);
+            Ok(())
+        })
+        .unwrap();
+    let hidden = first.with_extension("tmp");
+    fs::rename(&first, &hidden).unwrap();
+    assert!(files.preview(now).unwrap().is_none());
+    fs::rename(&hidden, &first).unwrap();
+    assert!(files.reserve(now + DAY).unwrap().is_none());
 }

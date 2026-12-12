@@ -140,6 +140,15 @@ enum Outcome {
     Retry,
 }
 
+fn request(client: &Client, endpoint: Url, body: String) -> reqwest::Result<reqwest::Request> {
+    client
+        .post(endpoint)
+        .header("Content-Type", "application/json")
+        .header("Content-Length", body.len())
+        .body(body)
+        .build()
+}
+
 async fn upload(endpoint: Url, body: String) -> Result<Outcome, reqwest::Error> {
     let client = Client::builder()
         .redirect(reqwest::redirect::Policy::none())
@@ -147,10 +156,11 @@ async fn upload(endpoint: Url, body: String) -> Result<Outcome, reqwest::Error> 
         .connect_timeout(Duration::from_secs(8))
         .timeout(Duration::from_secs(20))
         .build()?;
-    let mut response = client.post(endpoint).header("Content-Type", "application/json")
-        .body(body).send().await?;
+    let mut response = client.execute(request(&client, endpoint, body)?).await?;
     match response.status() {
-        StatusCode::BAD_REQUEST | StatusCode::PAYLOAD_TOO_LARGE | StatusCode::UNSUPPORTED_MEDIA_TYPE => {
+        StatusCode::BAD_REQUEST
+        | StatusCode::PAYLOAD_TOO_LARGE
+        | StatusCode::UNSUPPORTED_MEDIA_TYPE => {
             return Ok(Outcome::Settled);
         }
         StatusCode::OK => (),
@@ -163,11 +173,14 @@ async fn upload(endpoint: Url, body: String) -> Result<Outcome, reqwest::Error> 
         }
         bytes.extend_from_slice(&data);
     }
-    Ok(if serde_json::from_slice::<serde_json::Value>(&bytes).is_ok_and(|v| v["accepted"] == true) {
-        Outcome::Settled
-    } else {
-        Outcome::Retry
-    })
+    Ok(
+        if serde_json::from_slice::<serde_json::Value>(&bytes).is_ok_and(|v| v["accepted"] == true)
+        {
+            Outcome::Settled
+        } else {
+            Outcome::Retry
+        },
+    )
 }
 
 async fn deliver<F: Future<Output = Outcome>>(
@@ -190,10 +203,13 @@ async fn deliver<F: Future<Output = Outcome>>(
         result = async { send(batch.body).await } => result,
     };
     if matches!(outcome, Outcome::Settled) {
-        blocking(move || files.update(|ledger| {
-            ledger.finish(id);
-            Ok(())
-        })).await?;
+        blocking(move || {
+            files.update(|ledger| {
+                ledger.finish(id);
+                Ok(())
+            })
+        })
+        .await?;
     }
     Ok(())
 }
@@ -211,9 +227,13 @@ pub fn start(app: &AppHandle) {
         tokio::time::sleep(Duration::from_secs(30)).await;
         loop {
             let endpoint = url.clone();
-            let _ = deliver(files.clone(), CANCEL.subscribe(), SystemTime::now(), |body| async move {
-                upload(endpoint, body).await.unwrap_or(Outcome::Retry)
-            }).await;
+            let _ = deliver(
+                files.clone(),
+                CANCEL.subscribe(),
+                SystemTime::now(),
+                |body| async move { upload(endpoint, body).await.unwrap_or(Outcome::Retry) },
+            )
+            .await;
             tokio::time::sleep(Duration::from_secs(300)).await;
         }
     });

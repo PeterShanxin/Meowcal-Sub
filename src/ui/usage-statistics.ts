@@ -14,14 +14,27 @@ interface Status {
 
 function fields() {
   return [
-    ["schema, summary", t("Format version and a random number for this summary. A retry uses the same number to avoid double counting.")],
+    [
+      "schema, summary",
+      t(
+        "Format version and a random number for this summary. A retry uses the same number to avoid double counting.",
+      ),
+    ],
     ["sessions", t("Each row counts sessions with the same settings and results.")],
     ["version, arch", t("App version and processor type (x64 or ARM64).")],
     ["source, target", t("Subtitle language and translation language.")],
-    ["profile, routing", t("Recognition mode and whether you chose it, it was the default, or the choice is unknown.")],
+    [
+      "profile, routing",
+      t("Recognition mode and whether you chose it, it was the default, or the choice is unknown."),
+    ],
     ["reader, fallback", t("Reader used and the first reason for switching readers, if any.")],
     ["backend", t("Which processor translated the subtitles (CPU, GPU, NPU or unknown).")],
-    ["latency", t("Counts by typical time to display a translation, in seconds. In order, under 0.5, 0.5–1, 1–2, 2–4, 4–8, 8 or more, and no timing.")],
+    [
+      "latency",
+      t(
+        "Counts by typical time to display a translation, in seconds. In order, under 0.5, 0.5–1, 1–2, 2–4, 4–8, 8 or more, and no timing.",
+      ),
+    ],
   ];
 }
 
@@ -55,7 +68,9 @@ export class UsageStatistics extends LitElement {
     try {
       this.status = window.TauriBridge.isBrowserMode()
         ? { available: false, enabled: false, ask: false }
-        : await window.TauriBridge.invoke<Status>("usage_status", { prompt: this.surface !== "settings" });
+        : await window.TauriBridge.invoke<Status>("usage_status", {
+            prompt: this.surface !== "settings",
+          });
     } catch {
       this.failed = true;
     }
@@ -99,13 +114,23 @@ export class UsageStatistics extends LitElement {
       </header>
       <div class="usage-details">
         <strong>${t("Your next summary")}</strong>
-        ${this.preview
-          ? html`<pre dir="ltr">${this.preview}</pre>`
-          : html`<p role="status">${this.previewFailed ? t("Couldn’t prepare a preview.") : this.preview === undefined ? t("Preparing preview…") : t("No saved sessions are waiting to be counted.")}</p>`}
+        ${
+          this.preview
+            ? html`<pre dir="ltr">${this.preview}</pre>`
+            : html`<p role="status">
+                ${this.previewFailed ? t("Couldn’t prepare a preview.") : this.preview === undefined ? t("Preparing preview…") : t("No saved sessions are waiting to be counted.")}
+              </p>`
+        }
         <dl>
-          ${fields().map(([name, detail]) => html`<dt><code>${name}</code></dt><dd>${detail}</dd>`)}
+          ${fields().map(
+            ([name, detail]) =>
+              html`<dt><code>${name}</code></dt>
+                <dd>${detail}</dd>`,
+          )}
         </dl>
-        <p>${t("Turning sharing off cancels pending sends. Local records stay available for feedback for 7 days. The service keeps daily totals for 13 months.")}</p>
+        <p>
+          ${t("Turning sharing off cancels pending sends. Local records stay available for feedback for 7 days. The service keeps daily totals for 13 months.")}
+        </p>
       </div>
     </dialog>`;
   }
@@ -113,7 +138,8 @@ export class UsageStatistics extends LitElement {
   protected render() {
     if (!this.status) {
       return this.failed && this.surface === "settings"
-        ? html`<p role="alert">${t("Couldn’t load your privacy settings.")}
+        ? html`<p role="alert">
+            ${t("Couldn’t load your privacy settings.")}
             <button class="link-button" type="button" @click=${this.load}>${t("Try again")}</button>
           </p>`
         : nothing;
@@ -122,27 +148,55 @@ export class UsageStatistics extends LitElement {
     if (!ask && this.surface !== "settings") return nothing;
     const home = this.surface === "home";
     return html`<div class="usage-panel">
-      ${home
-        ? html`<strong>${t("Help improve Meowcal Sub?")}</strong>`
-        : html`<label>
-            <strong>${t("Share usage statistics")}</strong>
-            <input type="checkbox" role="switch" class="switch"
-              .checked=${live(enabled)}
-              ?disabled=${this.saving || (!available && !enabled)}
-              @change=${(event: Event) => this.choose((event.target as HTMLInputElement).checked)}
-            />
-          </label>`}
-      ${available
-        ? html`<p>${t("This small project gets better when we know which languages and readers you use. No subtitles, screenshots or personal data.")} ${t("We send counts at most once a day for sessions from the last 7 days. Turn this off anytime in Settings → Privacy.")}</p>`
-        : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`}
+      ${
+        home
+          ? html`<strong>${t("Help improve Meowcal Sub?")}</strong>`
+          : html`<label>
+              <strong>${t("Share usage statistics")}</strong>
+              <input
+                type="checkbox"
+                role="switch"
+                class="switch"
+                .checked=${live(enabled)}
+                ?disabled=${this.saving || (!available && !enabled)}
+                @change=${(event: Event) => this.choose((event.target as HTMLInputElement).checked)}
+              />
+            </label>`
+      }
+      ${
+        available
+          ? html`<p>
+              ${t("This small project gets better when we know which languages and readers you use. No subtitles, screenshots or personal data.")}
+              ${t("We send counts at most once a day for sessions from the last 7 days. Turn this off anytime in Settings → Privacy.")}
+            </p>`
+          : html`<p>${t("Sharing is unavailable in this build. No usage statistics are sent.")}</p>`
+      }
       <div class="usage-actions">
-        <button type="button" class="link-button" @click=${this.showPreview}>${t("See exactly what is sent")}</button>
-        ${home ? html`
-          <button type="button" class="quiet-button" ?disabled=${this.saving}
-            @click=${() => this.choose(false)}>${t("No thanks")}</button>
-          <button type="button" class="secondary-button" ?disabled=${this.saving}
-            @click=${() => this.choose(true)}>${t("Share usage statistics")}</button>
-        ` : nothing}
+        <button type="button" class="link-button" @click=${this.showPreview}>
+          ${t("See exactly what is sent")}
+        </button>
+        ${
+          home
+            ? html`
+                <button
+                  type="button"
+                  class="quiet-button"
+                  ?disabled=${this.saving}
+                  @click=${() => this.choose(false)}
+                >
+                  ${t("No thanks")}
+                </button>
+                <button
+                  type="button"
+                  class="secondary-button"
+                  ?disabled=${this.saving}
+                  @click=${() => this.choose(true)}
+                >
+                  ${t("Share usage statistics")}
+                </button>
+              `
+            : nothing
+        }
       </div>
       ${this.failed ? html`<p role="alert">${t("Couldn’t save your choice. Try again.")}</p>` : nothing}
       ${this.dialog()}
