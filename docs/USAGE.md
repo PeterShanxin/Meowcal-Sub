@@ -270,7 +270,7 @@ languages, subtitle style, and other preferences before editing.
 | Setting | What it does | When to change it |
 | --- | --- | --- |
 | **Appearance → Theme** | **Follow system**, **Midnight** (default), **Porcelain**, **Aurora**, or **Cinema**. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style (upcoming release). | Pick what suits the room. **Follow system** switches between Porcelain and Midnight with Windows. |
-| **Appearance → Reduce motion** | Replaces springs, slides, and fades with instant changes. Windows' own reduce-motion setting has the same effect (upcoming release). | Turn it on if movement distracts you. |
+| **Appearance → Reduce motion** | Replaces springs, slides, and fades with instant changes. In the upcoming release, the area selector skips the exit animation when you confirm or cancel. The Windows reduce-motion setting has the same effect. | Turn it on if movement distracts you. |
 | **Translate any text** | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default. | Turn it on for slides or apps. Keep it off for video: it also admits watermarks, timers, and scene text. |
 | **Keep names consistent** | Sends recent lines as context so names and terms stay consistent. Off by default. | Leave it off unless names change between lines; context can make the model repeat an earlier line. |
 | **Profile → Automatic** | Starts the first available reader tested for the source language. A calibration-capable Core measures the available translation backends on your PC. | The default for most PCs. |

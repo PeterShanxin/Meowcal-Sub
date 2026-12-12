@@ -385,3 +385,65 @@ test("on several screens a remembered area still shows the hint to move the wind
   await expect(page.locator("body")).toHaveAttribute("data-phase", "adjust");
   await expect(page.locator("#screen-hint")).toBeVisible();
 });
+
+async function startExit(page) {
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  await page.evaluate(() => {
+    window.selectorTest.closed = [];
+    void window.selectorLeave(async () => {
+      window.selectorTest.closed.push(
+        getComputedStyle(document.querySelector(".instructions")).opacity,
+      );
+    });
+  });
+}
+
+const closes = (page) => page.evaluate(() => window.selectorTest.closed);
+
+for (const source of ["Windows", "app"]) {
+  test(`selector exit with reduced motion from ${source} waits just one frame`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: source === "Windows" ? "reduce" : "no-preference" });
+    await openSelector(page);
+    if (source === "app") {
+      await page.evaluate(() => {
+        document.documentElement.dataset.reduceMotion = "true";
+      });
+    }
+    await startExit(page);
+    expect(await closes(page)).toEqual([]);
+    await page.clock.runFor(17);
+    expect(await closes(page)).toEqual(["0"]);
+  });
+}
+
+test("selector exit waits for the last leaving bar and handles animation cancellation", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openSelector(page, 1, false, "en", null, false, true);
+  await expect(page.locator("#screen-hint")).toBeVisible();
+  await page.addStyleTag({
+    content: ".selector-leaving :is(.instructions, .screen-hint) { animation-play-state: paused; }",
+  });
+  await startExit(page);
+  await page.locator(".instructions").evaluate((bar) => bar.getAnimations()[0].finish());
+  await page.clock.runFor(250);
+  expect(await closes(page)).toEqual([]);
+  await page.locator(".screen-hint").evaluate((bar) => bar.getAnimations()[0].cancel());
+  await page.clock.runFor(32);
+  expect(await closes(page)).toEqual(["0"]);
+});
+
+test("selector exit cannot hang on a stalled animation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openSelector(page);
+  await page.addStyleTag({
+    content: ".selector-leaving .instructions { animation-play-state: paused; }",
+  });
+  await startExit(page);
+  await page.clock.runFor(1500);
+  expect(await closes(page)).toEqual(["0"]);
+});
