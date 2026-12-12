@@ -45,6 +45,7 @@ $corePackageTest = Join-Path $PSScriptRoot "tests\core-package.Tests.ps1"
 $packageBuildTest = Join-Path $PSScriptRoot "tests\build-package.Tests.ps1"
 $storePackageTest = Join-Path $PSScriptRoot "tests\store-package.Tests.ps1"
 $installedUpgradeTest = Join-Path $PSScriptRoot "tests\installed-upgrade.Tests.ps1"
+$freshInstallTest = Join-Path $PSScriptRoot "tests\fresh-install.Tests.ps1"
 $coreUpgradeTest = Join-Path $PSScriptRoot "tests\core-upgrade.Tests.ps1"
 $browserBackendTest = Join-Path $PSScriptRoot "tests\browser-backend.Tests.ps1"
 $engineSupportTest = Join-Path $PSScriptRoot "tests\engine-support.Tests.ps1"
@@ -154,6 +155,11 @@ if ($env:MEOWCAL_VERIFY_CONTRACT_ACTIVE -ne "1") {
     }
     Write-Host "==> Installed upgrade contract tests" -ForegroundColor Cyan
     & pwsh -NoProfile -File $installedUpgradeTest
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+    Write-Host "==> Fresh install contract tests" -ForegroundColor Cyan
+    & pwsh -NoProfile -File $freshInstallTest
     if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
     }

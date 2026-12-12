@@ -1,4 +1,5 @@
 # Only this step gets the read-only token. Never pass credentials to a test process.
+param([switch]$CandidateOnly)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 . "$PSScriptRoot/upgrade-contract.ps1"
@@ -56,10 +57,17 @@ try {
     [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], "$root/new.$ext")
 } finally { $zip.Dispose() }
 
-Invoke-WebRequest "https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/$baseline" -OutFile "$root/old.$ext"
-Assert-UpgradeDigest "$root/old.$ext" "sha256:$($digest[$arch])"
-@{
+if (-not $CandidateOnly) {
+    Invoke-WebRequest "https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/$baseline" -OutFile "$root/old.$ext"
+    Assert-UpgradeDigest "$root/old.$ext" "sha256:$($digest[$arch])"
+} else {
+    git diff --quiet $sha HEAD -- core/config/engine-manifest.v1.json
+    if ($LASTEXITCODE) { throw 'The download manifest differs from the preflight revision.' }
+}
+$source = @{
     architecture=$arch; channel=$env:UPGRADE_CHANNEL; revision=$sha; preflight=$run.id
-    artifact=$artifact.id; digest=$artifact.digest; baselineHash=$digest[$arch]
+    artifact=$artifact.id; digest=$artifact.digest
     candidateHash=(Get-FileHash "$root/new.$ext").Hash
-} | ConvertTo-Json | Set-Content "$root/source.json"
+}
+if (-not $CandidateOnly) { $source.baselineHash = $digest[$arch] }
+$source | ConvertTo-Json | Set-Content "$root/source.json"

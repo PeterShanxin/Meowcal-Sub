@@ -223,6 +223,35 @@ Before step 4, product packaging fails closed because there is no reviewed lock.
 This ordering is required only when a Core version changes; ordinary application
 releases keep consuming their existing pin.
 
+## Fresh x64 setup
+
+Dispatch **Fresh x64 setup through ModelScope** on `main` with a successful
+0.16.0 preflight run ID and its full commit SHA. Confirm authorization to
+accept the HY-MT license for this test before enabling the model terms box.
+One disposable x64 runner verifies and installs the direct NSIS candidate.
+Use `pwsh -NoProfile -File scripts/tests/fresh-install.Tests.ps1` for
+local checks with synthetic data.
+
+The test app and its Core child receive a loopback HTTPS proxy setting.
+The listener closes the primary host's connection request. ModelScope and
+its download hosts bypass the listener. The test requires a rejected
+Hugging Face request, Core's fallback event, bytes in the partial file keyed
+to the pinned ModelScope URL, and matching sizes and hashes for the final
+model and runtime archive. This simulates a failed connection to the primary
+source. It cannot establish availability from a particular region.
+
+Check `fresh-install-result.json` for a visible sample with a distinct
+translation, arrival at Home, and a separate English sentence translated to
+Chinese by the local engine. These checks exercise text translation only.
+Screen capture, OCR and overlay have their own gates. Statistics must stay
+off. On restart, the runner redirects the settings and backup through two
+file symlinks. Both targets must change together and both links must survive
+the save. Only claim a cross-drive result if `crossDrive` is true.
+
+Require `passed` and `cleanup` and a successful workflow. The runner
+uninstalls the app and discards the test files. The uploaded summary omits
+paths, URLs, text samples, app logs and configuration contents.
+
 ## Installed upgrade validation
 
 Use **Installed upgrade validation** on `main` to check v0.15.0 → 0.16.0
