@@ -17,6 +17,8 @@ pub(crate) use tracker::ReaderObservation;
 
 use crate::config::AppConfig;
 use crate::sync_utils::lock_or_recover;
+use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 use tracker::{CoreFacts, SessionFacts, Tracker};
@@ -31,8 +33,23 @@ pub(crate) fn fixture() -> Record {
 const SAVE_INTERVAL: Duration = Duration::from_secs(30);
 
 static CURRENT: Mutex<Option<Tracker>> = Mutex::new(None);
-/// Serializes file writes so the last snapshot taken is the last one saved.
-static WRITE: Mutex<()> = Mutex::new(());
+
+enum Write {
+    Save(PathBuf, Box<Record>),
+    Clear,
+}
+
+// One worker drains changes in session order. The capture loop never waits
+// for filesystem access, even if the previous session is still being saved.
+struct Writer {
+    pending: VecDeque<Write>,
+    active: bool,
+}
+
+static WRITER: Mutex<Writer> = Mutex::new(Writer {
+    pending: VecDeque::new(),
+    active: false,
+});
 
 fn with_session<R>(session_id: u64, update: impl FnOnce(&mut Tracker) -> R) -> Option<R> {
     let mut current = lock_or_recover(&CURRENT);
@@ -51,26 +68,59 @@ fn core_facts() -> Option<CoreFacts> {
 }
 
 /// Unit tests never touch the real log folder.
-fn log_dir() -> Option<std::path::PathBuf> {
+fn log_dir() -> Option<PathBuf> {
     (!cfg!(test)).then(crate::app_logging::resolve_log_dir)
 }
 
-fn save_later() {
-    if cfg!(test) {
-        return;
+fn save_later(tracker: &Tracker) {
+    if let Some(path) = &tracker.file {
+        queue(Write::Save(path.clone(), Box::new(tracker.snapshot())));
     }
-    tauri::async_runtime::spawn_blocking(|| {
-        let _write = lock_or_recover(&WRITE);
-        let saved = lock_or_recover(&CURRENT)
-            .as_ref()
-            .and_then(|tracker| Some((tracker.file.clone()?, tracker.snapshot())));
-        if let Some((path, record)) = saved {
-            let off = crate::logging_settings::is_off();
-            if store::persist(&path, &record, off).is_err() {
-                tracing::warn!("Runtime Diagnostics could not be saved");
+}
+
+fn queue(change: Write) {
+    let mut writer = lock_or_recover(&WRITER);
+    match &change {
+        Write::Clear => writer.pending.clear(),
+        Write::Save(..) if crate::logging_settings::is_off() => return,
+        Write::Save(path, _) => {
+            // A slow disk needs only the newest pending snapshot per session.
+            if matches!(writer.pending.back(), Some(Write::Save(last, _)) if last == path) {
+                writer.pending.pop_back();
             }
         }
-    });
+    }
+    writer.pending.push_back(change);
+    if !writer.active {
+        writer.active = true;
+        drop(writer);
+        if !cfg!(test) {
+            tauri::async_runtime::spawn_blocking(flush_pending);
+        }
+    }
+}
+
+fn flush_pending() {
+    loop {
+        let mut writer = lock_or_recover(&WRITER);
+        let Some(change) = writer.pending.pop_front() else {
+            writer.active = false;
+            return;
+        };
+        drop(writer);
+        match change {
+            Write::Save(path, record) => {
+                if store::persist(&path, &record, crate::logging_settings::is_off()).is_err() {
+                    tracing::warn!("Runtime Diagnostics could not be saved");
+                }
+            }
+            Write::Clear => {
+                if let Some(dir) = log_dir() {
+                    store::remove_process_records(&dir);
+                }
+            }
+        }
+    }
 }
 
 pub(crate) fn begin(session_id: u64, config: &AppConfig, reader: ReaderObservation) {
@@ -85,8 +135,9 @@ pub(crate) fn begin(session_id: u64, config: &AppConfig, reader: ReaderObservati
     });
     tracker.file =
         log_dir().map(|dir| store::file_in(&dir, crate::app_logging::profile_label(), session_id));
-    *lock_or_recover(&CURRENT) = Some(tracker);
-    save_later();
+    let mut current = lock_or_recover(&CURRENT);
+    save_later(&tracker);
+    *current = Some(tracker);
 }
 
 pub(crate) fn reader_changed(session_id: u64, reader: &ReaderObservation) {
@@ -101,27 +152,17 @@ pub(crate) fn cue_displayed(
     total_ms: u64,
     acceleration: Option<&str>,
 ) {
-    let core = with_session(session_id, |tracker| !tracker.core_known())
-        .unwrap_or(false)
-        .then(core_facts)
-        .flatten();
-    let due = with_session(session_id, |tracker| {
-        if let Some(core) = core {
-            tracker.set_core(core);
-        }
-        tracker.cue(recognition_ms, translation_ms, total_ms);
+    let core = core_facts();
+    with_session(session_id, |tracker| {
+        tracker.cue(recognition_ms, translation_ms, total_ms, core);
         if let Some(label) = acceleration {
             tracker.backend(label);
         }
-        let due = tracker.last_saved.elapsed() >= SAVE_INTERVAL;
-        if due {
+        if tracker.last_saved.elapsed() >= SAVE_INTERVAL {
             tracker.last_saved = Instant::now();
+            save_later(tracker);
         }
-        due
     });
-    if due == Some(true) {
-        save_later();
-    }
 }
 
 /// A pipeline stage failed with a support code. Counted even when logging is Off.
@@ -130,21 +171,15 @@ pub(crate) fn failure(session_id: u64, code: &str) {
 }
 
 pub(crate) fn end(session_id: u64) {
-    with_session(session_id, Tracker::finish);
-    save_later();
+    with_session(session_id, |tracker| {
+        tracker.finish();
+        save_later(tracker);
+    });
 }
 
 /// Logging was turned Off: drop this run's saved records and keep memory only.
 pub(crate) fn logging_off() {
-    if cfg!(test) {
-        return;
-    }
-    tauri::async_runtime::spawn_blocking(|| {
-        let _write = lock_or_recover(&WRITE);
-        if let Some(dir) = log_dir() {
-            store::remove_process_records(&dir);
-        }
-    });
+    queue(Write::Clear);
 }
 
 /// The latest session's record: this run's, else the newest unexpired file.

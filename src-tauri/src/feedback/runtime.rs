@@ -52,7 +52,7 @@ mod tests {
     use super::*;
     use crate::runtime_diagnostics::fixture;
 
-    fn selected<'a>(ids: &'a [String]) -> HashSet<&'a String> {
+    fn selected(ids: &[String]) -> HashSet<&String> {
         ids.iter().collect()
     }
 

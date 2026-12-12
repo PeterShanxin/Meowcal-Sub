@@ -64,7 +64,6 @@ pub(crate) struct Tracker {
     ended: Option<Duration>,
     cpu_only: bool,
     cpu_locked: bool,
-    core_known: bool,
     recognition: Recent,
     translation: Recent,
     end_to_end: Recent,
@@ -113,7 +112,6 @@ impl Tracker {
             ended: None,
             cpu_only,
             cpu_locked: false,
-            core_known: false,
             recognition: Recent::default(),
             translation: Recent::default(),
             end_to_end: Recent::default(),
@@ -127,14 +125,9 @@ impl Tracker {
         tracker
     }
 
-    pub(crate) fn core_known(&self) -> bool {
-        self.core_known
-    }
-
-    pub(crate) fn set_core(&mut self, core: CoreFacts) {
+    fn set_core(&mut self, core: CoreFacts) {
         if !core.version.is_empty() {
             self.record.core_version = core.version;
-            self.core_known = true;
         }
         if !core.model.is_empty() {
             self.record.model_id = core.model;
@@ -159,7 +152,17 @@ impl Tracker {
         }
     }
 
-    pub(crate) fn cue(&mut self, recognition_ms: u64, translation_ms: u64, total_ms: u64) {
+    pub(crate) fn cue(
+        &mut self,
+        recognition_ms: u64,
+        translation_ms: u64,
+        total_ms: u64,
+        core: Option<CoreFacts>,
+    ) {
+        // Inference recovery can lock Core to the CPU without a version change.
+        if let Some(core) = core {
+            self.set_core(core);
+        }
         self.recognition.push(recognition_ms);
         self.translation.push(translation_ms);
         self.end_to_end.push(total_ms);

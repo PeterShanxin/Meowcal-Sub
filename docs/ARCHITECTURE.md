@@ -192,9 +192,12 @@ pipeline adds events: a translated cue reaches the overlay with its timings and
 backend, a stage fails with a support code, and Automatic changes reader. The
 latency fields are medians over the last five displayed cues, as the translation
 island shows. The latest record always stays in memory, including while logging is Off.
-Unless logging is Off, a blocking worker saves it at start, every 30 seconds
-and at the end. Selecting Off deletes
-the records of the running process. Feedback reads the latest record
+Each displayed translation refreshes the cached Core facts used for the
+record, including the CPU lock after inference recovery. Unless logging is
+Off, the session queues a snapshot and its own file path at start, at
+30-second intervals while displaying cues and at the end. A worker writes in
+queue order. Selecting Off drops pending saves and deletes the records of
+the running process. Feedback reads the latest record
 (`feedback/runtime.rs`), validates it, and offers it as the **Runtime
 diagnostics** item. Only while that item is selected does `diagnostics.json` in
 the encrypted archive gain a `runtime` key. The public issue never receives it.
