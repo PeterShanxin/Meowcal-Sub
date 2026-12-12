@@ -105,7 +105,7 @@ export default {
           {
             term: "Translate between the languages you watch in",
             detail:
-              "Read Simplified or Traditional Chinese, Japanese, Korean, English, Spanish, French and German subtitles. The upcoming version supports 22 subtitle sources and 36 translation targets. Six sources use optional reader downloads. Quality varies by language pair.",
+              "Read Simplified or Traditional Chinese, Japanese, Korean, English, Spanish, French and German subtitles. Translate into 36 languages, including Indonesian. The upcoming version reads 22 subtitle sources; six use optional reader downloads. Quality varies by language pair.",
           },
           {
             term: "Translate readable text beyond subtitles",
@@ -155,7 +155,7 @@ export default {
             items: [
               "Windows 11 on x64 or ARM64.",
               "At least 8 GiB of system RAM reported by Windows, and 3 GiB free on the engine installation drive. Translation speed depends on your PC and the text.",
-              "An internet connection for first-time setup, which downloads the local translation runtime and model, about 1.1 GB.",
+              "An internet connection for first-time setup, which downloads the local translation model, about 1.1 GB. If Hugging Face is unreachable, setup uses a verified mirror.",
               "For Korean subtitles, or when you choose Windows OCR: the Windows recognition language for the original subtitles. The built-in PP-OCRv6 recognizer needs no Windows language.",
             ],
           },

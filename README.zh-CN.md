@@ -38,14 +38,14 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 
 **[从 Microsoft Store 安装](https://apps.microsoft.com/detail/9NNK2X23VLWT)**，支持 x64 和 ARM64，由商店提供更新。也可选择下方的 GitHub 安装包。
 
-**Windows 11 公开测试版 · v0.15.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.15.0)。
+**Windows 11 公开测试版 · v0.16.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.0)。
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-setup.exe)** |
-| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-setup.exe)** |
+| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-setup.exe)** |
+| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-setup.exe)** |
 
-便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.15.0/Meowcal.Sub_0.15.0_arm64-portable.zip).
+便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-portable.zip).
 
 MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 更新版本请看[最新应用发布页](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest)。
@@ -60,7 +60,7 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 内置的 PP-OCRv6 不需要 Windows 语言组件。识别韩语字幕或你选择 Windows OCR 时，
 需要为原字幕语言安装对应的 Windows 识别语言。
 
-**尚未发布：** 安装包将包含基础翻译运行环境。首次设置仍需下载模型，
+安装包已包含基础翻译运行环境。首次设置仍需下载模型，
 符合条件的设备还可能下载可选加速组件。
 
 **Windows 可能提示“未知发布者”。** GitHub 独立安装包尚未使用 Authenticode 签名。
@@ -111,9 +111,9 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 **自动模式会测试这台电脑可用的翻译硬件。** Windows x64 可以使用兼容的 Vulkan 显卡；受支持的骁龙电脑也可以使用可选的 NPU 组件。想用 CPU，可以在「设置 → 翻译 → 配置 → 兼容」切换。
 [兼容性说明 →](docs/USAGE.zh-CN.md#不同架构的-gpu-支持有何区别)
 
-**尚未发布 · 22 种原字幕语言。** 内置识别器支持简体中文、繁体中文、日语、英语、西班牙语、法语、德语、捷克语、荷兰语、菲律宾语、印度尼西亚语、意大利语、马来语、波兰语和葡萄牙语。韩语使用 Windows OCR。哈萨克语和蒙古语共用一个西里尔字母识别包，俄语和乌克兰语共用另一个。泰米尔语和泰语分别下载各自的识别包。[x64 识别测试结果](docs/evidence/2026-12-12-ocr-reader-intervals-x64.md)
+**36 种译文语言。** 原字幕支持简体中文、繁体中文、日语、韩语、英语、西班牙语、法语和德语。译文可选这八种语言，也可选阿拉伯语、孟加拉语、缅甸语、粤语、捷克语、荷兰语、菲律宾语、古吉拉特语、希伯来语、印地语、印度尼西亚语、意大利语、高棉语、马来语、马拉地语、波斯语、波兰语、葡萄牙语、俄语、泰米尔语、泰卢固语、泰语、藏语、土耳其语、乌克兰语、乌尔都语、维吾尔语或越南语。翻译质量因语言组合而异。暂不提供哈萨克语和蒙古语选项，待 HY-MT 能稳定使用西里尔字母输出这两种语言后再开放。
 
-**尚未发布 · 36 种译文语言。** 译文可选简体中文、繁体中文、日语、韩语、英语、西班牙语、法语和德语，也可选阿拉伯语、孟加拉语、缅甸语、粤语、捷克语、荷兰语、菲律宾语、古吉拉特语、希伯来语、印地语、印度尼西亚语、意大利语、高棉语、马来语、马拉地语、波斯语、波兰语、葡萄牙语、俄语、泰米尔语、泰卢固语、泰语、藏语、土耳其语、乌克兰语、乌尔都语、维吾尔语或越南语。翻译质量因语言组合而异。暂不提供哈萨克语和蒙古语选项，待 HY-MT 能稳定使用西里尔字母输出这两种语言后再开放。
+**尚未发布 · 22 种原字幕语言。** 内置识别器支持简体中文、繁体中文、日语、英语、西班牙语、法语、德语、捷克语、荷兰语、菲律宾语、印度尼西亚语、意大利语、马来语、波兰语和葡萄牙语。韩语使用 Windows OCR。哈萨克语和蒙古语共用一个西里尔字母识别包，俄语和乌克兰语共用另一个。泰米尔语和泰语分别下载各自的识别包。[x64 识别测试结果](docs/evidence/2026-12-12-ocr-reader-intervals-x64.md)
 
 ## 隐私与联网
 
