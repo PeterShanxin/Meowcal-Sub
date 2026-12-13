@@ -40,7 +40,7 @@
 • 调整字幕字号，选择深色或浅色背景。
 
 开始使用
-支持 Windows 11，x64 或 ARM64 处理器，需要至少 8 GB 内存和 3 GB 可用磁盘空间。需要 Microsoft Edge WebView2。首次设置需联网下载翻译模型，约 1.1 GB。下一版本的安装包已包含基础运行环境。可选的加速组件和字幕包需要另外下载。使用 Windows OCR 时，需要为原字幕语言安装对应的 Windows 识别语言。应用通过 Microsoft Store 更新。
+支持 Windows 10 22H2 和 Windows 11，x64 或 ARM64 处理器，需要至少 8 GB 内存和 3 GB 可用磁盘空间。需要 Microsoft Edge WebView2。首次设置需联网下载翻译模型，约 1.1 GB。下一版本的安装包已包含基础运行环境。可选的加速组件和字幕包需要另外下载。使用 Windows OCR 时，需要为原字幕语言安装对应的 Windows 识别语言。在 Windows 10 上识别时，屏幕四周会显示一圈黄框，这是系统限制，不影响识别。应用通过 Microsoft Store 更新。
 
 Meowcal Sub 以 AGPL-3.0-only 协议开源。源代码、使用指南和第三方声明：
 https://github.com/PeterShanxin/Meowcal-Sub/blob/main/README.zh-CN.md

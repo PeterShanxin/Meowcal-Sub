@@ -31,8 +31,9 @@ They are not normative and cannot override accepted ADRs or current guidance.
 
 ## Windows prerequisites
 
-- Windows 11 is the supported development target. Windows 10 may work but is
-  not a release claim.
+- Windows 11 is the main development target. The app also supports Windows 10
+  22H2 (build 19045); there the capture border stays visible, so check capture
+  changes on both when you can.
 - Git and PowerShell 7.
 - Rust stable with `rustfmt` and `clippy`.
 - Node.js 24 and npm 11. The supported major versions are declared in

@@ -60,6 +60,11 @@ You do not need to install Rust, Node.js, or Meowcal Core separately to use the 
 and **3 GiB free on the engine installation drive**. These are setup checks,
 not a guarantee of smooth performance; leave headroom for your video player.
 
+**Windows 10:** the next release adds Windows 10 22H2 (build 19045); v0.16.0
+still needs Windows 11. On Windows 10, a yellow border appears around the
+screen while Meowcal Sub reads subtitles. This is a Windows limitation and does
+not affect recognition.
+
 The translation model takes about **1.1 GB**. Allow additional space for caches
 and retained versions. The built-in PP-OCRv6 reader needs no Windows language.
 Windows OCR requires the Windows recognition language for your original subtitles.

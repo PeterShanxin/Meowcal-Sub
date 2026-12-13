@@ -22,6 +22,12 @@ total system RAM reported by Windows** and, when installation needs disk space,
 [engine manifest](../core/config/engine-manifest.v1.json), not a performance
 benchmark. Extra memory headroom is needed for your video player and other apps.
 
+The next release also runs on Windows 10 22H2 (build 19045); v0.16.0 stops
+setup there with `ENGINE_INCOMPATIBLE`. On Windows 10, Windows draws a yellow
+border around the screen while capture runs, and Meowcal Sub cannot hide it.
+This is a Windows limitation and does not affect recognition. Home explains it
+once, the first time you start translating.
+
 First-time setup downloads approximately **1.1 GB** of local translation assets.
 
 Packaged Core uses its built-in base translation runtime before
@@ -393,7 +399,7 @@ visible. Short gaps and successful retries do not show a notice.
 | --- | --- |
 | Home says the recognition language is missing | Windows OCR is active, for example when the Korean pack is unavailable or you select **Compatibility** or **Windows OCR**. Install the Windows OCR language for the original subtitles, not the target language. |
 | Home offers **Check & Repair** | Use that action to check and restore the managed engine. Keep the displayed support code if repair fails. |
-| Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE` | Check the Windows 11, 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
+| Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE` | Check the Windows 11 (Windows 10 22H2 from the next release), 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
 | Text is missing or misread | Check that the area is aligned, visible, contains every subtitle line, and excludes player controls and the overlay. Try clearer, larger source subtitles, or the other **Text recognition** engine. |
 | Readable non-subtitle text is ignored | Normal mode filters for subtitle-like text. Turn on **Translate any text** only when that is your intended use. It does not improve recognition itself. |
 | The same line is translated twice | The subtitle disappeared briefly, or recognition returned an empty frame, between two readings. Keep the area tight around the subtitles. |
