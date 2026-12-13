@@ -251,7 +251,8 @@ impl EngineManifest {
         for required in [Architecture::Aarch64, Architecture::X86_64] {
             self.runtime_for(required)?;
         }
-        if self.requirements.minimum_windows_build < 22_000
+        // Windows 10 22H2 (build 19045) is the oldest supported release.
+        if self.requirements.minimum_windows_build < 19_045
             || self.requirements.minimum_ram_bytes == 0
             || self.requirements.minimum_free_disk_bytes
                 < self.model.artifact.size_bytes.saturating_mul(2)
