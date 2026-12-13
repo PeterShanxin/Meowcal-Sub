@@ -5,6 +5,7 @@ import {
   NO_DOWNLOAD,
   shouldCheckForUpdatesAutomatically,
   UPDATE_CHECK_TIMEOUT_MS,
+  UPDATE_SOURCE_TIMEOUT_MS,
   type AutoUpdateCheckSettings,
   type UpdateCheckDiagnostic,
   type UpdateCheckErrorKind,
@@ -91,7 +92,7 @@ export class UpdateController {
             return portableVersion ? { portableVersion } : null;
           }
         : updates
-          ? () => updates.check({ timeout: UPDATE_CHECK_TIMEOUT_MS })
+          ? () => updates.check({ timeout: UPDATE_SOURCE_TIMEOUT_MS })
           : null;
     if (this.disposed || this.applying || !lookup) return;
 

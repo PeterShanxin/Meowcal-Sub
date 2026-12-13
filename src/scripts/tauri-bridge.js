@@ -44,6 +44,7 @@
         'record_automatic_update_check',
         'check_store_update',
         'check_portable_update',
+        'check_mirror_update',
         'open_portable_update',
         'open_store_listing',
     ];
@@ -327,37 +328,12 @@
         isMaximized: async () => (await currentWindow()?.isMaximized()) === true,
     } : undefined;
 
-    // In-app update. The plugins publish themselves on `window.__TAURI__`
-    // because the app builds with `withGlobalTauri`, so there is nothing to
-    // import - but a build without the plugins registered would leave these
-    // undefined, and the Settings screen has to degrade rather than throw.
-    //
-    // `check()` resolves to null when the endpoint answered and this install is
-    // already current. Older plugin builds returned an object with
-    // `available: false` instead, so both are treated as "nothing to do".
-    const updater = () => window.__TAURI__?.updater;
-    const updates = isTauri && updater() ? {
-        currentVersion: () => window.__TAURI__.app.getVersion(),
-        check: async (options) => {
-            const update = await updater().check(options);
-            if (!update || update.available === false) {
-                return null;
-            }
-            return {
-                version: update.version,
-                notes: update.body || null,
-                // Download requests have their own lifetime, separate from the check timeout.
-                install: (onProgress) => update.downloadAndInstall(onProgress),
-                close: () => update.close(),
-            };
-        },
-        restart: () => window.__TAURI__.process.relaunch(),
-    } : undefined;
+    // In-app update lives in `update-sources.js`, which loads after this file
+    // and adds `TauriBridge.updates` in the native app.
 
     // Create the bridge object
     const TauriBridge = {
         windowControls,
-        updates,
 
         // Core functions
         invoke,

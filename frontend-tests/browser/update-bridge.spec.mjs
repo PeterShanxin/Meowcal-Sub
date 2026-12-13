@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { formatUpdateFeedNotes } from "../../src/ui/update-notes.ts";
 
 const bridgePath = fileURLToPath(new URL("../../src/scripts/tauri-bridge.js", import.meta.url));
+const updateSourcesPath = fileURLToPath(
+  new URL("../../src/scripts/update-sources.js", import.meta.url),
+);
 const releaseNotes = readFileSync(
   new URL("../../docs/releases/v0.9.1.md", import.meta.url),
   "utf8",
@@ -180,58 +183,163 @@ test("the Store update row checks the Store and opens its listing instead of ins
   ).toHaveCount(0);
 });
 
+// A stand-in for the updater plugin's global API and the `check_mirror_update`
+// command. `github` and `mirror` say how each source behaves: "update",
+// "current", "fails", or for GitHub "downloadFails".
+async function installUpdaterStub(page, { github, mirror, mirrorVersion = "0.9.1" }) {
+  await page.setContent("<!doctype html><title>Updater bridge</title><body></body>");
+  await page.evaluate(
+    ({ github, mirror, mirrorVersion }) => {
+      window.updateCalls = [];
+      const record = (call) => window.updateCalls.push(call);
+      class Update {
+        constructor(metadata, source) {
+          this.source = source;
+          this.version = metadata.version;
+          this.body = metadata.body;
+        }
+        async download(onEvent) {
+          record({ command: "download", source: this.source });
+          if (this.source === "github" && github === "downloadFails") {
+            throw new Error("error sending request");
+          }
+          onEvent({ event: "Finished" });
+        }
+        async install() {
+          record({ command: "install", source: this.source });
+        }
+        async downloadAndInstall(onEvent) {
+          record({ command: "downloadAndInstall", source: this.source });
+          onEvent({ event: "Finished" });
+        }
+        async close() {
+          record({ command: "close", source: this.source });
+        }
+      }
+      class MirrorUpdate extends Update {
+        constructor(metadata) {
+          super(metadata, "mirror");
+        }
+      }
+      window.__TAURI__ = {
+        core: {
+          async invoke(command, args) {
+            record({ command, args });
+            if (command !== "check_mirror_update") return undefined;
+            if (mirror === "fails") throw new Error("Could not check the update mirror.");
+            return mirror === "update" ? { rid: 7, version: mirrorVersion, body: "Fixes" } : null;
+          },
+        },
+        updater: {
+          Update: MirrorUpdate,
+          async check(options) {
+            record({ command: "check", args: options });
+            if (github === "fails") throw new Error("error sending request for url");
+            if (github === "current") return null;
+            return new Update({ version: "0.9.1", body: "Fixes" }, "github");
+          },
+        },
+      };
+    },
+    { github, mirror, mirrorVersion },
+  );
+  await page.addScriptTag({ path: bridgePath });
+  await page.addScriptTag({ path: updateSourcesPath });
+}
+
+async function checkAndInstall(page) {
+  return page.evaluate(async () => {
+    const outcome = { progress: [] };
+    try {
+      const update = await window.TauriBridge.updates.check({ timeout: 8_000 });
+      outcome.version = update?.version ?? null;
+      if (update) {
+        await update.install((event) => outcome.progress.push(event));
+        await update.close();
+      }
+    } catch (error) {
+      outcome.error = error.message;
+    }
+    outcome.calls = window.updateCalls;
+    return outcome;
+  });
+}
+
 test("the updater limits metadata checks while downloads keep their own lifetime", async ({
   page,
 }) => {
-  await page.setContent("<!doctype html><title>Updater bridge</title><body></body>");
-  await page.evaluate(() => {
-    window.updateCalls = [];
-    window.__TAURI__ = {
-      core: {
-        async invoke(command, args) {
-          window.updateCalls.push({ command, args });
-        },
-      },
-      updater: {
-        async check(options) {
-          window.updateCalls.push({ command: "check", args: options });
-          return {
-            version: "0.9.1",
-            body: "Fixes",
-            async downloadAndInstall(...args) {
-              window.updateCalls.push({
-                command: "downloadAndInstall",
-                argumentCount: args.length,
-              });
-              args[0]({ event: "Finished" });
-            },
-            async close() {
-              window.updateCalls.push({ command: "close" });
-            },
-          };
-        },
-      },
-    };
-  });
-  await page.addScriptTag({ path: bridgePath });
-  const result = await page.evaluate(async () => {
-    const update = await window.TauriBridge.updates.check({ timeout: 10_000 });
-    const progress = [];
-    await update.install((event) => progress.push(event));
-    await update.close();
-    await window.TauriBridge.invoke("record_update_check", { event: { phase: "started" } });
-    return { version: update.version, progress, calls: window.updateCalls };
-  });
-  expect(result).toEqual({
+  await installUpdaterStub(page, { github: "update", mirror: "update" });
+  expect(await checkAndInstall(page)).toEqual({
     version: "0.9.1",
     progress: [{ event: "Finished" }],
     calls: [
-      { command: "check", args: { timeout: 10_000 } },
-      { command: "downloadAndInstall", argumentCount: 1 },
-      { command: "close" },
-      { command: "record_update_check", args: { event: { phase: "started" } } },
+      { command: "check", args: { timeout: 8_000 } },
+      { command: "download", source: "github" },
+      { command: "install", source: "github" },
+      { command: "close", source: "github" },
     ],
   });
+});
+
+test("an install that is already current on GitHub never asks the mirror", async ({ page }) => {
+  await installUpdaterStub(page, { github: "current", mirror: "update" });
+  expect(await checkAndInstall(page)).toEqual({
+    version: null,
+    progress: [],
+    calls: [{ command: "check", args: { timeout: 8_000 } }],
+  });
+});
+
+test("a failed GitHub check falls back to the mirror and installs from it", async ({ page }) => {
+  await installUpdaterStub(page, { github: "fails", mirror: "update" });
+  expect(await checkAndInstall(page)).toEqual({
+    version: "0.9.1",
+    progress: [{ event: "Finished" }],
+    calls: [
+      { command: "check", args: { timeout: 8_000 } },
+      { command: "check_mirror_update", args: { timeoutMs: 8_000 } },
+      { command: "downloadAndInstall", source: "mirror" },
+      { command: "close", source: "mirror" },
+    ],
+  });
+});
+
+test("when both sources fail the GitHub error is the one reported", async ({ page }) => {
+  await installUpdaterStub(page, { github: "fails", mirror: "fails" });
+  const outcome = await checkAndInstall(page);
+  expect(outcome.error).toBe("error sending request for url");
+  expect(outcome.calls.map((call) => call.command)).toEqual(["check", "check_mirror_update"]);
+});
+
+test("a failed GitHub download installs the same version from the mirror", async ({ page }) => {
+  await installUpdaterStub(page, { github: "downloadFails", mirror: "update" });
+  expect(await checkAndInstall(page)).toEqual({
+    version: "0.9.1",
+    progress: [{ event: "Finished" }],
+    calls: [
+      { command: "check", args: { timeout: 8_000 } },
+      { command: "download", source: "github" },
+      { command: "check_mirror_update", args: { timeoutMs: 8_000 } },
+      { command: "downloadAndInstall", source: "mirror" },
+      { command: "close", source: "github" },
+    ],
+  });
+});
+
+test("a mirror on another version never replaces the update the user chose", async ({ page }) => {
+  await installUpdaterStub(page, {
+    github: "downloadFails",
+    mirror: "update",
+    mirrorVersion: "0.9.0",
+  });
+  const outcome = await checkAndInstall(page);
+  expect(outcome.error).toBe("error sending request");
+  expect(outcome.calls).toEqual([
+    { command: "check", args: { timeout: 8_000 } },
+    { command: "download", source: "github" },
+    { command: "check_mirror_update", args: { timeoutMs: 8_000 } },
+    { command: "close", source: "mirror" },
+  ]);
 });
 
 test("browser preview has no updater and identifies update diagnostics as native-only", async ({
@@ -239,6 +347,7 @@ test("browser preview has no updater and identifies update diagnostics as native
 }) => {
   await page.setContent("<!doctype html><title>Updater bridge</title><body></body>");
   await page.addScriptTag({ path: bridgePath });
+  await page.addScriptTag({ path: updateSourcesPath });
   expect(
     await page.evaluate(() => ({
       browserMode: window.TauriBridge.isBrowserMode(),

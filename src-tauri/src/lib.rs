@@ -127,6 +127,7 @@ pub mod store_updates;
 pub mod update_diagnostics;
 /// Quiescing the app so an update installer can replace its files
 pub mod update_handoff;
+pub mod update_mirror;
 
 /// Windows built on first use instead of at launch
 pub mod configured_window;
