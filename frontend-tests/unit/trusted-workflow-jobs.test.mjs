@@ -161,7 +161,7 @@ describe("hosted PR gate is the merge gate", () => {
       expect(jobText(job), name).not.toContain(TRUSTED_ACTOR_IF);
     }
 
-    expect(jobRunsOn(byName.scope)).toBe("ubuntu-24.04");
+    expect(jobText(byName.scope)).toContain("uses: ./.github/workflows/verification-scope.yml");
     for (const name of ["lint", "test", "frontend"]) {
       const job = byName[name];
       expect(jobRunsOn(job), name).toBe("ubuntu-24.04");
@@ -230,6 +230,41 @@ describe("hosted PR gate is the merge gate", () => {
     const jobs = splitWorkflowJobs(readWorkflow("change-contract.yml"));
     expect(jobs).toHaveLength(1);
     expect(jobRunsOn(jobs[0])).toBe("ubuntu-24.04");
+  });
+});
+
+describe("documentation-only pull requests skip heavy work", () => {
+  it("classifies on hosted Ubuntu with read-only permissions", () => {
+    const contents = readWorkflow("verification-scope.yml");
+    expect(contents).toMatch(/^ {2}workflow_call:$/m);
+    expect(contents).toMatch(/^permissions:\n {2}contents: read\n {2}pull-requests: read$/m);
+    const jobs = splitWorkflowJobs(contents);
+    expect(jobs.map((job) => job.name)).toEqual(["classify"]);
+    expect(jobRunsOn(jobs[0])).toBe("ubuntu-24.04");
+    expect(contents).toContain('if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then');
+    expect(contents).toContain("refusing to skip verification");
+    expect(contents).toContain("previous_filename");
+  });
+
+  it("builds Store packages unless the classifier positively reports documentation", () => {
+    const jobs = splitWorkflowJobs(readWorkflow("store-validation.yml"));
+    expect(jobs.map((job) => job.name)).toEqual(["scope", "x64", "arm64-lifecycle"]);
+    expect(jobText(jobs[0])).toContain("uses: ./.github/workflows/verification-scope.yml");
+    for (const job of jobs.slice(1)) {
+      const text = jobText(job).replace(/\s+/g, " ");
+      expect(text, job.name).toContain("needs: scope");
+      expect(text, job.name).toContain("!cancelled() && needs.scope.outputs.full != 'false'");
+      expect(text, job.name).toContain(TRUSTED_ACTOR_IF);
+    }
+  });
+
+  it("runs the full Linux target unless the classifier positively reports documentation", () => {
+    const jobs = splitWorkflowJobs(readWorkflow("linux.yml"));
+    expect(jobs.map((job) => job.name)).toEqual(["scope", "verify"]);
+    const text = jobText(jobs[1]);
+    expect(text).toContain("if: ${{ !cancelled() }}");
+    expect(text).toContain("STAGE: ${{ needs.scope.outputs.full == 'false' && 'docs' || 'all' }}");
+    expect(text).toContain('bash scripts/verify-linux.sh "$STAGE"');
   });
 });
 

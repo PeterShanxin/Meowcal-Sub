@@ -157,7 +157,8 @@ exclusions to make validation pass.
 
 ## Hosted lifecycle checks
 
-`store-validation.yml` builds native x64 and ARM64 Release packages. Its
+`store-validation.yml` builds native x64 and ARM64 Release packages for every
+pull request except documentation-only ones. Its
 Windows 11 ARM job signs two test versions with a short-lived certificate,
 installs the initial package, downloads the engine into an empty cache,
 translates through the packaged application, upgrades with configuration
