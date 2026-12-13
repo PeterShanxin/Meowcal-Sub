@@ -213,16 +213,27 @@ const SECTION_RENDERERS = {
       .map((item) => {
         const picture = item.image
           ? image(context, item.image, item.alt, {
-              sizes: "(min-width: 72rem) 34rem, (min-width: 40rem) 50vw, 100vw",
+              sizes: "(min-width: 72rem) 23rem, (min-width: 40rem) 33vw, 8rem",
             })
           : "";
-        return `<li><div class="step-copy"><h3>${context.text(item.title)}</h3><p>${context.rich(item.body)}</p></div>${picture}</li>`;
+        return `<li>${picture}<div class="step-copy"><h3>${context.text(item.title)}</h3><p>${context.rich(item.body)}</p></div></li>`;
       })
       .join("\n");
     return `<h2>${context.text(section.heading)}</h2>\n<ol class="steps">\n${items}\n</ol>`;
   },
 
   pairs: (section, context) => {
+    // Product pages list what the app does as cards; guides keep the table,
+    // where the two columns are compared row by row.
+    if (PRODUCTS[context.pageId]) {
+      const cards = section.items
+        .map(
+          (item) =>
+            `<li><h3>${context.text(item.term)}</h3><p>${context.rich(item.detail)}</p></li>`,
+        )
+        .join("\n");
+      return `<h2>${context.text(section.heading)}</h2>\n<ul class="cards">\n${cards}\n</ul>`;
+    }
     const rows = section.items
       .map(
         (item) =>
@@ -252,6 +263,20 @@ const SECTION_RENDERERS = {
         return `<div class="panel"><h3>${context.text(column.title)}</h3><ul>${items}</ul></div>`;
       })
       .join("\n");
+    if (section.highlights) {
+      // The short version first; the full columns open on request.
+      const highlights = section.highlights
+        .map(
+          (item) =>
+            `<li><h3>${context.text(item.title)}</h3><p>${context.rich(item.body)}</p></li>`,
+        )
+        .join("\n");
+      return (
+        `<h2>${context.text(section.heading)}</h2>\n<ul class="cards highlights">\n${highlights}\n</ul>\n` +
+        `<details class="more"><summary>${context.text(section.foldLabel)}</summary>\n` +
+        `<p class="note">${context.rich(section.body)}</p>\n<div class="columns">\n${columns}\n</div>\n</details>`
+      );
+    }
     return (
       `<div class="section-head"><h2>${context.text(section.heading)}</h2>\n` +
       `<p class="note">${context.rich(section.body)}</p></div>\n` +
@@ -261,7 +286,10 @@ const SECTION_RENDERERS = {
 
   faq: (section, context) => {
     const items = section.items
-      .map((item) => `<div><h3>${context.text(item.q)}</h3><p>${context.rich(item.a)}</p></div>`)
+      .map(
+        (item, index) =>
+          `<details${index === 0 ? " open" : ""}><summary><h3>${context.text(item.q)}</h3></summary><p>${context.rich(item.a)}</p></details>`,
+      )
       .join("\n");
     return `<h2>${context.text(section.heading)}</h2>\n<div class="faq">\n${items}\n</div>`;
   },
@@ -285,6 +313,18 @@ const SECTION_RENDERERS = {
 function renderSection(section, context) {
   const id = section.id ? ` id="${section.id}"` : "";
   return `<section${id} class="wrap section section-${section.type}">\n${SECTION_RENDERERS[section.type](section, context)}\n</section>`;
+}
+
+// A few headline numbers under the hero, each one stated in full further down.
+function renderFacts(page, context) {
+  if (!page.facts) return "";
+  const items = page.facts
+    .map(
+      (fact) =>
+        `<li><strong>${context.text(fact.value)}</strong><span>${context.text(fact.label)}</span></li>`,
+    )
+    .join("");
+  return `<ul class="wrap facts">${items}</ul>`;
 }
 
 function renderActions(page, context, release) {
@@ -438,7 +478,8 @@ ${renderHead(page, context, release)}
 ${renderHeader(context)}
 <main id="main">
 <section class="hero">
-<div class="wrap hero-copy">
+<div class="wrap hero-layout">
+<div class="hero-copy">
 <h1>${context.text(page.name)}<span class="tagline">${context.text(page.tagline)}</span></h1>
 <p class="promise">${context.text(page.promise)}</p>
 <div class="hero-actions">
@@ -446,10 +487,12 @@ ${renderHeader(context)}
 <a class="button" href="#how-it-works">${context.text(copy.howLabel)}</a>
 </div>
 </div>
-<figure class="wrap showcase">
-${image(context, page.figure.image, page.figure.alt, { sizes: "(min-width: 72rem) 70rem, 100vw", eager: true })}
+<figure class="showcase">
+${image(context, page.figure.image, page.figure.alt, { sizes: "(min-width: 72rem) 40rem, (min-width: 60rem) 55vw, 100vw", eager: true })}
 <figcaption>${context.text(page.figure.caption)}</figcaption>
 </figure>
+</div>
+${renderFacts(page, context)}
 </section>
 <section class="wrap section download" id="download">
 <div><h2>${context.text(copy.downloadLabel)}</h2>

@@ -35,13 +35,21 @@ lists all eight pages.
 - The cinematic hero uses `assets/cinema-light.webp`, an original generated
   decorative background. Product screenshots remain separate, unaltered images.
   The shared layout puts the product preview before the installer choices and
-  works without client-side scripts or motion.
-- Setup steps use alternating text and screenshots. Privacy and requirements
-  keep their heading and summary in a column that stays in view on wide
-  screens, beside two bordered panels. A panel item can fold its fine print
-  into a `<details>` element: give it `{ summary, details: [...] }` instead of
-  a string. Related products use open text columns. The mobile header keeps one
-  row: the source link moves to the footer and the language switch shortens.
+  works without client-side scripts or motion. Wide screens put the hero copy
+  beside the preview; phones keep the centred stack. A product page can list
+  `facts`, short figures shown in a strip under the hero; each must be stated
+  in full further down the page.
+- On product pages, setup steps and features are cards: each step shows its
+  screenshot, which becomes a thumbnail beside the text on phones. Guides keep
+  the reading list and the comparison table. Requirements keep their heading
+  and summary in a column that stays in view on wide screens, beside two
+  bordered panels. A section of panels that has `highlights` shows those
+  cards first and folds the panels under `foldLabel`, as Sub 1 privacy does. A
+  panel item can fold its fine print into a `<details>` element: give it
+  `{ summary, details: [...] }` instead of a string. Each FAQ answer folds
+  under its question, with the first one open. Related products use open text
+  columns. The mobile header keeps one row: the source link moves to the
+  footer and the language switch shortens.
   The footer contains repository and support links. Sub 1 downloads link to
   the separately downloaded translation model terms.
 - Sub 1 screenshots are the Store screenshots in

@@ -317,8 +317,12 @@ h1 {
   font-size: 0.9375rem;
 }
 
+.hero-layout {
+  display: grid;
+}
+
 .hero .showcase {
-  margin-block: clamp(2.5rem, 5vw, 4rem) 0;
+  margin: clamp(2.5rem, 5vw, 4rem) 0 0;
   padding: 0.5rem;
   border: 1px solid #484149;
   border-radius: 18px;
@@ -338,6 +342,67 @@ h1 {
 
 figcaption {
   padding: 0.75rem 0.75rem 0.25rem;
+  color: var(--text-3);
+  font-size: 0.875rem;
+}
+
+/* Wide screens put the copy beside the screenshot. Narrow screens keep the
+   centred stack, which reads best on a phone. */
+@media (min-width: 60rem) {
+  .hero-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(2.5rem, 4vw, 4rem);
+    align-items: center;
+  }
+
+  .hero-copy {
+    text-align: left;
+  }
+
+  .hero-layout .tagline {
+    max-width: none;
+    margin-inline: 0;
+    font-size: clamp(2.25rem, 3.1vw, 2.875rem);
+  }
+
+  .hero-actions {
+    justify-content: flex-start;
+  }
+
+  .hero .showcase {
+    margin-block: 0;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #0e0f12;
+  list-style: none;
+}
+
+.facts li {
+  padding: 1.25rem 1.5rem;
+  border-left: 1px solid var(--line);
+}
+
+.facts li:first-child {
+  border-left: 0;
+}
+
+.facts strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.facts span {
   color: var(--text-3);
   font-size: 0.875rem;
 }
@@ -385,54 +450,88 @@ h3 {
 
 .steps {
   display: grid;
-  gap: clamp(3rem, 7vw, 5.5rem);
-  margin-top: 3rem;
+  gap: 2.5rem;
+  margin-top: 2rem;
   padding: 0;
   list-style: none;
   counter-reset: step;
 }
 
 .steps li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: clamp(2rem, 7vw, 6rem);
-  align-items: center;
   counter-increment: step;
 }
 
-.step-copy::before {
-  content: "0" counter(step);
-  display: block;
-  margin-bottom: 1.25rem;
-  color: var(--text-3);
+.steps h3::before {
+  content: counter(step);
+  margin-right: 0.625rem;
+  color: var(--accent);
   font-family: var(--font-display);
-  font-size: 2.75rem;
-  font-weight: 300;
-  line-height: 1;
-  letter-spacing: -0.06em;
-}
-
-.steps h3 {
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  font-weight: 550;
-}
-
-.steps img {
-  width: 100%;
-}
-
-.steps li:nth-child(even):has(img) .step-copy {
-  order: 2;
-}
-
-.steps li:not(:has(img)) {
-  display: block;
-  max-width: 42rem;
 }
 
 .steps p {
-  margin-top: 1rem;
-  max-width: 28em;
+  margin-top: 0.5rem;
+}
+
+/* On product pages each step is a card: its screenshot, then what to do. */
+main:not(.guide) .steps,
+.cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+main:not(.guide) .steps li,
+.cards li {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #0e0f12;
+}
+
+main:not(.guide) .steps img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-bottom: 1px solid var(--line);
+}
+
+main:not(.guide) .step-copy,
+.cards li {
+  padding: 1.125rem 1.25rem 1.375rem;
+}
+
+main:not(.guide) .steps p,
+.cards p {
+  color: var(--text-2);
+  font-size: 0.9375rem;
+}
+
+.cards {
+  display: grid;
+  margin-top: 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cards p {
+  margin-top: 0.5rem;
+}
+
+.highlights li {
+  background: transparent;
+}
+
+.more {
+  margin-top: 1.5rem;
+}
+
+.more > summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.more .columns {
+  margin-top: 1.25rem;
 }
 
 .pairs {
@@ -475,6 +574,16 @@ h3 {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
   gap: 2rem 4rem;
   align-items: start;
+}
+
+/* With highlights, the section reads top to bottom and folds the columns. */
+.section-columns:has(> .highlights) {
+  display: block;
+}
+
+.section-columns:has(> .highlights) h2 {
+  font-size: clamp(1.625rem, 3.4vw, 2.25rem);
+  font-weight: 650;
 }
 
 /* The heading and its summary stay in view while the columns scroll past. */
@@ -536,19 +645,31 @@ h3 {
 }
 
 .faq {
-  display: grid;
-  margin-top: 2rem;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem 4rem;
-}
-
-.faq > div {
-  padding-top: 1.25rem;
+  max-width: 48rem;
+  margin-top: 1.5rem;
   border-top: 1px solid var(--line);
 }
 
+.faq > details {
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.faq summary {
+  cursor: pointer;
+}
+
+.faq summary::marker {
+  color: var(--text-3);
+}
+
+.faq summary h3 {
+  display: inline;
+  font-size: 1.0625rem;
+}
+
 .faq p {
-  margin-top: 0.5rem;
+  margin-top: 0.625rem;
 }
 
 .products {
@@ -644,23 +765,21 @@ h3 {
     .hero .showcase,
     .section > h2,
     .download > div,
-    .step-copy,
-    .steps img,
+    .steps > li,
+    .cards > li,
+    .facts,
     .columns > .panel,
-    .faq > div,
     .products > li {
       animation: content-arrive linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 85%;
     }
 
-    .steps img,
     .hero .showcase {
       animation-name: image-arrive;
     }
 
     .download > div:focus-within,
-    .faq > div:focus-within,
     .products > li:focus-within {
       animation: none;
     }
@@ -718,6 +837,22 @@ h3 {
 @media (max-width: 60rem) {
   .section-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .facts li:nth-child(3) {
+    border-left: 0;
+  }
+
+  .facts li:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .section-head {
@@ -789,8 +924,7 @@ h3 {
     border-radius: 12px;
   }
 
-  .download,
-  .faq {
+  .download {
     grid-template-columns: 1fr;
     gap: 1.75rem;
   }
@@ -803,19 +937,36 @@ h3 {
     flex-basis: auto;
   }
 
-  .steps,
-  .steps li,
+  main:not(.guide) .steps,
+  .cards,
   .columns,
   .products {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .steps li:nth-child(even):has(img) .step-copy {
-    order: 0;
+  /* A phone shows each step's screenshot as a thumbnail beside its text. */
+  main:not(.guide) .steps li {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
   }
 
-  .steps {
-    margin-top: 2.5rem;
+  main:not(.guide) .steps img {
+    height: 100%;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  main:not(.guide) .step-copy,
+  .cards li {
+    padding: 0.875rem 1rem;
+  }
+
+  .facts li {
+    padding: 1rem;
+  }
+
+  .facts strong {
+    font-size: 1.375rem;
   }
 
   .pairs thead {
@@ -894,7 +1045,6 @@ h3 {
   max-width: 42rem;
 }
 
-.guide .step-copy::before {
-  font-size: 1.5rem;
-  margin-bottom: 0.75rem;
+.guide .steps li {
+  max-width: 42rem;
 }

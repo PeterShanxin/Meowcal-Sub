@@ -55,6 +55,12 @@ export default {
       alt: "影片画面中，英文字幕 “The sea is quiet. We still have time.” 位于圈选区域内，下方的悬浮字幕显示中文译文“海面很平静，我们还有时间。”",
       caption: "截图展示应用界面，其中的字幕为编写的示例。",
     },
+    facts: [
+      { value: "22", label: "种语言的字幕可识别" },
+      { value: "36", label: "种语言可作译文" },
+      { value: "本机", label: "识别和翻译都在本机完成" },
+      { value: "免费", label: "开源，无订阅、无按次收费" },
+    ],
     sections: [
       {
         type: "steps",
@@ -85,8 +91,6 @@ export default {
         type: "pairs",
         id: "features",
         heading: "为观看而做",
-        termLabel: "你需要什么",
-        detailLabel: "Meowcal Sub 怎么做",
         items: [
           {
             term: "看懂画面里的字幕，不想再找字幕文件",
@@ -118,7 +122,19 @@ export default {
       {
         type: "columns",
         id: "privacy",
-        heading: "离线翻译与隐私",
+        heading: "隐私",
+        highlights: [
+          { title: "字幕和画面不上传", body: "画面捕获、文字识别、翻译和悬浮字幕都在本机完成。" },
+          {
+            title: "只在需要时联网",
+            body: "下载引擎、模型和识别包，检查更新，或你主动发送反馈时。",
+          },
+          {
+            title: "使用统计默认关闭",
+            body: "尚未发布。之后也只在你同意后发送摘要，不含字幕原文、译文和截图。",
+          },
+        ],
+        foldLabel: "完整说明",
         columns: [
           {
             title: "留在你的电脑上",
@@ -284,8 +300,6 @@ export default {
         type: "pairs",
         id: "features",
         heading: "功能",
-        termLabel: "任务",
-        detailLabel: "Meowcal Sub 2 怎么做",
         items: [
           {
             term: "找到为这部影片做好的翻译",

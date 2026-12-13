@@ -58,6 +58,12 @@ export default {
       alt: "A film scene with the Chinese subtitle “海面很平静，我们还有时间。” inside the selected area. The floating overlay below it shows the English translation “The sea is quiet. We still have time.”",
       caption: "Screenshots show the app interface with an authored sample subtitle.",
     },
+    facts: [
+      { value: "22", label: "subtitle languages it can read" },
+      { value: "36", label: "languages to translate into" },
+      { value: "On your PC", label: "reading and translation run locally" },
+      { value: "Free", label: "open source, no subscription or per-use fee" },
+    ],
     sections: [
       {
         type: "steps",
@@ -88,8 +94,6 @@ export default {
         type: "pairs",
         id: "features",
         heading: "Made for watching",
-        termLabel: "What you need",
-        detailLabel: "What Meowcal Sub does",
         items: [
           {
             term: "Translate visible subtitles without finding a separate subtitle file",
@@ -125,7 +129,22 @@ export default {
       {
         type: "columns",
         id: "privacy",
-        heading: "Offline translation and privacy",
+        heading: "Privacy",
+        highlights: [
+          {
+            title: "Subtitles and video are not uploaded",
+            body: "Capture, text recognition, translation, and the overlay all run on your PC.",
+          },
+          {
+            title: "Online only when needed",
+            body: "To download the engine, models, and reader packs, check for updates, or send feedback you choose to send.",
+          },
+          {
+            title: "Usage statistics are off by default",
+            body: "Not released yet. When they ship, a summary is sent only after you agree, without subtitle text, translations, or screenshots.",
+          },
+        ],
+        foldLabel: "Full details",
         columns: [
           {
             title: "Stays on your PC",
@@ -298,8 +317,6 @@ export default {
         type: "pairs",
         id: "features",
         heading: "What it does",
-        termLabel: "Task",
-        detailLabel: "What Meowcal Sub 2 does",
         items: [
           {
             term: "Find a translation made for your film",
