@@ -48,6 +48,7 @@ async function openApp(settings, url = "/", desktop = false, snapshot = null) {
         get_display_context: { multipleDisplays: false, region },
         get_area_selection_request: { startTranslation: true },
         get_selector_snapshot: snapshot ? { imageUrl: snapshot, selectionId: 1 } : null,
+        get_subtitle_plate: {},
         is_translation_running: false,
         show_main_after_setup: null,
         set_overlay_click_through: null,
@@ -185,9 +186,17 @@ try {
       globalThis.window.captureListeners.has("overlay-settings-updated"),
     );
     await overlay.page.evaluate(
-      async ({ source, translation }) => {
-        await globalThis.window.__TAURI__.event.emit("overlay-visibility", true);
-        await globalThis.window.__TAURI__.event.emit("translation-update", {
+      async ({ source, translation, settings }) => {
+        const { emit } = globalThis.window.__TAURI__.event;
+        await emit("overlay-visibility", true);
+        await emit("overlay-session-started", {
+          sessionId: 1,
+          sourceLanguage: settings.sourceLanguage,
+          targetLanguage: settings.targetLanguage,
+        });
+        await emit("translation-update", {
+          sessionId: 1,
+          updateId: 1,
           original: source,
           translated: translation,
           timestamp: Date.now(),
@@ -196,7 +205,7 @@ try {
           warnings: [],
         });
       },
-      { source, translation },
+      { source, translation, settings },
     );
     await expect(overlay.page.locator("#subtitle-text")).toHaveText(translation);
     await expect(overlay.page.locator("#subtitle-container")).toBeVisible();
