@@ -1,6 +1,6 @@
 # Product site
 
-The site at <https://petershanxin.github.io/Meowcal-Sub/> introduces Meowcal Sub
+The site at <https://meowcal.shanxin.dev/> introduces Meowcal Sub
 and Meowcal Sub 2 in English and Simplified Chinese:
 
 | Page | English | 简体中文 |
@@ -88,23 +88,36 @@ published release.
 ## Publishing
 
 [`pages.yml`](../.github/workflows/pages.yml) builds the site for pull requests
-that touch it and publishes on a push to `main`. Pages must use **GitHub
-Actions** as its source in the repository settings.
+that touch it and publishes on a push to `main`, to two places:
+
+- GitHub Pages at `https://petershanxin.github.io/Meowcal-Sub/`. Pages must use
+  **GitHub Actions** as its source in the repository settings.
+- The Cloudflare Worker `meowcal-site` ([`wrangler.jsonc`](wrangler.jsonc)),
+  served at `https://meowcal.shanxin.dev/`, the canonical address, which
+  mainland China can reach. That job runs only once the repository variable
+  `SITE_CLOUDFLARE_ACCOUNT_ID` and the secret `SITE_CLOUDFLARE_API_TOKEN` (a
+  token with Workers Scripts: Edit and Workers Routes: Edit for the
+  `shanxin.dev` zone) exist.
+
+The download links include the mainland mirror at `https://dl.shanxin.dev/`,
+filled in by `scripts/site/render.mjs` from the release version.
 
 [`google4bfbcf53cdd665f4.html`](google4bfbcf53cdd665f4.html) verifies the site
 in Google Search Console for the property
-`https://petershanxin.github.io/Meowcal-Sub/`. Keep it: removing the file ends
+`https://petershanxin.github.io/Meowcal-Sub/`. Keep it while that address is
+served. The canonical address needs its own property, verified by a DNS record
+for `shanxin.dev`. Keep it: removing the file ends
 the verification. Search Console is also where the sitemap is submitted and
 where query, impression, and click data for the site is read.
 
-A project site cannot serve `robots.txt`: crawlers read that file only at the
-host root, `petershanxin.github.io/robots.txt`, which belongs to a different
-repository. The site therefore relies on the default of being crawlable, and
-`robots.txt` cannot announce the sitemap.
+On GitHub Pages a project site cannot serve `robots.txt`: crawlers read that
+file only at the host root, which belongs to a different repository. The site
+therefore relies on the default of being crawlable. The Cloudflare host could
+serve one; the site does not add it yet.
 
 ## Search measurement
 
-Submit `https://petershanxin.github.io/Meowcal-Sub/sitemap.xml` in Search Console
+Submit `https://meowcal.shanxin.dev/sitemap.xml` in Search Console
 and Bing Webmaster Tools after publication. Inspect each new canonical URL;
 record the selected canonical, last crawl, indexing status, and inspection date.
 Review search impressions and clicks by page, language, and branded versus

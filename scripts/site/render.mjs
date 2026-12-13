@@ -10,8 +10,11 @@ import en from "./content.en.mjs";
 import zhCN from "./content.zh-CN.mjs";
 import guidesEn from "./guides.en.mjs";
 import guidesZhCN from "./guides.zh-CN.mjs";
+import { MIRROR_BASE_URL } from "../mirror-location.mjs";
 
-export const SITE_URL = "https://petershanxin.github.io/Meowcal-Sub/";
+// The canonical home, served from Cloudflare so it loads in mainland China.
+// The GitHub Pages copy carries the same pages and points search engines here.
+export const SITE_URL = "https://meowcal.shanxin.dev/";
 export const CONTENT = { en: { ...en, ...guidesEn }, "zh-CN": { ...zhCN, ...guidesZhCN } };
 export const IMAGE_WIDTHS = [800, 1600];
 
@@ -119,11 +122,17 @@ export function readSub1Release(readme) {
     throw new Error("README.md links x64 and ARM64 installers from different releases.");
   }
   const { version } = found.x64;
+  // The same installers on the mainland-friendly mirror, which copies every
+  // published release; see .github/workflows/mirror-release.yml.
+  const mirror = (architecture) =>
+    `${MIRROR_BASE_URL}/v${version}/Meowcal.Sub_${version}_${architecture}-setup.exe`;
   return {
     version,
     x64: found.x64.url,
     arm64: found.arm64.url,
     notes: `${SUB1_REPO}/releases/tag/v${version}`,
+    mirrorX64: mirror("x64"),
+    mirrorArm64: mirror("arm64"),
   };
 }
 
@@ -145,7 +154,12 @@ function pageContext(pageId, locale, release) {
   const root = "../".repeat(path.split("/").length - 1);
   const values =
     product === "sub1"
-      ? { version: release.version, notes: release.notes }
+      ? {
+          version: release.version,
+          notes: release.notes,
+          mirrorX64: release.mirrorX64,
+          mirrorArm64: release.mirrorArm64,
+        }
       : { version: SUB2_VERSION };
 
   const context = {

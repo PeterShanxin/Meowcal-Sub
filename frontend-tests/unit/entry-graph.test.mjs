@@ -14,6 +14,9 @@ describe("main and setup entry graph", () => {
     expect(html).not.toContain("main.js");
     expect(entry).toContain("../ui/meowcal-app");
     expect(entry).toContain("../scripts/tauri-bridge.js");
+    expect(entry.indexOf("../scripts/update-sources.js")).toBeGreaterThan(
+      entry.indexOf("../scripts/tauri-bridge.js"),
+    );
     expect(entry).not.toMatch(/BackendStatusPresentation|TranslationStart|main\.js/);
   });
 

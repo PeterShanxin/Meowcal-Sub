@@ -205,7 +205,14 @@ export function deriveUpdatePresentation(
 }
 
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
-export const UPDATE_CHECK_TIMEOUT_MS = 10_000;
+/**
+ * Each update source (GitHub, then the release mirror when GitHub fails) gets
+ * this long to answer. The whole check gets both, plus a little for the IPC
+ * round trips, so the mirror is still asked when GitHub hangs instead of
+ * refusing.
+ */
+export const UPDATE_SOURCE_TIMEOUT_MS = 8_000;
+export const UPDATE_CHECK_TIMEOUT_MS = 2 * UPDATE_SOURCE_TIMEOUT_MS + 2_000;
 
 export type UpdateCheckIntent = "manual" | "automatic";
 export type UpdateCheckErrorKind = "timeout" | "network" | "unknown";

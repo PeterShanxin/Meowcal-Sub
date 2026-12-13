@@ -167,7 +167,7 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Inference recovery (`recoverInference`, `ready` retry) | 120 s, serialized | New and queued translations are skipped while it runs; failure starts the 30/60/120/300 s retry schedule. |
 | Core `ready` | 110 s in Core | `READY_TIMEOUT`; the app discards that Core process. |
 | Core `complete` | `timeoutMs` 1–90000 | Error reply; the app's own deadline is shorter. |
-| Update metadata check | 10 s | The check fails; download and installation have no such deadline. |
+| Update metadata check | 8 s per source, 18 s overall | GitHub, then the mirror; the check fails when both do. Download and installation have no such deadline. |
 | Core model download (unreleased) | 8 s to connect; 20 s without data; up to 3 attempts; resume the primary once only if data arrived | Use Tencent’s pinned Hugging Face and ModelScope artifacts. Do not combine partials from different sources. Verify size and SHA-256 before promoting the candidate. |
 | Core runtime provisioning | Packaged Core (unreleased) uses its verified base runtime in the package; source builds without it use 20 s to connect, 45 s without data, up to 3 attempts | Setup verifies the runtime archive before extraction. Only the source-build download path needs GitHub; optional accelerator downloads are unchanged. |
 | Healthy empty recognition | 15 s | The overlay shows **Waiting for subtitles…** until text returns. |
@@ -429,7 +429,8 @@ Shared contracts have one owner before parallel decomposition begins:
   `config_save::update_live` on blocking workers; capture state is published
   before releasing that lock so a settings save reads the committed selection.
 - Commands and events: Rust payload types are canonical.
-  `tauri-bridge.js` is the single frontend transport adapter. A command or event
+  `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
+  adds its `updates` surface in the main window. A command or event
   change updates Rust, bridge mapping, browser parity or explicit limitation,
   and contract tests in the same pull request.
   `src-tauri/tests/command_contracts.rs` pins command payload shapes from
@@ -507,7 +508,12 @@ Shared contracts have one owner before parallel decomposition begins:
   still transitions to `error` on preparation failure.
 - Product version: `src-tauri/tauri.conf.json` is the product version record.
   `package.json` and `src-tauri/Cargo.toml` are synchronized mirrors.
-- Update checks: `ui/update-controller.ts` owns a ten-second metadata deadline.
+- Update checks: `ui/update-controller.ts` owns an 18-second metadata deadline
+  and gives each source 8 seconds. The GitHub feed is checked first. When that
+  check or the installer download fails, `update_mirror.rs` checks the mirror
+  manifest at `dl.shanxin.dev` (written by `mirror-release.yml`), and the bridge
+  installs from it only when it offers the same version after a failed download.
+  Both feeds carry the same signatures, verified against the same public key.
   Manual checks join an existing automatic check's remaining deadline. Late
   results cannot replace a retry, and unused update resources are closed.
   Download and installation do not use the metadata deadline.

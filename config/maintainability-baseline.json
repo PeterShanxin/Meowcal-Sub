@@ -48,6 +48,8 @@
     "src/ui/theme.ts",
     "scripts/allocate-port.mjs",
     "scripts/build-updater-manifest.mjs",
+    "scripts/release-mirror.mjs",
+    "scripts/mirror-location.mjs",
     "scripts/commit-contract.mjs",
     "scripts/dependabot-update-risk.mjs",
     "scripts/doc-links.mjs",

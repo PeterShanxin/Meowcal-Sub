@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe("update check deadline", () => {
-  it("ends a hung metadata check at ten seconds and enables retry", async () => {
+  it("ends a hung metadata check at the whole-check deadline and enables retry", async () => {
     const first = deferred<PendingUpdate | null>();
     const check = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce(null);
     const { controller, patches } = harness(check);
@@ -66,7 +66,8 @@ describe("update check deadline", () => {
       action: "check",
       actionDisabled: false,
     });
-    expect(check).toHaveBeenCalledWith({ timeout: 10_000 });
+    expect(UPDATE_CHECK_TIMEOUT_MS).toBe(18_000);
+    expect(check).toHaveBeenCalledWith({ timeout: 8_000 });
     await controller.check();
     expect(patches.at(-1)?.update?.kind).toBe("upToDate");
     expect(check).toHaveBeenCalledTimes(2);
@@ -79,7 +80,7 @@ describe("update check deadline", () => {
     await vi.advanceTimersByTimeAsync(8_000);
     expect(patches).toEqual([]);
     const manual = controller.check();
-    await vi.advanceTimersByTimeAsync(1_999);
+    await vi.advanceTimersByTimeAsync(UPDATE_CHECK_TIMEOUT_MS - 8_001);
     expect(patches.at(-1)?.update?.kind).toBe("checking");
     await vi.advanceTimersByTimeAsync(1);
     await Promise.all([automatic, manual]);
@@ -106,7 +107,7 @@ describe("update check deadline", () => {
         source: "automatic",
         intent: "manual",
         phase: "finished",
-        elapsedMs: 10_000,
+        elapsedMs: UPDATE_CHECK_TIMEOUT_MS,
         result: "timeout",
         errorKind: "timeout",
       }),
@@ -122,7 +123,7 @@ describe("update check deadline", () => {
     const { controller, patches } = harness(check);
     await controller.check("automatic");
     const next = controller.check("automatic");
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(UPDATE_CHECK_TIMEOUT_MS);
     await next;
     expect(patches.map((patch) => patch.update?.kind)).toEqual(["available"]);
     await controller.install();
@@ -137,7 +138,7 @@ describe("update check deadline", () => {
       const check = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
       const { controller, patches } = harness(check);
       const old = controller.check();
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(UPDATE_CHECK_TIMEOUT_MS);
       await old;
       const retry = controller.check();
       const stale = update("9.0.0");

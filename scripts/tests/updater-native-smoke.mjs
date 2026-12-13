@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { expect } from "@playwright/test";
 import { formatUpdateFeedNotes } from "../../src/ui/update-notes.ts";
 
-/** Intercept only update checks, before startup can start a real feed request. */
+/** Intercept only update checks, before startup can start a real feed request.
+ * The bridge publishes first and update-sources.js attaches `updates` after it. */
 export async function installUpdaterFixture(page) {
   await page.addInitScript(() => {
     const fixture = { announcement: null, delivered: 0 };
@@ -16,18 +17,31 @@ export async function installUpdaterFixture(page) {
           writable: true,
           value: bridge,
         });
-        if (bridge.isBrowserMode() || !bridge.updates) return;
-        bridge.updates.check = async () => {
-          if (!fixture.announcement) return null;
-          fixture.delivered += 1;
-          return {
-            ...fixture.announcement,
-            close: async () => {},
-            install: async () => {
-              throw Error("The updater smoke must not install anything");
-            },
+        if (bridge.isBrowserMode()) return;
+        const intercept = (updates) => {
+          updates.check = async () => {
+            if (!fixture.announcement) return null;
+            fixture.delivered += 1;
+            return {
+              ...fixture.announcement,
+              close: async () => {},
+              install: async () => {
+                throw Error("The updater smoke must not install anything");
+              },
+            };
           };
         };
+        // update-sources.js adds `updates` after the bridge is published.
+        let updates;
+        Object.defineProperty(bridge, "updates", {
+          configurable: true,
+          enumerable: true,
+          get: () => updates,
+          set(value) {
+            updates = value;
+            if (value) intercept(value);
+          },
+        });
       },
     });
   });

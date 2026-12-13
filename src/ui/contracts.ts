@@ -217,7 +217,10 @@ export interface PendingUpdate {
 
 export interface UpdatesApi {
   currentVersion(): Promise<string>;
-  /** `null` means the endpoint answered and nothing newer exists. */
+  /**
+   * `null` means a source answered and nothing newer exists. `timeout` bounds
+   * each source: GitHub, then the release mirror if GitHub fails.
+   */
   check(options: { timeout: number }): Promise<PendingUpdate | null>;
   restart(): Promise<void>;
 }

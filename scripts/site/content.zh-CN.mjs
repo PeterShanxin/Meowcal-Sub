@@ -43,6 +43,8 @@ export default {
           href: `${SUB1_REPO}/blob/main/LICENSE-NOTICE.md#separately-downloaded-translation-model`,
         },
         { label: "更新说明与全部安装文件", href: "{notes}" },
+        { label: "国内镜像下载 x64", href: "{mirrorX64}" },
+        { label: "国内镜像下载 ARM64", href: "{mirrorArm64}" },
         { label: "使用指南", href: `${SUB1_REPO}/blob/main/docs/USAGE.zh-CN.md` },
         { label: "源代码", href: `${SUB1_REPO}/blob/main/README.zh-CN.md` },
       ],
