@@ -23,7 +23,7 @@ const SUB2_REPO = "https://github.com/PeterShanxin/Meowcal-Sub-2";
 const SUB1_STORE_URL = "https://apps.microsoft.com/detail/9NNK2X23VLWT";
 const SUB2_STORE_URL = "https://apps.microsoft.com/detail/9NH782JNLWJP";
 // The Sub 2 release that the Sub 2 copy and screenshot describe.
-const SUB2_VERSION = "0.4.0";
+const SUB2_VERSION = "0.4.3";
 
 const LOCALE_PATHS = { en: "", "zh-CN": "zh-CN/" };
 export const PAGE_PATHS = {
@@ -238,15 +238,24 @@ const SECTION_RENDERERS = {
   },
 
   columns: (section, context) => {
+    // A detailed item folds its fine print behind a short summary, so the
+    // column stays scannable and still works without JavaScript.
+    const listItem = (item) =>
+      typeof item === "string"
+        ? `<li>${context.rich(item)}</li>`
+        : `<li><details><summary>${context.rich(item.summary)}</summary>` +
+          item.details.map((detail) => `<p>${context.rich(detail)}</p>`).join("") +
+          `</details></li>`;
     const columns = section.columns
       .map((column) => {
-        const items = column.items.map((item) => `<li>${context.rich(item)}</li>`).join("");
+        const items = column.items.map(listItem).join("");
         return `<div class="panel"><h3>${context.text(column.title)}</h3><ul>${items}</ul></div>`;
       })
       .join("\n");
     return (
-      `<h2>${context.text(section.heading)}</h2>\n<div class="columns">\n${columns}\n</div>\n` +
-      `<p class="note">${context.rich(section.body)}</p>`
+      `<div class="section-head"><h2>${context.text(section.heading)}</h2>\n` +
+      `<p class="note">${context.rich(section.body)}</p></div>\n` +
+      `<div class="columns">\n${columns}\n</div>`
     );
   },
 
@@ -395,8 +404,8 @@ function renderHeader(context) {
 <a class="brand" href="${context.page("sub1")}"${current("sub1")}><img src="${context.asset(PRODUCTS.sub1.mark)}" width="28" height="28" alt="">${context.text(copy.sub1.navName)}</a>
 <nav aria-label="${context.text(copy.navLabel)}">
 <a href="${context.page("sub2")}"${current("sub2")}>${context.text(copy.sub2.navName)}</a>
-<a href="${PRODUCTS[context.product].repository}">${context.text(copy.source)}</a>
-<a class="language" href="${context.page(context.pageId, otherLocale)}" lang="${other.lang}" hreflang="${other.lang}" aria-label="${context.text(copy.languageLabel)}: ${other.languageName}">${other.languageName}</a>
+<a class="source" href="${PRODUCTS[context.product].repository}">${context.text(copy.source)}</a>
+<a class="language" href="${context.page(context.pageId, otherLocale)}" lang="${other.lang}" hreflang="${other.lang}" aria-label="${context.text(copy.languageLabel)}: ${other.languageName}"><span class="full">${other.languageName}</span><span class="short" aria-hidden="true">${other.languageShort}</span></a>
 </nav>
 </div>
 </header>`;

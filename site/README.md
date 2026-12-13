@@ -36,8 +36,12 @@ lists all eight pages.
   decorative background. Product screenshots remain separate, unaltered images.
   The shared layout puts the product preview before the installer choices and
   works without client-side scripts or motion.
-- Setup steps use alternating text and screenshots. Privacy, requirements and
-  related products use open text columns without card backgrounds or borders.
+- Setup steps use alternating text and screenshots. Privacy and requirements
+  keep their heading and summary in a column that stays in view on wide
+  screens, beside two bordered panels. A panel item can fold its fine print
+  into a `<details>` element: give it `{ summary, details: [...] }` instead of
+  a string. Related products use open text columns. The mobile header keeps one
+  row: the source link moves to the footer and the language switch shortens.
   The footer contains repository and support links. Sub 1 downloads link to
   the separately downloaded translation model terms.
 - Sub 1 screenshots are the Store screenshots in
