@@ -315,18 +315,6 @@ function renderSection(section, context) {
   return `<section${id} class="wrap section section-${section.type}">\n${SECTION_RENDERERS[section.type](section, context)}\n</section>`;
 }
 
-// A few headline numbers under the hero, each one stated in full further down.
-function renderFacts(page, context) {
-  if (!page.facts) return "";
-  const items = page.facts
-    .map(
-      (fact) =>
-        `<li><strong>${context.text(fact.value)}</strong><span>${context.text(fact.label)}</span></li>`,
-    )
-    .join("");
-  return `<ul class="wrap facts">${items}</ul>`;
-}
-
 function renderActions(page, context, release) {
   const targets = {
     x64: { href: release.x64, primary: true },
@@ -353,6 +341,18 @@ function renderActions(page, context, release) {
     `<div class="actions">\n${buttons}\n</div>\n` +
     `<p class="meta">${context.text(page.actions.meta)}</p>\n<ul class="links">${links}</ul>`
   );
+}
+
+// A few headline numbers under the hero, each one stated in full further down.
+function renderFacts(page, context) {
+  if (!page.facts) return "";
+  const items = page.facts
+    .map(
+      (fact) =>
+        `<li><strong>${context.text(fact.value)}</strong><span>${context.text(fact.label)}</span></li>`,
+    )
+    .join("");
+  return `<ul class="wrap facts">${items}</ul>`;
 }
 
 function structuredData(page, context, release) {
