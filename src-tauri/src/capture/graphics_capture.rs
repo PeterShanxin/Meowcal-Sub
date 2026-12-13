@@ -139,9 +139,8 @@ impl ScreenCaptureSession {
             CaptureError::GraphicsCaptureError(format!("Failed to create capture session: {}", e))
         })?;
 
-        // Hiding the capture border needs build 20348 or later (Windows 11).
-        // On Windows 10 this call fails and capture continues with the yellow
-        // border; the Home screen explains that once (see `border_shown`).
+        // Hiding the border needs build 20348 (Windows 11). On Windows 10 this fails,
+        // capture keeps the yellow border, and Home explains it once (`border_shown`).
         match session.SetIsBorderRequired(false) {
             Ok(_) => info!("✅ Screen capture border disabled"),
             Err(e) => warn!(

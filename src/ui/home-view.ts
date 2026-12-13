@@ -18,13 +18,13 @@ import {
 import "./language-pair-picker";
 import "./usage-statistics";
 import { SETUP_DONE_KEY } from "./setup-plan";
-import { showsCaptureBorderHint } from "./capture-border-hint";
+import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
 import type { LanguageSide } from "./language-search";
 
 interface HomeActions {
   onInstallReader(): void;
   onDismissReader(): void;
-  onAcknowledgeCaptureBorder(): void;
+  onCaptureBorderAcknowledged(): void;
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
@@ -189,7 +189,10 @@ export function renderHome(
                 <button
                   type="button"
                   class="link-button"
-                  @click=${actions.onAcknowledgeCaptureBorder}
+                  @click=${() => {
+                    acknowledgeCaptureBorderHint();
+                    actions.onCaptureBorderAcknowledged();
+                  }}
                 >
                   ${t("Got it")}
                 </button>

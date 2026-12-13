@@ -10,7 +10,6 @@ import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome } from "./home-view";
 import { icon } from "./icons";
 import { dismissalKey, profiles } from "./recognition";
-import { acknowledgeCaptureBorderHint } from "./capture-border-hint";
 import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
 import type { SettingsSection } from "./settings-sections";
@@ -184,10 +183,7 @@ export class MeowcalApp extends LitElement {
         localStorage.setItem(dismissalKey(snapshot.settings.sourceLanguage), "1");
         this.requestUpdate();
       },
-      onAcknowledgeCaptureBorder: () => {
-        acknowledgeCaptureBorderHint();
-        this.requestUpdate();
-      },
+      onCaptureBorderAcknowledged: () => this.requestUpdate(),
       onStartSaved: () => void this.controller.start(true),
       onReport: () => this.showFeedback(true),
       onStopAndRepair: () => void this.stopAndRepair(),
