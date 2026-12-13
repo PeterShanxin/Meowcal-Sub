@@ -14,30 +14,41 @@
   //
   // GitHub is asked first. When it cannot be reached, or its download fails,
   // the release mirror (`check_mirror_update`) is asked for the same release.
-  // The mirror serves GitHub's own signatures, and the updater verifies every
-  // package against the release key whichever source delivered it.
+  // The mirror serves GitHub's own signatures, and every package is verified
+  // against the release key whichever source delivered it.
+  //
+  // Packages are fetched by `download_update` rather than the plugin's own
+  // download, which applies the check's timeout to the whole transfer.
+  // `download_update` resumes a dropped connection where it stopped.
   const updater = () => window.__TAURI__?.updater;
   const bridge = window.TauriBridge;
   if (!bridge?.isTauri || !updater()) {
     return;
   }
+  const core = () => window.__TAURI__.core;
   const checkMirror = async (timeout) => {
-    const metadata = await window.__TAURI__.core.invoke("check_mirror_update", {
+    const metadata = await core().invoke("check_mirror_update", {
       timeoutMs: timeout,
     });
     return metadata ? new (updater().Update)(metadata) : null;
   };
+  const download = (update, onProgress) => {
+    const onEvent = new (core().Channel)();
+    onEvent.onmessage = onProgress;
+    return core().invoke("download_update", { rid: update.rid, onEvent });
+  };
   const pendingUpdate = (update, timeout, fromMirror) => ({
     version: update.version,
     notes: update.body || null,
-    // Download requests have their own lifetime, separate from the check timeout.
     install: async (onProgress) => {
-      if (fromMirror) {
-        return update.downloadAndInstall(onProgress);
-      }
+      let source = update;
+      let packageRid;
       try {
-        await update.download(onProgress);
+        packageRid = await download(update, onProgress);
       } catch (downloadError) {
+        if (fromMirror) {
+          throw downloadError;
+        }
         // Only the version the user agreed to install may come from
         // the mirror; anything else keeps the GitHub failure.
         const mirrored = await checkMirror(timeout).catch(() => null);
@@ -45,9 +56,13 @@
           await mirrored?.close().catch(() => {});
           throw downloadError;
         }
-        return mirrored.downloadAndInstall(onProgress);
+        source = mirrored;
+        packageRid = await download(mirrored, onProgress).catch(async (mirrorError) => {
+          await mirrored.close().catch(() => {});
+          throw mirrorError;
+        });
       }
-      return update.install();
+      return core().invoke("install_update", { rid: source.rid, packageRid });
     },
     close: () => update.close(),
   });

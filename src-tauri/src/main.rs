@@ -146,6 +146,8 @@ fn main() {
             meowcal_sub::portable_updates::check_portable_update,
             meowcal_sub::portable_updates::open_portable_update,
             meowcal_sub::update_mirror::check_mirror_update,
+            meowcal_sub::update_download::download_update,
+            meowcal_sub::update_download::install_update,
         ])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
