@@ -22,7 +22,7 @@ foreach ($arch in @('x64', 'arm64')) {
             $identity.Publisher -cne 'CN=FCD37627-8F13-4157-933C-E729F9F08408' -or
             $identity.Version -ne $StoreVersion -or $identity.ProcessorArchitecture -ne $arch -or
             $manifest.Package.Properties.PublisherDisplayName -cne 'Shanxin Li' -or
-            $manifest.Package.Dependencies.TargetDeviceFamily.MinVersion -ne '10.0.22000.0') {
+            $manifest.Package.Dependencies.TargetDeviceFamily.MinVersion -ne '10.0.19045.0') {
             throw 'Store identity, version or target architecture mismatch'
         }
         if ($archive.GetEntry('AppxSignature.p7x')) { throw 'Expected unsigned Store package' }
