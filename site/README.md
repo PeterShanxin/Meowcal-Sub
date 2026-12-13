@@ -10,7 +10,7 @@ and Meowcal Sub 2 in English and Simplified Chinese:
 | Translate visible subtitles | `/guides/translate-hardcoded-subtitles/` | `/zh-CN/guides/translate-hardcoded-subtitles/` |
 | Choose an app | `/compare/meowcal-sub-vs-sub-2/` | `/zh-CN/compare/meowcal-sub-vs-sub-2/` |
 
-It is static HTML with no JavaScript. Each page carries its own title,
+It is static HTML with no client-side JavaScript. Each page carries its own title,
 description, canonical URL, and language alternates. Product pages use
 `SoftwareApplication` structured data; guides use `WebPage`. `sitemap.xml`
 lists all eight pages.
@@ -99,8 +99,13 @@ that touch it and publishes on a push to `main`, to two places:
   token with Workers Scripts: Edit and Workers Routes: Edit for the
   `shanxin.dev` zone) exist.
 
-The download links include the mainland mirror at `https://dl.shanxin.dev/`,
-filled in by `scripts/site/render.mjs` from the release version.
+The x64 and ARM64 buttons on both copies link to
+`https://meowcal.shanxin.dev/download/x64` and `/download/arm64`.
+[`scripts/site/worker.js`](../scripts/site/worker.js) answers those two paths, and only those, with a
+redirect: visitors that Cloudflare places in mainland China, or cannot place,
+go to the mirror at `https://dl.shanxin.dev/`; everyone else goes to the GitHub
+release. The build writes both installer addresses for the release to
+`downloads.json`, which is where the Worker reads them.
 
 [`google4bfbcf53cdd665f4.html`](google4bfbcf53cdd665f4.html) verifies the site
 in Google Search Console for the property

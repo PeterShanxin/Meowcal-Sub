@@ -45,6 +45,8 @@
         'check_store_update',
         'check_portable_update',
         'check_mirror_update',
+        'download_update',
+        'install_update',
         'open_portable_update',
         'open_store_listing',
     ];

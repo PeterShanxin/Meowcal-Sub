@@ -125,6 +125,8 @@ pub mod system_info;
 pub mod portable_updates;
 pub mod store_updates;
 pub mod update_diagnostics;
+/// Resumable download of an in-app update package
+pub mod update_download;
 /// Quiescing the app so an update installer can replace its files
 pub mod update_handoff;
 pub mod update_mirror;

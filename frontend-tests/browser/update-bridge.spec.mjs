@@ -183,60 +183,61 @@ test("the Store update row checks the Store and opens its listing instead of ins
   ).toHaveCount(0);
 });
 
-// A stand-in for the updater plugin's global API and the `check_mirror_update`
-// command. `github` and `mirror` say how each source behaves: "update",
-// "current", "fails", or for GitHub "downloadFails".
+// A stand-in for the updater plugin's global API and the app's update
+// commands. `github` and `mirror` say how each source behaves: "update",
+// "current", "fails", or "downloadFails".
 async function installUpdaterStub(page, { github, mirror, mirrorVersion = "0.9.1" }) {
   await page.setContent("<!doctype html><title>Updater bridge</title><body></body>");
   await page.evaluate(
     ({ github, mirror, mirrorVersion }) => {
       window.updateCalls = [];
       const record = (call) => window.updateCalls.push(call);
+      const sources = { 3: "github", 7: "mirror" };
+      const behaviour = { github, mirror };
       class Update {
-        constructor(metadata, source) {
-          this.source = source;
+        constructor(metadata) {
+          this.rid = metadata.rid;
           this.version = metadata.version;
           this.body = metadata.body;
         }
-        async download(onEvent) {
-          record({ command: "download", source: this.source });
-          if (this.source === "github" && github === "downloadFails") {
-            throw new Error("error sending request");
-          }
-          onEvent({ event: "Finished" });
-        }
-        async install() {
-          record({ command: "install", source: this.source });
-        }
-        async downloadAndInstall(onEvent) {
-          record({ command: "downloadAndInstall", source: this.source });
-          onEvent({ event: "Finished" });
-        }
         async close() {
-          record({ command: "close", source: this.source });
+          record({ command: "close", source: sources[this.rid] });
         }
       }
-      class MirrorUpdate extends Update {
-        constructor(metadata) {
-          super(metadata, "mirror");
-        }
+      class Channel {
+        onmessage = () => {};
       }
       window.__TAURI__ = {
         core: {
+          Channel,
           async invoke(command, args) {
-            record({ command, args });
-            if (command !== "check_mirror_update") return undefined;
-            if (mirror === "fails") throw new Error("Could not check the update mirror.");
-            return mirror === "update" ? { rid: 7, version: mirrorVersion, body: "Fixes" } : null;
+            if (command === "check_mirror_update") {
+              record({ command, args });
+              if (mirror === "fails") throw new Error("Could not check the update mirror.");
+              return mirror === "current"
+                ? null
+                : { rid: 7, version: mirrorVersion, body: "Fixes" };
+            }
+            const source = sources[args.rid];
+            if (command === "download_update") {
+              record({ command, source, channel: args.onEvent instanceof Channel });
+              if (behaviour[source] === "downloadFails") {
+                throw new Error(`Could not download the update from ${source}.`);
+              }
+              args.onEvent.onmessage({ event: "Finished" });
+              return 100 + args.rid;
+            }
+            record({ command, source, packageRid: args.packageRid });
+            return undefined;
           },
         },
         updater: {
-          Update: MirrorUpdate,
+          Update,
           async check(options) {
             record({ command: "check", args: options });
             if (github === "fails") throw new Error("error sending request for url");
             if (github === "current") return null;
-            return new Update({ version: "0.9.1", body: "Fixes" }, "github");
+            return new Update({ rid: 3, version: "0.9.1", body: "Fixes" });
           },
         },
       };
@@ -265,17 +266,19 @@ async function checkAndInstall(page) {
   });
 }
 
-test("the updater limits metadata checks while downloads keep their own lifetime", async ({
-  page,
-}) => {
+const githubCheck = { command: "check", args: { timeout: 8_000 } };
+const mirrorCheck = { command: "check_mirror_update", args: { timeoutMs: 8_000 } };
+const downloadFrom = (source) => ({ command: "download_update", source, channel: true });
+
+test("the app downloads the package and installs the verified bytes it kept", async ({ page }) => {
   await installUpdaterStub(page, { github: "update", mirror: "update" });
   expect(await checkAndInstall(page)).toEqual({
     version: "0.9.1",
     progress: [{ event: "Finished" }],
     calls: [
-      { command: "check", args: { timeout: 8_000 } },
-      { command: "download", source: "github" },
-      { command: "install", source: "github" },
+      githubCheck,
+      downloadFrom("github"),
+      { command: "install_update", source: "github", packageRid: 103 },
       { command: "close", source: "github" },
     ],
   });
@@ -286,7 +289,7 @@ test("an install that is already current on GitHub never asks the mirror", async
   expect(await checkAndInstall(page)).toEqual({
     version: null,
     progress: [],
-    calls: [{ command: "check", args: { timeout: 8_000 } }],
+    calls: [githubCheck],
   });
 });
 
@@ -296,9 +299,10 @@ test("a failed GitHub check falls back to the mirror and installs from it", asyn
     version: "0.9.1",
     progress: [{ event: "Finished" }],
     calls: [
-      { command: "check", args: { timeout: 8_000 } },
-      { command: "check_mirror_update", args: { timeoutMs: 8_000 } },
-      { command: "downloadAndInstall", source: "mirror" },
+      githubCheck,
+      mirrorCheck,
+      downloadFrom("mirror"),
+      { command: "install_update", source: "mirror", packageRid: 107 },
       { command: "close", source: "mirror" },
     ],
   });
@@ -308,7 +312,7 @@ test("when both sources fail the GitHub error is the one reported", async ({ pag
   await installUpdaterStub(page, { github: "fails", mirror: "fails" });
   const outcome = await checkAndInstall(page);
   expect(outcome.error).toBe("error sending request for url");
-  expect(outcome.calls.map((call) => call.command)).toEqual(["check", "check_mirror_update"]);
+  expect(outcome.calls).toEqual([githubCheck, mirrorCheck]);
 });
 
 test("a failed GitHub download installs the same version from the mirror", async ({ page }) => {
@@ -317,13 +321,29 @@ test("a failed GitHub download installs the same version from the mirror", async
     version: "0.9.1",
     progress: [{ event: "Finished" }],
     calls: [
-      { command: "check", args: { timeout: 8_000 } },
-      { command: "download", source: "github" },
-      { command: "check_mirror_update", args: { timeoutMs: 8_000 } },
-      { command: "downloadAndInstall", source: "mirror" },
+      githubCheck,
+      downloadFrom("github"),
+      mirrorCheck,
+      downloadFrom("mirror"),
+      { command: "install_update", source: "mirror", packageRid: 107 },
       { command: "close", source: "github" },
     ],
   });
+});
+
+test("a failed mirror download after a failed GitHub download reports the mirror's error", async ({
+  page,
+}) => {
+  await installUpdaterStub(page, { github: "downloadFails", mirror: "downloadFails" });
+  const outcome = await checkAndInstall(page);
+  expect(outcome.error).toBe("Could not download the update from mirror.");
+  expect(outcome.calls).toEqual([
+    githubCheck,
+    downloadFrom("github"),
+    mirrorCheck,
+    downloadFrom("mirror"),
+    { command: "close", source: "mirror" },
+  ]);
 });
 
 test("a mirror on another version never replaces the update the user chose", async ({ page }) => {
@@ -333,11 +353,11 @@ test("a mirror on another version never replaces the update the user chose", asy
     mirrorVersion: "0.9.0",
   });
   const outcome = await checkAndInstall(page);
-  expect(outcome.error).toBe("error sending request");
+  expect(outcome.error).toBe("Could not download the update from github.");
   expect(outcome.calls).toEqual([
-    { command: "check", args: { timeout: 8_000 } },
-    { command: "download", source: "github" },
-    { command: "check_mirror_update", args: { timeoutMs: 8_000 } },
+    githubCheck,
+    downloadFrom("github"),
+    mirrorCheck,
     { command: "close", source: "mirror" },
   ]);
 });

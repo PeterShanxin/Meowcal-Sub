@@ -1,0 +1,125 @@
+//! Downloads and installs an in-app update so that a dropped or stalled
+//! connection costs only the bytes still missing.
+//!
+//! The updater plugin downloads in one request and applies the check's
+//! timeout to the whole transfer, which an installer of over 100 MB cannot
+//! meet on an ordinary connection. These commands take the `Update` that the
+//! plugin's `check` or `check_mirror_update` put in the resource table, fetch
+//! its package with [`transfer::fetch`], and verify the release signature
+//! before anything runs. The frontend owns which source to try next.
+
+mod transfer;
+
+use std::time::Duration;
+
+use reqwest::header::{HeaderValue, ACCEPT};
+use tauri::{ipc::Channel, Manager, Resource, ResourceId, Webview};
+use tauri_plugin_updater::Update;
+
+pub use transfer::DownloadEvent;
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+/// How long a connection may go without data before it is dropped and resumed.
+const READ_TIMEOUT: Duration = Duration::from_secs(30);
+const USER_AGENT: &str = concat!("Meowcal-Sub/", env!("CARGO_PKG_VERSION"));
+
+const DOWNLOAD_FAILED: &str = "Could not download the update. Check your connection and try again.";
+const INSTALL_FAILED: &str = "Could not start the update installer. Try again.";
+
+/// A downloaded package whose signature has been verified, held until
+/// `install_update` hands it to the installer.
+struct VerifiedPackage(Vec<u8>);
+
+impl Resource for VerifiedPackage {}
+
+fn installer_build() -> bool {
+    !cfg!(any(feature = "store", feature = "portable"))
+}
+
+fn client(update: &Update) -> reqwest::Result<reqwest::Client> {
+    let mut builder = reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(READ_TIMEOUT);
+    if update.no_proxy {
+        builder = builder.no_proxy();
+    } else if let Some(proxy) = &update.proxy {
+        builder = builder.proxy(reqwest::Proxy::all(proxy.as_str())?);
+    }
+    builder.build()
+}
+
+/// Download and verify the package of update `rid`, reporting progress on
+/// `on_event`. Returns the package's resource id for `install_update`.
+#[tauri::command]
+pub async fn download_update(
+    webview: Webview,
+    rid: ResourceId,
+    on_event: Channel<DownloadEvent>,
+) -> Result<ResourceId, String> {
+    if !installer_build() {
+        return Err(DOWNLOAD_FAILED.into());
+    }
+    let update = webview
+        .resources_table()
+        .get::<Update>(rid)
+        .map_err(|error| {
+            tracing::warn!(%error, "The update to download is no longer available");
+            DOWNLOAD_FAILED.to_owned()
+        })?;
+    let client = client(&update).map_err(|error| {
+        tracing::warn!(%error, "Could not prepare the update download");
+        DOWNLOAD_FAILED.to_owned()
+    })?;
+    let mut headers = update.headers.clone();
+    headers
+        .entry(ACCEPT)
+        .or_insert(HeaderValue::from_static("application/octet-stream"));
+    let host = update
+        .download_url
+        .host_str()
+        .unwrap_or_default()
+        .to_owned();
+    tracing::info!(%host, version = %update.version, "Downloading the update");
+    let bytes = transfer::fetch(&client, &update.download_url, &headers, |event| {
+        let _ = on_event.send(event);
+    })
+    .await
+    .map_err(|error| {
+        tracing::warn!(%host, ?error, "The update download failed");
+        DOWNLOAD_FAILED.to_owned()
+    })?;
+    // A package that fails here is treated like a failed download, so the
+    // frontend can still try the other source.
+    update.verify(&bytes).map_err(|error| {
+        tracing::warn!(%host, %error, "The downloaded update failed signature verification");
+        DOWNLOAD_FAILED.to_owned()
+    })?;
+    Ok(webview.resources_table().add(VerifiedPackage(bytes)))
+}
+
+/// Run the installer for update `rid` with the package `download_update`
+/// returned. On Windows the installer requires the app to exit, so a success
+/// never returns.
+#[tauri::command]
+pub async fn install_update(
+    webview: Webview,
+    rid: ResourceId,
+    package_rid: ResourceId,
+) -> Result<(), String> {
+    if !installer_build() {
+        return Err(INSTALL_FAILED.into());
+    }
+    let package = webview
+        .resources_table()
+        .take::<VerifiedPackage>(package_rid);
+    let update = webview.resources_table().get::<Update>(rid);
+    let (Ok(update), Ok(package)) = (update, package) else {
+        tracing::warn!("The downloaded update is no longer available");
+        return Err(INSTALL_FAILED.into());
+    };
+    update.install(&package.0).map_err(|error| {
+        tracing::warn!(%error, "The update installer did not start");
+        INSTALL_FAILED.to_owned()
+    })
+}
