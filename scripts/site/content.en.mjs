@@ -12,6 +12,7 @@ export default {
   languageName: "English",
   skipLink: "Skip to content",
   navLabel: "Products",
+  languageShort: "EN",
   languageLabel: "Language",
   source: "GitHub",
   downloadLabel: "Download for Windows",
@@ -55,6 +56,12 @@ export default {
       alt: "A film scene with the Chinese subtitle “海面很平静，我们还有时间。” inside the selected area. The floating overlay below it shows the English translation “The sea is quiet. We still have time.”",
       caption: "Screenshots show the app interface with an authored sample subtitle.",
     },
+    facts: [
+      { value: "22", label: "subtitle languages it can read" },
+      { value: "36", label: "languages to translate into" },
+      { value: "On your PC", label: "reading and translation run locally" },
+      { value: "Free", label: "open source, no subscription or per-use fee" },
+    ],
     sections: [
       {
         type: "steps",
@@ -75,9 +82,9 @@ export default {
           },
           {
             title: "Watch",
-            body: "Read the translation in the floating overlay. **Subtitle style** sets the text size and a Dark or Light background. Choose **Exit translation** or **Stop translation** when you are done.",
+            body: "Read the translation in the floating overlay. **Subtitle style** sets the text size, a Dark or Light background and its opacity. Choose **Exit translation** or **Stop translation** when you are done.",
             image: "sub1-style",
-            alt: "The Subtitle style page with a live preview, a Text size slider, and a Dark or Light background choice.",
+            alt: "The Subtitle style page with a live preview over a film scene, a Text size slider, a Dark or Light background choice, and a Background opacity slider.",
           },
         ],
       },
@@ -85,8 +92,6 @@ export default {
         type: "pairs",
         id: "features",
         heading: "Made for watching",
-        termLabel: "What you need",
-        detailLabel: "What Meowcal Sub does",
         items: [
           {
             term: "Translate visible subtitles without finding a separate subtitle file",
@@ -100,12 +105,12 @@ export default {
           {
             term: "Read the translation without leaving the video",
             detail:
-              "Shows an always-on-top overlay with adjustable text size and a Dark or Light background.",
+              "Shows an always-on-top overlay with adjustable text size, a Dark or Light background and background opacity.",
           },
           {
             term: "Translate between the languages you watch in",
             detail:
-              "Translate between Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French and German. The upcoming version supports 22 subtitle languages and 36 translation targets. The built-in reader covers 15 languages. Five optional packs cover seven more. Quality varies by language pair.",
+              "Reads subtitles in 22 languages and translates into 36. Fifteen work out of the box. Tick the other seven in Setup and their reader packs download. Quality varies by language pair.",
           },
           {
             term: "Translate readable text beyond subtitles",
@@ -122,7 +127,22 @@ export default {
       {
         type: "columns",
         id: "privacy",
-        heading: "Offline translation and privacy",
+        heading: "Privacy",
+        highlights: [
+          {
+            title: "Subtitles and video are not uploaded",
+            body: "Capture, text recognition, translation, and the overlay all run on your PC.",
+          },
+          {
+            title: "Online only when needed",
+            body: "To download the engine, models, and reader packs, check for updates, or send feedback you choose to send.",
+          },
+          {
+            title: "Usage statistics are off by default",
+            body: "Not released yet. When they ship, a summary is sent only after you agree, without subtitle text, translations, or screenshots.",
+          },
+        ],
+        foldLabel: "Full details",
         columns: [
           {
             title: "Stays on your PC",
@@ -131,7 +151,12 @@ export default {
               "Text recognition (OCR)",
               "Translation inference",
               "The floating overlay",
-              "Session records (unreleased). The app deletes records older than seven days at startup. With logging off, it saves no new session records. Only completed sessions started after your latest opt-in and saved on this PC count toward usage statistics.",
+              {
+                summary: "Session records (unreleased)",
+                details: [
+                  "The app deletes records older than seven days at startup. With logging off, it saves no new session records. Only completed sessions started after your latest opt-in and saved on this PC count toward usage statistics.",
+                ],
+              },
             ],
           },
           {
@@ -140,10 +165,20 @@ export default {
               "Engine and model downloads for setup or repair, and subtitle readers you choose to install",
               "Windows recognition-language installation when needed",
               "Application update checks and downloads",
-              "**Usage statistics are off by default (unreleased).** Only approved stable releases can share statistics, and only if you opt in. Choose **Usage details** in **Settings → Privacy** to preview a pending summary. Turn off sharing there to cancel pending sends. Counts already received cannot be withdrawn.",
-              `To help prioritize language support and fixes, the app sends [session counts](${SUB1_REPO}/blob/main/docs/USAGE.md#usage-statistics) at most once every 24 hours. These cover language pairs, readers, hardware, delays and six types of problems. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.`,
-              "The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps a random ID per summary for eight days to avoid counting retries twice and daily totals for 13 months.",
-              "Before sending feedback, the app shows what anyone can see on GitHub. Only maintainers can open encrypted diagnostics. The service deletes its encrypted copy 30 days after the issue closes.",
+              {
+                summary: "Feedback you choose to send",
+                details: [
+                  "Before sending feedback, the app shows what anyone can see on GitHub. Only maintainers can open encrypted diagnostics. The service deletes its encrypted copy 30 days after the issue closes.",
+                ],
+              },
+              {
+                summary: "Usage statistics, off by default (unreleased)",
+                details: [
+                  "Only approved stable releases can share statistics, and only if you opt in. Choose **Usage details** in **Settings → Privacy** to preview a pending summary. Turn off sharing there to cancel pending sends. Counts already received cannot be withdrawn.",
+                  `To help prioritize language support and fixes, the app sends [session counts](${SUB1_REPO}/blob/main/docs/USAGE.md#usage-statistics) at most once every 24 hours. These cover language pairs, readers, hardware, delays and six types of problems. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.`,
+                  "The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps a random ID per summary for eight days to avoid counting retries twice and daily totals for 13 months.",
+                ],
+              },
             ],
           },
         ],
@@ -160,7 +195,7 @@ export default {
               "Windows 11 on x64 or ARM64.",
               "At least 8 GiB of system RAM reported by Windows, and 3 GiB free on the engine installation drive. Translation speed depends on your PC and the text.",
               "An internet connection for first-time setup, which downloads the local translation model, about 1.1 GB. If Hugging Face is unreachable, setup uses a verified mirror.",
-              "Windows OCR needs the Windows recognition language for the original subtitles. The current release uses it for Korean. In the upcoming version, Automatic prefers the Korean pack when installed and tries Windows OCR if the pack is unavailable. Compatibility uses Windows OCR.",
+              "Windows OCR needs the Windows recognition language for the original subtitles. For Korean, Automatic prefers the installed Korean pack and falls back to Windows OCR when the pack is unavailable. Russian, Ukrainian, Kazakh, Mongolian, Tamil, and Thai read only with their reader pack. Compatibility always uses Windows OCR.",
             ],
           },
           {
@@ -185,7 +220,7 @@ export default {
           },
           {
             q: "Does it work offline?",
-            a: "Yes. Complete engine setup and install any needed Windows OCR language component first. OCR and translation then run locally; online video playback and application updates still use the network.",
+            a: "Yes. Complete engine setup and install any reader pack or Windows OCR language component you need first. OCR and translation then run locally; online video playback and application updates still use the network.",
           },
           {
             q: "Is it free?",
@@ -280,8 +315,6 @@ export default {
         type: "pairs",
         id: "features",
         heading: "What it does",
-        termLabel: "Task",
-        detailLabel: "What Meowcal Sub 2 does",
         items: [
           {
             term: "Find a translation made for your film",

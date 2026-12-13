@@ -23,7 +23,7 @@ const SUB2_REPO = "https://github.com/PeterShanxin/Meowcal-Sub-2";
 const SUB1_STORE_URL = "https://apps.microsoft.com/detail/9NNK2X23VLWT";
 const SUB2_STORE_URL = "https://apps.microsoft.com/detail/9NH782JNLWJP";
 // The Sub 2 release that the Sub 2 copy and screenshot describe.
-const SUB2_VERSION = "0.4.0";
+const SUB2_VERSION = "0.4.3";
 
 const LOCALE_PATHS = { en: "", "zh-CN": "zh-CN/" };
 export const PAGE_PATHS = {
@@ -207,16 +207,27 @@ const SECTION_RENDERERS = {
       .map((item) => {
         const picture = item.image
           ? image(context, item.image, item.alt, {
-              sizes: "(min-width: 72rem) 34rem, (min-width: 40rem) 50vw, 100vw",
+              sizes: "(min-width: 72rem) 23rem, (min-width: 40rem) 33vw, 8rem",
             })
           : "";
-        return `<li><div class="step-copy"><h3>${context.text(item.title)}</h3><p>${context.rich(item.body)}</p></div>${picture}</li>`;
+        return `<li>${picture}<div class="step-copy"><h3>${context.text(item.title)}</h3><p>${context.rich(item.body)}</p></div></li>`;
       })
       .join("\n");
     return `<h2>${context.text(section.heading)}</h2>\n<ol class="steps">\n${items}\n</ol>`;
   },
 
   pairs: (section, context) => {
+    // Product pages list what the app does as cards; guides keep the table,
+    // where the two columns are compared row by row.
+    if (PRODUCTS[context.pageId]) {
+      const cards = section.items
+        .map(
+          (item) =>
+            `<li><h3>${context.text(item.term)}</h3><p>${context.rich(item.detail)}</p></li>`,
+        )
+        .join("\n");
+      return `<h2>${context.text(section.heading)}</h2>\n<ul class="cards">\n${cards}\n</ul>`;
+    }
     const rows = section.items
       .map(
         (item) =>
@@ -232,21 +243,47 @@ const SECTION_RENDERERS = {
   },
 
   columns: (section, context) => {
+    // A detailed item folds its fine print behind a short summary, so the
+    // column stays scannable and still works without JavaScript.
+    const listItem = (item) =>
+      typeof item === "string"
+        ? `<li>${context.rich(item)}</li>`
+        : `<li><details><summary>${context.rich(item.summary)}</summary>` +
+          item.details.map((detail) => `<p>${context.rich(detail)}</p>`).join("") +
+          `</details></li>`;
     const columns = section.columns
       .map((column) => {
-        const items = column.items.map((item) => `<li>${context.rich(item)}</li>`).join("");
+        const items = column.items.map(listItem).join("");
         return `<div class="panel"><h3>${context.text(column.title)}</h3><ul>${items}</ul></div>`;
       })
       .join("\n");
+    if (section.highlights) {
+      // The short version first; the full columns open on request.
+      const highlights = section.highlights
+        .map(
+          (item) =>
+            `<li><h3>${context.text(item.title)}</h3><p>${context.rich(item.body)}</p></li>`,
+        )
+        .join("\n");
+      return (
+        `<h2>${context.text(section.heading)}</h2>\n<ul class="cards highlights">\n${highlights}\n</ul>\n` +
+        `<details class="more"><summary>${context.text(section.foldLabel)}</summary>\n` +
+        `<p class="note">${context.rich(section.body)}</p>\n<div class="columns">\n${columns}\n</div>\n</details>`
+      );
+    }
     return (
-      `<h2>${context.text(section.heading)}</h2>\n<div class="columns">\n${columns}\n</div>\n` +
-      `<p class="note">${context.rich(section.body)}</p>`
+      `<div class="section-head"><h2>${context.text(section.heading)}</h2>\n` +
+      `<p class="note">${context.rich(section.body)}</p></div>\n` +
+      `<div class="columns">\n${columns}\n</div>`
     );
   },
 
   faq: (section, context) => {
     const items = section.items
-      .map((item) => `<div><h3>${context.text(item.q)}</h3><p>${context.rich(item.a)}</p></div>`)
+      .map(
+        (item, index) =>
+          `<details${index === 0 ? " open" : ""}><summary><h3>${context.text(item.q)}</h3></summary><p>${context.rich(item.a)}</p></details>`,
+      )
       .join("\n");
     return `<h2>${context.text(section.heading)}</h2>\n<div class="faq">\n${items}\n</div>`;
   },
@@ -298,6 +335,18 @@ function renderActions(page, context) {
     `<div class="actions">\n${buttons}\n</div>\n` +
     `<p class="meta">${context.text(page.actions.meta)}</p>\n<ul class="links">${links}</ul>`
   );
+}
+
+// A few headline numbers under the hero, each one stated in full further down.
+function renderFacts(page, context) {
+  if (!page.facts) return "";
+  const items = page.facts
+    .map(
+      (fact) =>
+        `<li><strong>${context.text(fact.value)}</strong><span>${context.text(fact.label)}</span></li>`,
+    )
+    .join("");
+  return `<ul class="wrap facts">${items}</ul>`;
 }
 
 function structuredData(page, context, release) {
@@ -389,8 +438,8 @@ function renderHeader(context) {
 <a class="brand" href="${context.page("sub1")}"${current("sub1")}><img src="${context.asset(PRODUCTS.sub1.mark)}" width="28" height="28" alt="">${context.text(copy.sub1.navName)}</a>
 <nav aria-label="${context.text(copy.navLabel)}">
 <a href="${context.page("sub2")}"${current("sub2")}>${context.text(copy.sub2.navName)}</a>
-<a href="${PRODUCTS[context.product].repository}">${context.text(copy.source)}</a>
-<a class="language" href="${context.page(context.pageId, otherLocale)}" lang="${other.lang}" hreflang="${other.lang}" aria-label="${context.text(copy.languageLabel)}: ${other.languageName}">${other.languageName}</a>
+<a class="source" href="${PRODUCTS[context.product].repository}">${context.text(copy.source)}</a>
+<a class="language" href="${context.page(context.pageId, otherLocale)}" lang="${other.lang}" hreflang="${other.lang}" aria-label="${context.text(copy.languageLabel)}: ${other.languageName}"><span class="full">${other.languageName}</span><span class="short" aria-hidden="true">${other.languageShort}</span></a>
 </nav>
 </div>
 </header>`;
@@ -423,7 +472,8 @@ ${renderHead(page, context, release)}
 ${renderHeader(context)}
 <main id="main">
 <section class="hero">
-<div class="wrap hero-copy">
+<div class="wrap hero-layout">
+<div class="hero-copy">
 <h1>${context.text(page.name)}<span class="tagline">${context.text(page.tagline)}</span></h1>
 <p class="promise">${context.text(page.promise)}</p>
 <div class="hero-actions">
@@ -431,10 +481,12 @@ ${renderHeader(context)}
 <a class="button" href="#how-it-works">${context.text(copy.howLabel)}</a>
 </div>
 </div>
-<figure class="wrap showcase">
-${image(context, page.figure.image, page.figure.alt, { sizes: "(min-width: 72rem) 70rem, 100vw", eager: true })}
+<figure class="showcase">
+${image(context, page.figure.image, page.figure.alt, { sizes: "(min-width: 72rem) 40rem, (min-width: 60rem) 55vw, 100vw", eager: true })}
 <figcaption>${context.text(page.figure.caption)}</figcaption>
 </figure>
+</div>
+${renderFacts(page, context)}
 </section>
 <section class="wrap section download" id="download">
 <div><h2>${context.text(copy.downloadLabel)}</h2>

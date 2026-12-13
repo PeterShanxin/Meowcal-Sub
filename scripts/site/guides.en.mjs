@@ -71,7 +71,7 @@ export default {
           {
             term: "Words are missing or misread",
             detail:
-              "Check that the box includes the full subtitle and that the original language is correct. Try a larger video window for small text. In **Settings**, try a different reader for supported languages. For Korean, the current release needs the Korean Windows OCR component. In the upcoming version, **Automatic** prefers the installed Korean pack and tries Windows OCR if the pack is unavailable.",
+              "Check that the box includes the full subtitle and that the original language is correct. Try a larger video window for small text. In **Settings**, try a different reader for supported languages. For Korean, **Automatic** prefers the installed Korean pack and falls back to Windows OCR when it is unavailable. Russian, Ukrainian, Kazakh, Mongolian, Tamil, and Thai need their reader pack installed.",
           },
           {
             term: "The translation falls behind",
