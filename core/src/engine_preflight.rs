@@ -132,24 +132,22 @@ mod tests {
     use super::*;
 
     fn requirements() -> SystemRequirements {
-        SystemRequirements {
-            minimum_windows_build: 22_000,
-            minimum_ram_bytes: 8 * 1024 * 1024 * 1024,
-            minimum_free_disk_bytes: 3 * 1024 * 1024 * 1024,
-        }
+        crate::engine_manifest::EngineManifest::shipped()
+            .unwrap()
+            .requirements
     }
 
     #[test]
     fn rejects_unsupported_windows_ram_and_disk() {
         let requirements = requirements();
         let base = SystemSnapshot {
-            windows_build: 22_000,
+            windows_build: 19_045,
             capacity_ram_bytes: requirements.minimum_ram_bytes,
             free_disk_bytes: requirements.minimum_free_disk_bytes,
         };
         assert!(validate(
             SystemSnapshot {
-                windows_build: 21_999,
+                windows_build: 19_044,
                 ..base
             },
             &requirements,
@@ -237,7 +235,7 @@ mod tests {
         let requirements = requirements();
         assert!(validate(
             SystemSnapshot {
-                windows_build: 22_000,
+                windows_build: 19_045,
                 capacity_ram_bytes: requirements.minimum_ram_bytes,
                 free_disk_bytes: 0,
             },

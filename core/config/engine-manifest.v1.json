@@ -64,7 +64,7 @@
     }
   ],
   "requirements": {
-    "minimumWindowsBuild": 22000,
+    "minimumWindowsBuild": 19045,
     "minimumRamBytes": 8589934592,
     "minimumFreeDiskBytes": 3221225472
   },
