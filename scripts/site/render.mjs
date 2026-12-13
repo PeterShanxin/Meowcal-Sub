@@ -322,10 +322,13 @@ function renderActions(page, context) {
   const buttons = Object.keys(targets)
     .filter((key) => page.actions[key])
     .map((key) => {
-      const { label, hint } = page.actions[key];
+      const { label, hint, note } = page.actions[key];
       const hintMarkup = hint ? `<span class="hint">${context.text(hint)}</span>` : "";
       const variant = targets[key].primary ? " primary" : "";
-      return `<a class="button${variant}" href="${targets[key].href}"><span>${context.text(label)}</span>${hintMarkup}</a>`;
+      const noteId = `${key}-note`;
+      const described = note ? ` aria-describedby="${noteId}"` : "";
+      const button = `<a class="button${variant}" href="${targets[key].href}"${described}><span>${context.text(label)}</span>${hintMarkup}</a>`;
+      return note ? renderNote(button, note, noteId, context) : button;
     })
     .join("\n");
   const links = page.actions.links
@@ -334,6 +337,16 @@ function renderActions(page, context) {
   return (
     `<div class="actions">\n${buttons}\n</div>\n` +
     `<p class="meta">${context.text(page.actions.meta)}</p>\n<ul class="links">${links}</ul>`
+  );
+}
+
+// A side note kept off the button face: a tooltip on hover or keyboard focus,
+// and a small info button that opens the same text as a popover on touch screens.
+function renderNote(button, note, id, context) {
+  return (
+    `<span class="noted">${button}` +
+    `<button class="note-toggle" type="button" popovertarget="${id}" aria-label="${context.text(note.label)}">i</button>` +
+    `<span class="note" id="${id}" role="tooltip" popover>${context.text(note.text)}</span></span>`
   );
 }
 

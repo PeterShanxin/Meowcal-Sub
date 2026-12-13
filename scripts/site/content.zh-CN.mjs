@@ -36,7 +36,10 @@ export default {
     actions: {
       x64: { label: "下载 x64 版", hint: "Intel / AMD 电脑" },
       arm64: { label: "下载 ARM64 版", hint: "骁龙或其他 Windows on ARM 电脑" },
-      store: { label: "从 Microsoft Store 获取", hint: "通过微软审核后更新，可能晚于 GitHub 版" },
+      store: {
+        label: "从 Microsoft Store 获取",
+        note: { text: "通过微软审核后更新，可能晚于 GitHub 版", label: "商店版本说明" },
+      },
       meta: "版本 {version} · Windows 11 公开测试版 · 以 AGPL-3.0-only 协议免费开源",
       links: [
         {

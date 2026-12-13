@@ -202,6 +202,17 @@ describe("product download channels", () => {
       );
       expect(JSON.parse(json).sameAs).toContain(sub2Store);
     });
+
+    it("keeps the Sub 1 Store note off the button face in " + locale, () => {
+      const sub1 = renderPage("sub1", locale, release);
+      expect(sub1).toContain('href="' + sub1Store + '" aria-describedby="store-note"');
+      expect(sub1).toMatch(
+        /<button class="note-toggle" type="button" popovertarget="store-note" aria-label="[^"]+">/,
+      );
+      expect(sub1).toMatch(
+        /<span class="note" id="store-note" role="tooltip" popover>[^<]+<\/span>/,
+      );
+    });
   }
 });
 
