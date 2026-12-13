@@ -314,7 +314,8 @@ DPI/window behavior.
   `ubuntu-24.04` for PRs and pushes to `main`. It is additional development
   feedback; keep all Windows merge gates and native evidence requirements.
   Documentation-only pull requests run its `docs` stage and skip
-  `store-validation.yml`. The classifier is
+  `store-validation.yml` and the `codeql.yml` analysis. Code scanning runs from
+  `codeql.yml`, so GitHub's CodeQL default setup stays disabled. The classifier is
   `.github/workflows/verification-scope.yml`, shared with the Stage 2 gate; do
   not give a workflow its own definition of documentation.
   The Linux browser tests serve real pages with no backend and assert the offline

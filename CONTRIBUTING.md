@@ -287,7 +287,7 @@ The **Change Contract** check stays on hosted Ubuntu.
 `ubuntu-24.04` for every PR and push to `main`, including forks. It uses read-only
 permissions and supplements the Windows merge gates. Documentation-only pull
 requests run its `docs` stage instead, and skip the hosted Store package
-validation. All three workflows share one classifier,
+validation and CodeQL analysis. These workflows share one classifier,
 `.github/workflows/verification-scope.yml`; a failed classification runs the
 full suites.
 

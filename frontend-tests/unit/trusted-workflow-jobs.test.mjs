@@ -258,6 +258,19 @@ describe("documentation-only pull requests skip heavy work", () => {
     }
   });
 
+  it("analyzes code on every push to main, on schedule, and on non-documentation pull requests", () => {
+    const contents = readWorkflow("codeql.yml");
+    expect(contents).toMatch(/^ {2}push:\n {4}branches: \[main\]$/m);
+    expect(contents).toMatch(/^ {2}schedule:$/m);
+    const jobs = splitWorkflowJobs(contents);
+    expect(jobs.map((job) => job.name)).toEqual(["scope", "analyze"]);
+    expect(jobText(jobs[0])).toContain("uses: ./.github/workflows/verification-scope.yml");
+    const text = jobText(jobs[1]);
+    expect(text).toContain("if: ${{ !cancelled() && needs.scope.outputs.full != 'false' }}");
+    expect(text).toContain("language: [actions, c-cpp, javascript-typescript, python, rust]");
+    expect(text).toContain("category: /language:${{ matrix.language }}");
+  });
+
   it("runs the full Linux target unless the classifier positively reports documentation", () => {
     const jobs = splitWorkflowJobs(readWorkflow("linux.yml"));
     expect(jobs.map((job) => job.name)).toEqual(["scope", "verify"]);
