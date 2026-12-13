@@ -77,7 +77,8 @@
     "scripts/site/content.en.mjs",
     "scripts/site/content.zh-CN.mjs",
     "scripts/site/guides.en.mjs",
-    "scripts/site/guides.zh-CN.mjs"
+    "scripts/site/guides.zh-CN.mjs",
+    "scripts/site/worker.js"
   ],
   "legacyFileMaxLines": {
     "src-tauri/src/capture/graphics_capture.rs": 469,

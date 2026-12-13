@@ -131,8 +131,7 @@ export function readSub1Release(readme) {
     x64: found.x64.url,
     arm64: found.arm64.url,
     notes: `${SUB1_REPO}/releases/tag/v${version}`,
-    mirrorX64: mirror("x64"),
-    mirrorArm64: mirror("arm64"),
+    mirror: { x64: mirror("x64"), arm64: mirror("arm64") },
   };
 }
 
@@ -154,12 +153,7 @@ function pageContext(pageId, locale, release) {
   const root = "../".repeat(path.split("/").length - 1);
   const values =
     product === "sub1"
-      ? {
-          version: release.version,
-          notes: release.notes,
-          mirrorX64: release.mirrorX64,
-          mirrorArm64: release.mirrorArm64,
-        }
+      ? { version: release.version, notes: release.notes }
       : { version: SUB2_VERSION };
 
   const context = {
@@ -278,10 +272,10 @@ function renderSection(section, context) {
   return `<section${id} class="wrap section section-${section.type}">\n${SECTION_RENDERERS[section.type](section, context)}\n</section>`;
 }
 
-function renderActions(page, context, release) {
+function renderActions(page, context) {
   const targets = {
-    x64: { href: release.x64, primary: true },
-    arm64: { href: release.arm64, primary: true },
+    x64: { href: downloadUrl("x64"), primary: true },
+    arm64: { href: downloadUrl("arm64"), primary: true },
     store: {
       href: context.product === "sub2" ? SUB2_STORE_URL : SUB1_STORE_URL,
       primary: context.product === "sub2",
@@ -445,7 +439,7 @@ ${image(context, page.figure.image, page.figure.alt, { sizes: "(min-width: 72rem
 <section class="wrap section download" id="download">
 <div><h2>${context.text(copy.downloadLabel)}</h2>
 <p class="lead">${context.rich(page.lead)}</p></div>
-<div>${renderActions(page, context, release)}</div>
+<div>${renderActions(page, context)}</div>
 </section>
 ${page.sections.map((section) => renderSection(section, context)).join("\n")}
 </main>
@@ -499,6 +493,21 @@ ${entries.join("\n")}
 `;
 }
 
+/**
+ * Where an installer button points. The Cloudflare Worker in scripts/site/worker.js
+ * answers these addresses with a redirect to the source that suits the
+ * visitor, so the GitHub Pages copy links to them too.
+ */
+export function downloadUrl(architecture) {
+  return `${SITE_URL}download/${architecture}`;
+}
+
+/** The installers the Worker redirects to, read from `downloads.json`. */
+export function renderDownloadTargets(release) {
+  const github = { x64: release.x64, arm64: release.arm64 };
+  return `${JSON.stringify({ version: release.version, github, mirror: release.mirror }, null, 2)}\n`;
+}
+
 /** Every text file of the site, as `{ path, contents }` relative to its root. */
 export function renderSite(release) {
   const pages = Object.keys(PAGE_PATHS).flatMap((product) =>
@@ -507,5 +516,9 @@ export function renderSite(release) {
       contents: renderPage(product, locale, release),
     })),
   );
-  return [...pages, { path: "sitemap.xml", contents: renderSitemap() }];
+  return [
+    ...pages,
+    { path: "sitemap.xml", contents: renderSitemap() },
+    { path: "downloads.json", contents: renderDownloadTargets(release) },
+  ];
 }

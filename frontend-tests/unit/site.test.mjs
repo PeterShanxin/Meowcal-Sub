@@ -8,12 +8,14 @@ import {
   CONTENT,
   PAGE_PATHS,
   SITE_URL,
+  downloadUrl,
   pagePath,
   readSub1Release,
   renderPage,
   renderSite,
   renderSitemap,
 } from "../../scripts/site/render.mjs";
+import worker, { downloadTarget } from "../../scripts/site/worker.js";
 
 const DOWNLOAD = "https://github.com/PeterShanxin/Meowcal-Sub/releases/download";
 const readme = (x64 = "1.2.3", arm64 = x64) =>
@@ -56,8 +58,10 @@ describe("the published Sub 1 release", () => {
       x64: `${DOWNLOAD}/v1.2.3/Meowcal.Sub_1.2.3_x64-setup.exe`,
       arm64: `${DOWNLOAD}/v1.2.3/Meowcal.Sub_1.2.3_arm64-setup.exe`,
       notes: "https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v1.2.3",
-      mirrorX64: "https://dl.shanxin.dev/meowcal-sub/v1.2.3/Meowcal.Sub_1.2.3_x64-setup.exe",
-      mirrorArm64: "https://dl.shanxin.dev/meowcal-sub/v1.2.3/Meowcal.Sub_1.2.3_arm64-setup.exe",
+      mirror: {
+        x64: "https://dl.shanxin.dev/meowcal-sub/v1.2.3/Meowcal.Sub_1.2.3_x64-setup.exe",
+        arm64: "https://dl.shanxin.dev/meowcal-sub/v1.2.3/Meowcal.Sub_1.2.3_arm64-setup.exe",
+      },
     });
   });
 
@@ -202,14 +206,26 @@ describe("product download channels", () => {
 });
 
 describe("release-specific content", () => {
-  it("offers the Sub 1 installers of the published release", () => {
+  it("offers the Sub 1 installers through the download routes", () => {
     for (const locale of LOCALES) {
       const html = renderPage("sub1", locale, release);
-      expect(html).toContain(`href="${release.x64}"`);
-      expect(html).toContain(`href="${release.arm64}"`);
+      const buttons = attributes(html, /<a class="button primary" href="([^"]+)"/g);
+      expect(buttons).toEqual(["#download", downloadUrl("x64"), downloadUrl("arm64")]);
+      expect(downloadUrl("x64")).toBe(`${SITE_URL}download/x64`);
+      expect(html).not.toContain(release.x64);
+      expect(html).not.toContain(release.mirror.x64);
       expect(html).toContain(`href="${release.notes}"`);
       expect(html).toContain("1.2.3");
     }
+  });
+
+  it("publishes both sources of each installer for the download routes", () => {
+    const targets = renderSite(release).find((file) => file.path === "downloads.json");
+    expect(JSON.parse(targets.contents)).toEqual({
+      version: "1.2.3",
+      github: { x64: release.x64, arm64: release.arm64 },
+      mirror: release.mirror,
+    });
   });
 
   it("does not put the Sub 1 release on the Sub 2 page", () => {
@@ -263,4 +279,58 @@ it("makes every guide reachable from a product page in the same language", () =>
       expect(html).toContain(`href="${root + pagePath(guide, locale)}"`);
     }
   }
+});
+
+describe("the download route Worker", () => {
+  const targets = {
+    github: { x64: release.x64, arm64: release.arm64 },
+    mirror: release.mirror,
+  };
+  const assets = {
+    requests: [],
+    async fetch(request) {
+      const url = new URL(request.url ?? request);
+      this.requests.push(url.pathname);
+      return url.pathname === "/downloads.json"
+        ? Response.json(targets)
+        : new Response("asset", { status: url.pathname.startsWith("/download/") ? 404 : 200 });
+    },
+  };
+  const visit = (path, country) => {
+    assets.requests = [];
+    const request = new Request(SITE_URL.slice(0, -1) + path);
+    if (country !== undefined) Object.defineProperty(request, "cf", { value: { country } });
+    return worker.fetch(request, { ASSETS: assets });
+  };
+
+  it("sends visitors in mainland China, and visitors it cannot place, to the mirror", () => {
+    for (const country of ["CN", "XX", "T1", undefined]) {
+      expect(downloadTarget(targets, "x64", country)).toBe(release.mirror.x64);
+      expect(downloadTarget(targets, "arm64", country)).toBe(release.mirror.arm64);
+    }
+  });
+
+  it("sends visitors elsewhere to the GitHub release", () => {
+    for (const country of ["SG", "US", "HK", "TW", "DE"]) {
+      expect(downloadTarget(targets, "x64", country)).toBe(release.x64);
+      expect(downloadTarget(targets, "arm64", country)).toBe(release.arm64);
+    }
+  });
+
+  it("redirects a download route without letting the answer be cached", async () => {
+    const response = await visit("/download/arm64", "CN");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(release.mirror.arm64);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(assets.requests).toEqual(["/downloads.json"]);
+    expect((await visit("/download/x64", "SG")).headers.get("Location")).toBe(release.x64);
+  });
+
+  it("leaves every other path to the static files", async () => {
+    for (const path of ["/", "/zh-CN/", "/download/", "/download/x86", "/download/x64/extra"]) {
+      const response = await visit(path, "CN");
+      expect(response.headers.get("Location")).toBeNull();
+      expect(assets.requests).toEqual([path]);
+    }
+  });
 });
