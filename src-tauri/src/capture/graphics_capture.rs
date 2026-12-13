@@ -69,7 +69,7 @@ impl ScreenCaptureSession {
     /// Create a new persistent capture session for the selected monitor.
     ///
     /// This sets up all the D3D11 resources and starts the capture session.
-    /// The border is disabled if supported (Windows 10 2004+).
+    /// The border is disabled where Windows allows it (build 20348 or later).
     pub fn new(monitor: &CaptureMonitor) -> Result<Self, CaptureError> {
         info!("Creating persistent screen capture session...");
 
@@ -139,12 +139,13 @@ impl ScreenCaptureSession {
             CaptureError::GraphicsCaptureError(format!("Failed to create capture session: {}", e))
         })?;
 
-        // Try to disable the border (Windows 10 2004+ / Build 19041+)
-        // This removes the yellow/green border that appears when capturing
+        // Hiding the capture border needs build 20348 or later (Windows 11).
+        // On Windows 10 this call fails and capture continues with the yellow
+        // border; the Home screen explains that once (see `border_shown`).
         match session.SetIsBorderRequired(false) {
             Ok(_) => info!("✅ Screen capture border disabled"),
             Err(e) => warn!(
-                "⚠️ Could not disable capture border (requires Windows 10 2004+): {}",
+                "⚠️ Could not disable capture border (requires Windows build 20348 or later): {}",
                 e
             ),
         }

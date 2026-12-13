@@ -164,6 +164,8 @@ export interface UiSnapshot {
   noticeParameters?: Record<string, string | number>;
   /** The latest non-fatal capture report for this session; capture keeps running. */
   captureWarning: string | null;
+  /** Windows draws a border around a running capture that the app cannot hide (Windows 10). */
+  captureBorder?: boolean;
   readerSession?: SessionRecognition & { sourceLanguage: string };
   /** The last Windows recognizer install that did not leave the language usable. */
   recognitionInstall?: import("./recognition").RecognitionInstall;

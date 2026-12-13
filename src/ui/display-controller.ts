@@ -1,6 +1,6 @@
 import type { CaptureRegion, UiSnapshot } from "./contracts";
 
-type DisplayContext = { region: CaptureRegion | null };
+type DisplayContext = { region: CaptureRegion | null; captureBorder?: boolean };
 
 export class DisplayController {
   private timer: number | null = null;
@@ -14,7 +14,9 @@ export class DisplayController {
     if (window.TauriBridge.isBrowserMode()) return {};
     try {
       const context = await window.TauriBridge.invoke<DisplayContext>("get_display_context");
-      return context ? { region: context.region } : {};
+      return context
+        ? { region: context.region, captureBorder: context.captureBorder === true }
+        : {};
     } catch (error) {
       console.warn("[Meowcal] Display context unavailable", error);
       return {};
