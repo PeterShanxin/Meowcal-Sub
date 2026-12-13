@@ -1,0 +1,169 @@
+name: Mirror Release Downloads
+
+# Copies a published release's installers to the mainland-friendly download
+# mirror (a Cloudflare R2 bucket served at dl.shanxin.dev), then publishes the
+# mirror's latest.json, which the in-app updater falls back to when GitHub
+# cannot be reached. GitHub stays the canonical release; the mirror only ever
+# holds byte-identical copies checked against the release's SHA256SUMS.txt,
+# and its latest.json carries GitHub's own updater signatures.
+#
+# Inactive until the mirror exists: with any of the R2 settings below unset,
+# the job says so and stops without touching anything.
+#   vars.RELEASE_MIRROR_R2_ACCOUNT_ID, vars.RELEASE_MIRROR_R2_BUCKET
+#   secrets.RELEASE_MIRROR_R2_ACCESS_KEY_ID, secrets.RELEASE_MIRROR_R2_SECRET_ACCESS_KEY
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version to (re)mirror, without the v prefix, for example 0.16.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Mirror release downloads
+    if: >-
+      github.repository == 'PeterShanxin/Meowcal-Sub' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (!github.event.release.draft && !github.event.release.prerelease)) &&
+      (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow') &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a trusted actor
+        run: |
+          case "$GITHUB_ACTOR" in
+            PeterShanxin|ianmeowmeow) ;;
+            *) echo "Privileged job refused actor '$GITHUB_ACTOR'." >&2; exit 1 ;;
+          esac
+
+      - name: Require the mirror to be configured
+        id: activation
+        env:
+          R2_ACCOUNT_ID: ${{ vars.RELEASE_MIRROR_R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.RELEASE_MIRROR_R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.RELEASE_MIRROR_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_MIRROR_R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_BUCKET" ] &&
+             [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ]; then
+            echo 'active=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'The release mirror is not configured; nothing was mirrored.'
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.activation.outputs.active == 'true'
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        if: steps.activation.outputs.active == 'true'
+        with:
+          node-version: 24
+
+      - name: Download and verify the release files
+        id: release
+        if: steps.activation.outputs.active == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION:-${EVENT_TAG#v}}"
+          node scripts/release-mirror.mjs assets --version "$version" > mirror-assets.txt
+          tag="v$version"
+
+          release=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease)
+          if [ "$(jq -r '.isDraft or .isPrerelease' <<< "$release")" != false ]; then
+            echo "$tag must be a published, non-prerelease release." >&2
+            exit 1
+          fi
+
+          mkdir mirror-assets
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir mirror-assets \
+            --pattern SHA256SUMS.txt --pattern latest.json
+          while read -r name; do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir mirror-assets --pattern "$name"
+          done < mirror-assets.txt
+
+          node scripts/release-mirror.mjs sums --version "$version" \
+            --input mirror-assets/SHA256SUMS.txt --output mirror-sums.txt
+          (cd mirror-assets && sha256sum --check --strict ../mirror-sums.txt)
+          mv mirror-sums.txt mirror-assets/SHA256SUMS.txt
+
+          node scripts/release-mirror.mjs manifest --version "$version" \
+            --repo "$GITHUB_REPOSITORY" --input mirror-assets/latest.json \
+            --output mirror-latest.json
+          rm mirror-assets/latest.json
+
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          node scripts/release-mirror.mjs location >> "$GITHUB_OUTPUT"
+          if [ "$latest" = "$tag" ]; then
+            echo 'latest=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "$tag is not GitHub's latest release ($latest); the mirror's latest.json stays as it is."
+          fi
+
+      - name: Upload to the mirror
+        if: steps.activation.outputs.active == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASE_MIRROR_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_MIRROR_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 accepts only the checksums S3 requires; newer AWS CLI versions
+          # add optional ones unless told not to.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ACCOUNT_ID: ${{ vars.RELEASE_MIRROR_R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.RELEASE_MIRROR_R2_BUCKET }}
+XX
+
+          # Versioned files never change once published, so they cache forever.
+          aws s3 cp mirror-assets "$root/v$VERSION/" --recursive --endpoint-url "$endpoint" \
+            --cache-control 'public, max-age=31536000, immutable' --only-show-errors
+
+          if [ "$IS_LATEST" != true ]; then
+            exit 0
+          fi
+          # latest.json goes last, so it never points at a file still uploading.
+          aws s3 cp mirror-latest.json "$root/latest.json" --endpoint-url "$endpoint" \
+            --content-type application/json --cache-control 'public, max-age=60' --only-show-errors
+
+          # Keep the newest three versions; R2's free tier is 10 GB.
+          aws s3 ls "$root/" --endpoint-url "$endpoint" | awk '$1 == "PRE" { print $2 }' |
+            node scripts/release-mirror.mjs prune --keep 3 --current "$VERSION" > mirror-prune.txt
+          while read -r folder; do
+            echo "Removing $folder from the mirror."
+            aws s3 rm "$root/$folder/" --recursive --endpoint-url "$endpoint" --only-show-errors
+          done < mirror-prune.txt
+
+      - name: Check the mirror serves the release
+        if: steps.activation.outputs.active == 'true' && steps.release.outputs.latest == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          BASE_URL: ${{ steps.release.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          manifest=$(curl --fail --silent --show-error --retry 5 --retry-all-errors \
+            "$BASE_URL/latest.json")
+          if [ "$(jq -r .version <<< "$manifest")" != "$VERSION" ]; then
+            echo "The mirror's latest.json does not declare $VERSION yet; its cache may be stale." >&2
+            exit 1
+          fi
+          for url in $(jq -r '.platforms[].url' <<< "$manifest"); do
+            curl --fail --silent --show-error --head --retry 5 --retry-all-errors "$url" > /dev/null
+          done

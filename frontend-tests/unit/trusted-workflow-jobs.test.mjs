@@ -428,6 +428,7 @@ describe("host trust is PeterShanxin and ianmeowmeow only", () => {
       ],
       "release-preflight.yml": ["package-x64", "package-arm64", "store-packages", "assets"],
       "publish-legacy-update-bridge.yml": ["publish"],
+      "mirror-release.yml": ["mirror"],
     };
     for (const [name, jobNames] of Object.entries(expected)) {
       const jobs = splitWorkflowJobs(readWorkflow(name));
@@ -453,6 +454,7 @@ describe("host trust is PeterShanxin and ianmeowmeow only", () => {
       "release.yml",
       "release-preflight.yml",
       "publish-legacy-update-bridge.yml",
+      "mirror-release.yml",
     ]) {
       const contents = readWorkflow(name);
       expect(contents, name).not.toMatch(/^\s*pull_request:/m);
@@ -466,5 +468,45 @@ describe("host trust is PeterShanxin and ianmeowmeow only", () => {
     expect(contents).toContain("bridge-assets/latest.json");
     expect(contents).toContain("https://github.com/$env:GITHUB_REPOSITORY/releases/download/");
     expect(contents).not.toContain("export-showcase");
+  });
+});
+
+describe("release mirror", () => {
+  const contents = readWorkflow("mirror-release.yml");
+
+  it("stays inert until every R2 setting exists, and then touches nothing before it", () => {
+    for (const name of [
+      "vars.RELEASE_MIRROR_R2_ACCOUNT_ID",
+      "vars.RELEASE_MIRROR_R2_BUCKET",
+      "secrets.RELEASE_MIRROR_R2_ACCESS_KEY_ID",
+      "secrets.RELEASE_MIRROR_R2_SECRET_ACCESS_KEY",
+    ]) {
+      expect(contents).toContain(name);
+    }
+    const [job] = splitWorkflowJobs(contents);
+    const steps = jobText(job)
+      .split(/\n {6}- /)
+      .slice(1);
+    const activation = steps.findIndex((step) => step.includes("id: activation"));
+    expect(activation).toBe(1);
+    for (const step of steps.slice(activation + 1)) {
+      expect(step).toContain("steps.activation.outputs.active == 'true'");
+    }
+  });
+
+  it("mirrors only published stable releases and verifies every byte before upload", () => {
+    expect(contents).toMatch(/release:\s*\n\s*types: \[published\]/);
+    expect(contents).toContain("!github.event.release.prerelease");
+    expect(contents).toContain("sha256sum --check --strict");
+    expect(contents).not.toContain("secrets: inherit");
+    expectNoForbiddenSecrets(contents, "mirror-release.yml");
+  });
+
+  it("publishes latest.json only for GitHub's latest release, after its files", () => {
+    const upload = contents.indexOf('"$root/v$VERSION/"');
+    const manifest = contents.indexOf('"$root/latest.json"');
+    expect(upload).toBeGreaterThan(-1);
+    expect(manifest).toBeGreaterThan(upload);
+    expect(contents.lastIndexOf('if [ "$IS_LATEST" != true ]', manifest)).toBeGreaterThan(upload);
   });
 });

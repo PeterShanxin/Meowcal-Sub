@@ -81,10 +81,25 @@ release workflow. This guide does not grant publication permissions.
   `RELEASE_MIRROR_TOKEN`, a fine-grained token with Contents: read and write on
   the legacy repository only.
 
+- `mirror-release.yml` copies each published stable release to the Cloudflare
+  R2 mirror served at `https://dl.shanxin.dev/meowcal-sub/` for users who
+  cannot reach GitHub reliably. It downloads the setup EXE, MSI, and portable
+  ZIP for both architectures, checks them against the release's
+  `SHA256SUMS.txt`, uploads them under `v<version>/`, and, only when the
+  release is GitHub's latest, uploads a `latest.json` rewritten by
+  `scripts/release-mirror.mjs` to point at the mirror. Signatures are unchanged.
+  It keeps the three newest versions. The job stays inert until the repository
+  variables `RELEASE_MIRROR_R2_ACCOUNT_ID` and `RELEASE_MIRROR_R2_BUCKET` and the
+  secrets `RELEASE_MIRROR_R2_ACCESS_KEY_ID` and
+  `RELEASE_MIRROR_R2_SECRET_ACCESS_KEY` (an R2 token limited to that bucket,
+  Object Read & Write) all exist. Run it by hand with a version to backfill or
+  retry. After each release, update the mirror links in both READMEs with the
+  GitHub links.
+
 ## Privileged workflow boundaries
 
-- Packaging, release, preflight, and the legacy-bridge job that holds
-  `RELEASE_MIRROR_TOKEN` run only when `github.actor` is `PeterShanxin` or
+- Packaging, release, preflight, the R2 mirror job, and the legacy-bridge job
+  that holds `RELEASE_MIRROR_TOKEN` run only when `github.actor` is `PeterShanxin` or
   `ianmeowmeow`. That includes `workflow_dispatch` and `workflow_call`. Host
   trust is those two logins, not write access in general. Forks, Dependabot,
   and any other login must not schedule those jobs. Fork approval does not
