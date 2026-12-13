@@ -92,6 +92,28 @@ for (const failure of [
   });
 }
 
+test("documentation gate runs only the checks that read documents", () => {
+  const result = gate("docs");
+  assert.equal(result.status, 0, result.stderr);
+  for (const command of [
+    "npm ci --ignore-scripts",
+    "npm run docs:check",
+    "npm run test:frontend",
+  ]) {
+    assert.ok(result.calls.includes(command), `Missing ${command}`);
+  }
+  assert.doesNotMatch(result.calls, /cargo|rustc|playwright|test:browser/);
+  assert.match(result.stdout, /Linux docs verification passed/);
+});
+
+for (const failure of ["npm ci", "npm run docs:check", "npm run test:frontend"]) {
+  test(`documentation gate fails closed when ${failure} fails`, () => {
+    const result = gate("docs", failure);
+    assert.equal(result.status, 19, result.stderr);
+    assert.doesNotMatch(result.stdout, /verification passed/);
+  });
+}
+
 test("unknown stages cannot produce a passing gate", () => {
   const result = spawnSync("bash", [script, "All"], { encoding: "utf8" });
   assert.equal(result.status, 2);

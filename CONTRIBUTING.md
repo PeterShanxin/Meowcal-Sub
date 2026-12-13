@@ -92,7 +92,9 @@ fails on any failing check. It needs package-registry/browser-download access,
 but no model downloads, Windows services, release credentials, or display server.
 Missing tools/development headers and browser dependencies are errors, not skips.
 Use `backend` or `frontend` as the optional argument for focused iteration; only
-the default `all` run covers the complete Linux target.
+the default `all` run covers the complete Linux target. `docs` runs only the
+documentation checks and the unit tests that read documents; CI uses it for
+documentation-only pull requests.
 
 | Existing verification surface | Linux coverage | Windows authority |
 | --- | --- | --- |
@@ -283,7 +285,11 @@ other login does **not** schedule them.
 The **Change Contract** check stays on hosted Ubuntu.
 `.github/workflows/linux.yml` also runs the Linux development target on
 `ubuntu-24.04` for every PR and push to `main`, including forks. It uses read-only
-permissions and supplements the Windows merge gates.
+permissions and supplements the Windows merge gates. Documentation-only pull
+requests run its `docs` stage instead, and skip the hosted Store package
+validation and CodeQL analysis. These workflows share one classifier,
+`.github/workflows/verification-scope.yml`; a failed classification runs the
+full suites.
 
 The Linux job also runs the feedback receiver in workerd with local R2 and SQLite.
 The hosted Windows frontend job exercises the feedback form in the native WebView2
