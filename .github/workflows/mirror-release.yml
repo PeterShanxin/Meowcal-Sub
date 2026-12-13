@@ -130,7 +130,13 @@ jobs:
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           R2_ACCOUNT_ID: ${{ vars.RELEASE_MIRROR_R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ vars.RELEASE_MIRROR_R2_BUCKET }}
-XX
+          VERSION: ${{ steps.release.outputs.version }}
+          IS_LATEST: ${{ steps.release.outputs.latest == 'true' }}
+          KEY_PREFIX: ${{ steps.release.outputs.key_prefix }}
+        run: |
+          set -euo pipefail
+          endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          root="s3://$R2_BUCKET/$KEY_PREFIX"
 
           # Versioned files never change once published, so they cache forever.
           aws s3 cp mirror-assets "$root/v$VERSION/" --recursive --endpoint-url "$endpoint" \

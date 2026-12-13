@@ -519,8 +519,35 @@ describe("host trust is PeterShanxin and ianmeowmeow only", () => {
   });
 });
 
+describe("workflow files", () => {
+  // No YAML parser is installed, so this catches the cheapest way to break a
+  // workflow: a stray line at column 0 ends every block above it, and GitHub
+  // then refuses the whole file.
+  it.each(workflowNames())("%s has only top-level keys at column 0", (name) => {
+    const stray = readWorkflow(name)
+      .split("\n")
+      .filter((line) => /^\S/.test(line) && !/^#/.test(line) && !/^[\w"'-]+:/.test(line));
+    expect(stray).toEqual([]);
+  });
+});
+
 describe("release mirror", () => {
   const contents = readWorkflow("mirror-release.yml");
+
+  it("defines the R2 endpoint and key root before the upload uses them", () => {
+    const upload = contents.indexOf('"$root/v$VERSION/"');
+    for (const assignment of [
+      'endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"',
+      'root="s3://$R2_BUCKET/$KEY_PREFIX"',
+    ]) {
+      const at = contents.indexOf(assignment);
+      expect(at, assignment).toBeGreaterThan(-1);
+      expect(at, assignment).toBeLessThan(upload);
+    }
+    for (const name of ["VERSION:", "IS_LATEST:", "KEY_PREFIX:"]) {
+      expect(contents.slice(0, upload), name).toContain(name);
+    }
+  });
 
   it("stays inert until every R2 setting exists, and then touches nothing before it", () => {
     for (const name of [
