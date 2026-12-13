@@ -1,0 +1,55 @@
+# Code scanning, in place of GitHub's default setup so that documentation-only
+# pull requests can skip analysis. Languages, build mode, query suite and
+# categories match what default setup ran, so existing alerts keep their
+# history. Pushes to main and the weekly schedule always analyze.
+#
+# Default setup must stay disabled: GitHub rejects uploads from this workflow
+# while it is enabled.
+
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "27 3 * * 1"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scope:
+    name: Classify verification scope
+    uses: ./.github/workflows/verification-scope.yml
+
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.full != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, c-cpp, javascript-typescript, python, rust]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}

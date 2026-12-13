@@ -8,15 +8,26 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: linux-development-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    name: Classify verification scope
+    uses: ./.github/workflows/verification-scope.yml
+
+  # Documentation-only pull requests run the `docs` stage. Anything else, or a
+  # failed classification, runs the full Linux target.
   verify:
     name: Linux development tests
+    needs: scope
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    env:
+      STAGE: ${{ needs.scope.outputs.full == 'false' && 'docs' || 'all' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -27,6 +38,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install Linux build and browser dependencies
+        if: ${{ env.STAGE == 'all' }}
         run: |
           sudo apt-get update
           sudo apt-get install --yes build-essential pkg-config libssl-dev
@@ -34,13 +46,15 @@ jobs:
           rustup default stable
           npm ci --ignore-scripts
           npm exec -- playwright install-deps chromium
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: ${{ env.STAGE == 'all' }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: core -> target
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Verify the Linux development target
-        run: bash scripts/verify-linux.sh
+        run: bash scripts/verify-linux.sh "$STAGE"
       - name: Check encrypted feedback on workerd
+        if: ${{ env.STAGE == 'all' }}
         working-directory: services/feedback
         run: |
           npm ci --ignore-scripts

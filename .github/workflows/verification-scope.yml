@@ -1,0 +1,114 @@
+# Decides whether a pull request needs the heavy verification jobs.
+#
+# Called by every workflow that skips heavy work on documentation-only pull
+# requests, so they all share one definition of "documentation". `full` is
+# `true` for any event other than `pull_request`, so pushes to main and manual
+# runs always verify fully.
+#
+# Fail closed: a failed API call, a truncated file list (the files API caps at
+# 3000 paths), or an unexpected count fails this job instead of reporting
+# `full=false`. Callers gate on `needs.scope.result == 'success'`, and required
+# wrappers treat a failed classification as a failed check. A rename's previous
+# path counts as part of the change set, so moving runtime code onto a docs
+# path still verifies.
+
+name: Verification scope
+
+on:
+  workflow_call:
+    outputs:
+      full:
+        description: "'true' when the change set needs full verification."
+        value: ${{ jobs.classify.outputs.full }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  classify:
+    name: Changed files
+    runs-on: ubuntu-24.04
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - name: Decide whether full verification is required
+        id: scope
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Uncapped count from the same pull_request event. The files API
+          # silently stops at 3000 paths, so this is the completeness check.
+          CHANGED_FILES_COUNT: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+
+          # Keep the existing post-merge contract: every push to main gets the
+          # full suite regardless of what the merged pull request changed.
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "Push event: full verification required."
+            exit 0
+          fi
+
+          is_docs_only() {
+            case "$1" in
+              *.md|docs/*|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE.md|.github/pull_request_template.md|LICENSE|LICENSE-*|COPYING|COPYING.*|NOTICE|NOTICE.*)
+                return 0
+                ;;
+              *)
+                return 1
+                ;;
+            esac
+          }
+
+          changed_files="$(mktemp)"
+          trap 'rm -f "$changed_files"' EXIT
+
+          # Use GitHub's PR file list so fork pull requests do not depend on the
+          # fork's head commit being fetchable from the base repository remote.
+          # A failed API call fails this job; the required wrappers then fail
+          # closed instead of treating an unknown change set as documentation.
+          # Include previous_filename so a rename of runtime code onto a docs
+          # path cannot skip the Windows suite.
+          gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+            --jq '.[] | [.filename, (.previous_filename // "")] | @tsv' \
+            > "$changed_files"
+
+          api_count="$(wc -l < "$changed_files" | tr -d '[:space:]')"
+          expected_count="${CHANGED_FILES_COUNT:-}"
+
+          if ! [[ "$expected_count" =~ ^[0-9]+$ ]]; then
+            echo "::error::Pull request changed-file count was missing; refusing to skip verification."
+            exit 1
+          fi
+
+          if (( api_count == 0 )); then
+            echo "::error::GitHub returned no changed files; refusing to skip verification."
+            exit 1
+          fi
+
+          # The List Pull Request Files API returns HTTP 200 with at most 3000
+          # paths. A truncated all-docs prefix would otherwise skip Windows.
+          if (( api_count >= 3000 )) || (( api_count != expected_count )); then
+            echo "::error::PR file list is incomplete (api=$api_count expected=$expected_count); refusing to skip verification."
+            exit 1
+          fi
+
+          full=false
+          while IFS=$'\t' read -r filename previous || [[ -n "${filename:-}" ]]; do
+            for file in "$filename" "$previous"; do
+              [[ -z "$file" ]] && continue
+              if is_docs_only "$file"; then
+                echo "docs-only: $file"
+              else
+                echo "full verification required by: $file"
+                full=true
+                break 2
+              fi
+            done
+          done < "$changed_files"
+
+          echo "full=$full" >> "$GITHUB_OUTPUT"
