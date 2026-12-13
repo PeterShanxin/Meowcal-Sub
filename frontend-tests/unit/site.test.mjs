@@ -56,6 +56,8 @@ describe("the published Sub 1 release", () => {
       x64: `${DOWNLOAD}/v1.2.3/Meowcal.Sub_1.2.3_x64-setup.exe`,
       arm64: `${DOWNLOAD}/v1.2.3/Meowcal.Sub_1.2.3_arm64-setup.exe`,
       notes: "https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v1.2.3",
+      mirrorX64: "https://dl.shanxin.dev/meowcal-sub/v1.2.3/Meowcal.Sub_1.2.3_x64-setup.exe",
+      mirrorArm64: "https://dl.shanxin.dev/meowcal-sub/v1.2.3/Meowcal.Sub_1.2.3_arm64-setup.exe",
     });
   });
 

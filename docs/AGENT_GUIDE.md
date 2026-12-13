@@ -375,8 +375,13 @@ DPI/window behavior.
   post-merge run leaves `main` unverified.
 - `.github/workflows/pages.yml` builds the [product site](../site/README.md) for
   pull requests that touch it, checks desktop/mobile layouts without JavaScript,
-  and publishes it to GitHub Pages from `main`. The build uploads browser
-  screenshots. Only its deploy job holds `pages: write`. It is not a required check.
+  and publishes it to GitHub Pages from `main`, and to the Cloudflare Worker
+  behind `meowcal.shanxin.dev` once its account variable and token exist. The
+  build uploads browser screenshots. Only its deploy job holds `pages: write`.
+  It is not a required check.
+- `.github/workflows/mirror-release.yml` copies published stable releases to
+  the R2 download mirror; the [maintainer release guide](releases/MAINTAINER_GUIDE.md)
+  describes it.
 
 ## Real-device validation is not a CI job
 

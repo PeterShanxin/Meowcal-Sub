@@ -46,6 +46,8 @@ export default {
           href: `${SUB1_REPO}/blob/main/LICENSE-NOTICE.md#separately-downloaded-translation-model`,
         },
         { label: "Release notes and all files", href: "{notes}" },
+        { label: "Mainland China mirror: x64", href: "{mirrorX64}" },
+        { label: "Mainland China mirror: ARM64", href: "{mirrorArm64}" },
         { label: "User guide", href: `${SUB1_REPO}/blob/main/docs/USAGE.md` },
         { label: "Source code", href: SUB1_REPO },
       ],
