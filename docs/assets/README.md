@@ -26,6 +26,15 @@ Keep the existing neutral dark UI; lavender is a small brand accent.
   `.local/hero*-svg.png` previews verify rendering in an image element.
   Use Windows with Segoe UI and Microsoft YaHei; set
   `MEOWCAL_BROWSER_CHANNEL=msedge` to use Edge.
+- `hero.gif` and `hero.zh-CN.gif` are the animated README heroes. They show the
+  main flow in a drawn video player: select the subtitle area, read it on the
+  device, and show the translation. `hero-animation.html` is the source scene;
+  open it in a browser to preview (`?lang=zh` for Chinese). Run
+  `node scripts/generate-readme-hero-gif.mjs` at the repository root after
+  `npm ci` to regenerate both files (1040 × 520, 20 fps, 18 s loop). It needs
+  Windows with Segoe UI, Yu Gothic UI, Malgun Gothic and Microsoft YaHei UI,
+  `ffmpeg` on `PATH`, and Edge (`MEOWCAL_BROWSER_CHANNEL` selects another
+  browser channel).
 
 Keep source screenshots at their captured aspect ratio. These browser-rendered
 images document the frontend, not native behavior. Native validation still needs

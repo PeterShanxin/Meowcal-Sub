@@ -33,7 +33,11 @@ overlay. No subtitle file, cloud account, or API key is needed for normal use.
 > **Screen text, not speech.** The video needs visible subtitles. Meowcal Sub
 > does not listen to audio or generate captions for a video without on-screen text.
 
-https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
+<p align="center">
+  <img src="docs/assets/hero.gif" width="1040" alt="Animation: the user draws a box around Japanese subtitles in a video. Meowcal Sub reads the box and shows English subtitles below it. A second video changes from Korean to Chinese.">
+</p>
+
+<p align="center"><a href="https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59">Watch the launch film</a></p>
 
 ## Download
 
