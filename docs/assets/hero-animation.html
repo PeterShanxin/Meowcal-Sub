@@ -1,0 +1,354 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Meowcal Sub README hero</title>
+<!--
+  Source for docs/assets/hero.gif and hero.zh-CN.gif (scripts/generate-readme-hero-gif.mjs).
+  A drawn scene, not a screen recording: the video, its subtitles and the
+  translations are written for this animation. render(t) draws the frame at
+  t seconds, so every frame is reproducible. Open with ?lang=zh for Chinese.
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1040px;height:520px;overflow:hidden;background:#0d0d12}
+body{font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-serif;color:#ecebf3;position:relative}
+.bg{position:absolute;inset:0;background:radial-gradient(760px 360px at 14% -12%,#1e1c2c 0%,rgba(13,13,18,0) 72%),#0d0d12}
+.header{position:absolute;left:28px;top:20px;right:28px;height:54px;display:flex;align-items:center}
+.logo{width:46px;height:46px;border-radius:12px;background:#1a1a23;border:1px solid #2b2b37;display:flex;align-items:center;justify-content:center}
+.brand{margin-left:14px}
+.brand h1{font-size:24px;font-weight:700;line-height:1.1;letter-spacing:.1px}
+.brand p{font-size:13.5px;color:#9d9bae;margin-top:4px}
+.status{margin-left:auto;text-align:right}
+.l1{font-size:14.5px;font-weight:650;display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%}
+.sep{color:#5d5b6b;font-weight:400}
+.detail{font-weight:500}
+.l2{font-size:12.5px;color:#8f8d9f;margin-top:5px;white-space:nowrap}
+.win{position:absolute;left:28px;top:90px;width:984px;height:408px;border-radius:12px;background:#0a0b10;border:1px solid #272834;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.5)}
+.tb{position:absolute;left:0;top:0;width:100%;height:34px;display:flex;align-items:center;padding:0 14px;gap:8px;font-size:12.5px;color:#8f8d9e;border-bottom:1px solid #1d1e27;background:#101118}
+.tb .ctl{margin-left:auto;display:flex;gap:22px;color:#6f6d7e}
+.video{position:absolute;left:0;top:34px;width:984px;height:330px;overflow:hidden;background:#05060a}
+.scene{position:absolute;left:0;top:0}
+.ctrl{position:absolute;left:0;bottom:0;width:100%;height:44px;background:#101118;border-top:1px solid #1d1e27;display:flex;align-items:center;padding:0 16px;font-size:12.5px;color:#8f8d9e;gap:14px}
+.bar{width:380px;height:4px;border-radius:2px;background:#2a2b36;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#b6a7df;border-radius:2px}
+.ctrl .right{margin-left:auto;color:#a8a2c8}
+.orig{position:absolute;left:0;width:984px;text-align:center;font-size:27px;font-weight:600;color:#fff;
+  text-shadow:0 0 2px #000,0 0 3px #000,0 0 4px #000,0 2px 6px rgba(0,0,0,.9)}
+.sel{position:absolute;border:2px dashed #b6a7df;border-radius:7px}
+.sel.solid{border-style:solid}
+.lab{position:absolute;left:-2px;top:-25px;font-size:12px;background:#b6a7df;color:#18161f;padding:2px 8px;border-radius:5px;font-weight:650;white-space:nowrap}
+.ov{position:absolute;height:44px;border-radius:9px;background:rgba(15,15,20,.92);border:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;font-size:20px;color:#f2f1f8;font-weight:500}
+.ovt{position:absolute;left:0;right:0;text-align:center}
+.dots{display:flex;gap:7px}
+.dots b{width:7px;height:7px;border-radius:50%;background:#b6a7df;display:block}
+.cursor{position:absolute;left:0;top:0;width:22px;height:30px}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+
+<div class="header">
+  <div class="logo">
+    <svg width="34" height="34" viewBox="0 0 128 128" aria-hidden="true">
+      <rect x="42" y="46" width="64" height="48" rx="11" fill="#b6a7df"/>
+      <rect x="22" y="30" width="72" height="50" rx="11" fill="#20212a" stroke="#f6f5fa" stroke-width="7"/>
+      <path d="M38.5 47.5h38M38.5 60.5h23" stroke="#f6f5fa" stroke-width="7" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="brand"><h1 id="title"></h1><p id="tagline"></p></div>
+  <div class="status">
+    <div class="l1"><span class="dot" id="dot"></span><span id="state"></span><span class="sep">·</span><span class="detail" id="detail"></span></div>
+    <div class="l2" id="l2"></div>
+  </div>
+</div>
+
+<div class="win">
+  <div class="tb">
+    <svg width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="2" width="12" height="10" rx="2" fill="none" stroke="#8f8d9e" stroke-width="1.4"/><path d="M5.6 5v4l3.4-2z" fill="#8f8d9e"/></svg>
+    <span id="wintitle"></span>
+    <span class="ctl"><span>—</span><span>☐</span><span>✕</span></span>
+  </div>
+  <div class="video" id="video">
+    <svg class="scene" id="scene1" width="984" height="330"></svg>
+    <svg class="scene" id="scene2" width="984" height="330"></svg>
+    <div class="orig" id="orig"></div>
+    <div class="sel" id="sel"><span class="lab" id="lab"></span></div>
+    <div class="ov" id="ov"><span class="ovt" id="ovt"></span><span class="dots" id="dots"><b></b><b></b><b></b></span></div>
+  </div>
+  <div class="ctrl">
+    <svg width="12" height="14" viewBox="0 0 12 14"><rect x="1" y="1" width="3.4" height="12" rx="1" fill="#c9c7d6"/><rect x="7.6" y="1" width="3.4" height="12" rx="1" fill="#c9c7d6"/></svg>
+    <span class="bar"><i id="prog"></i></span>
+    <span id="time"></span>
+    <span class="right" id="foot"></span>
+  </div>
+</div>
+
+<svg class="cursor" id="cursor" viewBox="0 0 22 30" aria-hidden="true">
+  <path d="M2 2 L2 23 L7.4 17.8 L11 26.2 L14.4 24.7 L10.9 16.6 L18 16.6 Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
+
+<script>
+const LANG = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";
+const T = 18;
+const FONT = {
+  ja: '"Yu Gothic UI","Yu Gothic","Meiryo UI",sans-serif',
+  ko: '"Malgun Gothic",sans-serif',
+  en: '"Segoe UI Variable Text","Segoe UI",sans-serif',
+  zh: '"Microsoft YaHei UI","Microsoft YaHei",sans-serif',
+};
+const C = { gray:"#8b8a99", lav:"#b6a7df", amber:"#e3a53c", green:"#4ade80" };
+
+const COPY = {
+  en: {
+    title: "Meowcal Sub",
+    tagline: "Translate the subtitles already on your screen.",
+    win: "Video player",
+    label: "Subtitle area",
+    foot: "Fully local · Private · Zero cost",
+    states: [
+      [0,    "gray",  "ready",        "subtitles on screen",          "no subtitle file needed"],
+      [1.5,  "lav",   "select area",  "draw a box once",              "it only reads inside the box"],
+      [4.0,  "amber", "reading",      "on-device OCR",                "the picture never leaves your PC"],
+      [5.2,  "green", "translated",   "Japanese → English",           "local AI translation, no API key"],
+      [11.3, "lav",   "next show",    "Korean → Chinese (Simplified)", "choose the pair on Home"],
+      [12.9, "green", "translated",   "Korean → Chinese (Simplified)", "follows every new line"],
+      [17.4, "gray",  "ready",        "subtitles on screen",          "no subtitle file needed"],
+    ],
+    orig: [
+      [-1,    8.0,  "ja", "最後のフェリーは、夜明け前に出るんだ。"],
+      [8.1,   11.2, "ja", "急げば、まだ間に合うよ。"],
+      [12.2,  15.0, "ko", "오늘 밤엔 별이 정말 많네."],
+      [15.1,  17.4, "ko", "우리, 소원 하나씩 빌까?"],
+      [17.55, 99,   "ja", "最後のフェリーは、夜明け前に出るんだ。"],
+    ],
+    tr: [
+      [5.2,  8.0,  "en", "The last ferry leaves before dawn."],
+      [8.55, 11.2, "en", "If we hurry, we can still make it."],
+      [12.9, 15.0, "zh", "今晚的星星真多。"],
+      [15.5, 17.4, "zh", "我们每人许一个愿吧？"],
+    ],
+  },
+  zh: {
+    title: "Meowcal Sub · 妙影",
+    tagline: "把屏幕上已有的字幕，翻译成你想读的语言。",
+    win: "视频播放器",
+    label: "字幕区域",
+    foot: "全本地运行 · 保护隐私 · 无付费",
+    states: [
+      [0,    "gray",  "就绪",     "画面上已有字幕",     "不需要另找字幕文件"],
+      [1.5,  "lav",   "圈选区域", "框一次就好",         "只识别框内的文字"],
+      [4.0,  "amber", "识别中",   "本机 OCR",           "画面不会离开你的电脑"],
+      [5.2,  "green", "已翻译",   "日语 → 简体中文",    "本地 AI 翻译，无需 API key"],
+      [11.3, "lav",   "换一部",   "英语 → 简体中文",    "在主页选择语言"],
+      [12.9, "green", "已翻译",   "英语 → 简体中文",    "每句新字幕都会跟上"],
+      [17.4, "gray",  "就绪",     "画面上已有字幕",     "不需要另找字幕文件"],
+    ],
+    orig: [
+      [-1,    8.0,  "ja", "最後のフェリーは、夜明け前に出るんだ。"],
+      [8.1,   11.2, "ja", "急げば、まだ間に合うよ。"],
+      [12.2,  15.0, "en", "There are so many stars tonight."],
+      [15.1,  17.4, "en", "Shall we each make a wish?"],
+      [17.55, 99,   "ja", "最後のフェリーは、夜明け前に出るんだ。"],
+    ],
+    tr: [
+      [5.2,  8.0,  "zh", "最后一班渡轮，天亮前就开。"],
+      [8.55, 11.2, "zh", "快一点的话，还来得及。"],
+      [12.9, 15.0, "zh", "今晚的星星真多。"],
+      [15.5, 17.4, "zh", "我们每人许一个愿吧？"],
+    ],
+  },
+}[LANG];
+
+document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+const $ = (id) => document.getElementById(id);
+$("title").textContent = COPY.title;
+$("tagline").textContent = COPY.tagline;
+$("wintitle").textContent = COPY.win;
+$("lab").textContent = COPY.label;
+$("foot").textContent = COPY.foot;
+$("ovt").lang = "zh-CN";
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const span = (t, a, b) => clamp((t - a) / (b - a));
+const NS = "http://www.w3.org/2000/svg";
+function el(parent, tag, attrs) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  parent.appendChild(n);
+  return n;
+}
+// Deterministic pseudo-random numbers so every render is identical.
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+// Scene 1: open sea before dawn, with a ferry on the horizon.
+const s1 = $("scene1");
+{
+  const d = el(s1, "defs", {});
+  const g1 = el(d, "linearGradient", { id: "sky1", x1: 0, y1: 0, x2: 0, y2: 1 });
+  [[0, "#090f27"], [0.55, "#1c2f5a"], [0.86, "#4a4a72"], [1, "#c98762"]].forEach(([o, c]) => el(g1, "stop", { offset: o, "stop-color": c }));
+  const g2 = el(d, "linearGradient", { id: "sea1", x1: 0, y1: 0, x2: 0, y2: 1 });
+  [[0, "#24304f"], [0.25, "#121a30"], [1, "#05070f"]].forEach(([o, c]) => el(g2, "stop", { offset: o, "stop-color": c }));
+  const g3 = el(d, "radialGradient", { id: "glow1", cx: 0.5, cy: 0.5, r: 0.5 });
+  [[0, "#f2b27a", 0.55], [1, "#f2b27a", 0]].forEach(([o, c, a]) => el(g3, "stop", { offset: o, "stop-color": c, "stop-opacity": a }));
+  el(s1, "rect", { x: 0, y: 0, width: 984, height: 196, fill: "url(#sky1)" });
+  el(s1, "ellipse", { cx: 760, cy: 196, rx: 260, ry: 46, fill: "url(#glow1)" });
+  el(s1, "rect", { x: 0, y: 196, width: 984, height: 134, fill: "url(#sea1)" });
+}
+const stars1 = [];
+for (let i = 0; i < 46; i++) {
+  stars1.push([el(s1, "circle", { cx: rnd() * 984, cy: rnd() * 150, r: 0.6 + rnd() * 1.1, fill: "#fff" }), rnd() * 6.28, 0.35 + rnd() * 0.5]);
+}
+const shimmer1 = [];
+for (let i = 0; i < 9; i++) {
+  shimmer1.push([el(s1, "rect", { x: 600 + rnd() * 300, y: 202 + i * 5 + rnd() * 3, width: 30 + rnd() * 60, height: 1.4, rx: 0.7, fill: "#f2b27a", opacity: 0.25 }), rnd() * 6.28]);
+}
+const ferry = el(s1, "g", {});
+el(ferry, "path", { d: "M0 0 L118 0 L106 13 L10 13 Z", fill: "#04060c" });
+el(ferry, "rect", { x: 22, y: -14, width: 70, height: 14, fill: "#04060c" });
+el(ferry, "rect", { x: 38, y: -24, width: 34, height: 10, fill: "#04060c" });
+el(ferry, "rect", { x: 74, y: -34, width: 6, height: 20, fill: "#04060c" });
+for (let i = 0; i < 6; i++) el(ferry, "rect", { x: 28 + i * 10.5, y: -9, width: 4, height: 3, fill: "#ffd08a" });
+el(ferry, "circle", { cx: 77, cy: -36, r: 1.8, fill: "#ff6b5b" });
+
+// Scene 2: city rooftops at night.
+const s2 = $("scene2");
+{
+  const d = el(s2, "defs", {});
+  const g1 = el(d, "linearGradient", { id: "sky2", x1: 0, y1: 0, x2: 0, y2: 1 });
+  [[0, "#0c0920"], [0.6, "#2a1744"], [1, "#5b2a52"]].forEach(([o, c]) => el(g1, "stop", { offset: o, "stop-color": c }));
+  el(s2, "rect", { x: 0, y: 0, width: 984, height: 330, fill: "url(#sky2)" });
+}
+const stars2 = [];
+for (let i = 0; i < 90; i++) {
+  stars2.push([el(s2, "circle", { cx: rnd() * 984, cy: rnd() * 190, r: 0.6 + rnd() * 1.2, fill: "#fff" }), rnd() * 6.28, 0.35 + rnd() * 0.55]);
+}
+{
+  let x = -10;
+  while (x < 990) {
+    const w = 46 + rnd() * 70, h = 60 + rnd() * 110;
+    el(s2, "rect", { x, y: 330 - h, width: w, height: h, fill: "#0a0712" });
+    for (let wy = 330 - h + 12; wy < 322; wy += 14) {
+      for (let wx = x + 8; wx < x + w - 10; wx += 12) {
+        if (rnd() < 0.22) el(s2, "rect", { x: wx, y: wy, width: 5, height: 6, fill: "#f3c77a", opacity: 0.35 + rnd() * 0.45 });
+      }
+    }
+    x += w + 2 + rnd() * 6;
+  }
+}
+
+// Geometry of the subtitle area inside the video.
+const BOX = { x: 182, y: 208, w: 620, h: 54 };
+const OV = { x: 182, y: 270, w: 620 };
+$("orig").style.top = BOX.y + 8 + "px";
+const VID = { x: 28, y: 90 + 34 };
+
+function cue(list, t, fade = 0.18) {
+  for (const [a, b, lang, text] of list) {
+    if (t >= a && t < b) {
+      const op = Math.min(clamp((t - a) / fade), clamp((b - t) / fade));
+      return { lang, text, op };
+    }
+  }
+  return null;
+}
+function fmt(s) {
+  const m = Math.floor(s / 60), r = Math.floor(s % 60);
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+
+window.render = function render(tIn) {
+  const t = ((tIn % T) + T) % T;
+
+  // Status line.
+  let st = COPY.states[0];
+  for (const s of COPY.states) if (t >= s[0]) st = s;
+  $("dot").style.background = C[st[1]];
+  $("state").textContent = st[2];
+  $("detail").textContent = st[3];
+  $("detail").style.color = st[1] === "gray" ? "#a3a1b3" : C[st[1]];
+  $("l2").textContent = st[4];
+
+  // Scenes: crossfade to scene 2 around 11.3s and back for the loop.
+  const toS2 = span(t, 11.25, 12.0) * (1 - span(t, 17.4, 17.95));
+  $("scene2").style.opacity = toS2;
+  const ft = t >= 17 ? t - 18 : t;
+  ferry.setAttribute("transform", `translate(${560 + ft * 5.5},193)`);
+  stars1.forEach(([n, ph, base]) => n.setAttribute("opacity", base + 0.25 * Math.sin((t * Math.PI) / 3 + ph)));
+  stars2.forEach(([n, ph, base]) => n.setAttribute("opacity", base + 0.25 * Math.sin((t * Math.PI) / 3 + ph)));
+  shimmer1.forEach(([n, ph]) => n.setAttribute("opacity", 0.16 + 0.14 * Math.sin((t * Math.PI) / 2 + ph)));
+
+  // The video's own subtitles.
+  const o = cue(COPY.orig, t);
+  const orig = $("orig");
+  if (o) {
+    orig.textContent = o.text;
+    orig.lang = { ja: "ja", ko: "ko", en: "en", zh: "zh-CN" }[o.lang];
+    orig.style.fontFamily = FONT[o.lang];
+    orig.style.opacity = o.op;
+  } else orig.style.opacity = 0;
+
+  // Selection: drawn 2.4-3.6s, confirmed, then a faint outline while translating.
+  const sel = $("sel");
+  const dk = ease(span(t, 2.4, 3.6));
+  const showSel = t >= 2.4 && t < 17.95;
+  sel.style.display = showSel ? "block" : "none";
+  sel.style.left = BOX.x + "px";
+  sel.style.top = BOX.y + "px";
+  sel.style.width = Math.max(2, BOX.w * dk) + "px";
+  sel.style.height = Math.max(2, BOX.h * dk) + "px";
+  sel.classList.toggle("solid", t >= 3.6);
+  const selOp = t < 5.2 ? 1 : lerp(1, 0.28, span(t, 5.2, 5.8)) * (1 - span(t, 17.4, 17.95));
+  sel.style.opacity = selOp;
+  $("lab").style.opacity = t < 5.2 ? span(t, 3.6, 3.85) : 1 - span(t, 5.2, 5.5);
+
+  // Translation overlay below the subtitle area.
+  const ov = $("ov");
+  const ovOn = Math.max(
+    Math.min(span(t, 4.1, 4.4), 1 - span(t, 11.15, 11.35)),
+    Math.min(span(t, 12.3, 12.55), 1 - span(t, 17.3, 17.5)),
+  );
+  ov.style.opacity = ovOn;
+  ov.style.left = OV.x + "px";
+  ov.style.top = OV.y + "px";
+  ov.style.width = OV.w + "px";
+  const tr = cue(COPY.tr, t, 0.22);
+  if (tr) {
+    $("ovt").textContent = tr.text;
+    $("ovt").style.fontFamily = FONT[tr.lang];
+    $("ovt").lang = tr.lang === "zh" ? "zh-CN" : "en";
+    $("ovt").style.opacity = tr.op;
+  } else $("ovt").style.opacity = 0;
+  const dots = $("dots");
+  dots.style.opacity = tr && tr.op > 0.5 ? 0 : 1;
+  [...dots.children].forEach((b, i) => (b.style.opacity = 0.3 + 0.7 * Math.max(0, Math.sin(t * 7 - i * 0.9))));
+
+  // Cursor: enters, drags the box, leaves.
+  const cur = $("cursor");
+  const p0 = { x: 980, y: 150 }, p1 = { x: VID.x + BOX.x, y: VID.y + BOX.y };
+  const p2 = { x: p1.x + BOX.w, y: p1.y + BOX.h }, p3 = { x: 1000, y: 500 };
+  let cx, cy, cop = 1;
+  if (t < 1.5) { cop = 0; cx = p0.x; cy = p0.y; }
+  else if (t < 2.3) { const k = ease(span(t, 1.5, 2.3)); cx = lerp(p0.x, p1.x, k); cy = lerp(p0.y, p1.y, k); cop = span(t, 1.5, 1.7); }
+  else if (t < 2.4) { cx = p1.x; cy = p1.y; }
+  else if (t < 3.7) { cx = lerp(p1.x, p2.x, dk); cy = lerp(p1.y, p2.y, dk); }
+  else if (t < 4.6) { const k = ease(span(t, 3.9, 4.6)); cx = lerp(p2.x, p3.x, k); cy = lerp(p2.y, p3.y, k); cop = 1 - span(t, 4.3, 4.6); }
+  else { cop = 0; cx = p3.x; cy = p3.y; }
+  cur.style.transform = `translate(${cx - 2}px,${cy - 2}px)`;
+  cur.style.opacity = cop;
+
+  // Player controls.
+  const inS2 = t >= 11.65 && t < 17.7;
+  const pos = inS2 ? 27 * 60 + 5 + (t - 11.65) : 12 * 60 + 41 + (t >= 17.7 ? t - 18 : t);
+  const total = 48 * 60 + 10;
+  $("time").textContent = `${fmt(pos)} / ${fmt(total)}`;
+  $("prog").style.width = (380 * pos) / total + "px";
+};
+render(0);
+</script>
+</body>
+</html>
