@@ -27,6 +27,21 @@ pub use graphics_capture::init_capture_session;
 
 use thiserror::Error;
 
+/// Windows Graphics Capture can hide its capture border only from build 20348
+/// on (`GraphicsCaptureSession.IsBorderRequired`). On Windows 10 the system
+/// draws a yellow border around the captured monitor for the whole session.
+const BORDERLESS_CAPTURE_BUILD: u32 = 20_348;
+
+/// Whether this Windows draws the capture border that Meowcal cannot remove.
+pub fn border_shown() -> bool {
+    border_shown_on(windows_version::OsVersion::current().build)
+}
+
+/// An unknown build (0) is not reported as a bordered system.
+fn border_shown_on(build: u32) -> bool {
+    (1..BORDERLESS_CAPTURE_BUILD).contains(&build)
+}
+
 /// Errors that can occur during screen capture
 #[derive(Error, Debug)]
 pub enum CaptureError {
@@ -134,5 +149,20 @@ pub fn smart_capture(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod border_tests {
+    use super::border_shown_on;
+
+    #[test]
+    fn windows_10_shows_the_capture_border_and_windows_11_does_not() {
+        assert!(border_shown_on(19_045));
+        assert!(border_shown_on(20_347));
+        assert!(!border_shown_on(20_348));
+        assert!(!border_shown_on(22_000));
+        assert!(!border_shown_on(26_200));
+        assert!(!border_shown_on(0));
     }
 }

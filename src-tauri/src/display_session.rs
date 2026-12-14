@@ -15,6 +15,8 @@ use tokio::sync::watch;
 pub struct DisplayContext {
     pub multiple_displays: bool,
     pub region: Option<CaptureRegion>,
+    /// Windows draws a border around a running capture that Meowcal cannot hide.
+    pub capture_border: bool,
 }
 
 /// Tauri does not expose WM_DISPLAYCHANGE. Detect idle hotplug as well as
@@ -54,6 +56,7 @@ pub async fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext
     Ok(DisplayContext {
         multiple_displays: monitors.len() > 1,
         region,
+        capture_border: crate::capture::border_shown(),
     })
 }
 

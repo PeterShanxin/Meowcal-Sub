@@ -18,11 +18,13 @@ import {
 import "./language-pair-picker";
 import "./usage-statistics";
 import { SETUP_DONE_KEY } from "./setup-plan";
+import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
 import type { LanguageSide } from "./language-search";
 
 interface HomeActions {
   onInstallReader(): void;
   onDismissReader(): void;
+  onCaptureBorderAcknowledged(): void;
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
@@ -178,6 +180,25 @@ export function renderHome(
           </button>
           ${hasSavedArea ? html`<button class="primary-button home-saved-action" type="button" @click=${actions.onStartSaved} aria-keyshortcuts=${shortcuts?.startSaved.replace("Ctrl+", "Control+") ?? nothing} ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}>${icon("play")}<span>${t("Start with saved area")}</span>${shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.startSaved}</kbd>` : nothing}</button>` : nothing}
         </div>
+        ${
+          showsCaptureBorderHint(snapshot)
+            ? html`<p class="support-line capture-border-hint" role="status">
+                ${t(
+                  "Windows 10 shows a yellow border around the screen while Meowcal Sub reads subtitles. This is a Windows limitation and does not affect recognition.",
+                )}
+                <button
+                  type="button"
+                  class="link-button"
+                  @click=${() => {
+                    acknowledgeCaptureBorderHint();
+                    actions.onCaptureBorderAcknowledged();
+                  }}
+                >
+                  ${t("Got it")}
+                </button>
+              </p>`
+            : nothing
+        }
         ${
           presentation.supportLine ||
           presentation.supportCode ||

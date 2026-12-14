@@ -40,7 +40,7 @@ MADE FOR YOUR SCREEN
 • Adjust subtitle size and choose a dark or light background.
 
 GET STARTED
-Windows 11 on x64 or ARM64, at least 8 GB RAM and 3 GB free disk space. Initial setup requires an internet connection to download the translation model (about 1.1 GB). The upcoming installer includes the base runtime. Optional acceleration and subtitle packs add to the download. Microsoft Edge WebView2 is required. Windows OCR needs the Windows recognition language for the original subtitles. App updates come through Microsoft Store.
+Windows 10 22H2 or Windows 11 on x64 or ARM64, at least 8 GB RAM and 3 GB free disk space. Initial setup requires an internet connection to download the translation model (about 1.1 GB). The upcoming installer includes the base runtime. Optional acceleration and subtitle packs add to the download. Microsoft Edge WebView2 is required. Windows OCR needs the Windows recognition language for the original subtitles. On Windows 10, Windows shows a yellow border around the screen during recognition; this is a Windows limitation and does not affect recognition. App updates come through Microsoft Store.
 
 Meowcal Sub is open source under AGPL-3.0-only. Source code, user guide, and third-party notices:
 https://github.com/PeterShanxin/Meowcal-Sub

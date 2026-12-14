@@ -620,6 +620,9 @@ Shared contracts have one owner before parallel decomposition begins:
   stops at application exit.
   `ui/display-controller.ts` refreshes display context after debounced Home moves
   and handles display-loss notices without probing the translation engine.
+  Display context also reports `captureBorder` when Windows draws a capture
+  border Meowcal cannot hide (builds before 20348, i.e. Windows 10);
+  `ui/capture-border-hint.ts` explains it once during the first running session.
 - Subtitle position: `overlay.subtitlePlate` contains `pin` (null or logical
   `x`, `y` and a `CaptureMonitor`). `overlay/settings.rs` restores pins through
   `CaptureMonitor::is_present` against the selected screen. Old settings

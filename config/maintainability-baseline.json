@@ -62,6 +62,7 @@
     "src/ui/shortcut-controller.ts",
     "src/ui/shortcut-settings.ts",
     "src/ui/display-controller.ts",
+    "src/ui/capture-border-hint.ts",
     "src/scripts/translation-island.ts",
     "src/scripts/overlay-session.ts",
     "src/scripts/island-motion.ts",

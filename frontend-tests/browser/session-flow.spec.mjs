@@ -84,7 +84,11 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
             };
           if (command === "save_settings") app.pointerDisplay = "display-b";
           if (command === "get_display_context")
-            return { multipleDisplays: false, region: app.region };
+            return {
+              multipleDisplays: false,
+              region: app.region,
+              captureBorder: window.testCaptureBorder === true,
+            };
           if (command === "is_translation_running") return app.running;
           if (["get_engine_status", "refresh_engine_status", "make_engine_ready"].includes(command))
             return { phase: "ready" };
@@ -435,6 +439,32 @@ test("healthy waiting preserves Home's running controls and support text", async
       window.sessionTest.calls.filter((c) => c.command === "request_area_selection"),
     ),
   ).toHaveLength(1);
+});
+
+test("Windows 10 explains the capture border once, during the first running session", async ({
+  page,
+}) => {
+  await page.addInitScript(() => (window.testCaptureBorder = true));
+  await openMain(page);
+  const hint = page.locator(".capture-border-hint");
+  await expect(hint).toHaveCount(0);
+  await startConfirmed(page);
+  await expect(hint).toContainText("Windows 10 shows a yellow border around the screen");
+  await hint.getByRole("button", { name: "Got it" }).click();
+  await expect(hint).toHaveCount(0);
+  await page.getByRole("button", { name: "Stop translation", exact: true }).click();
+  await page.getByRole("button", { name: "Start with saved area", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
+  await expect(hint).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("meowcal.captureBorderHintSeen"))).toBe(
+    "1",
+  );
+});
+
+test("Windows 11 never shows the capture border explanation", async ({ page }) => {
+  await openMain(page);
+  await startConfirmed(page);
+  await expect(page.locator(".capture-border-hint")).toHaveCount(0);
 });
 
 test("capture failures remain visible until a healthy report proves recovery", async ({ page }) => {

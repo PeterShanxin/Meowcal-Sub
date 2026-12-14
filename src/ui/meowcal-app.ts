@@ -183,6 +183,7 @@ export class MeowcalApp extends LitElement {
         localStorage.setItem(dismissalKey(snapshot.settings.sourceLanguage), "1");
         this.requestUpdate();
       },
+      onCaptureBorderAcknowledged: () => this.requestUpdate(),
       onStartSaved: () => void this.controller.start(true),
       onReport: () => this.showFeedback(true),
       onStopAndRepair: () => void this.stopAndRepair(),

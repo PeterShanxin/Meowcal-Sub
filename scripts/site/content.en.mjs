@@ -192,7 +192,7 @@ export default {
           {
             title: "What you need",
             items: [
-              "Windows 11 on x64 or ARM64.",
+              "Windows 11 on x64 or ARM64. Windows 10 22H2 is supported from the next release; there, Windows shows a yellow border around the screen during recognition. This is a Windows limitation and does not affect recognition.",
               "At least 8 GiB of system RAM reported by Windows, and 3 GiB free on the engine installation drive. Translation speed depends on your PC and the text.",
               "An internet connection for first-time setup, which downloads the local translation model, about 1.1 GB. If Hugging Face is unreachable, setup uses a verified mirror.",
               "Windows OCR needs the Windows recognition language for the original subtitles. For Korean, Automatic prefers the installed Korean pack and falls back to Windows OCR when the pack is unavailable. Russian, Ukrainian, Kazakh, Mongolian, Tamil, and Thai read only with their reader pack. Compatibility always uses Windows OCR.",

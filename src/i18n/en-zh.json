@@ -656,5 +656,7 @@
   "Errors by support code": "按支持代码统计的错误",
   "Typical delay, last five subtitles": "最近五条字幕的典型延迟",
   "Session length": "本次翻译时长",
-  "{seconds} s": "{seconds} 秒"
+  "{seconds} s": "{seconds} 秒",
+  "Windows 10 shows a yellow border around the screen while Meowcal Sub reads subtitles. This is a Windows limitation and does not affect recognition.": "Windows 10 在识别时会在屏幕四周显示一圈黄框，这是系统限制，不影响识别。",
+  "Got it": "知道了"
 }
