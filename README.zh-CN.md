@@ -32,7 +32,11 @@
 > **识别画面文字，不识别语音。** 视频需要有可见字幕。
 > Meowcal Sub 不会听取音频，也不会为完全没有画面文字的视频生成字幕。
 
-https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
+<p align="center">
+  <img src="docs/assets/hero.zh-CN.gif" width="1040" alt="动图：在视频里圈出日语字幕，Meowcal Sub 识别这块区域，在下方显示中文译文；换一部视频后，把韩语字幕翻译成中文。">
+</p>
+
+<p align="center"><a href="https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59">观看宣传片</a></p>
 
 ## 下载
 
