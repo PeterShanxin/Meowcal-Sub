@@ -230,11 +230,11 @@ for (let i = 0; i < 90; i++) {
 {
   let x = -10;
   while (x < 990) {
-    const w = 46 + rnd() * 70, h = 60 + rnd() * 110;
+    const w = 46 + rnd() * 70, h = 44 + rnd() * 66;
     el(s2, "rect", { x, y: 330 - h, width: w, height: h, fill: "#0a0712" });
     for (let wy = 330 - h + 12; wy < 322; wy += 14) {
       for (let wx = x + 8; wx < x + w - 10; wx += 12) {
-        if (rnd() < 0.22) el(s2, "rect", { x: wx, y: wy, width: 5, height: 6, fill: "#f3c77a", opacity: 0.35 + rnd() * 0.45 });
+        if (rnd() < 0.16) el(s2, "rect", { x: wx, y: wy, width: 5, height: 6, fill: "#f3c77a", opacity: 0.35 + rnd() * 0.45 });
       }
     }
     x += w + 2 + rnd() * 6;
