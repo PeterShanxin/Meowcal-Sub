@@ -19,10 +19,23 @@ body{font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-s
 .brand{margin-left:14px}
 .brand h1{font-size:24px;font-weight:700;line-height:1.1;letter-spacing:.1px}
 .brand p{font-size:13.5px;color:#9d9bae;margin-top:4px}
-.status{margin-left:auto;text-align:right}
-.l1{font-size:14.5px;font-weight:650;display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
-.sep{color:#5d5b6b;font-weight:400}
-.detail{font-weight:500}
+/* The translation island, drawn from src/overlay.html and src/styles/overlay-island.css
+   (dark theme tokens). It opens from a point with the app's spring and closes in 260 ms. */
+.island{position:absolute;right:0;top:50%;overflow:hidden;background:#05070b;color:#f3f5fa;
+  box-shadow:0 0 0 1px rgb(255 255 255 / 11%),0 10px 28px -8px rgb(0 0 0 / 70%);font-size:14px;line-height:18px}
+.face{position:absolute;right:0;top:0;width:max-content;padding:7px 7px 7px 14px}
+.face.tight{padding:5px 7px}
+.row{display:flex;align-items:center;gap:6px;height:32px}
+.face.tight .row{gap:3px}
+.orbit{width:16px;height:16px}
+.orbit circle{fill:none;stroke:rgba(255,255,255,.14);stroke-width:2;stroke-linecap:round}
+.orbit circle+circle{stroke:#e8eef7}
+.arrow{width:14px;height:14px;color:#8590a6}
+.btn{display:grid;place-items:center;width:32px;height:32px;color:#f3f5fa}
+.btn svg{width:18px;height:18px}
+.divider{width:1px;height:16px;background:rgba(255,255,255,.36)}
+.pair{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:999px;white-space:nowrap}
+.measure{position:absolute;left:-9999px;top:0;visibility:hidden}
 .win{position:absolute;left:28px;top:90px;width:984px;height:408px;border-radius:12px;background:#0a0b10;border:1px solid #272834;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.5)}
 .tb{position:absolute;left:0;top:0;width:100%;height:34px;display:flex;align-items:center;padding:0 14px;gap:8px;font-size:12.5px;color:#8f8d9e;border-bottom:1px solid #1d1e27;background:#101118}
 .tb .ctl{margin-left:auto;display:flex;gap:22px;color:#6f6d7e}
@@ -52,9 +65,7 @@ body{font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-s
     </svg>
   </div>
   <div class="brand"><h1 id="title"></h1><p id="tagline"></p></div>
-  <div class="status">
-    <div class="l1"><span id="state"></span><span class="sep">·</span><span class="detail" id="detail"></span></div>
-  </div>
+  <div class="island" id="island"><div class="face" id="face"></div></div>
 </div>
 
 <div class="win">
@@ -90,22 +101,14 @@ const FONT = {
   en: '"Segoe UI Variable Text","Segoe UI",sans-serif',
   zh: '"Microsoft YaHei UI","Microsoft YaHei",sans-serif',
 };
-const C = { gray:"#8b8a99", lav:"#b6a7df", amber:"#e3a53c", green:"#4ade80" };
 
 const COPY = {
   en: {
     title: "Meowcal Sub",
+    locale: "en",
+    loading: "Loading the translation model…",
     tagline: "Translate the subtitles already on your screen.",
     win: "Video player",
-    states: [
-      [0,    "gray",  "ready",        "subtitles on screen"],
-      [1.5,  "lav",   "select area",  "draw a box once"],
-      [4.0,  "amber", "reading",      "on-device OCR"],
-      [5.2,  "green", "translated",   "Japanese → English"],
-      [11.3, "lav",   "next show",    "Korean → Chinese (Simplified)"],
-      [12.9, "green", "translated",   "Korean → Chinese (Simplified)"],
-      [17.4, "gray",  "ready",        "subtitles on screen"],
-    ],
     orig: [
       [-1,    8.0,  "ja", "最後のフェリーは、夜明け前に出るんだ。"],
       [8.1,   11.2, "ja", "急げば、まだ間に合うよ。"],
@@ -122,17 +125,10 @@ const COPY = {
   },
   zh: {
     title: "Meowcal Sub · 妙影",
+    locale: "zh-CN",
+    loading: "正在加载翻译模型…",
     tagline: "把屏幕上已有的字幕，翻译成你想读的语言。",
     win: "视频播放器",
-    states: [
-      [0,    "gray",  "就绪",     "画面上已有字幕"],
-      [1.5,  "lav",   "圈选区域", "框一次就好"],
-      [4.0,  "amber", "识别中",   "本机 OCR"],
-      [5.2,  "green", "已翻译",   "日语 → 简体中文"],
-      [11.3, "lav",   "换一部",   "英语 → 简体中文"],
-      [12.9, "green", "已翻译",   "英语 → 简体中文"],
-      [17.4, "gray",  "就绪",     "画面上已有字幕"],
-    ],
     orig: [
       [-1,    8.0,  "ja", "最後のフェリーは、夜明け前に出るんだ。"],
       [8.1,   11.2, "ja", "急げば、まだ間に合うよ。"],
@@ -247,15 +243,90 @@ function fmt(s) {
   return `${m}:${String(r).padStart(2, "0")}`;
 }
 
+// The translation island. Its faces, sizes and motion follow the app's overlay.
+const NAMES = new Intl.DisplayNames([COPY.locale], { type: "language" });
+const ICON = {
+  arrow: '<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>',
+  cancel: '<span class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 7 10 10M17 7 7 17"/></svg></span>',
+  gear: '<span class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>',
+  exit: '<span class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5M21 12H9M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/></svg></span>',
+};
+const TOOLS = ICON.gear + '<span class="divider"></span>' + ICON.exit;
+const pairHtml = (a, b) => `<span class="pair">${NAMES.of(a)}${ICON.arrow}${NAMES.of(b)}</span>`;
+const SOURCE2 = LANG === "zh" ? "en" : "ko";
+// [start, face padding, row content]; the "started" face shows the pair for 2.4 s.
+const FACES = [
+  [3.75, "", '<svg class="orbit" id="orbit" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="6" stroke-dasharray="10 28"/></svg><span>' + COPY.loading + "</span>" + ICON.cancel],
+  [4.55, "", `<span>${NAMES.of("ja")}</span>${ICON.arrow}<span>${NAMES.of(LANG === "zh" ? "zh-Hans" : "en")}</span>` + TOOLS],
+  [6.95, "tight", pairHtml("ja", LANG === "zh" ? "zh-Hans" : "en") + TOOLS],
+  [11.4, "tight", pairHtml(SOURCE2, "zh-Hans") + TOOLS],
+];
+const CLOSE = 17.3, DOT = { w: 12, h: 12 };
+const measure = document.createElement("div");
+measure.className = "measure";
+document.body.appendChild(measure);
+const SIZES = FACES.map(([, pad, html]) => {
+  measure.innerHTML = `<div class="face ${pad}" style="position:static"><div class="row">${html}</div></div>`;
+  const f = measure.firstChild;
+  return { w: f.offsetWidth, h: f.offsetHeight };
+});
+measure.remove();
+// The island's spring (stiffness 380, damping 27), as src/scripts/island-motion.ts samples it.
+const SPRING = (() => {
+  const out = [0];
+  let x = 0, v = 0;
+  for (let i = 1; i <= 720; i++) {
+    v += (380 * (1 - x) - 27 * v) / 240;
+    x += v / 240;
+    out.push(x);
+    if (Math.abs(1 - x) < 0.0008 && Math.abs(v) < 0.01) break;
+  }
+  return out;
+})();
+const spring = (dt) => SPRING[Math.min(SPRING.length - 1, Math.max(0, Math.round(dt * 240)))];
+let shownFace = -1;
+function drawIsland(t) {
+  const island = $("island"), face = $("face");
+  let i = -1;
+  FACES.forEach(([start], n) => { if (t >= start) i = n; });
+  if (i < 0 || t >= CLOSE + 0.26) { island.style.display = "none"; shownFace = -1; return; }
+  island.style.display = "block";
+  let size, faceOp;
+  if (t >= CLOSE) {
+    const k = ease(span(t, CLOSE, CLOSE + 0.26));
+    size = { w: lerp(SIZES[i].w, DOT.w, k), h: lerp(SIZES[i].h, DOT.h, k) };
+    faceOp = 0;
+  } else {
+    const from = i === 0 ? DOT : SIZES[i - 1], to = SIZES[i];
+    const k = spring(t - FACES[i][0]);
+    size = { w: lerp(from.w, to.w, k), h: lerp(from.h, to.h, k) };
+    faceOp = span(t, FACES[i][0] + (i === 0 ? 0.08 : 0), FACES[i][0] + (i === 0 ? 0.24 : 0.14));
+  }
+  if (shownFace !== i) {
+    face.className = "face " + FACES[i][1];
+    face.innerHTML = `<div class="row">${FACES[i][2]}</div>`;
+    shownFace = i;
+  }
+  island.style.width = size.w + "px";
+  island.style.height = size.h + "px";
+  island.style.marginTop = -size.h / 2 + "px";
+  island.style.borderRadius = Math.min(size.h / 2, 20) + "px";
+  face.style.top = (size.h - SIZES[i].h) + "px";
+  face.style.opacity = faceOp;
+  const orbit = $("orbit");
+  if (orbit) orbit.style.transform = `rotate(${((t / 1.1) * 360) % 360}deg)`;
+  // A language change flashes the pair, as .island-pair.flash does.
+  const pair = face.querySelector(".pair");
+  if (pair) {
+    const f = i === 3 ? 1 - span(t, 11.4, 12.3) : 0;
+    pair.style.background = f > 0 ? `rgba(232,238,247,${(0.28 * f).toFixed(3)})` : "transparent";
+  }
+}
+
 window.render = function render(tIn) {
   const t = ((tIn % T) + T) % T;
 
-  // Status line.
-  let st = COPY.states[0];
-  for (const s of COPY.states) if (t >= s[0]) st = s;
-  $("state").textContent = st[2];
-  $("detail").textContent = st[3];
-  $("detail").style.color = st[1] === "gray" ? "#a3a1b3" : C[st[1]];
+  drawIsland(t);
 
   // Scenes: crossfade to scene 2 around 11.3s and back for the loop.
   const toS2 = span(t, 11.25, 12.0) * (1 - span(t, 17.4, 17.95));
