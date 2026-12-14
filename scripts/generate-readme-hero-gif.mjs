@@ -22,7 +22,10 @@ try {
   for (const { lang, out } of targets) {
     const frames = await mkdtemp(join(tmpdir(), "meowcal-hero-"));
     try {
-      const page = await browser.newPage({ viewport: { width: 1040, height: 520 }, deviceScaleFactor: 1 });
+      const page = await browser.newPage({
+        viewport: { width: 1040, height: 520 },
+        deviceScaleFactor: 1,
+      });
       await page.goto(`${source}?lang=${lang}`);
       await page.evaluate(() => globalThis.document.fonts.ready);
       for (let i = 0; i < FPS * SECONDS; i++) {
@@ -30,12 +33,24 @@ try {
         await page.screenshot({ path: join(frames, `f${String(i).padStart(4, "0")}.png`) });
       }
       await page.close();
-      execFileSync("ffmpeg", [
-        "-y", "-v", "error", "-framerate", String(FPS), "-i", join(frames, "f%04d.png"),
-        "-filter_complex",
-        "split[a][b];[a]palettegen=max_colors=192:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
-        "-loop", "0", out,
-      ], { stdio: "inherit" });
+      execFileSync(
+        "ffmpeg",
+        [
+          "-y",
+          "-v",
+          "error",
+          "-framerate",
+          String(FPS),
+          "-i",
+          join(frames, "f%04d.png"),
+          "-filter_complex",
+          "split[a][b];[a]palettegen=max_colors=192:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
+          "-loop",
+          "0",
+          out,
+        ],
+        { stdio: "inherit" },
+      );
       console.log(`wrote ${out}`);
     } finally {
       await rm(frames, { recursive: true, force: true });
