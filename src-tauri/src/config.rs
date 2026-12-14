@@ -270,6 +270,13 @@ impl TranslationConfig {
         } else if self.context_level == ContextLevel::Off {
             self.enable_context_aware = false;
         }
+        // Recent subtitle lines are no longer sent with the prompt: HY-MT tends to
+        // translate them instead of the current line (#243), and an offline A/B
+        // showed 23-30% of lines replaced or merged with earlier ones. Keep names
+        // consistent now sends at most the memory summary.
+        if self.context_level == ContextLevel::MemoryAndRecent {
+            self.context_level = ContextLevel::MemoryOnly;
+        }
 
         self.context_buffer_size = self.context_buffer_size.clamp(1, 50);
         self.context_recent_count = self.context_recent_count.clamp(0, self.context_buffer_size);

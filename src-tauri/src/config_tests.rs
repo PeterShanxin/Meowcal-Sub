@@ -98,6 +98,22 @@ fn test_translation_config_defaults() {
     assert_eq!(config.context_reset_gap_ms, 6_000);
 }
 
+// Recent lines made HY-MT translate earlier subtitles instead of the current one,
+// so a saved "memoryAndRecent" now runs as memory only.
+#[test]
+fn normalize_stops_sending_recent_lines_for_keep_names_consistent() {
+    let mut config = TranslationConfig {
+        enable_context_aware: true,
+        context_level: ContextLevel::MemoryAndRecent,
+        ..TranslationConfig::default()
+    };
+
+    config.normalize();
+
+    assert!(config.enable_context_aware);
+    assert_eq!(config.context_level, ContextLevel::MemoryOnly);
+}
+
 #[test]
 fn test_translation_config_serialization() {
     let config = TranslationConfig::default();
