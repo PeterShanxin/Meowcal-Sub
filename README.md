@@ -2,12 +2,12 @@
 
 <p align="center">
   <strong>Translate the subtitles already on your screen.</strong><br>
-  On-device OCR and AI translation for Windows 11.
+  On-device OCR and AI translation for Windows 10 22H2 and Windows 11.
 </p>
 
 <p align="center">
   <a href="https://github.com/PeterShanxin/Meowcal-Sub/releases/latest"><img alt="Latest application release" src="https://img.shields.io/github/v/release/PeterShanxin/Meowcal-Sub?label=release"></a>
-  <img alt="Windows 11, x64 and ARM64" src="https://img.shields.io/badge/Windows%2011-x64%20%7C%20ARM64-52627a">
+  <img alt="Windows 10 22H2 and Windows 11, x64 and ARM64" src="https://img.shields.io/badge/Windows%2010%2022H2%20%7C%2011-x64%20%7C%20ARM64-52627a">
   <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-52627a"></a>
 </p>
 
@@ -24,7 +24,7 @@
 </p>
 
 **Meowcal Sub** (妙影 in Chinese, sometimes written MeowcalSub) is a free,
-open-source Windows 11 app that translates on-screen subtitles on your PC.
+open-source Windows app that translates on-screen subtitles on your PC.
 
 Draw a box around the original subtitles in your video. Meowcal Sub reads that
 area, translates the text locally, and puts the translation in a floating
@@ -41,16 +41,16 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 - **GitHub installer: newest updates first.** Choose the x64 or ARM64 installer below.
 - **Portable ZIP: no installation.** Extract the ZIP and run the app.
 
-**Windows 11 public beta · v0.16.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.0).
+**Public beta · v0.16.1** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.1).
 
 | Your PC | Installer |
 | --- | --- |
-| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-setup.exe)** |
-| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-setup.exe)** |
+| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_x64-setup.exe)** |
+| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_arm64-setup.exe)** |
 
-Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-portable.zip).
+Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_arm64-portable.zip).
 
-Mainland China mirror: installer [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.0/Meowcal.Sub_0.16.0_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.0/Meowcal.Sub_0.16.0_arm64-setup.exe), portable [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.0/Meowcal.Sub_0.16.0_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.0/Meowcal.Sub_0.16.0_arm64-portable.zip), [`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.16.0/SHA256SUMS.txt). Same signed files as GitHub; use them when GitHub is slow or unreachable.
+Mainland China mirror: installer [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_arm64-setup.exe), portable [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_arm64-portable.zip), [`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.16.1/SHA256SUMS.txt). Same signed files as GitHub; use them when GitHub is slow or unreachable.
 
 MSI installers and `SHA256SUMS.txt` are on the release page. For newer versions,
 use [the latest application release](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest).
@@ -60,8 +60,7 @@ You do not need to install Rust, Node.js, or Meowcal Core separately to use the 
 and **3 GiB free on the engine installation drive**. These are setup checks,
 not a guarantee of smooth performance; leave headroom for your video player.
 
-**Windows 10:** the next release adds Windows 10 22H2 (build 19045); v0.16.0
-still needs Windows 11. On Windows 10, a yellow border appears around the
+**Windows 10:** from v0.16.1, Windows 10 22H2 (build 19045) is supported. On Windows 10, a yellow border appears around the
 screen while Meowcal Sub reads subtitles. This is a Windows limitation and does
 not affect recognition.
 
@@ -137,11 +136,11 @@ With the upcoming Core, Automatic measures two short translations on each eligib
 
 | Stays on your PC | Uses the network |
 | --- | --- |
-| Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, subtitle reader packs you choose to download, Windows recognition-language installation when needed, application update checks/downloads, feedback you send, and optional usage statistics (unreleased) |
+| Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, subtitle reader packs you choose to download, Windows recognition-language installation when needed, application update checks/downloads, feedback you send, and optional usage statistics |
 
 Capture, recognition, and translation run locally. The feedback form previews what will appear in your public GitHub issue, including Markdown, inline screenshots and files you choose to share. The app and Windows versions are included unless you clear them. Selected private attachments and diagnostics are encrypted for maintainers; the service deletes its encrypted copy 30 days after the issue closes.
 
-**Usage statistics are off by default (unreleased).** Only approved stable releases can share statistics, and only if you opt in. In **Settings → Privacy**, choose **Usage details** to see the fields and preview any pending summary. The counts help us decide which languages, readers and reliability issues to work on first.
+**Usage statistics are off by default.** From v0.16.1, the installer and portable versions can share statistics, but only if you opt in. The Microsoft Store version does not share them yet. In **Settings → Privacy**, choose **Usage details** to see the fields and preview any pending summary. The counts help us decide which languages, readers and reliability issues to work on first.
 
 - **What counts.** Only completed translation sessions started after your latest opt-in and saved on this PC count. With logging **Off**, the app saves no new session records for statistics. At startup it removes records older than seven days.
 - **What leaves your PC.** At most once every 24 hours, the app sends counts by app version, processor architecture, language pair, recognition profile and how it was chosen, reader used, translation hardware, first reason for switching readers and delay range. For each of [six types of problems](docs/USAGE.md#usage-statistics), a session counts at most once. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.

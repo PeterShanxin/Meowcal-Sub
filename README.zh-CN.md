@@ -2,12 +2,12 @@
 
 <p align="center">
   <strong>把屏幕上已有的字幕，翻译成你想读的语言。</strong><br>
-  在 Windows 11 上本地识别并翻译字幕。
+  在 Windows 10 22H2 和 Windows 11 上本地识别并翻译字幕。
 </p>
 
 <p align="center">
   <a href="https://github.com/PeterShanxin/Meowcal-Sub/releases/latest"><img alt="最新应用版本" src="https://img.shields.io/github/v/release/PeterShanxin/Meowcal-Sub?label=release"></a>
-  <img alt="Windows 11，支持 x64 和 ARM64" src="https://img.shields.io/badge/Windows%2011-x64%20%7C%20ARM64-52627a">
+  <img alt="Windows 10 22H2 和 Windows 11，支持 x64 和 ARM64" src="https://img.shields.io/badge/Windows%2010%2022H2%20%7C%2011-x64%20%7C%20ARM64-52627a">
   <a href="LICENSE"><img alt="许可证：AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-52627a"></a>
 </p>
 
@@ -23,7 +23,7 @@
   <img src="docs/assets/hero.zh-CN.svg" width="1200" alt="Meowcal Sub · 妙影：全本地运行，保护隐私，无付费。右侧为当前中文主界面。">
 </p>
 
-**Meowcal Sub · 妙影**（也有人连写为 MeowcalSub）是一款免费开源的 Windows 11 应用，
+**Meowcal Sub · 妙影**（也有人连写为 MeowcalSub）是一款免费开源的 Windows 应用，
 在你的电脑上翻译屏幕上已有的字幕。
 
 圈出视频中的原字幕区域。Meowcal Sub 会识别这块区域的文字，在本机翻译，
@@ -40,16 +40,16 @@ https://github.com/user-attachments/assets/58fbac67-9032-42e2-8d4d-8e4df6c01e59
 - **GitHub 安装版：更新最先到。** 想第一时间用新版，选下方对应的 x64 或 ARM64 安装包。
 - **便携版：解压即用。** 不用安装，下载下面对应的 ZIP 就能运行。
 
-**Windows 11 公开测试版 · v0.16.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.0)。
+**公开测试版 · v0.16.1** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.1)。
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-setup.exe)** |
-| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-setup.exe)** |
+| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_x64-setup.exe)** |
+| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_arm64-setup.exe)** |
 
-便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.0/Meowcal.Sub_0.16.0_arm64-portable.zip).
+便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_arm64-portable.zip).
 
-国内镜像：安装包 [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.0/Meowcal.Sub_0.16.0_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.0/Meowcal.Sub_0.16.0_arm64-setup.exe)，便携版 [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.0/Meowcal.Sub_0.16.0_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.0/Meowcal.Sub_0.16.0_arm64-portable.zip)，[`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.16.0/SHA256SUMS.txt)。和 GitHub 上是同一批签名文件，GitHub 打不开或很慢时用它。
+国内镜像：安装包 [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_arm64-setup.exe)，便携版 [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_arm64-portable.zip)，[`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.16.1/SHA256SUMS.txt)。和 GitHub 上是同一批签名文件，GitHub 打不开或很慢时用它。
 
 MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 更新版本请看[最新应用发布页](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest)。
@@ -59,7 +59,7 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 引擎安装所在磁盘至少有 **3 GiB 空闲空间**。这是设置时的检查门槛，
 不是流畅运行的保证；还要为视频播放器留出余量。
 
-**Windows 10：** 下一版本起支持 Windows 10 22H2（build 19045），v0.16.0 仍需 Windows 11。
+**Windows 10：** 从 v0.16.1 起支持 Windows 10 22H2（build 19045）。
 在 Windows 10 上识别时，屏幕四周会显示一圈黄框。这是系统限制，不影响识别。
 
 首次设置需要约 **1.1 GB** 的翻译模型。缓存和保留的旧版本还需要额外磁盘空间。
@@ -123,11 +123,11 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 
 | 留在你的电脑上 | 需要联网的情况 |
 | --- | --- |
-| 圈选区域的画面捕获、文字识别、翻译推理和悬浮显示 | 引擎／模型安装或修复下载、你选择下载的字幕识别包、必要的 Windows 识别语言安装，应用更新检查与下载、主动发送的反馈，以及自愿分享的使用统计（尚未发布） |
+| 圈选区域的画面捕获、文字识别、翻译推理和悬浮显示 | 引擎／模型安装或修复下载、你选择下载的字幕识别包、必要的 Windows 识别语言安装，应用更新检查与下载、主动发送的反馈，以及自愿分享的使用统计 |
 
 捕获、识别和翻译在本机运行。反馈表单会预览即将公开到 GitHub Issue 的 Markdown 正文、正文截图和你设为公开的文件。应用和 Windows 版本默认公开，可取消勾选。你选择发送的私密附件和诊断资料会加密，仅维护者可查看；Issue 关闭 30 天后，服务端会删除加密副本。
 
-**使用统计默认关闭（尚未发布）。** 只有获准分享统计的稳定版会在你主动同意后发送摘要。在「设置 → 隐私」中点「统计详情」，可以查看统计项目并预览待发送的摘要。这些计数能帮助我们决定先改进哪些语言和识别器、先修复哪些问题。
+**使用统计默认关闭。** 从 v0.16.1 起，安装版和便携版会在你主动同意后发送摘要，微软商店版暂不分享。在「设置 → 隐私」中点「统计详情」，可以查看统计项目并预览待发送的摘要。这些计数能帮助我们决定先改进哪些语言和识别器、先修复哪些问题。
 
 - **哪些会话计入统计。** 只统计最近一次开启分享后新开始、已完成并保存在本机的翻译会话。关闭日志时，应用不会保存新的会话记录用于统计。应用启动时会删除超过七天的会话记录。
 - **发送什么。** 每 24 小时最多发送一次。摘要按应用版本、处理器架构、语言组合、识别方案及其选择方式、实际使用的识别器、翻译硬件、首次切换识别器的原因和耗时区间汇总次数。另有[六类问题](docs/USAGE.zh-CN.md#使用统计)，每类在一次会话中最多计一次。摘要不含字幕原文、译文、截图、日志、个人信息、设备或安装标识。

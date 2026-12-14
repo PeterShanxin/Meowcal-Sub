@@ -25,9 +25,9 @@ export default {
   },
 
   sub1: {
-    title: "Meowcal Sub · 妙影 – Windows 11 本地屏幕字幕翻译",
+    title: "Meowcal Sub · 妙影 – Windows 本地屏幕字幕翻译",
     description:
-      "Meowcal Sub · 妙影识别屏幕上已有的字幕，在你的电脑上完成 AI 翻译，并悬浮显示译文。免费开源，支持 Windows 11 x64 与 ARM64，无需账号或 API 密钥。",
+      "Meowcal Sub · 妙影识别屏幕上已有的字幕，在你的电脑上完成 AI 翻译，并悬浮显示译文。免费开源，支持 Windows 10 22H2 和 Windows 11 的 x64 与 ARM64，无需账号或 API 密钥。",
     name: "Meowcal Sub · 妙影",
     navName: "Meowcal Sub · 妙影",
     tagline: "日常看视频的省心之选。",
@@ -40,7 +40,7 @@ export default {
         label: "从 Microsoft Store 获取",
         note: { text: "通过微软审核后更新，可能晚于 GitHub 版", label: "商店版本说明" },
       },
-      meta: "版本 {version} · Windows 11 公开测试版 · 以 AGPL-3.0-only 协议免费开源",
+      meta: "版本 {version} · Windows 10 22H2 和 11 公开测试版 · 以 AGPL-3.0-only 协议免费开源",
       links: [
         {
           label: "翻译模型使用条款",
@@ -132,7 +132,7 @@ export default {
           },
           {
             title: "使用统计默认关闭",
-            body: "尚未发布。之后也只在你同意后发送摘要，不含字幕原文、译文和截图。",
+            body: "v0.16.1 起的安装版和便携版提供。只在你同意后发送摘要，不含字幕原文、译文和截图。",
           },
         ],
         foldLabel: "完整说明",
@@ -165,7 +165,7 @@ export default {
                 ],
               },
               {
-                summary: "使用统计，默认关闭（尚未发布）",
+                summary: "使用统计，默认关闭",
                 details: [
                   "只有获准分享统计的稳定版会在你主动同意后发送摘要。点「设置 → 隐私 → 统计详情」可预览待发送的摘要。关闭分享可取消待发送的摘要，服务端已收到的计数无法撤回。",
                   `为帮助我们决定先改进哪些语言、先修复哪些问题，应用每 24 小时最多发送一次[会话统计](${SUB1_REPO}/blob/main/docs/USAGE.zh-CN.md#使用统计)，按语言组合、识别器、硬件、耗时等分组，也统计受六类问题影响的会话次数。摘要不含字幕原文、译文、截图、日志、个人信息、设备或安装标识。`,
@@ -185,7 +185,7 @@ export default {
           {
             title: "你需要准备",
             items: [
-              "Windows 11，x64 或 ARM64。下一版本起也支持 Windows 10 22H2；在 Windows 10 上识别时，屏幕四周会显示一圈黄框，这是系统限制，不影响识别。",
+              "Windows 11，或 v0.16.1 起的 Windows 10 22H2，x64 或 ARM64。在 Windows 10 上识别时，屏幕四周会显示一圈黄框，这是系统限制，不影响识别。",
               "Windows 报告的系统内存至少 8 GiB，引擎安装所在磁盘至少有 3 GiB 空闲空间。翻译速度取决于电脑性能和文本。",
               "首次设置需要联网，下载本地翻译模型，约 1.1 GB。连不上 Hugging Face 时会改用经过校验的镜像。",
               "使用 Windows OCR 时，需要为原字幕语言安装对应的 Windows 识别语言。识别韩语时，「自动」模式优先使用已安装的韩语识别包，包不可用时改用 Windows OCR。俄语、乌克兰语、哈萨克语、蒙古语、泰米尔语和泰语只能用各自的识别包识别。「兼容」模式始终使用 Windows OCR。",
@@ -278,7 +278,7 @@ export default {
     promise: "找到好字幕 · 自动对齐 · 开始观看",
     lead: "找到喜欢的字幕译本了？妙影2 会读画面上的对白，认出电影播到哪里，再按影片进度显示你选的译文。如果只找到原文字幕，也可以先看，电脑会边播边译。",
     actions: {
-      store: { label: "从 Microsoft Store 获取", hint: "Windows 11 · 由商店管理更新" },
+      store: { label: "从 Microsoft Store 获取", hint: "Windows 10 22H2 和 11 · 由商店管理更新" },
       latest: { label: "从 GitHub 下载", hint: "安装版或便携版，x64 与 ARM64" },
       meta: "本页介绍版本 {version} · Windows x64 与 ARM64 · 以 AGPL-3.0-only 协议免费开源",
       links: [

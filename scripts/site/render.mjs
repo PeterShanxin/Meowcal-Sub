@@ -64,7 +64,7 @@ const PRODUCTS = {
     mark: "assets/mark.svg",
     socialImage: { file: "assets/social-preview.png", width: 1280, height: 640 },
     repository: SUB1_REPO,
-    operatingSystem: "Windows 11",
+    operatingSystem: "Windows 10 22H2, Windows 11",
     interfaceLanguages: ["en", "zh-CN"],
     alternateNames: ["MeowcalSub", "妙影"],
   },
