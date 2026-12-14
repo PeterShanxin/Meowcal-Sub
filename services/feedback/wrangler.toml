@@ -3,6 +3,9 @@ main = "worker.mjs"
 workers_dev = true
 preview_urls = false
 compatibility_date = "2026-05-01"
+# USAGE_RELEASE_VERSIONS is set in the Cloudflare dashboard after each public
+# release; keep it when this file is deployed.
+keep_vars = true
 
 [triggers]
 crons = ["*/5 * * * *"]
