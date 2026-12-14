@@ -301,6 +301,86 @@ h1 {
   opacity: 0.78;
 }
 
+/* A button with a side note: tooltip on hover or focus, popover on touch screens. */
+.noted {
+  position: relative;
+  display: flex;
+}
+
+.noted > .button {
+  flex: 1 1 auto;
+}
+
+.note {
+  position: absolute;
+  inset: auto auto calc(100% + 0.5rem) 0;
+  z-index: 2;
+  display: none;
+  width: max-content;
+  max-width: min(22rem, 100%);
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  overflow: visible;
+  border: 1px solid #55565e;
+  border-radius: 8px;
+  background: #1c1d22;
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.noted:hover .note,
+.noted:focus-within .note {
+  display: block;
+}
+
+.note-toggle {
+  display: none;
+}
+
+@media (hover: none) {
+  .noted > .button {
+    padding-right: 3rem;
+  }
+
+  .noted:hover .note:not(:popover-open),
+  .noted:focus-within .note:not(:popover-open) {
+    display: none;
+  }
+
+  .note-toggle {
+    position: absolute;
+    top: 50%;
+    right: 0.75rem;
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 1px solid #55565e;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-3);
+    font: 600 0.75rem/1 var(--font-text);
+    transform: translateY(-50%);
+  }
+
+  .note-toggle::before {
+    content: "";
+    position: absolute;
+    inset: -0.75rem;
+  }
+
+  .note:popover-open {
+    display: block;
+    position: fixed;
+    inset: auto 1rem 1.25rem;
+    width: auto;
+    max-width: none;
+    text-align: center;
+  }
+}
+
 .meta {
   margin-top: 1.25rem;
   color: var(--text-3);
@@ -423,7 +503,8 @@ figcaption {
   font-size: 1rem;
 }
 
-.download .actions .button {
+.download .actions .button,
+.download .actions .noted {
   flex: 1 1 12rem;
 }
 
@@ -933,7 +1014,8 @@ main:not(.guide) .steps p,
     flex-direction: column;
   }
 
-  .download .actions .button {
+  .download .actions .button,
+  .download .actions .noted {
     flex-basis: auto;
   }
 

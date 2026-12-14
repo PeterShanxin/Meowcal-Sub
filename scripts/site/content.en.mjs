@@ -39,7 +39,13 @@ export default {
     actions: {
       x64: { label: "Download for x64", hint: "Intel or AMD PC" },
       arm64: { label: "Download for ARM64", hint: "Snapdragon or other Windows on ARM PC" },
-      store: { label: "Get it from Microsoft Store" },
+      store: {
+        label: "Get it from Microsoft Store",
+        note: {
+          text: "Updates after Microsoft certification and can trail GitHub",
+          label: "About the Store version",
+        },
+      },
       meta: "Version {version} · Windows 11 public beta · Free and open source under AGPL-3.0-only",
       links: [
         {
