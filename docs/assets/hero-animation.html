@@ -21,7 +21,6 @@ body{font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-s
 .brand p{font-size:13.5px;color:#9d9bae;margin-top:4px}
 .status{margin-left:auto;text-align:right}
 .l1{font-size:14.5px;font-weight:650;display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
-.dot{width:9px;height:9px;border-radius:50%}
 .sep{color:#5d5b6b;font-weight:400}
 .detail{font-weight:500}
 .l2{font-size:12.5px;color:#8f8d9f;margin-top:5px;white-space:nowrap}
@@ -41,8 +40,6 @@ body{font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-s
 .lab{position:absolute;left:-2px;top:-25px;font-size:12px;background:#b6a7df;color:#18161f;padding:2px 8px;border-radius:5px;font-weight:650;white-space:nowrap}
 .ov{position:absolute;height:44px;border-radius:9px;background:rgba(15,15,20,.92);border:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;font-size:20px;color:#f2f1f8;font-weight:500}
 .ovt{position:absolute;left:0;right:0;text-align:center}
-.dots{display:flex;gap:7px}
-.dots b{width:7px;height:7px;border-radius:50%;background:#b6a7df;display:block}
 .cursor{position:absolute;left:0;top:0;width:22px;height:30px}
 </style>
 </head>
@@ -59,7 +56,7 @@ body{font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-s
   </div>
   <div class="brand"><h1 id="title"></h1><p id="tagline"></p></div>
   <div class="status">
-    <div class="l1"><span class="dot" id="dot"></span><span id="state"></span><span class="sep">·</span><span class="detail" id="detail"></span></div>
+    <div class="l1"><span id="state"></span><span class="sep">·</span><span class="detail" id="detail"></span></div>
     <div class="l2" id="l2"></div>
   </div>
 </div>
@@ -75,7 +72,7 @@ body{font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-s
     <svg class="scene" id="scene2" width="984" height="330"></svg>
     <div class="orig" id="orig"></div>
     <div class="sel" id="sel"><span class="lab" id="lab"></span></div>
-    <div class="ov" id="ov"><span class="ovt" id="ovt"></span><span class="dots" id="dots"><b></b><b></b><b></b></span></div>
+    <div class="ov" id="ov"><span class="ovt" id="ovt"></span></div>
   </div>
   <div class="ctrl">
     <svg width="12" height="14" viewBox="0 0 12 14"><rect x="1" y="1" width="3.4" height="12" rx="1" fill="#c9c7d6"/><rect x="7.6" y="1" width="3.4" height="12" rx="1" fill="#c9c7d6"/></svg>
@@ -267,7 +264,6 @@ window.render = function render(tIn) {
   // Status line.
   let st = COPY.states[0];
   for (const s of COPY.states) if (t >= s[0]) st = s;
-  $("dot").style.background = C[st[1]];
   $("state").textContent = st[2];
   $("detail").textContent = st[3];
   $("detail").style.color = st[1] === "gray" ? "#a3a1b3" : C[st[1]];
@@ -323,9 +319,6 @@ window.render = function render(tIn) {
     $("ovt").lang = tr.lang === "zh" ? "zh-CN" : "en";
     $("ovt").style.opacity = tr.op;
   } else $("ovt").style.opacity = 0;
-  const dots = $("dots");
-  dots.style.opacity = tr && tr.op > 0.5 ? 0 : 1;
-  [...dots.children].forEach((b, i) => (b.style.opacity = 0.3 + 0.7 * Math.max(0, Math.sin(t * 7 - i * 0.9))));
 
   // Cursor: enters, drags the box, leaves.
   const cur = $("cursor");
