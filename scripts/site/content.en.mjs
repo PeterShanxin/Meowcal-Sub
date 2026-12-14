@@ -28,9 +28,9 @@ export default {
   },
 
   sub1: {
-    title: "Meowcal Sub – Translate on-screen subtitles locally on Windows 11",
+    title: "Meowcal Sub – Translate on-screen subtitles locally on Windows",
     description:
-      "Meowcal Sub reads the subtitles already on your screen and translates them on your PC. Free, open-source OCR and AI translation for Windows 11 on x64 and ARM64.",
+      "Meowcal Sub reads the subtitles already on your screen and translates them on your PC. Free, open-source OCR and AI translation for Windows 10 22H2 and Windows 11 on x64 and ARM64.",
     name: "Meowcal Sub",
     navName: "Meowcal Sub",
     tagline: "Your go-to for on-screen subtitle translation.",
@@ -46,7 +46,7 @@ export default {
           label: "About the Store version",
         },
       },
-      meta: "Version {version} · Windows 11 public beta · Free and open source under AGPL-3.0-only",
+      meta: "Version {version} · Windows 10 22H2 and 11 public beta · Free and open source under AGPL-3.0-only",
       links: [
         {
           label: "Translation model terms",
@@ -145,7 +145,7 @@ export default {
           },
           {
             title: "Usage statistics are off by default",
-            body: "Not released yet. When they ship, a summary is sent only after you agree, without subtitle text, translations, or screenshots.",
+            body: "From v0.16.1 in the installer and portable versions. A summary is sent only after you agree, without subtitle text, translations, or screenshots.",
           },
         ],
         foldLabel: "Full details",
@@ -178,7 +178,7 @@ export default {
                 ],
               },
               {
-                summary: "Usage statistics, off by default (unreleased)",
+                summary: "Usage statistics, off by default",
                 details: [
                   "Only approved stable releases can share statistics, and only if you opt in. Choose **Usage details** in **Settings → Privacy** to preview a pending summary. Turn off sharing there to cancel pending sends. Counts already received cannot be withdrawn.",
                   `To help prioritize language support and fixes, the app sends [session counts](${SUB1_REPO}/blob/main/docs/USAGE.md#usage-statistics) at most once every 24 hours. These cover language pairs, readers, hardware, delays and six types of problems. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.`,
@@ -198,7 +198,7 @@ export default {
           {
             title: "What you need",
             items: [
-              "Windows 11 on x64 or ARM64. Windows 10 22H2 is supported from the next release; there, Windows shows a yellow border around the screen during recognition. This is a Windows limitation and does not affect recognition.",
+              "Windows 11, or Windows 10 22H2 from v0.16.1, on x64 or ARM64. On Windows 10, Windows shows a yellow border around the screen during recognition. This is a Windows limitation and does not affect recognition.",
               "At least 8 GiB of system RAM reported by Windows, and 3 GiB free on the engine installation drive. Translation speed depends on your PC and the text.",
               "An internet connection for first-time setup, which downloads the local translation model, about 1.1 GB. If Hugging Face is unreachable, setup uses a verified mirror.",
               "Windows OCR needs the Windows recognition language for the original subtitles. For Korean, Automatic prefers the installed Korean pack and falls back to Windows OCR when the pack is unavailable. Russian, Ukrainian, Kazakh, Mongolian, Tamil, and Thai read only with their reader pack. Compatibility always uses Windows OCR.",
@@ -293,7 +293,7 @@ export default {
     actions: {
       store: {
         label: "Get it from Microsoft Store",
-        hint: "Windows 11 · Store-managed updates",
+        hint: "Windows 10 22H2 and 11 · Store-managed updates",
       },
       latest: {
         label: "Download from GitHub",

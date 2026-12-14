@@ -6,7 +6,7 @@ export default {
     description:
       "找不到中文字幕文件？用 Meowcal Sub · 妙影圈出视频自带的外语字幕，在电脑上识别、翻译并悬浮显示中文。无需上传视频、注册账号或填写 API key。",
     name: "视频只有外语字幕，怎么看中文？",
-    lead: "视频有英文、日文等外语字幕，却找不到中文字幕？在 Windows 11 上打开 Meowcal Sub · 妙影，圈出画面中的字幕，就能在悬浮窗口里看译文。文字识别和翻译都在本机完成，无需另找字幕文件、注册账号或填写 API key。",
+    lead: "视频有英文、日文等外语字幕，却找不到中文字幕？在 Windows 10 22H2 或 Windows 11 上打开 Meowcal Sub · 妙影，圈出画面中的字幕，就能在悬浮窗口里看译文。文字识别和翻译都在本机完成，无需另找字幕文件、注册账号或填写 API key。",
     sections: [
       {
         type: "pairs",
@@ -106,7 +106,7 @@ export default {
         items: [
           {
             name: "下载妙影",
-            body: "适用于 Windows 11，提供 x64 和 ARM64 安装包。",
+            body: "适用于 Windows 10 22H2 和 Windows 11，提供 x64 和 ARM64 安装包。",
             href: "@sub1#download",
           },
           {

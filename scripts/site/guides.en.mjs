@@ -6,7 +6,7 @@ export default {
     description:
       "Translate burned-in or on-screen subtitles without an SRT file. Select the subtitle area in Meowcal Sub and read a local AI translation in a floating overlay.",
     name: "How to translate hardcoded subtitles while watching",
-    lead: "When a video has subtitles in a language you cannot read, Meowcal Sub can translate the text visible on screen. Select the subtitle area, choose your language, and read the translation in a floating overlay on Windows 11. You do not need an SRT file, an account, or an API key.",
+    lead: "When a video has subtitles in a language you cannot read, Meowcal Sub can translate the text visible on screen. Select the subtitle area, choose your language, and read the translation in a floating overlay on Windows 10 22H2 or Windows 11. You do not need an SRT file, an account, or an API key.",
     sections: [
       {
         type: "pairs",
@@ -44,7 +44,7 @@ export default {
         items: [
           {
             title: "Install and choose your languages",
-            body: "[Download Meowcal Sub](@sub1#download) for your Windows 11 PC. Complete the setup wizard, which downloads and tests the local translation engine. In Home, set **Original subtitles** to the language in the video and **Translate into** to the language you want to read.",
+            body: "[Download Meowcal Sub](@sub1#download) for your Windows PC. Complete the setup wizard, which downloads and tests the local translation engine. In Home, set **Original subtitles** to the language in the video and **Translate into** to the language you want to read.",
           },
           {
             title: "Frame the subtitle area",
@@ -108,7 +108,7 @@ export default {
         items: [
           {
             name: "Download Meowcal Sub",
-            body: "Windows 11, with x64 and ARM64 installers.",
+            body: "Windows 10 22H2 and Windows 11, with x64 and ARM64 installers.",
             href: "@sub1#download",
           },
           {

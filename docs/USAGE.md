@@ -16,14 +16,14 @@ The `.exe` is the regular setup installer; `.msi` packages are also available.
 GitHub's **Source code** archives are for developers, not app installation.
 You do not need a separate Rust, Node.js, or Core installation.
 
-The app is a Windows 11 public beta. The engine checks for at least **8 GiB of
+The app is a public beta for Windows 10 22H2 and Windows 11. The engine checks for at least **8 GiB of
 total system RAM reported by Windows** and, when installation needs disk space,
 **3 GiB free on the engine installation drive**. These thresholds come from the
 [engine manifest](../core/config/engine-manifest.v1.json), not a performance
 benchmark. Extra memory headroom is needed for your video player and other apps.
 
-The next release also runs on Windows 10 22H2 (build 19045); v0.16.0 stops
-setup there with `ENGINE_INCOMPATIBLE`. On Windows 10, Windows draws a yellow
+From v0.16.1, Meowcal Sub runs on Windows 10 22H2 (build 19045); v0.16.0
+stops setup there with `ENGINE_INCOMPATIBLE`. On Windows 10, Windows draws a yellow
 border around the screen while capture runs, and Meowcal Sub cannot hide it.
 This is a Windows limitation and does not affect recognition. Home explains it
 once, the first time you start translating.
@@ -288,7 +288,7 @@ languages, subtitle style, and other preferences before editing.
 | **Advanced → Recognition quality** | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**. | Use **Accurate** for hard-to-read text if your PC has spare capacity. |
 | **Engine and updates → Translation engine** | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release). | Run it at any time. It tries local recovery first and offers **Download needed files** when required. |
 | **Automatically check for updates** | Checks at most once a day, after startup. | Turn it off to check only by hand. |
-| **Privacy → Help improve Meowcal Sub?** (unreleased) | Off by default. Review the fields before choosing. | [What is shared](#usage-statistics). |
+| **Privacy → Help improve Meowcal Sub?** | Off by default. Review the fields before choosing. | [What is shared](#usage-statistics). |
 | **Developer options → Developer mode** | Shows **Show subtitle diagnostics**, the engine phase, and the support code. | For troubleshooting only. |
 
 **Unreleased.** Under **Settings → Engine and updates → Recognition languages**,
@@ -399,7 +399,7 @@ visible. Short gaps and successful retries do not show a notice.
 | --- | --- |
 | Home says the recognition language is missing | Windows OCR is active, for example when the Korean pack is unavailable or you select **Compatibility** or **Windows OCR**. Install the Windows OCR language for the original subtitles, not the target language. |
 | Home offers **Check & Repair** | Use that action to check and restore the managed engine. Keep the displayed support code if repair fails. |
-| Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE` | Check the Windows 11 (Windows 10 22H2 from the next release), 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
+| Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE` | Check the Windows 10 22H2 or Windows 11, 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
 | Text is missing or misread | Check that the area is aligned, visible, contains every subtitle line, and excludes player controls and the overlay. Try clearer, larger source subtitles, or the other **Text recognition** engine. |
 | Readable non-subtitle text is ignored | Normal mode filters for subtitle-like text. Turn on **Translate any text** only when that is your intended use. It does not improve recognition itself. |
 | The same line is translated twice | The subtitle disappeared briefly, or recognition returned an empty frame, between two readings. Keep the area tight around the subtitles. |
@@ -433,9 +433,10 @@ app. The Download and install action is unchanged.
 
 ## Usage statistics
 
-**Unreleased.** Sharing is off by default. Where available, Setup asks once on
-the last step. If you already have Meowcal Sub, you can dismiss the one-time
-Home card with **No thanks**. Skipping the question keeps sharing off.
+Sharing is off by default. From v0.16.1, the installer and portable versions
+offer it; the Microsoft Store version does not share statistics yet. Where
+available, Setup asks once on the last step. If you already have Meowcal Sub,
+you can dismiss the one-time Home card with **No thanks**. Skipping the question keeps sharing off.
 Use **Settings → Privacy → Help improve Meowcal Sub?** to change your choice.
 A disabled switch means this build cannot send statistics.
 
