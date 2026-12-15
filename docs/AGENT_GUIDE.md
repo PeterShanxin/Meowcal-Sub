@@ -532,4 +532,4 @@ the downloaded version. Report the version you observed."
 
 Released bug fixes awaiting reporter confirmation may enter the maintainer-only
 [delayed closure process](DELAYED_CLOSURE.md) after all non-reporter validation gates pass.
-Writes happen only in a manual workflow run on `main` with the `DELAYED_CLOSURE_WRITES` variable enabled; no schedule is installed.
+Writes happen in a daily scheduled run on `main` (and in a manual run with `mode=write`), only while the `DELAYED_CLOSURE_WRITES` repository variable is `enabled`.
