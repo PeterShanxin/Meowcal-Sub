@@ -98,6 +98,23 @@ fn test_translation_config_defaults() {
     assert_eq!(config.context_reset_gap_ms, 6_000);
 }
 
+// Saved "Keep names consistent" settings, at either level, now run with it off.
+#[test]
+fn normalize_turns_keep_names_consistent_off() {
+    for level in [ContextLevel::MemoryOnly, ContextLevel::MemoryAndRecent] {
+        let mut config = TranslationConfig {
+            enable_context_aware: true,
+            context_level: level,
+            ..TranslationConfig::default()
+        };
+
+        config.normalize();
+
+        assert!(!config.enable_context_aware);
+        assert_eq!(config.context_level, ContextLevel::Off);
+    }
+}
+
 #[test]
 fn test_translation_config_serialization() {
     let config = TranslationConfig::default();

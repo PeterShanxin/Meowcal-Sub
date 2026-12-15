@@ -237,6 +237,10 @@
     background-color 200ms var(--ease-out);
 }
 
+.switch:disabled {
+  cursor: default;
+}
+
 .switch:checked {
   background: var(--switch-on);
 }

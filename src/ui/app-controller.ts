@@ -338,7 +338,7 @@ export class AppController {
   async setContinuity(enabled: boolean): Promise<void> {
     await this.editSettings((settings) => {
       settings.translation.enableContextAware = enabled;
-      settings.translation.contextLevel = enabled ? "memoryAndRecent" : "off";
+      settings.translation.contextLevel = enabled ? "memoryOnly" : "off";
     });
   }
   async updateOverlay(patch: HomeOverlayPatch): Promise<void> {

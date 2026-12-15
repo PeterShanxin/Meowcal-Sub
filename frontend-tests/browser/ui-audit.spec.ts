@@ -383,8 +383,8 @@ test("failed settings edits can be retried and survive reload", async ({ page })
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Translation", exact: true }).click();
-  const continuity = page.getByRole("switch", { name: /^Keep names consistent/ });
-  await continuity.check();
+  const translateAll = page.getByRole("switch", { name: /^Translate any text/ });
+  await translateAll.check();
   await expect(page.getByRole("alert")).toContainText("Changes aren’t saved");
   const message = await page.getByRole("alert").boundingBox();
   const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
@@ -397,7 +397,7 @@ test("failed settings edits can be retried and survive reload", async ({ page })
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Translation", exact: true }).click();
-  await expect(continuity).toBeChecked();
+  await expect(translateAll).toBeChecked();
 });
 
 test("keyboard navigation enters the newly selected screen", async ({ page }) => {
@@ -517,6 +517,7 @@ test("the Settings section list switches content, sits beside the pane, and wrap
   await list.getByRole("button", { name: "Translation", exact: true }).click();
   await expect(current).toHaveText("Translation");
   await expect(page.getByRole("switch", { name: /^Translate any text/ })).toBeVisible();
+  await expect(page.getByRole("switch", { name: /^Keep names consistent/ })).toBeDisabled();
   await expect(page.getByRole("combobox", { name: /^App language/ })).toHaveCount(0);
 
   const pane = page.locator(".settings-pane");
