@@ -442,3 +442,9 @@ That run is local feedback. CI is the gate.
 Human contributors and agents follow the project-wide
 [STE-inspired clarity standard](docs/AGENT_GUIDE.md#ste-inspired-clarity-for-all-contributors) for new or changed README,
 documentation, help, error and UI text, comments, and delivery notes.
+
+## Delayed issue closure
+
+Released bug fixes awaiting reporter confirmation may enter the maintainer-only
+[delayed closure process](docs/DELAYED_CLOSURE.md) after all non-reporter validation gates pass.
+Writes happen only in a manual workflow run on `main` with the `DELAYED_CLOSURE_WRITES` variable enabled; no schedule is installed.
