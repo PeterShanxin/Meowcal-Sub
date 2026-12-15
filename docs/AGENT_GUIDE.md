@@ -532,4 +532,4 @@ the downloaded version. Report the version you observed."
 
 Released bug fixes awaiting reporter confirmation may enter the maintainer-only
 [delayed closure process](DELAYED_CLOSURE.md) after all non-reporter validation gates pass.
-The candidate implementation is read-only; automatic writes are not enabled.
+Writes happen only in a manual workflow run on `main` with the `DELAYED_CLOSURE_WRITES` variable enabled; no schedule is installed.

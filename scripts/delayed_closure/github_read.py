@@ -1,4 +1,4 @@
-"""GET-only GitHub adapter. No write endpoint or write-mode switch exists."""
+"""GET-only GitHub adapter. Writes live in writer.py."""
 import json
 import os
 import re
@@ -18,21 +18,26 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class GitHubRead:
+    base = BASE
+
     def __init__(self, token=None):
         self.token = token or os.environ.get('GH_TOKEN')
         self.opener = build_opener(NoRedirect())
+
+    def headers(self):
+        headers = {'Accept': 'application/vnd.github+json',
+                   'X-GitHub-Api-Version': '2022-11-28',
+                   'User-Agent': 'meowcal-delayed-closure'}
+        if self.token:
+            headers['Authorization'] = 'Bearer ' + self.token
+        return headers
 
     def get(self, path):
         url = path if path.startswith('https://') else BASE + path
         parsed = urlsplit(url)
         if parsed.scheme != 'https' or parsed.netloc != 'api.github.com':
             raise ValueError('untrusted API URL')
-        headers = {'Accept': 'application/vnd.github+json',
-                   'X-GitHub-Api-Version': '2022-11-28',
-                   'User-Agent': 'meowcal-delayed-closure-dry-run'}
-        if self.token:
-            headers['Authorization'] = 'Bearer ' + self.token
-        with self.opener.open(Request(url, headers=headers, method='GET'), timeout=25) as r:
+        with self.opener.open(Request(url, headers=self.headers(), method='GET'), timeout=25) as r:
             return json.load(r), r.headers.get('Link', '')
 
     def one(self, path):
@@ -126,9 +131,10 @@ class GitHubRead:
         return s
 
     def inventory(self, repository):
+        """Return the repository's label names and the issue numbers to evaluate."""
         prefix = f'/repos/{repository}'
         labels = {l['name'] for l in self.pages(prefix + '/labels')}
         # Query the issue collection (not eventually indexed search), including all pages.
         params = urlencode({'state': 'open', 'labels': OPT_IN})
         issues = self.pages(prefix + '/issues?' + params)
-        return OPT_IN in labels, sorted({i['number'] for i in issues} | set(PILOTS[repository]))
+        return labels, sorted({i['number'] for i in issues} | set(PILOTS[repository]))

@@ -1,11 +1,15 @@
-"""Shared, pure delayed-closure policy. Decisions are proposals, never writes."""
+"""Shared, pure delayed-closure policy. Decisions are proposals; the writer acts on them."""
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 OPT_IN = 'status:awaiting-verification'
+# Applied by the writer after it posts the reminder. A label event cannot be
+# deleted, so it outlives a removed reminder comment.
+RECEIPT = 'delayed-closure:reminder-sent'
 BLOCKED = {'needs-hardware', 'type:feature', 'enhancement', 'security',
            'type:security', 'wontfix', 'duplicate', 'invalid', 'epic'}
 BOT = 'github-actions[bot]'
+MUTATING = {'remind_candidate', 'record_receipt_candidate', 'close_candidate', 'cancel_candidate'}
 
 
 def timestamp(value: str) -> datetime:
@@ -27,14 +31,16 @@ def reminder_text(event_id: int) -> str:
             '我们可能关闭此 issue。没有回复不代表你的问题已确认修复。')
 
 
-CLOSE_TEXT = ('Closing as completed because the released fix passed the required '
-              'maintainer validation and the verification period has elapsed. '
-              'We have not inferred reporter confirmation from silence. '
-              'If the issue persists, comment here to request reopening, or open '
-              'a new issue linking this one.\n\n'
-              '已发布的修复通过了维护者要求的验收，且等待验证期限已满，因此按已完成关闭。'
-              '这不代表原反馈者已确认修复。如问题仍存在，请在此留言申请重新打开，'
-              '或新建 issue 并附上此链接。')
+def close_text(event_id: int) -> str:
+    return (f'<!-- meowcal-delayed-closure:close:v1:{event_id} -->\n\n'
+            'Closing as completed because the released fix passed the required '
+            'maintainer validation and the verification period has elapsed. '
+            'We have not inferred reporter confirmation from silence. '
+            'If the issue persists, comment here to request reopening, or open '
+            'a new issue linking this one.\n\n'
+            '已发布的修复通过了维护者要求的验收，且等待验证期限已满，因此按已完成关闭。'
+            '这不代表原反馈者已确认修复。如问题仍存在，请在此留言申请重新打开，'
+            '或新建 issue 并附上此链接。')
 
 
 def decision(action: str, reason: str, **extra: Any) -> dict:
@@ -54,6 +60,11 @@ def evaluate(snapshot: dict, now: datetime) -> dict:
         return _evaluate(snapshot, now)
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
         return decision('hold', 'invalid_or_incomplete_snapshot')
+
+
+def _bot_comment(c: dict, body: str, start: datetime) -> bool:
+    return (timestamp(c['created_at']) > start and c['created_at'] == c['updated_at'] and
+            c['author'] == BOT and c['author_type'] == 'Bot' and c['body'] == body)
 
 
 def _evaluate(s: dict, now: datetime) -> dict:
@@ -95,6 +106,7 @@ def _evaluate(s: dict, now: datetime) -> dict:
         return decision('cancel_candidate', 'excluded_or_unmet_gate', gates=gates, **common)
     known_ids = set()
     observed_times = [start]
+    receipts = []
     for e in events:
         at = timestamp(e['at'])
         if at > now or type(e['id']) is not int or e['id'] in known_ids:
@@ -108,6 +120,12 @@ def _evaluate(s: dict, now: datetime) -> dict:
             continue
         if at == start:
             return decision('hold', 'activity_at_opt_in_timestamp', **common)
+        if e['kind'] in ('labeled', 'unlabeled') and e.get('label') == RECEIPT:
+            if e['kind'] != 'labeled' or e.get('actor') != BOT:
+                return decision('hold', 'receipt_label_changed_by_other_actor', **common)
+            receipts.append(at)
+            observed_times.append(at)
+            continue
         if e['kind'] in ('reopened', 'closed', 'labeled', 'unlabeled', 'renamed',
                          'edited', 'assigned', 'unassigned', 'milestoned',
                          'demilestoned', 'cross-referenced', 'referenced',
@@ -116,7 +134,13 @@ def _evaluate(s: dict, now: datetime) -> dict:
                          'pinned', 'unpinned', 'subscribed', 'unsubscribed'):
             return decision('cancel_candidate', 'new_activity:' + e['kind'], **common)
         return decision('hold', 'unknown_timeline_event:' + e['kind'], **common)
+    if len(receipts) > 1:
+        return decision('hold', 'duplicate_receipts', **common)
+    if (RECEIPT in labels) != bool(receipts):
+        # A receipt label left from an earlier cycle, or one removed by hand.
+        return decision('hold', 'receipt_label_mismatch', **common)
     reminders = []
+    close_notices = []
     seen_comments = set()
     for c in comments:
         created, updated = timestamp(c['created_at']), timestamp(c['updated_at'])
@@ -128,14 +152,21 @@ def _evaluate(s: dict, now: datetime) -> dict:
             continue
         if created == start or updated == start:
             return decision('hold', 'comment_at_opt_in_timestamp', **common)
-        if (created > start and created == updated and c['author'] == BOT and
-                c['author_type'] == 'Bot' and c['body'] == reminder_text(opt['id'])):
+        if _bot_comment(c, reminder_text(opt['id']), start):
             reminders.append(created)
+            observed_times.append(updated)
+            continue
+        if _bot_comment(c, close_text(opt['id']), start):
+            close_notices.append(created)
             observed_times.append(updated)
             continue
         return decision('cancel_candidate', 'new_or_edited_comment', **common)
     if len(reminders) > 1:
         return decision('hold', 'duplicate_reminders', **common)
+    if len(close_notices) > 1:
+        return decision('hold', 'duplicate_close_notices', **common)
+    if receipts and not reminders:
+        return decision('hold', 'reminder_receipt_without_comment', **common)
     # Issue edits/deletions may not have a reliable timeline entry. Unexplained
     # updated_at is a stop, not evidence of inactivity.
     updated = timestamp(s['updated_at'])
@@ -164,6 +195,8 @@ def _evaluate(s: dict, now: datetime) -> dict:
         return decision('hold', 'opt_in_precedes_acceptance', **common)
     reminder_due = start + timedelta(days=30)
     if not reminders:
+        if close_notices:
+            return decision('hold', 'close_notice_without_reminder', **common)
         if now >= reminder_due:
             return decision('remind_candidate', '30_days_without_activity',
                             message=reminder_text(opt['id']), **common)
@@ -171,9 +204,22 @@ def _evaluate(s: dict, now: datetime) -> dict:
     reminder = reminders[0]
     if reminder < reminder_due:
         return decision('hold', 'premature_reminder', **common)
+    if not receipts:
+        # The reminder was posted but the run stopped before recording it.
+        return decision('record_receipt_candidate', 'reminder_without_receipt',
+                        label=RECEIPT, **common)
+    if receipts[0] < reminder:
+        return decision('hold', 'receipt_precedes_reminder', **common)
     close_due = max(start + timedelta(days=60), reminder + timedelta(days=30))
+    if close_notices:
+        if close_notices[0] < close_due:
+            return decision('hold', 'premature_close_notice', **common)
+        # The notice was posted but the run stopped before closing the issue.
+        return decision('close_candidate', 'close_notice_without_close',
+                        due_at=close_due.isoformat(), state_reason='completed',
+                        message=close_text(opt['id']), notice_posted=True, lock=False, **common)
     if now >= close_due:
         return decision('close_candidate', '60_days_and_30_days_after_reminder',
                         due_at=close_due.isoformat(), state_reason='completed',
-                        message=CLOSE_TEXT, lock=False, **common)
+                        message=close_text(opt['id']), notice_posted=False, lock=False, **common)
     return decision('wait', 'before_close_due', due_at=close_due.isoformat(), **common)

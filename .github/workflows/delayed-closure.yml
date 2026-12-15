@@ -1,0 +1,94 @@
+name: Delayed closure
+
+# Tests run on changes to the policy. A manual run reads this repository and
+# reports decisions; writes need mode=write on main AND the repository variable
+# DELAYED_CLOSURE_WRITES=enabled. There is no schedule: adding one is the
+# activation step and needs maintainer approval (docs/DELAYED_CLOSURE.md).
+
+on:
+  pull_request:
+    paths:
+      - scripts/delayed_closure/**
+      - scripts/tests/test_delayed_closure.py
+      - docs/delayed-closure-approvals.json
+      - .github/workflows/delayed-closure.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/delayed_closure/**
+      - scripts/tests/test_delayed_closure.py
+      - docs/delayed-closure-approvals.json
+      - .github/workflows/delayed-closure.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: dry-run only reads; write also needs DELAYED_CLOSURE_WRITES=enabled
+        type: choice
+        options: [dry-run, write]
+        default: dry-run
+
+permissions: {}
+
+concurrency:
+  # Manual runs share one group, so two runs never act on the same issue at once.
+  group: delayed-closure-${{ github.event_name == 'workflow_dispatch' && 'issues' || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Delayed closure tests
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run the synthetic policy and writer tests
+        env:
+          PYTHONPATH: scripts
+        run: python3 -m unittest discover -s scripts/tests -p test_delayed_closure.py -v
+
+  dry_run:
+    name: Dry run
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Report decisions without writing
+        env:
+          PYTHONPATH: scripts
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 -m delayed_closure --live --repository "$GITHUB_REPOSITORY"
+          --approvals docs/delayed-closure-approvals.json
+
+  write:
+    name: Apply decisions
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.mode == 'write' &&
+      github.ref == 'refs/heads/main' && vars.DELAYED_CLOSURE_WRITES == 'enabled'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Apply decisions to this repository
+        env:
+          PYTHONPATH: scripts
+          GH_TOKEN: ${{ github.token }}
+          DELAYED_CLOSURE_WRITES: ${{ vars.DELAYED_CLOSURE_WRITES }}
+        run: >-
+          python3 -m delayed_closure --live --write --repository "$GITHUB_REPOSITORY"
+          --approvals docs/delayed-closure-approvals.json

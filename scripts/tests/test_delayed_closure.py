@@ -3,9 +3,10 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from urllib.error import URLError
 
-from delayed_closure.__main__ import scan
+from delayed_closure.__main__ import scan, write_gate
 from delayed_closure.github_read import GitHubRead, REPOSITORIES
-from delayed_closure.policy import BOT, OPT_IN, evaluate, reminder_text
+from delayed_closure.policy import BOT, OPT_IN, RECEIPT, close_text, evaluate, reminder_text
+from delayed_closure.writer import GitHubWrite, apply
 
 START = datetime(2026, 1, 1, tzinfo=timezone.utc)
 REPO = REPOSITORIES[0]
@@ -15,8 +16,8 @@ def at(days=0, seconds=0):
     return (START + timedelta(days=days, seconds=seconds)).isoformat()
 
 
-def event(kind, day, ident, label=None):
-    return {'kind': kind, 'id': ident, 'at': at(day), 'actor': 'maintainer', 'label': label}
+def event(kind, day, ident, label=None, actor='maintainer'):
+    return {'kind': kind, 'id': ident, 'at': at(day), 'actor': actor, 'label': label}
 
 
 def fixture():
@@ -40,6 +41,22 @@ def comment(s, day, author=BOT, body=None, ident=100, edited=None):
     return c
 
 
+def receipt(s, day, ident=50, actor=BOT, kind='labeled'):
+    s['events'].append(event(kind, day, ident, RECEIPT, actor))
+    if kind == 'labeled':
+        s['labels'].append(RECEIPT)
+    elif RECEIPT in s['labels']:
+        s['labels'].remove(RECEIPT)
+    s['updated_at'] = max(s['updated_at'], at(day))
+
+
+def reminded(day=30):
+    s = fixture()
+    comment(s, day)
+    receipt(s, day)
+    return s
+
+
 def result(s, day, seconds=0):
     return evaluate(s, START + timedelta(days=day, seconds=seconds))
 
@@ -53,13 +70,13 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result(fixture(), 30)['action'], 'remind_candidate')
 
     def test_59_60_boundaries(self):
-        s = fixture()
-        comment(s, 30)
+        s = reminded()
         self.assertEqual(result(s, 59)['action'], 'wait')
         self.assertEqual(result(s, 60, -1)['action'], 'wait')
         r = result(s, 60)
         self.assertEqual(r['action'], 'close_candidate')
         self.assertEqual(r['state_reason'], 'completed')
+        self.assertFalse(r['notice_posted'])
         self.assertFalse(r['lock'])
         self.assertIn('reopening', r['message'])
         self.assertIn('没有', result(fixture(), 30)['message'])
@@ -68,8 +85,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result(fixture(), 90)['action'], 'remind_candidate')
 
     def test_late_reminder_extends_close_deadline(self):
-        s = fixture()
-        comment(s, 45)
+        s = reminded(45)
         self.assertEqual(result(s, 60)['action'], 'wait')
         self.assertEqual(result(s, 75, -1)['action'], 'wait')
         self.assertEqual(result(s, 75)['action'], 'close_candidate')
@@ -77,7 +93,7 @@ class PolicyTests(unittest.TestCase):
     def test_repeat_same_input_is_deterministic(self):
         s = fixture()
         self.assertEqual(result(s, 30), result(s, 30))
-        comment(s, 30)
+        s = reminded()
         self.assertEqual(result(s, 31)['action'], 'wait')
         self.assertEqual(result(s, 31), result(s, 31))
 
@@ -87,8 +103,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result(s, 30)['action'], 'cancel_candidate')
 
     def test_new_human_feedback_after_reminder(self):
-        s = fixture()
-        comment(s, 30)
+        s = reminded()
         comment(s, 59, 'reporter', 'Still fails', ident=101)
         self.assertEqual(result(s, 60)['action'], 'cancel_candidate')
 
@@ -124,15 +139,21 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result(s, 80)['action'], 'exclude')
 
     def test_reapplied_label_requires_new_approval_and_clock(self):
-        s = fixture()
-        comment(s, 30)
-        s['events'] += [event('unlabeled', 35, 11, OPT_IN), event('labeled', 40, 12, OPT_IN)]
+        s = reminded()
+        s['events'] += [event('unlabeled', 35, 11, OPT_IN), event('unlabeled', 35, 13, RECEIPT, BOT),
+                        event('labeled', 40, 12, OPT_IN)]
+        s['labels'].remove(RECEIPT)
         s['updated_at'] = at(40)
         self.assertEqual(result(s, 70)['reason'], 'acceptance_or_release_not_verified')
         s['approval']['opt_in_event_id'] = 12
         self.assertEqual(result(s, 69)['action'], 'wait')
         self.assertEqual(result(s, 70)['action'], 'remind_candidate')
         self.assertIn(':12 -->', result(s, 70)['message'])
+
+    def test_stale_receipt_label_holds_new_cycle(self):
+        s = fixture()
+        s['labels'].append(RECEIPT)
+        self.assertEqual(result(s, 30)['reason'], 'receipt_label_mismatch')
 
     def test_removed_label_inconsistent_with_current_snapshot(self):
         s = fixture()
@@ -212,8 +233,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result(s, 60)['action'], 'hold')
 
     def test_duplicate_or_premature_reminder(self):
-        s = fixture()
-        comment(s, 30)
+        s = reminded()
         comment(s, 31, ident=101)
         self.assertEqual(result(s, 60)['reason'], 'duplicate_reminders')
         s = fixture()
@@ -231,6 +251,61 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result(s, 60)['action'], 'hold')
 
 
+class ReceiptTests(unittest.TestCase):
+    def test_reminder_without_receipt_records_receipt_only(self):
+        s = fixture()
+        comment(s, 30)
+        r = result(s, 90)
+        self.assertEqual(r['action'], 'record_receipt_candidate')
+        self.assertNotIn('message', r)
+
+    def test_receipt_without_reminder_holds(self):
+        s = fixture()
+        receipt(s, 30)
+        self.assertEqual(result(s, 90)['reason'], 'reminder_receipt_without_comment')
+
+    def test_receipt_by_other_actor_or_removed_holds(self):
+        s = fixture()
+        comment(s, 30)
+        receipt(s, 30, actor='maintainer')
+        self.assertEqual(result(s, 60)['reason'], 'receipt_label_changed_by_other_actor')
+        s = reminded()
+        receipt(s, 31, ident=51, actor='maintainer', kind='unlabeled')
+        self.assertEqual(result(s, 60)['reason'], 'receipt_label_changed_by_other_actor')
+
+    def test_duplicate_receipts_hold(self):
+        s = reminded()
+        s['events'].append(event('labeled', 31, 51, RECEIPT, BOT))
+        self.assertEqual(result(s, 60)['reason'], 'duplicate_receipts')
+
+    def test_receipt_before_reminder_holds(self):
+        s = fixture()
+        receipt(s, 30)
+        comment(s, 31)
+        self.assertEqual(result(s, 90)['reason'], 'receipt_precedes_reminder')
+
+    def test_close_notice_without_close_closes_only(self):
+        s = reminded()
+        comment(s, 60, body=close_text(10), ident=101)
+        r = result(s, 61)
+        self.assertEqual(r['action'], 'close_candidate')
+        self.assertTrue(r['notice_posted'])
+
+    def test_feedback_after_close_notice_cancels(self):
+        s = reminded()
+        comment(s, 60, body=close_text(10), ident=101)
+        comment(s, 60.5, 'reporter', 'Still fails', ident=102)
+        self.assertEqual(result(s, 61)['action'], 'cancel_candidate')
+
+    def test_premature_or_orphan_close_notice_holds(self):
+        s = reminded()
+        comment(s, 50, body=close_text(10), ident=101)
+        self.assertEqual(result(s, 61)['reason'], 'premature_close_notice')
+        s = fixture()
+        comment(s, 60, body=close_text(10), ident=101)
+        self.assertEqual(result(s, 61)['reason'], 'close_notice_without_reminder')
+
+
 class ScanTests(unittest.TestCase):
     class Fake:
         def __init__(self, changed=False, fail=False):
@@ -239,7 +314,7 @@ class ScanTests(unittest.TestCase):
             self.fail = fail
 
         def inventory(self, repo):
-            return True, [123] if repo == REPO else []
+            return {OPT_IN, RECEIPT}, [123] if repo == REPO else []
 
         def snapshot(self, repo, number, approval):
             self.calls += 1
@@ -293,6 +368,171 @@ class ScanTests(unittest.TestCase):
         before = copy.deepcopy(s)
         result(s, 30)
         self.assertEqual(s, before)
+
+
+class FakeIssue:
+    """In-memory issue that the fake writer mutates, so reruns see real effects."""
+
+    def __init__(self, state):
+        self.s = state
+        self.day = 30
+        self.writes = []
+        self.next_id = 500
+        self.fail_on = None
+        self.interject = None
+
+    # reader side
+    def snapshot(self, repo, number, approval):
+        if self.interject:
+            self.interject(self)
+            self.interject = None
+        return copy.deepcopy(self.s)
+
+    # writer side
+    def _tick(self, kind):
+        if self.fail_on == kind:
+            self.fail_on = None
+            raise URLError('synthetic write failure')
+        self.writes.append(kind)
+        self.next_id += 1
+        return self.next_id, at(self.day, len(self.writes))
+
+    def comment(self, number, body):
+        ident, when = self._tick('comment')
+        self.s['comments'].append({'id': ident, 'created_at': when, 'updated_at': when,
+                                   'author': BOT, 'author_type': 'Bot', 'body': body})
+        self.s['updated_at'] = when
+
+    def add_label(self, number, label):
+        ident, when = self._tick('add_label')
+        self.s['events'].append({'kind': 'labeled', 'id': ident, 'at': when, 'actor': BOT,
+                                 'label': label})
+        self.s['labels'].append(label)
+        self.s['updated_at'] = when
+
+    def remove_label(self, number, label):
+        ident, when = self._tick('remove_label:' + label)
+        self.s['events'].append({'kind': 'unlabeled', 'id': ident, 'at': when, 'actor': BOT,
+                                 'label': label})
+        self.s['labels'].remove(label)
+        self.s['updated_at'] = when
+
+    def close(self, number):
+        self._tick('close')
+        self.s['state'] = 'closed'
+
+
+def run(issue, day):
+    issue.day = day
+    clock = lambda: START + timedelta(days=day, hours=1)
+    plan = scan_one(issue, clock())
+    return apply(issue, issue, REPO, plan, {}, clock)
+
+
+def scan_one(issue, now):
+    return [{'number': 123, **evaluate(issue.snapshot(REPO, 123, None), now)}]
+
+
+class WriterTests(unittest.TestCase):
+    def test_full_cycle_writes_each_step_once(self):
+        issue = FakeIssue(fixture())
+        run(issue, 30)
+        self.assertEqual(issue.writes, ['comment', 'add_label'])
+        run(issue, 31)
+        self.assertEqual(issue.writes, ['comment', 'add_label'])
+        run(issue, 61)
+        self.assertEqual(issue.writes, ['comment', 'add_label', 'comment', 'close'])
+        self.assertEqual(issue.s['state'], 'closed')
+        run(issue, 62)
+        self.assertEqual(len(issue.writes), 4)
+
+    def test_crash_after_reminder_records_receipt_without_second_comment(self):
+        issue = FakeIssue(fixture())
+        issue.fail_on = 'add_label'
+        with self.assertRaises(URLError):
+            run(issue, 30)
+        self.assertEqual(issue.writes, ['comment'])
+        run(issue, 31)
+        self.assertEqual(issue.writes, ['comment', 'add_label'])
+        self.assertEqual(sum(c['body'] == reminder_text(10) for c in issue.s['comments']), 1)
+
+    def test_crash_after_close_notice_closes_without_second_notice(self):
+        issue = FakeIssue(reminded())
+        issue.fail_on = 'close'
+        with self.assertRaises(URLError):
+            run(issue, 61)
+        self.assertEqual(issue.writes, ['comment'])
+        run(issue, 62)
+        self.assertEqual(issue.writes, ['comment', 'close'])
+        self.assertEqual(sum(c['body'] == close_text(10) for c in issue.s['comments']), 1)
+
+    def test_deleted_reminder_is_not_reposted(self):
+        issue = FakeIssue(reminded())
+        issue.s['comments'] = []
+        run(issue, 61)
+        self.assertEqual(issue.writes, [])
+
+    def test_feedback_cancels_and_removes_both_labels(self):
+        issue = FakeIssue(reminded())
+        comment(issue.s, 40, 'reporter', 'Still fails', ident=101)
+        run(issue, 41)
+        self.assertEqual(issue.writes, ['remove_label:' + OPT_IN, 'remove_label:' + RECEIPT])
+        run(issue, 90)
+        self.assertEqual(len(issue.writes), 2)
+
+    def test_activity_before_write_stops_mutation(self):
+        issue = FakeIssue(fixture())
+        issue.day = 30
+        clock = lambda: START + timedelta(days=30, hours=1)
+        plan = scan_one(issue, clock())
+        issue.interject = lambda i: comment(i.s, 30.01, 'reporter', 'Still fails', ident=101)
+        done = apply(issue, issue, REPO, plan, {}, clock)
+        self.assertEqual(issue.writes, [])
+        self.assertEqual(done[0]['steps'][0]['reason'], 'changed_before_write')
+
+    def test_change_between_reads_stops_mutation(self):
+        class Racing(FakeIssue):
+            def snapshot(self, repo, number, approval):
+                snap = super().snapshot(repo, number, approval)
+                self.reads = getattr(self, 'reads', 0) + 1
+                if self.reads == 3:
+                    snap['updated_at'] = at(30, 5)
+                return snap
+
+        issue = Racing(fixture())
+        done = run(issue, 30)
+        self.assertEqual(issue.writes, [])
+        self.assertEqual(done[0]['steps'][0]['reason'], 'changed_during_recheck')
+
+    def test_non_mutating_plans_are_ignored(self):
+        issue = FakeIssue(fixture())
+        self.assertEqual(apply(issue, issue, REPO, [{'number': 123, 'action': 'wait'}], {}), [])
+        self.assertEqual(issue.writes, [])
+
+
+class WriteGateTests(unittest.TestCase):
+    ENV = {'DELAYED_CLOSURE_WRITES': 'enabled', 'GITHUB_REPOSITORY': REPO, 'GH_TOKEN': 'x'}
+
+    def test_all_gates_pass(self):
+        self.assertIsNone(write_gate(REPO, self.ENV))
+
+    def test_each_gate_refuses(self):
+        for key, value, reason in (('DELAYED_CLOSURE_WRITES', 'yes', 'writes_not_enabled'),
+                                   ('GITHUB_REPOSITORY', REPOSITORIES[1], 'repository_token_mismatch'),
+                                   ('GH_TOKEN', '', 'missing_token')):
+            with self.subTest(key=key):
+                env = dict(self.ENV, **{key: value})
+                self.assertEqual(write_gate(REPO, env), reason)
+        self.assertEqual(write_gate('someone/else', self.ENV), 'unknown_repository')
+
+    def test_writer_refuses_other_repository_and_endpoints(self):
+        writer = GitHubWrite(GitHubRead(token='fake'), REPO)
+        for path in (f'/repos/{REPOSITORIES[1]}/issues/1/comments',
+                     f'/repos/{REPO}/pulls/1', f'/repos/{REPO}/issues/1/lock',
+                     f'/repos/{REPO}/labels', f'/repos/{REPO}/issues/0'):
+            with self.subTest(path=path):
+                with self.assertRaises(ValueError):
+                    writer._send('POST', path, {})
 
 
 if __name__ == '__main__':
