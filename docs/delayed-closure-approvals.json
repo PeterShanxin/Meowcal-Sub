@@ -1,1 +1,20 @@
-{}
+{
+  "PeterShanxin/Meowcal-Sub#530": {
+    "repository": "PeterShanxin/Meowcal-Sub",
+    "issue": 530,
+    "opt_in_event_id": 39470966106,
+    "maintainer": "PeterShanxin",
+    "issue_kind": "released_bug_fix",
+    "release_tag": "v0.16.1",
+    "fix_prs": [
+      544
+    ],
+    "accepted_at": "2026-12-15T17:01:18Z",
+    "all_non_reporter_gates_passed": true,
+    "evidence_urls": [
+      "https://github.com/PeterShanxin/Meowcal-Sub/pull/544",
+      "https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/48945439536",
+      "https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/49001075787"
+    ]
+  }
+}
