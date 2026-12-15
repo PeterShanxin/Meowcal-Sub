@@ -27,6 +27,11 @@ label.list-row {
   cursor: pointer;
 }
 
+label.list-row:has(.switch:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .list-row strong {
   display: block;
   font-size: var(--type-body);

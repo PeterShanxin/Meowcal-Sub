@@ -264,12 +264,10 @@ impl TranslationConfig {
     }
 
     pub fn normalize(&mut self) {
-        // Keep the legacy toggle and the level consistent; recent lines are no longer sent (#243).
-        match (self.enable_context_aware, self.context_level) {
-            (false, _) => self.context_level = ContextLevel::Off,
-            (true, ContextLevel::Off) => self.enable_context_aware = false,
-            (true, _) => self.context_level = ContextLevel::MemoryOnly,
-        }
+        // Keep names consistent stays off until the name table replaces it: recent lines made
+        // HY-MT translate earlier subtitles (#243), and a name table tested better than the summary.
+        self.enable_context_aware = false;
+        self.context_level = ContextLevel::Off;
 
         self.context_buffer_size = self.context_buffer_size.clamp(1, 50);
         self.context_recent_count = self.context_recent_count.clamp(0, self.context_buffer_size);

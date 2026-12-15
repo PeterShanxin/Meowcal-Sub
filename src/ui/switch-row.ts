@@ -7,6 +7,7 @@ export function switchRow(
   checked: boolean,
   onChange: (checked: boolean) => void,
   hint?: string,
+  disabled = false,
 ): TemplateResult {
   return html`
     <label class="list-row">
@@ -20,6 +21,7 @@ export function switchRow(
         type="checkbox"
         role="switch"
         .checked=${checked}
+        ?disabled=${disabled}
         @change=${(event: Event) => onChange((event.target as HTMLInputElement).checked)}
       />
     </label>

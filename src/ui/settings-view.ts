@@ -216,9 +216,11 @@ function renderTranslation(snapshot: UiSnapshot, actions: SettingsActions): Temp
       )}
       ${switchRow(
         t("Keep names consistent"),
-        t("Remembers names and terms across nearby lines"),
-        snapshot.settings.translation.enableContextAware,
+        t("Being rebuilt. Available again in a later update."),
+        false,
         actions.onContinuity,
+        undefined,
+        true,
       )}
       ${renderProfile(snapshot, actions)}
     </div>
