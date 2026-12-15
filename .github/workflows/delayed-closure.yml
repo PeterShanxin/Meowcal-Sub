@@ -1,9 +1,10 @@
 name: Delayed closure
 
-# Tests run on changes to the policy. A manual run reads this repository and
-# reports decisions; writes need mode=write on main AND the repository variable
-# DELAYED_CLOSURE_WRITES=enabled. There is no schedule: adding one is the
-# activation step and needs maintainer approval (docs/DELAYED_CLOSURE.md).
+# Tests run on changes to the policy. A manual run with mode=dry-run reads this
+# repository and reports decisions. Writes happen in the daily scheduled run and
+# in a manual run with mode=write, only on main AND only while the repository
+# variable DELAYED_CLOSURE_WRITES=enabled (docs/DELAYED_CLOSURE.md). Removing
+# the variable stops all writes.
 
 on:
   pull_request:
@@ -19,6 +20,9 @@ on:
       - scripts/tests/test_delayed_closure.py
       - docs/delayed-closure-approvals.json
       - .github/workflows/delayed-closure.yml
+  schedule:
+    # Daily at 02:17 UTC.
+    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -30,14 +34,14 @@ on:
 permissions: {}
 
 concurrency:
-  # Manual runs share one group, so two runs never act on the same issue at once.
-  group: delayed-closure-${{ github.event_name == 'workflow_dispatch' && 'issues' || github.ref }}
+  # Scheduled and manual runs share one group, so two runs never act on the same issue at once.
+  group: delayed-closure-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'issues' || github.ref }}
   cancel-in-progress: false
 
 jobs:
   tests:
     name: Delayed closure tests
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -73,7 +77,8 @@ jobs:
   write:
     name: Apply decisions
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.mode == 'write' &&
+      (github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'write')) &&
       github.ref == 'refs/heads/main' && vars.DELAYED_CLOSURE_WRITES == 'enabled'
     runs-on: ubuntu-24.04
     permissions:

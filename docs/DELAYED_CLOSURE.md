@@ -35,7 +35,7 @@ PYTHONPATH=scripts python -m delayed_closure --live --approvals docs/delayed-clo
 
 `--live` alone only reads. `--repository` limits a run to one repository. `--write` also needs `--repository`, `DELAYED_CLOSURE_WRITES=enabled`, `GITHUB_REPOSITORY` equal to that repository and `GH_TOKEN`; it refuses otherwise and writes only to issues in that repository. Nonzero exit means no partial decisions may be used.
 
-The **Delayed closure** workflow runs the tests on pull requests. A manual run with `mode=dry-run` reports decisions with read-only permissions. `mode=write` has `issues: write`, no pull-request writes and one concurrency group. It runs only on `main` and only when the repository variable `DELAYED_CLOSURE_WRITES` is `enabled`. Both opt-in and receipt labels must exist in the repository first.
+The **Delayed closure** workflow runs the tests on pull requests. A manual run with `mode=dry-run` reports decisions with read-only permissions. Writes run daily at 02:17 UTC on a schedule, or manually with `mode=write`. The write job has `issues: write`, no pull-request writes and one concurrency group shared with manual runs. It runs only on `main` and only when the repository variable `DELAYED_CLOSURE_WRITES` is `enabled`; deleting the variable stops all writes. Both opt-in and receipt labels must exist in the repository.
 
 ## Approval ledger
 
@@ -66,16 +66,12 @@ The reviewer confirms evidence, release channel and historical actor authority. 
 
 ## Pilot inventory (2026-12-15)
 
-Neither repository has the opt-in label or opted-in open issues. No clock has started. [Sub 1 #530](https://github.com/PeterShanxin/Meowcal-Sub/issues/530) is a technical candidate: [PR #544](https://github.com/PeterShanxin/Meowcal-Sub/pull/544) is included in v0.16.0 and its [x64 and ARM64 cross-volume tests](https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/48945439536) passed. [Fresh x64 setup](https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/49001075787) passed with redirected settings and ModelScope fallback. Formal maintainer acceptance is still needed.
+No issue in either repository is opted in yet, so no clock has started. [Sub 1 #530](https://github.com/PeterShanxin/Meowcal-Sub/issues/530) is a technical candidate: [PR #544](https://github.com/PeterShanxin/Meowcal-Sub/pull/544) is included in v0.16.0 and its [x64 and ARM64 cross-volume tests](https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/48945439536) passed. [Fresh x64 setup](https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/49001075787) passed with redirected settings and ModelScope fallback. Formal maintainer acceptance is still needed.
 
 [Sub 1 #531](https://github.com/PeterShanxin/Meowcal-Sub/issues/531) remains open and ineligible: [#545](https://github.com/PeterShanxin/Meowcal-Sub/pull/545) improves diagnostics; [#558](https://github.com/PeterShanxin/Meowcal-Sub/pull/558) verifies x64 OCR pack fallback. ARM64 full fallback coverage is not established, and optional Snapdragon NPU remains GitHub-only in [v0.16.1](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.1). Website/updater downloads are distinct from first-run setup.
 
 ## Activation
 
-Each step needs maintainer approval:
-
-1. Create both labels and review a manual dry run on `main`.
-2. Record the #530 approval in the ledger after formal acceptance, then apply the opt-in label.
-3. Set `DELAYED_CLOSURE_WRITES=enabled` and add a daily `schedule` to the workflow.
+Sub 1 is active: both labels exist, `DELAYED_CLOSURE_WRITES` is `enabled` and the workflow runs daily. Nothing is reminded or closed until a maintainer records an approval in the ledger and applies the opt-in label to an issue; #530 is the first candidate once it is formally accepted.
 
 Sub 2 needs its own workflow that runs this code at a pinned Sub 1 commit with Sub 2's own token.
