@@ -10,6 +10,8 @@ BLOCKED = {'needs-hardware', 'type:feature', 'enhancement', 'security',
            'type:security', 'wontfix', 'duplicate', 'invalid', 'epic'}
 BOT = 'github-actions[bot]'
 MUTATING = {'remind_candidate', 'record_receipt_candidate', 'close_candidate', 'cancel_candidate'}
+# Timeline events that GitHub documents without an `id`.
+ID_OPTIONAL = {'cross-referenced'}
 
 
 def timestamp(value: str) -> datetime:
@@ -109,9 +111,14 @@ def _evaluate(s: dict, now: datetime) -> dict:
     receipts = []
     for e in events:
         at = timestamp(e['at'])
-        if at > now or type(e['id']) is not int or e['id'] in known_ids:
+        if at > now:
             return decision('hold', 'invalid_event_history', **common)
-        known_ids.add(e['id'])
+        if e['id'] is None and e['kind'] in ID_OPTIONAL:
+            pass
+        elif type(e['id']) is not int or e['id'] in known_ids:
+            return decision('hold', 'invalid_event_history', **common)
+        else:
+            known_ids.add(e['id'])
         if at < start or e is opt:
             continue
         # Every non-reminder event is conservatively considered substantive.

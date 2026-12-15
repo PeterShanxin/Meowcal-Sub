@@ -116,7 +116,9 @@ class GitHubRead:
             if kind == 'commented':
                 timeline_comments.add(e['id'])
                 continue
-            events.append({'kind': kind, 'id': e['id'], 'at': e['created_at'],
+            # Some documented events (cross-referenced) carry no id; the policy
+            # decides what that means instead of the whole run failing here.
+            events.append({'kind': kind, 'id': e.get('id'), 'at': e.get('created_at'),
                            'actor': (e.get('actor') or {}).get('login'),
                            'label': (e.get('label') or {}).get('name')})
         s['events'] = events

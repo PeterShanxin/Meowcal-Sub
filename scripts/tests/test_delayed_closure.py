@@ -250,6 +250,19 @@ class PolicyTests(unittest.TestCase):
         s['events'].append(event('renamed', 61, 11))
         self.assertEqual(result(s, 60)['action'], 'hold')
 
+    def test_cross_reference_without_id(self):
+        s = fixture()
+        s['events'].insert(0, event('cross-referenced', -5, None))
+        self.assertEqual(result(s, 30)['action'], 'remind_candidate')
+        s['events'].append(event('cross-referenced', 10, None))
+        s['updated_at'] = at(10)
+        self.assertEqual(result(s, 30)['reason'], 'new_activity:cross-referenced')
+
+    def test_other_event_without_id_holds_only_that_issue(self):
+        s = fixture()
+        s['events'].append(event('renamed', 1, None))
+        self.assertEqual(result(s, 30)['reason'], 'invalid_event_history')
+
 
 class ReceiptTests(unittest.TestCase):
     def test_reminder_without_receipt_records_receipt_only(self):
@@ -363,6 +376,27 @@ class ScanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Loop().pages('/x')
 
+    def test_reader_keeps_cross_reference_without_id(self):
+        issue = {'labels': [{'name': OPT_IN}], 'state': 'open', 'locked': False,
+                 'updated_at': at(), 'comments': 0}
+        timeline = [{'event': 'cross-referenced', 'created_at': at(-5),
+                     'actor': {'login': 'someone'}, 'source': {}},
+                    {'event': 'labeled', 'id': 10, 'created_at': at(),
+                     'actor': {'login': 'maintainer'}, 'label': {'name': OPT_IN}}]
+
+        class Reader(GitHubRead):
+            def one(self, path):
+                return copy.deepcopy(issue)
+
+            def pages(self, path):
+                return copy.deepcopy(timeline) if path.endswith('/timeline') else []
+
+        s = Reader(token='fake').snapshot(REPO, 123)
+        self.assertTrue(s['history_complete'])
+        self.assertIsNone(s['events'][0]['id'])
+        s['approval'] = fixture()['approval']
+        self.assertEqual(result(s, 30)['action'], 'remind_candidate')
+
     def test_policy_does_not_mutate_input(self):
         s = fixture()
         before = copy.deepcopy(s)
@@ -465,6 +499,22 @@ class WriterTests(unittest.TestCase):
         run(issue, 62)
         self.assertEqual(issue.writes, ['comment', 'close'])
         self.assertEqual(sum(c['body'] == close_text(10) for c in issue.s['comments']), 1)
+
+    def test_feedback_during_close_notice_prevents_close(self):
+        class Replied(FakeIssue):
+            def comment(self, number, body):
+                super().comment(number, body)
+                if body == close_text(10):
+                    comment(self.s, 61.01, 'reporter', 'Still fails', ident=900)
+
+        issue = Replied(reminded())
+        done = run(issue, 61)
+        self.assertEqual(issue.writes, ['comment'])
+        self.assertEqual(issue.s['state'], 'open')
+        self.assertEqual([x['action'] for x in done[0]['steps']], ['close_candidate'])
+        run(issue, 62)
+        self.assertEqual(issue.writes, ['comment', 'remove_label:' + OPT_IN,
+                                        'remove_label:' + RECEIPT])
 
     def test_deleted_reminder_is_not_reposted(self):
         issue = FakeIssue(reminded())

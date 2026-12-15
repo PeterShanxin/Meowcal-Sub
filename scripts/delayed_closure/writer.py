@@ -13,7 +13,7 @@ from urllib.request import Request
 from .policy import MUTATING, OPT_IN, RECEIPT, evaluate
 
 # One planned action may need a follow-up step in the same run
-# (reminder -> receipt, close notice -> close).
+# (reminder -> receipt, close notice -> close). Each step gets its own fresh reads.
 FOLLOW_UP = {'remind_candidate': 'record_receipt_candidate'}
 MAX_STEPS = 2
 _ISSUE_PATH = re.compile(r'^/repos/PeterShanxin/Meowcal-Sub(?:-2)?/issues/[1-9][0-9]*'
@@ -63,9 +63,12 @@ def _perform(writer, number, labels, result):
     elif action == 'record_receipt_candidate':
         writer.add_label(number, RECEIPT)
     elif action == 'close_candidate':
-        if not result['notice_posted']:
+        # Notice and close are separate steps, so feedback that arrives while
+        # the notice is posted is read before the issue is closed.
+        if result['notice_posted']:
+            writer.close(number)
+        else:
             writer.comment(number, result['message'])
-        writer.close(number)
     elif action == 'cancel_candidate':
         writer.remove_label(number, OPT_IN)
         if RECEIPT in labels:
@@ -103,6 +106,8 @@ def apply(client, writer, repository, planned, approvals, clock=None):
                 break
             _perform(writer, number, snap['labels'], result)
             steps.append({'action': expected, 'reason': result['reason']})
+            if expected == 'close_candidate' and not result['notice_posted']:
+                continue
             expected = FOLLOW_UP.get(expected)
             if expected is None:
                 break

@@ -12,15 +12,15 @@ Shared policy for [Sub 1 #577](https://github.com/PeterShanxin/Meowcal-Sub/issue
 
 ## Writes and recovery
 
-Each write follows a fresh read of the issue, its timeline, comments and approval evidence, a second identical read, and the same decision as the plan. Otherwise the issue is left alone for that run.
+Each write, including the second write of a step, follows a fresh read of the issue, its timeline, comments and approval evidence, a second identical read, and the same decision as the plan. Otherwise the issue is left alone for that run.
 
 | Step | Writes, in order | If the run stops between writes |
 | --- | --- | --- |
 | Remind | reminder comment, then the `delayed-closure:reminder-sent` label | the next run adds only the label |
-| Close | closing comment, then close as completed | the next run only closes |
+| Close | closing comment, then (after new reads) close as completed | the next run only closes |
 | Cancel | remove `status:awaiting-verification`, then the receipt label | the issue is already out of the process |
 
-The receipt label is the durable record that a reminder went out: a label event survives a deleted comment. A receipt without its reminder (deleted reminder), a receipt changed by anyone except `github-actions[bot]`, a duplicate reminder or receipt, or a receipt label left from an earlier cycle holds the issue for a maintainer. A failed request is not retried in the same run; the next run reconciles from the issue's own history.
+The receipt label is the durable record that a reminder went out: a label event survives a deleted comment. Timeline events that GitHub documents without an ID (cross-references) are accepted; any other event without one holds that issue. A receipt without its reminder (deleted reminder), a receipt changed by anyone except `github-actions[bot]`, a duplicate reminder or receipt, or a receipt label left from an earlier cycle holds the issue for a maintainer. A failed request is not retried in the same run; the next run reconciles from the issue's own history.
 
 GitHub REST cannot combine the final read with a write. Activity that lands in that gap is seen by the next run and cancels the cycle, so at most one reminder or one closure can follow it. A maintainer reopens a closed issue in that case.
 
