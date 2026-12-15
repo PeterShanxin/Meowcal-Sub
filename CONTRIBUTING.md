@@ -442,3 +442,9 @@ That run is local feedback. CI is the gate.
 Human contributors and agents follow the project-wide
 [STE-inspired clarity standard](docs/AGENT_GUIDE.md#ste-inspired-clarity-for-all-contributors) for new or changed README,
 documentation, help, error and UI text, comments, and delivery notes.
+
+## Delayed issue closure
+
+Released bug fixes awaiting reporter confirmation may enter the maintainer-only
+[delayed closure process](docs/DELAYED_CLOSURE.md) after all non-reporter validation gates pass.
+The candidate implementation is read-only; automatic writes are not enabled.

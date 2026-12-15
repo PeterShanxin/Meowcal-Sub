@@ -527,3 +527,9 @@ the downloaded version. Report the version you observed."
 - Are instructions and references unambiguous and easy to follow?
 - Does the language suit the reader and preserve the product's voice?
 - Do completion claims include actual evidence and remaining limits?
+
+## Delayed issue closure
+
+Released bug fixes awaiting reporter confirmation may enter the maintainer-only
+[delayed closure process](DELAYED_CLOSURE.md) after all non-reporter validation gates pass.
+The candidate implementation is read-only; automatic writes are not enabled.
