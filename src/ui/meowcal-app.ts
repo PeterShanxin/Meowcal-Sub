@@ -7,7 +7,7 @@ import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
 import { describeError, type MessageAction, type MessagePresentation } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
-import { pickLanguage, renderHome } from "./home-view";
+import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
 import { dismissalKey, profiles } from "./recognition";
 import { renderSettings } from "./settings-view";
@@ -278,8 +278,7 @@ export class MeowcalApp extends LitElement {
     const glyph = failed ? icon("alert") : working ? icon("spinner", "spin") : icon("check-circle");
     return html`
       <div class=${failed ? "toast error" : "toast notice"} role=${failed ? "alert" : "status"}>
-        ${glyph}
-        <span class="toast-message">${t(message.text)}</span>
+        ${glyph} ${renderToastMessage(message.text, this.snapshot)}
         ${failed ? html`<button type="button" class="link-button feedback-error" @click=${() => this.showFeedback(true)}>${t("Report error")}</button>` : nothing}
         ${
           unsaved

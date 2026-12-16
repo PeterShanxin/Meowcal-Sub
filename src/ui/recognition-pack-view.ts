@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { LocaleController } from "../i18n/lit-controller";
 import { getLocale, t } from "../i18n";
 import type { UiSnapshot } from "./contracts";
+import { visibleSupportCode } from "./error-copy";
 import {
   applyPackEvent,
   CANCELLED,
@@ -17,6 +18,11 @@ import {
   type PackList,
   type PackRow,
 } from "./recognition-packs";
+
+function renderSupportCode(error: string) {
+  const code = visibleSupportCode(error);
+  return code ? html`<code class="support-code support-code-badge">${code}</code>` : nothing;
+}
 
 @customElement("meowcal-recognition-packs")
 export class RecognitionPacks extends LitElement {
@@ -169,15 +175,6 @@ export class RecognitionPacks extends LitElement {
                 >`
             : nothing
         }
-        ${
-          activity?.kind === "failed"
-            ? html`<small role="alert">${failureText(activity.error)}</small>
-                <details>
-                  <summary>${t("Technical details")}</summary>
-                  ${activity.error}
-                </details>`
-            : nothing
-        }
       </span>
       ${
         activity?.kind === "downloading"
@@ -192,6 +189,20 @@ export class RecognitionPacks extends LitElement {
             >
               ${label}
             </button>`
+      }
+      ${
+        activity?.kind === "failed"
+          ? html`<div class="pack-failure">
+              <small class="support-message" role="alert">
+                <span class="support-message-text">${failureText(activity.error)}</span>
+                ${renderSupportCode(activity.error)}
+              </small>
+              <details>
+                <summary>${t("Technical details")}</summary>
+                ${activity.error}
+              </details>
+            </div>`
+          : nothing
       }
     </div>`;
   }

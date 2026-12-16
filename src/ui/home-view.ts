@@ -1,6 +1,8 @@
 import { t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { HomePresentation, UiSnapshot } from "./contracts";
+import { visibleSupportCode } from "./error-copy";
+
 import { forSettings, upgradeHint, packLabel } from "./recognition";
 import { icon } from "./icons";
 import { isSessionLocked } from "./home-state";
@@ -20,6 +22,20 @@ import "./usage-statistics";
 import { SETUP_DONE_KEY } from "./setup-plan";
 import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
 import type { LanguageSide } from "./language-search";
+
+export function renderToastMessage(text: string, snapshot: UiSnapshot) {
+  const error =
+    snapshot.error ??
+    (snapshot.settingsSave.kind === "error" ? snapshot.settingsSave.message : null);
+  const captureFault = snapshot.captureFault;
+  const captureCode =
+    snapshot.error && captureFault?.message === snapshot.error ? captureFault.code : undefined;
+  const code = error ? (visibleSupportCode(captureCode) ?? visibleSupportCode(error)) : undefined;
+  return html`<span class="toast-message support-message">
+    <span class="support-message-text">${t(text)}</span>
+    ${code && !text.includes(code) ? html`<code class="support-code support-code-badge">${code}</code>` : nothing}
+  </span>`;
+}
 
 interface HomeActions {
   onInstallReader(): void;

@@ -14,7 +14,7 @@ import type { LanguageSide } from "./language-search";
 import { forSettings } from "./recognition";
 import type { PackEvent } from "./recognition-packs";
 import { pickSampleTranslation } from "./sample-translations";
-import { downloadFailure } from "./error-copy";
+import { downloadFailure, visibleSupportCode } from "./error-copy";
 import {
   applyLine,
   applyPackLine,
@@ -211,6 +211,7 @@ export class MeowcalSetup extends LitElement {
     this.error = null;
     this.supportCode = "";
     this.copyState = "idle";
+    let failureLabel: string | undefined;
     try {
       await this.saveLanguages();
       const pending = this.items.filter(
@@ -232,9 +233,11 @@ export class MeowcalSetup extends LitElement {
         this.rows = { ...this.rows, [id]: { state: "done" } };
         await reloadLanguageCatalog();
       }
-      await this.verifyReady();
+      await this.verifyReady((label) => {
+        failureLabel = label;
+      });
     } catch (error) {
-      this.fail(this.message(error));
+      this.fail(this.message(error), failureLabel);
     }
   }
 
@@ -256,14 +259,17 @@ export class MeowcalSetup extends LitElement {
     void this.runInstall();
   }
 
-  private async verifyReady(): Promise<void> {
+  private async verifyReady(onStage: (failureLabel?: string) => void): Promise<void> {
+    onStage(t("The translation engine could not start."));
     await window.TauriBridge.invoke("wizard_start_service");
     const engine = await window.TauriBridge.invoke<EngineStatus>("refresh_engine_status");
     if (engine.phase !== "ready" || !engine.serviceRunning) throw new Error("ENGINE_NOT_READY");
+    onStage();
     if (!this.settings) throw new Error("SETTINGS_UNAVAILABLE");
     await loadLanguageCatalog();
     const { sourceLanguage, targetLanguage } = ensureDistinctLanguagePair(this.settings);
     const input = pickSampleTranslation(sourceLanguage, targetLanguage);
+    onStage(t("The first translation test failed."));
     const sample = await window.TauriBridge.invoke<SampleResult>("wizard_test_translation", {
       ...input,
       targetLanguage,
@@ -275,17 +281,18 @@ export class MeowcalSetup extends LitElement {
     this.step = "ready";
   }
 
-  private fail(error: string): void {
+  private fail(error: string, failureLabel?: string): void {
     this.working = false;
     const rows = { ...this.rows };
     for (const [id, row] of Object.entries(rows))
       if (row.state === "active") rows[id] = { ...row, state: "failed" };
     this.rows = rows;
-    // A failed download names the item and its source host; anything else stays generic.
+    this.supportCode = visibleSupportCode(error) ?? "ENGINE_SETUP_FAILED";
     this.error = downloadFailure(error)
       ? error
-      : "Setup couldn’t finish. Try again or copy the details for help.";
-    this.supportCode = error.match(/\bENGINE_[A-Z0-9_]+\b/)?.[0] ?? "ENGINE_SETUP_FAILED";
+      : this.supportCode === "CORE_INSTALL_TIMEOUT"
+        ? t("Installation timed out.")
+        : (failureLabel ?? "Setup couldn’t finish. Try again or copy the details for help.");
     this.details.push(error);
   }
 
