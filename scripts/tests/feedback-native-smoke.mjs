@@ -195,7 +195,7 @@ async function captureViews(page, configFile) {
   const cloud = page.getByRole("switch", { name: /在云端识别名称/ });
   await cloud.check();
   await expect(page.getByRole("combobox", { name: "服务商" })).toHaveValue("openai");
-  await expect(page.getByLabel("API 密钥")).toBeEditable();
+  await expect(page.getByRole("textbox", { name: "API 密钥" })).toBeEditable();
   await screenshot("10-name-cloud.png");
   await cloud.uncheck();
   return version;

@@ -65,7 +65,7 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   const check = page.getByRole("button", { name: "Check", exact: true });
   await expect(check).toBeDisabled();
 
-  const key = page.getByLabel("API key");
+  const key = page.getByRole("textbox", { name: "API key" });
   await key.fill("sk-test-key");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved on this PC")).toBeVisible();
@@ -81,7 +81,7 @@ test("cloud name detection keeps the key out of settings and checks it", async (
 
   await page.getByRole("combobox", { name: "Provider" }).selectOption("deepseek");
   await expect.poll(() => stored().translation.nameCloud.provider).toBe("deepseek");
-  await expect(page.getByLabel("API key")).toBeEditable();
+  await expect(page.getByRole("textbox", { name: "API key" })).toBeEditable();
   await expect(model).toHaveAttribute("placeholder", "deepseek-flash");
 
   await page.getByRole("combobox", { name: "Provider" }).selectOption("custom");
@@ -94,7 +94,7 @@ test("cloud name detection keeps the key out of settings and checks it", async (
 
   await page.getByRole("combobox", { name: "Provider" }).selectOption("openai");
   await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(page.getByLabel("API key")).toBeEditable();
+  await expect(page.getByRole("textbox", { name: "API key" })).toBeEditable();
   expect(await page.evaluate(() => window.nameCloudTest.keys)).toEqual({});
 
   await page.getByRole("switch", { name: /^Keep names consistent/ }).uncheck();
