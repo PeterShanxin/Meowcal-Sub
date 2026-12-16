@@ -224,7 +224,7 @@ function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateRe
           ? switchRow(
               t("Check names in the cloud"),
               t(
-                "Finds more names with your own API key. While on, subtitle text goes to that provider.",
+                "Finds more names with your own API key. While on, recent text it reads goes to that provider.",
               ),
               nameCloud.enabled,
               (enabled) => actions.onNames({ nameCloud: { ...nameCloud, enabled } }),

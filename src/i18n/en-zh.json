@@ -662,7 +662,7 @@
   "Names": "名称",
   "Cloud service": "云端服务",
   "Check names in the cloud": "在云端识别名称",
-  "Finds more names with your own API key. While on, subtitle text goes to that provider.": "用你自己的 API 密钥找出更多名称。开启后，字幕文字会发送给所选服务商。",
+  "Finds more names with your own API key. While on, recent text it reads goes to that provider.": "用你自己的 API 密钥找出更多名称。开启后，最近识别到的文字会发送给所选服务商。",
   "Provider": "服务商",
   "Other (OpenAI-compatible)": "其他（兼容 OpenAI）",
   "Address": "地址",
