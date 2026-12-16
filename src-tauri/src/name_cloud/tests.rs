@@ -1,3 +1,4 @@
+use super::client::classify;
 use super::prompt::answer_text;
 use super::*;
 use crate::names::{NameKind, SourceScript};
@@ -212,4 +213,20 @@ fn a_messages_answer_is_read_from_its_text_blocks() {
     assert_eq!(answer_text(&response).as_deref(), Some("P|克莱恩\nL|廷根"));
     let refused = json!({"stop_reason": "refusal", "content": []});
     assert_eq!(answer_text(&refused), None);
+}
+
+#[test]
+fn refusals_cover_a_bad_key_or_model_on_every_provider() {
+    assert_eq!(classify(401, ""), CloudError::Refused);
+    assert_eq!(classify(404, "model_not_found"), CloudError::Refused);
+    let gemini =
+        r#"{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key."}}"#;
+    assert_eq!(classify(400, gemini), CloudError::Refused);
+    assert_eq!(
+        classify(400, "max_tokens too large"),
+        CloudError::Failed("status 400".into())
+    );
+    assert_eq!(classify(429, ""), CloudError::Limited);
+    assert_eq!(classify(529, ""), CloudError::Limited);
+    assert_eq!(classify(500, ""), CloudError::Failed("status 500".into()));
 }

@@ -61,15 +61,10 @@ impl CloudDetector {
             .send()
             .await
             .map_err(|e| CloudError::Failed(describe(&e)))?;
-        let status = response.status();
-        match status.as_u16() {
-            401 | 403 => return Err(CloudError::Refused),
-            // 529 is Anthropic's "overloaded".
-            429 | 529 => return Err(CloudError::Limited),
-            _ if !status.is_success() => {
-                return Err(CloudError::Failed(format!("status {}", status.as_u16())))
-            }
-            _ => {}
+        let status = response.status().as_u16();
+        if !response.status().is_success() {
+            let detail = response.text().await.unwrap_or_default();
+            return Err(classify(status, &detail));
         }
         let value: serde_json::Value = response
             .json()
@@ -77,6 +72,19 @@ impl CloudDetector {
             .map_err(|_| CloudError::Failed("unreadable answer".into()))?;
         let answer = answer_text(&value).ok_or_else(|| CloudError::Failed("no answer".into()))?;
         Ok(parse_names(&answer))
+    }
+}
+
+/// What a refused request means for the user. Gemini answers a bad key with
+/// 400 rather than 401, and every provider answers an unknown model with 404,
+/// so both count as a refusal of the key or the model.
+pub(super) fn classify(status: u16, detail: &str) -> CloudError {
+    match status {
+        401 | 403 | 404 => CloudError::Refused,
+        400 if detail.to_ascii_lowercase().contains("api key") => CloudError::Refused,
+        // 529 is Anthropic's "overloaded".
+        429 | 529 => CloudError::Limited,
+        _ => CloudError::Failed(format!("status {status}")),
     }
 }
 
