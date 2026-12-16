@@ -8,14 +8,13 @@
 // =============================================================================
 
 mod chat_wire;
-mod context;
 mod context_leakage;
-mod context_summarization;
 mod core_translation;
 mod display_state;
 mod local_engine;
 mod manager;
 mod mock;
+mod name_rendering;
 pub(crate) mod output_script;
 pub(crate) mod output_validation;
 mod prompt_router;
@@ -28,12 +27,11 @@ mod translation_planner;
 mod transport_errors;
 mod transport_http;
 
-pub use context::*;
-pub(crate) use context_summarization::{ContextCompressionScheduler, LocalEngineContextSummarizer};
 pub(crate) use display_state::retryable_cue;
 pub use local_engine::*;
 pub use manager::*;
 pub use mock::*;
+pub(crate) use name_rendering::name_worker;
 pub use prompt_router::*;
 pub use rejected_output::RejectedOutput;
 pub use translation_planner::ContextTier;

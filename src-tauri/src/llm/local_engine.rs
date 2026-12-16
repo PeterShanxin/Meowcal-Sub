@@ -1,7 +1,5 @@
 use crate::config::LocalEngineConfig;
-use crate::llm::chat_wire::{
-    generation_rate, ChatCompletionRequest, ChatCompletionResponse, ChatMessage,
-};
+use crate::llm::chat_wire::{generation_rate, ChatCompletionRequest, ChatCompletionResponse};
 use crate::llm::{
     build_subtitle_translation_prompt,
     subtitle_output::sanitize_subtitle_translation_output,
@@ -402,66 +400,6 @@ impl LocalEngineBackend {
 
         debug!(target: LOG_TARGET, "Found {} cached models via CLI: {:?}", models.len(), models);
         models
-    }
-
-    /// Get model context window size from `foundry model info <model>` output
-    /// Returns None if detection fails (caller should use default budget)
-    pub fn get_model_context_window(model: &str) -> Option<usize> {
-        let output = foundry_command()
-            .args(["model", "info", model])
-            .output()
-            .ok()?;
-
-        if !output.status.success() {
-            debug!(target: LOG_TARGET, "'foundry model info {}' returned non-zero status", model);
-            return None;
-        }
-
-        let stdout = String::from_utf8_lossy(&output.stdout);
-
-        // Parse output looking for context window/length info
-        // Expected formats may vary, look for common patterns:
-        // "context_length: 4096" or "max_position_embeddings: 4096"
-        let context_keys = [
-            "context_length",
-            "context length",
-            "context_window",
-            "context window",
-            "context:",
-            "context =",
-            "max_position_embeddings",
-            "max position embeddings",
-            "max_position",
-            "max position",
-            "n_ctx",
-        ];
-        for line in stdout.lines() {
-            let line_lower = line.to_lowercase();
-            if !context_keys.iter().any(|key| line_lower.contains(key)) {
-                continue;
-            }
-
-            if let Some(num) = Self::extract_number_from_line(line) {
-                if (512..=131_072).contains(&num) {
-                    debug!(target: LOG_TARGET, "Detected context window for {}: {}", model, num);
-                    return Some(num);
-                }
-            }
-        }
-
-        debug!(target: LOG_TARGET, "Could not detect context window for model {}", model);
-        None
-    }
-
-    /// Extract the first reasonable number from a line
-    fn extract_number_from_line(line: &str) -> Option<usize> {
-        for part in line.split_whitespace() {
-            let cleaned = part.trim_matches(|c: char| !c.is_ascii_digit());
-            if let Ok(num) = cleaned.parse::<usize>() {
-                return Some(num);
-            }
-        }
-        None
     }
 
     fn parse_decimal_tenths(value: &str) -> Option<u32> {
@@ -1214,90 +1152,6 @@ impl LocalEngineBackend {
     /// first and pass the result to `determine_phase()`.
     pub fn phase(&self) -> LocalEnginePhase {
         self.determine_phase(None)
-    }
-
-    /// Summarize translation history into a compact memory block
-    pub async fn summarize_context(
-        &self,
-        history: &[String], // source-only subtitle lines
-    ) -> Result<String, LlmError> {
-        if history.is_empty() {
-            return Ok(String::new());
-        }
-
-        let managed = self.config.managed_runtime.is_some();
-        let base_url = if managed {
-            None
-        } else {
-            Some(self.get_service_url().ok_or_else(|| {
-                LlmError::ApiError("Foundry Local service not running".to_string())
-            })?)
-        };
-
-        let model = self
-            .get_model()
-            .ok_or_else(|| LlmError::ModelNotAvailable("No model available".to_string()))?;
-
-        // Build history text
-        let history_text: String = history
-            .iter()
-            .map(|line| format!("\"{}\"", line))
-            .collect::<Vec<_>>()
-            .join("\n");
-
-        let system_prompt =
-            "You are a helpful assistant that extracts key information from subtitle lines. \
-            Given a list of subtitle lines (source text only), extract and summarize:\n\
-            1. Character names / proper nouns (as they appear)\n\
-            2. Genre/tone of the content\n\
-            3. Any recurring terms\n\n\
-            Be extremely concise. Output in this format:\n\
-            Genre: [detected genre]. Names: [names]. Terms: [key terms]\n\
-            If you can't determine something, omit it. Maximum 80 words.";
-
-        let request = ChatCompletionRequest {
-            model,
-            messages: vec![
-                ChatMessage {
-                    role: "system".to_string(),
-                    content: system_prompt.to_string(),
-                },
-                ChatMessage {
-                    role: "user".to_string(),
-                    content: format!("Summarize these subtitle lines:\n{}", history_text),
-                },
-            ],
-            temperature: 0.3,
-            top_k: 20,
-            top_p: 0.6,
-            repeat_penalty: 1.05,
-            max_tokens: 150,
-        };
-
-        let completion = if managed {
-            core_translation::complete(&request, self.config.timeout_ms as u64, None).await?
-        } else {
-            let response = self
-                .post_with_namespace_fallback(
-                    base_url.as_deref().unwrap_or_default(),
-                    "chat/completions",
-                    &request,
-                )
-                .await?;
-            response
-                .json::<ChatCompletionResponse>()
-                .await
-                .map_err(|e| LlmError::ApiError(format!("Failed to parse response: {e}")))?
-        };
-
-        let summary = completion
-            .choices
-            .first()
-            .map(|c| c.message.content.trim().to_string())
-            .unwrap_or_default();
-
-        debug!(target: LOG_TARGET, "Context summarization produced {} chars", summary.len());
-        Ok(summary)
     }
 }
 

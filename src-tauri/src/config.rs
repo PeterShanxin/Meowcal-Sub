@@ -73,41 +73,26 @@ pub struct TranslationConfig {
     /// Allow passthrough/mock fallback if all backends fail
     pub allow_mock_fallback: bool,
 
-    /// Enable context-aware translation (session memory for names, genre, history)
-    pub enable_context_aware: bool,
+    /// Keep names consistent: a session name table adds the agreed rendering
+    /// of each name to the prompt. A new key, so the off value that
+    /// `enableContextAware` was forced to while the feature was rebuilt does
+    /// not carry over.
+    pub keep_names: bool,
 
-    /// Context level for local engine prompts.
-    pub context_level: ContextLevel,
-
-    /// How many recent translations to include in the prompt (MemoryAndRecent only).
-    #[serde(default = "default_context_recent_count")]
-    pub context_recent_count: usize,
-
-    /// Context budget as a percentage of the model context window.
-    ///
-    /// Example: 15 = use 15% of the model context for session context.
-    #[serde(default = "default_context_budget_percent")]
-    pub context_budget_percent: u8,
-
-    /// Minimum time between context summarization runs (milliseconds).
-    #[serde(default = "default_context_summary_cooldown_ms")]
-    pub context_summary_cooldown_ms: u32,
+    /// Optional cloud name detection with the user's own key. The key itself
+    /// lives in the OS credential store, never here.
+    pub name_cloud: crate::name_cloud::NameCloudConfig,
 
     /// Hard cap for subtitle source text length (characters) sent to LLM prompt builder.
     /// Keeps latency stable and prevents giant OCR blobs from spiking tokens.
     #[serde(default = "default_prompt_max_source_chars")]
     pub prompt_max_source_chars: usize,
 
-    /// Hard cap for context text length (characters) used for context-aware translation.
-    /// Newest lines are kept when trimming.
+    /// Hard cap for the name-hint block (characters) added to one prompt.
     #[serde(default = "default_prompt_max_context_chars")]
     pub prompt_max_context_chars: usize,
 
-    /// Rolling buffer size (number of OCR lines) kept for subtitle context.
-    #[serde(default = "default_context_buffer_size")]
-    pub context_buffer_size: usize,
-
-    /// Clear subtitle context after a long gap (ms) to reduce drift.
+    /// Clear recent-translation replay evidence after a long gap (ms).
     /// Set to 0 to disable gap-based resets.
     #[serde(default = "default_context_reset_gap_ms")]
     pub context_reset_gap_ms: u32,
@@ -219,38 +204,12 @@ impl ValidationStrictness {
     }
 }
 
-/// Context-aware prompt level for the local engine.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
-#[serde(rename_all = "camelCase")]
-pub enum ContextLevel {
-    Off,
-    MemoryOnly,
-    #[default]
-    MemoryAndRecent,
-}
-
-fn default_context_recent_count() -> usize {
-    3
-}
-
-fn default_context_budget_percent() -> u8 {
-    15
-}
-
-fn default_context_summary_cooldown_ms() -> u32 {
-    5_000
-}
-
 fn default_prompt_max_source_chars() -> usize {
     300
 }
 
 fn default_prompt_max_context_chars() -> usize {
     600
-}
-
-fn default_context_buffer_size() -> usize {
-    12
 }
 
 fn default_context_reset_gap_ms() -> u32 {
@@ -264,15 +223,7 @@ impl TranslationConfig {
     }
 
     pub fn normalize(&mut self) {
-        // Keep names consistent stays off until the name table replaces it: recent lines made
-        // HY-MT translate earlier subtitles (#243), and a name table tested better than the summary.
-        self.enable_context_aware = false;
-        self.context_level = ContextLevel::Off;
-
-        self.context_buffer_size = self.context_buffer_size.clamp(1, 50);
-        self.context_recent_count = self.context_recent_count.clamp(0, self.context_buffer_size);
-        self.context_budget_percent = self.context_budget_percent.clamp(5, 30);
-        self.context_summary_cooldown_ms = self.context_summary_cooldown_ms.clamp(0, 120_000);
+        self.name_cloud.normalize();
         self.prompt_max_source_chars = self.prompt_max_source_chars.clamp(50, 2_000);
         self.prompt_max_context_chars = self.prompt_max_context_chars.clamp(0, 5_000);
         self.context_reset_gap_ms = self.context_reset_gap_ms.clamp(0, 120_000);
@@ -366,14 +317,10 @@ impl Default for TranslationConfig {
             enable_local_engine: true,
             // Never present untranslated OCR as a successful translation.
             allow_mock_fallback: false,
-            enable_context_aware: false, // Recent-line context can be translated as the line (#243)
-            context_level: ContextLevel::Off,
-            context_recent_count: default_context_recent_count(),
-            context_budget_percent: default_context_budget_percent(),
-            context_summary_cooldown_ms: default_context_summary_cooldown_ms(),
+            keep_names: true,
+            name_cloud: Default::default(),
             prompt_max_source_chars: default_prompt_max_source_chars(),
             prompt_max_context_chars: default_prompt_max_context_chars(),
-            context_buffer_size: default_context_buffer_size(),
             context_reset_gap_ms: default_context_reset_gap_ms(),
             local_engine: LocalEngineConfig::default(),
             translate_all_ocr_text: false,

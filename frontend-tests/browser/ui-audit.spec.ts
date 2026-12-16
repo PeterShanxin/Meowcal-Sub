@@ -517,7 +517,7 @@ test("the Settings section list switches content, sits beside the pane, and wrap
   await list.getByRole("button", { name: "Translation", exact: true }).click();
   await expect(current).toHaveText("Translation");
   await expect(page.getByRole("switch", { name: /^Translate any text/ })).toBeVisible();
-  await expect(page.getByRole("switch", { name: /^Keep names consistent/ })).toBeDisabled();
+  await expect(page.getByRole("switch", { name: /^Keep names consistent/ })).toBeEnabled();
   await expect(page.getByRole("combobox", { name: /^App language/ })).toHaveCount(0);
 
   const pane = page.locator(".settings-pane");

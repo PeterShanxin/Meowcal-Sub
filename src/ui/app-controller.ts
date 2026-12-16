@@ -336,10 +336,7 @@ export class AppController {
     await this.setRecognition({ cpuOnly: enabled });
   }
   async setContinuity(enabled: boolean): Promise<void> {
-    await this.editSettings((settings) => {
-      settings.translation.enableContextAware = enabled;
-      settings.translation.contextLevel = enabled ? "memoryOnly" : "off";
-    });
+    await this.editSettings((settings) => (settings.translation.keepNames = enabled));
   }
   async updateOverlay(patch: HomeOverlayPatch): Promise<void> {
     const settings = structuredClone(this.snapshot.settings);

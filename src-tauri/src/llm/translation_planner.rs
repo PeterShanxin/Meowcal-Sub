@@ -17,7 +17,6 @@ use super::context_leakage::RecentTranslations;
 use super::translation_attempt::{
     AttemptBudget, AttemptOutcome, AttemptPolicy, AttemptRequest, TranslationAttemptRunner,
 };
-use crate::config::ContextLevel;
 use crate::llm::{LlmError, ReadyState, TranslationDiagnosticsState, TranslatorBackend};
 use crate::sync_utils::lock_or_recover;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -35,9 +34,9 @@ pub(super) const CONTEXT_SLOW_DEGRADE_MS: u128 = 1800;
 pub enum ContextTier {
     /// No context included in translation requests
     None = 0,
-    /// Only memory summary included (lighter weight)
+    /// Lighter context (name hints use the same block at both levels)
     MemoryOnly = 1,
-    /// Full context: memory + recent subtitle lines
+    /// Full context
     Full = 2,
 }
 
@@ -48,18 +47,6 @@ impl ContextTier {
             0 => Self::None,
             1 => Self::MemoryOnly,
             _ => Self::Full,
-        }
-    }
-
-    /// Convert from ContextLevel config setting
-    pub(super) fn from_config(level: ContextLevel, enabled: bool) -> Self {
-        if !enabled {
-            return Self::None;
-        }
-        match level {
-            ContextLevel::Off => Self::None,
-            ContextLevel::MemoryOnly => Self::MemoryOnly,
-            ContextLevel::MemoryAndRecent => Self::Full,
         }
     }
 
@@ -147,6 +134,13 @@ impl TranslationPlanner {
             history: None,
             slow_degrade_ms,
         }
+    }
+
+    /// Keeps the context on slow successes; only timeouts degrade the tier.
+    /// Name hints are a few tokens, so a slow line says nothing about them.
+    pub(super) fn keep_context_when_slow(mut self) -> Self {
+        self.slow_degrade_ms = u128::MAX;
+        self
     }
 
     /// Run the tier progression for one backend sequence.

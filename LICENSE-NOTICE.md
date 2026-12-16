@@ -41,3 +41,11 @@ The pinned llama.cpp b10155 runtime is licensed under the
 the [upstream b10155 release](https://github.com/ggml-org/llama.cpp/blob/b10155/LICENSE).
 Unreleased Core packages include the matching Windows architecture’s archive and
 carry the MIT terms in the Core package license.
+
+## Word lists for the name table
+
+`src-tauri/data/names/zh-common.txt` and `zh-place.txt` are derived from the
+[jieba](https://github.com/fxsjy/jieba) dictionary, licensed under the
+[MIT License](licenses/jieba/LICENSE). `src-tauri/data/names/en-common.txt` is
+derived from [SCOWL](http://wordlist.aspell.net/) 2020.12.07, size 35, under the
+[SCOWL copyright terms](licenses/scowl/Copyright).

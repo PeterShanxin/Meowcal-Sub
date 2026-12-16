@@ -146,12 +146,12 @@ fn router_uses_en_template_for_ja_to_en() {
 }
 
 #[test]
-fn uses_context_template_when_enabled() {
+fn uses_terminology_template_for_name_hints() {
     let built = test_prompt(
-        "He left.",
+        "Holloway left.",
         Some("en"),
         "zh-CN",
-        Some("Alice is here.\nBob left."),
+        Some("Holloway 翻译成 霍洛威"),
         PromptRouterOptions {
             enable_context: true,
             retry_wrong_language: false,
@@ -162,8 +162,10 @@ fn uses_context_template_when_enabled() {
     .unwrap();
 
     assert!(built.used_context);
-    assert!(built.prompt.contains("参考上面的信息"));
-    assert!(built.prompt.contains("Alice is here."));
+    assert!(built
+        .prompt
+        .starts_with("参考下面的翻译：\nHolloway 翻译成 霍洛威\n\n将以下文本翻译为"));
+    assert!(built.prompt.ends_with("不要额外解释：\nHolloway left."));
 }
 
 #[test]

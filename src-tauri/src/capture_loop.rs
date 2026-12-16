@@ -3,14 +3,13 @@ use crate::capture;
 use crate::capture_target::CaptureSelection;
 use crate::config::{AppConfig, CaptureRegion};
 use crate::event_payloads::TranslationPayload;
-use crate::llm::{ContextCompressionScheduler, LocalEngineContextSummarizer, TranslationManager};
+use crate::llm::TranslationManager;
 use crate::pipeline_capture::{try_capture, CaptureAttemptResult, CaptureSessionState};
 use crate::pipeline_status::SessionStatus;
 use crate::session_lifecycle::sleep_until_stopped;
 use crate::sync_utils::lock_or_recover;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::watch;
 use tracing::{debug, info, warn};
@@ -48,8 +47,6 @@ pub(crate) fn launch(
     // Pace capture independently of inference.
     let mut pacer = crate::pipeline_pacing::Pacer::new(interval_ms);
 
-    let translation_config_for_summary = translation_config.clone();
-
     let (stop_tx, mut stop_rx) = watch::channel(false);
 
     {
@@ -63,19 +60,19 @@ pub(crate) fn launch(
     );
 
     let diagnostics = state.translation_diagnostics.clone();
+    let name_worker_config = translation_config.clone();
     let translation_manager = Arc::new(TranslationManager::new(
         translation_config,
         app.clone(),
         diagnostics,
     ));
-    let context_generation = Arc::new(AtomicU64::new(0));
-    let summarizer_config = translation_config_for_summary.clone();
-    let context_compression = Arc::new(ContextCompressionScheduler::new(
+    translation_manager.begin_names(&source_language, &target_language);
+    let names = crate::llm::name_worker(
         Arc::clone(&translation_manager),
-        move || Arc::new(LocalEngineContextSummarizer::new(summarizer_config.clone())),
-        Arc::clone(&context_generation),
-        translation_config_for_summary.context_summary_cooldown_ms as u64,
-    ));
+        &name_worker_config,
+        &source_language,
+        &target_language,
+    );
 
     let app_for_region = app.clone();
     drop(crate::display_session::watch(
@@ -161,13 +158,10 @@ pub(crate) fn launch(
                 .map(|prev| prev != current_capture_region)
                 .unwrap_or(false)
             {
-                debug!("Capture region changed, resetting subtitle context");
-                translation_manager.reset_context();
+                debug!("Capture region changed, clearing recent lines");
+                translation_manager.forget_recent_lines();
                 activity.interrupt();
                 translator.reset();
-                // Keep this monotonic: resetting to 0 can allow old summarization tasks to
-                // accidentally validate again once the counter reaches the same value.
-                context_generation.fetch_add(1, Ordering::SeqCst);
             }
             last_capture_region = Some(current_capture_region);
 
@@ -312,7 +306,7 @@ pub(crate) fn launch(
                     token,
                     region_generation,
                     text: current_text.clone(),
-                    context_prompt: translation_manager.get_context_prompt(),
+                    context_prompt: translation_manager.get_context_prompt(&current_text),
                     started: frame_started,
                     capture_ms,
                     ocr_ms,
@@ -353,22 +347,15 @@ pub(crate) fn launch(
                 continue;
             }
 
-            translation_manager.record_ocr_line(&current_text);
+            if translation_manager.record_ocr_line(&current_text) {
+                names.line_added(&current_text, &stop_rx);
+            }
             if !admitted {
                 sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
                 continue;
             }
             notices.translated();
-            context_generation.fetch_add(1, Ordering::SeqCst);
             info!("📝 OCR detected ({} chars)", current_text.chars().count());
-            // Check if context needs compression (async, don't block).
-            // Scheduling, cooldown, stability delay, retries, and
-            // restore/cap semantics live in `ContextCompressionScheduler`.
-            let now_ms = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as u64;
-            context_compression.schedule_if_needed(now_ms, stop_rx.clone());
 
             sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
         }

@@ -62,8 +62,9 @@ subtitle behavior.
 - Validation must account for source and target writing systems.
 - Raw OCR may be shown only as an explicit `sourceOnly` state, never as a
   successful translation.
-- Context is source-only, bounded, and disabled by default until a named
-  evaluation proves a benefit within latency budgets.
+- Prompts carry no earlier lines or earlier translations. The only extra
+  prompt content is the session name table's glossary pairs for names in the
+  current line, bounded by `promptMaxContextChars` (ADR-0014).
 
 ## Tests
 

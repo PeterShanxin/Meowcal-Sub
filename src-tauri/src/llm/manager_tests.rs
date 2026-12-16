@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::{ContextLevel, TranslationConfig};
+use crate::config::TranslationConfig;
 use crate::llm::LlmError;
 use async_trait::async_trait;
 use std::sync::atomic::AtomicUsize;
@@ -90,14 +90,10 @@ pub(super) fn base_config() -> TranslationConfig {
     TranslationConfig {
         enable_local_engine: true,
         allow_mock_fallback: true,
-        enable_context_aware: true,
-        context_level: ContextLevel::MemoryAndRecent,
-        context_recent_count: 3,
-        context_budget_percent: 15,
-        context_summary_cooldown_ms: 5_000,
+        keep_names: true,
+        name_cloud: Default::default(),
         prompt_max_source_chars: 300,
         prompt_max_context_chars: 600,
-        context_buffer_size: 12,
         context_reset_gap_ms: 6_000,
         local_engine: crate::config::LocalEngineConfig::default(),
         translate_all_ocr_text: false,
@@ -292,7 +288,7 @@ async fn context_tier_degrades_on_timeout_and_still_falls_back() {
     let manager = TranslationManager::with_backends(config, backends, diagnostics, 500);
 
     let outcome = manager
-        .translate_with_context("你好", "zh-CN", "en-US", Some("session context"))
+        .translate_with_context("你好", "zh-CN", "en-US", Some("你好 翻译成 Hello"))
         .await;
 
     assert_eq!(outcome.backend_used, BackendId::Mock);
@@ -318,10 +314,10 @@ async fn context_tier_degrades_on_timeout_and_still_falls_back() {
     );
 }
 
-// Wave-3 characterization: a slow-but-successful answer degrades the stored
-// tier for future requests, and the line still displays as translated.
+// Name hints are a few tokens, so a slow-but-successful answer keeps them for
+// the next line; only timeouts degrade the tier.
 #[tokio::test]
-async fn context_tier_degrades_on_slow_success() {
+async fn slow_success_keeps_name_hints() {
     let mut config = base_config();
     config.local_engine.timeout_ms = 8_000;
     let backends: Vec<Box<dyn TranslatorBackend>> = vec![Box::new(TestBackend {
@@ -336,17 +332,17 @@ async fn context_tier_degrades_on_slow_success() {
     let manager = TranslationManager::with_backends(config, backends, diagnostics, 500);
 
     let outcome = manager
-        .translate_with_context("你好", "zh-CN", "en-US", Some("session context"))
+        .translate_with_context("你好", "zh-CN", "en-US", Some("你好 翻译成 Hello"))
         .await;
 
     assert_eq!(outcome.backend_used, BackendId::LocalEngine);
     assert_eq!(outcome.display_state, TranslationDisplayState::Translated);
     assert!(
-        outcome
+        !outcome
             .warnings
             .iter()
-            .any(|warning| warning == "local_engine: context_degraded_slow"),
-        "a success slower than CONTEXT_SLOW_DEGRADE_MS must degrade the tier: {:?}",
+            .any(|warning| warning.starts_with("local_engine: context_degraded")),
+        "a slow success must keep the name hints: {:?}",
         outcome.warnings
     );
 }

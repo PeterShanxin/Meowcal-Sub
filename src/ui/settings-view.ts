@@ -216,11 +216,9 @@ function renderTranslation(snapshot: UiSnapshot, actions: SettingsActions): Temp
       )}
       ${switchRow(
         t("Keep names consistent"),
-        t("Being rebuilt. Available again in a later update."),
-        false,
+        t("For Chinese and English subtitles"),
+        snapshot.settings.translation.keepNames,
         actions.onContinuity,
-        undefined,
-        true,
       )}
       ${renderProfile(snapshot, actions)}
     </div>

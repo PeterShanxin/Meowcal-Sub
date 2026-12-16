@@ -175,7 +175,7 @@ async function captureViews(page, configFile) {
       .getByRole("navigation", { name: "设置分类" })
       .getByRole("button", { name: "翻译", exact: true })
       .click();
-    await expect(page.getByRole("switch", { name: /保持名称一致/ })).toBeDisabled();
+    await expect(page.getByRole("switch", { name: /保持名称一致/ })).toBeEnabled();
     await page.getByRole("switch", { name: /翻译任意文字/ }).click();
     const reportError = page.getByRole("alert").getByRole("button", { name: "报告错误" });
     await expect(reportError).toBeVisible();
