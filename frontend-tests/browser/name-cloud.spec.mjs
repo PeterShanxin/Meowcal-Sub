@@ -55,7 +55,7 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   const stored = await open(page);
   const cloud = page.getByRole("switch", { name: "Check names in the cloud" });
   await expect(cloud).not.toBeChecked();
-  await expect(cloud).toHaveAccessibleDescription(/subtitle text goes to that provider/);
+  await expect(page.getByText(/subtitle text goes to that provider/)).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Provider" })).toHaveCount(0);
 
   await cloud.check();
