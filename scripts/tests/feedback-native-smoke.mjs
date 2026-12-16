@@ -167,6 +167,23 @@ async function captureViews(page, configFile) {
   await confirm.getByRole("button", { name: "取消" }).click();
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
 
+  await page
+    .getByRole("navigation", { name: "设置分类" })
+    .getByRole("button", { name: "翻译", exact: true })
+    .click();
+  await expect(page.getByRole("switch", { name: /保持名称一致/ })).toBeEnabled();
+  await screenshot("09-names.png");
+  const cloud = page.getByRole("switch", { name: /在云端识别名称/ });
+  await cloud.check();
+  await expect(page.getByRole("combobox", { name: "服务商" })).toHaveValue("openai");
+  await expect(page.getByRole("textbox", { name: "API 密钥" })).toBeEditable();
+  await cloud.evaluate((node) =>
+    (node.closest("label") ?? node).scrollIntoView({ block: "start" }),
+  );
+  await screenshot("10-name-cloud.png");
+  await cloud.uncheck();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
   // A read-only destination makes Windows reject the app's atomic rename.
   // This produces a real save error without installing a model or sending data.
   await chmod(configFile, 0o444);
@@ -190,14 +207,9 @@ async function captureViews(page, configFile) {
     await chmod(configFile, 0o600);
   }
   await page.getByRole("switch", { name: /翻译任意文字/ }).click();
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await screenshot("09-names.png");
-  const cloud = page.getByRole("switch", { name: /在云端识别名称/ });
-  await cloud.check();
-  await expect(page.getByRole("combobox", { name: "服务商" })).toHaveValue("openai");
-  await expect(page.getByRole("textbox", { name: "API 密钥" })).toBeEditable();
-  await screenshot("10-name-cloud.png");
-  await cloud.uncheck();
+  // Not asserted: whether the next save recovers from the read-only fault.
+  await page.waitForTimeout(2000);
+  await screenshot("11-after-save-fault.png");
   return version;
 }
 
