@@ -322,13 +322,10 @@ impl ScreenCaptureSession {
         &mut self,
         region: &CaptureRegion,
     ) -> Result<CaptureResult, CaptureError> {
-        // Validate the region
-        if !region.is_valid() {
-            return Err(CaptureError::InvalidRegion(format!(
-                "Invalid dimensions: {}x{}",
-                region.width, region.height
-            )));
-        }
+        // Reject a bad selection before consuming the only frame of a static desktop.
+        self.monitor
+            .desktop_region(*region)
+            .map_err(|error| CaptureError::InvalidRegion(error.to_string()))?;
 
         crate::display_monitor::handle(&self.monitor).map_err(|_| CaptureError::DisplayChanged)?;
         let cropped = self.capture_pixels(region)?;
