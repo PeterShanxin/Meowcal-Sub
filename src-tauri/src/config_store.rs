@@ -301,7 +301,7 @@ pub fn load_durable(path: &Path) -> (AppConfig, Recovery) {
             // the loss this module is for.
             _ => match backup {
                 LoadOutcome::Loaded(config) => {
-                    if let Err(error) = crate::config_save::write_atomic(path, &config) {
+                    if let Err(error) = crate::config_save::write_as_session(path, &config) {
                         tracing::error!("Backup could not be restored: {error}");
                     }
                     (
@@ -338,7 +338,7 @@ pub fn load_durable(path: &Path) -> (AppConfig, Recovery) {
         // Put the recovery back on disk now rather than trusting some later save
         // to do it. Nothing guarantees one runs - a crash, Task Manager, or the
         // update handoff all end the process without saving.
-        if let Err(error) = crate::config_save::write_atomic(path, &config) {
+        if let Err(error) = crate::config_save::write_as_session(path, &config) {
             tracing::error!("Recovered config could not be written back: {error}");
         }
         if !quarantined {
