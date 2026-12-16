@@ -103,6 +103,16 @@ pub(crate) fn pins_threads(argument: &str) -> bool {
     name == "--threads" || name == "-t"
 }
 
+/// Keep explicit manifest settings, including joined and short forms.
+pub(crate) fn limit_prompt_history(args: &mut Vec<String>) {
+    if !args
+        .iter()
+        .any(|arg| matches!(launch_flag_name(arg), "--cache-ram" | "-cram"))
+    {
+        args.extend(["--cache-ram".into(), "48".into()]);
+    }
+}
+
 /// The flag portion of a launch argument, before any `=`-joined value, so
 /// `--port=1` matches as surely as `--port 1`.
 fn launch_flag_name(argument: &str) -> &str {
@@ -326,6 +336,17 @@ mod tests {
                 1,
                 "{pinned:?} should still carry exactly one thread count"
             );
+        }
+    }
+
+    #[test]
+    fn prompt_history_limit_preserves_explicit_settings() {
+        for flag in ["--cache-ram", "-cram"] {
+            for pinned in [vec![flag.to_owned(), "0".into()], vec![format!("{flag}=8")]] {
+                let mut args = pinned.clone();
+                super::limit_prompt_history(&mut args);
+                assert_eq!(args, pinned);
+            }
         }
     }
 

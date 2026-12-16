@@ -186,6 +186,8 @@ fn cpu_policy_produces_the_cpu_launch_line() {
         assert!(!args.iter().any(|arg| arg == "--batch-size"));
     }
     assert!(!args.contains(&"--no-kv-offload".to_string()));
+    let recovery = launch_arguments(&runtime, &manifest, &policy, "11436", Schedule::CpuRecovery);
+    assert!(!recovery.iter().any(|arg| arg == "--cache-ram"));
 }
 
 #[test]
@@ -372,6 +374,11 @@ fn automatic_backend_preserves_api_1_status_and_launch_arguments() {
             expected.extend(["--threads".into(), threads.to_string()]);
         }
         expected.extend(tail.iter().map(|arg| (*arg).to_owned()));
+        if cfg!(all(windows, target_arch = "aarch64"))
+            && matches!(backend, Backend::Cpu | Backend::Npu)
+        {
+            expected.extend(["--cache-ram".into(), "48".into()]);
+        }
         assert_eq!(args, expected, "{backend:?} / {}", spec.id);
     }
 }

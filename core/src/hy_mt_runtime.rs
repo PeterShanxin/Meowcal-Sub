@@ -90,9 +90,9 @@ async fn owned_runtime_is_healthy(runtime: &ManagedLocalRuntimeConfig, endpoint:
 }
 
 /// The exact `llama-server` argument vector for a managed runtime, built pure
-/// so the launch line is testable without spawning a process. Policy args are
-/// appended last; manifest validation rejects any that name the Core-owned
-/// flags above them (see `engine_launch`).
+/// so the launch line is testable without spawning a process. Manifest
+/// validation guards Core-owned flags. Explicit arguments take precedence
+/// over the prompt history default.
 pub(crate) fn launch_arguments(
     runtime: &ManagedLocalRuntimeConfig,
     manifest: &EngineManifest,
@@ -124,6 +124,16 @@ pub(crate) fn launch_arguments(
         schedule,
     ));
     arguments.extend(policy.launch_args.iter().cloned());
+    // Reusing a slot's active prefix does not require keeping every earlier
+    // subtitle's prompt. Limit that separate history on the measured workers.
+    if cfg!(all(windows, target_arch = "aarch64"))
+        && matches!(
+            (policy.backend, schedule),
+            (Backend::Cpu, Schedule::Cpu) | (Backend::Npu, Schedule::Offload)
+        )
+    {
+        crate::engine_launch::limit_prompt_history(&mut arguments);
+    }
     arguments
 }
 
