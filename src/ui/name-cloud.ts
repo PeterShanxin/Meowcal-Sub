@@ -59,12 +59,12 @@ export class NameCloud extends LitElement {
   }
 
   protected updated() {
-    if (this.config.enabled && this.keyFor !== this.slot()) void this.loadKey();
+    if (this.config.enabled && this.keyFor !== this.keySlot()) void this.loadKey();
   }
 
   /** A custom provider keeps one key per address, so the address is part of
    * which key this row shows. */
-  private slot() {
+  private keySlot() {
     return this.config.provider === "custom"
       ? `custom|${this.config.baseUrl}`
       : this.config.provider;
@@ -92,7 +92,7 @@ export class NameCloud extends LitElement {
   }
 
   private async loadKey() {
-    const slot = (this.keyFor = this.slot());
+    const slot = (this.keyFor = this.keySlot());
     this.keySaved = undefined;
     // A key typed for one provider or address must not be saved for another.
     const typed = this.querySelector<HTMLInputElement>("#name-cloud-key");
@@ -103,7 +103,7 @@ export class NameCloud extends LitElement {
         "name_cloud_key_status",
         this.keyArgs(),
       );
-      if (slot === this.slot()) this.keySaved = saved;
+      if (slot === this.keySlot()) this.keySaved = saved;
     } catch {
       if (slot === this.keyFor) this.keySaved = false;
     }
@@ -129,15 +129,15 @@ export class NameCloud extends LitElement {
   private async keyAction(command: string, args: Record<string, string>, saved: boolean) {
     // The provider or address can change while this runs; the answer belongs
     // to the old one.
-    const slot = this.slot();
+    const slot = this.keySlot();
     this.working = true;
     this.keyFailed = false;
     this.result = undefined;
     try {
       await window.TauriBridge.invoke(command, args);
-      if (slot === this.slot()) this.keySaved = saved;
+      if (slot === this.keySlot()) this.keySaved = saved;
     } catch {
-      if (slot === this.slot()) this.keyFailed = true;
+      if (slot === this.keySlot()) this.keyFailed = true;
     } finally {
       this.working = false;
     }
