@@ -1,7 +1,12 @@
 name: Dependabot review routing
 
+# `pull_request`, not `pull_request_target`: GitHub blocks the latter on public
+# repositories by default since 2026-12-02, and every run here failed at startup.
+# Dependabot runs still get the write token through `permissions:` below. Fork
+# PRs only ever get a read-only token, so the job skips them and CODEOWNERS
+# handles their review requests.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   pull_request_review:
     types: [submitted]
@@ -12,10 +17,13 @@ permissions:
 
 jobs:
   route-review:
-    if: github.event.pull_request != null && github.event.pull_request.user.login != 'PeterShanxin'
+    if: >-
+      github.event.pull_request != null
+      && github.event.pull_request.user.login != 'PeterShanxin'
+      && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      # The rules come from the base branch, never from the pull request.
+      # The classifier comes from the base branch, never from the pull request.
       - name: Check out the routing rules
         uses: actions/checkout@v7
         with:
@@ -62,7 +70,7 @@ jobs:
 
           # Normal human/code PRs keep the existing maintainer-review behavior.
           if [[ "$PR_AUTHOR" != "dependabot[bot]" ]]; then
-            if [[ "$EVENT_NAME" == "pull_request_target" && "$EVENT_ACTION" != "synchronize" ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" && "$EVENT_ACTION" != "synchronize" ]]; then
               request_review
             fi
             exit 0
@@ -90,7 +98,7 @@ jobs:
           # Dependabot groups are deliberately named so patch/minor updates are
           # recognizable without executing PR code. Ungrouped updates are treated
           # conservatively as manual-review changes (normally majors/breaking bumps).
-          if [[ "$EVENT_NAME" == "pull_request_target" ]]; then
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
             if [[ "$low_risk" == true ]]; then
               remove_review
             else
