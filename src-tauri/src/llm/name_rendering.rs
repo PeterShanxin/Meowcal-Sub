@@ -118,6 +118,26 @@ struct CloudState {
     paused_until: Option<Instant>,
 }
 
+impl CloudState {
+    /// The next batch to send, when one is full and the provider may be asked.
+    fn take_batch(&mut self, script: SourceScript) -> Option<DetectionBatch> {
+        let paused = self.paused_until.is_some_and(|at| Instant::now() < at);
+        if self.stopped || paused || self.pending.len() < CLOUD_BATCH_LINES {
+            return None;
+        }
+        let newest: Vec<String> = std::mem::take(&mut self.pending);
+        let earlier = std::mem::replace(
+            &mut self.earlier,
+            newest[newest.len().saturating_sub(CLOUD_CONTEXT_LINES)..].to_vec(),
+        );
+        Some(DetectionBatch {
+            source: script,
+            newest,
+            earlier,
+        })
+    }
+}
+
 /// The cloud detector and the lines waiting for it.
 type CloudWork = (Arc<dyn NameSource>, Arc<Mutex<CloudState>>);
 
@@ -171,53 +191,62 @@ impl NameWorker {
         let batch = {
             let mut state = lock_or_recover(state);
             state.pending.push(line.trim().to_string());
-            let paused = state.paused_until.is_some_and(|at| Instant::now() < at);
-            if state.stopped || state.in_flight || paused || state.pending.len() < CLOUD_BATCH_LINES
-            {
+            let batch = if state.in_flight {
+                None
+            } else {
+                state.take_batch(script)
+            };
+            let Some(batch) = batch else {
                 // A long backlog while a request is out: keep only the newest.
                 let excess = state.pending.len().saturating_sub(CLOUD_BATCH_LINES * 4);
                 state.pending.drain(..excess);
                 return;
-            }
+            };
             state.in_flight = true;
-            let newest: Vec<String> = std::mem::take(&mut state.pending);
-            let earlier = std::mem::replace(
-                &mut state.earlier,
-                newest[newest.len().saturating_sub(CLOUD_CONTEXT_LINES)..].to_vec(),
-            );
-            DetectionBatch {
-                source: script,
-                newest,
-                earlier,
-            }
+            batch
         };
         let manager = Arc::clone(&self.manager);
         let render = self.render.clone();
         let source = Arc::clone(source);
         let state = Arc::clone(state);
         tokio::spawn(async move {
-            let result = until_stopped(source.detect(&batch), &mut stop_rx).await;
-            let mut state = lock_or_recover(&state);
-            state.in_flight = false;
-            match result {
-                None => {}
-                Some(Ok(names)) => {
-                    let added = manager.add_detected_names(&names, &batch.seen());
-                    debug!(found = names.len(), added, "Cloud name detection");
-                    if added > 0 {
-                        render.schedule(stop_rx);
+            let mut batch = batch;
+            loop {
+                let result = until_stopped(source.detect(&batch), &mut stop_rx).await;
+                let mut state = lock_or_recover(&state);
+                match result {
+                    None => {}
+                    Some(Ok(names)) => {
+                        let added = manager.add_detected_names(&names, &batch.seen());
+                        debug!(found = names.len(), added, "Cloud name detection");
+                        if added > 0 {
+                            render.schedule(stop_rx.clone());
+                        }
+                    }
+                    Some(Err(CloudError::Refused)) => {
+                        state.stopped = true;
+                        warn!("Cloud name detection stopped: the provider refused the key");
+                    }
+                    Some(Err(CloudError::Limited)) => {
+                        state.paused_until = Some(Instant::now() + CLOUD_LIMITED_PAUSE);
+                        info!("Cloud name detection paused: the provider is limiting requests");
+                    }
+                    Some(Err(CloudError::Failed(reason))) => {
+                        debug!(%reason, "Cloud name detection batch failed");
                     }
                 }
-                Some(Err(CloudError::Refused)) => {
-                    state.stopped = true;
-                    warn!("Cloud name detection stopped: the provider refused the key");
-                }
-                Some(Err(CloudError::Limited)) => {
-                    state.paused_until = Some(Instant::now() + CLOUD_LIMITED_PAUSE);
-                    info!("Cloud name detection paused: the provider is limiting requests");
-                }
-                Some(Err(CloudError::Failed(reason))) => {
-                    debug!(%reason, "Cloud name detection batch failed");
+                // Lines that came in during the request go out next.
+                let next = if *stop_rx.borrow() {
+                    None
+                } else {
+                    state.take_batch(script)
+                };
+                match next {
+                    Some(next) => batch = next,
+                    None => {
+                        state.in_flight = false;
+                        return;
+                    }
                 }
             }
         });

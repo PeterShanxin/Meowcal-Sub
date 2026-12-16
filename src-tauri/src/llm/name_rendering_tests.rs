@@ -348,37 +348,5 @@ async fn a_rendering_over_budget_leaves_the_name_out() {
     assert!(manager.next_name_render().is_none());
 }
 
-#[tokio::test(start_paused = true)]
-async fn late_cloud_names_are_rendered_without_a_new_line() {
-    struct LateSource;
-
-    #[async_trait]
-    impl NameSource for LateSource {
-        async fn detect(&self, _: &DetectionBatch) -> Result<Vec<(String, NameKind)>, CloudError> {
-            tokio::time::sleep(Duration::from_millis(3_000)).await;
-            Ok(vec![("青铜剑".into(), NameKind::Thing)])
-        }
-    }
-
-    let manager = manager(true);
-    let renderer = FakeRenderer::new(Rendered::Text("My name is Bronze Sword.".into()));
-    let worker = NameWorker::new(
-        Arc::clone(&manager),
-        Arc::clone(&renderer) as Arc<dyn NameRenderer>,
-        Some(Arc::new(LateSource) as Arc<dyn NameSource>),
-        "zh-Hans".into(),
-        "en".into(),
-    );
-    let (_stop, stop_rx) = watch::channel(false);
-
-    for line in PLAIN_LINES {
-        feed(&manager, &worker, line, &stop_rx);
-    }
-    // The render task finds nothing to do and ends before the answer comes.
-    settle(RENDER_QUIET_MS + 100).await;
-    assert_eq!(renderer.calls.load(Ordering::SeqCst), 0);
-
-    settle(3_000 + RENDER_QUIET_MS).await;
-    assert_eq!(renderer.calls.load(Ordering::SeqCst), 1);
-    assert!(manager.next_name_render().is_none());
-}
+#[path = "name_rendering_cloud_tests.rs"]
+mod cloud;
