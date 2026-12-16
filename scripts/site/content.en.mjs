@@ -178,9 +178,9 @@ export default {
                 ],
               },
               {
-                summary: "Cloud name check, off by default (unreleased)",
+                summary: "Cloud name recognition (beta), off by default (unreleased)",
                 details: [
-                  "Only if you turn on **Check names in the cloud** and save your own API key. While it is on, recent subtitle lines go to the provider you chose, under that provider's terms and billing. With **Translate any text** on, that is any text read in the selected region. The key stays in Windows Credential Manager.",
+                  "Only if you turn on **Name recognition with a cloud LLM** (beta) and save your own API key. While it is on, recent subtitle lines go to the provider you chose, under that provider's terms and billing. With **Translate any text** on, that is any text read in the selected region. The key stays in Windows Credential Manager.",
                 ],
               },
               {
@@ -194,7 +194,7 @@ export default {
             ],
           },
         ],
-        body: "After setup, OCR and translation run on your PC without uploading the video or subtitle text, unless you turn on the cloud name check. For offline viewing, download the video too. Default logs contain timings and support codes; the optional Verbose setting also saves captures and subtitle text locally.",
+        body: "After setup, OCR and translation run on your PC without uploading the video or subtitle text, unless you turn on cloud name recognition. For offline viewing, download the video too. Default logs contain timings and support codes; the optional Verbose setting also saves captures and subtitle text locally.",
       },
       {
         type: "columns",

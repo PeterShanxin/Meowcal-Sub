@@ -222,12 +222,15 @@ function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateRe
       ${
         cloud
           ? switchRow(
-              t("Check names in the cloud"),
+              t("Name recognition with a cloud LLM"),
               t(
                 "Finds more names with your own API key. While on, recent text it reads goes to that provider.",
               ),
               nameCloud.enabled,
               (enabled) => actions.onNames({ nameCloud: { ...nameCloud, enabled } }),
+              undefined,
+              false,
+              t("Beta"),
             )
           : nothing
       }

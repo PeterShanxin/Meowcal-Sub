@@ -62,7 +62,7 @@ async function open(page) {
 
 test("cloud name detection keeps the key out of settings and checks it", async ({ page }) => {
   const stored = await open(page);
-  const cloud = page.getByRole("switch", { name: "Check names in the cloud" });
+  const cloud = page.getByRole("switch", { name: /Name recognition with a cloud LLM/ });
   await expect(cloud).not.toBeChecked();
   await expect(page.getByText(/recent text it reads goes to that provider/)).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Provider" })).toHaveCount(0);

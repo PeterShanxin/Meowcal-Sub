@@ -173,7 +173,7 @@ async function captureViews(page, configFile) {
     .click();
   await expect(page.getByRole("switch", { name: /保持名称一致/ })).toBeEnabled();
   await screenshot("09-names.png");
-  const cloud = page.getByRole("switch", { name: /在云端识别名称/ });
+  const cloud = page.getByRole("switch", { name: /云端 LLM 辅助名称识别/ });
   await cloud.check();
   await expect(page.getByRole("combobox", { name: "服务商" })).toHaveValue("openai");
   await expect(page.getByRole("textbox", { name: "API 密钥" })).toBeEditable();

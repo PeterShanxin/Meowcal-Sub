@@ -8,12 +8,13 @@ export function switchRow(
   onChange: (checked: boolean) => void,
   hint?: string,
   disabled = false,
+  tag?: string,
 ): TemplateResult {
   return html`
     <label class="list-row">
       <span
         ><strong
-          >${title}${hint ? html` <span class="info-hint" tabindex="0" role="img" aria-label=${hint} title=${hint}>${icon("info")}</span>` : nothing}</strong
+          >${title}${tag ? html`<span class="title-tag">${tag}</span>` : nothing}${hint ? html` <span class="info-hint" tabindex="0" role="img" aria-label=${hint} title=${hint}>${icon("info")}</span>` : nothing}</strong
         ><small>${detail}</small></span
       >
       <input
