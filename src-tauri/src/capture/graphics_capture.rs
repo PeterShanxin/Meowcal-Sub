@@ -14,7 +14,7 @@
 // =============================================================================
 
 use super::d3d;
-use super::frame::{crop_region, read_texture_pixels};
+use super::frame::read_texture_region;
 use super::{CaptureError, CaptureResult};
 use crate::capture_target::CaptureMonitor;
 use crate::config::CaptureRegion;
@@ -37,6 +37,7 @@ use windows::Win32::Graphics::Direct3D11::{
     ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_CPU_ACCESS_READ,
     D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
 };
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::HMONITOR;
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
 
@@ -62,7 +63,6 @@ pub struct ScreenCaptureSession {
     full_width: u32,
     full_height: u32,
     staging_texture: Option<ID3D11Texture2D>,
-    last_full_buffer: Option<Vec<u8>>,
 }
 
 impl ScreenCaptureSession {
@@ -195,16 +195,12 @@ impl ScreenCaptureSession {
             full_width,
             full_height,
             staging_texture: None,
-            last_full_buffer: None,
         })
     }
 
-    /// Ensure we have a captured full-screen frame in memory.
-    ///
-    /// If no new frame arrives, reuses the last captured buffer. This avoids
-    /// treating "no changes on screen" as an error, and keeps region cropping
-    /// responsive when the user moves/resizes the capture box.
-    fn ensure_full_frame(&mut self) -> Result<(), CaptureError> {
+    /// Keep the latest full frame in the staging texture. On a static desktop
+    /// the user can still move or resize the selection without a new WGC frame.
+    fn capture_pixels(&mut self, region: &CaptureRegion) -> Result<Vec<u8>, CaptureError> {
         if self.closed.load(Ordering::Acquire) {
             return Err(CaptureError::DisplayChanged);
         }
@@ -217,9 +213,8 @@ impl ScreenCaptureSession {
         let frame = match frame {
             Some(f) => f,
             None => {
-                // If we already have a buffer, it's fine to reuse it.
-                if self.last_full_buffer.is_some() {
-                    return Ok(());
+                if let Some(texture) = &self.staging_texture {
+                    return read_texture_region(&self.d3d_context, texture, region);
                 }
 
                 // Otherwise, wait a bit longer for the very first frame.
@@ -237,7 +232,7 @@ impl ScreenCaptureSession {
             .ContentSize()
             .map_err(|e| CaptureError::GraphicsCaptureError(e.to_string()))?;
         if size.Width != self.full_width as i32 || size.Height != self.full_height as i32 {
-            self.last_full_buffer = None;
+            self.staging_texture = None;
             return Err(CaptureError::DisplayChanged);
         }
 
@@ -256,7 +251,7 @@ impl ScreenCaptureSession {
             })?;
 
         // Get or create staging texture
-        let staging_texture = self.get_or_create_staging_texture(&source_texture)?;
+        let staging_texture = self.take_or_create_staging_texture(&source_texture)?;
 
         // Copy from GPU texture to staging texture
         unsafe {
@@ -274,29 +269,32 @@ impl ScreenCaptureSession {
             );
         }
 
-        // Read pixels from staging texture
-        let buffer = read_texture_pixels(
-            &self.d3d_context,
-            &staging_texture,
-            self.full_width,
-            self.full_height,
-        )?;
-        self.last_full_buffer = Some(buffer);
-        Ok(())
+        let pixels = read_texture_region(&self.d3d_context, &staging_texture, region)?;
+        self.staging_texture = Some(staging_texture);
+        Ok(pixels)
     }
 
-    /// Get or create a staging texture for CPU readback.
-    fn get_or_create_staging_texture(
+    /// Publish the staging texture for reuse only after a successful read.
+    fn take_or_create_staging_texture(
         &mut self,
         source: &ID3D11Texture2D,
     ) -> Result<ID3D11Texture2D, CaptureError> {
-        if let Some(ref texture) = self.staging_texture {
-            return Ok(texture.clone());
-        }
-
-        // Get source texture description
         let mut desc = D3D11_TEXTURE2D_DESC::default();
         unsafe { source.GetDesc(&mut desc) };
+        // CopyResource cannot report a failed copy. Never reuse an old frame
+        // when the source does not match the fixed BGRA8 frame pool.
+        if desc.Width != self.full_width
+            || desc.Height != self.full_height
+            || desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM
+        {
+            self.staging_texture = None;
+            return Err(CaptureError::D3DError(
+                "Unexpected capture texture layout".into(),
+            ));
+        }
+        if let Some(texture) = self.staging_texture.take() {
+            return Ok(texture);
+        }
 
         // Modify for staging (CPU read access)
         desc.BindFlags = 0;
@@ -316,13 +314,10 @@ impl ScreenCaptureSession {
             })?
         };
 
-        self.staging_texture = Some(texture.clone());
         Ok(texture)
     }
 
     /// Capture a specific region of the screen.
-    ///
-    /// This grabs the full screen and then crops to the requested region.
     pub fn capture_region(
         &mut self,
         region: &CaptureRegion,
@@ -336,13 +331,7 @@ impl ScreenCaptureSession {
         }
 
         crate::display_monitor::handle(&self.monitor).map_err(|_| CaptureError::DisplayChanged)?;
-        self.ensure_full_frame()?;
-        let full_buffer = self.last_full_buffer.as_deref().ok_or_else(|| {
-            CaptureError::GraphicsCaptureError("No captured frame available".to_string())
-        })?;
-
-        // Crop to region
-        let cropped = crop_region(full_buffer, self.full_width, self.full_height, region)?;
+        let cropped = self.capture_pixels(region)?;
         if self.closed.load(Ordering::Acquire) {
             return Err(CaptureError::DisplayChanged);
         }

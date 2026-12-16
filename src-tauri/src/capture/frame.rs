@@ -6,17 +6,20 @@ use windows::Win32::Graphics::Direct3D11::{
     ID3D11DeviceContext, ID3D11Texture2D, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ,
     D3D11_TEXTURE2D_DESC,
 };
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 
-/// Read pixel data from a D3D11 texture
-pub(super) fn read_texture_pixels(
+/// Read just the selected BGRA pixels, including on an unchanged frame.
+pub(super) fn read_texture_region(
     d3d_context: &ID3D11DeviceContext,
     texture: &ID3D11Texture2D,
-    width: u32,
-    height: u32,
+    region: &CaptureRegion,
 ) -> Result<Vec<u8>, CaptureError> {
     unsafe {
         let mut desc = D3D11_TEXTURE2D_DESC::default();
         texture.GetDesc(&mut desc);
+        if desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM {
+            return Err(CaptureError::D3DError("Expected a BGRA8 texture".into()));
+        }
 
         let resource = texture
             .cast()
@@ -27,71 +30,57 @@ pub(super) fn read_texture_pixels(
             .Map(Some(&resource), 0, D3D11_MAP_READ, 0, Some(&mut mapped))
             .map_err(|e| CaptureError::D3DError(format!("Failed to map texture: {}", e)))?;
 
-        let bytes_per_pixel = 4u32;
-        let buffer_size = (width * height * bytes_per_pixel) as usize;
-        let mut buffer = vec![0u8; buffer_size];
-
-        let src_slice = std::slice::from_raw_parts(
-            mapped.pData as *const u8,
-            (height * mapped.RowPitch) as usize,
-        );
-
-        for row in 0..height {
-            let dst_start = (row * width * bytes_per_pixel) as usize;
-            let dst_end = dst_start + (width * bytes_per_pixel) as usize;
-            let src_start = (row * mapped.RowPitch) as usize;
-            let src_end = src_start + (width * bytes_per_pixel) as usize;
-            buffer[dst_start..dst_end].copy_from_slice(&src_slice[src_start..src_end]);
-        }
-
+        // Defer propagating crop errors until the texture has been unmapped.
+        let result = copy_region(&mapped, desc.Width, desc.Height, region);
         d3d_context.Unmap(Some(&resource), 0);
-
-        Ok(buffer)
+        result
     }
 }
 
-/// Crop a region from the full screen capture
-pub(super) fn crop_region(
-    full_buffer: &[u8],
-    full_width: u32,
-    full_height: u32,
+/// # Safety
+/// For non-null data with a valid stride, the mapping must stay readable for
+/// the given BGRA8 texture dimensions.
+unsafe fn copy_region(
+    mapped: &D3D11_MAPPED_SUBRESOURCE,
+    width: u32,
+    height: u32,
     region: &CaptureRegion,
 ) -> Result<Vec<u8>, CaptureError> {
-    let bytes_per_pixel = 4u32;
-
-    let region_right = region.x as i64 + region.width as i64;
-    let region_bottom = region.y as i64 + region.height as i64;
-
     if !region.is_valid()
-        || full_buffer.len() != full_width as usize * full_height as usize * 4
         || region.x < 0
         || region.y < 0
-        || region_right > full_width as i64
-        || region_bottom > full_height as i64
+        || i64::from(region.x) + i64::from(region.width) > i64::from(width)
+        || i64::from(region.y) + i64::from(region.height) > i64::from(height)
     {
         return Err(CaptureError::InvalidRegion(format!(
-            "Region {:?} is outside screen bounds ({}x{})",
-            region, full_width, full_height
+            "Region {region:?} is outside screen bounds ({width}x{height})"
         )));
     }
 
-    let cropped_size = region.width as usize * region.height as usize * 4;
-    let mut cropped = vec![0u8; cropped_size];
-
-    for row in 0..region.height {
-        let src_y = (region.y + row) as u32;
-        let src_x = region.x as u32;
-
-        let dst_start = (row * region.width * bytes_per_pixel as i32) as usize;
-        let dst_end = dst_start + (region.width * bytes_per_pixel as i32) as usize;
-
-        let src_start = ((src_y * full_width + src_x) * bytes_per_pixel) as usize;
-        let src_end = src_start + (region.width * bytes_per_pixel as i32) as usize;
-
-        cropped[dst_start..dst_end].copy_from_slice(&full_buffer[src_start..src_end]);
+    let pitch = mapped.RowPitch as usize;
+    if mapped.pData.is_null()
+        || u64::from(mapped.RowPitch) < u64::from(width) * 4
+        || u64::from(mapped.RowPitch) * u64::from(height) > isize::MAX as u64
+    {
+        return Err(CaptureError::D3DError(
+            "Invalid mapped BGRA8 texture".into(),
+        ));
     }
 
-    Ok(cropped)
+    let left = region.x as usize * 4;
+    let top = region.y as usize;
+    let row_bytes = region.width as usize * 4;
+    let mut pixels = Vec::with_capacity(row_bytes * region.height as usize);
+    for y in top..top + region.height as usize {
+        // SAFETY: the rectangle fits the mapped texture and each row fits the
+        // checked stride. Do not include possibly uninitialized row padding.
+        let row = unsafe {
+            let start = mapped.pData.cast::<u8>().add(y * pitch + left);
+            std::slice::from_raw_parts(start, row_bytes)
+        };
+        pixels.extend_from_slice(row);
+    }
+    Ok(pixels)
 }
 
 #[cfg(test)]
@@ -99,36 +88,65 @@ mod tests {
     use super::*;
 
     #[test]
-    fn crop_refuses_outside_regions_overflow_and_incomplete_frames() {
+    fn rejects_invalid_regions_and_mappings() {
+        let mut frame = [0u8; 64];
+        let mut mapped = D3D11_MAPPED_SUBRESOURCE {
+            pData: frame.as_mut_ptr().cast(),
+            RowPitch: 16,
+            ..Default::default()
+        };
         for region in [
             CaptureRegion::new(-1, 0, 2, 2),
             CaptureRegion::new(3, 0, 2, 2),
+            CaptureRegion::new(0, 3, 2, 2),
             CaptureRegion::new(i32::MAX, 0, i32::MAX, 2),
+            CaptureRegion::new(0, i32::MAX, 2, i32::MAX),
             CaptureRegion::new(0, 0, -1, 2),
+            CaptureRegion::new(0, 0, 2, 0),
         ] {
-            assert!(crop_region(&[0; 64], 4, 4, &region).is_err());
+            assert!(unsafe { copy_region(&mapped, 4, 4, &region) }.is_err());
         }
-        assert!(crop_region(&[0; 16], 4, 4, &CaptureRegion::new(0, 0, 2, 2)).is_err());
+        let region = CaptureRegion::new(0, 0, 2, 2);
+        mapped.RowPitch = 15;
+        assert!(unsafe { copy_region(&mapped, 4, 4, &region) }.is_err());
+        mapped.RowPitch = 16;
+        mapped.pData = std::ptr::null_mut();
+        assert!(unsafe { copy_region(&mapped, 4, 4, &region) }.is_err());
     }
 
     #[test]
-    fn test_crop_region() {
-        let mut full_buffer = vec![0u8; 64]; // 4x4x4
-
-        for row in 0..4 {
-            for col in 0..4 {
-                let idx = (row * 4 + col) * 4;
-                full_buffer[idx] = (row * 4 + col) as u8;
+    fn moved_and_resized_selections_read_the_same_frame_without_padding() {
+        let pixels: Vec<u8> = (0..64).collect();
+        for padding in [0, 8] {
+            let mut frame = Vec::<u8>::new();
+            for row in pixels.chunks_exact(16) {
+                frame.extend_from_slice(row);
+                frame.extend(std::iter::repeat_n(255, padding));
+            }
+            let mapped = D3D11_MAPPED_SUBRESOURCE {
+                pData: frame.as_mut_ptr().cast(),
+                RowPitch: (16 + padding) as u32,
+                ..Default::default()
+            };
+            for x in 0..4 {
+                for y in 0..4 {
+                    for w in 1..=4 - x {
+                        for h in 1..=4 - y {
+                            let region = CaptureRegion::new(x, y, w, h);
+                            let expected: Vec<u8> = pixels
+                                .chunks_exact(16)
+                                .skip(y as usize)
+                                .take(h as usize)
+                                .flat_map(|row| &row[4 * x as usize..4 * (x + w) as usize])
+                                .copied()
+                                .collect();
+                            // SAFETY: frame owns four rows with the indicated stride.
+                            let actual = unsafe { copy_region(&mapped, 4, 4, &region) }.unwrap();
+                            assert_eq!(actual, expected, "{region:?}, padding={padding}");
+                        }
+                    }
+                }
             }
         }
-
-        let region = CaptureRegion::new(1, 1, 2, 2);
-        let cropped = crop_region(&full_buffer, 4, 4, &region).unwrap();
-
-        assert_eq!(cropped.len(), 16);
-        assert_eq!(cropped[0], 5);
-        assert_eq!(cropped[4], 6);
-        assert_eq!(cropped[8], 9);
-        assert_eq!(cropped[12], 10);
     }
 }
