@@ -206,12 +206,6 @@ async function captureViews(page, configFile) {
   } finally {
     await chmod(configFile, 0o600);
   }
-  await page.getByRole("switch", { name: /翻译任意文字/ }).click();
-  // Not asserted: whether the next save recovers from the read-only fault.
-  await page.waitForTimeout(2000);
-  await screenshot("11-after-save-fault.png");
-  const retry = page.getByRole("button", { name: "重新保存" });
-  if (await retry.count()) console.log("Save after fault:", await retry.getAttribute("title"));
   return version;
 }
 
@@ -238,7 +232,9 @@ async function main() {
   const logs = join(profile, "Logs");
   for (const dir of [roaming, local, userData, logs]) await mkdir(dir);
   const configFolders = [join(process.env.APPDATA, identifier), join(roaming, identifier)];
-  const seed = { uiLanguage: "zh-CN", autoCheckUpdates: false };
+  // The app treats a config with none of its own keys as not its own and resets
+  // it, and a reset session refuses later saves. minimizeToTray is its default.
+  const seed = { uiLanguage: "zh-CN", autoCheckUpdates: false, minimizeToTray: true };
   for (const dir of configFolders) {
     // A pre-existing namespace is never ours to seed or change.
     await mkdir(dir);
