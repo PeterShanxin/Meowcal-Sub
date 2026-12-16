@@ -24,6 +24,19 @@ pub(super) async fn default_ready(
     ensure_ready_with_policy(runtime, deadline, timeout, cpu_locked(), progress).await
 }
 
+// ARM64 CPU traces usually finish loading in seconds 1–3. Check more often
+// there, while keeping the initial and slow-start request rates bounded.
+fn health_poll_interval(backend: Backend, elapsed: Duration) -> Duration {
+    if cfg!(all(windows, target_arch = "aarch64"))
+        && backend == Backend::Cpu
+        && (Duration::from_secs(1)..Duration::from_secs(3)).contains(&elapsed)
+    {
+        Duration::from_millis(125)
+    } else {
+        Duration::from_millis(500)
+    }
+}
+
 /// GPU readiness failure retries on CPU within the remaining shared deadline.
 async fn ensure_ready_with_policy(
     runtime: &ManagedLocalRuntimeConfig,
@@ -66,7 +79,8 @@ async fn ensure_ready_with_policy(
     let attempt_deadline = readiness_deadline(deadline, attempt_started, policy.backend);
     let healthy = timeout_at(attempt_deadline, async {
         loop {
-            sleep(Duration::from_millis(500)).await;
+            let interval = health_poll_interval(policy.backend, attempt_started.elapsed());
+            sleep(interval).await;
             if owned_runtime_is_healthy(runtime, &endpoint).await {
                 return;
             }
@@ -121,4 +135,32 @@ async fn ensure_ready_with_policy(
         runtime, deadline, timeout, true, progress,
     ))
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn faster_cpu_detection_is_bounded_to_the_model_load_window() {
+        // Zero-cost health requests give the maximum possible number of polls.
+        for backend in [Backend::Cpu, Backend::Gpu, Backend::Npu] {
+            let mut elapsed = Duration::ZERO;
+            let mut probes = Vec::new();
+            for _ in 0..32 {
+                elapsed += health_poll_interval(backend, elapsed);
+                probes.push(elapsed.as_millis());
+            }
+            assert_eq!(probes[..2], [500, 1000]);
+            if cfg!(all(windows, target_arch = "aarch64")) && backend == Backend::Cpu {
+                let loaded_ms = 1286;
+                let next = probes.iter().find(|&&ms| ms >= loaded_ms).unwrap();
+                assert!(*next - loaded_ms <= 125);
+                assert!(probes.iter().filter(|&&ms| ms <= 3000).count() <= 18);
+                assert!(probes.windows(2).all(|p| p[0] < 3000 || p[1] - p[0] == 500));
+            } else {
+                assert_eq!(elapsed, Duration::from_secs(16));
+            }
+        }
+    }
 }
