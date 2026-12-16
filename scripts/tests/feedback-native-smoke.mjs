@@ -167,6 +167,24 @@ async function captureViews(page, configFile) {
   await confirm.getByRole("button", { name: "取消" }).click();
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
 
+  await page
+    .getByRole("navigation", { name: "设置分类" })
+    .getByRole("button", { name: "翻译", exact: true })
+    .click();
+  await expect(page.getByRole("switch", { name: /保持名称一致/ })).toBeEnabled();
+  await screenshot("09-names.png");
+  const cloud = page.getByRole("switch", { name: /用云 AI 优化名称识别/ });
+  await cloud.check();
+  await expect(page.getByRole("combobox", { name: "服务商" })).toHaveValue("openai");
+  await expect(page.getByRole("textbox", { name: "API 密钥" })).toBeEditable();
+  // Start the shot at the Names heading, so the whole group is in view.
+  await cloud.evaluate((node) =>
+    (node.closest(".list")?.previousElementSibling ?? node).scrollIntoView({ block: "start" }),
+  );
+  await screenshot("10-name-cloud.png");
+  await cloud.uncheck();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
   // A read-only destination makes Windows reject the app's atomic rename.
   // This produces a real save error without installing a model or sending data.
   await chmod(configFile, 0o444);
@@ -215,7 +233,9 @@ async function main() {
   const logs = join(profile, "Logs");
   for (const dir of [roaming, local, userData, logs]) await mkdir(dir);
   const configFolders = [join(process.env.APPDATA, identifier), join(roaming, identifier)];
-  const seed = { uiLanguage: "zh-CN", autoCheckUpdates: false };
+  // The app treats a config with none of its own keys as not its own and resets
+  // it, and a reset session refuses later saves. minimizeToTray is its default.
+  const seed = { uiLanguage: "zh-CN", autoCheckUpdates: false, minimizeToTray: true };
   for (const dir of configFolders) {
     // A pre-existing namespace is never ours to seed or change.
     await mkdir(dir);

@@ -1,8 +1,9 @@
 //! Optional cloud name detection with the user's own API key.
 //!
 //! The local rules always run. When the user turns this on and saves a key,
-//! batches of new subtitle lines also go to an OpenAI-compatible endpoint of
-//! their choice, which lists the names it sees. Each name is checked against
+//! batches of new subtitle lines also go to the provider of their choice
+//! (Anthropic's Messages API or an OpenAI-compatible endpoint), which lists
+//! the names it sees. Each name is checked against
 //! the lines that were sent before it joins the session's name table, and the
 //! local engine still renders and translates everything. The key lives in the
 //! OS credential store (see `secret`), never in the settings file.
@@ -64,9 +65,15 @@ impl NameCloudConfig {
         } else {
             self.model.clone()
         };
+        let path = match preset.style {
+            RequestStyle::Anthropic => "messages",
+            _ => "chat/completions",
+        };
+        let key_slot = key_slot(preset.id, &base)?;
         (!model.is_empty()).then(|| Endpoint {
             provider: preset.id,
-            url: format!("{}/chat/completions", base.trim_end_matches('/')),
+            key_slot,
+            url: format!("{}/{path}", base.trim_end_matches('/')),
             model,
             style: preset.style,
         })
@@ -81,6 +88,11 @@ pub enum RequestStyle {
     OpenAi,
     /// Models that always reason (Gemini 3): plain `max_tokens`, more room.
     Reasoning,
+    /// DeepSeek: thinking is on unless the request turns it off.
+    DeepSeek,
+    /// Anthropic's own Messages API: `x-api-key`, a top-level system prompt,
+    /// low effort, and room for the short thinking Claude 5 models still do.
+    Anthropic,
     /// Any other OpenAI-compatible server: plain `max_tokens`.
     Plain,
 }
@@ -88,6 +100,8 @@ pub enum RequestStyle {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Endpoint {
     pub provider: &'static str,
+    /// Where its key is stored; see [`key_slot`].
+    pub key_slot: String,
     pub url: String,
     pub model: String,
     pub style: RequestStyle,
@@ -112,9 +126,17 @@ pub const PRESETS: &[Preset] = &[
         id: "openai",
         label: "OpenAI",
         base_url: "https://api.openai.com/v1",
-        default_model: "gpt-5.6-luna",
-        models: &["gpt-5.6-luna"],
+        default_model: "gpt-6-luna",
+        models: &["gpt-6-luna", "gpt-6.1-terra"],
         style: RequestStyle::OpenAi,
+    },
+    Preset {
+        id: "anthropic",
+        label: "Anthropic",
+        base_url: "https://api.anthropic.com/v1",
+        default_model: "claude-haiku-5-5",
+        models: &["claude-haiku-5-5", "claude-sonnet-5-5"],
+        style: RequestStyle::Anthropic,
     },
     Preset {
         id: "deepseek",
@@ -122,14 +144,14 @@ pub const PRESETS: &[Preset] = &[
         base_url: "https://api.deepseek.com",
         default_model: "deepseek-flash",
         models: &["deepseek-flash", "deepseek-v4-pro"],
-        style: RequestStyle::Plain,
+        style: RequestStyle::DeepSeek,
     },
     Preset {
         id: "gemini",
         label: "Google Gemini",
         base_url: "https://generativelanguage.googleapis.com/v1beta/openai",
         default_model: "gemini-3.5-flash-lite",
-        models: &["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+        models: &["gemini-3.5-flash-lite", "gemini-3.8-flash"],
         style: RequestStyle::Reasoning,
     },
     Preset {
@@ -144,6 +166,19 @@ pub const PRESETS: &[Preset] = &[
 
 pub fn preset(id: &str) -> Option<&'static Preset> {
     PRESETS.iter().find(|p| p.id == id)
+}
+
+/// The Credential Manager entry for a provider's key. A custom provider keeps
+/// one key per origin, so editing its address never sends a key saved for one
+/// server to another. `None` for an unknown provider or a custom address that
+/// is not allowed.
+pub fn key_slot(provider: &str, base_url: &str) -> Option<String> {
+    let preset = preset(provider)?;
+    if preset.id != "custom" {
+        return Some(preset.id.to_string());
+    }
+    let url = reqwest::Url::parse(&allowed_base_url(base_url)?).ok()?;
+    Some(format!("custom/{}", url.origin().ascii_serialization()))
 }
 
 /// A custom base URL is used only over HTTPS, or plain HTTP to this computer,

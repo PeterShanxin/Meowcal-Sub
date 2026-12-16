@@ -141,11 +141,16 @@ impl CloudState {
 /// The cloud detector and the lines waiting for it.
 type CloudWork = (Arc<dyn NameSource>, Arc<Mutex<CloudState>>);
 
+/// Whether cloud detection may still send. Read before every request, so
+/// turning it off mid-session stops lines leaving the PC at once.
+pub(crate) type CloudGate = Arc<dyn Fn() -> bool + Send + Sync>;
+
 /// The name table's background work for one translation session.
 pub(crate) struct NameWorker {
     manager: Arc<TranslationManager>,
     render: RenderLoop,
     cloud: Option<CloudWork>,
+    gate: CloudGate,
     script: Option<SourceScript>,
 }
 
@@ -170,8 +175,14 @@ impl NameWorker {
             manager,
             render,
             cloud: cloud.map(|source| (source, Arc::new(Mutex::new(CloudState::default())))),
+            gate: Arc::new(|| true),
             script,
         }
+    }
+
+    pub(crate) fn with_cloud_gate(mut self, gate: CloudGate) -> Self {
+        self.gate = gate;
+        self
     }
 
     /// Call after the manager recorded a new subtitle line.
@@ -188,6 +199,11 @@ impl NameWorker {
         let (Some((source, state)), Some(script)) = (&self.cloud, self.script) else {
             return;
         };
+        if !(self.gate)() {
+            // Lines seen while it is off never go out, even if it comes back on.
+            lock_or_recover(state).pending.clear();
+            return;
+        }
         let batch = {
             let mut state = lock_or_recover(state);
             state.pending.push(line.trim().to_string());
@@ -209,10 +225,12 @@ impl NameWorker {
         let render = self.render.clone();
         let source = Arc::clone(source);
         let state = Arc::clone(state);
+        let gate = Arc::clone(&self.gate);
         tokio::spawn(async move {
             let mut batch = batch;
             loop {
                 let result = until_stopped(source.detect(&batch), &mut stop_rx).await;
+                let allowed = gate();
                 let mut state = lock_or_recover(&state);
                 match result {
                     None => {}
@@ -237,6 +255,9 @@ impl NameWorker {
                 }
                 // Lines that came in during the request go out next.
                 let next = if *stop_rx.borrow() {
+                    None
+                } else if !allowed {
+                    state.pending.clear();
                     None
                 } else {
                     state.take_batch(script)
@@ -279,7 +300,7 @@ fn cloud_source(config: &TranslationConfig) -> Option<CloudDetector> {
         warn!("Cloud name detection off: the custom address is not allowed");
         return None;
     };
-    let key = match crate::name_cloud::secret::load_key(endpoint.provider) {
+    let key = match crate::name_cloud::secret::load_key(&endpoint.key_slot) {
         Ok(Some(key)) => key,
         Ok(None) => {
             info!("Cloud name detection off: no key saved");

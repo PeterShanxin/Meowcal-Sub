@@ -8,6 +8,7 @@ import type {
   AppSettings,
   AreaSelectionOutcome,
   CaptureRegion,
+  NamesPatch,
   UiSnapshot,
 } from "./contracts";
 import {
@@ -335,8 +336,10 @@ export class AppController {
   async setCpuOnly(enabled: boolean): Promise<void> {
     await this.setRecognition({ cpuOnly: enabled });
   }
-  async setContinuity(enabled: boolean): Promise<void> {
-    await this.editSettings((settings) => (settings.translation.keepNames = enabled));
+  async setNames(patch: NamesPatch): Promise<void> {
+    await this.editSettings((settings) =>
+      Object.assign(settings.translation, structuredClone(patch)),
+    );
   }
   async updateOverlay(patch: HomeOverlayPatch): Promise<void> {
     const settings = structuredClone(this.snapshot.settings);

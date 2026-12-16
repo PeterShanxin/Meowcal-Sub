@@ -72,7 +72,8 @@ pub(crate) fn launch(
         &name_worker_config,
         &source_language,
         &target_language,
-    );
+    )
+    .with_cloud_gate(cloud_gate(&app, &name_worker_config));
 
     let app_for_region = app.clone();
     drop(crate::display_session::watch(
@@ -373,4 +374,24 @@ pub(crate) fn launch(
     });
 
     state.session_lifecycle.monitor(translation_handle);
+}
+
+/// Cloud name detection keeps sending only while the session's cloud settings
+/// stay as they were and its key is still saved. A change takes effect at the
+/// next session; turning it off takes effect on the next line.
+fn cloud_gate(
+    app: &AppHandle,
+    session: &crate::config::TranslationConfig,
+) -> crate::llm::CloudGate {
+    let app = app.clone();
+    let cloud = session.name_cloud.clone();
+    let deletions = crate::name_cloud::secret::deletions();
+    Arc::new(move || {
+        if crate::name_cloud::secret::deletions() != deletions {
+            return false;
+        }
+        let state = app.state::<AppState>();
+        let config = lock_or_recover(&state.config);
+        config.translation.keep_names && config.translation.name_cloud == cloud
+    })
 }

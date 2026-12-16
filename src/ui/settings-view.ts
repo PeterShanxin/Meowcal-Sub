@@ -1,6 +1,6 @@
 import { t, getUiLanguage, type UiLanguage } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
-import type { LogLevel, OcrEngine, UiSnapshot } from "./contracts";
+import type { LogLevel, NameCloudConfig, NamesPatch, OcrEngine, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import { isUpdateAvailable } from "./update-state";
 import { renderLogging } from "./logging-view";
@@ -11,6 +11,7 @@ import { renderThemeSettings } from "./theme-settings-view";
 import { renderAbout } from "./about-view";
 import { renderEngineAndUpdates } from "./engine-settings-view";
 import "./usage-statistics";
+import "./name-cloud";
 import { switchRow } from "./switch-row";
 import {
   availableSections,
@@ -32,7 +33,7 @@ export interface SettingsActions {
   onAutomatic?(action: import("./automatic-profile").AutomaticAction): void;
   onOcrEngine(engine: OcrEngine): void;
   onProfile(profile: Profile): void;
-  onContinuity(enabled: boolean): void;
+  onNames(patch: NamesPatch): void;
   onTranslateAllOcrText(enabled: boolean): void;
   onRepair(): void;
   onTest(): void;
@@ -205,8 +206,51 @@ function renderGeneral(snapshot: UiSnapshot, actions: SettingsActions): Template
   `;
 }
 
+function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
+  const { keepNames, nameCloud } = snapshot.settings.translation;
+  // Cloud detection needs the native key store, so the browser preview leaves it out.
+  const cloud = keepNames && !window.TauriBridge.isBrowserMode();
+  return html`
+    <h2 class="group-label">${t("Names")}</h2>
+    <div class="list">
+      ${switchRow(
+        t("Keep names consistent"),
+        t("For Chinese and English subtitles"),
+        keepNames,
+        (keepNames) => actions.onNames({ keepNames }),
+      )}
+      ${
+        cloud
+          ? switchRow(
+              t("Improve name recognition with cloud AI"),
+              t(
+                "Finds more names with your own API key. While on, recent text it reads goes to that provider.",
+              ),
+              nameCloud.enabled,
+              (enabled) => actions.onNames({ nameCloud: { ...nameCloud, enabled } }),
+              undefined,
+              false,
+              t("Beta"),
+            )
+          : nothing
+      }
+      ${
+        cloud && nameCloud.enabled
+          ? html`<meowcal-name-cloud
+              .config=${nameCloud}
+              @name-cloud-change=${(event: CustomEvent<NameCloudConfig>) =>
+                actions.onNames({ nameCloud: event.detail })}
+            ></meowcal-name-cloud>`
+          : nothing
+      }
+    </div>
+  `;
+}
+
 function renderTranslation(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   return html`
+    <div class="list">${renderProfile(snapshot, actions)}</div>
+    <h2 class="group-label">${t("What to translate")}</h2>
     <div class="list">
       ${switchRow(
         t("Translate any text"),
@@ -214,14 +258,8 @@ function renderTranslation(snapshot: UiSnapshot, actions: SettingsActions): Temp
         snapshot.settings.translation.translateAllOcrText,
         actions.onTranslateAllOcrText,
       )}
-      ${switchRow(
-        t("Keep names consistent"),
-        t("For Chinese and English subtitles"),
-        snapshot.settings.translation.keepNames,
-        actions.onContinuity,
-      )}
-      ${renderProfile(snapshot, actions)}
     </div>
+    ${renderNames(snapshot, actions)}
     <h2 class="group-label">${t("Capture overlay")}</h2>
     <div class="list">
       ${switchRow(

@@ -3,14 +3,14 @@
 
 use super::client::{CloudDetector, CloudError};
 use super::prompt::DetectionBatch;
-use super::{preset, secret, NameCloudConfig, Preset, PRESETS};
+use super::{key_slot, secret, NameCloudConfig, Preset, PRESETS};
 use crate::names::SourceScript;
 use serde::Serialize;
 
-fn known(provider: &str) -> Result<&'static str, String> {
-    preset(provider)
-        .map(|p| p.id)
-        .ok_or_else(|| "unknown provider".to_string())
+/// The key's entry, from the provider and, for a custom one, its address.
+fn slot(provider: &str, base_url: Option<String>) -> Result<String, String> {
+    key_slot(provider, base_url.as_deref().unwrap_or_default())
+        .ok_or_else(|| "unknown provider or address".to_string())
 }
 
 #[tauri::command]
@@ -19,18 +19,28 @@ pub async fn name_cloud_presets() -> Vec<Preset> {
 }
 
 #[tauri::command]
-pub async fn name_cloud_key_status(provider: String) -> Result<bool, String> {
-    Ok(secret::load_key(known(&provider)?)?.is_some())
+pub async fn name_cloud_key_status(
+    provider: String,
+    base_url: Option<String>,
+) -> Result<bool, String> {
+    Ok(secret::load_key(&slot(&provider, base_url)?)?.is_some())
 }
 
 #[tauri::command]
-pub async fn name_cloud_key_save(provider: String, key: String) -> Result<(), String> {
-    secret::save_key(known(&provider)?, &key)
+pub async fn name_cloud_key_save(
+    provider: String,
+    base_url: Option<String>,
+    key: String,
+) -> Result<(), String> {
+    secret::save_key(&slot(&provider, base_url)?, &key)
 }
 
 #[tauri::command]
-pub async fn name_cloud_key_clear(provider: String) -> Result<(), String> {
-    secret::delete_key(known(&provider)?)
+pub async fn name_cloud_key_clear(
+    provider: String,
+    base_url: Option<String>,
+) -> Result<(), String> {
+    secret::delete_key(&slot(&provider, base_url)?)
 }
 
 /// What one test request showed.
@@ -54,7 +64,7 @@ pub async fn name_cloud_check(config: NameCloudConfig) -> Result<CheckResult, St
     let Some(endpoint) = config.resolve() else {
         return Ok(CheckResult::BadAddress);
     };
-    let Some(key) = secret::load_key(endpoint.provider)? else {
+    let Some(key) = secret::load_key(&endpoint.key_slot)? else {
         return Ok(CheckResult::NoKey);
     };
     let detector = match CloudDetector::new(endpoint, key) {

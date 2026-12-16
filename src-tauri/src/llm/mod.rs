@@ -31,7 +31,7 @@ pub(crate) use display_state::retryable_cue;
 pub use local_engine::*;
 pub use manager::*;
 pub use mock::*;
-pub(crate) use name_rendering::name_worker;
+pub(crate) use name_rendering::{name_worker, CloudGate};
 pub use prompt_router::*;
 pub use rejected_output::RejectedOutput;
 pub use translation_planner::ContextTier;

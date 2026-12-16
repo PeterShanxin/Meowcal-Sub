@@ -111,6 +111,9 @@ export interface NameCloudConfig {
   model: string;
 }
 
+/** The two name settings, which the Translation page edits together. */
+export type NamesPatch = Partial<Pick<TranslationConfig, "keepNames" | "nameCloud">>;
+
 export interface TranslationConfig {
   enableLocalEngine: boolean;
   allowMockFallback: boolean;

@@ -20,6 +20,11 @@
     // Commands that require the native app and have no browser implementation.
     const TAURI_ONLY_COMMANDS = [
         'check_repair',
+        'name_cloud_presets',
+        'name_cloud_key_status',
+        'name_cloud_key_save',
+        'name_cloud_key_clear',
+        'name_cloud_check',
         'get_display_context',
         'get_translation_shortcuts',
         'set_translation_shortcuts',

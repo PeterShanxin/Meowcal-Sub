@@ -341,7 +341,8 @@ fieldset.list {
   }
 }
 
-.update-badge {
+.update-badge,
+.title-tag {
   display: inline-block;
   margin-inline-start: 6px;
   padding: 0 5px;

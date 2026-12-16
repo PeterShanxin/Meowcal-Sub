@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 const MAX_NAMES_PER_ANSWER: usize = 20;
 /// Answer room for providers that let reasoning be turned off.
 const ANSWER_TOKENS: u32 = 300;
-/// Gemini 3 always reasons first, and that counts against the same limit.
+/// Gemini 3 and Claude 5 reason first, and that counts against the same limit.
 const REASONING_ANSWER_TOKENS: u32 = 2_000;
 
 /// The instruction measured in the name-table evaluation (phase 7 to 10).
@@ -51,10 +51,21 @@ impl DetectionBatch {
     }
 }
 
-/// The chat-completions request for one batch.
+/// The request for one batch, in the shape the endpoint's style expects.
 pub fn request_body(endpoint: &Endpoint, batch: &DetectionBatch) -> Value {
     let (src, tgt) = batch.languages();
     let instruction = INSTRUCTION.replace("{src}", src).replace("{tgt}", tgt);
+    if endpoint.style == RequestStyle::Anthropic {
+        // Claude 5 models reject sampling settings and a disabled thinking
+        // mode on some models, so effort is the one control sent.
+        return json!({
+            "model": endpoint.model,
+            "max_tokens": REASONING_ANSWER_TOKENS,
+            "system": instruction,
+            "messages": [{"role": "user", "content": batch.user_text()}],
+            "output_config": {"effort": "low"},
+        });
+    }
     let mut body = json!({
         "model": endpoint.model,
         "messages": [
@@ -69,7 +80,14 @@ pub fn request_body(endpoint: &Endpoint, batch: &DetectionBatch) -> Value {
             "store": false,
         }),
         RequestStyle::Reasoning => json!({"max_tokens": REASONING_ANSWER_TOKENS}),
-        RequestStyle::Plain => json!({"max_tokens": ANSWER_TOKENS, "temperature": 0}),
+        RequestStyle::DeepSeek => json!({
+            "max_tokens": ANSWER_TOKENS,
+            "temperature": 0,
+            "thinking": {"type": "disabled"},
+        }),
+        RequestStyle::Plain | RequestStyle::Anthropic => {
+            json!({"max_tokens": ANSWER_TOKENS, "temperature": 0})
+        }
     };
     if let (Some(body), Some(fields)) = (body.as_object_mut(), fields.as_object()) {
         body.extend(fields.clone());
@@ -77,14 +95,25 @@ pub fn request_body(endpoint: &Endpoint, batch: &DetectionBatch) -> Value {
     body
 }
 
-/// The answer text of a chat-completions response.
-pub fn answer_text(response: &Value) -> Option<&str> {
-    response
-        .get("choices")?
-        .get(0)?
-        .get("message")?
+/// The answer text: the first choice of a chat-completions response, or the
+/// text blocks of a Messages response (thinking blocks are skipped).
+pub fn answer_text(response: &Value) -> Option<String> {
+    if let Some(choices) = response.get("choices") {
+        return choices
+            .get(0)?
+            .get("message")?
+            .get("content")?
+            .as_str()
+            .map(str::to_string);
+    }
+    let text: Vec<&str> = response
         .get("content")?
-        .as_str()
+        .as_array()?
+        .iter()
+        .filter(|block| block.get("type").and_then(Value::as_str) == Some("text"))
+        .filter_map(|block| block.get("text").and_then(Value::as_str))
+        .collect();
+    (!text.is_empty()).then(|| text.join("\n"))
 }
 
 /// Reads "kind|text" lines. Anything else, including "none", is skipped.
