@@ -6,8 +6,15 @@ const presets = [
     id: "openai",
     label: "OpenAI",
     baseUrl: "https://api.openai.com/v1",
-    defaultModel: "gpt-5.6-luna",
-    models: ["gpt-5.6-luna"],
+    defaultModel: "gpt-6-luna",
+    models: ["gpt-6-luna", "gpt-6.1-terra"],
+  },
+  {
+    id: "anthropic",
+    label: "Anthropic",
+    baseUrl: "https://api.anthropic.com/v1",
+    defaultModel: "claude-haiku-5-5",
+    models: ["claude-haiku-5-5"],
   },
   {
     id: "deepseek",
@@ -61,9 +68,11 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   await cloud.check();
   await expect.poll(() => stored().translation.nameCloud.enabled).toBe(true);
   const model = page.getByRole("combobox", { name: "Model" });
-  await expect(model).toHaveAttribute("placeholder", "gpt-5.6-luna");
+  await expect(model).toHaveAttribute("placeholder", "gpt-6-luna");
+  // The provider card stands apart from the switches above it.
+  await expect(page.getByRole("heading", { name: "Cloud service" })).toBeVisible();
   const check = page.getByRole("button", { name: "Check", exact: true });
-  await expect(check).toBeDisabled();
+  await expect(check).toHaveCount(0);
 
   const key = page.getByRole("textbox", { name: "API key" });
   await key.fill("sk-test-key");
@@ -84,6 +93,9 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   await expect(page.getByRole("textbox", { name: "API key" })).toBeEditable();
   await expect(model).toHaveAttribute("placeholder", "deepseek-flash");
 
+  await page.getByRole("combobox", { name: "Provider" }).selectOption("anthropic");
+  await expect(model).toHaveAttribute("placeholder", "claude-haiku-5-5");
+
   await page.getByRole("combobox", { name: "Provider" }).selectOption("custom");
   const address = page.getByRole("textbox", { name: "Address" });
   await address.fill("https://llm.example.com/v1");
@@ -97,6 +109,8 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   await expect(page.getByRole("textbox", { name: "API key" })).toBeEditable();
   expect(await page.evaluate(() => window.nameCloudTest.keys)).toEqual({});
 
+  await cloud.uncheck();
+  await expect(page.getByRole("heading", { name: "Cloud service" })).toHaveCount(0);
   await page.getByRole("switch", { name: /^Keep names consistent/ }).uncheck();
   await expect(cloud).toHaveCount(0);
 });

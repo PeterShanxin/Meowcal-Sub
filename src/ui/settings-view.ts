@@ -206,32 +206,57 @@ function renderGeneral(snapshot: UiSnapshot, actions: SettingsActions): Template
   `;
 }
 
+function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
+  const { keepNames, nameCloud } = snapshot.settings.translation;
+  // Cloud detection needs the native key store, so the browser preview leaves it out.
+  const cloud = keepNames && !window.TauriBridge.isBrowserMode();
+  return html`
+    <h2 class="group-label">${t("Names")}</h2>
+    <div class="list">
+      ${switchRow(
+        t("Keep names consistent"),
+        t("For Chinese and English subtitles"),
+        keepNames,
+        (keepNames) => actions.onNames({ keepNames }),
+      )}
+      ${
+        cloud
+          ? switchRow(
+              t("Check names in the cloud"),
+              t(
+                "Finds more names with your own API key. While on, subtitle text goes to that provider.",
+              ),
+              nameCloud.enabled,
+              (enabled) => actions.onNames({ nameCloud: { ...nameCloud, enabled } }),
+            )
+          : nothing
+      }
+    </div>
+    ${
+      cloud && nameCloud.enabled
+        ? html`<h2 class="group-label">${t("Cloud service")}</h2>
+            <meowcal-name-cloud
+              .config=${nameCloud}
+              @name-cloud-change=${(event: CustomEvent<NameCloudConfig>) =>
+                actions.onNames({ nameCloud: event.detail })}
+            ></meowcal-name-cloud>`
+        : nothing
+    }
+  `;
+}
+
 function renderTranslation(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   return html`
     <div class="list">
+      ${renderProfile(snapshot, actions)}
       ${switchRow(
         t("Translate any text"),
         t("Pages, apps, and games, not just subtitles"),
         snapshot.settings.translation.translateAllOcrText,
         actions.onTranslateAllOcrText,
       )}
-      ${switchRow(
-        t("Keep names consistent"),
-        t("For Chinese and English subtitles"),
-        snapshot.settings.translation.keepNames,
-        (keepNames) => actions.onNames({ keepNames }),
-      )}
-      ${
-        snapshot.settings.translation.keepNames
-          ? html`<meowcal-name-cloud
-              .config=${snapshot.settings.translation.nameCloud}
-              @name-cloud-change=${(event: CustomEvent<NameCloudConfig>) =>
-                actions.onNames({ nameCloud: event.detail })}
-            ></meowcal-name-cloud>`
-          : nothing
-      }
-      ${renderProfile(snapshot, actions)}
     </div>
+    ${renderNames(snapshot, actions)}
     <h2 class="group-label">${t("Capture overlay")}</h2>
     <div class="list">
       ${switchRow(

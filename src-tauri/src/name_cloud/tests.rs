@@ -21,10 +21,10 @@ fn batch() -> DetectionBatch {
 }
 
 #[test]
-fn presets_resolve_to_chat_completions() {
+fn presets_resolve_to_their_endpoints() {
     let openai = config("openai", "", "").resolve().unwrap();
     assert_eq!(openai.url, "https://api.openai.com/v1/chat/completions");
-    assert_eq!(openai.model, "gpt-5.6-luna");
+    assert_eq!(openai.model, "gpt-6-luna");
     assert_eq!(openai.style, RequestStyle::OpenAi);
 
     let gemini = config("gemini", "https://example.com", "")
@@ -38,6 +38,12 @@ fn presets_resolve_to_chat_completions() {
     let deepseek = config("deepseek", "", "deepseek-v4-pro").resolve().unwrap();
     assert_eq!(deepseek.url, "https://api.deepseek.com/chat/completions");
     assert_eq!(deepseek.model, "deepseek-v4-pro");
+    assert_eq!(deepseek.style, RequestStyle::DeepSeek);
+
+    let anthropic = config("anthropic", "", "").resolve().unwrap();
+    assert_eq!(anthropic.url, "https://api.anthropic.com/v1/messages");
+    assert_eq!(anthropic.model, "claude-haiku-5-5");
+    assert_eq!(anthropic.style, RequestStyle::Anthropic);
 }
 
 #[test]
@@ -117,9 +123,19 @@ fn request_bodies_follow_the_provider_style() {
     assert_eq!(gemini["max_tokens"], 2000);
     assert!(gemini.get("reasoning_effort").is_none());
 
-    let plain = request_body(&config("deepseek", "", "").resolve().unwrap(), &b);
+    let deepseek = request_body(&config("deepseek", "", "").resolve().unwrap(), &b);
+    assert_eq!(deepseek["max_tokens"], 300);
+    assert_eq!(deepseek["thinking"]["type"], "disabled");
+
+    let plain = request_body(
+        &config("custom", "https://llm.example.com/v1", "small")
+            .resolve()
+            .unwrap(),
+        &b,
+    );
     assert_eq!(plain["max_tokens"], 300);
     assert_eq!(plain["temperature"], 0);
+    assert!(plain.get("thinking").is_none());
 
     let system = openai["messages"][0]["content"].as_str().unwrap();
     assert!(system.contains("(Chinese to English)"));
@@ -128,6 +144,30 @@ fn request_bodies_follow_the_provider_style() {
         user,
         "Newest lines:\n克莱恩走进了廷根\n他拿起青铜剑\n\nEarlier lines for context:\n夜色很深"
     );
+}
+
+#[test]
+fn anthropic_gets_a_messages_request_without_sampling_settings() {
+    let body = request_body(&config("anthropic", "", "").resolve().unwrap(), &batch());
+    assert_eq!(body["model"], "claude-haiku-5-5");
+    assert_eq!(body["max_tokens"], 2000);
+    assert_eq!(body["output_config"]["effort"], "low");
+    assert!(body["system"]
+        .as_str()
+        .unwrap()
+        .contains("(Chinese to English)"));
+    let messages = body["messages"].as_array().unwrap();
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0]["role"], "user");
+    for absent in [
+        "temperature",
+        "top_p",
+        "top_k",
+        "thinking",
+        "max_completion_tokens",
+    ] {
+        assert!(body.get(absent).is_none(), "{absent}");
+    }
 }
 
 #[test]
@@ -158,6 +198,18 @@ fn answers_are_read_as_kind_and_text() {
 #[test]
 fn the_answer_text_comes_from_the_first_choice() {
     let response = json!({"choices": [{"message": {"content": "P|克莱恩"}}]});
-    assert_eq!(answer_text(&response), Some("P|克莱恩"));
+    assert_eq!(answer_text(&response).as_deref(), Some("P|克莱恩"));
     assert_eq!(answer_text(&json!({"choices": []})), None);
+}
+
+#[test]
+fn a_messages_answer_is_read_from_its_text_blocks() {
+    let response = json!({"content": [
+        {"type": "thinking", "thinking": "", "signature": "x"},
+        {"type": "text", "text": "P|克莱恩"},
+        {"type": "text", "text": "L|廷根"},
+    ]});
+    assert_eq!(answer_text(&response).as_deref(), Some("P|克莱恩\nL|廷根"));
+    let refused = json!({"stop_reason": "refusal", "content": []});
+    assert_eq!(answer_text(&refused), None);
 }

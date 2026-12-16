@@ -1,7 +1,7 @@
-/* Cloud name detection rows sit inside the Translation list, below Keep names. */
+/* The cloud service card sits under its own heading in Translation settings. */
 
-meowcal-name-cloud > .list-row {
-  border-top: 1px solid var(--line);
+meowcal-name-cloud {
+  display: block;
 }
 
 .text-input {
@@ -30,7 +30,8 @@ meowcal-name-cloud > .list-row {
   color: var(--danger);
 }
 
-meowcal-name-cloud [role="status"] {
+.name-cloud-result {
+  margin: 0;
   color: var(--text-2);
   font-size: var(--type-caption);
 }

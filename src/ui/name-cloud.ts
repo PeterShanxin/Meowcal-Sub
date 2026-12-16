@@ -4,7 +4,6 @@ import { live } from "lit/directives/live.js";
 import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import type { NameCloudConfig } from "./contracts";
-import { switchRow } from "./switch-row";
 import "../styles/name-cloud.css";
 
 interface Preset {
@@ -141,15 +140,25 @@ export class NameCloud extends LitElement {
     if (this.keySaved) {
       return html`<div class="list-row">
         <span><strong>${label}</strong><small>${t("Saved on this PC")}</small></span>
-        <button
-          type="button"
-          class="secondary-button"
-          ?disabled=${this.working}
-          @click=${() =>
-            this.keyAction("name_cloud_key_clear", { provider: this.config.provider }, false)}
-        >
-          ${t("Remove")}
-        </button>
+        <span class="row-end">
+          <button
+            type="button"
+            class="secondary-button"
+            ?disabled=${this.working}
+            @click=${this.check}
+          >
+            ${t("Check")}
+          </button>
+          <button
+            type="button"
+            class="secondary-button"
+            ?disabled=${this.working}
+            @click=${() =>
+              this.keyAction("name_cloud_key_clear", { provider: this.config.provider }, false)}
+          >
+            ${t("Remove")}
+          </button>
+        </span>
       </div>`;
     }
     return html`<form class="list-row name-cloud-key" @submit=${this.saveKey}>
@@ -234,32 +243,18 @@ export class NameCloud extends LitElement {
         </datalist>
       </label>
       ${this.keyRow()}
-      <div class="list-row">
-        <span role="status"
-          >${this.result === "checking" ? t("Checking…") : this.result ? checkMessage(this.result) : nothing}</span
-        >
-        <button
-          type="button"
-          class="secondary-button"
-          ?disabled=${this.working || !this.keySaved}
-          @click=${this.check}
-        >
-          ${t("Check")}
-        </button>
-      </div>
+      ${
+        this.result
+          ? html`<p class="list-row name-cloud-result" role="status">
+              ${this.result === "checking" ? t("Checking…") : checkMessage(this.result)}
+            </p>`
+          : nothing
+      }
     `;
   }
 
   protected render() {
-    if (!this.native()) return nothing;
-    return html`
-      ${switchRow(
-        t("Check names in the cloud"),
-        t("Finds more names with your own API key. While on, subtitle text goes to that provider."),
-        this.config.enabled,
-        (enabled) => this.change({ enabled }),
-      )}
-      ${this.config.enabled ? this.fields() : nothing}
-    `;
+    if (!this.native() || !this.config.enabled) return nothing;
+    return html`<div class="list">${this.fields()}</div>`;
   }
 }

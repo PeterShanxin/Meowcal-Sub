@@ -659,6 +659,8 @@
   "{seconds} s": "{seconds} 秒",
   "Windows 10 shows a yellow border around the screen while Meowcal Sub reads subtitles. This is a Windows limitation and does not affect recognition.": "Windows 10 在识别时会在屏幕四周显示一圈黄框，这是系统限制，不影响识别。",
   "Got it": "知道了",
+  "Names": "名称",
+  "Cloud service": "云端服务",
   "Check names in the cloud": "在云端识别名称",
   "Finds more names with your own API key. While on, subtitle text goes to that provider.": "用你自己的 API 密钥找出更多名称。开启后，字幕文字会发送给所选服务商。",
   "Provider": "服务商",
