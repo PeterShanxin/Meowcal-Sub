@@ -70,10 +70,17 @@ function heading(title: string, lead?: string): TemplateResult {
     ${lead ? html`<p class="wizard-lead">${lead}</p>` : nothing}`;
 }
 
+function renderSetupError(error: string, code: string): TemplateResult {
+  return html`<span class="support-message">
+    <span class="support-message-text">${describeError(error).text}</span>
+    ${code ? html`<code class="support-code support-code-badge">${code}</code>` : nothing}
+  </span>`;
+}
+
 function errorNote(view: SetupView): TemplateResult | typeof nothing {
   return view.error
     ? html`<div class="error-box" role="alert">
-        ${icon("alert")}<span>${describeError(view.error).text}</span>
+        ${icon("alert")}${renderSetupError(view.error, view.supportCode)}
       </div>`
     : nothing;
 }
@@ -191,7 +198,7 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
             ? // The reader's row carries Retry and Skip; the engine is already installed.
               errorNote(view)
             : html`<div class="error-box" role="alert">
-                ${icon("alert")}<span>${describeError(view.error ?? "").text}</span>
+                ${icon("alert")}${renderSetupError(view.error ?? "", view.supportCode)}
                 <div class="error-actions">
                   <button class="primary-button compact" type="button" @click=${actions.retry}>
                     ${icon("redo")}${t("Try again")}
@@ -199,7 +206,6 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
                   <button class="secondary-button" type="button" @click=${actions.copyDetails}>
                     ${icon(view.copyState === "copied" ? "check" : "copy")}${t(copyLabels[view.copyState])}
                   </button>
-                  ${view.supportCode ? html`<span class="support-code">${view.supportCode}</span>` : nothing}
                 </div>
               </div>`
       }

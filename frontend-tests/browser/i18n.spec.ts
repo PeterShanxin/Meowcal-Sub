@@ -90,10 +90,10 @@ test("setup failures and in-flight progress relocalize, while sample text stays 
       fail(error: string): void;
     };
     setup.step = "install";
-    setup.fail("ENGINE_DOWNLOAD_FAILED");
+    setup.fail("ENGINE_DOWNLOAD_STREAM");
   });
   await expect(page.getByRole("alert")).toContainText("设置未能完成");
-  await expect(page.getByRole("alert")).toContainText("ENGINE_DOWNLOAD_FAILED");
+  await expect(page.getByRole("alert")).toContainText("ENGINE_DOWNLOAD_STREAM");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "en"));
   await expect(page.getByRole("alert")).toContainText("Setup couldn’t finish");
   await page.evaluate(() => {

@@ -169,8 +169,60 @@ label.list-row:has(.switch:disabled) {
   margin-top: 6px;
 }
 
-.error-actions .support-code {
-  margin-left: auto;
+/* One action group, one size; fill and outline show which action comes first. */
+.error-actions > :is(.primary-button.compact, .secondary-button) {
+  box-sizing: border-box;
+  height: 36px;
+  padding-inline: 14px;
+  gap: 8px;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.error-actions > :is(.primary-button.compact, .secondary-button) .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Let the code move as a unit to the right of the next line when needed. */
+.support-message,
+.list-row .support-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.support-message-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.support-code-badge {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text-1);
+  background: var(--surface);
+  font-weight: 600;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.pack-failure {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-top: -6px;
+}
+
+.pack-failure details {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
 }
 
 .shortcut-input {

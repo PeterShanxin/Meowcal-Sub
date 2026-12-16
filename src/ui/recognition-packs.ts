@@ -175,7 +175,7 @@ export function stallText(transfer: PackTransfer) {
 const failures: ReadonlyArray<[RegExp, string]> = [
   [
     /ENGINE_DOWNLOAD_(?:HTTP|REQUEST|STREAM|INCOMPLETE|CLIENT)|CORE_REQUEST_TIMEOUT/,
-    "Couldn’t download this reader. Check your connection and try again.",
+    "Download failed. Check your connection.",
   ],
   [
     /OCR_PACK_DAMAGED|OCR_PACK_CLASS_MISMATCH/,
@@ -189,7 +189,7 @@ const failures: ReadonlyArray<[RegExp, string]> = [
   [/PACK_OPERATION_BUSY/, "Another reader download is running. Try again when it finishes."],
 ];
 
-/** A plain reason for a failed pack action; the raw code stays in the details. */
+/** A plain reason for a failed pack action; full diagnostics stay in the details. */
 export function failureText(error: string) {
   return t(
     failures.find(([pattern]) => pattern.test(error))?.[1] ??

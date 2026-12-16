@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeCaptureWarning, describeError } from "../../src/ui/error-copy";
+import { describeCaptureWarning, describeError, visibleSupportCode } from "../../src/ui/error-copy";
 import { setUiLanguage } from "../../src/i18n/index";
 
 describe("main window error copy", () => {
@@ -91,4 +91,25 @@ it("offers a fresh download when reader files fail verification", () => {
     action: { kind: "reinstallReader", label: "Download reader again" },
   });
   expect(describeError(new Error("packMissing")).action).toBeNull();
+});
+
+describe("visible support codes", () => {
+  it.each([
+    [{ code: "CAPTURE_FAILED" }, "CAPTURE_FAILED"],
+    [new Error("CORE_INSTALL_TIMEOUT: Installation exceeded 30 minutes"), "CORE_INSTALL_TIMEOUT"],
+    [
+      "CORE_INSTALL_FAILED: ENGINE_MODEL_INTEGRITY_MISMATCH: hash mismatch",
+      "ENGINE_MODEL_INTEGRITY_MISMATCH",
+    ],
+    [
+      "CORE_ENGINE_DOWNLOAD_STREAM: ENGINE_DOWNLOAD_STREAM: private detail",
+      "ENGINE_DOWNLOAD_STREAM",
+    ],
+    ["ENGINE_SAMPLE_TRANSLATION_FAILED", "ENGINE_SAMPLE_TRANSLATION_FAILED"],
+    ["UNTRUSTED_CODE: CORE_INSTALL_TIMEOUT: private detail", undefined],
+    ["C:/example/ENGINE_DOWNLOAD_STREAM", undefined],
+    ["APP_ERROR", undefined],
+  ])("uses only an established reason in %s", (value, expected) => {
+    expect(visibleSupportCode(value)).toBe(expected);
+  });
 });

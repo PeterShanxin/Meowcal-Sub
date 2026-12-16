@@ -45,6 +45,63 @@ export function describeCaptureWarning(message: string): string {
   );
 }
 
+const visibleCodes = new Set([
+  "CAPTURE_FAILED",
+  "DISPLAY_CHANGED",
+  "OCR_FAILED",
+  "OCR_INIT_FAILED",
+  "OCR_UNAVAILABLE",
+  "OCR_PACK_DAMAGED",
+  "OCR_PACK_CLASS_MISMATCH",
+  "OCR_PACK_STORAGE",
+  "PACK_OPERATION_BUSY",
+  "CORE_INSTALL_TIMEOUT",
+  "CORE_REQUEST_TIMEOUT",
+  "CORE_READY_TIMEOUT",
+  "CORE_START_FAILED",
+  "CORE_STDOUT_EOF",
+  "CORE_EXECUTABLE_MISSING",
+  "CORE_ASSETS_UNVERIFIED",
+  "CORE_RUNTIME_TREE_UNVERIFIED",
+  "CORE_INFERENCE_FAILED",
+  "CORE_INSTALL_PATHS_MISSING",
+  "ENGINE_ARTIFACT_INTEGRITY",
+  "ENGINE_MODEL_INTEGRITY_MISMATCH",
+  "ENGINE_DOWNLOAD_REQUEST",
+  "ENGINE_DOWNLOAD_HTTP",
+  "ENGINE_DOWNLOAD_STREAM",
+  "ENGINE_DOWNLOAD_RANGE",
+  "ENGINE_DOWNLOAD_INCOMPLETE",
+  "ENGINE_DOWNLOAD_CLIENT",
+  "ENGINE_DOWNLOAD_WRITE",
+  "ENGINE_DOWNLOAD_FLUSH",
+  "ENGINE_DOWNLOAD_FINALIZE",
+  "ENGINE_PARTIAL_OPEN",
+  "ENGINE_PARTIAL_RESET",
+  "ENGINE_REPLACE_TARGET",
+  "ENGINE_NOT_READY",
+  "ENGINE_START_TIMEOUT",
+  "ENGINE_DISK_SPACE",
+  "ENGINE_SAMPLE_TRANSLATION_FAILED",
+  "SETTINGS_UNAVAILABLE",
+]);
+
+/** Show only stable reason codes, not paths, response bodies or translated prose. */
+export function visibleSupportCode(error: unknown): string | undefined {
+  if (typeof error === "object" && error && "code" in error && typeof error.code === "string") {
+    if (visibleCodes.has(error.code)) return error.code;
+  }
+  const parts = /^([A-Z][A-Z0-9_]+)(?::\s*([A-Z][A-Z0-9_]+)(?=:|$)|:|$)/.exec(
+    errorMessage(error).trim(),
+  );
+  if (!parts) return;
+  const [, outer, inner] = parts;
+  if (outer === "CORE_INSTALL_FAILED" && inner && visibleCodes.has(inner)) return inner;
+  if (visibleCodes.has(outer)) return outer;
+  // Core transport can prefix a domain code that already names its subsystem.
+  if (outer.startsWith("CORE_") && visibleCodes.has(outer.slice(5))) return outer.slice(5);
+}
+
 export function downloadFailure(message: string): string | undefined {
   const match =
     /\bENGINE_DOWNLOAD_(?:REQUEST|HTTP|STREAM|RANGE|INCOMPLETE): (Model|Runtime|Acceleration|Recognition pack) from ([a-z0-9.-]{1,253}):/i.exec(

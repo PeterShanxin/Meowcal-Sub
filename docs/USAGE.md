@@ -67,6 +67,10 @@ not constitute Windows publisher signing.
 
 ## First translation
 
+**Unreleased.** Setup, reader downloads in Settings, and Home error notices
+show a known support code next to the failure. You can include that code in a
+screenshot without opening the technical details.
+
 **Unreleased.** First-time setup has five steps:
 
 1. **Welcome** says what setup will do.
