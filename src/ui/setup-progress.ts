@@ -68,12 +68,15 @@ export function setupProgress(line: string): string | null {
   if (line === "Checking Automatic translation performance...")
     return t("Checking translation performance…");
   if (line.startsWith("Downloading the optional Snapdragon")) return t("Downloading acceleration…");
-  const model = /^Model: (\d{1,3})%(?: \(ETA: ([1-9]\d{0,4})s\))?$/.exec(line);
+  const model = /^Model: (\d{1,3})%(?: \(ETA: ([1-9]\d{0,4})s\))?(?: \[bytes:(\d+)\])?$/.exec(line);
   if (model) {
-    return withEstimate(
-      t("Downloading model: {percent}%", { percent: model[1] }),
-      Number(model[2]),
-    );
+    const progress = model[3]
+      ? t("Downloading model: {size} ({percent}%)", {
+          size: t("{size} MB", { size: (Number(model[3]) / 1e6).toFixed(1) }),
+          percent: model[1],
+        })
+      : t("Downloading model: {percent}%", { percent: model[1] });
+    return withEstimate(progress, Number(model[2]));
   }
   const runtime = /^Runtime: (\d{1,3})%$/.exec(line);
   if (runtime) return t("Downloading engine: {percent}%", { percent: runtime[1] });

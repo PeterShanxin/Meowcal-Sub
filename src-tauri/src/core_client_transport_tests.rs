@@ -52,6 +52,31 @@ fn deadline_unblocks_a_writer_when_core_does_not_read() -> Result<(), String> {
 }
 
 #[test]
+fn install_with_real_bytes_outlives_its_initial_deadline() -> Result<(), String> {
+    let mut process = fixture("install-bytes")?;
+    process.install_activity = true;
+    let started = Instant::now();
+    let budget = Duration::from_millis(400);
+    let result = process
+        .request("install", json!({}), budget, None, None)
+        .map_err(|error| format!("{error:?}"))?;
+    assert!(started.elapsed() > budget);
+    assert_eq!(result["finished"], true);
+    Ok(())
+}
+
+#[test]
+fn install_waiting_messages_do_not_renew_the_deadline() -> Result<(), String> {
+    let mut process = fixture("install-waiting")?;
+    process.install_activity = true;
+    let error = process
+        .request("install", json!({}), Duration::from_millis(400), None, None)
+        .expect_err("waiting events cannot keep a stalled install alive");
+    assert!(matches!(error, Failure::Fatal(message) if message.starts_with("CORE_")));
+    Ok(())
+}
+
+#[test]
 fn cancellation_kills_the_owned_request() -> Result<(), String> {
     let mut process = fixture("stall")?;
     let cancelled = Arc::new(AtomicBool::new(true));
@@ -145,6 +170,26 @@ fn pipe_fixture() {
             "{{\"id\":1,\"result\":{{\"diagnosticsDrained\":true}}}}"
         )
         .unwrap();
+        output.flush().unwrap();
+        std::process::exit(0);
+    }
+    if matches!(mode.as_str(), "install-bytes" | "install-waiting") {
+        let message = if mode == "install-bytes" {
+            "CORE_INSTALL_BYTES: 1024"
+        } else {
+            "Model download waiting for data."
+        };
+        for _ in 0..4 {
+            std::thread::sleep(Duration::from_millis(150));
+            writeln!(
+                output,
+                "{}",
+                json!({"id":1,"event":"progress","message":message})
+            )
+            .unwrap();
+            output.flush().unwrap();
+        }
+        writeln!(output, "{}", json!({"id":1,"result":{"finished":true}})).unwrap();
         output.flush().unwrap();
         std::process::exit(0);
     }

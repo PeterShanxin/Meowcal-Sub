@@ -137,7 +137,6 @@ pub fn ready_blocking(timeout: Duration) -> Result<CoreStatus, String> {
 }
 
 pub type Progress = Arc<dyn Fn(String) + Send + Sync>;
-
 /// Readiness can include Automatic calibration, so its progress always reaches the
 /// app log as well as `progress`.
 pub async fn ready(timeout: Duration, progress: Option<Progress>) -> Result<CoreStatus, String> {
@@ -266,6 +265,10 @@ fn spawn_initialized(
         return Err(format!("CORE_INCOMPATIBLE: expected version {CORE_VERSION}, API {API_VERSION}, and required capabilities"));
     }
     process.automatic_profile = hello.capabilities.iter().any(|c| c == "automaticProfile");
+    process.install_activity = hello
+        .capabilities
+        .iter()
+        .any(|value| value == meowcal_core::protocol::INSTALL_ACTIVITY_CAPABILITY);
     Ok(process)
 }
 

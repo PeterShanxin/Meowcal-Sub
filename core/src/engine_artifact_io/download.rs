@@ -278,6 +278,7 @@ async fn download_attempt(
     let mut written = existing;
     let with_estimate = kind.reports_estimate();
     let mut estimate = DownloadEstimate::new(written, Instant::now());
+    let mut last_activity = None;
     if with_estimate {
         *last_bucket = None;
         report_progress(kind, progress, total, written, None, last_bucket, true);
@@ -320,8 +321,15 @@ async fn download_attempt(
         file.write_all(&chunk).await.map_err(|error| {
             DownloadError::Stop(format!("ENGINE_DOWNLOAD_WRITE: {label}: {error}"))
         })?;
+        let now = Instant::now();
+        if !chunk.is_empty()
+            && matches!(kind, ArtifactKind::Model | ArtifactKind::Runtime)
+            && last_activity.is_none_or(|at| now.duration_since(at) >= Duration::from_secs(2))
+        {
+            progress(crate::protocol::install_transferred(chunk.len()));
+            last_activity = Some(now);
+        }
         if with_estimate {
-            let now = Instant::now();
             if stalled {
                 estimate = DownloadEstimate::new(written, now);
                 *last_bucket = None;
@@ -364,7 +372,11 @@ fn report_progress(
         let percent = written.saturating_mul(100) / total;
         let bucket = percent / 5;
         if force || *last_bucket != Some(bucket) {
-            progress(kind.progress_line(percent, eta));
+            let mut line = kind.progress_line(percent, eta);
+            if matches!(kind, ArtifactKind::Model) && total >= 1_048_576 {
+                line.push_str(&format!(" [bytes:{written}]"));
+            }
+            progress(line);
             *last_bucket = Some(bucket);
         }
     } else if force && last_bucket.is_none() {

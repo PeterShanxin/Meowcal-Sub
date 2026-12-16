@@ -236,6 +236,7 @@
   "Checking the engine…": "正在检查引擎…",
   "Finishing setup…": "正在完成设置…",
   "Downloading engine: {percent}%": "正在下载引擎：{percent}%",
+  "Downloading model: {size} ({percent}%)": "正在下载模型：{size}（{percent}%）",
   "Downloading model: {percent}%": "正在下载模型：{percent}%",
   "{progress} · About {hours} hr left": "{progress} · 预计剩余 {hours} 小时",
   "{progress} · About {minutes} min left": "{progress} · 预计剩余 {minutes} 分钟",

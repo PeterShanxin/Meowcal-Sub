@@ -42,7 +42,12 @@ async fn a_paused_model_stream_reports_waiting_then_returns_to_progress() {
     .unwrap();
     server.join().unwrap();
     assert_eq!(
-        progress.into_inner().unwrap(),
+        progress
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .filter(|line| !crate::protocol::has_install_transfer(line))
+            .collect::<Vec<_>>(),
         [
             "Model: 0%",
             "Model: 50%",
@@ -99,7 +104,19 @@ async fn interrupted_download_resumes_without_fetching_completed_bytes() {
             .await
             .unwrap();
         server.join().unwrap();
-        assert_eq!(progress.into_inner().unwrap(), expected);
+        let progress = progress.into_inner().unwrap();
+        if !matches!(kind, ArtifactKind::Acceleration { .. }) {
+            assert!(progress
+                .iter()
+                .any(|line| crate::protocol::has_install_transfer(line)));
+        }
+        assert_eq!(
+            progress
+                .into_iter()
+                .filter(|line| !crate::protocol::has_install_transfer(line))
+                .collect::<Vec<_>>(),
+            expected
+        );
         assert_eq!(fs::read(&file).await.unwrap(), b"abcdefgh");
         assert!(!file.with_extension("download.part").exists());
         fs::remove_dir_all(root).await.unwrap();

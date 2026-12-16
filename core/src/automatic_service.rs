@@ -57,8 +57,7 @@ impl Session {
     ) -> Result<Value, Error> {
         self.stop();
         self.lease = Some(Lease::acquire(&self.paths.root, true, Duration::from_secs(10)).await?);
-        let mut base_verified = false;
-        let result = tokio::time::timeout(Duration::from_secs(1800), async {
+        let required = async {
             storage::import_legacy(&self.paths, &self.legacy_roots, &self.manifest, false).await?;
             self.paths = crate::installer::install_with_download_policy(
                 progress,
@@ -66,7 +65,14 @@ impl Session {
                 true,
             )
             .await?;
-            base_verified = true;
+            Ok::<_, Error>(())
+        }
+        .await;
+        if let Err(error) = required {
+            self.stop();
+            return Err(error);
+        }
+        let optional = tokio::time::timeout(Duration::from_secs(120), async {
             crate::installer::install_optional(progress, &self.paths).await;
             if !hy_mt_runtime::cpu_locked()
                 && automatic::read(&self.paths.root, &automatic::fingerprint(&self.paths)).is_none()
@@ -74,23 +80,11 @@ impl Session {
                 // The base install is verified. An optional qualification failure must not undo it.
                 let _ = self.measure(progress, false).await;
             }
-            Ok::<_, Error>(())
         })
         .await;
         self.stop();
-        match result {
-            Ok(outcome) => outcome?,
-            Err(_) if base_verified => {
-                // An optional transfer or trial used the remaining setup time.
-                // The installed model and base worker already passed verification.
-                tracing::warn!("Optional acceleration exceeded the remaining setup budget");
-            }
-            Err(_) => {
-                return Err(Error::new(
-                    "INSTALL_TIMEOUT",
-                    "Installation exceeded 30 minutes",
-                ))
-            }
+        if optional.is_err() {
+            tracing::warn!("Optional acceleration exceeded its setup budget");
         }
         Ok(self.status().await)
     }

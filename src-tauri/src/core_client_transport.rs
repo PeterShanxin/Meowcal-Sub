@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const MAX_REQUEST_BYTES: usize = meowcal_core::protocol::MAX_FRAME_BYTES;
@@ -35,6 +35,7 @@ pub(super) struct Transport {
     /// describes the process that sent it, not the setting as it is now.
     pub(super) cpu_only: bool,
     pub(super) automatic_profile: bool,
+    pub(super) install_activity: bool,
 }
 
 pub(super) struct KillSwitch {
@@ -143,6 +144,7 @@ impl Transport {
             diagnostics: Some(diagnostics),
             cpu_only: false,
             automatic_profile: false,
+            install_activity: false,
         })
     }
 
@@ -166,7 +168,12 @@ impl Transport {
         {
             return Err(Failure::Fatal("CORE_REQUEST_TOO_LARGE".to_string()));
         }
-        let deadline = Instant::now() + timeout;
+        let transfer_idle = (method == "install" && self.install_activity)
+            .then_some(timeout.min(Duration::from_secs(300)));
+        let deadline = Arc::new(Mutex::new(
+            Instant::now() + transfer_idle.unwrap_or(timeout),
+        ));
+        let watchdog_deadline = deadline.clone();
         let done = Arc::new(AtomicBool::new(false));
         let _watchdog = WatchdogDone(done.clone());
         let watchdog_cancelled = cancelled.cloned();
@@ -178,7 +185,9 @@ impl Transport {
                     let cancelled = watchdog_cancelled
                         .as_ref()
                         .is_some_and(|flag| flag.load(Ordering::SeqCst));
-                    if cancelled || Instant::now() >= deadline {
+                    let expired =
+                        Instant::now() >= *crate::sync_utils::lock_or_recover(&watchdog_deadline);
+                    if cancelled || expired {
                         watchdog_kill.kill();
                         return;
                     }
@@ -199,7 +208,8 @@ impl Transport {
             if cancelled.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
                 return Err(Failure::Fatal("CORE_REQUEST_CANCELLED".to_string()));
             }
-            let remaining = deadline.saturating_duration_since(Instant::now());
+            let remaining = crate::sync_utils::lock_or_recover(&deadline)
+                .saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 return Err(Failure::Fatal(format!("CORE_REQUEST_TIMEOUT: {method}")));
             }
@@ -222,7 +232,12 @@ impl Transport {
                                 .ok_or_else(|| {
                                     Failure::Fatal("CORE_PROTOCOL_INVALID_PROGRESS".to_string())
                                 })?;
-                        if let Some(callback) = progress {
+                        if meowcal_core::protocol::has_install_transfer(message) {
+                            if let Some(idle) = transfer_idle {
+                                *crate::sync_utils::lock_or_recover(&deadline) =
+                                    Instant::now() + idle;
+                            }
+                        } else if let Some(callback) = progress {
                             callback(message.to_string());
                         }
                         continue;
