@@ -41,7 +41,7 @@ async function open(page) {
     const bridge = window.TauriBridge;
     const invoke = bridge.invoke.bind(bridge);
     bridge.isBrowserMode = () => false;
-    const state = (window.nameCloudTest = { keys: {}, calls: [], check: "ok" });
+    const state = (window.nameCloudTest = { keys: {}, calls: [], check: "ok", failClear: false });
     bridge.invoke = async (method, args) => {
       if (method === "automatic_profile") return null;
       if (!method.startsWith("name_cloud_")) return invoke(method, args);
@@ -51,7 +51,10 @@ async function open(page) {
       const slot = args?.provider === "custom" ? `custom|${args.baseUrl}` : args?.provider;
       if (method === "name_cloud_key_status") return Boolean(state.keys[slot]);
       if (method === "name_cloud_key_save") state.keys[slot] = args.key;
-      if (method === "name_cloud_key_clear") delete state.keys[slot];
+      if (method === "name_cloud_key_clear") {
+        if (state.failClear) throw new Error("Credential Manager refused");
+        delete state.keys[slot];
+      }
       if (method === "name_cloud_check") return state.check;
     };
   }, presets);
@@ -120,6 +123,12 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   await expect(page.getByRole("textbox", { name: "API key" })).toBeEditable();
 
   await page.getByRole("combobox", { name: "Provider" }).selectOption("openai");
+  // A removal the key store refuses says so on the saved-key row.
+  await page.evaluate(() => (window.nameCloudTest.failClear = true));
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t remove the key from this PC.");
+  await expect(page.getByText("Saved on this PC")).toBeVisible();
+  await page.evaluate(() => (window.nameCloudTest.failClear = false));
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "API key" })).toBeEditable();
   expect(await page.evaluate(() => window.nameCloudTest.keys)).toEqual({

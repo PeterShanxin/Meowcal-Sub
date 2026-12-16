@@ -94,6 +94,7 @@ export class NameCloud extends LitElement {
   private async loadKey() {
     const slot = (this.keyFor = this.keySlot());
     this.keySaved = undefined;
+    this.keyFailed = false;
     // A key typed for one provider or address must not be saved for another.
     const typed = this.querySelector<HTMLInputElement>("#name-cloud-key");
     if (typed) typed.value = "";
@@ -105,7 +106,7 @@ export class NameCloud extends LitElement {
       );
       if (slot === this.keySlot()) this.keySaved = saved;
     } catch {
-      if (slot === this.keyFor) this.keySaved = false;
+      if (slot === this.keySlot()) this.keySaved = false;
     }
   }
 
@@ -163,7 +164,7 @@ export class NameCloud extends LitElement {
   private keyRow() {
     const label = t("API key");
     if (this.keySaved) {
-      return html`<div class="list-row">
+      return html`<div class="list-row name-cloud-key">
         <span><strong>${label}</strong><small>${t("Saved on this PC")}</small></span>
         <span class="row-end">
           <button
@@ -183,6 +184,11 @@ export class NameCloud extends LitElement {
             ${t("Remove")}
           </button>
         </span>
+        ${
+          this.keyFailed
+            ? html`<small role="alert">${t("Couldn’t remove the key from this PC.")}</small>`
+            : nothing
+        }
       </div>`;
     }
     return html`<form class="list-row name-cloud-key" @submit=${this.saveKey}>

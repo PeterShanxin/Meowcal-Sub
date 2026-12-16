@@ -672,6 +672,7 @@
   "Saved on this PC": "已保存在本机",
   "Save": "保存",
   "Couldn’t save the key on this PC.": "无法在本机保存密钥。",
+  "Couldn’t remove the key from this PC.": "无法从本机删除密钥。",
   "Check": "检查",
   "Connected. Names will be checked in the cloud.": "连接成功，名称会在云端识别。",
   "Save an API key first.": "请先保存 API 密钥。",
