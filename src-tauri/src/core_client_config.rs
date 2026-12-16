@@ -270,9 +270,7 @@ pub(super) fn validate_reviewed_resource(
 pub(super) fn sha256_file(path: &Path) -> Result<String, String> {
     let mut file = File::open(path)
         .map_err(|error| format!("CORE_RELEASE_RESOURCE_MISSING: {}: {error}", path.display()))?;
-    // Keep the startup verification buffer smaller than Core's model hashing buffer.
-    let mut buffer = vec![0; 128 * 1024];
-    let digest = meowcal_core::sha256::digest_reader_with_buffer(&mut file, &mut buffer)
+    let digest = meowcal_core::sha256::digest_reader(&mut file)
         .map_err(|error| format!("CORE_RELEASE_RESOURCE_READ: {}: {error}", path.display()))?;
     Ok(meowcal_core::sha256::encode_hex(&digest))
 }
