@@ -332,3 +332,7 @@ fn failed_replacement_names_settings_and_preserves_the_destination() {
     assert!(path.is_dir());
     assert_eq!(fs::read_dir(dir.as_path()).unwrap().count(), 1);
 }
+
+// Saving after a restore or reset lives beside these tests to keep each file short.
+#[path = "config_save_restore_tests.rs"]
+mod restore;

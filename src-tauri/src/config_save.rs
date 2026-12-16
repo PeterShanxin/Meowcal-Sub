@@ -26,9 +26,11 @@
 
 use crate::config::AppConfig;
 use crate::config_store::{backup_path, read_from, sibling, LoadOutcome};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 /// Where this session's config came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +63,38 @@ pub fn session_provenance() -> Provenance {
     } else {
         Provenance::Authoritative
     }
+}
+
+/// The exact bytes this process last wrote to each config path.
+///
+/// A fallback session refuses to overwrite a config that became readable,
+/// because that file may hold newer settings than the backup it is running on.
+/// But a recovery writes its own copy back at startup, and the first save of a
+/// defaulted session creates the file - so without this, the session refused
+/// its own file and every later settings change failed until a restart. A file
+/// that is byte for byte what this session wrote holds nothing newer.
+static OWN_WRITES: OnceLock<Mutex<HashMap<PathBuf, Vec<u8>>>> = OnceLock::new();
+
+fn own_writes() -> std::sync::MutexGuard<'static, HashMap<PathBuf, Vec<u8>>> {
+    crate::sync_utils::lock_or_recover(OWN_WRITES.get_or_init(Default::default))
+}
+
+fn written_by_this_session(path: &Path) -> bool {
+    let Ok(bytes) = fs::read(path) else {
+        return false;
+    };
+    own_writes().get(path).is_some_and(|own| *own == bytes)
+}
+
+/// Write the config and remember it as this session's own, so the fallback
+/// guard in `save_to` lets the session keep saving over it. Used by `save_to`
+/// and by the startup write-back of a recovered config - never for a file some
+/// other writer may have produced.
+pub fn write_as_session(path: &Path, config: &AppConfig) -> Result<(), String> {
+    let json = serialized(config)?;
+    write_json(path, &json)?;
+    own_writes().insert(path.to_path_buf(), json.into_bytes());
+    Ok(())
 }
 
 /// Save config to disk atomically, refusing to make anything worse.
@@ -112,7 +146,10 @@ pub fn save_to(path: &Path, config: &AppConfig, provenance: Provenance) -> Resul
     // config is readable again, it is newer than what we are holding and must
     // win - otherwise the lock that lasted 200ms costs every setting changed
     // since the backup was last refreshed.
-    if provenance == Provenance::Fallback && matches!(on_disk, LoadOutcome::Loaded(_)) {
+    if provenance == Provenance::Fallback
+        && matches!(on_disk, LoadOutcome::Loaded(_))
+        && !written_by_this_session(path)
+    {
         return Err(
             "config.json became readable again, so this session's fallback copy was not \
              written over it"
@@ -124,7 +161,7 @@ pub fn save_to(path: &Path, config: &AppConfig, provenance: Provenance) -> Resul
     if let LoadOutcome::Loaded(ref disk) = on_disk {
         preserve_app_owned(disk, &mut config);
     }
-    write_atomic(path, &config)?;
+    write_as_session(path, &config)?;
 
     // Keep the fallback current, but only from a session that read its config
     // cleanly. Refreshing only at startup meant a tray app left running for days
@@ -214,10 +251,16 @@ pub fn refresh_backup(path: &Path) {
 /// beside the target and renaming over it is atomic on NTFS, so a reader always
 /// sees one complete version or the other.
 pub fn write_atomic(path: &Path, config: &AppConfig) -> Result<(), String> {
+    write_json(path, &serialized(config)?)
+}
+
+fn serialized(config: &AppConfig) -> Result<String, String> {
     let mut config = config.clone();
     config.normalize();
-    let json = serde_json::to_string_pretty(&config).map_err(|error| error.to_string())?;
+    serde_json::to_string_pretty(&config).map_err(|error| error.to_string())
+}
 
+fn write_json(path: &Path, json: &str) -> Result<(), String> {
     use std::io::Write;
     replace_file(path, |file| file.write_all(json.as_bytes()))
         .map_err(|error| format!("Failed to replace config.json in the app data folder: {error}"))
