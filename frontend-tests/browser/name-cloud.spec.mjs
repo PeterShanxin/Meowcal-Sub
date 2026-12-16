@@ -1,0 +1,102 @@
+import { expect, test } from "@playwright/test";
+import { defaultSettings } from "../../src/ui/settings-defaults.ts";
+
+const presets = [
+  {
+    id: "openai",
+    label: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    defaultModel: "gpt-5.6-luna",
+    models: ["gpt-5.6-luna"],
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    baseUrl: "https://api.deepseek.com",
+    defaultModel: "deepseek-flash",
+    models: ["deepseek-flash"],
+  },
+  { id: "custom", label: "Custom", baseUrl: "", defaultModel: "", models: [] },
+];
+
+async function open(page) {
+  let stored = structuredClone(defaultSettings);
+  await page.route("**/api/ocr/languages", (route) => route.fulfill({ json: ["en-US"] }));
+  await page.route("**/api/engine/status", (route) => route.fulfill({ json: { phase: "ready" } }));
+  await page.route("**/api/settings", (route) => {
+    if (route.request().method() === "POST") stored = route.request().postDataJSON();
+    return route.fulfill({ json: stored });
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
+  await page.evaluate((presets) => {
+    // The real settings page with a stand-in for the native key store.
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.isBrowserMode = () => false;
+    const state = (window.nameCloudTest = { keys: {}, calls: [], check: "ok" });
+    bridge.invoke = async (method, args) => {
+      if (method === "automatic_profile") return null;
+      if (!method.startsWith("name_cloud_")) return invoke(method, args);
+      state.calls.push([method, args]);
+      if (method === "name_cloud_presets") return presets;
+      if (method === "name_cloud_key_status") return Boolean(state.keys[args.provider]);
+      if (method === "name_cloud_key_save") state.keys[args.provider] = args.key;
+      if (method === "name_cloud_key_clear") delete state.keys[args.provider];
+      if (method === "name_cloud_check") return state.check;
+    };
+  }, presets);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Translation", exact: true }).click();
+  return () => stored;
+}
+
+test("cloud name detection keeps the key out of settings and checks it", async ({ page }) => {
+  const stored = await open(page);
+  const cloud = page.getByRole("switch", { name: "Check names in the cloud" });
+  await expect(cloud).not.toBeChecked();
+  await expect(cloud).toHaveAccessibleDescription(/subtitle text goes to that provider/);
+  await expect(page.getByRole("combobox", { name: "Provider" })).toHaveCount(0);
+
+  await cloud.check();
+  await expect.poll(() => stored().translation.nameCloud.enabled).toBe(true);
+  const model = page.getByRole("combobox", { name: "Model" });
+  await expect(model).toHaveAttribute("placeholder", "gpt-5.6-luna");
+  const check = page.getByRole("button", { name: "Check", exact: true });
+  await expect(check).toBeDisabled();
+
+  const key = page.getByLabel("API key");
+  await key.fill("sk-test-key");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved on this PC")).toBeVisible();
+  expect(JSON.stringify(stored())).not.toContain("sk-test-key");
+
+  await check.click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Connected. Names will be checked in the cloud.",
+  );
+  await page.evaluate(() => (window.nameCloudTest.check = "refused"));
+  await check.click();
+  await expect(page.getByRole("status")).toHaveText("The provider refused the key or the model.");
+
+  await page.getByRole("combobox", { name: "Provider" }).selectOption("deepseek");
+  await expect.poll(() => stored().translation.nameCloud.provider).toBe("deepseek");
+  await expect(page.getByLabel("API key")).toBeEditable();
+  await expect(model).toHaveAttribute("placeholder", "deepseek-flash");
+
+  await page.getByRole("combobox", { name: "Provider" }).selectOption("custom");
+  const address = page.getByRole("textbox", { name: "Address" });
+  await address.fill("https://llm.example.com/v1");
+  await address.blur();
+  await expect
+    .poll(() => stored().translation.nameCloud.baseUrl)
+    .toBe("https://llm.example.com/v1");
+
+  await page.getByRole("combobox", { name: "Provider" }).selectOption("openai");
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByLabel("API key")).toBeEditable();
+  expect(await page.evaluate(() => window.nameCloudTest.keys)).toEqual({});
+
+  await page.getByRole("switch", { name: /^Keep names consistent/ }).uncheck();
+  await expect(cloud).toHaveCount(0);
+});

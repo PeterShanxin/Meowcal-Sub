@@ -155,7 +155,7 @@ describe("AppController settings persistence", () => {
       "recognition preset",
       (controller: AppController) => controller.setRecognitionPreset("accurate"),
     ],
-    ["continuity", (controller: AppController) => controller.setContinuity(true)],
+    ["continuity", (controller: AppController) => controller.setNames({ keepNames: true })],
     [
       "translate all OCR text",
       (controller: AppController) => controller.setTranslateAllOcrText(true),
@@ -254,7 +254,7 @@ describe("AppController settings persistence", () => {
     const invoke = vi.fn().mockReturnValueOnce(firstWrite).mockResolvedValue(undefined);
     const { controller } = createController(invoke);
 
-    const first = controller.setContinuity(false);
+    const first = controller.setNames({ keepNames: false });
     await Promise.resolve();
     await controller.updateOverlay({ fontSize: 40 });
     finishFirst();
@@ -1332,7 +1332,7 @@ describe("settings write recovery", () => {
       .mockRejectedValueOnce(new Error("disk full"))
       .mockResolvedValue(undefined);
     const { controller } = createController(invoke);
-    await controller.setContinuity(false);
+    await controller.setNames({ keepNames: false });
     expect(controller.current().settingsSave).toEqual({ kind: "error", message: "disk full" });
     expect(controller.current().settings.translation.keepNames).toBe(false);
     await controller.saveSettings();
@@ -1349,7 +1349,7 @@ describe("settings write recovery", () => {
     });
     const invoke = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
     const { controller } = createController(invoke);
-    const first = controller.setContinuity(false);
+    const first = controller.setNames({ keepNames: false });
     const second = controller.setCpuOnly(true);
     await Promise.resolve();
     expect(invoke).toHaveBeenCalledTimes(1);

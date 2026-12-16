@@ -1,0 +1,36 @@
+/* Cloud name detection rows sit inside the Translation list, below Keep names. */
+
+meowcal-name-cloud > .list-row {
+  border-top: 1px solid var(--line);
+}
+
+.text-input {
+  width: 220px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  color: var(--text-1);
+  background: transparent;
+  border: 1px solid var(--line-control);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.text-input::placeholder {
+  color: var(--text-3);
+}
+
+.text-input:disabled {
+  opacity: 0.55;
+}
+
+.name-cloud-key small {
+  grid-column: 1 / -1;
+  color: var(--danger);
+}
+
+meowcal-name-cloud [role="status"] {
+  color: var(--text-2);
+  font-size: var(--type-caption);
+}

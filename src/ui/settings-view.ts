@@ -1,6 +1,6 @@
 import { t, getUiLanguage, type UiLanguage } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
-import type { LogLevel, OcrEngine, UiSnapshot } from "./contracts";
+import type { LogLevel, NameCloudConfig, NamesPatch, OcrEngine, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import { isUpdateAvailable } from "./update-state";
 import { renderLogging } from "./logging-view";
@@ -11,6 +11,7 @@ import { renderThemeSettings } from "./theme-settings-view";
 import { renderAbout } from "./about-view";
 import { renderEngineAndUpdates } from "./engine-settings-view";
 import "./usage-statistics";
+import "./name-cloud";
 import { switchRow } from "./switch-row";
 import {
   availableSections,
@@ -32,7 +33,7 @@ export interface SettingsActions {
   onAutomatic?(action: import("./automatic-profile").AutomaticAction): void;
   onOcrEngine(engine: OcrEngine): void;
   onProfile(profile: Profile): void;
-  onContinuity(enabled: boolean): void;
+  onNames(patch: NamesPatch): void;
   onTranslateAllOcrText(enabled: boolean): void;
   onRepair(): void;
   onTest(): void;
@@ -218,8 +219,17 @@ function renderTranslation(snapshot: UiSnapshot, actions: SettingsActions): Temp
         t("Keep names consistent"),
         t("For Chinese and English subtitles"),
         snapshot.settings.translation.keepNames,
-        actions.onContinuity,
+        (keepNames) => actions.onNames({ keepNames }),
       )}
+      ${
+        snapshot.settings.translation.keepNames
+          ? html`<meowcal-name-cloud
+              .config=${snapshot.settings.translation.nameCloud}
+              @name-cloud-change=${(event: CustomEvent<NameCloudConfig>) =>
+                actions.onNames({ nameCloud: event.detail })}
+            ></meowcal-name-cloud>`
+          : nothing
+      }
       ${renderProfile(snapshot, actions)}
     </div>
     <h2 class="group-label">${t("Capture overlay")}</h2>

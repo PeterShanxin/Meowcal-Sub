@@ -153,7 +153,7 @@ export class MeowcalApp extends LitElement {
         onRecognition: (value) => void this.controller.setRecognitionPreset(value),
         onOcrEngine: (engine) => void this.controller.setRecognition({ engine }),
         onProfile: (profile) => void this.controller.setRecognition(profiles[profile]),
-        onContinuity: (enabled) => void this.controller.setContinuity(enabled),
+        onNames: (patch) => void this.controller.setNames(patch),
         onTranslateAllOcrText: (enabled) => void this.controller.setTranslateAllOcrText(enabled),
         onAutomatic: (action) => void this.controller.automatic.run(action),
         onRepair: () => this.openRepair(),
