@@ -210,6 +210,8 @@ async function captureViews(page, configFile) {
   // Not asserted: whether the next save recovers from the read-only fault.
   await page.waitForTimeout(2000);
   await screenshot("11-after-save-fault.png");
+  const retry = page.getByRole("button", { name: "重新保存" });
+  if (await retry.count()) console.log("Save after fault:", await retry.getAttribute("title"));
   return version;
 }
 
