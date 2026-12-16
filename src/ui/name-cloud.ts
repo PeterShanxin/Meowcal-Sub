@@ -94,6 +94,9 @@ export class NameCloud extends LitElement {
   private async loadKey() {
     const slot = (this.keyFor = this.slot());
     this.keySaved = undefined;
+    // A key typed for one provider or address must not be saved for another.
+    const typed = this.querySelector<HTMLInputElement>("#name-cloud-key");
+    if (typed) typed.value = "";
     if (!this.native()) return;
     try {
       const saved = await window.TauriBridge.invoke<boolean>(
@@ -144,12 +147,14 @@ export class NameCloud extends LitElement {
     if (this.working) return;
     this.working = true;
     this.result = "checking";
+    // An edit while this runs clears the result; the answer is for the old settings.
+    const config = this.config;
+    const current = () => JSON.stringify(config) === JSON.stringify(this.config);
     try {
-      this.result = await window.TauriBridge.invoke<CheckResult>("name_cloud_check", {
-        config: this.config,
-      });
+      const result = await window.TauriBridge.invoke<CheckResult>("name_cloud_check", { config });
+      if (current()) this.result = result;
     } catch {
-      this.result = "error";
+      if (current()) this.result = "error";
     } finally {
       this.working = false;
     }
@@ -173,8 +178,7 @@ export class NameCloud extends LitElement {
             type="button"
             class="secondary-button"
             ?disabled=${this.working}
-            @click=${() =>
-              this.keyAction("name_cloud_key_clear", this.keyArgs(), false)}
+            @click=${() => this.keyAction("name_cloud_key_clear", this.keyArgs(), false)}
           >
             ${t("Remove")}
           </button>

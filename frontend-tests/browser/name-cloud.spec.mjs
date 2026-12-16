@@ -94,9 +94,12 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   await expect.poll(() => stored().translation.nameCloud.provider).toBe("deepseek");
   await expect(page.getByRole("textbox", { name: "API key" })).toBeEditable();
   await expect(model).toHaveAttribute("placeholder", "deepseek-flash");
+  await page.getByRole("textbox", { name: "API key" }).fill("sk-not-saved");
 
+  // A key typed but not saved stays with the provider it was typed for.
   await page.getByRole("combobox", { name: "Provider" }).selectOption("anthropic");
   await expect(model).toHaveAttribute("placeholder", "claude-haiku-5-5");
+  await expect(page.getByRole("textbox", { name: "API key" })).toHaveValue("");
 
   await page.getByRole("combobox", { name: "Provider" }).selectOption("custom");
   const address = page.getByRole("textbox", { name: "Address" });
