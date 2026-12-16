@@ -47,9 +47,11 @@ async function open(page) {
       if (!method.startsWith("name_cloud_")) return invoke(method, args);
       state.calls.push([method, args]);
       if (method === "name_cloud_presets") return presets;
-      if (method === "name_cloud_key_status") return Boolean(state.keys[args.provider]);
-      if (method === "name_cloud_key_save") state.keys[args.provider] = args.key;
-      if (method === "name_cloud_key_clear") delete state.keys[args.provider];
+      // Like the native store, a custom key belongs to one address.
+      const slot = args?.provider === "custom" ? `custom|${args.baseUrl}` : args?.provider;
+      if (method === "name_cloud_key_status") return Boolean(state.keys[slot]);
+      if (method === "name_cloud_key_save") state.keys[slot] = args.key;
+      if (method === "name_cloud_key_clear") delete state.keys[slot];
       if (method === "name_cloud_check") return state.check;
     };
   }, presets);
@@ -103,11 +105,21 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   await expect
     .poll(() => stored().translation.nameCloud.baseUrl)
     .toBe("https://llm.example.com/v1");
+  await page.getByRole("textbox", { name: "API key" }).fill("sk-custom-key");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved on this PC")).toBeVisible();
+
+  // A key saved for one address is not offered to another.
+  await address.fill("https://other.example.com/v1");
+  await address.blur();
+  await expect(page.getByRole("textbox", { name: "API key" })).toBeEditable();
 
   await page.getByRole("combobox", { name: "Provider" }).selectOption("openai");
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "API key" })).toBeEditable();
-  expect(await page.evaluate(() => window.nameCloudTest.keys)).toEqual({});
+  expect(await page.evaluate(() => window.nameCloudTest.keys)).toEqual({
+    "custom|https://llm.example.com/v1": "sk-custom-key",
+  });
 
   await cloud.uncheck();
   await expect(page.getByRole("heading", { name: "Cloud service" })).toHaveCount(0);

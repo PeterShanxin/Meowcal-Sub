@@ -230,3 +230,30 @@ fn refusals_cover_a_bad_key_or_model_on_every_provider() {
     assert_eq!(classify(529, ""), CloudError::Limited);
     assert_eq!(classify(500, ""), CloudError::Failed("status 500".into()));
 }
+
+#[test]
+fn a_custom_key_belongs_to_one_origin() {
+    assert_eq!(
+        key_slot("openai", "https://ignored.example").as_deref(),
+        Some("openai")
+    );
+    let a = key_slot("custom", "https://a.example.com/v1").unwrap();
+    assert_eq!(a, "custom/https://a.example.com");
+    assert_eq!(
+        key_slot("custom", "https://a.example.com/other/").unwrap(),
+        a
+    );
+    assert_ne!(key_slot("custom", "https://b.example.com/v1").unwrap(), a);
+    assert_ne!(
+        key_slot("custom", "https://a.example.com:8443/v1").unwrap(),
+        a
+    );
+    assert!(key_slot("custom", "http://b.example.com/v1").is_none());
+    assert!(key_slot("custom", "").is_none());
+    assert!(key_slot("someone-else", "").is_none());
+
+    let endpoint = config("custom", "https://b.example.com/v1", "small")
+        .resolve()
+        .unwrap();
+    assert_eq!(endpoint.key_slot, "custom/https://b.example.com");
+}

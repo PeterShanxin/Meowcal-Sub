@@ -59,7 +59,23 @@ export class NameCloud extends LitElement {
   }
 
   protected updated() {
-    if (this.config.enabled && this.keyFor !== this.config.provider) void this.loadKey();
+    if (this.config.enabled && this.keyFor !== this.slot()) void this.loadKey();
+  }
+
+  /** A custom provider keeps one key per address, so the address is part of
+   * which key this row shows. */
+  private slot() {
+    return this.config.provider === "custom"
+      ? `custom|${this.config.baseUrl}`
+      : this.config.provider;
+  }
+
+  private needsAddress() {
+    return this.config.provider === "custom" && !this.config.baseUrl;
+  }
+
+  private keyArgs() {
+    return { provider: this.config.provider, baseUrl: this.config.baseUrl };
   }
 
   private native() {
@@ -76,14 +92,17 @@ export class NameCloud extends LitElement {
   }
 
   private async loadKey() {
-    const provider = (this.keyFor = this.config.provider);
+    const slot = (this.keyFor = this.slot());
     this.keySaved = undefined;
     if (!this.native()) return;
     try {
-      const saved = await window.TauriBridge.invoke<boolean>("name_cloud_key_status", { provider });
-      if (provider === this.config.provider) this.keySaved = saved;
+      const saved = await window.TauriBridge.invoke<boolean>(
+        "name_cloud_key_status",
+        this.keyArgs(),
+      );
+      if (slot === this.slot()) this.keySaved = saved;
     } catch {
-      if (provider === this.keyFor) this.keySaved = false;
+      if (slot === this.keyFor) this.keySaved = false;
     }
   }
 
@@ -100,21 +119,22 @@ export class NameCloud extends LitElement {
     ) as HTMLInputElement;
     const key = input.value.trim();
     if (!key || this.working) return;
-    await this.keyAction("name_cloud_key_save", { provider: this.config.provider, key }, true);
+    await this.keyAction("name_cloud_key_save", { ...this.keyArgs(), key }, true);
     if (this.keySaved) input.value = "";
   }
 
   private async keyAction(command: string, args: Record<string, string>, saved: boolean) {
-    // The provider can change while this runs; the answer belongs to the old one.
-    const provider = this.config.provider;
+    // The provider or address can change while this runs; the answer belongs
+    // to the old one.
+    const slot = this.slot();
     this.working = true;
     this.keyFailed = false;
     this.result = undefined;
     try {
       await window.TauriBridge.invoke(command, args);
-      if (provider === this.config.provider) this.keySaved = saved;
+      if (slot === this.slot()) this.keySaved = saved;
     } catch {
-      if (provider === this.config.provider) this.keyFailed = true;
+      if (slot === this.slot()) this.keyFailed = true;
     } finally {
       this.working = false;
     }
@@ -154,7 +174,7 @@ export class NameCloud extends LitElement {
             class="secondary-button"
             ?disabled=${this.working}
             @click=${() =>
-              this.keyAction("name_cloud_key_clear", { provider: this.config.provider }, false)}
+              this.keyAction("name_cloud_key_clear", this.keyArgs(), false)}
           >
             ${t("Remove")}
           </button>
@@ -172,9 +192,13 @@ export class NameCloud extends LitElement {
           autocomplete="off"
           spellcheck="false"
           aria-describedby=${this.keyFailed ? "name-cloud-key-error" : nothing}
-          ?disabled=${this.working || this.keySaved === undefined}
+          ?disabled=${this.working || this.keySaved === undefined || this.needsAddress()}
         />
-        <button type="submit" class="secondary-button" ?disabled=${this.working}>
+        <button
+          type="submit"
+          class="secondary-button"
+          ?disabled=${this.working || this.needsAddress()}
+        >
           ${t("Save")}
         </button>
       </span>

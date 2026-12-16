@@ -1,5 +1,5 @@
 //! The user's cloud key, kept in Windows Credential Manager under one entry
-//! per provider. It is never written to the settings file or the logs.
+//! per provider, or per address for a custom one (see `key_slot`). It is never written to the settings file or the logs.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

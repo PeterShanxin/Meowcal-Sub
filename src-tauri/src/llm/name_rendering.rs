@@ -300,7 +300,7 @@ fn cloud_source(config: &TranslationConfig) -> Option<CloudDetector> {
         warn!("Cloud name detection off: the custom address is not allowed");
         return None;
     };
-    let key = match crate::name_cloud::secret::load_key(endpoint.provider) {
+    let key = match crate::name_cloud::secret::load_key(&endpoint.key_slot) {
         Ok(Some(key)) => key,
         Ok(None) => {
             info!("Cloud name detection off: no key saved");

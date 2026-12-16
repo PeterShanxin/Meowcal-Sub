@@ -69,8 +69,10 @@ impl NameCloudConfig {
             RequestStyle::Anthropic => "messages",
             _ => "chat/completions",
         };
+        let key_slot = key_slot(preset.id, &base)?;
         (!model.is_empty()).then(|| Endpoint {
             provider: preset.id,
+            key_slot,
             url: format!("{}/{path}", base.trim_end_matches('/')),
             model,
             style: preset.style,
@@ -98,6 +100,8 @@ pub enum RequestStyle {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Endpoint {
     pub provider: &'static str,
+    /// Where its key is stored; see [`key_slot`].
+    pub key_slot: String,
     pub url: String,
     pub model: String,
     pub style: RequestStyle,
@@ -162,6 +166,19 @@ pub const PRESETS: &[Preset] = &[
 
 pub fn preset(id: &str) -> Option<&'static Preset> {
     PRESETS.iter().find(|p| p.id == id)
+}
+
+/// The Credential Manager entry for a provider's key. A custom provider keeps
+/// one key per origin, so editing its address never sends a key saved for one
+/// server to another. `None` for an unknown provider or a custom address that
+/// is not allowed.
+pub fn key_slot(provider: &str, base_url: &str) -> Option<String> {
+    let preset = preset(provider)?;
+    if preset.id != "custom" {
+        return Some(preset.id.to_string());
+    }
+    let url = reqwest::Url::parse(&allowed_base_url(base_url)?).ok()?;
+    Some(format!("custom/{}", url.origin().ascii_serialization()))
 }
 
 /// A custom base URL is used only over HTTPS, or plain HTTP to this computer,
