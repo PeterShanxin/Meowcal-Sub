@@ -1,16 +1,23 @@
+use super::render_loop::RENDER_BUDGET;
 use super::*;
 use crate::llm::TranslationDiagnosticsState;
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct FakeRenderer {
     answer: Rendered,
+    delay: Duration,
     calls: AtomicUsize,
 }
 
 impl FakeRenderer {
     fn new(answer: Rendered) -> Arc<Self> {
+        Self::slow(answer, Duration::ZERO)
+    }
+
+    fn slow(answer: Rendered, delay: Duration) -> Arc<Self> {
         Arc::new(Self {
             answer,
+            delay,
             calls: AtomicUsize::new(0),
         })
     }
@@ -20,6 +27,7 @@ impl FakeRenderer {
 impl NameRenderer for FakeRenderer {
     async fn render(&self, _text: &str, _source: &str, _target: &str) -> Rendered {
         self.calls.fetch_add(1, Ordering::SeqCst);
+        tokio::time::sleep(self.delay).await;
         self.answer.clone()
     }
 }
@@ -295,4 +303,82 @@ async fn a_busy_provider_pauses_cloud_detection() {
     feed(&manager, &worker, "第九句", &stop_rx);
     settle(10).await;
     assert_eq!(cloud.calls(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_new_line_cancels_a_rendering_in_progress() {
+    let manager = manager(true);
+    let renderer = FakeRenderer::slow(
+        Rendered::Text("My name is Lin Xiaoyu.".into()),
+        Duration::from_millis(2_000),
+    );
+    let worker = worker(&manager, Arc::clone(&renderer), None);
+    let (_stop, stop_rx) = watch::channel(false);
+
+    feed(&manager, &worker, NAME_LINE, &stop_rx);
+    settle(RENDER_QUIET_MS + 500).await;
+    assert_eq!(renderer.calls.load(Ordering::SeqCst), 1);
+
+    // The line on screen goes first: the rendering is dropped and the name
+    // waits for the next quiet window.
+    feed(&manager, &worker, "我们走吧", &stop_rx);
+    settle(10).await;
+    assert!(manager.get_context_prompt("林晓雨来了").is_none());
+
+    settle(RENDER_QUIET_MS + 2_100).await;
+    assert_eq!(renderer.calls.load(Ordering::SeqCst), 2);
+    let hints = manager.get_context_prompt("林晓雨来了").unwrap_or_default();
+    assert_eq!(hints, "林晓雨 翻译成 Lin Xiaoyu");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rendering_over_budget_leaves_the_name_out() {
+    let manager = manager(true);
+    let renderer = FakeRenderer::slow(
+        Rendered::Text("My name is Lin Xiaoyu.".into()),
+        RENDER_BUDGET * 2,
+    );
+    let worker = worker(&manager, Arc::clone(&renderer), None);
+    let (_stop, stop_rx) = watch::channel(false);
+
+    feed(&manager, &worker, NAME_LINE, &stop_rx);
+    settle(RENDER_QUIET_MS + RENDER_BUDGET.as_millis() as u64 + 100).await;
+    assert_eq!(renderer.calls.load(Ordering::SeqCst), 1);
+    assert!(manager.get_context_prompt("林晓雨来了").is_none());
+    assert!(manager.next_name_render().is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn late_cloud_names_are_rendered_without_a_new_line() {
+    struct LateSource;
+
+    #[async_trait]
+    impl NameSource for LateSource {
+        async fn detect(&self, _: &DetectionBatch) -> Result<Vec<(String, NameKind)>, CloudError> {
+            tokio::time::sleep(Duration::from_millis(3_000)).await;
+            Ok(vec![("青铜剑".into(), NameKind::Thing)])
+        }
+    }
+
+    let manager = manager(true);
+    let renderer = FakeRenderer::new(Rendered::Text("My name is Bronze Sword.".into()));
+    let worker = NameWorker::new(
+        Arc::clone(&manager),
+        Arc::clone(&renderer) as Arc<dyn NameRenderer>,
+        Some(Arc::new(LateSource) as Arc<dyn NameSource>),
+        "zh-Hans".into(),
+        "en".into(),
+    );
+    let (_stop, stop_rx) = watch::channel(false);
+
+    for line in PLAIN_LINES {
+        feed(&manager, &worker, line, &stop_rx);
+    }
+    // The render task finds nothing to do and ends before the answer comes.
+    settle(RENDER_QUIET_MS + 100).await;
+    assert_eq!(renderer.calls.load(Ordering::SeqCst), 0);
+
+    settle(3_000 + RENDER_QUIET_MS).await;
+    assert_eq!(renderer.calls.load(Ordering::SeqCst), 1);
+    assert!(manager.next_name_render().is_none());
 }

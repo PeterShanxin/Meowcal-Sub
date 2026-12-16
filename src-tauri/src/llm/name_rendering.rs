@@ -6,7 +6,8 @@
 // - Rendering: each name the table accepts is translated once, inside a
 //   carrier sentence such as 「我叫X。」, so the engine's own rendering of the
 //   name becomes the session's agreed one. A run waits for a short quiet
-//   window after a new line, so it does not compete with the line on screen.
+//   window after a new line, and a new line cancels a rendering in progress,
+//   so the line on screen never queues behind it on the engine.
 // - Cloud detection (optional): with the user's own key, batches of new lines
 //   go to their provider, and the names it lists join the table once checked
 //   against the lines that were sent.
@@ -20,10 +21,10 @@ use crate::config::{LocalEngineConfig, TranslationConfig};
 use crate::llm::{LocalEngineBackend, TranslatorBackend};
 use crate::name_cloud::{CloudDetector, CloudError, DetectionBatch};
 use crate::names::{NameKind, SourceScript};
-use crate::session_lifecycle::{sleep_until_stopped, until_stopped};
+use crate::session_lifecycle::until_stopped;
 use crate::sync_utils::lock_or_recover;
 use async_trait::async_trait;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -32,8 +33,6 @@ use tracing::{debug, info, warn};
 
 /// Quiet time after a new line before names are rendered.
 const RENDER_QUIET_MS: u64 = 700;
-/// Most names rendered in one quiet window.
-const RENDERS_PER_RUN: usize = 3;
 /// New lines per cloud request, and earlier lines sent with them.
 const CLOUD_BATCH_LINES: usize = 4;
 const CLOUD_CONTEXT_LINES: usize = 2;
@@ -119,26 +118,13 @@ struct CloudState {
     paused_until: Option<Instant>,
 }
 
-/// Releases a flag however the spawned task ends, panics included.
-struct FlagGuard(Arc<AtomicBool>);
-
-impl Drop for FlagGuard {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
-    }
-}
-
 /// The cloud detector and the lines waiting for it.
 type CloudWork = (Arc<dyn NameSource>, Arc<Mutex<CloudState>>);
 
 /// The name table's background work for one translation session.
 pub(crate) struct NameWorker {
     manager: Arc<TranslationManager>,
-    renderer: Arc<dyn NameRenderer>,
-    source_language: String,
-    target_language: String,
-    generation: Arc<AtomicU64>,
-    rendering: Arc<AtomicBool>,
+    render: RenderLoop,
     cloud: Option<CloudWork>,
     script: Option<SourceScript>,
 }
@@ -152,13 +138,17 @@ impl NameWorker {
         target_language: String,
     ) -> Self {
         let script = manager.names_source();
+        let render = RenderLoop {
+            manager: Arc::clone(&manager),
+            renderer,
+            lines: Arc::new(watch::channel(0).0),
+            running: Arc::new(AtomicBool::new(false)),
+            source: source_language,
+            target: target_language,
+        };
         Self {
             manager,
-            renderer,
-            source_language,
-            target_language,
-            generation: Arc::new(AtomicU64::new(0)),
-            rendering: Arc::new(AtomicBool::new(false)),
+            render,
             cloud: cloud.map(|source| (source, Arc::new(Mutex::new(CloudState::default())))),
             script,
         }
@@ -169,59 +159,9 @@ impl NameWorker {
         if self.script.is_none() {
             return;
         }
-        self.generation.fetch_add(1, Ordering::SeqCst);
+        self.render.lines.send_modify(|count| *count += 1);
         self.send_to_cloud(line, stop_rx.clone());
-        self.schedule_render(stop_rx.clone());
-    }
-
-    fn schedule_render(&self, mut stop_rx: watch::Receiver<bool>) {
-        if self.rendering.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let manager = Arc::clone(&self.manager);
-        let renderer = Arc::clone(&self.renderer);
-        let generation = Arc::clone(&self.generation);
-        let guard = FlagGuard(Arc::clone(&self.rendering));
-        let (source, target) = (self.source_language.clone(), self.target_language.clone());
-        tokio::spawn(async move {
-            let _guard = guard;
-            'run: loop {
-                // Wait until no new line has arrived for a quiet window.
-                let mut seen = generation.load(Ordering::SeqCst);
-                loop {
-                    sleep_until_stopped(Duration::from_millis(RENDER_QUIET_MS), &mut stop_rx).await;
-                    if *stop_rx.borrow() {
-                        return;
-                    }
-                    let now = generation.load(Ordering::SeqCst);
-                    if now == seen {
-                        break;
-                    }
-                    seen = now;
-                }
-                for _ in 0..RENDERS_PER_RUN {
-                    let Some(job) = manager.next_name_render() else {
-                        return;
-                    };
-                    let render = renderer.render(&job.text, &source, &target);
-                    let Some(result) = until_stopped(render, &mut stop_rx).await else {
-                        manager.requeue_name_render(&job.surface);
-                        return;
-                    };
-                    match result {
-                        Rendered::Text(out) => manager.finish_name_render(&job.surface, Some(&out)),
-                        Rendered::Failed => manager.finish_name_render(&job.surface, None),
-                        Rendered::NotReady => {
-                            manager.requeue_name_render(&job.surface);
-                            return;
-                        }
-                    }
-                    if generation.load(Ordering::SeqCst) != seen {
-                        continue 'run;
-                    }
-                }
-            }
-        });
+        self.render.schedule(stop_rx.clone());
     }
 
     fn send_to_cloud(&self, line: &str, mut stop_rx: watch::Receiver<bool>) {
@@ -252,6 +192,7 @@ impl NameWorker {
             }
         };
         let manager = Arc::clone(&self.manager);
+        let render = self.render.clone();
         let source = Arc::clone(source);
         let state = Arc::clone(state);
         tokio::spawn(async move {
@@ -263,6 +204,9 @@ impl NameWorker {
                 Some(Ok(names)) => {
                     let added = manager.add_detected_names(&names, &batch.seen());
                     debug!(found = names.len(), added, "Cloud name detection");
+                    if added > 0 {
+                        render.schedule(stop_rx);
+                    }
                 }
                 Some(Err(CloudError::Refused)) => {
                     state.stopped = true;
@@ -329,6 +273,10 @@ fn cloud_source(config: &TranslationConfig) -> Option<CloudDetector> {
         }
     }
 }
+
+#[path = "name_render_loop.rs"]
+mod render_loop;
+use render_loop::RenderLoop;
 
 #[cfg(test)]
 #[path = "name_rendering_tests.rs"]

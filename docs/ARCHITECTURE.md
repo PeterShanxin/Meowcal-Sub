@@ -406,7 +406,9 @@ Shared contracts have one owner before parallel decomposition begins:
   organizations and named things in each new line with dependency-free rules
   and word lists. `llm/name_rendering.rs` translates each accepted name once,
   inside a carrier sentence such as 「我叫X。」, during a 700 ms quiet window
-  after the newest line, and reads the rendering back. Prompts then carry only
+  after the newest line, and reads the rendering back. A new line cancels a
+  rendering in progress, so live translation never waits behind it, and one
+  rendering may take at most 8 s. Prompts then carry only
   `X 翻译成 Y` pairs for names in the current line, in HY-MT's terminology
   template, never earlier lines or translations. Optional cloud detection
   (`name_cloud/`, off by default) sends batches of new lines to an
