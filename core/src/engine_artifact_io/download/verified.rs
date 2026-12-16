@@ -6,6 +6,8 @@ use std::path::Path;
 use std::time::Duration;
 use tokio::fs;
 
+mod source_probe;
+
 pub(crate) async fn download_verified_model(
     progress: &(dyn Fn(String) + Send + Sync),
     artifact: &DownloadArtifact,
@@ -53,18 +55,44 @@ pub(crate) async fn download_verified(
     };
     let client = download_client(connect, idle)?;
     let primary = target.with_extension("download.part");
-    let with_backup = artifact.fallback_url.is_some();
+    let mirror = artifact.mirror_part(target);
+    let backup = artifact.fallback_url.zip(mirror.as_deref());
+    let mut first = (artifact.url, primary.as_path());
+    let mut second = backup;
+    if let Some((url, part)) = backup {
+        let (primary_bytes, mirror_bytes) =
+            tokio::join!(partial_size(&primary), partial_size(part));
+        if matches!(kind, ArtifactKind::Model)
+            && primary_bytes != artifact.size_bytes
+            && (mirror_bytes == artifact.size_bytes
+                || source_probe::prefer_mirror(
+                    &client,
+                    artifact.url,
+                    url,
+                    artifact.size_bytes,
+                    primary_bytes,
+                    mirror_bytes,
+                )
+                .await)
+        {
+            first = (url, part);
+            second = Some((artifact.url, primary.as_path()));
+            progress(format!("{} download trying another source.", kind.label()));
+        }
+    }
+    let with_backup = second.is_some();
+    let (first_url, first_part) = first;
     let expected_size = Some(artifact.size_bytes);
     let initial_size = if with_backup {
-        partial_size(&primary).await
+        partial_size(first_part).await
     } else {
         0
     };
     let mut result = download_part(
         &client,
         progress,
-        artifact.url,
-        &primary,
+        first_url,
+        first_part,
         expected_size,
         kind,
         if with_backup {
@@ -74,16 +102,16 @@ pub(crate) async fn download_verified(
         },
     )
     .await;
-    let resume_primary = with_backup
+    let resume_first = with_backup
         && matches!(result, Err(DownloadError::Retry(_)))
-        && partial_size(&primary).await > initial_size;
-    if resume_primary {
+        && partial_size(first_part).await > initial_size;
+    if resume_first {
         progress(format!("{} download reconnecting.", kind.label()));
         result = download_part(
             &client,
             progress,
-            artifact.url,
-            &primary,
+            first_url,
+            first_part,
             expected_size,
             kind,
             1,
@@ -91,15 +119,20 @@ pub(crate) async fn download_verified(
         .await;
     }
     let result = match result {
-        Ok(()) => verify_part(progress, &primary, artifact).await,
+        Ok(()) => verify_part(progress, first_part, artifact).await,
         Err(error) => Err(error),
     };
     match result {
-        Ok(()) => finish_download(&primary, target, kind).await,
+        Ok(()) => {
+            finish_download(first_part, target, kind).await?;
+            if let Some((_, other_part)) = second {
+                remove_abandoned_partial(other_part).await;
+            }
+            Ok(())
+        }
         Err(DownloadError::Stop(message)) => Err(message),
         Err(error) => {
-            let (Some(url), Some(part)) = (artifact.fallback_url, artifact.mirror_part(target))
-            else {
+            let Some((url, part)) = second else {
                 return Err(error.message());
             };
             progress(format!("{} download trying another source.", kind.label()));
@@ -107,23 +140,27 @@ pub(crate) async fn download_verified(
                 &client,
                 progress,
                 url,
-                &part,
+                part,
                 expected_size,
                 kind,
-                if resume_primary { 1 } else { 2 },
+                if resume_first { 1 } else { 2 },
             )
             .await
             .map_err(DownloadError::message)?;
-            verify_part(progress, &part, artifact)
+            verify_part(progress, part, artifact)
                 .await
                 .map_err(DownloadError::message)?;
-            finish_download(&part, target, kind).await?;
-            if let Err(error) = fs::remove_file(&primary).await {
-                if error.kind() != std::io::ErrorKind::NotFound {
-                    tracing::warn!("Could not remove abandoned primary download partial: {error}");
-                }
-            }
+            finish_download(part, target, kind).await?;
+            remove_abandoned_partial(first_part).await;
             Ok(())
+        }
+    }
+}
+
+async fn remove_abandoned_partial(part: &Path) {
+    if let Err(error) = fs::remove_file(part).await {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            tracing::warn!("Could not remove abandoned download partial: {error}");
         }
     }
 }

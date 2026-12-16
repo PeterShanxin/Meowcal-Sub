@@ -38,6 +38,8 @@ model only after its SHA-256 matches.
 That is a download estimate, **not a total installed-disk requirement**: allow
 additional space for extraction, caches, and retained runtime versions.
 
+**Unreleased.** Setup compares the official and backup model sources with small downloads. It chooses the backup when the official source is unavailable or the backup is clearly faster. Setup shows the amount received and continues while data arrives. Retry can resume an incomplete download from the same source.
+
 **Unreleased.** If a download fails, Setup identifies the file and the source
 host when Core provides them. Check your connection and choose **Try again**.
 Optional Snapdragon acceleration files come from GitHub. If that download

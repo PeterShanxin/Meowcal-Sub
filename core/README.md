@@ -60,6 +60,10 @@ Replies are `{"id":1,"result":{...}}` or
 `{"id":1,"error":{"code":"...","message":"..."}}`. Install progress uses
 `{"id":1,"event":"progress","message":"..."}` before the final reply. HY-MT reports model bytes as label and percentage
 (`Model: 42%`) and adds ` (ETA: 168s)` once it has a throughput sample.
+Unreleased: large model downloads append ` [bytes:123456]` with the saved
+byte count. Core advertises `installTransferActivity` and emits
+`CORE_INSTALL_BYTES: 1024` only after writing data. Consumers use these frames
+to renew the install inactivity budget, not as UI copy.
 Runtime archives report `Runtime: 42%`. Optional acceleration files report
 `Acceleration 2/3: 42%` with the same optional ETA suffix as the model.
 The sample uses only bytes written during the current uninterrupted transfer.

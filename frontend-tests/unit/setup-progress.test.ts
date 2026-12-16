@@ -13,6 +13,7 @@ describe("setup progress", () => {
     ["Preparing the bundled translation runtime...", "Installing engine…"],
     ["Downloading Tencent HY-MT (about 1.1 GB)...", "Downloading model…"],
     ["Model: 80%", "Downloading model: 80%"],
+    ["Model: 0% [bytes:745000]", "Downloading model: 0.7 MB (0%)"],
     ["Model: 42% (ETA: 168s)", "Downloading model: 42% · About 3 min left"],
     ["Model: 98% (ETA: 8s)", "Downloading model: 98% · About 8 sec left"],
     ["Model: 10% (ETA: 3600s)", "Downloading model: 10% · About 1 hr left"],

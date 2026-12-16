@@ -4,6 +4,21 @@ use serde_json::{json, Value};
 pub const API_VERSION: u32 = 1;
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const MAX_FRAME_BYTES: usize = 256 * 1024;
+pub const INSTALL_ACTIVITY_CAPABILITY: &str = "installTransferActivity";
+const INSTALL_TRANSFER_PREFIX: &str = "CORE_INSTALL_BYTES: ";
+
+pub(crate) fn install_transferred(bytes: usize) -> String {
+    format!("{INSTALL_TRANSFER_PREFIX}{bytes}")
+}
+
+/// Installer liveness is based on written bytes, not retries or UI estimates.
+pub fn has_install_transfer(message: &str) -> bool {
+    message
+        .strip_prefix(INSTALL_TRANSFER_PREFIX)
+        .and_then(|bytes| bytes.parse::<usize>().ok())
+        .is_some_and(|bytes| bytes != 0)
+}
+
 pub const READY_BUDGET: std::time::Duration = std::time::Duration::from_secs(110);
 pub const CAPABILITIES: &[&str] = &[
     "status",
@@ -24,6 +39,7 @@ pub fn capabilities() -> Vec<&'static str> {
         .chain([
             crate::inference_health::CAPABILITY,
             "automaticProfile",
+            INSTALL_ACTIVITY_CAPABILITY,
             "checkRepair",
             crate::language_catalog::CAPABILITY,
         ])
