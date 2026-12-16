@@ -36,8 +36,10 @@
 
 # Dependency-update surfaces are intentionally left without a code owner so
 # low-risk Dependabot patch/minor groups do not notify the maintainer before the
-# routing workflow has evaluated them. Human-authored PRs on these paths are
-# still routed to Peter by that workflow; major/breaking Dependabot PRs are too.
+# routing workflow has evaluated them. Human-authored PRs from branches in this
+# repository are still routed to Peter by that workflow; major/breaking
+# Dependabot PRs are too. Fork PRs get a read-only token, so the workflow skips
+# them.
 /package.json
 /package-lock.json
 /src-tauri/Cargo.toml
