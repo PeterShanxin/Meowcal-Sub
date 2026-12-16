@@ -169,6 +169,21 @@ label.list-row:has(.switch:disabled) {
   margin-top: 6px;
 }
 
+/* One action group, one size; fill and outline show which action comes first. */
+.error-actions > :is(.primary-button.compact, .secondary-button) {
+  box-sizing: border-box;
+  height: 36px;
+  padding-inline: 14px;
+  gap: 8px;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.error-actions > :is(.primary-button.compact, .secondary-button) .icon {
+  width: 16px;
+  height: 16px;
+}
+
 /* Let the code move as a unit to the right of the next line when needed. */
 .support-message,
 .list-row .support-message {

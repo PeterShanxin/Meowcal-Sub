@@ -62,6 +62,15 @@ async function verifyCodeLayout(page, surface, name, testInfo) {
   await page.setViewportSize({ width: 880, height: 650 });
 }
 
+async function expectMatchingSetupButtons(banner) {
+  const retry = banner.getByRole("button", { name: "Try again" });
+  const copy = banner.getByRole("button", { name: "Copy details" });
+  await expect(retry).toBeVisible();
+  await expect(copy).toBeVisible();
+  await expect.poll(async () => (await retry.boundingBox()).height).toBe(36);
+  await expect.poll(async () => (await copy.boundingBox()).height).toBe(36);
+}
+
 test("Setup shows the exact known code and keeps the unknown fallback", async ({
   page,
 }, testInfo) => {
@@ -94,6 +103,12 @@ test("Setup shows the exact known code and keeps the unknown fallback", async ({
   );
   await screenshot(page.locator(".wizard-body").filter({ has: banner }), "setup", testInfo);
   await verifyCodeLayout(page, banner, "setup", testInfo);
+  if (!baseline) {
+    await expectMatchingSetupButtons(banner);
+    await page.setViewportSize({ width: 360, height: 650 });
+    await expectMatchingSetupButtons(banner);
+    await page.setViewportSize({ width: 880, height: 650 });
+  }
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(banner.locator(".support-code")).toHaveText("ENGINE_SETUP_FAILED");
   await expect(banner).not.toContainText("private");
