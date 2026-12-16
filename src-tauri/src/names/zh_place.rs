@@ -108,12 +108,11 @@ impl Detector {
                     continue;
                 }
                 let before = &seg[..e - head.len()];
-                let w = if place_cued(before) {
+                // Strong when cued, alone on a clause or caption, or with a
+                // transliterated head such as 尼斯湖 or 罗斯威尔市.
+                let alone = string(seg).trim_matches(|c| CLAUSE_PUNCT.contains(c)) == ss;
+                let w = if place_cued(before) || alone || (tl_ok(&head) && head.len() >= 2) {
                     2.0
-                } else if string(seg).trim_matches(|c| CLAUSE_PUNCT.contains(c)) == ss {
-                    2.0 // the place alone on a clause or caption
-                } else if tl_ok(&head) && head.len() >= 2 {
-                    2.0 // transliterated head: 尼斯湖, 罗斯威尔市
                 } else if lex.zh_place(&string(&head)) {
                     1.5
                 } else {

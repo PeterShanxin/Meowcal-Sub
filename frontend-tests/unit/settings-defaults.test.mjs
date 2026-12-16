@@ -57,8 +57,9 @@ describe("settings defaults", () => {
     expect(configRs).toMatch(/keep_names: true,/);
     expect(settingsDefaults).toMatch(/keepNames: true,/);
     expect(settingsDefaults).toMatch(/nameCloud: \{ enabled: false,/);
-    expect(mergeSettings({ translation: { nameCloud: { enabled: true } } }).translation.nameCloud)
-      .toEqual({ enabled: true, provider: "openai", baseUrl: "", model: "" });
+    expect(
+      mergeSettings({ translation: { nameCloud: { enabled: true } } }).translation.nameCloud,
+    ).toEqual({ enabled: true, provider: "openai", baseUrl: "", model: "" });
   });
 
   it("agrees with the backend that PP-OCRv6 is the default OCR engine", () => {

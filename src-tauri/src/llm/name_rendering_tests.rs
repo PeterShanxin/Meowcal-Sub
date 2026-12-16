@@ -91,11 +91,19 @@ fn feed(
     }
 }
 
+/// Moves paused time forward in small steps, so a task that wakes and
+/// sleeps again inside the span still sees its later deadline.
 async fn settle(ms: u64) {
-    for _ in 0..4 {
-        tokio::task::yield_now().await;
+    const STEP_MS: u64 = 10;
+    let mut left = ms;
+    while left > 0 {
+        let step = left.min(STEP_MS);
+        for _ in 0..4 {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(Duration::from_millis(step)).await;
+        left -= step;
     }
-    tokio::time::advance(Duration::from_millis(ms)).await;
     for _ in 0..4 {
         tokio::task::yield_now().await;
     }

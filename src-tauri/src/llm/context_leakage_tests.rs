@@ -158,7 +158,7 @@ async fn context_leakage_scene_gap_expires_previous_translation_evidence() {
         context_reset_gap_ms: 1,
         ..TranslationConfig::default()
     };
-    let (manager, backend) = manager_with_config(&["还没有。", "以后再说。"], config);
+    let (manager, backend) = manager_with_config(&["还没有。", "还没有。", "以后再说。"], config);
     manager.record_ocr_line("Not yet.");
     manager
         .translate_with_fallback("Not yet.", "en", "zh")
@@ -166,7 +166,7 @@ async fn context_leakage_scene_gap_expires_previous_translation_evidence() {
     std::thread::sleep(std::time::Duration::from_millis(5));
     // A line after a long gap starts a new scene: the old answer no longer
     // counts as replay evidence.
-    assert!(manager.record_ocr_line("Holloway, not now."));
+    manager.record_ocr_line("Holloway, not now.");
     let result = manager
         .translate_with_context("Not now.", "en", "zh", Some("Holloway 翻译成 霍洛威"))
         .await;

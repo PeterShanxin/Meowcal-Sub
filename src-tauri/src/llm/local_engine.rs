@@ -1,7 +1,5 @@
 use crate::config::LocalEngineConfig;
-use crate::llm::chat_wire::{
-    generation_rate, ChatCompletionRequest, ChatCompletionResponse, ChatMessage,
-};
+use crate::llm::chat_wire::{generation_rate, ChatCompletionRequest, ChatCompletionResponse};
 use crate::llm::{
     build_subtitle_translation_prompt,
     subtitle_output::sanitize_subtitle_translation_output,

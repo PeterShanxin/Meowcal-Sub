@@ -115,8 +115,7 @@ impl NameTable {
             SourceScript::Chinese => surface.chars().any(is_cjk),
             SourceScript::English => surface.chars().any(|c| c.is_ascii_alphabetic()),
         };
-        if count < 2
-            || count > MAX_EXTERNAL_CHARS
+        if !(2..=MAX_EXTERNAL_CHARS).contains(&count)
             || !script_ok
             || !seen.contains(surface)
             || surface.contains('\n')

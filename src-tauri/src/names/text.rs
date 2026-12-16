@@ -21,14 +21,9 @@ pub(super) fn find(hay: &[char], needle: &[char]) -> Option<usize> {
 
 /// Whether `hay` holds `pat` starting at `pos`.
 pub(super) fn at(hay: &[char], pos: usize, pat: &str) -> bool {
-    let mut i = pos;
-    for c in pat.chars() {
-        if hay.get(i) != Some(&c) {
-            return false;
-        }
-        i += 1;
-    }
-    true
+    pat.chars()
+        .enumerate()
+        .all(|(offset, c)| hay.get(pos + offset) == Some(&c))
 }
 
 pub(super) fn ends(hay: &[char], pat: &str) -> bool {

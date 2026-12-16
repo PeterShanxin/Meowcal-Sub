@@ -3,7 +3,7 @@ use crate::capture;
 use crate::capture_target::CaptureSelection;
 use crate::config::{AppConfig, CaptureRegion};
 use crate::event_payloads::TranslationPayload;
-use crate::llm::{NameWorker, TranslationManager};
+use crate::llm::TranslationManager;
 use crate::pipeline_capture::{try_capture, CaptureAttemptResult, CaptureSessionState};
 use crate::pipeline_status::SessionStatus;
 use crate::session_lifecycle::sleep_until_stopped;

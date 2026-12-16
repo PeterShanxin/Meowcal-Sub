@@ -128,6 +128,9 @@ impl Drop for FlagGuard {
     }
 }
 
+/// The cloud detector and the lines waiting for it.
+type CloudWork = (Arc<dyn NameSource>, Arc<Mutex<CloudState>>);
+
 /// The name table's background work for one translation session.
 pub(crate) struct NameWorker {
     manager: Arc<TranslationManager>,
@@ -136,7 +139,7 @@ pub(crate) struct NameWorker {
     target_language: String,
     generation: Arc<AtomicU64>,
     rendering: Arc<AtomicBool>,
-    cloud: Option<(Arc<dyn NameSource>, Arc<Mutex<CloudState>>)>,
+    cloud: Option<CloudWork>,
     script: Option<SourceScript>,
 }
 
@@ -237,7 +240,7 @@ impl NameWorker {
                 return;
             }
             state.in_flight = true;
-            let newest: Vec<String> = state.pending.drain(..).collect();
+            let newest: Vec<String> = std::mem::take(&mut state.pending);
             let earlier = std::mem::replace(
                 &mut state.earlier,
                 newest[newest.len().saturating_sub(CLOUD_CONTEXT_LINES)..].to_vec(),
