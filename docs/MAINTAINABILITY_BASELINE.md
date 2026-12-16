@@ -97,14 +97,13 @@ hotspots are:
 | ---------------------------------- | ----------------- |
 | `src-tauri/src/llm/local_engine.rs` | #32               |
 | `src/scripts/overlay.js`           | #34               |
-| `src-tauri/src/llm/context.rs`      | #32               |
 | `src-tauri/src/llm/manager.rs`      | #32               |
 | `src/scripts/selector.js`          | #34               |
-| `src-tauri/src/config.rs`          | #31               |
 
 `main.rs` left the legacy list in the #31 lifecycle wave. `http_server.rs`
 left it in the #32 engine-status wave (now under the 400-line new-file
-ceiling after status orchestration moved to `engine_status`).
+ceiling after status orchestration moved to `engine_status`). `config.rs` left
+it when the name table replaced the context settings (ADR-0014).
 
 The remaining explicit exceptions are styles, HTML, and focused platform
 modules recorded in the JSON manifest. They have the same no-growth rule even

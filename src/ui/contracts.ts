@@ -103,17 +103,22 @@ export interface OverlayConfig {
   plateOpacity: number;
 }
 
+/** Optional cloud name detection. The API key is kept by the OS, not here. */
+export interface NameCloudConfig {
+  enabled: boolean;
+  provider: string;
+  baseUrl: string;
+  model: string;
+}
+
 export interface TranslationConfig {
   enableLocalEngine: boolean;
   allowMockFallback: boolean;
-  enableContextAware: boolean;
-  contextLevel: "off" | "memoryOnly" | "memoryAndRecent";
-  contextRecentCount: number;
-  contextBudgetPercent: number;
-  contextSummaryCooldownMs: number;
+  /** Session name table for Chinese and English subtitles. */
+  keepNames: boolean;
+  nameCloud: NameCloudConfig;
   promptMaxSourceChars: number;
   promptMaxContextChars: number;
-  contextBufferSize: number;
   contextResetGapMs: number;
   translateAllOcrText: boolean;
   localEngine: { model: string | null; timeoutMs: number; cpuOnly: boolean };

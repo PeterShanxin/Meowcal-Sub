@@ -85,7 +85,7 @@ fn later_home_settings_stay_on_disk_and_out_of_the_replacement_capture() {
     let mut home = start.clone();
     home.capture_interval_ms += 100;
     home.translation.ocr.engine = Engine::PpOcrV6;
-    home.translation.enable_context_aware = !start.translation.enable_context_aware;
+    home.translation.keep_names = !start.translation.keep_names;
     home.translation.translate_all_ocr_text = !start.translation.translate_all_ocr_text;
     let live = Mutex::new(home.clone());
     let source = "fr-FR".to_string();

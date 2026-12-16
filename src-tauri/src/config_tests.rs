@@ -87,40 +87,58 @@ fn test_translation_config_defaults() {
     let config = TranslationConfig::default();
     assert!(config.enable_local_engine);
     assert!(!config.allow_mock_fallback);
-    assert!(!config.enable_context_aware);
-    assert_eq!(config.context_level, ContextLevel::Off);
-    assert_eq!(config.context_recent_count, 3);
-    assert_eq!(config.context_budget_percent, 15);
-    assert_eq!(config.context_summary_cooldown_ms, 5_000);
+    assert!(config.keep_names);
+    assert!(!config.name_cloud.enabled);
+    assert_eq!(config.name_cloud.provider, "openai");
     assert_eq!(config.prompt_max_source_chars, 300);
     assert_eq!(config.prompt_max_context_chars, 600);
-    assert_eq!(config.context_buffer_size, 12);
     assert_eq!(config.context_reset_gap_ms, 6_000);
 }
 
-// Saved "Keep names consistent" settings, at either level, now run with it off.
+// "Keep names consistent" was forced off while it was rebuilt, and that off
+// value was saved under the old keys. The name table uses a new key, so
+// settings from those releases start with it on.
 #[test]
-fn normalize_turns_keep_names_consistent_off() {
-    for level in [ContextLevel::MemoryOnly, ContextLevel::MemoryAndRecent] {
-        let mut config = TranslationConfig {
-            enable_context_aware: true,
-            context_level: level,
-            ..TranslationConfig::default()
-        };
+fn the_old_forced_off_switch_does_not_carry_over() {
+    let json = r#"{
+        "enableLocalEngine": true,
+        "enableContextAware": false,
+        "contextLevel": "off",
+        "contextBufferSize": 12,
+        "localEngine": {}
+    }"#;
+    let mut config: TranslationConfig = serde_json::from_str(json).unwrap();
+    config.normalize();
+    assert!(config.keep_names);
+    let saved = serde_json::to_string(&config).unwrap();
+    assert!(!saved.contains("enableContextAware"));
+    assert!(!saved.contains("contextBufferSize"));
+}
 
-        config.normalize();
+#[test]
+fn a_saved_off_switch_stays_off() {
+    let config: TranslationConfig =
+        serde_json::from_str(r#"{"keepNames": false, "localEngine": {}}"#).unwrap();
+    assert!(!config.keep_names);
+}
 
-        assert!(!config.enable_context_aware);
-        assert_eq!(config.context_level, ContextLevel::Off);
-    }
+// The key is never part of the settings file.
+#[test]
+fn name_cloud_settings_hold_no_key() {
+    let mut config = TranslationConfig::default();
+    config.name_cloud.enabled = true;
+    let json = serde_json::to_value(&config).unwrap();
+    let cloud = json["nameCloud"].as_object().unwrap();
+    let mut keys: Vec<&str> = cloud.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["baseUrl", "enabled", "model", "provider"]);
 }
 
 #[test]
 fn test_translation_config_serialization() {
     let config = TranslationConfig::default();
     let json = serde_json::to_string(&config).unwrap();
-    assert!(json.contains("enableContextAware"));
-    assert!(json.contains("contextLevel"));
+    assert!(json.contains(r#""keepNames":true"#));
     // The product contract writes the generic engine keys, not the legacy
     // Foundry spellings.
     assert!(json.contains(r#""enableLocalEngine":true"#));
@@ -128,11 +146,8 @@ fn test_translation_config_serialization() {
     assert!(!json.contains("Foundry"));
 
     let deserialized: TranslationConfig = serde_json::from_str(&json).unwrap();
-    assert_eq!(
-        deserialized.enable_context_aware,
-        config.enable_context_aware
-    );
-    assert_eq!(deserialized.context_level, config.context_level);
+    assert_eq!(deserialized.keep_names, config.keep_names);
+    assert_eq!(deserialized.name_cloud, config.name_cloud);
     assert!(deserialized.enable_local_engine);
 }
 
@@ -144,7 +159,7 @@ fn test_translation_config_missing_field_uses_default() {
         "localEngine": {}
     }"#;
     let config: TranslationConfig = serde_json::from_str(json).unwrap();
-    assert!(!config.enable_context_aware);
+    assert!(config.keep_names);
 }
 
 // Persisted settings from releases before the naming cleanup still parse: the
@@ -193,7 +208,7 @@ fn test_legacy_backend_choices_migrate_to_curated_engine() {
 fn a_settings_file_without_the_setting_keeps_the_subtitle_gate() {
     let json = r#"{
         "enableLocalEngine": true,
-        "enableContextAware": true,
+        "keepNames": false,
         "localEngine": { "model": "HY-MT1.5-1.8B-Q4_K_M", "timeoutMs": 30000 },
         "ocr": { "validationStrictness": "moderate" }
     }"#;
@@ -202,7 +217,7 @@ fn a_settings_file_without_the_setting_keeps_the_subtitle_gate() {
 
     assert!(!config.translate_all_ocr_text);
     assert!(!config.local_engine.cpu_only);
-    assert!(config.enable_context_aware);
+    assert!(!config.keep_names);
     assert_eq!(
         config.ocr.validation_strictness,
         ValidationStrictness::Moderate

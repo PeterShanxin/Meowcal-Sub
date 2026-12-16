@@ -5,15 +5,15 @@
 use super::context_leakage::RecentTranslations;
 use super::translation_attempt::{AttemptBudget, AttemptPolicy};
 use super::translation_planner::{ContextTier, TieredOutcome, TieredPlan, TranslationPlanner};
-use crate::config::{ContextLevel, TranslationConfig};
+use crate::config::TranslationConfig;
 use crate::llm::{
-    BackendId, BackendInfo, LocalEngineBackend, MockBackend, ReadyState, TranslationContext,
-    TranslationDiagnostics, TranslationDiagnosticsState, TranslationDisplayState,
-    TranslationOutcome, TranslatorBackend,
+    BackendId, BackendInfo, LocalEngineBackend, MockBackend, ReadyState, TranslationDiagnostics,
+    TranslationDiagnosticsState, TranslationDisplayState, TranslationOutcome, TranslatorBackend,
 };
-use crate::sync_utils::{lock_or_recover, read_or_recover, write_or_recover};
+use crate::names::{NameKind, NameTable, RenderJob, SourceScript};
+use crate::sync_utils::lock_or_recover;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::AppHandle;
 use tokio::time::{timeout, Duration};
@@ -27,9 +27,9 @@ const MAX_TRANSLATION_INPUT_CHARS: usize = 2000;
 const LOCAL_ENGINE_TRANSIENT_MAX_RETRIES: usize = 2;
 const LOCAL_ENGINE_TRANSIENT_RETRY_DELAY_MS: u64 = 600;
 
-// Context-tier progression (degradation on timeout/slow success, effective
-// tier persistence) lives in `llm/translation_planner.rs`; this module owns
-// the tier store, context storage, backend fallback, and display mapping.
+// Context-tier progression (degradation on timeout, effective tier
+// persistence) lives in `llm/translation_planner.rs`; this module owns the
+// tier store, the session name table, backend fallback, and display mapping.
 
 /// Manages available translation backends and fallback selection
 pub struct TranslationManager {
@@ -37,12 +37,28 @@ pub struct TranslationManager {
     backends: Vec<Box<dyn TranslatorBackend>>,
     diagnostics: Arc<Mutex<TranslationDiagnosticsState>>,
     backend_timeout_ms: u64,
-    /// Session translation context (shared across calls)
-    context: Arc<RwLock<TranslationContext>>,
-    /// Effective context tier to use for local engine requests.
+    /// Session name table; `None` while names are off or the language pair
+    /// is not Chinese and English.
+    names: Mutex<Option<NameTable>>,
+    /// Effective hint tier for local engine requests.
     /// Stored as u8 for atomic operations, use ContextTier::from_u8() to read.
     context_tier: AtomicU8,
     recent_translations: Arc<Mutex<RecentTranslations>>,
+    /// When the last subtitle line was recorded; a long gap clears the replay
+    /// evidence in `recent_translations`.
+    last_line_at: Mutex<Option<Instant>>,
+}
+
+fn names_enabled(config: &TranslationConfig) -> bool {
+    config.keep_names
+}
+
+fn initial_tier(config: &TranslationConfig) -> ContextTier {
+    if names_enabled(config) {
+        ContextTier::Full
+    } else {
+        ContextTier::None
+    }
 }
 
 impl TranslationManager {
@@ -58,45 +74,26 @@ impl TranslationManager {
             Box::new(MockBackend::new()),
         ];
 
-        // Initialize context with auto-detected budget
-        let context_budget = Self::detect_context_budget(&config);
-        let context_enabled =
-            config.enable_context_aware && config.context_level != ContextLevel::Off;
-        let context = TranslationContext::new(context_budget, context_enabled);
-        let context_tier = ContextTier::from_config(config.context_level, context_enabled);
+        Self::assemble(config, backends, diagnostics, DEFAULT_BACKEND_TIMEOUT_MS)
+    }
 
+    fn assemble(
+        config: TranslationConfig,
+        backends: Vec<Box<dyn TranslatorBackend>>,
+        diagnostics: Arc<Mutex<TranslationDiagnosticsState>>,
+        backend_timeout_ms: u64,
+    ) -> Self {
+        let context_tier = initial_tier(&config);
         Self {
             config,
             backends,
             diagnostics,
-            backend_timeout_ms: DEFAULT_BACKEND_TIMEOUT_MS,
-            context: Arc::new(RwLock::new(context)),
+            backend_timeout_ms,
+            names: Mutex::new(None),
             context_tier: AtomicU8::new(context_tier as u8),
             recent_translations: Arc::new(Mutex::new(RecentTranslations::default())),
+            last_line_at: Mutex::new(None),
         }
-    }
-
-    /// Detect appropriate context budget based on model
-    fn detect_context_budget(config: &TranslationConfig) -> usize {
-        if config.enable_local_engine {
-            if let Some(ref model) = config.local_engine.model {
-                if let Some(window) = LocalEngineBackend::get_model_context_window(model) {
-                    let percent = (config.context_budget_percent.clamp(5, 30) as f32) / 100.0;
-                    let budget = (window as f32 * percent) as usize;
-                    debug!(
-                        "Context budget from model {}: {} tokens ({}%)",
-                        model,
-                        budget,
-                        (percent * 100.0).round()
-                    );
-                    return budget.clamp(200, 2000);
-                }
-            }
-            debug!("No Foundry Local model configured; using default context budget");
-        }
-
-        debug!("Using default context budget: 500 tokens");
-        500
     }
 
     #[cfg(test)]
@@ -106,19 +103,7 @@ impl TranslationManager {
         diagnostics: Arc<Mutex<TranslationDiagnosticsState>>,
         backend_timeout_ms: u64,
     ) -> Self {
-        let context_enabled =
-            config.enable_context_aware && config.context_level != ContextLevel::Off;
-        let context = TranslationContext::new(500, context_enabled);
-        let context_tier = ContextTier::from_config(config.context_level, context_enabled);
-        Self {
-            config,
-            backends,
-            diagnostics,
-            backend_timeout_ms,
-            context: Arc::new(RwLock::new(context)),
-            context_tier: AtomicU8::new(context_tier as u8),
-            recent_translations: Arc::new(Mutex::new(RecentTranslations::default())),
-        }
+        Self::assemble(config, backends, diagnostics, backend_timeout_ms)
     }
 
     /// List backend status for UI/diagnostics
@@ -230,12 +215,11 @@ impl TranslationManager {
             };
         }
 
-        let context_prompt =
-            if self.config.enable_context_aware && self.config.context_level != ContextLevel::Off {
-                context_prompt.filter(|ctx| !ctx.trim().is_empty())
-            } else {
-                None
-            };
+        let context_prompt = if names_enabled(&self.config) {
+            context_prompt.filter(|ctx| !ctx.trim().is_empty())
+        } else {
+            None
+        };
 
         let input_chars = text.chars().count();
         if input_chars > MAX_TRANSLATION_INPUT_CHARS {
@@ -496,97 +480,88 @@ impl TranslationManager {
         }
     }
 
-    /// Check if text is duplicate (for deduplication in capture loop)
-    pub fn is_duplicate(&self, text: &str) -> bool {
-        if !self.config.enable_context_aware {
-            return false;
+    /// Starts the session name table for this language pair. It stays off
+    /// when the setting is off or the pair is not Chinese and English.
+    pub fn begin_names(&self, source_language: &str, target_language: &str) {
+        let table = names_enabled(&self.config)
+            .then(|| NameTable::for_pair(source_language, target_language))
+            .flatten();
+        if table.is_none() && names_enabled(&self.config) {
+            debug!(
+                source_language,
+                target_language, "Name table off for this language pair"
+            );
         }
-        self.context_read().is_duplicate(text)
+        *lock_or_recover(&self.names) = table;
     }
 
-    /// Record source context and expire replay evidence at the same scene gap.
-    pub fn record_ocr_line(&self, source_text: &str) {
-        if !self.config.enable_context_aware {
-            return;
-        }
-
+    /// Records one captured subtitle line. Returns true when it was a new line
+    /// for the name table (repeats of a line still on screen are skipped).
+    pub fn record_ocr_line(&self, source_text: &str) -> bool {
+        let now = Instant::now();
         let reset_gap = Duration::from_millis(self.config.context_reset_gap_ms as u64);
-        if self.context_write().add_ocr_line(
-            source_text,
-            Instant::now(),
-            self.config.context_buffer_size,
-            self.config.prompt_max_source_chars,
-            reset_gap,
-        ) {
+        let mut last = lock_or_recover(&self.last_line_at);
+        if !reset_gap.is_zero() && last.is_some_and(|at| now.duration_since(at) > reset_gap) {
             lock_or_recover(&self.recent_translations).clear();
         }
+        *last = Some(now);
+        drop(last);
+        lock_or_recover(&self.names)
+            .as_mut()
+            .is_some_and(|table| table.observe(source_text))
     }
 
-    /// Get context prompt to enhance translation request
-    pub fn get_context_prompt(&self) -> Option<String> {
-        if !self.config.enable_context_aware || self.config.context_level == ContextLevel::Off {
+    /// Name hints for this line, as the translation prompt's reference block.
+    pub fn get_context_prompt(&self, source_text: &str) -> Option<String> {
+        if ContextTier::from_u8(self.context_tier.load(Ordering::SeqCst)) == ContextTier::None {
             return None;
         }
+        lock_or_recover(&self.names)
+            .as_ref()
+            .and_then(|table| table.hints_for(source_text))
+    }
 
-        let mut context = self.context_write();
-        let reset_gap = Duration::from_millis(self.config.context_reset_gap_ms as u64);
-        if context.reset_if_stale(Instant::now(), reset_gap) {
-            lock_or_recover(&self.recent_translations).clear();
+    /// The next name waiting for its one rendering.
+    pub(crate) fn next_name_render(&self) -> Option<RenderJob> {
+        lock_or_recover(&self.names).as_mut()?.next_render()
+    }
+
+    /// Stores a name's rendering; `None` leaves the name out of hints.
+    pub(crate) fn finish_name_render(&self, surface: &str, output: Option<&str>) {
+        if let Some(table) = lock_or_recover(&self.names).as_mut() {
+            table.finish_render(surface, output);
         }
-        match ContextTier::from_u8(self.context_tier.load(Ordering::SeqCst)) {
-            ContextTier::Full => context.build_context_prompt_with_recent_limit(
-                self.config.context_recent_count,
-                self.config.prompt_max_context_chars,
-            ),
-            ContextTier::MemoryOnly => {
-                context.build_memory_prompt(self.config.prompt_max_context_chars)
-            }
-            ContextTier::None => None,
+    }
+
+    /// Returns a name to the render queue when the translator was not ready.
+    pub(crate) fn requeue_name_render(&self, surface: &str) {
+        if let Some(table) = lock_or_recover(&self.names).as_mut() {
+            table.requeue(surface);
         }
     }
 
-    /// Check if context needs compression (memory summarization)
-    pub fn needs_context_compression(&self) -> bool {
-        self.context_read().needs_compression()
+    /// Adds names found by cloud detection in `seen`, the lines that were sent.
+    pub(crate) fn add_detected_names(&self, names: &[(String, NameKind)], seen: &str) -> usize {
+        let mut guard = lock_or_recover(&self.names);
+        let Some(table) = guard.as_mut() else {
+            return 0;
+        };
+        names
+            .iter()
+            .filter(|(surface, kind)| table.add_external(surface, *kind, seen))
+            .count()
     }
 
-    /// Get history entries for summarization
-    pub fn get_history_for_summarization(&self) -> Vec<crate::llm::HistoryEntry> {
-        self.context_write().get_history_for_summarization()
+    /// The script of the session's source language when it keeps a name table.
+    pub(crate) fn names_source(&self) -> Option<SourceScript> {
+        lock_or_recover(&self.names).as_ref().map(NameTable::source)
     }
 
-    /// Restore drained history entries (used when summarization fails)
-    pub fn restore_history_entries(&self, entries: Vec<crate::llm::HistoryEntry>) {
-        self.context_write().restore_history_entries(entries);
-    }
-
-    /// Cap history to the current context budget (used on summarization failure)
-    pub fn cap_history_to_budget(&self) {
-        self.context_write().cap_history_to_budget();
-    }
-
-    /// Update context memory with summarized content
-    pub fn update_context_memory(&self, memory: String) {
-        self.context_write().set_memory(memory);
-    }
-
-    /// Reset context (call when capture session ends)
-    pub fn reset_context(&self) {
-        self.context_write().reset();
+    /// Clears replay evidence when the capture region changes. Names stay for
+    /// the whole session.
+    pub fn forget_recent_lines(&self) {
         lock_or_recover(&self.recent_translations).clear();
-    }
-
-    /// Get context usage stats (for diagnostics)
-    pub fn context_usage(&self) -> (usize, usize) {
-        self.context_read().token_usage()
-    }
-
-    fn context_read(&self) -> std::sync::RwLockReadGuard<'_, TranslationContext> {
-        read_or_recover(&self.context)
-    }
-
-    fn context_write(&self) -> std::sync::RwLockWriteGuard<'_, TranslationContext> {
-        write_or_recover(&self.context)
+        *lock_or_recover(&self.last_line_at) = None;
     }
 
     fn backend_by_id(&self, id: BackendId) -> Option<&dyn TranslatorBackend> {
@@ -638,22 +613,16 @@ impl TranslationManager {
             started,
             total_timeout,
         };
-        let history = self
-            .config
-            .enable_context_aware
-            .then(|| Arc::clone(&self.recent_translations));
+        let history = names_enabled(&self.config).then(|| Arc::clone(&self.recent_translations));
+        // Name hints add a few tokens, so a slow line is the engine, not the
+        // hints: keep them on slow successes and drop them only on timeouts.
         let planner =
-            TranslationPlanner::new(attempt_policy, Arc::clone(&self.diagnostics), history);
+            TranslationPlanner::new(attempt_policy, Arc::clone(&self.diagnostics), history)
+                .keep_context_when_slow();
 
-        // Load current tier from atomic storage, and pre-build the memory-only
-        // prompt here (the planner operates on prebuilt prompts only).
+        // The hint block is the same at both context tiers.
         let initial_tier = ContextTier::from_u8(self.context_tier.load(Ordering::SeqCst));
-        let memory_only_prompt = if initial_tier >= ContextTier::MemoryOnly {
-            self.context_read()
-                .build_memory_prompt(self.config.prompt_max_context_chars)
-        } else {
-            None
-        };
+        let memory_only_prompt = full_context_prompt;
 
         let outcome = planner
             .run_tiered_sequence(
@@ -663,7 +632,7 @@ impl TranslationManager {
                     source_language,
                     target_language,
                     full_context_prompt,
-                    memory_only_prompt: memory_only_prompt.as_deref(),
+                    memory_only_prompt,
                     initial_tier,
                     tier_store: &self.context_tier,
                 },

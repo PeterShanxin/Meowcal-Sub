@@ -217,14 +217,14 @@ describe("AppController settings persistence", () => {
   // upgrade must not turn general-text translation on for them.
   it("reads a stored settings object without the toggle as off", async () => {
     const invoke = vi.fn(async (command: string) =>
-      command === "get_settings" ? { translation: { enableContextAware: true } } : undefined,
+      command === "get_settings" ? { translation: { keepNames: false } } : undefined,
     );
     const { controller, snapshots } = createController(invoke as TauriBridgeApi["invoke"]);
 
     await controller.initialize();
 
     expect(snapshots.at(-1)?.settings.translation.translateAllOcrText).toBe(false);
-    expect(snapshots.at(-1)?.settings.translation.enableContextAware).toBe(true);
+    expect(snapshots.at(-1)?.settings.translation.keepNames).toBe(false);
     controller.dispose();
   });
 
@@ -254,7 +254,7 @@ describe("AppController settings persistence", () => {
     const invoke = vi.fn().mockReturnValueOnce(firstWrite).mockResolvedValue(undefined);
     const { controller } = createController(invoke);
 
-    const first = controller.setContinuity(true);
+    const first = controller.setContinuity(false);
     await Promise.resolve();
     await controller.updateOverlay({ fontSize: 40 });
     finishFirst();
@@ -1332,13 +1332,13 @@ describe("settings write recovery", () => {
       .mockRejectedValueOnce(new Error("disk full"))
       .mockResolvedValue(undefined);
     const { controller } = createController(invoke);
-    await controller.setContinuity(true);
+    await controller.setContinuity(false);
     expect(controller.current().settingsSave).toEqual({ kind: "error", message: "disk full" });
-    expect(controller.current().settings.translation.enableContextAware).toBe(true);
+    expect(controller.current().settings.translation.keepNames).toBe(false);
     await controller.saveSettings();
     expect(controller.current().settingsSave).toEqual({ kind: "idle" });
     expect(controller.current().notice).toBeNull();
-    expect(invoke.mock.calls.at(-1)?.[1]?.settings.translation.enableContextAware).toBe(true);
+    expect(invoke.mock.calls.at(-1)?.[1]?.settings.translation.keepNames).toBe(false);
     controller.dispose();
   });
 
@@ -1349,7 +1349,7 @@ describe("settings write recovery", () => {
     });
     const invoke = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
     const { controller } = createController(invoke);
-    const first = controller.setContinuity(true);
+    const first = controller.setContinuity(false);
     const second = controller.setCpuOnly(true);
     await Promise.resolve();
     expect(invoke).toHaveBeenCalledTimes(1);
@@ -1358,7 +1358,7 @@ describe("settings write recovery", () => {
     await Promise.all([first, second]);
     expect(invoke).toHaveBeenCalledTimes(2);
     expect(invoke.mock.calls.at(-1)?.[1]?.settings.translation).toMatchObject({
-      enableContextAware: true,
+      keepNames: false,
       localEngine: { cpuOnly: true },
     });
     expect(controller.current().settingsSave).toEqual({ kind: "idle" });

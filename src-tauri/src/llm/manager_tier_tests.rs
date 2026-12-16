@@ -31,12 +31,9 @@ async fn all_context_tiers_time_out_and_the_chain_falls_back_to_mock() {
 
     let diagnostics = Arc::new(Mutex::new(TranslationDiagnosticsState::default()));
     let manager = TranslationManager::with_backends(config, backends, diagnostics, 500);
-    // Give the tiers context to degrade through: without a memory prompt the
-    // MemoryOnly tier runs uncontexted and breaks out early.
-    manager.update_context_memory("memory".to_string());
 
     let outcome = manager
-        .translate_with_context("你好", "zh-CN", "en-US", Some("session context"))
+        .translate_with_context("你好", "zh-CN", "en-US", Some("你好 翻译成 Hello"))
         .await;
 
     assert_eq!(outcome.backend_used, BackendId::Mock);
@@ -79,10 +76,9 @@ async fn a_degraded_tier_persists_across_translations() {
 
     let diagnostics = Arc::new(Mutex::new(TranslationDiagnosticsState::default()));
     let manager = TranslationManager::with_backends(config, backends, diagnostics, 500);
-    manager.update_context_memory("memory".to_string());
 
     let first = manager
-        .translate_with_context("你好", "zh-CN", "en-US", Some("session context"))
+        .translate_with_context("你好", "zh-CN", "en-US", Some("你好 翻译成 Hello"))
         .await;
     assert_eq!(first.backend_used, BackendId::LocalEngine);
     assert_eq!(first.translated, "first");
@@ -98,7 +94,7 @@ async fn a_degraded_tier_persists_across_translations() {
     );
 
     let second = manager
-        .translate_with_context("你好", "zh-CN", "en-US", Some("session context"))
+        .translate_with_context("你好", "zh-CN", "en-US", Some("你好 翻译成 Hello"))
         .await;
     assert_eq!(second.backend_used, BackendId::LocalEngine);
     assert_eq!(second.translated, "second");

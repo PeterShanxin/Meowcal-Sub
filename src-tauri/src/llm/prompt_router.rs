@@ -123,18 +123,20 @@ fn render_prompt(
     };
 
     let (used_context, prompt) = match (template_language, context) {
+        // HY-MT's terminology-intervention template; the context is name
+        // pairs ("X 翻译成 Y"), one per line.
         (PromptTemplateLanguage::Chinese, Some(ctx)) => (
             true,
             format!(
-                "{ctx}\n参考上面的信息，把下面的文本翻译成{target_label}，\
-                 注意不需要翻译上文，也不要额外解释：\n{clipped_source}"
+                "参考下面的翻译：\n{ctx}\n\n将以下文本翻译为{target_label}，\
+                 注意只需要输出翻译后的结果，不要额外解释：\n{clipped_source}"
             ),
         ),
         (PromptTemplateLanguage::English, Some(ctx)) => (
             true,
             format!(
-                "{ctx}\nBased on the information above, translate the text below into \
-                 {target_label}. Do not translate the context or add explanations:\n\
+                "Refer to the following translations:\n{ctx}\n\nTranslate the following \
+                 segment into {target_label}, without additional explanation.\n\n\
                  {clipped_source}"
             ),
         ),

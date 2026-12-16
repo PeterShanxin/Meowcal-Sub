@@ -53,6 +53,14 @@ describe("settings defaults", () => {
     expect(settingsDefaults).toMatch(/translateAllOcrText: false,/);
   });
 
+  it("agrees with the backend that keeping names is on and cloud detection is off", () => {
+    expect(configRs).toMatch(/keep_names: true,/);
+    expect(settingsDefaults).toMatch(/keepNames: true,/);
+    expect(settingsDefaults).toMatch(/nameCloud: \{ enabled: false,/);
+    expect(mergeSettings({ translation: { nameCloud: { enabled: true } } }).translation.nameCloud)
+      .toEqual({ enabled: true, provider: "openai", baseUrl: "", model: "" });
+  });
+
   it("agrees with the backend that PP-OCRv6 is the default OCR engine", () => {
     expect(configRs).toMatch(/engine: meowcal_core::ocr::Engine::PpOcrV6,/);
     expect(settingsDefaults).toMatch(/engine: "ppOcrV6"/);

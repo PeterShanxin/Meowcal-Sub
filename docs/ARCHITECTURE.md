@@ -109,9 +109,9 @@ observation module own stable cue identity, pending work, the active source and
 display lifetime. `pipeline_translation.rs` runs one inference worker while
 `pipeline_translation/presentation.rs` presents completed cues in FIFO order.
 `TranslationManager`
-owns backend selection, fallback, context storage, and diagnostics;
+owns backend selection, fallback, the session name table, and diagnostics;
 `llm/translation_planner.rs` owns the context-tier progression state machine
-(degradation on timeout/slow success, persisted effective tier) above one
+(degradation on timeout, persisted effective tier) above one
 attempt; `llm/translation_attempt.rs` owns the single-backend attempt/transient-retry
 state machine (request, validation invocation, typed outcome, attempt-level
 diagnostics). `LocalEngineBackend` sends managed HY-MT requests through
@@ -378,7 +378,7 @@ identifiers and storage locations remain independent of the display name.
 | Capture and OCR            | `capture/`, `ocr/` (product policy), `core/src/ocr/` (native recognition), `ocr_language_packs.rs` (Windows pack setup)                                                                                                                                            | Separate capture/OCR services; pipeline orchestrator owns sequencing                                                                                                                         |
 | Subtitle lifecycle | `subtitle_queue.rs`, `subtitle_queue/observation.rs`, `subtitle_timing.rs` | One owner for cue identity, FIFO work and readable presentation |
 | Translation eligibility    | `translation_eligibility.rs`                                                                                                                                                                                          | One owner for whether the pipeline judges subtitle shape; `ocr::BandFilter` and `ocr_gate` read it, neither decides it                                                                       |
-| Translation                | `llm/manager.rs` (selection/fallback/context storage), `llm/translation_planner.rs` (context-tier progression), `llm/translation_attempt.rs` (attempt/retry state machine)                                            | Pipeline service owns attempts and typed outcomes; validators do not own transport                                                                                                           |
+| Translation                | `llm/manager.rs` (selection/fallback/name table), `llm/translation_planner.rs` (context-tier progression), `llm/translation_attempt.rs` (attempt/retry state machine)                                            | Pipeline service owns attempts and typed outcomes; validators do not own transport                                                                                                           |
 | Translation transport      | `core_client` and `llm/core_translation.rs` (managed HY-MT); `llm/transport_http.rs` (compatibility endpoints)                                                                                                                                                                             | Namespace discovery, endpoint URL assembly, and GET/POST dispatch with 404 fallback; no retry/context/validation policy                                                                      |
 | Engine runtime             | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/local_engine.rs` (compatibility façade)                                                           | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                         |
 | Compatibility downloads    | `legacy_translate_locally.rs`                                                                                                                                                                                         | Kept outside normal-mode adapters; legacy/developer compatibility only                                                                                                                       |
@@ -401,11 +401,19 @@ Shared contracts have one owner before parallel decomposition begins:
   Core and interpreted by `core/src/engine_manifest.rs`. Remote refresh is
   disabled. ADR-0002 defines manifest authenticity; ADR-0004 transfers the
   release and implementation boundary to Core.
-- Context safety: `TranslationConfig::normalize` keeps context off
-  (`enableContextAware: false`, `contextLevel: "off"`) for every loaded or saved
-  config, and the **Keep names consistent** switch is disabled, until a name
-  table replaces the context prompt (#243). The context path below stays for that
-  work and runs only from test configs. When enabled,
+- Name table (ADR-0014): with **Keep names consistent** on (`keepNames`, the
+  default) and a Chinese and English pair, `names/` finds people, places,
+  organizations and named things in each new line with dependency-free rules
+  and word lists. `llm/name_rendering.rs` translates each accepted name once,
+  inside a carrier sentence such as 「我叫X。」, during a 700 ms quiet window
+  after the newest line, and reads the rendering back. Prompts then carry only
+  `X 翻译成 Y` pairs for names in the current line, in HY-MT's terminology
+  template, never earlier lines or translations. Optional cloud detection
+  (`name_cloud/`, off by default) sends batches of new lines to an
+  OpenAI-compatible endpoint with the user's own key from the OS credential
+  store; a returned name joins the table only if it appears in the lines that
+  were sent, and the local engine still renders and translates it. The table
+  lives for one session. While the table is on,
   `llm/context_leakage.rs` keeps up to 12 accepted source/target pairs in
   session memory solely for comparison; targets never enter a prompt or disk.
   If a contextual answer repeats a different source's whole translation,
@@ -413,11 +421,9 @@ Shared contracts have one owner before parallel decomposition begins:
   the original deadline, retaining the no-context tier for the session.
   Punctuation and case differences are ignored; unchanged source cues and
   matching fragments inside Unicode words are exempt. CJK answers shorter than
-  four characters require a whole-answer match. Scene gaps expire source context
-  and comparison history before the next prompt is built. Scene age uses the
-  last valid OCR observation independently of history eviction or compression.
-  Reset advances the
-  comparison generation, so an in-flight request from the previous scene cannot
+  four characters require a whole-answer match. A scene gap or a region change
+  clears comparison history when the next line is recorded; names stay for the
+  session. Clearing advances the comparison generation, so an in-flight request from the previous scene cannot
   repopulate history. Even output rejected by the generic validator is
   checked for replay before choosing fallback. Managed contextual length
   rejections retain their raw output and recovery receipt until replay is
