@@ -82,7 +82,7 @@ export class NameCloud extends LitElement {
     if (!this.native()) return;
     try {
       const saved = await window.TauriBridge.invoke<boolean>("name_cloud_key_status", { provider });
-      if (provider === this.keyFor) this.keySaved = saved;
+      if (provider === this.config.provider) this.keySaved = saved;
     } catch {
       if (provider === this.keyFor) this.keySaved = false;
     }
@@ -106,14 +106,16 @@ export class NameCloud extends LitElement {
   }
 
   private async keyAction(command: string, args: Record<string, string>, saved: boolean) {
+    // The provider can change while this runs; the answer belongs to the old one.
+    const provider = this.config.provider;
     this.working = true;
     this.keyFailed = false;
     this.result = undefined;
     try {
       await window.TauriBridge.invoke(command, args);
-      this.keySaved = saved;
+      if (provider === this.config.provider) this.keySaved = saved;
     } catch {
-      this.keyFailed = true;
+      if (provider === this.config.provider) this.keyFailed = true;
     } finally {
       this.working = false;
     }

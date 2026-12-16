@@ -1,6 +1,8 @@
 //! The user's cloud key, kept in Windows Credential Manager under one entry
 //! per provider. It is never written to the settings file or the logs.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 /// Credential Manager target for a provider's key.
 fn target(provider: &str) -> String {
     format!("Meowcal Sub/name-detection/{provider}")
@@ -116,5 +118,14 @@ pub fn load_key(provider: &str) -> Result<Option<String>, String> {
 }
 
 pub fn delete_key(provider: &str) -> Result<(), String> {
-    store::delete(&target(provider))
+    store::delete(&target(provider))?;
+    DELETIONS.fetch_add(1, Ordering::Relaxed);
+    Ok(())
+}
+
+static DELETIONS: AtomicU64 = AtomicU64::new(0);
+
+/// Counts key removals, so a running session can tell that its key went.
+pub fn deletions() -> u64 {
+    DELETIONS.load(Ordering::Relaxed)
 }
