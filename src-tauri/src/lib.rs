@@ -64,6 +64,12 @@ mod pipeline_ocr;
 /// LLM (Large Language Model) - translates text using AI
 pub mod llm;
 
+/// Session name table: keeps names translated the same way within a session
+pub mod names;
+
+/// Optional cloud name detection with the user's own API key
+pub mod name_cloud;
+
 /// Overlay window management - shows floating subtitles
 pub mod overlay;
 

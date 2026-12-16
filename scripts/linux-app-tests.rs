@@ -3,6 +3,8 @@
 
 #[path = "../src-tauri/src/http_port.rs"]
 pub mod http_port;
+#[path = "../src-tauri/src/names/mod.rs"]
+pub mod names;
 #[path = "../src-tauri/src/ocr_corruption.rs"]
 pub mod ocr_corruption;
 #[path = "../src-tauri/src/pipeline_pacing.rs"]
