@@ -180,7 +180,7 @@ export default {
               {
                 summary: "Cloud name check, off by default (unreleased)",
                 details: [
-                  "Only if you turn on **Check names in the cloud** and save your own API key. While it is on, recent subtitle lines go to the provider you chose, under that provider's terms and billing. The key stays in Windows Credential Manager.",
+                  "Only if you turn on **Check names in the cloud** and save your own API key. While it is on, recent subtitle lines go to the provider you chose, under that provider's terms and billing. With **Translate any text** on, that is any text read in the selected region. The key stays in Windows Credential Manager.",
                 ],
               },
               {
