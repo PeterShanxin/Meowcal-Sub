@@ -66,12 +66,12 @@ The reviewer confirms evidence, release channel and historical actor authority. 
 
 ## Pilot inventory (2026-12-15)
 
-No issue in either repository is opted in yet, so no clock has started. [Sub 1 #530](https://github.com/PeterShanxin/Meowcal-Sub/issues/530) is a technical candidate: [PR #544](https://github.com/PeterShanxin/Meowcal-Sub/pull/544) is included in v0.16.0 and its [x64 and ARM64 cross-volume tests](https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/48945439536) passed. [Fresh x64 setup](https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/49001075787) passed with redirected settings and ModelScope fallback. Formal maintainer acceptance is still needed.
+[Sub 1 #530](https://github.com/PeterShanxin/Meowcal-Sub/issues/530) is opted in: [PR #544](https://github.com/PeterShanxin/Meowcal-Sub/pull/544) is included in v0.16.0 and v0.16.1, and its [x64 and ARM64 cross-volume tests](https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/48945439536) passed. [Fresh x64 setup](https://github.com/PeterShanxin/Meowcal-Sub/actions/runs/49001075787) passed with redirected settings and ModelScope fallback. The maintainer accepted it and applied the opt-in label on 2026-12-15, so the reminder is due from 2027-01-14 and closure can come no earlier than 2027-02-13. No other issue in either repository is opted in.
 
 [Sub 1 #531](https://github.com/PeterShanxin/Meowcal-Sub/issues/531) remains open and ineligible: [#545](https://github.com/PeterShanxin/Meowcal-Sub/pull/545) improves diagnostics; [#558](https://github.com/PeterShanxin/Meowcal-Sub/pull/558) verifies x64 OCR pack fallback. ARM64 full fallback coverage is not established, and optional Snapdragon NPU remains GitHub-only in [v0.16.1](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.1). Website/updater downloads are distinct from first-run setup.
 
 ## Activation
 
-Sub 1 is active: both labels exist, `DELAYED_CLOSURE_WRITES` is `enabled` and the workflow runs daily. Nothing is reminded or closed until a maintainer records an approval in the ledger and applies the opt-in label to an issue; #530 is the first candidate once it is formally accepted.
+Sub 1 is active: both labels exist, `DELAYED_CLOSURE_WRITES` is `enabled` and the workflow runs daily. Nothing is reminded or closed until a maintainer records an approval in the ledger and applies the opt-in label to an issue; #530 is the first opted-in issue.
 
 Sub 2 needs its own workflow that runs this code at a pinned Sub 1 commit with Sub 2's own token.
