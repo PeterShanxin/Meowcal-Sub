@@ -283,6 +283,6 @@ export class NameCloud extends LitElement {
 
   protected render() {
     if (!this.native() || !this.config.enabled) return nothing;
-    return html`<div class="list">${this.fields()}</div>`;
+    return this.fields();
   }
 }

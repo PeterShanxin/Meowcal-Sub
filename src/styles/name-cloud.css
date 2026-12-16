@@ -1,7 +1,16 @@
-/* The cloud service card sits under its own heading in Translation settings. */
+/* The cloud service rows continue the Names list under the switch that turns them on,
+   set in a little so they read as that switch's settings. */
 
 meowcal-name-cloud {
-  display: block;
+  display: contents;
+}
+
+.list-row + meowcal-name-cloud > .list-row:first-child {
+  border-top: 1px solid var(--line);
+}
+
+meowcal-name-cloud > .list-row {
+  padding-inline-start: 32px;
 }
 
 .text-input {

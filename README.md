@@ -140,11 +140,11 @@ With the upcoming Core, Automatic measures two short translations on each eligib
 
 | Stays on your PC | Uses the network |
 | --- | --- |
-| Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, subtitle reader packs you choose to download, Windows recognition-language installation when needed, application update checks/downloads, feedback you send, optional usage statistics, and optional cloud name recognition |
+| Capture of the selected region, OCR, translation inference, and the overlay | Engine/model setup or repair downloads, subtitle reader packs you choose to download, Windows recognition-language installation when needed, application update checks/downloads, feedback you send, optional usage statistics, and optional cloud AI name recognition |
 
 Capture, recognition, and translation run locally. The feedback form previews what will appear in your public GitHub issue, including Markdown, inline screenshots and files you choose to share. The app and Windows versions are included unless you clear them. Selected private attachments and diagnostics are encrypted for maintainers; the service deletes its encrypted copy 30 days after the issue closes.
 
-**Cloud name recognition is off by default (upcoming release).** Under **Settings → Translation → Names**, you can turn on **Name recognition with a cloud LLM** (beta) with your own API key from OpenAI, Anthropic, DeepSeek, Google Gemini or another OpenAI-compatible service. While it is on, recent subtitle lines go to that provider, under its terms and billing. With **Translate any text** on, that is any text read in the selected region. The key is kept in Windows Credential Manager, not in the settings file.
+**Cloud AI name recognition is off by default (upcoming release).** Under **Settings → Translation → Names**, you can turn on **Improve name recognition with cloud AI** (beta) with your own API key from OpenAI, Anthropic, DeepSeek, Google Gemini or another OpenAI-compatible service. While it is on, recent subtitle lines go to that provider, under its terms and billing. With **Translate any text** on, that is any text read in the selected region. The key is kept in Windows Credential Manager, not in the settings file.
 
 **Usage statistics are off by default.** From v0.16.1, the installer and portable versions can share statistics, but only if you opt in. The Microsoft Store version does not share them yet. In **Settings → Privacy**, choose **Usage details** to see the fields and preview any pending summary. The counts help us decide which languages, readers and reliability issues to work on first.
 

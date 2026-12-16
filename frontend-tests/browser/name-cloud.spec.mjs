@@ -62,7 +62,7 @@ async function open(page) {
 
 test("cloud name detection keeps the key out of settings and checks it", async ({ page }) => {
   const stored = await open(page);
-  const cloud = page.getByRole("switch", { name: /Name recognition with a cloud LLM/ });
+  const cloud = page.getByRole("switch", { name: /Improve name recognition with cloud AI/ });
   await expect(cloud).not.toBeChecked();
   await expect(page.getByText(/recent text it reads goes to that provider/)).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Provider" })).toHaveCount(0);
@@ -71,8 +71,10 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   await expect.poll(() => stored().translation.nameCloud.enabled).toBe(true);
   const model = page.getByRole("combobox", { name: "Model" });
   await expect(model).toHaveAttribute("placeholder", "gpt-6-luna");
-  // The provider card stands apart from the switches above it.
-  await expect(page.getByRole("heading", { name: "Cloud service" })).toBeVisible();
+  // The provider rows join the Names group, under the switch that shows them.
+  await expect(
+    page.locator(".list").filter({ has: cloud }).getByRole("combobox", { name: "Provider" }),
+  ).toBeVisible();
   const check = page.getByRole("button", { name: "Check", exact: true });
   await expect(check).toHaveCount(0);
 
@@ -125,7 +127,7 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   });
 
   await cloud.uncheck();
-  await expect(page.getByRole("heading", { name: "Cloud service" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Provider" })).toHaveCount(0);
   await page.getByRole("switch", { name: /^Keep names consistent/ }).uncheck();
   await expect(cloud).toHaveCount(0);
 });

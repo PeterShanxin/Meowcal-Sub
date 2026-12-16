@@ -173,12 +173,13 @@ async function captureViews(page, configFile) {
     .click();
   await expect(page.getByRole("switch", { name: /保持名称一致/ })).toBeEnabled();
   await screenshot("09-names.png");
-  const cloud = page.getByRole("switch", { name: /云端 LLM 辅助名称识别/ });
+  const cloud = page.getByRole("switch", { name: /用云 AI 优化名称识别/ });
   await cloud.check();
   await expect(page.getByRole("combobox", { name: "服务商" })).toHaveValue("openai");
   await expect(page.getByRole("textbox", { name: "API 密钥" })).toBeEditable();
+  // Start the shot at the Names heading, so the whole group is in view.
   await cloud.evaluate((node) =>
-    (node.closest("label") ?? node).scrollIntoView({ block: "start" }),
+    (node.closest(".list")?.previousElementSibling ?? node).scrollIntoView({ block: "start" }),
   );
   await screenshot("10-name-cloud.png");
   await cloud.uncheck();

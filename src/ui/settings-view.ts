@@ -222,7 +222,7 @@ function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateRe
       ${
         cloud
           ? switchRow(
-              t("Name recognition with a cloud LLM"),
+              t("Improve name recognition with cloud AI"),
               t(
                 "Finds more names with your own API key. While on, recent text it reads goes to that provider.",
               ),
@@ -234,24 +234,24 @@ function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateRe
             )
           : nothing
       }
-    </div>
-    ${
-      cloud && nameCloud.enabled
-        ? html`<h2 class="group-label">${t("Cloud service")}</h2>
-            <meowcal-name-cloud
+      ${
+        cloud && nameCloud.enabled
+          ? html`<meowcal-name-cloud
               .config=${nameCloud}
               @name-cloud-change=${(event: CustomEvent<NameCloudConfig>) =>
                 actions.onNames({ nameCloud: event.detail })}
             ></meowcal-name-cloud>`
-        : nothing
-    }
+          : nothing
+      }
+    </div>
   `;
 }
 
 function renderTranslation(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   return html`
+    <div class="list">${renderProfile(snapshot, actions)}</div>
+    <h2 class="group-label">${t("What to translate")}</h2>
     <div class="list">
-      ${renderProfile(snapshot, actions)}
       ${switchRow(
         t("Translate any text"),
         t("Pages, apps, and games, not just subtitles"),
