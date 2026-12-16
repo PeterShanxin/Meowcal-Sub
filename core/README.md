@@ -110,7 +110,7 @@ lines and boxes. Each entry contains `detection` and `recognition` scores in
 does not apply client subtitle policy to these results.
 
 PP-OCRv6 resizes internally and reports boxes in the frame's own pixels.
-Unreleased: Engine and model transfers use an inactivity timeout instead of a
+Since Core 0.3.5, engine and model transfers use an inactivity timeout instead of a
 per-transfer deadline. Core retains partial files and retries temporary failures
 up to twice. It checks the returned byte range before appending and verifies the
 finished artifact against the shipped size and SHA-256 before installation.
