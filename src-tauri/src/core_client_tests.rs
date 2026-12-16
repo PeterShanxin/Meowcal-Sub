@@ -112,44 +112,41 @@ fn reviewed_runtime_requires_matching_metadata_and_digests() {
     let license = root.join("LICENSE");
     std::fs::write(&executable, b"reviewed core").expect("write executable");
     std::fs::write(&license, b"license").expect("write license");
-    let metadata = serde_json::json!({
+    let executable_hash = "13e6c61fdaaf4ccc906a8ce4173f63aee0e94eb72a04990e4acd98861e3fca3f";
+    let license_hash = "cc1d3b0234846714b0aeda6cc34b057b4305bb83dd447fb88f816efeb59a4e96";
+    let mut metadata = serde_json::json!({
         "schemaVersion": 1,
         "coreVersion": CORE_VERSION,
         "apiVersion": API_VERSION,
         "os": "windows",
         "architecture": if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" },
         "executable": "meowcal-core.exe",
-        "executableSha256": super::config::sha256_file(&executable).expect("hash executable"),
+        "executableSha256": executable_hash,
         "license": "LICENSE",
-        "licenseSha256": super::config::sha256_file(&license).expect("hash license")
+        "licenseSha256": license_hash
     });
-    std::fs::write(root.join("meowcal-core.json"), format!("{metadata}\n"))
-        .expect("write metadata");
-    let executable_hash = metadata["executableSha256"]
-        .as_str()
-        .expect("trusted executable hash");
-    let license_hash = metadata["licenseSha256"]
-        .as_str()
-        .expect("trusted license hash");
-    validate_reviewed_resource(&executable, executable_hash, license_hash)
-        .expect("reviewed resource is valid");
-    std::fs::write(&executable, b"unreviewed same-version core").expect("replace executable");
-    let mut replacement_metadata = metadata.clone();
-    replacement_metadata["executableSha256"] = super::config::sha256_file(&executable)
-        .expect("hash replacement")
-        .into();
-    std::fs::write(
-        root.join("meowcal-core.json"),
-        format!("{replacement_metadata}\n"),
-    )
-    .expect("replace adjacent metadata");
-    assert!(validate_reviewed_resource(&executable, executable_hash, license_hash).is_err());
-    std::fs::remove_file(root.join("meowcal-core.json")).expect("remove metadata");
-    assert!(
-        validate_reviewed_resource(&executable, executable_hash, license_hash)
-            .expect_err("missing metadata must reject the reviewed pin")
-            .starts_with("CORE_RELEASE_METADATA_MISSING")
-    );
+    let manifest = root.join("meowcal-core.json");
+    std::fs::write(&manifest, metadata.to_string()).expect("write metadata");
+    let verify = || validate_reviewed_resource(&executable, executable_hash, license_hash);
+    verify().expect("reviewed resource is valid");
+    std::fs::write(&license, b"License").expect("alter license");
+    assert!(verify()
+        .unwrap_err()
+        .starts_with("CORE_RELEASE_RESOURCE_MISMATCH"));
+    std::fs::write(&license, b"license").expect("restore license");
+    std::fs::write(&executable, b"Reviewed core").expect("alter executable");
+    assert!(verify()
+        .unwrap_err()
+        .starts_with("CORE_RELEASE_RESOURCE_MISMATCH"));
+    metadata["executableSha256"] = super::config::sha256_file(&executable).unwrap().into();
+    std::fs::write(&manifest, metadata.to_string()).expect("replace adjacent metadata");
+    assert!(verify()
+        .unwrap_err()
+        .starts_with("CORE_RELEASE_METADATA_INVALID"));
+    std::fs::remove_file(manifest).expect("remove metadata");
+    assert!(verify()
+        .unwrap_err()
+        .starts_with("CORE_RELEASE_METADATA_MISSING"));
     let _ = std::fs::remove_dir_all(root);
 }
 

@@ -1,7 +1,5 @@
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{Manager, Runtime};
@@ -272,18 +270,11 @@ pub(super) fn validate_reviewed_resource(
 pub(super) fn sha256_file(path: &Path) -> Result<String, String> {
     let mut file = File::open(path)
         .map_err(|error| format!("CORE_RELEASE_RESOURCE_MISSING: {}: {error}", path.display()))?;
-    let mut hasher = Sha256::new();
-    let mut buffer = [0_u8; 8192];
-    loop {
-        let read = file
-            .read(&mut buffer)
-            .map_err(|error| format!("CORE_RELEASE_RESOURCE_READ: {}: {error}", path.display()))?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-    }
-    Ok(format!("{:x}", hasher.finalize()))
+    // Keep the startup verification buffer smaller than Core's model hashing buffer.
+    let mut buffer = vec![0; 128 * 1024];
+    let digest = meowcal_core::sha256::digest_reader_with_buffer(&mut file, &mut buffer)
+        .map_err(|error| format!("CORE_RELEASE_RESOURCE_READ: {}: {error}", path.display()))?;
+    Ok(meowcal_core::sha256::encode_hex(&digest))
 }
 
 fn is_sha256(value: &str) -> bool {

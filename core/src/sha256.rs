@@ -13,7 +13,18 @@ pub fn digest_file_hex(path: &Path) -> Result<String, String> {
 }
 
 pub fn digest_reader(reader: &mut impl Read) -> Result<[u8; 32], String> {
-    platform::digest_reader(reader)
+    digest_reader_with_buffer(reader, &mut vec![0; BUFFER_SIZE])
+}
+
+/// Use caller-provided storage when the default model verification buffer is too large.
+pub fn digest_reader_with_buffer(
+    reader: &mut impl Read,
+    bytes: &mut [u8],
+) -> Result<[u8; 32], String> {
+    if bytes.is_empty() {
+        return Err("HASH_READ: empty buffer".to_string());
+    }
+    platform::digest_reader(reader, bytes)
 }
 
 pub fn encode_hex(digest: &[u8; 32]) -> String {
@@ -28,11 +39,14 @@ pub fn encode_hex(digest: &[u8; 32]) -> String {
 
 #[cfg(target_os = "windows")]
 mod platform {
-    use super::{Read, BUFFER_SIZE};
+    use super::Read;
     use windows::Security::Cryptography::Core::{HashAlgorithmNames, HashAlgorithmProvider};
     use windows::Security::Cryptography::CryptographicBuffer;
 
-    pub fn digest_reader(reader: &mut impl Read) -> Result<[u8; 32], String> {
+    pub(super) fn digest_reader(
+        reader: &mut impl Read,
+        bytes: &mut [u8],
+    ) -> Result<[u8; 32], String> {
         let algorithm = HashAlgorithmNames::Sha256()
             .map_err(|error| format!("HASH_NATIVE_ALGORITHM: {error}"))?;
         let provider = HashAlgorithmProvider::OpenAlgorithm(&algorithm)
@@ -40,10 +54,9 @@ mod platform {
         let hash = provider
             .CreateHash()
             .map_err(|error| format!("HASH_NATIVE_CREATE: {error}"))?;
-        let mut bytes = vec![0_u8; BUFFER_SIZE];
         loop {
             let count = reader
-                .read(&mut bytes)
+                .read(bytes)
                 .map_err(|error| format!("HASH_READ: {error}"))?;
             if count == 0 {
                 break;
@@ -70,15 +83,17 @@ mod platform {
 
 #[cfg(not(target_os = "windows"))]
 mod platform {
-    use super::{Read, BUFFER_SIZE};
+    use super::Read;
     use sha2::{Digest, Sha256};
 
-    pub fn digest_reader(reader: &mut impl Read) -> Result<[u8; 32], String> {
+    pub(super) fn digest_reader(
+        reader: &mut impl Read,
+        bytes: &mut [u8],
+    ) -> Result<[u8; 32], String> {
         let mut hasher = Sha256::new();
-        let mut bytes = vec![0_u8; BUFFER_SIZE];
         loop {
             let count = reader
-                .read(&mut bytes)
+                .read(bytes)
                 .map_err(|error| format!("HASH_READ: {error}"))?;
             if count == 0 {
                 break;
@@ -130,6 +145,14 @@ mod tests {
             assert_eq!(encode_hex(&native), expected);
             assert_eq!(native, software);
         }
+    }
+
+    #[test]
+    fn caller_buffer_must_allow_progress_and_hash_only_bytes_read() {
+        assert!(digest_reader_with_buffer(&mut &b"abc"[..], &mut []).is_err());
+        let mut bytes = [0xff; 2];
+        let digest = digest_reader_with_buffer(&mut &b"abc"[..], &mut bytes).unwrap();
+        assert_eq!(digest, software_digest_reader(&mut &b"abc"[..]).unwrap());
     }
 
     #[test]
