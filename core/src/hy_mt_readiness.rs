@@ -24,11 +24,13 @@ pub(super) async fn default_ready(
     ensure_ready_with_policy(runtime, deadline, timeout, cpu_locked(), progress).await
 }
 
-// ARM64 CPU traces usually finish loading in seconds 1–3. Check more often
-// there, while keeping the initial and slow-start request rates bounded.
+// CPU loads on the measured Windows hosts often miss the one-second probe
+// by a few milliseconds. Bound the faster checks to seconds 1–3.
 fn health_poll_interval(backend: Backend, elapsed: Duration) -> Duration {
-    if cfg!(all(windows, target_arch = "aarch64"))
-        && backend == Backend::Cpu
+    if cfg!(all(
+        windows,
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )) && backend == Backend::Cpu
         && (Duration::from_secs(1)..Duration::from_secs(3)).contains(&elapsed)
     {
         Duration::from_millis(125)
@@ -152,10 +154,16 @@ mod tests {
                 probes.push(elapsed.as_millis());
             }
             assert_eq!(probes[..2], [500, 1000]);
-            if cfg!(all(windows, target_arch = "aarch64")) && backend == Backend::Cpu {
-                let loaded_ms = 1286;
-                let next = probes.iter().find(|&&ms| ms >= loaded_ms).unwrap();
-                assert!(*next - loaded_ms <= 125);
+            if cfg!(all(
+                windows,
+                any(target_arch = "x86_64", target_arch = "aarch64")
+            )) && backend == Backend::Cpu
+            {
+                for loaded_ms in [1001, 1055, 1286, 2999] {
+                    let next = probes.iter().find(|&&ms| ms >= loaded_ms).unwrap();
+                    assert!(*next - loaded_ms <= 125);
+                }
+                assert_eq!(probes[2], 1125);
                 assert!(probes.iter().filter(|&&ms| ms <= 3000).count() <= 18);
                 assert!(probes.windows(2).all(|p| p[0] < 3000 || p[1] - p[0] == 500));
             } else {
