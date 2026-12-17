@@ -302,6 +302,19 @@ fn occupied_preferred_port_selects_another_loopback_port() {
 }
 
 #[test]
+fn only_the_primary_cpu_worker_with_default_wait_settings_can_sleep_earlier() {
+    let cpu = Some(Backend::Cpu);
+    let measured = cfg!(all(windows, target_arch = "x86_64"));
+    assert_eq!(shorten_idle_spin(cpu, |_| false), measured);
+    for worker in [None, Some(Backend::Gpu), Some(Backend::Npu)] {
+        assert!(!shorten_idle_spin(worker, |_| false));
+    }
+    for explicit in ["KMP_BLOCKTIME", "KMP_LIBRARY", "OMP_WAIT_POLICY"] {
+        assert!(!shorten_idle_spin(cpu, |key| key == explicit));
+    }
+}
+
+#[test]
 fn automatic_backend_preserves_api_1_status_and_launch_arguments() {
     let manifest = EngineManifest::shipped().unwrap();
     let aarch64 = manifest.runtime_for(Architecture::Aarch64).unwrap();
