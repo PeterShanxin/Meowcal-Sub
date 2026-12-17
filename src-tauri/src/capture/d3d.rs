@@ -21,6 +21,37 @@ use windows::Win32::System::WinRT::Direct3D11::{
     CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess,
 };
 
+/// Create only the adapter device while Core loads. No monitor, capture
+/// item or pixels are available to this job. Its result belongs to one Start.
+#[derive(Debug)]
+pub struct DeviceWarmup(tokio::task::JoinHandle<Result<ID3D11Device>>);
+
+impl DeviceWarmup {
+    pub(crate) fn begin() -> Self {
+        Self(tokio::task::spawn_blocking(create_d3d_device))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn failed() -> Self {
+        Self(tokio::spawn(async { Err(windows::core::Error::empty()) }))
+    }
+
+    pub(crate) async fn finish(mut self) -> Option<ID3D11Device> {
+        let device = (&mut self.0).await.ok()?.ok()?;
+        // The adapter could have changed during a long model load.
+        unsafe { device.GetDeviceRemovedReason() }.ok()?;
+        Some(device)
+    }
+}
+
+impl Drop for DeviceWarmup {
+    fn drop(&mut self) {
+        // Abort queued work. A driver call already in progress can finish
+        // independently and its unclaimed device will be dropped.
+        self.0.abort();
+    }
+}
+
 /// Create a D3D11 device with the specified driver type
 ///
 /// # Arguments

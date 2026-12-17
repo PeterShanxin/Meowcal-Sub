@@ -1,6 +1,7 @@
 //! Start, Cancel, failure and Stop commit under SessionLifecycle.control.
 use crate::active_session::{ActiveSession, StartedSession};
 use crate::app_state::AppState;
+use crate::capture::DeviceWarmup;
 use crate::capture_target::{CaptureMonitor, CaptureSelection, TargetError};
 use crate::config::CaptureRegion;
 use crate::display_session;
@@ -50,6 +51,7 @@ pub enum Preparation {
     Warming {
         id: String,
         selected: CaptureSelection,
+        device: Option<DeviceWarmup>,
         since: Instant,
     },
     Failed {
@@ -69,11 +71,9 @@ impl Preparation {
     }
 
     fn opening(&self, id: &str) -> Result<(), StartError> {
-        if matches!(self, Self::Opening(current) if current == id) {
-            Ok(())
-        } else {
-            Err(cancelled())
-        }
+        matches!(self, Self::Opening(current) if current == id)
+            .then_some(())
+            .ok_or_else(cancelled)
     }
 
     async fn cancel(
@@ -274,11 +274,10 @@ async fn prepare(
     let ready = gate.await;
     let mut pending = control.lock().await;
     pending.opening(request_id)?;
-    let selected = async {
-        ready?;
-        open.await
+    let selected = match ready {
+        Ok(()) => open.await,
+        Err(error) => Err(error),
     }
-    .await
     .inspect_err(|_| {
         pending.clear();
         hide();
@@ -286,6 +285,7 @@ async fn prepare(
     *pending = Preparation::Warming {
         id: request_id.to_owned(),
         selected,
+        device: None,
         since: Instant::now(),
     };
     Ok(())

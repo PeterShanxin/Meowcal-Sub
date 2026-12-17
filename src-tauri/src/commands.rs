@@ -118,6 +118,7 @@ pub async fn make_engine_ready(
     state: State<'_, AppState>,
 ) -> Result<LocalEngineStatus, String> {
     let config = state.loaded_config().await?.translation.local_engine;
+    state.session_lifecycle.warm_capture_device();
     let progress = std::sync::Arc::new(move |message: String| {
         let _ = tauri::Emitter::emit(&app, "engine-ready-progress", message);
     });

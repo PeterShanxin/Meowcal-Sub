@@ -1,17 +1,4 @@
-// =============================================================================
-// GRAPHICS_CAPTURE.RS - Windows.Graphics.Capture Screen Capture
-// =============================================================================
-// This file implements screen capture using the Windows.Graphics.Capture API.
-// Unlike the GDI-based capture in win32.rs, this API can capture:
-// - Hardware-accelerated video content (YouTube, Netflix, etc.)
-// - DirectX games
-// - Any content rendered by the GPU
-//
-// Features:
-// - Persistent capture session (no flashing border on each frame)
-// - Border disabled (requires Windows 10 2004+)
-// - Efficient frame grabbing from pre-allocated pool
-// =============================================================================
+//! Persistent Windows.Graphics.Capture sessions for GPU-rendered content.
 
 use super::d3d;
 use super::frame::read_texture_region;
@@ -70,7 +57,7 @@ impl ScreenCaptureSession {
     ///
     /// This sets up all the D3D11 resources and starts the capture session.
     /// The border is disabled where Windows allows it (build 20348 or later).
-    pub fn new(monitor: &CaptureMonitor) -> Result<Self, CaptureError> {
+    fn new(monitor: &CaptureMonitor, device: Option<ID3D11Device>) -> Result<Self, CaptureError> {
         info!("Creating persistent screen capture session...");
 
         // Check if Graphics Capture is supported
@@ -80,8 +67,8 @@ impl ScreenCaptureSession {
             ));
         }
 
-        // Create D3D device
-        let d3d_device = d3d::create_d3d_device()
+        let d3d_device = device
+            .map_or_else(d3d::create_d3d_device, Ok)
             .map_err(|e| CaptureError::D3DError(format!("Failed to create D3D device: {}", e)))?;
 
         let d3d_context = unsafe {
@@ -366,12 +353,19 @@ lazy_static::lazy_static! {
 /// Initialize the global capture session.
 /// Call this once when starting translation.
 pub fn init_capture_session(monitor: &CaptureMonitor) -> Result<(), CaptureError> {
+    init_with_device(monitor, None)
+}
+
+pub(crate) fn init_with_device(
+    monitor: &CaptureMonitor,
+    device: Option<ID3D11Device>,
+) -> Result<(), CaptureError> {
     let mut session = lock_or_recover(&CAPTURE_SESSION);
     if session
         .as_ref()
         .is_none_or(|session| &session.monitor != monitor)
     {
-        *session = Some(ScreenCaptureSession::new(monitor)?);
+        *session = Some(ScreenCaptureSession::new(monitor, device)?);
     }
     Ok(())
 }
@@ -446,10 +440,6 @@ pub fn capture_region_graphics(
     drop(session);
 
     // Otherwise create a one-shot session
-    let mut session = ScreenCaptureSession::new(monitor)?;
+    let mut session = ScreenCaptureSession::new(monitor, None)?;
     session.capture_region(region)
 }
-
-// =============================================================================
-// TESTS
-// =============================================================================

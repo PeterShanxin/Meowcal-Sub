@@ -21,6 +21,7 @@ pub(crate) fn launch(
     session_id: u64,
     config: AppConfig,
     mut ocr: crate::ocr::ReadingSession,
+    device: Option<windows::Win32::Graphics::Direct3D11::ID3D11Device>,
 ) {
     let pipeline_clock = Arc::clone(&state.pipeline_clock);
     let scale_factor = selection.monitor.scale_factor;
@@ -111,7 +112,7 @@ pub(crate) fn launch(
         let mut last_capture_region: Option<CaptureRegion> = None;
         let mut notices = crate::pipeline_notices::Notices::new();
 
-        let use_persistent = match capture::init_capture_session(&selection.monitor) {
+        let use_persistent = match capture::init_with_device(&selection.monitor, device) {
             Ok(_) => {
                 info!("✅ Persistent capture session initialized");
                 true

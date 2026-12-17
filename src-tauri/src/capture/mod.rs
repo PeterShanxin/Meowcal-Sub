@@ -13,6 +13,8 @@ mod frame;
 mod graphics_capture;
 mod win32;
 
+pub use d3d::DeviceWarmup;
+
 // Re-export the GDI capture for fallback
 pub use win32::capture_region;
 
@@ -24,6 +26,7 @@ pub use graphics_capture::is_graphics_capture_supported;
 pub use graphics_capture::capture_with_session;
 pub use graphics_capture::close_capture_session;
 pub use graphics_capture::init_capture_session;
+pub(crate) use graphics_capture::init_with_device;
 
 use thiserror::Error;
 
