@@ -114,11 +114,21 @@ fn oversized_and_tiny_images_are_brought_into_bounds() {
         height,
         data: vec![0; width * height * 3],
     };
-    let large = within_bounds(&image(4000, 500));
+    let large = within_bounds(image(4000, 500));
     // Python rounds 2000 / 32 = 62.5 to 62.
     assert_eq!((large.width, large.height), (1984, 256));
-    let small = within_bounds(&image(300, 10));
+    let small = within_bounds(image(300, 10));
     assert_eq!((small.width, small.height), (896, 32));
+}
+
+#[test]
+fn an_in_bounds_strip_keeps_the_same_pixel_buffer() {
+    let bytes: Vec<_> = (0..=255).cycle().take(960 * 156 * 4).collect();
+    let strip = Bgr::from_bgra(&bytes, 960, 156);
+    let pixels = strip.data.as_ptr();
+    let bounded = within_bounds(strip);
+    assert_eq!((bounded.width, bounded.height), (960, 156));
+    assert_eq!(bounded.data.as_ptr(), pixels);
 }
 
 #[test]

@@ -112,7 +112,7 @@ async fn real_pack_models_match_their_dictionaries() {
         for frame in frames.iter().filter(|frame| frame.lang == language) {
             let bytes =
                 std::fs::read(spike().join("frames").join(format!("{}.bgra", frame.id))).unwrap();
-            let image = within_bounds(&Bgr::from_bgra(&bytes, 1280, 720));
+            let image = within_bounds(Bgr::from_bgra(&bytes, 1280, 720));
             let crops: Vec<_> = engine
                 .detect(&image)
                 .unwrap()
@@ -178,7 +178,7 @@ async fn real_pack_korean_survives_upgrades_and_rollback_and_reads_nine_frames()
     for frame in frames.iter().filter(|f| f.lang == "ko") {
         let bytes =
             std::fs::read(spike().join("frames").join(format!("{}.bgra", frame.id))).unwrap();
-        let bounded = within_bounds(&Bgr::from_bgra(&bytes, 1280, 720));
+        let bounded = within_bounds(Bgr::from_bgra(&bytes, 1280, 720));
         let crops: Vec<_> = engine
             .detect(&bounded)
             .unwrap()
