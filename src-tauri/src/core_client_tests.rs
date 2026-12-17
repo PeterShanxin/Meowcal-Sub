@@ -236,14 +236,7 @@ fn waiting_status_timeout_does_not_interrupt_the_active_request() {
 #[tokio::test]
 #[ignore = "requires MEOWCAL_CORE_EXECUTABLE pointing to a built Core"]
 async fn real_core_handshake_status_and_shutdown() {
-    let storage = std::env::temp_dir().join(format!(
-        "meowcal-sub-core-contract-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("system clock")
-            .as_nanos()
-    ));
+    let storage = std::env::temp_dir().join(format!("meowcal-core-{}", uuid::Uuid::new_v4()));
     register_headless(Some(storage.clone()), Vec::new()).expect("register real Core");
 
     let _shutdown = scopeguard::guard((), |_| shutdown_owned());
@@ -282,8 +275,17 @@ async fn real_core_active_completion_cancel_preserves_warm_process() {
     assert!(status.ready);
     let pid = owned_pid().expect("owned Core PID");
 
+    // A fast GPU can finish in less than the old 250 ms sleep.
+    let (sent, written) = tokio::sync::oneshot::channel();
+    {
+        let mut slot = TRANSLATION.get().unwrap().lock().unwrap();
+        slot.as_mut().expect("warm transport").completion_written = Some(sent);
+    }
     let first = tokio::spawn(complete(completion_request(&status.model), 90_000));
-    tokio::time::sleep(Duration::from_millis(250)).await;
+    tokio::time::timeout(Duration::from_secs(5), written)
+        .await
+        .expect("first completion must start")
+        .expect("request must reach Core");
     assert!(!first.is_finished(), "first completion must be active");
     first.abort();
     assert!(first.await.expect_err("caller cancellation").is_cancelled());

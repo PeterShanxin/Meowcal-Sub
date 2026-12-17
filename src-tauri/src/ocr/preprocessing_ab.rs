@@ -17,6 +17,7 @@
 // ```powershell
 // $env:MEOWCAL_OCR_AB_FRAME = "D:\tmp\subtitle-frame.png"
 // $env:MEOWCAL_OCR_AB_LANG  = "zh-CN"   # optional, this is the default
+// $env:MEOWCAL_CORE_EXECUTABLE = "D:\reviewed\meowcal-core.exe"
 // cargo test --lib preprocessing_variants -- --ignored --nocapture
 // ```
 //
@@ -67,6 +68,12 @@ async fn preprocessing_variants_over_a_captured_frame() {
     let target = std::env::var("MEOWCAL_OCR_AB_FRAME")
         .expect("set MEOWCAL_OCR_AB_FRAME to a captured frame or a directory of them");
     let language = std::env::var("MEOWCAL_OCR_AB_LANG").unwrap_or_else(|_| "zh-CN".to_string());
+    let storage = std::env::temp_dir().join(format!("meowcal-ocr-ab-{}", uuid::Uuid::new_v4()));
+    let _cleanup = scopeguard::guard(storage.clone(), |path| {
+        crate::core_client::shutdown_owned();
+        let _ = std::fs::remove_dir_all(path);
+    });
+    crate::core_client::register_headless(Some(storage), Vec::new()).expect("register Core");
     let ocr = CoreOcr::with_language(&language)
         .unwrap_or_else(|e| panic!("OCR engine for {language}: {e}"));
 
