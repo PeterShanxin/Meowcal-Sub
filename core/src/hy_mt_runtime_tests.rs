@@ -382,3 +382,18 @@ fn automatic_backend_preserves_api_1_status_and_launch_arguments() {
         assert_eq!(args, expected, "{backend:?} / {}", spec.id);
     }
 }
+
+#[test]
+fn only_the_primary_cpu_worker_defaults_to_a_short_openmp_wait() {
+    let wait = |primary| {
+        let command = worker_command(std::path::Path::new("bin/worker"), primary).unwrap();
+        let mut env = command.get_envs();
+        env.find_map(|(k, v)| (k == "KMP_BLOCKTIME").then(|| v.unwrap().to_owned()))
+    };
+    for primary in [None, Some(Backend::Npu), Some(Backend::Gpu)] {
+        assert_eq!(wait(primary), None);
+    }
+    let inherited = ["KMP_BLOCKTIME", "OMP_WAIT_POLICY"].map(std::env::var_os);
+    let short = cfg!(all(windows, target_arch = "aarch64")) && inherited == [None, None];
+    assert_eq!(wait(Some(Backend::Cpu)), short.then(|| "1".into()));
+}

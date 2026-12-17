@@ -227,7 +227,7 @@ fn start_owned_backend(
         schedule,
     );
     info!("HY-MT launch policy: {}", policy.backend.as_str());
-    let child = spawn_backend(&executable, args, policy.backend == Backend::Npu)?;
+    let child = spawn_backend(&executable, args, Some(policy.backend))?;
     *owned = Some(OwnedRuntime {
         child,
         config: runtime.clone(),
@@ -238,26 +238,44 @@ fn start_owned_backend(
 }
 
 fn spawn_owned(executable: &std::path::Path, args: Vec<String>) -> Result<Child, String> {
-    spawn_backend(executable, args, false)
+    // Recovery uses a separate single-thread worker.
+    spawn_backend(executable, args, None)
 }
 
-fn spawn_backend(
+fn worker_command(
     executable: &std::path::Path,
-    args: Vec<String>,
-    npu: bool,
-) -> Result<Child, String> {
+    primary: Option<Backend>,
+) -> Result<Command, String> {
     let log_dir = executable
         .parent()
         .ok_or_else(|| "HY-MT runtime path has no parent directory".to_string())?;
     let mut command = Command::new(executable);
-    if npu {
+    if primary == Some(Backend::Npu) {
         // Use the signed DSP beside the worker. Preserve the consumer's app-local
         // or Microsoft Store VCLibs path, which can provide the required CRT.
         command.env("ADSP_LIBRARY_PATH", log_dir);
         command.env_remove("GGML_BACKEND_PATH");
     }
+    // The ARM64 CPU worker otherwise spends about 200 ms spinning after
+    // each reply. Leave explicit OpenMP policies and other processes alone.
+    if cfg!(all(windows, target_arch = "aarch64"))
+        && primary == Some(Backend::Cpu)
+        && std::env::var_os("KMP_BLOCKTIME").is_none()
+        && std::env::var_os("OMP_WAIT_POLICY").is_none()
+    {
+        command.env("KMP_BLOCKTIME", "1");
+    }
+    command.current_dir(log_dir);
+    Ok(command)
+}
+
+fn spawn_backend(
+    executable: &std::path::Path,
+    args: Vec<String>,
+    primary: Option<Backend>,
+) -> Result<Child, String> {
+    let mut command = worker_command(executable, primary)?;
     command
-        .current_dir(log_dir)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
