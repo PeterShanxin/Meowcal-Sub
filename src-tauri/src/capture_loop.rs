@@ -38,7 +38,7 @@ pub(crate) fn launch(
     } = config;
     crate::core_client::idle::capture_started();
     *lock_or_recover(&state.is_running) = true;
-    let recognition_mode = crate::ocr::RecognitionMode::from_config(&translation_config);
+    let mut recognition = crate::ocr::CaptureOcr::new(&translation_config);
     let strictness = translation_config.ocr.validation_strictness;
     let min_chars = strictness.min_significant_chars();
     let eligibility = translation_config.eligibility();
@@ -160,6 +160,7 @@ pub(crate) fn launch(
                 .unwrap_or(false)
             {
                 debug!("Capture region changed, clearing recent lines");
+                recognition.reset();
                 translation_manager.forget_recent_lines();
                 activity.interrupt();
                 translator.reset();
@@ -181,6 +182,7 @@ pub(crate) fn launch(
             ) {
                 CaptureAttemptResult::Success(result) => result,
                 CaptureAttemptResult::RetryAfterDelay => {
+                    recognition.reset();
                     activity.interrupt();
                     sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
                     continue;
@@ -221,14 +223,12 @@ pub(crate) fn launch(
             }
 
             let ocr_started = Instant::now();
-            let frame_data = &capture_result.data;
-            let (frame_width, frame_height) = (capture_result.width, capture_result.height);
             let Some(ocr_result) = crate::session_lifecycle::until_stopped(
                 crate::diagnostic_artifacts::capture(
                     session_id,
                     token.capture_id,
                     &capture_result,
-                    recognition_mode.recognize(&ocr.client, frame_data, frame_width, frame_height),
+                    recognition.recognize(&ocr.client, &capture_result),
                 ),
                 &mut stop_rx,
             )
@@ -361,6 +361,7 @@ pub(crate) fn launch(
             sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
         }
 
+        drop(recognition);
         translation_workers.stop().await;
         if pipeline_clock.is_session_current(session_id) {
             let stopped_token = pipeline_clock.next_capture(session_id);

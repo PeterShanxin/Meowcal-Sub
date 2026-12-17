@@ -44,6 +44,7 @@ pub use language::normalize_language_tag;
 pub use preprocessing::*;
 pub use reader::{ReaderChoice, ReaderMode, ReaderStatus};
 pub(crate) use reader::{ReaderPlan, ReadingSession};
+pub(crate) use recognition_mode::CaptureOcr;
 pub use recognition_mode::RecognitionMode;
 
 use thiserror::Error;

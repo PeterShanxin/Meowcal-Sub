@@ -14,8 +14,10 @@
 // =============================================================================
 
 use super::{CoreOcr, OcrError, OcrResult, PreprocessingConfig};
+use crate::capture::CaptureResult;
 use crate::config::TranslationConfig;
 use meowcal_core::ocr::Engine;
+use std::time::{Duration, Instant};
 
 /// The recognition settings that decide which path a frame takes.
 ///
@@ -140,6 +142,85 @@ fn without_small_lines(result: OcrResult) -> OcrResult {
     OcrResult::with_boxes(lines, boxes, result.frame_width)
 }
 
+/// One reading per active capture loop. Keep every observation in the band
+/// filter and translation pipeline, including empty frames and held subtitles.
+pub(crate) struct CaptureOcr {
+    mode: RecognitionMode,
+    last: Option<Reading>,
+}
+
+struct Reading {
+    worker: (u32, u8),
+    started: Instant,
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+    result: OcrResult,
+}
+
+impl Reading {
+    fn matches(&self, worker: (u32, u8), frame: &CaptureResult, now: Instant) -> bool {
+        // Periodically exercise the reader even on an indefinitely paused frame.
+        self.worker == worker
+            && now.duration_since(self.started) < Duration::from_secs(1)
+            && (self.width, self.height) == (frame.width, frame.height)
+            && self.pixels == frame.data
+    }
+}
+
+impl CaptureOcr {
+    pub(crate) fn new(config: &TranslationConfig) -> Self {
+        Self {
+            mode: RecognitionMode::from_config(config),
+            last: None,
+        }
+    }
+
+    pub(crate) fn reset(&mut self) {
+        self.last = None;
+    }
+
+    pub(crate) async fn recognize(
+        &mut self,
+        client: &CoreOcr,
+        frame: &CaptureResult,
+    ) -> Result<OcrResult, (OcrError, &'static str)> {
+        // Cover a 3120 × 156 strip without retaining a full display. Diagnostics
+        // and reader evaluation need a real reader request for each sample.
+        let worker = if self.mode.white_glyphs_first
+            && frame.data.len() <= 2 * 1024 * 1024
+            && !cfg!(feature = "ocr-reader-eval")
+            && !crate::logging_settings::verbose()
+        {
+            client.embedded_worker()
+        } else {
+            None
+        };
+        let started = Instant::now();
+        if let (Some(last), Some(worker)) = (&self.last, worker) {
+            if last.matches(worker, frame, started) {
+                return Ok(last.result.clone());
+            }
+        }
+        self.reset();
+        let result = self
+            .mode
+            .recognize(client, &frame.data, frame.width, frame.height)
+            .await?;
+        if let Some(worker) = worker {
+            self.last = Some(Reading {
+                worker,
+                started,
+                width: frame.width,
+                height: frame.height,
+                pixels: frame.data.clone(),
+                result: result.clone(),
+            });
+        }
+        Ok(result)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,6 +232,28 @@ mod tests {
             width: 100.0,
             height,
         }
+    }
+
+    #[test]
+    fn repeated_subtitle_needs_the_same_pixels_shape_and_live_reader() {
+        let started = Instant::now();
+        let worker = (31, 2);
+        let last = Reading {
+            worker,
+            started,
+            width: 2,
+            height: 1,
+            pixels: vec![0; 8],
+            result: OcrResult::empty(),
+        };
+        let mut next = CaptureResult::new(vec![0; 8], 2, 1);
+        assert!(last.matches(worker, &next, started + Duration::from_millis(999)));
+        assert!(!last.matches(worker, &next, started + Duration::from_secs(1)));
+        assert!(!last.matches((32, 2), &next, started));
+        assert!(!last.matches((31, 4), &next, started));
+        assert!(!last.matches(worker, &CaptureResult::new(vec![0; 8], 1, 2), started));
+        next.data[7] = 1;
+        assert!(!last.matches(worker, &next, started));
     }
 
     #[test]

@@ -79,6 +79,13 @@ pub(crate) fn initialize_reader(
     .map(|result| result.resolved_language)
 }
 
+/// A busy or dead reader needs the normal request and recovery path.
+pub(crate) fn live_ocr_pid() -> Option<u32> {
+    let mut slot = OCR.get()?.try_lock().ok()?;
+    let process = slot.as_mut()?;
+    (!process.has_exited().ok()?).then(|| process.pid())
+}
+
 pub async fn ocr_recognize(
     params: OcrRecognizeParams,
     payload: Vec<u8>,
