@@ -45,16 +45,16 @@ overlay. No subtitle file, cloud account, or API key is needed for normal use.
 - **GitHub installer: newest updates first.** Choose the x64 or ARM64 installer below.
 - **Portable ZIP: no installation.** Extract the ZIP and run the app.
 
-**Public beta · v0.16.1** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.1).
+**Public beta · v0.17.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.17.0).
 
 | Your PC | Installer |
 | --- | --- |
-| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_x64-setup.exe)** |
-| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_arm64-setup.exe)** |
+| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.17.0/Meowcal.Sub_0.17.0_x64-setup.exe)** |
+| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.17.0/Meowcal.Sub_0.17.0_arm64-setup.exe)** |
 
-Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_arm64-portable.zip).
+Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.17.0/Meowcal.Sub_0.17.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.17.0/Meowcal.Sub_0.17.0_arm64-portable.zip).
 
-Mainland China mirror: installer [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_arm64-setup.exe), portable [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_arm64-portable.zip), [`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.16.1/SHA256SUMS.txt). Same signed files as GitHub; use them when GitHub is slow or unreachable.
+Mainland China mirror: installer [x64](https://dl.shanxin.dev/meowcal-sub/v0.17.0/Meowcal.Sub_0.17.0_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.17.0/Meowcal.Sub_0.17.0_arm64-setup.exe), portable [x64](https://dl.shanxin.dev/meowcal-sub/v0.17.0/Meowcal.Sub_0.17.0_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.17.0/Meowcal.Sub_0.17.0_arm64-portable.zip), [`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.17.0/SHA256SUMS.txt). Same signed files as GitHub; use them when GitHub is slow or unreachable.
 
 MSI installers and `SHA256SUMS.txt` are on the release page. For newer versions,
 use [the latest application release](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest).

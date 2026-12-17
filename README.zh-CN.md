@@ -44,16 +44,16 @@
 - **GitHub 安装版：更新最先到。** 想第一时间用新版，选下方对应的 x64 或 ARM64 安装包。
 - **便携版：解压即用。** 不用安装，下载下面对应的 ZIP 就能运行。
 
-**公开测试版 · v0.16.1** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.16.1)。
+**公开测试版 · v0.17.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.17.0)。
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_x64-setup.exe)** |
-| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_arm64-setup.exe)** |
+| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.17.0/Meowcal.Sub_0.17.0_x64-setup.exe)** |
+| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.17.0/Meowcal.Sub_0.17.0_arm64-setup.exe)** |
 
-便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.16.1/Meowcal.Sub_0.16.1_arm64-portable.zip).
+便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.17.0/Meowcal.Sub_0.17.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.17.0/Meowcal.Sub_0.17.0_arm64-portable.zip).
 
-国内镜像：安装包 [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_arm64-setup.exe)，便携版 [x64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.16.1/Meowcal.Sub_0.16.1_arm64-portable.zip)，[`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.16.1/SHA256SUMS.txt)。和 GitHub 上是同一批签名文件，GitHub 打不开或很慢时用它。
+国内镜像：安装包 [x64](https://dl.shanxin.dev/meowcal-sub/v0.17.0/Meowcal.Sub_0.17.0_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.17.0/Meowcal.Sub_0.17.0_arm64-setup.exe)，便携版 [x64](https://dl.shanxin.dev/meowcal-sub/v0.17.0/Meowcal.Sub_0.17.0_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.17.0/Meowcal.Sub_0.17.0_arm64-portable.zip)，[`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.17.0/SHA256SUMS.txt)。和 GitHub 上是同一批签名文件，GitHub 打不开或很慢时用它。
 
 MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 更新版本请看[最新应用发布页](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest)。
