@@ -110,13 +110,26 @@ impl PpOcr {
         width: u32,
         height: u32,
     ) -> Result<NativeResult, OcrError> {
+        self.recognize_frame(bytes, width, height)
+    }
+
+    pub(crate) fn recognize_frame(
+        &self,
+        frame: impl AsRef<[u8]>,
+        width: u32,
+        height: u32,
+    ) -> Result<NativeResult, OcrError> {
+        let bytes = frame.as_ref();
         let expected = frame_bytes(width, height, width.saturating_mul(4))?;
         if bytes.len() != expected {
             return Err(OcrError::Frame(
                 "byte length does not match dimensions".into(),
             ));
         }
-        let bounded = within_bounds(Bgr::from_bgra(bytes, width as usize, height as usize));
+        let bounded = bounded_bgra(bytes, width as usize, height as usize);
+        // The service owns a frame of up to 64 MiB. Free that input before
+        // allocating the detector tensors. Borrowed callers retain their bytes.
+        drop(frame);
         let found = self.detect(&bounded)?;
         let crops: Vec<Bgr> = found.iter().map(|text| crop(&bounded, text)).collect();
         let read = self.recognize(&crops)?;
@@ -243,22 +256,21 @@ fn recognition_error(message: String) -> OcrError {
     OcrError::Recognition(message)
 }
 
-/// Resize into `MIN_SIDE..=MAX_SIDE`, rounding both sides to multiples of 32
-/// whenever a resize happens.
-fn within_bounds(mut bounded: Bgr) -> Bgr {
-    let fit = |ratio: f64, current: &Bgr| {
-        let side = |value: usize| detect::round_to_32((value as f64 * ratio) as usize).max(32);
-        current.resize(side(current.width), side(current.height))
+/// Use the same pixel centres and rounded dimensions as converting to BGR
+/// before resizing. In-bounds inputs need only the alpha removal pass.
+fn bounded_bgra(bytes: &[u8], width: usize, height: usize) -> Bgr {
+    let longest = width.max(height);
+    let shortest = width.min(height);
+    // Fitting the long side also brings the short side to at least 32.
+    let ratio = if longest > MAX_SIDE {
+        MAX_SIDE as f64 / longest as f64
+    } else if shortest < MIN_SIDE {
+        MIN_SIDE as f64 / shortest as f64
+    } else {
+        return Bgr::from_bgra(bytes, width, height);
     };
-    let longest = bounded.width.max(bounded.height);
-    if longest > MAX_SIDE {
-        bounded = fit(MAX_SIDE as f64 / longest as f64, &bounded);
-    }
-    let shortest = bounded.width.min(bounded.height);
-    if shortest < MIN_SIDE {
-        bounded = fit(MIN_SIDE as f64 / shortest as f64, &bounded);
-    }
-    bounded
+    let fit = |n: usize| detect::round_to_32((n as f64 * ratio) as usize).max(32);
+    Bgr::resize_bgra(bytes, (width, height), (fit(width), fit(height)))
 }
 
 /// The box's pixels, turned upright when it is much taller than wide.
