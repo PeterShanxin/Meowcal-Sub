@@ -105,7 +105,7 @@ export default {
               "Reads the selected screen region with the built-in PP-OCRv6 recognizer, or Windows OCR if you choose it.",
           },
           {
-            term: "Keep captured and translated words off cloud services",
+            term: "Translate on your PC by default",
             detail: "Runs OCR and Tencent HY-MT translation on your PC.",
           },
           {
@@ -136,12 +136,12 @@ export default {
         heading: "Privacy",
         highlights: [
           {
-            title: "Subtitles and video are not uploaded",
-            body: "Capture, text recognition, translation, and the overlay all run on your PC.",
+            title: "Local by default",
+            body: "Screen capture, OCR, and translation run on your PC. Optional cloud AI name recognition (Beta) is off by default. If you enable it with your own key, recent recognized text goes to your chosen provider. With Translate any text on, this can include non-subtitle text.",
           },
           {
             title: "Online only when needed",
-            body: "To download the engine, models, and reader packs, check for updates, or send feedback you choose to send.",
+            body: "For setup downloads, updates, feedback you send, usage statistics you opt in to on eligible versions, or cloud AI name recognition you enable.",
           },
           {
             title: "Usage statistics are off by default",
@@ -178,7 +178,7 @@ export default {
                 ],
               },
               {
-                summary: "Cloud AI name recognition (beta), off by default (unreleased)",
+                summary: "Cloud AI name recognition (Beta), off by default where available",
                 details: [
                   "Only if you turn on **Improve name recognition with cloud AI** (beta) and save your own API key. While it is on, recent subtitle lines go to the provider you chose, under that provider's terms and billing. With **Translate any text** on, that is any text read in the selected region. The key stays in Windows Credential Manager.",
                 ],
@@ -194,7 +194,7 @@ export default {
             ],
           },
         ],
-        body: "After setup, OCR and translation run on your PC without uploading the video or subtitle text, unless you turn on cloud AI name recognition. For offline viewing, download the video too. Default logs contain timings and support codes; the optional Verbose setting also saves captures and subtitle text locally.",
+        body: "After setup, OCR and translation run on your PC. Optional cloud AI name recognition sends recent recognized text, not video or screenshots. For offline viewing, download the video too. Default logs contain timings and support codes; the optional Verbose setting also saves captures and subtitle text locally.",
       },
       {
         type: "columns",
@@ -236,7 +236,7 @@ export default {
           },
           {
             q: "Is it free?",
-            a: "Yes. Meowcal Sub is open source under AGPL-3.0-only. It needs no account, API key, subscription, or per-translation fee.",
+            a: "Yes. Meowcal Sub is open source under AGPL-3.0-only. Local translation needs no account, API key, subscription, or per-translation fee. Optional cloud AI name recognition requires your own provider key.",
           },
           {
             q: "Can it translate web pages or slides?",
