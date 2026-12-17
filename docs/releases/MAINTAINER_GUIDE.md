@@ -17,6 +17,33 @@ release workflow. This guide does not grant publication permissions.
 - [Product site](../../site/README.md): public download links and release-page
   updates.
 
+## Routine app release: build once, publish the tested draft
+
+1. Freeze the app version, the exact merged commit, and the separate Store
+   package version. Finalize both release-note locales before running
+   `release.yml` once to create the production draft. Record the tag/SHA, run,
+   and build flags for each channel.
+2. Verify the draft manifest, SHA-256, and updater signatures for both
+   architectures. Run the applicable native clean-install and upgrade checks
+   on the exact draft artifacts. Record tested-file hashes and the native
+   acceptance results. If Store tests require a disposable test signature,
+   retain the original unsigned package and record its hash before signing.
+3. Compare the uploaded asset names, sizes, and authenticated GitHub SHA-256
+   digests with the checksum manifest and the tested files. If a digest is
+   missing or differs, read the actual attachment and resolve the discrepancy
+   before promotion. Do not download a second complete set solely to rehash
+   files already verified, and do not treat a digest as a substitute for
+   signature or native installation checks.
+4. Promote the same draft assets without rebuilding. Check that GitHub's
+   stable Latest release resolves to the new tag and that its versioned
+   downloads and updater manifest are live. Keep Store submission separate:
+   check the live auto-sync setting and verify the Store package version,
+   privacy/listing copy, and both certification fields before submitting.
+
+A standalone preflight is for changes to packaging, runners, or signing, or
+for deliberately testing an untagged candidate. Do not run it routinely
+before a production draft or publish its ZIPs in place of production assets.
+
 ## Release notes and delivery contract
 
 - Before drafting notes or preparing an app release, read
