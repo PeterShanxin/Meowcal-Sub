@@ -142,12 +142,15 @@ fn without_small_lines(result: OcrResult) -> OcrResult {
     OcrResult::with_boxes(lines, boxes, result.frame_width)
 }
 
-/// One reading per active capture loop. Keep every observation in the band
-/// filter and translation pipeline, including empty frames and held subtitles.
+/// One reader per capture loop. The band filter and translation pipeline
+/// still see every observation, including empty frames and held subtitles.
 pub(crate) struct CaptureOcr {
     mode: RecognitionMode,
-    last: Option<Reading>,
+    recent: Vec<Reading>,
 }
+
+const PIXEL_BUDGET: usize = 2 * 1024 * 1024;
+const REFRESH_AFTER: Duration = Duration::from_secs(1);
 
 struct Reading {
     worker: (u32, u8),
@@ -158,26 +161,67 @@ struct Reading {
     result: OcrResult,
 }
 
-impl Reading {
-    fn matches(&self, worker: (u32, u8), frame: &CaptureResult, now: Instant) -> bool {
-        // Periodically exercise the reader even on an indefinitely paused frame.
-        self.worker == worker
-            && now.duration_since(self.started) < Duration::from_secs(1)
-            && (self.width, self.height) == (frame.width, frame.height)
-            && self.pixels == frame.data
-    }
-}
-
 impl CaptureOcr {
     pub(crate) fn new(config: &TranslationConfig) -> Self {
         Self {
             mode: RecognitionMode::from_config(config),
-            last: None,
+            recent: Vec::new(),
         }
     }
 
     pub(crate) fn reset(&mut self) {
-        self.last = None;
+        self.recent.clear();
+    }
+
+    fn lookup(
+        &mut self,
+        worker: Option<(u32, u8)>,
+        frame: &CaptureResult,
+        now: Instant,
+    ) -> Option<OcrResult> {
+        // A hit must not postpone the next real read, even on a paused video.
+        self.recent.retain(|item| {
+            Some(item.worker) == worker
+                && now.duration_since(item.started) < REFRESH_AFTER
+                && (item.width, item.height) == (frame.width, frame.height)
+                && item.pixels.len() == frame.data.len()
+        });
+        self.recent
+            .iter()
+            .rev()
+            .find(|item| item.pixels == frame.data)
+            .map(|item| item.result.clone())
+    }
+
+    fn remember(
+        &mut self,
+        worker: (u32, u8),
+        frame: &CaptureResult,
+        started: Instant,
+        result: &OcrResult,
+    ) {
+        // A/B/A backgrounds can reuse A. Keep B as well only when both fit
+        // in the original pixel budget. Lookup removed other shapes.
+        let limit = if frame.data.len() <= PIXEL_BUDGET / 2 {
+            2
+        } else {
+            1
+        };
+        let pixels = if self.recent.len() == limit {
+            let mut pixels = self.recent.remove(0).pixels;
+            pixels.clone_from(&frame.data);
+            pixels
+        } else {
+            frame.data.clone()
+        };
+        self.recent.push(Reading {
+            worker,
+            started,
+            width: frame.width,
+            height: frame.height,
+            pixels,
+            result: result.clone(),
+        });
     }
 
     pub(crate) async fn recognize(
@@ -185,10 +229,9 @@ impl CaptureOcr {
         client: &CoreOcr,
         frame: &CaptureResult,
     ) -> Result<OcrResult, (OcrError, &'static str)> {
-        // Cover a 3120 × 156 strip without retaining a full display. Diagnostics
-        // and reader evaluation need a real reader request for each sample.
+        // Diagnostics and reader evaluation need a real request for each sample.
         let worker = if self.mode.white_glyphs_first
-            && frame.data.len() <= 2 * 1024 * 1024
+            && frame.data.len() <= PIXEL_BUDGET
             && !cfg!(feature = "ocr-reader-eval")
             && !crate::logging_settings::verbose()
         {
@@ -197,29 +240,24 @@ impl CaptureOcr {
             None
         };
         let started = Instant::now();
-        if let (Some(last), Some(worker)) = (&self.last, worker) {
-            if last.matches(worker, frame, started) {
-                return Ok(last.result.clone());
-            }
+        if let Some(reading) = self.lookup(worker, frame, started) {
+            return Ok(reading);
         }
-        self.reset();
         let result = self
             .mode
             .recognize(client, &frame.data, frame.width, frame.height)
-            .await?;
-        if let Some(worker) = worker {
-            self.last = Some(Reading {
-                worker,
-                started,
-                width: frame.width,
-                height: frame.height,
-                pixels: frame.data.clone(),
-                result: result.clone(),
-            });
+            .await
+            .inspect_err(|_| self.reset())?;
+        if let Some(worker) = worker.filter(|_| started.elapsed() < REFRESH_AFTER) {
+            self.remember(worker, frame, started, &result);
         }
         Ok(result)
     }
 }
+
+#[cfg(test)]
+#[path = "recent_readings_tests.rs"]
+mod recent_readings_tests;
 
 #[cfg(test)]
 mod tests {
@@ -232,28 +270,6 @@ mod tests {
             width: 100.0,
             height,
         }
-    }
-
-    #[test]
-    fn repeated_subtitle_needs_the_same_pixels_shape_and_live_reader() {
-        let started = Instant::now();
-        let worker = (31, 2);
-        let last = Reading {
-            worker,
-            started,
-            width: 2,
-            height: 1,
-            pixels: vec![0; 8],
-            result: OcrResult::empty(),
-        };
-        let mut next = CaptureResult::new(vec![0; 8], 2, 1);
-        assert!(last.matches(worker, &next, started + Duration::from_millis(999)));
-        assert!(!last.matches(worker, &next, started + Duration::from_secs(1)));
-        assert!(!last.matches((32, 2), &next, started));
-        assert!(!last.matches((31, 4), &next, started));
-        assert!(!last.matches(worker, &CaptureResult::new(vec![0; 8], 1, 2), started));
-        next.data[7] = 1;
-        assert!(!last.matches(worker, &next, started));
     }
 
     #[test]
