@@ -88,6 +88,55 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_failed_crop_releases_the_staging_texture_for_the_next_selection() {
+        use windows::Win32::Graphics::Direct3D11::{
+            D3D11_CPU_ACCESS_READ, D3D11_SUBRESOURCE_DATA, D3D11_USAGE_STAGING,
+        };
+        use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
+
+        let device = crate::capture::d3d::create_d3d_device().unwrap();
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: 3,
+            Height: 2,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
+            Usage: D3D11_USAGE_STAGING,
+            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+            ..Default::default()
+        };
+        let pixels: Vec<u8> = (0..24).collect();
+        let data = D3D11_SUBRESOURCE_DATA {
+            pSysMem: pixels.as_ptr().cast(),
+            SysMemPitch: 12,
+            ..Default::default()
+        };
+        let mut texture = None;
+        // SAFETY: the initial data covers both rows and the device copies it here.
+        let context = unsafe {
+            device
+                .CreateTexture2D(&desc, Some(&data), Some(&mut texture))
+                .unwrap();
+            device.GetImmediateContext().unwrap()
+        };
+        let texture = texture.unwrap();
+        let read = |region| read_texture_region(&context, &texture, &region);
+        assert!(matches!(
+            read(CaptureRegion::new(2, 1, 2, 1)),
+            Err(CaptureError::InvalidRegion(_))
+        ));
+        assert_eq!(
+            read(CaptureRegion::new(2, 1, 1, 1)).unwrap(),
+            pixels[20..24]
+        );
+        assert_eq!(read(CaptureRegion::new(0, 0, 3, 2)).unwrap(), pixels);
+    }
+
+    #[test]
     fn rejects_invalid_regions_and_mappings() {
         let mut frame = [0u8; 64];
         let mut mapped = D3D11_MAPPED_SUBRESOURCE {
