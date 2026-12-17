@@ -18,6 +18,15 @@ pub fn digest_file_hex(path: &Path) -> Result<String, String> {
 }
 
 pub fn digest_reader(reader: &mut impl Read) -> Result<[u8; 32], String> {
+    // With SHA extensions the existing sha2 dependency can consume the
+    // read buffer directly. Keep WinRT on other Windows processors.
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    if std::is_x86_feature_detected!("sha")
+        && std::is_x86_feature_detected!("ssse3")
+        && std::is_x86_feature_detected!("sse4.1")
+    {
+        return sha2_reader(reader);
+    }
     platform::digest_reader(reader)
 }
 
@@ -75,27 +84,13 @@ mod platform {
 
 #[cfg(not(target_os = "windows"))]
 mod platform {
-    use super::{Read, BUFFER_SIZE};
-    use sha2::{Digest, Sha256};
-
-    pub fn digest_reader(reader: &mut impl Read) -> Result<[u8; 32], String> {
-        let mut hasher = Sha256::new();
-        let mut bytes = vec![0_u8; BUFFER_SIZE];
-        loop {
-            let count = reader
-                .read(&mut bytes)
-                .map_err(|error| format!("HASH_READ: {error}"))?;
-            if count == 0 {
-                break;
-            }
-            hasher.update(&bytes[..count]);
-        }
-        Ok(hasher.finalize().into())
+    pub(super) fn digest_reader(reader: &mut impl super::Read) -> Result<[u8; 32], String> {
+        super::sha2_reader(reader)
     }
 }
 
-#[cfg(test)]
-fn software_digest_reader(reader: &mut impl Read) -> Result<[u8; 32], String> {
+#[cfg(any(test, not(target_os = "windows"), target_arch = "x86_64"))]
+fn sha2_reader(reader: &mut impl Read) -> Result<[u8; 32], String> {
     use sha2::{Digest, Sha256};
 
     let mut hasher = Sha256::new();
@@ -130,10 +125,13 @@ mod tests {
                 "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             ),
         ] {
-            let native = digest_reader(&mut Cursor::new(input)).unwrap();
-            let software = software_digest_reader(&mut Cursor::new(input)).unwrap();
-            assert_eq!(encode_hex(&native), expected);
-            assert_eq!(native, software);
+            let actual = digest_reader(&mut Cursor::new(input)).unwrap();
+            assert_eq!(encode_hex(&actual), expected);
+            assert_eq!(
+                actual,
+                platform::digest_reader(&mut Cursor::new(input)).unwrap()
+            );
+            assert_eq!(actual, sha2_reader(&mut Cursor::new(input)).unwrap());
         }
     }
 
@@ -143,10 +141,7 @@ mod tests {
 
         let mut short = Cursor::new(b"ab").chain(Cursor::new(b"c"));
         let actual = digest_reader(&mut short).unwrap();
-        assert_eq!(
-            actual,
-            software_digest_reader(&mut Cursor::new(b"abc")).unwrap()
-        );
+        assert_eq!(actual, sha2_reader(&mut Cursor::new(b"abc")).unwrap());
 
         struct Broken;
         impl Read for Broken {
@@ -172,9 +167,12 @@ mod tests {
     #[test]
     fn incremental_hash_crosses_the_read_buffer_boundary() {
         let input = vec![0x5a; 4 * 1024 * 1024 + 17];
-        let native = digest_reader(&mut Cursor::new(&input)).unwrap();
-        let software = software_digest_reader(&mut Cursor::new(&input)).unwrap();
-        assert_eq!(native, software);
+        let actual = digest_reader(&mut Cursor::new(&input)).unwrap();
+        assert_eq!(
+            actual,
+            platform::digest_reader(&mut Cursor::new(&input)).unwrap()
+        );
+        assert_eq!(actual, sha2_reader(&mut Cursor::new(&input)).unwrap());
     }
 
     #[test]
@@ -190,14 +188,15 @@ mod tests {
             .sha256;
 
         let measure_native = || {
+            let mut file = std::fs::File::open(&path).unwrap();
             let started = Instant::now();
-            let digest = digest_file(&path).unwrap();
+            let digest = platform::digest_reader(&mut file).unwrap();
             (digest, started.elapsed())
         };
         let measure_software = || {
             let mut file = std::fs::File::open(&path).unwrap();
             let started = Instant::now();
-            let digest = software_digest_reader(&mut file).unwrap();
+            let digest = sha2_reader(&mut file).unwrap();
             (digest, started.elapsed())
         };
 

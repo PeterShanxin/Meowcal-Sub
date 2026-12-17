@@ -2,6 +2,81 @@ use super::*;
 use sha2::{Digest, Sha256};
 use std::io::Write;
 
+#[tokio::test]
+async fn complete_verification_checks_both_components_and_reports_runtime_errors_first() {
+    let mut manifest = EngineManifest::shipped().unwrap();
+    let runtime = manifest.runtime_for_current_arch().unwrap();
+    let root = std::env::temp_dir().join(format!(
+        "core-verify-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let paths = HyMtInstallPaths::from_cache_root(&root, &manifest, runtime);
+    std::fs::create_dir_all(paths.executable.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(&paths.model_dir).unwrap();
+    let mut zip = zip::ZipWriter::new(File::create(&paths.runtime_archive).unwrap());
+    for (name, bytes) in [
+        (runtime.executable.relative_path.as_str(), b"exe".as_slice()),
+        ("engine.dll", b"dll".as_slice()),
+    ] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(bytes).unwrap();
+        std::fs::write(paths.runtime_dir.join(name), bytes).unwrap();
+    }
+    drop(zip.finish().unwrap());
+    let archive = std::fs::read(&paths.runtime_archive).unwrap();
+    let hash = |bytes: &[u8]| crate::sha256::encode_hex(&Sha256::digest(bytes).into());
+    let arch = runtime.architecture;
+    let runtime = manifest
+        .runtimes
+        .iter_mut()
+        .find(|r| r.architecture == arch)
+        .unwrap();
+    runtime.archive.size_bytes = archive.len() as u64;
+    runtime.archive.sha256 = hash(&archive);
+    runtime.executable.size_bytes = 3;
+    runtime.executable.sha256 = hash(b"exe");
+    manifest.model.artifact.size_bytes = 5;
+    manifest.model.artifact.sha256 = hash(b"model");
+
+    std::fs::write(&paths.model, b"model").unwrap();
+    verify(&paths, &manifest).await.unwrap();
+    std::fs::write(&paths.model, b"other").unwrap();
+    verify_runtime(&paths, &manifest).await.unwrap();
+    assert!(verify(&paths, &manifest)
+        .await
+        .unwrap_err()
+        .starts_with("CORE_ASSETS_UNVERIFIED"));
+
+    let dll = paths.runtime_dir.join("engine.dll");
+    std::fs::write(&dll, b"bad").unwrap();
+    for model in [b"other", b"model"] {
+        std::fs::write(&paths.model, model).unwrap();
+        assert_eq!(
+            verify(&paths, &manifest).await.unwrap_err(),
+            "CORE_RUNTIME_TREE_UNVERIFIED"
+        );
+    }
+
+    // A mismatched pin must stop verification before the damaged tree.
+    std::fs::write(&paths.executable, b"bad").unwrap();
+    assert!(verify(&paths, &manifest)
+        .await
+        .unwrap_err()
+        .starts_with("CORE_ASSETS_UNVERIFIED"));
+    std::fs::write(&paths.executable, b"exe").unwrap();
+    std::fs::write(&paths.runtime_archive, vec![0; archive.len()]).unwrap();
+    assert!(verify(&paths, &manifest)
+        .await
+        .unwrap_err()
+        .starts_with("CORE_ASSETS_UNVERIFIED"));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn runtime_tree_rejects_modified_and_extra_dlls() {
     let root = std::env::temp_dir().join(format!(

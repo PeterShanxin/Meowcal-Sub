@@ -107,20 +107,42 @@ impl Drop for Lease {
 }
 
 pub async fn verify(paths: &HyMtInstallPaths, manifest: &EngineManifest) -> Result<(), String> {
-    verify_runtime(paths, manifest).await?;
-    if !file_matches(
+    verify_runtime_pins(paths, manifest).await?;
+    let tree = check_installed_files(paths);
+    let model = file_matches(
         &paths.model,
         manifest.model.artifact.size_bytes,
         &manifest.model.artifact.sha256,
-    )
-    .await?
+    );
+    // Only overlap the independent reads after authenticating the archive
+    // and executable. Finish both jobs before releasing the install lease
+    // and preserve runtime error precedence if both components are damaged.
+    let verified = if cfg!(all(windows, target_arch = "x86_64"))
+        && crate::engine_launch::available_cores() > 1
+        && paths.runtime_dir.is_dir()
     {
+        let (tree, model) = tokio::join!(tree, model);
+        tree?;
+        model?
+    } else {
+        tree.await?;
+        model.await?
+    };
+    if !verified {
         return Err("CORE_ASSETS_UNVERIFIED: install or repair is required".into());
     }
     Ok(())
 }
 
 pub async fn verify_runtime(
+    paths: &HyMtInstallPaths,
+    manifest: &EngineManifest,
+) -> Result<(), String> {
+    verify_runtime_pins(paths, manifest).await?;
+    check_installed_files(paths).await
+}
+
+async fn verify_runtime_pins(
     paths: &HyMtInstallPaths,
     manifest: &EngineManifest,
 ) -> Result<(), String> {
@@ -143,6 +165,10 @@ pub async fn verify_runtime(
             return Err("CORE_ASSETS_UNVERIFIED: install or repair is required".into());
         }
     }
+    Ok(())
+}
+
+async fn check_installed_files(paths: &HyMtInstallPaths) -> Result<(), String> {
     let archive = paths.runtime_archive.clone();
     let directory = paths.runtime_dir.clone();
     tokio::task::spawn_blocking(move || verify_runtime_tree(&archive, &directory))
