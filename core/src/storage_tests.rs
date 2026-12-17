@@ -101,12 +101,25 @@ fn runtime_tree_rejects_modified_and_extra_dlls() {
         std::fs::write(tree.join(name), bytes).unwrap();
     }
     zip.finish().unwrap();
-    assert!(verify_runtime_tree(&archive, &tree).is_ok());
-    std::fs::write(tree.join("engine.dll"), b"bad").unwrap();
-    assert!(verify_runtime_tree(&archive, &tree).is_err());
-    std::fs::write(tree.join("engine.dll"), b"dll").unwrap();
+    let inspect = || RuntimeTree::inspect(&archive, &tree);
+    let verify_files = || inspect()?.verify();
+    let dll = tree.join("engine.dll");
+    let inspected = inspect().unwrap();
+    std::fs::remove_file(&dll).unwrap();
+    assert!(inspect().is_err());
+    std::fs::write(&dll, b"truncated").unwrap();
+    assert!(inspect().is_err());
+    std::fs::write(&dll, b"dll").unwrap();
+    assert!(verify_files().is_ok());
+    std::fs::write(&dll, b"bad").unwrap();
+    assert!(inspected.verify().is_err());
+    assert!(inspect().is_ok());
+    assert!(verify_files().is_err());
+    std::fs::write(&dll, b"dll").unwrap();
+    let inspected = inspect().unwrap();
     std::fs::write(tree.join("unexpected.dll"), b"bad").unwrap();
-    assert!(verify_runtime_tree(&archive, &tree).is_err());
+    assert!(inspect().is_err());
+    assert!(inspected.verify().is_err());
     std::fs::remove_file(tree.join("unexpected.dll")).unwrap();
     let mut duplicate = zip::ZipWriter::new(File::create(&archive).unwrap());
     for name in ["engine.dll", "ENGINE.DLL"] {
@@ -116,10 +129,7 @@ fn runtime_tree_rejects_modified_and_extra_dlls() {
         duplicate.write_all(b"dll").unwrap();
     }
     duplicate.finish().unwrap();
-    assert_eq!(
-        verify_runtime_tree(&archive, &tree).unwrap_err(),
-        "CORE_ARCHIVE_UNSAFE_PATH"
-    );
+    assert_eq!(verify_files().unwrap_err(), "CORE_ARCHIVE_UNSAFE_PATH");
     for name in ["/engine.dll", "C:engine.dll"] {
         let mut rooted = zip::ZipWriter::new(File::create(&archive).unwrap());
         rooted
@@ -128,7 +138,7 @@ fn runtime_tree_rejects_modified_and_extra_dlls() {
         rooted.write_all(b"dll").unwrap();
         rooted.finish().unwrap();
         assert_eq!(
-            verify_runtime_tree(&archive, &tree).unwrap_err(),
+            verify_files().unwrap_err(),
             "CORE_ARCHIVE_UNSAFE_PATH",
             "{name}"
         );
