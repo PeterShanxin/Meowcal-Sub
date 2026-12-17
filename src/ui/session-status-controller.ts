@@ -1,4 +1,5 @@
 import type { LanguagePair } from "./languages";
+import { listenTogether } from "./listener-group";
 import type { SessionRecognition, UiSnapshot } from "./contracts";
 
 type Publish = (patch: Partial<UiSnapshot>) => void;
@@ -65,7 +66,7 @@ export class SessionStatusController {
   }
 
   async listen(): Promise<Array<() => void>> {
-    const subscriptions = await Promise.all([
+    const subscriptions = await listenTogether([
       ...["overlay-session-started", "session-reader-changed"].map((name) =>
         window.TauriBridge.event.listen(name, ({ payload }) =>
           this.readerChanged(payload as ReaderEvent),

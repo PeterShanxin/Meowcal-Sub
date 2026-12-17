@@ -75,6 +75,70 @@ describe("AppController settings persistence", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reads OCR packs during subscription but keeps a live language change ahead of settings", async () => {
+    let finish!: (languages: string[]) => void;
+    const packs = new Promise<string[]>((resolve) => {
+      finish = resolve;
+    });
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_ocr_languages") return packs;
+      if (command === "get_settings") return { sourceLanguage: "en-US", targetLanguage: "ja-JP" };
+      return undefined;
+    });
+    const { controller, listeners } = createController(invoke as TauriBridgeApi["invoke"]);
+    const starting = controller.initialize();
+    expect(invoke).toHaveBeenCalledWith("get_ocr_languages");
+    expect(invoke).not.toHaveBeenCalledWith("get_settings");
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("get_settings"));
+    expect(controller.current().busy).toBe("loading");
+    listeners.get("session-languages-changed")!({
+      payload: { sessionId: 1, sourceLanguage: "fr-FR", targetLanguage: "de-DE" },
+    });
+    finish(["en-US", "fr-FR"]);
+    await starting;
+    expect(controller.current().ocrLanguages).toEqual(new Set(["en-US", "fr-FR"]));
+    expect(controller.current().settings).toMatchObject({
+      sourceLanguage: "fr-FR",
+      targetLanguage: "de-DE",
+    });
+    controller.dispose();
+    expect(listeners.size).toBe(0);
+  });
+
+  it.each(["complete", "dispose", "fail"])(
+    "waits for every session and display listener before shortcuts (%s)",
+    async (action) => {
+      const invoke = vi.fn().mockResolvedValue(undefined);
+      const { controller, listeners } = createController(invoke, undefined, false);
+      const listen = window.TauriBridge.event.listen;
+      let allow!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        allow = resolve;
+      });
+      window.TauriBridge.event.listen = async (name, callback) => {
+        if (name === "display-invalidated") await pending;
+        if (action === "fail" && name === "capture-status") throw new Error("Cannot subscribe");
+        return listen(name, callback);
+      };
+      const starting = controller.initialize();
+      await vi.waitFor(() => expect(listeners.has("recognition-pack")).toBe(true));
+      expect(listeners.has("translation-shortcut-invoked")).toBe(false);
+      if (action === "dispose") controller.dispose();
+      allow();
+      if (action === "fail") await expect(starting).rejects.toThrow("Cannot subscribe");
+      else await starting;
+      if (action === "complete") {
+        expect(listeners.has("translation-shortcut-invoked")).toBe(true);
+        expect(listeners.has("display-invalidated")).toBe(true);
+        controller.dispose();
+      } else {
+        expect(invoke).not.toHaveBeenCalledWith("get_translation_shortcuts");
+        expect(invoke).not.toHaveBeenCalledWith("open_engine_wizard");
+      }
+      expect(listeners.size).toBe(0);
+    },
+  );
+
   it("keeps the committed island pair in Home and in the next unrelated save", async () => {
     const invoke = vi.fn().mockResolvedValue(undefined);
     const { controller, listeners } = createController(invoke);

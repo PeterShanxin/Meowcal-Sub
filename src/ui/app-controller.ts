@@ -31,10 +31,11 @@ import { EngineStatusController } from "./engine-status-controller";
 import { SessionStatusController } from "./session-status-controller";
 import { DisplayController } from "./display-controller";
 import { InitialSetup } from "./initial-setup";
+import { ListenerGroup } from "./listener-group";
 const NOTICE_DURATION_MS = 4000;
 
 export class AppController {
-  private unlisten: Array<() => void> = [];
+  private listeners = new ListenerGroup();
   private selectionRequest: string | null = null;
   private refreshRevision = 0;
   private overlaySaveId: number | null = null;
@@ -99,11 +100,12 @@ export class AppController {
   async initialize(): Promise<void> {
     this.publish({ busy: "loading", error: null });
     const browserMode = window.TauriBridge.isBrowserMode();
+    const packs = this.safeInvoke<string[]>("get_ocr_languages", []);
     const pair = await this.sessionStatus.listenPair(this.settingsWriter.discardPairEdit);
-    this.unlisten.push(pair.unlisten);
+    if (!this.listeners.add(pair.unlisten)) return;
     const [settings, languages, engine, region, running] = await Promise.all([
       this.safeInvoke<Partial<AppSettings> | null>("get_settings", null),
-      this.safeInvoke<string[]>("get_ocr_languages", []),
+      packs,
       this.engines.read("get_engine_status", {
         phase: browserMode ? backendUnavailablePhase : "unknown",
       }),
@@ -111,6 +113,7 @@ export class AppController {
       browserMode ? false : this.safeInvoke<boolean>("is_translation_running", false),
     ]);
     const merged = mergeSettings(settings);
+    if (this.disposed) return;
     this.publish({
       settingsRead: settings === null ? "error" : "ready",
       ocrLanguages: new Set(languages),
@@ -123,8 +126,8 @@ export class AppController {
     });
     void refreshLanguageCatalog(this);
     this.hideDiagnosticsOutsideDeveloperMode();
-    await this.setupEvents();
-    await this.displays.start();
+    if (this.disposed) return;
+    if (!(await this.setupEvents())) return;
     if (!browserMode) {
       const error = await this.initialSetup
         .start(engine, merged.translation.localEngine.model)
@@ -143,29 +146,27 @@ export class AppController {
       return fallback;
     }
   }
-
-  private async setupEvents(): Promise<void> {
-    const sessionUnlisten = await this.sessionStatus.listen();
-    const wizardUnlisten = await window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
-      this.initialSetup.closed(event.payload),
-    );
-    this.unlisten.push(
-      ...sessionUnlisten,
-      wizardUnlisten,
-      await this.settingsWriter.listenCaptureVisibility(this),
-      await window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
-      await this.preparation.listen(),
-      await this.automatic.listen(),
-      await listenForRepairedPacks(this),
-      await this.shortcuts.listen(),
-    );
+  private async setupEvents(): Promise<boolean> {
+    const ready = await this.listeners.listen([
+      this.sessionStatus.listen(),
+      this.displays.start(),
+      window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
+        this.initialSetup.closed(event.payload),
+      ),
+      this.settingsWriter.listenCaptureVisibility(this),
+      window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
+      this.preparation.listen(),
+      this.automatic.listen(),
+      listenForRepairedPacks(this),
+    ]);
+    // A shortcut can start a session as soon as it is registered.
+    return ready && this.listeners.listen([this.shortcuts.listen()]);
   }
   dispose(): void {
     this.disposed = true;
     this.automatic.cancel();
     this.preparation.detach();
     this.engines.dispose();
-    this.displays.dispose();
     this.updates.dispose();
     if (this.selectionRequest) {
       void window.TauriBridge.invoke("complete_area_selection", {
@@ -177,7 +178,7 @@ export class AppController {
     if (this.overlaySaveId !== null) window.clearTimeout(this.overlaySaveId);
     if (this.autoCheckTimer !== null) window.clearTimeout(this.autoCheckTimer);
     if (this.noticeTimer !== null) window.clearTimeout(this.noticeTimer);
-    this.unlisten.splice(0).forEach((callback) => callback());
+    this.listeners.dispose();
   }
 
   setScreen(screen: AppScreen): void {
