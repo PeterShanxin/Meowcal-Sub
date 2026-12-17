@@ -14,6 +14,15 @@ In subtitle mode the App filters PP-OCRv6 lines with a low weighted confidence
 before subtitle tracking. Missing scores preserve the line. Windows OCR and
 **Translate any text** do not apply this filter.
 
+An active subtitle session can reuse the last built-in PP-OCRv6 reading
+for less than a second from its request. This requires identical dimensions
+and BGRA bytes, the same live worker and thread count, and a crop no larger
+than 2 MiB. Changing the area, retrying capture, OCR failure and stopping
+the session clear the reading. Each observation still goes through subtitle
+tracking and translation policy. Recognition packs, Windows OCR, **Translate
+any text**, verbose logging and reader evaluation always run their normal
+recognition path.
+
 ## Runtime shape
 
 The desktop process owns the application lifecycle, Windows integration, and
@@ -21,6 +30,13 @@ translation session. Four webviews provide the setup/main window, selector,
 subtitle overlay, and setup wizard. Vite builds them as a static multi-page
 frontend. Browser development mode serves the same entries and maps bridge
 calls to a loopback-only Rust HTTP adapter.
+
+Once the Tauri app is built, one blocking worker verifies the bundled Core
+resources with the shared SHA-256 reader, loads settings and configures
+Core storage. It preserves the migration paths until Core can import them.
+Tauri creates the main and overlay windows concurrently with this work.
+Setup receives the result before publishing settings and opening the startup
+gate. The worker must never wait for the UI event loop.
 
 On native startup the main window remains hidden until the frontend confirms
 completed setup. When Core reports an engine already registered by the app,
@@ -487,6 +503,12 @@ Shared contracts have one owner before parallel decomposition begins:
   `engine-ready-progress`. Core reports trial measurements and cache hits on
   stderr, which the app captures in the session log. Compatibility remains CPU-only. The full selection and fallback contract is
   in the [Shared Core guide](../core/README.md#automatic-profile).
+- On Windows ARM64, source Core checks CPU worker health every 125 ms
+  between one and three seconds into startup. Outside that interval
+  CPU health checks remain 500 ms apart. A successful health check still requires a sample translation.
+  Primary CPU and NPU workers default to 48 MiB of historical prompt
+  states. Eviction can increase the work needed to translate distant
+  repeats. See [Core measurements](evidence/2026-12-17-core-readiness-and-memory.md).
 - First setup may provision the optional component on eligible Qualcomm devices.
   Returning users can accept it or skip at Start. Manual download and
   recalibration live in Settings. Both consumers use the same GGUF, and
@@ -506,6 +528,9 @@ Shared contracts have one owner before parallel decomposition begins:
   ready snapshot during translation. Queued and active installation invalidates
   readiness and rejects older status writes. Without confirmed readiness the app
   reports `busy`; the UI follows it with one bounded status recheck at a time.
+  When native polls overlap and the latest reports busy,
+  a successful older poll can advance the next recheck once the reads
+  finish. The UI uses a new reply. It never restores the older snapshot.
   In-flight preparation is shared and cleared on success and failure.
   Confirming a subtitle area in the native app prewarms an installed, stopped
   engine while idle, provided settings have finished saving. Start joins that
@@ -613,6 +638,11 @@ Shared contracts have one owner before parallel decomposition begins:
   Selector and overlay coordinates are monitor-local logical pixels. WGC crops
   monitor-local physical pixels; GDI adds the unscaled physical desktop origin.
   Overlay hit tests also add the physical origin after scaling local coordinates.
+- Windows Graphics Capture retains the latest full frame in the D3D11 staging
+  texture. It copies the selected BGRA rows at the mapped row pitch, without
+  a second full-screen CPU buffer. A moved selection can read a different
+  rectangle from the same texture while the desktop is still. A change in
+  display identity or frame size invalidates capture.
 - Overlay window: a fullscreen WebView2 window without a GDI redirection
   surface (`noRedirectionBitmap`), so the page composites with per-pixel alpha
   and has no window region. It is shown click-through; the overlay's cursor

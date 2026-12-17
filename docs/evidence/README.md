@@ -35,6 +35,11 @@ without the private material.
 
 ## Recorded evidence
 
+[Windows ARM64 startup and capture](2026-12-17-startup-and-capture.md)
+covers the Home picker, live translation and capture memory. The separate
+[Core readiness and memory report](2026-12-17-core-readiness-and-memory.md)
+measures asset verification, first translation and prompt reuse.
+
 [Per-clip subtitle reader comparisons on x64](2026-12-12-ocr-reader-intervals-x64.md) report settled accuracy intervals, baseline repeatability, transition reads and whole-path delivery for the completed forty-line comparisons.
 
 [Forty-line continuous playback on x64](2026-12-12-ocr-reader-continuous-x64.md) records clean Filipino and Korean comparisons with settled and transition reads, line-bootstrap intervals and baseline repeatability. The [four-line comparison](2026-12-11-ocr-readers-x64.md) is superseded for admission.

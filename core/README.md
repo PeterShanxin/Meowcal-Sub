@@ -331,6 +331,18 @@ output is strong only with a `length` stop. Duplicate receipts and identical
 request messages do not increase the streak. A successful probe retains recent
 strong evidence. Engine replacement invalidates outstanding receipts.
 
+On Windows ARM64, the primary CPU and NPU workers default to a 48 MiB
+limit on historical prompt states. Explicit launch arguments take precedence.
+The limit leaves the active context and its prefix reuse intact. A distant
+repeat can require more work when its earlier state has been evicted.
+The GPU and the auxiliary CPU recovery worker keep their existing settings.
+
+On the Windows ARM64 CPU startup path, Core waits 125 ms between health
+requests when the elapsed time is at least one second and under three
+seconds. It waits 500 ms outside that interval. Requests are sequential.
+The timeout and validation sample still apply.
+[Startup and memory measurements](../docs/evidence/2026-12-17-core-readiness-and-memory.md)
+
 On ARM64, ordinary CPU completions use multiple workers sized to the process's
 available cores. The logical batch size is 16 so llama.cpp can process a
 cancellation between batches. For the shipped CPU policy, a request still
