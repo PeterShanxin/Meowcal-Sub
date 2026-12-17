@@ -31,6 +31,29 @@ pub(crate) async fn manage_pack(
     result
 }
 
+/// Overlap only the reader handshake with window creation. Home still asks
+/// Windows for the current languages and can start a reader if this fails.
+pub fn preconnect_ocr() {
+    use super::{readiness, HELLO_TIMEOUT, OCR_KILL};
+    let Ok(generation) = readiness::generation() else {
+        return;
+    };
+    let Ok(mut slot) = OCR.get_or_init(|| std::sync::Mutex::new(None)).try_lock() else {
+        return;
+    };
+    if slot.is_some() || readiness::cached_status().is_none() {
+        return;
+    }
+    let deadline = std::time::Instant::now() + HELLO_TIMEOUT;
+    if let Ok(reader) = super::spawn_initialized(&OCR_KILL, deadline, "ocrLanguages", None) {
+        *slot = Some(reader);
+        // An exit or configuration change can race a process without a kill handle yet.
+        if readiness::generation() != Ok(generation) {
+            super::clear_process(&mut slot, &OCR_KILL);
+        }
+    }
+}
+
 pub fn ocr_languages_blocking() -> Result<Vec<String>, String> {
     call::<OcrLanguagesResult>(
         &OCR,

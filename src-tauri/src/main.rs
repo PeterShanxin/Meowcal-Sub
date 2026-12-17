@@ -269,7 +269,11 @@ fn main() {
     // here: waiting for the event loop on this worker would deadlock setup.
     let handle = app.handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _ = send_config.send(meowcal_sub::engine_recovery::startup_config(&handle));
+        let config = meowcal_sub::engine_recovery::startup_config(&handle);
+        let configured = config.is_ok();
+        if send_config.send(config).is_ok() && configured {
+            meowcal_sub::core_client::preconnect_ocr();
+        }
     });
 
     app.run(|app_handle, event| {
