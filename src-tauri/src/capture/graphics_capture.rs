@@ -1,7 +1,7 @@
 //! Persistent Windows.Graphics.Capture sessions for GPU-rendered content.
 
 use super::d3d;
-use super::frame::read_texture_region;
+use super::frame::copy_selection;
 use super::latest_frame::LatestFrame;
 use super::{CaptureError, CaptureResult};
 use crate::capture_target::CaptureMonitor;
@@ -11,17 +11,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tracing::{info, warn};
 
-use windows::core::{IInspectable, Interface};
+use windows::core::IInspectable;
 use windows::Foundation::{TimeSpan, TypedEventHandler};
 use windows::Graphics::Capture::{
     Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession,
 };
 use windows::Graphics::DirectX::DirectXPixelFormat;
-use windows::Win32::Graphics::Direct3D11::{
-    ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_CPU_ACCESS_READ,
-    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
-};
-use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D};
 use windows::Win32::Graphics::Gdi::HMONITOR;
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
 
@@ -164,20 +160,8 @@ impl ScreenCaptureSession {
         })
     }
 
-    /// Keep the latest full frame in the staging texture. On a static desktop
-    /// the user can still move or resize the selection without a new WGC frame.
     fn capture_pixels(&mut self, region: &CaptureRegion) -> Result<Vec<u8>, CaptureError> {
-        let wait = if self.staging_texture.is_some() {
-            Duration::ZERO
-        } else {
-            Duration::from_millis(1500)
-        };
-        let Some(frame) = self.frames.take(wait)? else {
-            let texture = self.staging_texture.as_ref().ok_or_else(|| {
-                CaptureError::GraphicsCaptureError("Timeout waiting for first frame".to_string())
-            })?;
-            return read_texture_region(&self.d3d_context, texture, region);
-        };
+        let frame = self.frames.current(Duration::from_millis(1500))?;
 
         let size = frame
             .ContentSize()
@@ -197,68 +181,14 @@ impl ScreenCaptureSession {
                 CaptureError::D3DError(format!("Failed to get texture from surface: {}", e))
             })?;
 
-        let staging_texture = self.take_or_create_staging_texture(&source_texture)?;
-
-        unsafe {
-            self.d3d_context.CopyResource(
-                Some(
-                    &staging_texture
-                        .cast()
-                        .map_err(|e| CaptureError::D3DError(e.to_string()))?,
-                ),
-                Some(
-                    &source_texture
-                        .cast()
-                        .map_err(|e| CaptureError::D3DError(e.to_string()))?,
-                ),
-            );
-        }
-
-        let pixels = read_texture_region(&self.d3d_context, &staging_texture, region)?;
-        self.staging_texture = Some(staging_texture);
-        Ok(pixels)
-    }
-
-    /// Publish the staging texture for reuse only after a successful read.
-    fn take_or_create_staging_texture(
-        &mut self,
-        source: &ID3D11Texture2D,
-    ) -> Result<ID3D11Texture2D, CaptureError> {
-        let mut desc = D3D11_TEXTURE2D_DESC::default();
-        unsafe { source.GetDesc(&mut desc) };
-        // CopyResource cannot report a failed copy. Never reuse an old frame
-        // when the source does not match the fixed BGRA8 frame pool.
-        if desc.Width != self.full_width
-            || desc.Height != self.full_height
-            || desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM
-        {
-            self.staging_texture = None;
-            return Err(CaptureError::D3DError(
-                "Unexpected capture texture layout".into(),
-            ));
-        }
-        if let Some(texture) = self.staging_texture.take() {
-            return Ok(texture);
-        }
-
-        desc.BindFlags = 0;
-        desc.MiscFlags = 0;
-        desc.Usage = D3D11_USAGE_STAGING;
-        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
-
-        let texture = unsafe {
-            let mut texture = None;
-            self.d3d_device
-                .CreateTexture2D(&desc, None, Some(&mut texture))
-                .map_err(|e| {
-                    CaptureError::D3DError(format!("Failed to create staging texture: {}", e))
-                })?;
-            texture.ok_or_else(|| {
-                CaptureError::D3DError("CreateTexture2D returned no texture".into())
-            })?
-        };
-
-        Ok(texture)
+        copy_selection(
+            &self.d3d_device,
+            &self.d3d_context,
+            &source_texture,
+            (self.full_width, self.full_height),
+            region,
+            &mut self.staging_texture,
+        )
     }
 
     /// Capture a specific region of the screen.
@@ -266,7 +196,7 @@ impl ScreenCaptureSession {
         &mut self,
         region: &CaptureRegion,
     ) -> Result<CaptureResult, CaptureError> {
-        // Reject a bad selection before consuming the only frame of a static desktop.
+        // Reject invalid input before accessing the frame or changing the texture.
         self.monitor
             .desktop_region(*region)
             .map_err(|error| CaptureError::InvalidRegion(error.to_string()))?;

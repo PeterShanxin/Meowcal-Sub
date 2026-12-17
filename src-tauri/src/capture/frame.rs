@@ -1,22 +1,100 @@
-//! Readback and monitor-local frame cropping.
+//! Copy the selected monitor pixels into a CPU-readable texture.
 use super::CaptureError;
 use crate::config::CaptureRegion;
 use windows::core::Interface;
 use windows::Win32::Graphics::Direct3D11::{
-    ID3D11DeviceContext, ID3D11Texture2D, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ,
-    D3D11_TEXTURE2D_DESC,
+    ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_BOX, D3D11_CPU_ACCESS_READ,
+    D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 
-/// Read just the selected BGRA pixels, including on an unchanged frame.
-pub(super) fn read_texture_region(
+fn validate_region(width: u32, height: u32, region: &CaptureRegion) -> Result<(), CaptureError> {
+    if !region.is_valid()
+        || region.x < 0
+        || region.y < 0
+        || i64::from(region.x) + i64::from(region.width) > i64::from(width)
+        || i64::from(region.y) + i64::from(region.height) > i64::from(height)
+    {
+        return Err(CaptureError::InvalidRegion(format!(
+            "Region {region:?} is outside screen bounds ({width}x{height})"
+        )));
+    }
+    Ok(())
+}
+
+fn description(texture: &ID3D11Texture2D) -> D3D11_TEXTURE2D_DESC {
+    let mut desc = D3D11_TEXTURE2D_DESC::default();
+    unsafe { texture.GetDesc(&mut desc) };
+    desc
+}
+
+pub(super) fn copy_selection(
+    device: &ID3D11Device,
+    context: &ID3D11DeviceContext,
+    source: &ID3D11Texture2D,
+    expected: (u32, u32),
+    region: &CaptureRegion,
+    staging: &mut Option<ID3D11Texture2D>,
+) -> Result<Vec<u8>, CaptureError> {
+    let mut desc = description(source);
+    // CopySubresourceRegion cannot report an error. Check the entire source
+    // box and the fixed layout of the single-sample frame pool before copying.
+    if (desc.Width, desc.Height) != expected
+        || desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM
+        || desc.SampleDesc.Count != 1
+        || desc.SampleDesc.Quality != 0
+        || desc.ArraySize != 1
+        || desc.MipLevels != 1
+    {
+        return Err(CaptureError::D3DError(
+            "Unexpected capture texture layout".into(),
+        ));
+    }
+    validate_region(desc.Width, desc.Height, region)?;
+    desc.Width = region.width as u32;
+    desc.Height = region.height as u32;
+    let area = D3D11_BOX {
+        left: region.x as u32,
+        top: region.y as u32,
+        front: 0,
+        right: region.x as u32 + desc.Width,
+        bottom: region.y as u32 + desc.Height,
+        back: 1,
+    };
+
+    // The session owns this texture. Moving the selection only changes the
+    // source box, and resizing it replaces the buffer.
+    let mut buffer = staging.take().filter(|texture| {
+        let current = description(texture);
+        (current.Width, current.Height) == (desc.Width, desc.Height)
+    });
+    if buffer.is_none() {
+        desc.BindFlags = 0;
+        desc.MiscFlags = 0;
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+        unsafe { device.CreateTexture2D(&desc, None, Some(&mut buffer)) }.map_err(|e| {
+            CaptureError::D3DError(format!("Failed to create staging texture: {e}"))
+        })?;
+    }
+    let buffer = buffer
+        .ok_or_else(|| CaptureError::D3DError("CreateTexture2D returned no texture".into()))?;
+    // SAFETY: the source box fits the live frame and exactly fills a
+    // different texture on the same device, with the same BGRA8 format.
+    unsafe { context.CopySubresourceRegion(&buffer, 0, 0, 0, 0, source, 0, Some(&area)) };
+    let local = CaptureRegion::new(0, 0, region.width, region.height);
+    let pixels = read_texture_region(context, &buffer, &local)?;
+    *staging = Some(buffer);
+    Ok(pixels)
+}
+
+fn read_texture_region(
     d3d_context: &ID3D11DeviceContext,
     texture: &ID3D11Texture2D,
     region: &CaptureRegion,
 ) -> Result<Vec<u8>, CaptureError> {
     unsafe {
-        let mut desc = D3D11_TEXTURE2D_DESC::default();
-        texture.GetDesc(&mut desc);
+        let desc = description(texture);
         if desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM {
             return Err(CaptureError::D3DError("Expected a BGRA8 texture".into()));
         }
@@ -46,16 +124,7 @@ unsafe fn copy_region(
     height: u32,
     region: &CaptureRegion,
 ) -> Result<Vec<u8>, CaptureError> {
-    if !region.is_valid()
-        || region.x < 0
-        || region.y < 0
-        || i64::from(region.x) + i64::from(region.width) > i64::from(width)
-        || i64::from(region.y) + i64::from(region.height) > i64::from(height)
-    {
-        return Err(CaptureError::InvalidRegion(format!(
-            "Region {region:?} is outside screen bounds ({width}x{height})"
-        )));
-    }
+    validate_region(width, height, region)?;
 
     let pitch = mapped.RowPitch as usize;
     if mapped.pData.is_null()
@@ -87,17 +156,15 @@ unsafe fn copy_region(
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_failed_crop_releases_the_staging_texture_for_the_next_selection() {
-        use windows::Win32::Graphics::Direct3D11::{
-            D3D11_CPU_ACCESS_READ, D3D11_SUBRESOURCE_DATA, D3D11_USAGE_STAGING,
-        };
+    fn pattern(staging: bool) -> (ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, Vec<u8>) {
+        use windows::Win32::Graphics::Direct3D11::D3D11_SUBRESOURCE_DATA;
         use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 
         let device = crate::capture::d3d::create_d3d_device().unwrap();
-        let desc = D3D11_TEXTURE2D_DESC {
-            Width: 3,
-            Height: 2,
+        let pixels: Vec<u8> = (0..60).collect();
+        let mut desc = D3D11_TEXTURE2D_DESC {
+            Width: 5,
+            Height: 3,
             MipLevels: 1,
             ArraySize: 1,
             Format: DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -105,35 +172,81 @@ mod tests {
                 Count: 1,
                 Quality: 0,
             },
-            Usage: D3D11_USAGE_STAGING,
-            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
             ..Default::default()
         };
-        let pixels: Vec<u8> = (0..24).collect();
+        if staging {
+            desc.Usage = D3D11_USAGE_STAGING;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+        }
         let data = D3D11_SUBRESOURCE_DATA {
             pSysMem: pixels.as_ptr().cast(),
-            SysMemPitch: 12,
+            SysMemPitch: 20,
             ..Default::default()
         };
-        let mut texture = None;
-        // SAFETY: the initial data covers both rows and the device copies it here.
+        let mut source = None;
+        // SAFETY: the input owns all three BGRA8 rows until creation returns.
         let context = unsafe {
             device
-                .CreateTexture2D(&desc, Some(&data), Some(&mut texture))
+                .CreateTexture2D(&desc, Some(&data), Some(&mut source))
                 .unwrap();
             device.GetImmediateContext().unwrap()
         };
-        let texture = texture.unwrap();
+        (device, context, source.unwrap(), pixels)
+    }
+
+    #[test]
+    fn a_failed_crop_releases_the_staging_texture_for_the_next_selection() {
+        let (_device, context, texture, pixels) = pattern(true);
         let read = |region| read_texture_region(&context, &texture, &region);
         assert!(matches!(
-            read(CaptureRegion::new(2, 1, 2, 1)),
+            read(CaptureRegion::new(4, 2, 2, 1)),
             Err(CaptureError::InvalidRegion(_))
         ));
         assert_eq!(
-            read(CaptureRegion::new(2, 1, 1, 1)).unwrap(),
-            pixels[20..24]
+            read(CaptureRegion::new(4, 2, 1, 1)).unwrap(),
+            pixels[56..60]
         );
-        assert_eq!(read(CaptureRegion::new(0, 0, 3, 2)).unwrap(), pixels);
+        assert_eq!(read(CaptureRegion::new(0, 0, 5, 3)).unwrap(), pixels);
+    }
+
+    #[test]
+    fn device_copies_the_exact_selection_and_only_reallocates_for_a_resize() {
+        let (device, context, source, pixels) = pattern(false);
+        let mut staging = None;
+        let copy = |expected, region, staging: &mut Option<ID3D11Texture2D>| {
+            copy_selection(&device, &context, &source, expected, &region, staging)
+        };
+        let first = CaptureRegion::new(0, 0, 2, 2);
+        assert_eq!(
+            copy((5, 3), first, &mut staging).unwrap(),
+            [&pixels[..8], &pixels[20..28]].concat()
+        );
+        let original = staging.clone().unwrap();
+        let dimensions = description(&original);
+        assert_eq!((dimensions.Width, dimensions.Height), (2, 2));
+        assert!(matches!(
+            copy((4, 3), first, &mut staging),
+            Err(CaptureError::D3DError(_))
+        ));
+        assert!(matches!(
+            copy((5, 3), CaptureRegion::new(4, 1, 2, 2), &mut staging),
+            Err(CaptureError::InvalidRegion(_))
+        ));
+        let moved = CaptureRegion::new(3, 1, 2, 2);
+        assert_eq!(
+            copy((5, 3), moved, &mut staging).unwrap(),
+            [&pixels[32..40], &pixels[52..60]].concat()
+        );
+        assert_eq!(staging.as_ref(), Some(&original));
+        assert_eq!(
+            copy((5, 3), CaptureRegion::new(4, 2, 1, 1), &mut staging).unwrap(),
+            pixels[56..]
+        );
+        assert_ne!(staging.as_ref(), Some(&original));
+        assert_eq!(
+            copy((5, 3), CaptureRegion::new(0, 0, 5, 3), &mut staging).unwrap(),
+            pixels
+        );
     }
 
     #[test]
@@ -166,9 +279,10 @@ mod tests {
     #[test]
     fn moved_and_resized_selections_read_the_same_frame_without_padding() {
         let pixels: Vec<u8> = (0..64).collect();
+        let rows = pixels.as_chunks::<16>().0;
         for padding in [0, 8] {
             let mut frame = Vec::<u8>::new();
-            for row in pixels.chunks_exact(16) {
+            for row in rows {
                 frame.extend_from_slice(row);
                 frame.extend(std::iter::repeat_n(255, padding));
             }
@@ -182,8 +296,8 @@ mod tests {
                     for w in 1..=4 - x {
                         for h in 1..=4 - y {
                             let region = CaptureRegion::new(x, y, w, h);
-                            let expected: Vec<u8> = pixels
-                                .chunks_exact(16)
+                            let expected: Vec<u8> = rows
+                                .iter()
                                 .skip(y as usize)
                                 .take(h as usize)
                                 .flat_map(|row| &row[4 * x as usize..4 * (x + w) as usize])

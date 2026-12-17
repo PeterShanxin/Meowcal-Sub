@@ -1,6 +1,6 @@
-//! The screen can refresh much faster than a subtitle reader. Keeping both
-//! Windows buffers checked out stalls the producer until the next OCR tick.
-//! Keep one pending frame and return its predecessor to the pool immediately.
+//! Windows writes into one of two buffers while the reader holds the other.
+//! A static desktop may never produce a second frame. Keep the latest one
+//! available for a new selection and release it as soon as it is superseded.
 
 use super::CaptureError;
 use crate::sync_utils::lock_or_recover;
@@ -58,20 +58,23 @@ impl<T> LatestFrame<T> {
         Ok(())
     }
 
-    /// Only the first frame needs to wait. Subsequent reads can use the
-    /// staging texture when the desktop has not changed.
-    pub(super) fn take(&self, wait: Duration) -> Result<Option<T>, CaptureError> {
-        let mut slot = lock_or_recover(&self.slot);
-        if !wait.is_zero() {
-            (slot, _) = self
-                .ready
-                .wait_timeout_while(slot, wait, |state| !state.closed && state.pending.is_none())
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-        }
+    /// Clone the frame handle, not its pixels. A reader can finish a copy
+    /// even if a newer frame arrives or the display closes in the meantime.
+    pub(super) fn current(&self, wait: Duration) -> Result<T, CaptureError>
+    where
+        T: Clone,
+    {
+        let slot = lock_or_recover(&self.slot);
+        let (slot, _) = self
+            .ready
+            .wait_timeout_while(slot, wait, |state| !state.closed && state.pending.is_none())
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if slot.closed {
             return Err(CaptureError::DisplayChanged);
         }
-        Ok(slot.pending.take())
+        slot.pending.clone().ok_or_else(|| {
+            CaptureError::GraphicsCaptureError("Timeout waiting for first frame".into())
+        })
     }
 }
 
@@ -80,7 +83,7 @@ mod tests {
     use super::*;
     use std::sync::{Arc, Weak};
 
-    struct Frame(usize, Weak<LatestFrame<Frame>>);
+    struct Frame(usize, Weak<LatestFrame<Arc<Frame>>>);
 
     impl Drop for Frame {
         fn drop(&mut self) {
@@ -91,39 +94,47 @@ mod tests {
     }
 
     #[test]
-    fn a_slow_consumer_gets_the_newest_frame_once() {
+    fn a_slow_consumer_can_resample_the_latest_frame_and_finish_an_older_copy() {
         let frames = Arc::new(LatestFrame::new());
         let weak = Arc::downgrade(&frames);
+        let publish = |n| frames.publish(Arc::new(Frame(n, weak.clone())));
         for number in 1..=100 {
-            frames.publish(Frame(number, weak.clone()));
+            publish(number);
             assert_eq!(weak.weak_count(), 2);
         }
-        let latest = frames.take(Duration::ZERO).unwrap().unwrap();
+        let current = || frames.current(Duration::ZERO);
+        let latest = current().unwrap();
         assert_eq!(latest.0, 100);
-        assert!(frames.take(Duration::ZERO).unwrap().is_none());
-        frames.publish(Frame(101, weak.clone()));
+        assert!(Arc::ptr_eq(&latest, &current().unwrap()));
+        publish(101);
+        assert_eq!(current().unwrap().0, 101);
+        assert_eq!(latest.0, 100);
         frames.close();
-        frames.publish(Frame(102, weak.clone()));
+        publish(102);
+        assert_eq!(weak.weak_count(), 2);
         drop(latest);
         assert_eq!(weak.weak_count(), 1);
-        assert!(matches!(
-            frames.take(Duration::ZERO),
-            Err(CaptureError::DisplayChanged)
-        ));
+        assert!(matches!(current(), Err(CaptureError::DisplayChanged)));
         assert!(frames.check_open().is_err());
     }
 
     #[test]
     fn first_read_handles_timeout_arrival_and_display_loss() {
         let frames = LatestFrame::new();
-        assert!(frames.take(Duration::from_millis(1)).unwrap().is_none());
+        assert!(matches!(
+            frames.current(Duration::from_millis(1)),
+            Err(CaptureError::GraphicsCaptureError(_))
+        ));
         let wait = Duration::from_secs(2);
         std::thread::scope(|scope| {
             scope.spawn(|| frames.publish(7));
-            assert_eq!(frames.take(wait).unwrap(), Some(7));
-            scope.spawn(|| frames.close());
+            assert_eq!(frames.current(wait).unwrap(), 7);
+        });
+        let empty = LatestFrame::<u32>::new();
+        std::thread::scope(|scope| {
+            scope.spawn(|| empty.close());
             assert!(matches!(
-                frames.take(wait),
+                empty.current(wait),
                 Err(CaptureError::DisplayChanged)
             ));
         });
