@@ -146,6 +146,11 @@ impl Translator {
         lock_or_recover(&self.queue).is_busy()
     }
 
+    pub(crate) fn quiet_status(&self, at: Instant) -> (bool, Option<Duration>) {
+        let queue = lock_or_recover(&self.queue);
+        (queue.is_busy(), queue.quiet_remaining(at))
+    }
+
     /// Notices cannot race a newly displayed line or spend a queued cue's
     /// ordering position. All display events receive their own sequence.
     pub(crate) fn emit_if_idle(&self, mut payload: TranslationPayload) {

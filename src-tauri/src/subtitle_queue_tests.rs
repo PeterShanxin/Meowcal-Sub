@@ -184,6 +184,28 @@ fn a_paused_cue_outlives_the_queue_without_being_retranslated() {
 }
 
 #[test]
+fn quiet_hint_tracks_only_an_active_cue_and_uses_capture_time() {
+    let mut queue = SubtitleQueue::new(Duration::from_millis(250));
+    let start = Instant::now();
+    let ms = Duration::from_millis;
+    let at = |offset| start + ms(offset);
+    observe(&mut queue, "", start, 1);
+    assert_eq!(queue.quiet_remaining(start), None);
+    admit(&mut queue, "Look up!", at(125), 2);
+    assert_eq!(queue.quiet_remaining(at(250)), None);
+    queue.observe(frame("", at(500), 4), false, at(900));
+    assert_eq!(queue.quiet_remaining(at(500)), Some(ms(500)));
+    observe(&mut queue, "", at(999), 5);
+    assert_eq!(queue.quiet_remaining(at(999)), Some(ms(1)));
+    observe(&mut queue, "Look up!", at(1000), 6);
+    assert_eq!(queue.quiet_remaining(at(1000)), None);
+    observe(&mut queue, "", at(1200), 7);
+    observe(&mut queue, "", at(1700), 8);
+    assert_eq!(queue.quiet_remaining(at(1700)), None);
+    assert_eq!(queue.stats(at(1700)).enqueued, 1);
+}
+
+#[test]
 fn transient_ocr_noise_and_one_blank_do_not_create_or_retire_a_cue() {
     let start = Instant::now();
     let mut queue = SubtitleQueue::new(Duration::from_millis(125));

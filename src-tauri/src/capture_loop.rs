@@ -317,7 +317,7 @@ pub(crate) fn launch(
                 !ocr_result.is_empty() && rejection.is_none(),
             );
 
-            if ocr_result.is_empty() {
+            let quiet_remaining = if ocr_result.is_empty() {
                 debug!(
                     session_id,
                     capture_id = token.capture_id,
@@ -325,41 +325,36 @@ pub(crate) fn launch(
                     "Subtitle band skipped"
                 );
                 let held = band_filter.held_lines();
-                let busy = translator.is_busy();
+                let (busy, left) = translator.quiet_status(frame_started);
                 if let Some(quiet) = notices.quiet_region(session_id, token.capture_id, held, busy)
                 {
                     translator.emit_if_idle(quiet);
                 }
-
-                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                continue;
-            }
-
-            notices.saw_text();
-
-            if let Some(rejection) = rejection {
-                crate::pipeline_ocr::log_rejection(token, rejection, &current_text, min_chars);
-                let busy = translator.is_busy();
-                if let Some(notice) =
-                    notices.unreadable_source(session_id, token.capture_id, rejection, busy)
-                {
-                    translator.emit_if_idle(notice);
+                left
+            } else {
+                notices.saw_text();
+                if let Some(rejection) = rejection {
+                    crate::pipeline_ocr::log_rejection(token, rejection, &current_text, min_chars);
+                    let busy = translator.is_busy();
+                    if let Some(notice) =
+                        notices.unreadable_source(session_id, token.capture_id, rejection, busy)
+                    {
+                        translator.emit_if_idle(notice);
+                    }
+                } else {
+                    if translation_manager.record_ocr_line(&current_text) {
+                        names.line_added(&current_text, &stop_rx);
+                    }
+                    if admitted {
+                        notices.translated();
+                        info!("📝 OCR detected ({} chars)", current_text.chars().count());
+                    }
                 }
-                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                continue;
-            }
-
-            if translation_manager.record_ocr_line(&current_text) {
-                names.line_added(&current_text, &stop_rx);
-            }
-            if !admitted {
-                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                continue;
-            }
-            notices.translated();
-            info!("📝 OCR detected ({} chars)", current_text.chars().count());
-
-            sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
+                None
+            };
+            let confirming = rejection.is_none() && band_filter.needs_confirmation();
+            let wait = pacer.after_observation(frame_started, confirming, quiet_remaining);
+            sleep_until_stopped(wait, &mut stop_rx).await;
         }
 
         drop(recognition);
