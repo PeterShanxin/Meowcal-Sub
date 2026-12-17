@@ -248,7 +248,7 @@ pub async fn prepare_translation(
             super::show_overlay(&app, &selected).await?;
             app.emit("overlay-preparing", json!({"requestId": request_id}))
                 .map_err(|e| e.to_string())?;
-            Ok(selected)
+            Ok((selected, DeviceWarmup::begin()))
         },
         || app.hide_overlay(),
     )
@@ -260,7 +260,7 @@ async fn prepare(
     request_id: &str,
     running: impl FnOnce() -> bool,
     gate: impl Future<Output = Result<(), String>>,
-    open: impl Future<Output = Result<CaptureSelection, String>>,
+    open: impl Future<Output = Result<(CaptureSelection, DeviceWarmup), String>>,
     hide: impl FnOnce(),
 ) -> Result<(), StartError> {
     {
@@ -274,7 +274,7 @@ async fn prepare(
     let ready = gate.await;
     let mut pending = control.lock().await;
     pending.opening(request_id)?;
-    let selected = match ready {
+    let (selected, device) = match ready {
         Ok(()) => open.await,
         Err(error) => Err(error),
     }
@@ -285,7 +285,7 @@ async fn prepare(
     *pending = Preparation::Warming {
         id: request_id.to_owned(),
         selected,
-        device: None,
+        device: Some(device),
         since: Instant::now(),
     };
     Ok(())

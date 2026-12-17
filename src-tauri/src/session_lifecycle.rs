@@ -31,17 +31,6 @@ impl Default for SessionLifecycle {
 }
 
 impl SessionLifecycle {
-    /// Start device creation only when model loading and an open translation
-    /// overlay coincide. Never wait for a competing Stop or replace its state.
-    pub(crate) fn warm_capture_device(&self) {
-        let Ok(mut control) = self.control.try_lock() else {
-            return;
-        };
-        if let Preparation::Warming { device, .. } = &mut *control {
-            device.get_or_insert_with(crate::capture::DeviceWarmup::begin);
-        }
-    }
-
     pub(crate) fn try_lock_for_maintenance(
         &self,
         running: impl FnOnce() -> bool,

@@ -21,8 +21,8 @@ use windows::Win32::System::WinRT::Direct3D11::{
     CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess,
 };
 
-/// Create only the adapter device while Core loads. No monitor, capture
-/// item or pixels are available to this job. Its result belongs to one Start.
+/// Prepare the adapter once the overlay opens, even if Core is already warm.
+/// This job has no monitor, capture item or pixels. Its result belongs to one Start.
 #[derive(Debug)]
 pub struct DeviceWarmup(tokio::task::JoinHandle<Result<ID3D11Device>>);
 
