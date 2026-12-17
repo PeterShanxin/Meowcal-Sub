@@ -112,24 +112,37 @@ impl Drop for Lease {
 
 pub async fn verify(paths: &HyMtInstallPaths, manifest: &EngineManifest) -> Result<(), String> {
     let runtime = inspect_runtime(paths, manifest).await?;
-    let tree = verify_contents(runtime);
-    let model = file_matches(
-        &paths.model,
-        manifest.model.artifact.size_bytes,
-        &manifest.model.artifact.sha256,
-    );
+    let artifact = &manifest.model.artifact;
     // Missing, truncated or extra runtime files must fail before the model
     // read. Finish both content checks under the lease and preserve runtime
     // error precedence when both components are damaged.
     let verified = if cfg!(all(windows, target_arch = "x86_64"))
         && crate::engine_launch::available_cores() > 1
     {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::Arc;
+
+        let invalid = Arc::new(AtomicBool::new(false));
+        let stop = Arc::clone(&invalid);
+        let tree = async {
+            let result = verify_contents(runtime).await;
+            if result.is_err() {
+                invalid.store(true, Ordering::Relaxed);
+            }
+            result
+        };
+        let model = crate::engine_artifact_io::file_matches_until_cancelled(
+            &paths.model,
+            artifact.size_bytes,
+            &artifact.sha256,
+            move || stop.load(Ordering::Relaxed),
+        );
         let (tree, model) = tokio::join!(tree, model);
         tree?;
         model?
     } else {
-        tree.await?;
-        model.await?
+        verify_contents(runtime).await?;
+        file_matches(&paths.model, artifact.size_bytes, &artifact.sha256).await?
     };
     if !verified {
         return Err("CORE_ASSETS_UNVERIFIED: install or repair is required".into());

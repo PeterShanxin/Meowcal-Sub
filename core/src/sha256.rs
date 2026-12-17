@@ -9,8 +9,30 @@ const BUFFER_SIZE: usize = 128 * 1024;
 const BUFFER_SIZE: usize = 4 * 1024 * 1024;
 
 pub fn digest_file(path: &Path) -> Result<[u8; 32], String> {
-    let mut file = std::fs::File::open(path).map_err(|error| format!("HASH_OPEN: {error}"))?;
-    digest_reader(&mut file)
+    digest_file_until_cancelled(path, || false)
+}
+
+pub(crate) fn digest_file_until_cancelled(
+    path: &Path,
+    cancelled: impl FnMut() -> bool,
+) -> Result<[u8; 32], String> {
+    struct Reader<F> {
+        file: std::fs::File,
+        cancelled: F,
+    }
+
+    impl<F: FnMut() -> bool> Read for Reader<F> {
+        fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+            // Never treat cancellation as EOF and return a digest of a prefix.
+            if (self.cancelled)() {
+                return Err(std::io::Error::other("verification cancelled"));
+            }
+            self.file.read(bytes)
+        }
+    }
+
+    let file = std::fs::File::open(path).map_err(|error| format!("HASH_OPEN: {error}"))?;
+    digest_reader(&mut Reader { file, cancelled })
 }
 
 pub fn digest_file_hex(path: &Path) -> Result<String, String> {
@@ -162,6 +184,20 @@ mod tests {
             encode_hex(&digest),
             "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
         );
+    }
+
+    #[test]
+    fn cancellation_between_chunks_never_accepts_a_partial_digest() {
+        let path = std::env::temp_dir().join(format!("core-hash-stop-{}", std::process::id()));
+        std::fs::write(&path, vec![0x3a; BUFFER_SIZE * 2]).unwrap();
+        let mut reads = 0;
+        let result = digest_file_until_cancelled(&path, || {
+            reads += 1;
+            reads > 1
+        });
+        std::fs::remove_file(path).unwrap();
+        assert!(result.unwrap_err().contains("verification cancelled"));
+        assert_eq!(reads, 2);
     }
 
     #[test]
