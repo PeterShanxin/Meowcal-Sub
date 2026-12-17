@@ -20,8 +20,10 @@ Five optional subtitle packs cover seven more languages (about 45.1 MB for all f
 
 You can translate into any of these languages except Kazakh and Mongolian. Other targets include Arabic, Bengali, Burmese, Cantonese, Gujarati, Hebrew, Hindi, Khmer, Marathi, Persian, Telugu, Tibetan, Turkish, Urdu, Uyghur and Vietnamese. Translation quality varies by language pair.
 
-FULLY LOCAL
-Screen capture, text recognition, and AI translation run on your PC. After setup, you can translate offline. No account, API key, subscription, or per-translation fees.
+LOCAL BY DEFAULT
+Screen capture, text recognition, and AI translation run on your PC. After setup, you can translate offline. Local translation needs no account, API key, subscription, or per-translation fee.
+
+Optional cloud AI name recognition (Beta) is off by default. If you enable it with your own API key, recent recognized text goes to the provider you choose, not video or screenshots. With Translate any text on, that may include non-subtitle text in your selected area. Your provider's terms and fees apply.
 
 OPTIONAL USAGE STATISTICS
 Sharing is off by default in the upcoming version. Only approved stable releases can share statistics, and only if you opt in. Choose Usage details in Settings → Privacy to preview a pending summary. Sharing these counts helps us prioritize language support and fixes.
@@ -56,7 +58,7 @@ https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF/blob/265b2e615a7dc9b06c435dc87
 - Saved subtitle area for your next session
 - English and Simplified Chinese app interface
 - Offline translation after initial setup
-- No account, API key, subscription, or usage fees
+- No account, API key, subscription, or usage fees for local translation
 
 ## Release notes
 
