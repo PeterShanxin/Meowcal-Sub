@@ -11,6 +11,7 @@
 mod d3d;
 mod frame;
 mod graphics_capture;
+mod latest_frame;
 mod win32;
 
 pub use d3d::DeviceWarmup;

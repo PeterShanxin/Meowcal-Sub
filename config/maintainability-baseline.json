@@ -82,7 +82,6 @@
     "scripts/site/worker.js"
   ],
   "legacyFileMaxLines": {
-    "src-tauri/src/capture/graphics_capture.rs": 445,
     "src-tauri/src/llm/local_engine.rs": 1400,
     "src-tauri/src/llm/manager.rs": 661,
     "src/scripts/overlay.js": 847,
