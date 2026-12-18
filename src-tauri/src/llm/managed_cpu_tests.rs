@@ -65,7 +65,9 @@ async fn managed_cpu_finishes_a_line_that_takes_longer_than_five_seconds() {
     assert_eq!(result.translated, "We will take the bus home tomorrow.");
 }
 
-#[tokio::test(start_paused = true)]
+// Real time: the attempt budget runs on std::time::Instant, which paused
+// tokio time does not move, so a paused clock would let the hung attempt retry.
+#[tokio::test]
 async fn expired_cpu_request_leaves_the_next_answer_for_the_next_cue() {
     use crate::llm::translation_attempt::test_fixtures::{ScriptedBackend, ScriptedStep};
     use crate::pipeline_deadline::{await_within_deadline, engine_deadline, SlotOutcome};
@@ -75,7 +77,8 @@ async fn expired_cpu_request_leaves_the_next_answer_for_the_next_cue() {
         vec![ScriptedStep::Hang, ScriptedStep::Ok("Good morning.".into())],
     );
     let calls = Arc::clone(&backend.calls);
-    let config = managed_cpu_config();
+    let mut config = managed_cpu_config();
+    config.local_engine.timeout_ms = 5_000;
     let deadline = engine_deadline(&config.local_engine);
     let manager =
         TranslationManager::with_backends(config, vec![Box::new(backend)], Arc::default(), 500);

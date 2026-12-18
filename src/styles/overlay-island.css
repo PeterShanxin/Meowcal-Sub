@@ -143,8 +143,12 @@
 .island-face[data-kind="slow"].compact .island-row {
   gap: 0;
 }
+/* Faded, the notice stands alone. */
 .island-face[data-kind="slow"].compact .island-meta {
-  padding: 0;
+  display: none;
+}
+.island-face[data-kind="slow"].compact .island-message {
+  margin-right: 0;
 }
 .island-home {
   display: block;

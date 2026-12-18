@@ -217,3 +217,12 @@ still within its reading time. The cue counts and latency
 results behind them are recorded in
 [pull request #315](https://github.com/PeterShanxin/Meowcal-Sub/pull/315);
 these images are not throughput or accuracy evidence by themselves.
+
+The [slow-translation notice](2026-12-18-slow-notice-after.png) screenshots,
+with the [faded](2026-12-18-slow-notice-after-faded.png) and
+[Porcelain](2026-12-18-slow-notice-after-light.png)
+([faded](2026-12-18-slow-notice-after-light-faded.png)) variants and the
+[previous island](2026-12-18-slow-notice-before.png), show the overlay in
+Chromium after authored lines marked slow, using the browser-test fixture.
+They show layout only; native WebView2 appearance still requires Windows
+validation.

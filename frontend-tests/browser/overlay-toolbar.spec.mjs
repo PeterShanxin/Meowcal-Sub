@@ -701,7 +701,7 @@ test("the island tells the viewer when lines keep translating slowly", async ({ 
   await expect(page.locator("#island-pair")).toBeHidden();
   for (const captureId of [3, 4, 5, 6])
     await page.evaluate((id) => window.overlayTest.line(id, 900, "cpu"), captureId);
-  await expect(face).not.toHaveAttribute("data-kind", "slow");
+  await expect(island.getByText("翻译较慢").filter({ visible: true })).toHaveCount(0);
 });
 
 test("the app's Reduce motion stops overlay motion while Windows animations stay on", async ({
