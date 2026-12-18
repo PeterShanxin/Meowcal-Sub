@@ -118,6 +118,9 @@ pub async fn install_update(
         tracing::warn!("The downloaded update is no longer available");
         return Err(INSTALL_FAILED.into());
     };
+    // Recorded here rather than when the update starts: the user may minimise,
+    // hide or leave the window during a long download.
+    crate::update_window_state::record(webview.app_handle());
     update.install(&package.0).map_err(|error| {
         tracing::warn!(%error, "The update installer did not start");
         INSTALL_FAILED.to_owned()
