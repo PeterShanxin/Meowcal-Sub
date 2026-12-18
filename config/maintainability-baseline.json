@@ -88,7 +88,7 @@
     "src-tauri/src/capture/graphics_capture.rs": 469,
     "src-tauri/src/llm/local_engine.rs": 1400,
     "src-tauri/src/llm/manager.rs": 661,
-    "src/scripts/overlay.js": 574,
+    "src/scripts/overlay.js": 572,
     "src/scripts/selector.js": 596
   }
 }

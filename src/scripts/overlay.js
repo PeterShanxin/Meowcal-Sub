@@ -322,9 +322,10 @@ async function initOverlay() {
 
 // Single owner of "the areas changed". The frames, the plates, the island and
 // the diagnostics readout are views of one snapshot; updating any of them
-// alone leaves them drawn in different places.
-function applyAreas(snapshot) {
-    if (!snapshot) return;
+// alone leaves them drawn in different places. A late answer never replaces a
+// newer snapshot; only a new session starts over.
+function applyAreas(snapshot, reset = false) {
+    if (!snapshot || (!reset && snapshot.revision < areas.revision)) return;
     areas = snapshot;
     frames.sync(snapshot.areas.map(area => ({ ...area })));
     plates.sync(snapshot);
@@ -377,10 +378,7 @@ async function setupEventListeners(elements) {
     } = elements;
 
     try {
-        // An older snapshot can arrive after the answer to a newer edit.
-        await window.TauriBridge.event.listen('capture-areas-changed', (event) => {
-            if (event.payload && event.payload.revision >= areas.revision) applyAreas(event.payload);
-        });
+        await window.TauriBridge.event.listen('capture-areas-changed', (event) => applyAreas(event.payload));
 
         // Translation updates
         const paintLine = (payload) => {
@@ -420,7 +418,7 @@ async function setupEventListeners(elements) {
             if (visible) {
                 // A new session numbers its areas from one again, so the last
                 // session's frames must not outrank its first snapshot.
-                applyAreas(EMPTY_AREAS);
+                applyAreas(EMPTY_AREAS, true);
                 // A stop inside the fade window leaves its hide cleanup pending.
                 // Firing it now would hide the capture frame we are about to
                 // show, for the rest of the session.
