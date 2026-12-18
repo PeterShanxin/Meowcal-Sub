@@ -226,7 +226,8 @@ Early startup diagnostics use Basic. Environment filters cannot opt into capture
 content or override Off. Each event and filename carries the runtime Tauri
 identifier's dev/prod label, independent of the build-profile directory choice.
 
-`diagnostic_artifacts.rs` writes opt-in evidence off the async executor. Capture
+`diagnostic_artifacts.rs` writes opt-in evidence off the async executor, with
+the record folders handled in `diagnostic_artifacts_store.rs`. Capture
 and OCR records share session/capture identifiers; translation records include
 those identifiers plus cue ID. It saves original capture PNGs, actual OCR input
 PNGs with raw OCR output, and final translation text. It never serializes engine
@@ -239,7 +240,8 @@ the record folder that holds the image. Deciding this and writing the record
 happen under one lock. The image folder keeps a `newest-repeat` file naming
 its latest repeat, and pruning removes that folder only together with that
 repeat, so no saved repeat names a missing image; if the image is gone when a
-frame repeats, the frame is saved again. An OS file lock
+frame repeats, even if another process pruned it just before this write took
+the OS file lock, the frame is saved again. An OS file lock
 serializes writers in the same directory on blocking worker threads, with a
 two-second lock wait limit. Capture, OCR and translation never wait for an
 evidence write. Each of the two slots is held until its background write
