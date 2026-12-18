@@ -126,7 +126,7 @@
   "Set up": "开始设置",
   "Engine": "引擎",
   "Help and terms": "帮助与条款",
-  "This time only, Windows asks twice right after you start the update: to remove the old version, then for permission to install. Choose Yes only for prompts that appear at that moment. Later updates don't ask.": "只有这一次，开始更新后 Windows 会马上问两次：先问要不要移除旧版本，再问能不能获得安装权限。只对这时弹出的提示选“是”。以后更新不会再问。",
+  "This time only, Windows asks twice right after you start the update: to remove the old version, then for permission to install. Later updates don't ask.": "只有这一次，开始更新后 Windows 会马上问两次：先问要不要移除旧版本，再问能不能获得安装权限。以后更新不会再问。",
   "Translation engine": "翻译引擎",
   "Available once the engine is ready": "引擎就绪后可用",
   "Test": "测试",

@@ -423,8 +423,7 @@ For update checks, open **Settings → About → Check for updates**
 (**Settings → Engine and updates** in released versions).
 If you installed Meowcal Sub from the MSI package, the first in-app update
 asks Windows twice, right after you start it: to remove the old
-version, then for permission to install. Choose **Yes** only for prompts that
-appear at that moment; later updates don't ask.
+version, then for permission to install. Later updates don't ask.
 The unreleased version says so beside the update.
 In the unreleased version, available updates show a **New** badge and a prominent action in Settings.
 Automatic checks occur at startup at most once per day. Checking does not
