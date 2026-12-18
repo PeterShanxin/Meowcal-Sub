@@ -375,6 +375,8 @@ export async function setupIsland({
     visibility(visible) {
       exitError = null;
       model.visibility(visible);
+      // A control left in focus would show its tooltip over the next session.
+      if (!visible && face.contains(document.activeElement)) document.activeElement.blur();
       if (farewell) {
         farewell.stop();
         endFarewell();
