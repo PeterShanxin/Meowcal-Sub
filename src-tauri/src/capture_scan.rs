@@ -39,6 +39,7 @@ const SETTLED_EVERY: Duration = Duration::from_secs(5);
 
 pub(crate) struct Scan {
     scout: Scout,
+    monitor: CaptureMonitor,
     logical: (i32, i32),
     started: Instant,
     last: Option<Instant>,
@@ -66,6 +67,7 @@ impl Scan {
             next: 0,
             pieces: pieces.max(1),
             scout: Scout::new(logical.0, logical.1).reading(script),
+            monitor: monitor.clone(),
             logical,
             started: now,
             last: None,
@@ -187,15 +189,18 @@ impl Scan {
         }
         let lines = self.bands.lines();
         let state = tauri::Manager::state::<crate::app_state::AppState>(app);
-        // An overlay kept out of the capture hides nothing beneath it.
+        // An overlay kept out of the capture hides nothing beneath it, and
+        // text that reads like a translation is then the source's own.
         let hidden =
             tauri::Manager::try_state::<crate::overlay::window_capture::OverlayCapture>(app)
                 .is_some_and(|capture| capture.excluded());
-        let own = if hidden {
+        let mut own = if hidden {
             Vec::new()
         } else {
             lock_or_recover(&state.overlay_surfaces).clone()
         };
+        own.extend(crate::capture_shown::own_windows(app, &self.monitor));
+        let shown = (!hidden).then_some(shown);
         let candidates = self.observe(lines, read.width, shown, &own, read.at);
         let mut areas = lock_or_recover(&state.areas);
         for candidate in candidates {
@@ -218,14 +223,14 @@ impl Scan {
         &mut self,
         lines: Vec<ScoutLine>,
         width: u32,
-        shown: &Shown,
+        shown: Option<&Shown>,
         own: &[CaptureRegion],
         at: Instant,
     ) -> Vec<Candidate> {
         let to_logical = self.logical.0 as f32 / width.max(1) as f32;
         let lines: Vec<ScoutLine> = lines
             .into_iter()
-            .filter(|line| !shown.holds(&line.text))
+            .filter(|line| !shown.is_some_and(|shown| shown.holds(&line.text)))
             .map(|line| ScoutLine {
                 text: line.text,
                 x: line.x * to_logical,

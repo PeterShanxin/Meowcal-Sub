@@ -38,7 +38,7 @@ try {
     Connect-BenchmarkWebView $app
     $mainSocket = $script:socket
     $startExpression = @'
-(async()=>{const b=window.TauriBridge;if(await b.invoke("is_translation_running"))throw new Error("Existing capture session");window.delayedTrial={token:"TRIAL_TOKEN",owned:false};window.delayedEvents=[];window.delayedTrial.unlisten=await b.event.listen("translation-update",e=>window.delayedEvents.push(e.payload));window.delayedTrial.owned=true;await b.invoke("start_translation");})()
+(async()=>{const b=window.TauriBridge;if(await b.invoke("is_translation_running"))throw new Error("Existing capture session");window.delayedTrial={token:"TRIAL_TOKEN",owned:false};window.delayedEvents=[];window.delayedTrial.unlisten=await b.event.listen("translation-update",e=>window.delayedEvents.push(e.payload));window.delayedTrial.owned=true;await b.invoke("start_translation",{areas:"drawn"});})()
 '@
     Invoke-BenchmarkScript $startExpression.Replace('TRIAL_TOKEN',$trialToken) | Out-Null
     $overlayDeadline = (Get-Date).AddSeconds(5)
@@ -80,7 +80,7 @@ public static class OcrDelay {
  if(await b.invoke("is_translation_running"))throw new Error("Stop left capture running");
  const stopped=window.delayedEvents.filter(e=>e.displayState==="stopped").at(-1);
  if(!stopped)throw new Error("Stop lifecycle event missing");
- const restarted=performance.now();await b.invoke("start_translation");
+ const restarted=performance.now();await b.invoke("start_translation",{areas:"drawn"});
  return {stopMs,restartMs:performance.now()-restarted,stoppedSessionId:stopped.sessionId};
 })()
 '@

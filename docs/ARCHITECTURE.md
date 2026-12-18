@@ -664,9 +664,11 @@ Shared contracts have one owner before parallel decomposition begins:
   automatically. `capture_lane.rs` holds one lane per area (band filter,
   translator, notices, quiet timers); `capture_loop.rs` reads the set on every
   tick and opens or closes lanes to match it. The overlay reports where its
-  island and plates sit with `set_overlay_surfaces`, so the scan skips text there
-  (the overlay may be visible to capture, and its plates would otherwise be read
-  as subtitles; `capture_scan.rs` also remembers recent translations in `Shown`).
+  island and plates sit with `set_overlay_surfaces`. While the overlay is
+  visible to capture the scan skips text there and text that matches a recent
+  translation (`Shown`); its plates would otherwise be read as subtitles. With
+  the overlay excluded from capture neither rule applies. The scan always skips
+  text inside the app's other visible windows, such as Home.
 - Finding: `capture_scan.rs` reads a downscaled frame of the whole monitor and
   maps lines back to logical pixels. `ocr/scout.rs` follows each block of text
   across scans and proposes a block as an area when its text is replaced at the

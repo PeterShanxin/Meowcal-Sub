@@ -173,22 +173,24 @@ pub(crate) async fn remember(app: &AppHandle, anchor: &CaptureSelection, snapsho
     let Some(saved) = SavedAreas::of_session(&anchor.monitor, snapshot) else {
         return;
     };
-    let app = app.clone();
+    let saver = app.clone();
     let saving = tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<AppState>();
+        let state = saver.state::<AppState>();
         if lock_or_recover(&state.config).last_areas.as_ref() == Some(&saved) {
-            return Ok(());
+            return Ok(false);
         }
         crate::config_save::update_live(
             &state.config,
             |config| config.last_areas = Some(saved.clone()),
-            |config| crate::config::save_config(&app, config),
+            |config| crate::config::save_config(&saver, config),
         )
-        .map(|_| ())
+        .map(|_| true)
     })
     .await;
     match saving {
-        Ok(Ok(())) => {}
+        // Home offers the saved areas, and may be open while this is saved.
+        Ok(Ok(true)) => drop(app.emit("display-context-changed", ())),
+        Ok(Ok(false)) => {}
         Ok(Err(error)) => warn!(%error, "Could not save the subtitle areas"),
         Err(error) => warn!(%error, "Could not save the subtitle areas"),
     }

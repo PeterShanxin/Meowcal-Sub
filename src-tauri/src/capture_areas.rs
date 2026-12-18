@@ -133,7 +133,9 @@ impl AreaSet {
             ..Self::default()
         };
         for &(region, plate) in restored.iter().take(MAX_AREAS) {
-            if sized(region) {
+            // The selector has its own, smaller minimum; what it let through
+            // is an area the user chose.
+            if region.width > 0 && region.height > 0 {
                 self.next_id += 1;
                 self.areas.push(Area {
                     id: self.next_id,

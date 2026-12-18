@@ -27,6 +27,13 @@ fn a_new_session_starts_without_the_previous_sessions_areas() {
 }
 
 #[test]
+fn a_session_keeps_a_thin_strip_the_selector_let_through() {
+    let mut set = AreaSet::default();
+    set.begin(&[(rect(100, 900, 600, 16), 1)], &[], false);
+    assert_eq!(set.areas().len(), 1);
+}
+
+#[test]
 fn an_edit_keeps_the_set_with_its_session_and_a_new_session_takes_it() {
     let mut set = finding();
     let own = set.session();
