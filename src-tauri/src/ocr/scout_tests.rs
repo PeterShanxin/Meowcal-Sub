@@ -1,0 +1,192 @@
+use super::*;
+
+const WIDTH: i32 = 1600;
+const HEIGHT: i32 = 900;
+
+fn line(text: &str, x: f32, y: f32, width: f32, height: f32) -> ScoutLine {
+    ScoutLine {
+        text: text.to_owned(),
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+/// A line centred on the screen's centre line.
+fn centred(text: &str, y: f32, width: f32) -> ScoutLine {
+    line(text, (WIDTH as f32 - width) / 2.0, y, width, 36.0)
+}
+
+fn holds(region: CaptureRegion, line: &ScoutLine) -> bool {
+    region.x as f32 <= line.x
+        && region.y as f32 <= line.y
+        && (region.x + region.width) as f32 >= line.x + line.width
+        && (region.y + region.height) as f32 >= line.y + line.height
+}
+
+#[test]
+fn a_centred_line_low_on_the_screen_is_proposed_at_first_sight() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let subtitle = centred("I never said it would be easy", 780.0, 520.0);
+    let found = scout.observe(std::slice::from_ref(&subtitle), 0);
+    assert_eq!(found.len(), 1);
+    let region = found[0].region;
+    assert!(holds(region, &subtitle));
+    assert_eq!(
+        region.x + region.width / 2,
+        WIDTH / 2,
+        "a centred subtitle gets a centred area, so a longer line still fits"
+    );
+    assert!(region.width as f32 >= 0.6 * WIDTH as f32);
+    assert!(
+        subtitle.y - region.y as f32 >= 36.0,
+        "a second line above the first must fit"
+    );
+    assert!(!found[0].lively);
+}
+
+#[test]
+fn page_text_that_never_changes_is_never_proposed() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let page = [
+        line("Settings and privacy", 80.0, 120.0, 300.0, 30.0),
+        line("Recommended for you", 80.0, 400.0, 320.0, 30.0),
+    ];
+    for scan in 0..12 {
+        assert!(scout.observe(&page, scan * 1_000).is_empty());
+    }
+}
+
+#[test]
+fn text_replaced_in_place_is_proposed_wherever_it_is() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let first = line("Where are you going tonight", 90.0, 60.0, 420.0, 34.0);
+    let second = line("I have not decided yet", 90.0, 60.0, 360.0, 34.0);
+    assert!(scout.observe(std::slice::from_ref(&first), 0).is_empty());
+    let found = scout.observe(std::slice::from_ref(&second), 2_000);
+    assert_eq!(found.len(), 1);
+    assert!(found[0].lively);
+    assert!(holds(found[0].region, &first) && holds(found[0].region, &second));
+    assert!(
+        (found[0].region.y + found[0].region.height) as f32 - (second.y + second.height) >= 36.0,
+        "near the top edge the second line grows downward"
+    );
+}
+
+#[test]
+fn a_centred_line_that_stays_the_same_stops_being_proposed() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let heading = [centred("Welcome to the documentation", 600.0, 500.0)];
+    let proposed: Vec<bool> = (0..6)
+        .map(|scan| !scout.observe(&heading, scan * 1_000).is_empty())
+        .collect();
+    assert_eq!(proposed, [true, true, true, false, false, false]);
+}
+
+#[test]
+fn a_scroll_that_changes_every_line_at_once_proves_nothing() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let page = |offset: usize| -> Vec<ScoutLine> {
+        (0..6)
+            .map(|row| {
+                line(
+                    &format!("Paragraph number {} of the article", row + offset),
+                    80.0,
+                    100.0 + 60.0 * row as f32,
+                    500.0,
+                    30.0,
+                )
+            })
+            .collect()
+    };
+    assert!(scout.observe(&page(0), 0).is_empty());
+    assert!(scout.observe(&page(6), 1_000).is_empty());
+    assert!(scout.observe(&page(12), 2_000).is_empty());
+}
+
+#[test]
+fn clocks_and_counters_are_not_subtitles() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    for second in 0..6u64 {
+        let readout = [
+            line(
+                &format!("0:{:02} / 12:34", second),
+                40.0,
+                850.0,
+                140.0,
+                24.0,
+            ),
+            centred(&format!("12:0{second}"), 700.0, 120.0),
+        ];
+        assert!(scout.observe(&readout, second * 1_000).is_empty());
+    }
+}
+
+#[test]
+fn two_stacked_lines_are_one_area() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let cue = [
+        centred("If you look closely at the map", 740.0, 520.0),
+        centred("you can see the river", 782.0, 380.0),
+    ];
+    let found = scout.observe(&cue, 0);
+    assert_eq!(found.len(), 1);
+    assert!(holds(found[0].region, &cue[0]) && holds(found[0].region, &cue[1]));
+}
+
+#[test]
+fn subtitles_at_the_top_and_the_bottom_are_two_areas_and_the_lively_one_leads() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    scout.observe(
+        &[
+            centred("first line below", 780.0, 400.0),
+            line("上面的第一句字幕", 500.0, 60.0, 400.0, 36.0),
+        ],
+        0,
+    );
+    let found = scout.observe(
+        &[
+            centred("first line below", 780.0, 400.0),
+            line("换成了另外一句话", 500.0, 60.0, 400.0, 36.0),
+        ],
+        1_500,
+    );
+    assert_eq!(found.len(), 2);
+    assert!(found[0].lively && found[0].region.y < 100);
+    assert!(!found[1].lively && found[1].region.y > 600);
+}
+
+#[test]
+fn text_that_moved_far_does_not_stretch_one_area_over_the_screen() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    for (scan, y) in [300.0f32, 340.0, 380.0, 420.0, 460.0, 500.0]
+        .into_iter()
+        .enumerate()
+    {
+        let crawl = [line(
+            &format!("Credit line number {scan} here"),
+            500.0,
+            y,
+            500.0,
+            30.0,
+        )];
+        for candidate in scout.observe(&crawl, scan as u64 * 1_000) {
+            assert!(candidate.region.height as f32 <= 8.0 * 30.0);
+        }
+    }
+}
+
+#[test]
+fn a_misread_character_is_the_same_line_and_a_new_sentence_is_not() {
+    assert!(same_text(
+        "I never said it would be easy.",
+        "I never said it wou1d be easy"
+    ));
+    assert!(same_text("你好， 世界", "你好,世界"));
+    assert!(!same_text(
+        "I never said it would be easy",
+        "That is not what I meant"
+    ));
+    assert!(!same_text("好", "不"));
+}

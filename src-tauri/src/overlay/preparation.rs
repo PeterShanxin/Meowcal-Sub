@@ -1,8 +1,7 @@
 //! Start, Cancel, failure and Stop commit under SessionLifecycle.control.
 use crate::active_session::{ActiveSession, StartedSession};
 use crate::app_state::AppState;
-use crate::capture_target::{CaptureMonitor, CaptureSelection, TargetError};
-use crate::config::CaptureRegion;
+use crate::capture_target::{CaptureMonitor, CaptureSelection, StartAreas, TargetError};
 use crate::display_session;
 use crate::pipeline_session::PipelineClock;
 use serde::Serialize;
@@ -54,7 +53,6 @@ pub enum Preparation {
     },
     Failed {
         id: String,
-        region: CaptureRegion,
         message: String,
     },
     Running(ActiveSession),
@@ -153,12 +151,11 @@ impl Preparation {
         id: &str,
         message: &str,
     ) -> bool {
-        let Ok(selected) = self.selected(id) else {
+        if self.selected(id).is_err() {
             return false;
-        };
+        }
         *self = Self::Failed {
             id: id.to_owned(),
-            region: selected.region,
             message: message.to_owned(),
         };
         if !overlay.announce_failure(id, message) {
@@ -235,6 +232,7 @@ pub async fn prepare_translation(
     state: State<'_, AppState>,
     request_id: String,
     shortcut_monitor: Option<CaptureMonitor>,
+    areas: Option<StartAreas>,
 ) -> Result<(), StartError> {
     let _activity = crate::core_client::idle::activity();
     prepare(
@@ -244,7 +242,7 @@ pub async fn prepare_translation(
         state.startup_gate.wait_until_ready(),
         async {
             state.session_lifecycle.wait_stopped().await?;
-            let selected = display_session::for_start(&app, &state, shortcut_monitor)?;
+            let selected = display_session::for_start(&app, &state, shortcut_monitor, areas)?;
             super::show_overlay(&app, &selected).await?;
             app.emit("overlay-preparing", json!({"requestId": request_id}))
                 .map_err(|e| e.to_string())?;
@@ -344,12 +342,13 @@ pub(crate) async fn for_capture(
     pending: &mut Preparation,
     id: Option<&str>,
     monitor: Option<CaptureMonitor>,
+    areas: Option<StartAreas>,
 ) -> Result<CaptureSelection, StartError> {
     let _activity = crate::core_client::idle::activity();
     if let Some(id) = id {
         return pending.consume(
             id,
-            state.current_capture_selection(),
+            state.session_anchor(),
             |selected| {
                 selected
                     .validate_start(&selected.monitor, &crate::display_monitor::available(app)?)
@@ -362,7 +361,7 @@ pub(crate) async fn for_capture(
         return Err("Translation is already running".to_owned().into());
     }
     state.session_lifecycle.wait_stopped().await?;
-    let selected = display_session::for_start(app, state, monitor)?;
+    let selected = display_session::for_start(app, state, monitor, areas)?;
     pending.clear();
     super::show_overlay(app, &selected)
         .await
@@ -370,7 +369,7 @@ pub(crate) async fn for_capture(
     Ok(selected)
 }
 
-/// Replay the region and face under the start/stop lock. Capture status and interruption can arrive independently.
+/// Replay the areas and face under the start/stop lock. Capture status and interruption can arrive independently.
 pub(crate) async fn restore(app: AppHandle) {
     let state = app.state::<AppState>();
     let pending = state.session_lifecycle.control.lock().await;
@@ -381,14 +380,10 @@ pub(crate) async fn restore(app: AppHandle) {
         return;
     }
     let interrupted = matches!(&*pending, Preparation::Running(session) if !state.pipeline_clock.is_session_current(session.session_id));
-    let region = match &*pending {
-        Preparation::Warming { selected, .. } => Some(selected.region),
-        Preparation::Failed { region, .. } => Some(*region),
-        _ => state.current_capture_region(),
-    };
+    let areas = crate::sync_utils::lock_or_recover(&state.areas).snapshot();
     let snapshot = json!({
         "event": event, "payload": payload,
-        "region": region, "interrupted": interrupted,
+        "areas": areas, "interrupted": interrupted,
     });
     if let Err(error) = app.emit_to("overlay", "overlay-restored", snapshot) {
         warn!(%error, "Could not restore overlay state");

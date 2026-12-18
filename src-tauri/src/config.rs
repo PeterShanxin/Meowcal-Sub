@@ -40,6 +40,11 @@ pub struct AppConfig {
     pub last_capture_scale_factor: Option<f64>,
     pub last_capture_monitor: Option<crate::capture_target::CaptureMonitor>,
 
+    /// Find subtitle areas on the screen when a session starts.
+    pub find_subtitles: bool,
+    /// The areas and plate positions of the last session.
+    pub last_areas: Option<crate::saved_areas::SavedAreas>,
+
     /// Window size/position preferences
     pub window_preferences: WindowPreferences,
 
@@ -304,6 +309,8 @@ impl Default for AppConfig {
             last_capture_region: None,
             last_capture_scale_factor: None,
             last_capture_monitor: None,
+            find_subtitles: true,
+            last_areas: None,
             window_preferences: WindowPreferences::default(),
             minimize_to_tray: true,
             unmodelled: serde_json::Map::new(),

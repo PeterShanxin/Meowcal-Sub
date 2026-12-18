@@ -159,7 +159,7 @@ fn plate_settings(
     state: &crate::app_state::AppState,
     capture: &super::window_capture::OverlayCapture,
 ) -> PlateSettings {
-    let monitor = state.current_capture_selection().map(|s| s.monitor);
+    let monitor = state.session_anchor().map(|s| s.monitor);
     let mut preferences = crate::sync_utils::lock_or_recover(&state.config)
         .overlay
         .subtitle_plate

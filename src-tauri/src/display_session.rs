@@ -2,7 +2,7 @@
 //! session does not move capture; losing the bound surface ends the session.
 
 use crate::app_state::AppState;
-use crate::capture_target::{CaptureMonitor, CaptureSelection, TargetError};
+use crate::capture_target::{CaptureMonitor, CaptureSelection, StartAreas, TargetError};
 use crate::config::CaptureRegion;
 use crate::display_monitor;
 use crate::sync_utils::lock_or_recover;
@@ -15,6 +15,8 @@ use tokio::sync::watch;
 pub struct DisplayContext {
     pub multiple_displays: bool,
     pub region: Option<CaptureRegion>,
+    /// The last session left areas on this display that a new one can use.
+    pub last_areas: bool,
     /// Windows draws a border around a running capture that Meowcal cannot hide.
     pub capture_border: bool,
 }
@@ -53,9 +55,12 @@ pub async fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext
     let current = display_monitor::current(app)?;
     let running = state.settled_running().await;
     let region = lock_or_recover(&state.capture).visible_region(&current, running, &monitors);
+    let last_areas = crate::saved_areas::SavedAreas::of_settings(&lock_or_recover(&state.config))
+        .is_some_and(|saved| saved.monitor == current && saved.monitor.is_present(&monitors));
     Ok(DisplayContext {
         multiple_displays: monitors.len() > 1,
         region,
+        last_areas,
         capture_border: crate::capture::border_shown(),
     })
 }
@@ -101,22 +106,101 @@ pub async fn get_translation_shortcut_target(
     })
 }
 
+/// Bind the next session to its monitor and give it its first subtitle areas.
+/// Returns the whole-monitor selection the session reads.
 pub fn for_start(
     app: &AppHandle,
     state: &AppState,
     shortcut_monitor: Option<CaptureMonitor>,
+    areas: Option<StartAreas>,
 ) -> Result<CaptureSelection, String> {
-    let selection = state
-        .current_capture_selection()
-        .ok_or_else(|| TargetError::SelectOnCurrentDisplay.to_string())?;
     let monitor = match shortcut_monitor {
         Some(monitor) => monitor,
         None => display_monitor::current(app)?,
     };
-    selection
-        .validate_start(&monitor, &display_monitor::available(app)?)
-        .map_err(|e| e.to_string())?;
-    Ok(selection)
+    let monitors = display_monitor::available(app)?;
+    let (find_subtitles, saved) = {
+        let config = lock_or_recover(&state.config);
+        (
+            config.find_subtitles,
+            crate::saved_areas::SavedAreas::of_settings(&config),
+        )
+    };
+    // A start that does not say, such as the shortcut, follows the setting.
+    let areas = areas.unwrap_or(if find_subtitles {
+        StartAreas::Find
+    } else {
+        StartAreas::Drawn
+    });
+    let plan = plan_start(
+        areas,
+        &monitor,
+        &monitors,
+        state.current_capture_selection(),
+        saved,
+        find_subtitles,
+    )
+    .map_err(|e| e.to_string())?;
+    state.begin_areas(
+        plan.anchor.clone(),
+        &plan.restored,
+        &plan.pins,
+        plan.auto_find,
+    );
+    Ok(plan.anchor)
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct StartPlan {
+    pub anchor: CaptureSelection,
+    pub restored: Vec<(CaptureRegion, u32)>,
+    pub pins: Vec<crate::capture_areas::PlatePin>,
+    pub auto_find: bool,
+}
+
+/// `Find` looks for subtitles whatever the setting says: the user asked for it
+/// and the session has no other area. The other two keep looking only when the
+/// setting is on.
+pub(crate) fn plan_start(
+    areas: StartAreas,
+    monitor: &CaptureMonitor,
+    monitors: &[CaptureMonitor],
+    selected: Option<CaptureSelection>,
+    saved: Option<crate::saved_areas::SavedAreas>,
+    find_subtitles: bool,
+) -> Result<StartPlan, TargetError> {
+    let (bound, restored, pins, auto_find) = match areas {
+        StartAreas::Find => (monitor.clone(), Vec::new(), Vec::new(), true),
+        StartAreas::Last => {
+            let saved = saved.ok_or(TargetError::SelectOnCurrentDisplay)?;
+            if !saved.monitor.is_present(monitors) {
+                return Err(TargetError::DisplayChanged);
+            }
+            if &saved.monitor != monitor {
+                return Err(TargetError::SelectOnCurrentDisplay);
+            }
+            let restored = saved.restored();
+            (saved.monitor, restored, saved.pins, find_subtitles)
+        }
+        StartAreas::Drawn => {
+            let selected = selected.ok_or(TargetError::SelectOnCurrentDisplay)?;
+            selected.validate_start(monitor, monitors)?;
+            (
+                selected.monitor,
+                vec![(selected.region, 1)],
+                Vec::new(),
+                find_subtitles,
+            )
+        }
+    };
+    let anchor = CaptureSelection::whole(bound)?;
+    anchor.validate_start(monitor, monitors)?;
+    Ok(StartPlan {
+        anchor,
+        restored,
+        pins,
+        auto_find,
+    })
 }
 
 pub fn invalidate(app: &AppHandle, state: &AppState, session_id: u64) -> bool {
@@ -252,3 +336,7 @@ pub fn watch(
         }
     })
 }
+
+#[cfg(test)]
+#[path = "display_session_tests.rs"]
+mod tests;

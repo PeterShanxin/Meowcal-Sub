@@ -21,6 +21,7 @@ fn pp_ocr_threads() -> u8 {
 
 /// A recognizer in Core's OCR process: Windows OCR for one language, or the
 /// language-independent PP-OCRv6.
+#[derive(Clone)]
 pub struct CoreOcr {
     engine: Engine,
     recognizer: Option<String>,

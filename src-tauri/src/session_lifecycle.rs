@@ -191,12 +191,6 @@ mod tests {
         );
         *lifecycle.control.lock().await = Preparation::Failed {
             id: "start".into(),
-            region: crate::config::CaptureRegion {
-                x: 0,
-                y: 0,
-                width: 32,
-                height: 32,
-            },
             message: "Engine setup failed".into(),
         };
         assert!(lifecycle.try_lock_for_maintenance(|| false).is_ok());

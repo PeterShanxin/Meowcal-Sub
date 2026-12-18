@@ -283,6 +283,8 @@ fn merge_app_owned_state(
     updated.last_capture_region = selection.map(|s| s.region);
     updated.last_capture_scale_factor = selection.map(|s| s.monitor.scale_factor);
     updated.last_capture_monitor = selection.map(|s| s.monitor.clone());
+    // Only a session writes its areas; a settings snapshot never carries them.
+    updated.last_areas = live.last_areas.clone();
     if let Some(preferences) = window_preferences {
         updated.window_preferences = preferences;
     }

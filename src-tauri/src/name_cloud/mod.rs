@@ -201,6 +201,26 @@ pub fn allowed_base_url(raw: &str) -> Option<String> {
     }
 }
 
+/// Cloud name detection keeps sending only while the session's cloud settings
+/// stay as they were and its key is still saved. A change takes effect at the
+/// next session; turning it off takes effect on the next line.
+pub(crate) fn session_gate(
+    app: &tauri::AppHandle,
+    session: &crate::config::TranslationConfig,
+) -> crate::llm::CloudGate {
+    let app = app.clone();
+    let cloud = session.name_cloud.clone();
+    let deletions = secret::deletions();
+    std::sync::Arc::new(move || {
+        if secret::deletions() != deletions {
+            return false;
+        }
+        let state = tauri::Manager::state::<crate::app_state::AppState>(&app);
+        let config = crate::sync_utils::lock_or_recover(&state.config);
+        config.translation.keep_names && config.translation.name_cloud == cloud
+    })
+}
+
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;

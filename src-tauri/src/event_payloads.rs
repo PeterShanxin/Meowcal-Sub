@@ -20,6 +20,10 @@ fn now_ms() -> u64 {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TranslationPayload {
     pub session_id: u64,
+    /// The subtitle area this line belongs to. Absent on a payload about the
+    /// whole session, such as `stopped`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area_id: Option<crate::capture_areas::AreaId>,
     pub capture_id: u64,
     pub cue_id: u64,
     pub update_id: u64,
@@ -112,6 +116,7 @@ impl TranslationPayload {
     fn lifecycle(session_id: u64, capture_id: u64, display_state: TranslationDisplayState) -> Self {
         Self {
             session_id,
+            area_id: None,
             capture_id,
             cue_id: 0,
             update_id: 0,
