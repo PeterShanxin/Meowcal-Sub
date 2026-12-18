@@ -211,41 +211,97 @@ fn a_stalled_external_writer_has_a_bounded_wait() -> io::Result<()> {
 
 #[test]
 fn a_still_screen_saves_its_image_once_per_kind() -> io::Result<()> {
+    let root = directory();
     let repeats = Repeats::default();
-    let red = || vec![0, 0, 255, 255, 0, 0, 255, 255];
-    let blue = || vec![255, 0, 0, 255, 255, 0, 0, 255];
+    let red = || Some((vec![0, 0, 255, 255, 0, 0, 255, 255], 2, 1));
+    let blue = || Some((vec![255, 0, 0, 255, 255, 0, 0, 255], 2, 1));
+    let save = |kind, frame| {
+        save(
+            &repeats,
+            &root,
+            kind,
+            serde_json::json!({}),
+            frame,
+            1 << 20,
+            || true,
+        )
+    };
+    let newest = |root: &Path| -> io::Result<PathBuf> { Ok(records(root)?.pop().unwrap().0) };
 
-    let Image::Fresh(first, png) = repeats.image("capture", red(), 2, 1)? else {
+    let Some(Image::Fresh(_, png)) = save("capture", red())? else {
         panic!("the first frame must be saved");
     };
-    // Until the image is on disk, the next identical frame is saved too.
-    assert!(matches!(
-        repeats.image("capture", red(), 2, 1)?,
-        Image::Fresh(..)
-    ));
-    repeats.remember("capture", first, &png);
-    let Image::Repeat(reused) = repeats.image("capture", red(), 2, 1)? else {
+    let original = newest(&root)?;
+    assert!(original.join("input.png").is_file());
+
+    let Some(Image::Repeat {
+        png: reused,
+        record,
+    }) = save("capture", red())?
+    else {
         panic!("an identical frame must reuse the saved image");
     };
     assert_eq!(reused, png);
+    let repeat = newest(&root)?;
+    assert!(!repeat.join("input.png").exists());
+    let json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(repeat.join("record.json"))?)?;
+    assert_eq!(json["imageUnchanged"], true);
+    assert_eq!(json["imageRecord"], record.as_str());
+    assert_eq!(
+        original.file_name().unwrap().to_str(),
+        Some(record.as_str())
+    );
 
+    assert!(matches!(save("ocr", red())?, Some(Image::Fresh(..))));
+    assert!(matches!(save("capture", blue())?, Some(Image::Fresh(..))));
     assert!(matches!(
-        repeats.image("ocr", red(), 2, 1)?,
-        Image::Fresh(..)
-    ));
-    assert!(matches!(
-        repeats.image("capture", blue(), 2, 1)?,
-        Image::Fresh(..)
-    ));
-    assert!(matches!(
-        repeats.image("capture", red(), 1, 2)?,
-        Image::Fresh(..)
+        save(
+            "capture",
+            Some((vec![0, 0, 255, 255, 0, 0, 255, 255], 1, 2))
+        )?,
+        Some(Image::Fresh(..))
     ));
 
     repeats.forget();
-    assert!(matches!(
-        repeats.image("capture", red(), 2, 1)?,
-        Image::Fresh(..)
-    ));
-    Ok(())
+    assert!(matches!(save("capture", red())?, Some(Image::Fresh(..))));
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn a_repeat_saves_the_image_again_once_its_original_is_gone() -> io::Result<()> {
+    let root = directory();
+    let repeats = Repeats::default();
+    let red = || Some((vec![0, 0, 255, 255, 0, 0, 255, 255], 2, 1));
+    let save = |frame| {
+        save(
+            &repeats,
+            &root,
+            "capture",
+            serde_json::json!({}),
+            frame,
+            1 << 20,
+            || true,
+        )
+    };
+    save(red())?;
+    let original = records(&root)?.pop().unwrap().0;
+    std::fs::remove_file(original.join("input.png"))?;
+    assert!(matches!(save(red())?, Some(Image::Fresh(..))));
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn pruning_keeps_the_record_a_repeat_names() -> io::Result<()> {
+    let root = directory();
+    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
+    let named = records(&root)?[0].0.clone();
+    std::thread::sleep(std::time::Duration::from_millis(1));
+    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
+    let other = records(&root)?[1].0.clone();
+    std::thread::sleep(std::time::Duration::from_millis(1));
+    write_record_keeping(&root, b"12345", None, 20, || true, Some(&named))?;
+    assert!(named.exists());
+    assert!(!other.exists());
+    std::fs::remove_dir_all(root)
 }

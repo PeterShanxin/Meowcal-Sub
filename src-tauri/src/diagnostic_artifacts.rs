@@ -73,34 +73,19 @@ pub fn record(kind: &'static str, evidence: impl FnOnce() -> Evidence) {
             if !logging_settings::verbose() {
                 return Ok(());
             }
-            let image = frame
-                .map(|(bgra, width, height)| repeats().image(kind, bgra, width, height))
-                .transpose()?;
-            let mut record = serde_json::json!({
+            let record = serde_json::json!({
                 "kind": kind, "profile": crate::app_logging::profile_label(),
                 "timestamp": timestamp, "frame": identity, "detail": detail,
             });
-            if let Some(Image::Repeat(_)) = image {
-                record["imageUnchanged"] = serde_json::Value::Bool(true);
-            }
-            let json = serde_json::to_vec_pretty(&record).map_err(io::Error::other)?;
-            if !logging_settings::verbose() {
-                return Ok(());
-            }
-            let saved = match &image {
-                Some(Image::Fresh(_, png)) => Some(png.as_slice()),
-                _ => None,
-            };
-            write_record(
+            let image = save(
+                repeats(),
                 &crate::app_logging::resolve_log_dir().join("verbose"),
-                &json,
-                saved,
+                kind,
+                record,
+                frame,
                 MAX_BYTES,
                 logging_settings::verbose,
             )?;
-            if let Some(Image::Fresh(fingerprint, png)) = &image {
-                repeats().remember(kind, *fingerprint, png);
-            }
             if let ("capture", Some((session_id, capture_id)), Some(image)) =
                 (kind, identity, image)
             {
@@ -118,43 +103,57 @@ pub fn record(kind: &'static str, evidence: impl FnOnce() -> Evidence) {
 }
 
 /// A frame's new PNG with its fingerprint, or the PNG already saved for an
-/// identical previous frame.
+/// identical previous frame, with the record directory that holds it.
 enum Image {
     Fresh(u64, Arc<Vec<u8>>),
-    Repeat(Arc<Vec<u8>>),
+    Repeat { png: Arc<Vec<u8>>, record: String },
 }
 
 impl Image {
     fn png(&self) -> &[u8] {
         match self {
-            Image::Fresh(_, png) | Image::Repeat(png) => png,
+            Image::Fresh(_, png) | Image::Repeat { png, .. } => png,
         }
     }
 }
 
 static REPEATS_PRIMED: AtomicBool = AtomicBool::new(false);
 
-/// The last saved frame of each kind: its fingerprint and encoded PNG.
-type LastFrames = HashMap<&'static str, (u64, Arc<Vec<u8>>)>;
+/// The last saved frame of one kind.
+struct Saved {
+    fingerprint: u64,
+    png: Arc<Vec<u8>>,
+    record: String,
+}
 
 /// Remembers the last frame of each kind so a still screen saves its image once.
 #[derive(Default)]
 struct Repeats {
-    last: Mutex<LastFrames>,
+    last: Mutex<HashMap<&'static str, Saved>>,
+    /// Held from the repeat decision until the record and the cache are
+    /// written, so a repeat always follows the image it names.
+    turn: Mutex<()>,
 }
 
 impl Repeats {
+    /// A repeat only while its original is still on disk under `root`.
     fn image(
         &self,
+        root: &Path,
         kind: &'static str,
         bgra: Vec<u8>,
         width: u32,
         height: u32,
     ) -> io::Result<Image> {
         let fingerprint = fingerprint(&bgra, width, height);
-        if let Some((previous, png)) = self.lock().get(kind) {
-            if *previous == fingerprint {
-                return Ok(Image::Repeat(Arc::clone(png)));
+        if let Some(saved) = self.lock().get(kind) {
+            if saved.fingerprint == fingerprint
+                && root.join(&saved.record).join("input.png").is_file()
+            {
+                return Ok(Image::Repeat {
+                    png: Arc::clone(&saved.png),
+                    record: saved.record.clone(),
+                });
             }
         }
         Ok(Image::Fresh(
@@ -163,9 +162,19 @@ impl Repeats {
         ))
     }
 
-    /// Called only once the image is on disk, so a repeat always has a saved original.
-    fn remember(&self, kind: &'static str, fingerprint: u64, png: &Arc<Vec<u8>>) {
-        self.lock().insert(kind, (fingerprint, Arc::clone(png)));
+    /// Called only once the image is on disk in `record`.
+    fn remember(&self, kind: &'static str, fingerprint: u64, png: &Arc<Vec<u8>>, record: &Path) {
+        let Some(record) = record.file_name().and_then(|name| name.to_str()) else {
+            return;
+        };
+        self.lock().insert(
+            kind,
+            Saved {
+                fingerprint,
+                png: Arc::clone(png),
+                record: record.to_owned(),
+            },
+        );
         REPEATS_PRIMED.store(true, Ordering::Relaxed);
     }
 
@@ -173,11 +182,60 @@ impl Repeats {
         self.lock().clear();
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, LastFrames> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<&'static str, Saved>> {
         self.last
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
+
+    fn turn(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.turn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+/// Save one evidence record. A frame identical to the last saved one of its
+/// kind keeps only the text, marked `imageUnchanged` and naming the record
+/// that holds the image; that record is not pruned to make room for it.
+/// Returns the image when the record was written.
+fn save(
+    repeats: &Repeats,
+    root: &Path,
+    kind: &'static str,
+    mut record: serde_json::Value,
+    frame: Option<(Vec<u8>, u32, u32)>,
+    limit: u64,
+    allowed: impl Fn() -> bool,
+) -> io::Result<Option<Image>> {
+    let _turn = repeats.turn();
+    let image = frame
+        .map(|(bgra, width, height)| repeats.image(root, kind, bgra, width, height))
+        .transpose()?;
+    if let Some(Image::Repeat {
+        record: original, ..
+    }) = &image
+    {
+        record["imageUnchanged"] = serde_json::Value::Bool(true);
+        record["imageRecord"] = serde_json::Value::String(original.clone());
+    }
+    let json = serde_json::to_vec_pretty(&record).map_err(io::Error::other)?;
+    if !allowed() {
+        return Ok(None);
+    }
+    let (png, keep) = match &image {
+        Some(Image::Fresh(_, png)) => (Some(png.as_slice()), None),
+        Some(Image::Repeat { record, .. }) => (None, Some(root.join(record))),
+        None => (None, None),
+    };
+    let Some(written) = write_record_keeping(root, &json, png, limit, &allowed, keep.as_deref())?
+    else {
+        return Ok(None);
+    };
+    if let Some(Image::Fresh(fingerprint, png)) = &image {
+        repeats.remember(kind, *fingerprint, png, &written);
+    }
+    Ok(image)
 }
 
 fn repeats() -> &'static Repeats {
@@ -317,6 +375,7 @@ fn lock_writer(file: &std::fs::File, wait: std::time::Duration) -> io::Result<()
     }
 }
 
+#[cfg(test)]
 fn write_record(
     root: &Path,
     json: &[u8],
@@ -324,6 +383,19 @@ fn write_record(
     limit: u64,
     allowed: impl FnOnce() -> bool,
 ) -> io::Result<()> {
+    write_record_keeping(root, json, png, limit, allowed, None).map(|_| ())
+}
+
+/// Write one record, pruning the oldest records except `keep` to stay under
+/// `limit`. Returns the new record's directory, or `None` when not allowed.
+fn write_record_keeping(
+    root: &Path,
+    json: &[u8],
+    png: Option<&[u8]>,
+    limit: u64,
+    allowed: impl FnOnce() -> bool,
+    keep: Option<&Path>,
+) -> io::Result<Option<PathBuf>> {
     let incoming = json.len() as u64 + png.map_or(0, |bytes| bytes.len() as u64);
     if incoming > limit {
         return Err(io::Error::other("Diagnostics record exceeds storage limit"));
@@ -340,13 +412,16 @@ fn write_record(
         .open(lock_path)?;
     lock_writer(&lock, std::time::Duration::from_secs(2))?;
     if !allowed() {
-        return Ok(());
+        return Ok(None);
     }
     let previous = records(root)?;
     let mut total: u64 = previous.iter().map(|(_, size)| size).sum();
     for (directory, size) in previous {
         if total.saturating_add(incoming) <= limit {
             break;
+        }
+        if keep == Some(directory.as_path()) {
+            continue;
         }
         plain_directory(&directory)?;
         for name in ["record.json", "input.png"] {
@@ -384,7 +459,8 @@ fn write_record(
         }
         Ok(())
     };
-    write()
+    write()?;
+    Ok(Some(directory))
 }
 
 #[cfg(test)]
