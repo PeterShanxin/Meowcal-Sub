@@ -36,6 +36,8 @@ pub(super) struct Transport {
     pub(super) cpu_only: bool,
     pub(super) automatic_profile: bool,
     pub(super) install_activity: bool,
+    #[cfg(test)]
+    pub(super) completion_written: Option<tokio::sync::oneshot::Sender<()>>,
 }
 
 pub(super) struct KillSwitch {
@@ -145,6 +147,8 @@ impl Transport {
             cpu_only: false,
             automatic_profile: false,
             install_activity: false,
+            #[cfg(test)]
+            completion_written: None,
         })
     }
 
@@ -204,6 +208,12 @@ impl Transport {
             .and_then(|_| self.stdin.write_all(&request.payload))
             .and_then(|_| self.stdin.flush())
             .map_err(|error| Failure::Fatal(format!("CORE_STDIN_WRITE: {error}")))?;
+        #[cfg(test)]
+        if method == "complete" {
+            if let Some(sent) = self.completion_written.take() {
+                let _ = sent.send(());
+            }
+        }
         loop {
             if cancelled.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
                 return Err(Failure::Fatal("CORE_REQUEST_CANCELLED".to_string()));

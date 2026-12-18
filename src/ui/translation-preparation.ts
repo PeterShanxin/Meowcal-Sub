@@ -1,5 +1,7 @@
 import type { AppController } from "./app-controller";
+import type { EngineStatusController } from "./engine-status-controller";
 import { errorMessage } from "./error-copy";
+import { ListenerGroup } from "./listener-group";
 import { automaticStep } from "./setup-progress";
 import type { ShortcutMonitor } from "./shortcut-controller";
 import type { StartAreas } from "./contracts";
@@ -17,13 +19,16 @@ function wasCancelled(error: unknown) {
 export class TranslationPreparation {
   // Correlates Home updates only. Rust owns the reservation even if Home reloads.
   private request?: string;
+  private progress?: ListenerGroup;
   constructor(
     private home: Pick<AppController, "publish" | "current" | "saveSettings">,
-    private ready: () => Promise<unknown>,
+    private engine: Pick<EngineStatusController, "ready">,
   ) {}
 
   detach() {
     this.request = undefined;
+    this.progress?.dispose();
+    this.progress = undefined;
   }
 
   listen() {
@@ -35,10 +40,33 @@ export class TranslationPreparation {
     });
   }
 
+  private async warmup(requestId: string) {
+    const active = () => this.request === requestId;
+    const progress = new ListenerGroup();
+    this.progress = progress;
+    try {
+      // The first start after a Core change can measure several translation options.
+      const subscribed = await progress.listen([
+        window.TauriBridge.event.listen("engine-ready-progress", ({ payload }) => {
+          const step = typeof payload === "string" ? automaticStep(payload) : undefined;
+          if (step && active()) this.home.publish({ startStep: step });
+        }),
+      ]);
+      if (subscribed && active()) await this.engine.ready(active);
+    } finally {
+      progress.dispose();
+      if (active()) {
+        this.progress = undefined;
+        this.home.publish({ startStep: undefined });
+      }
+    }
+  }
+
   async start(shortcutMonitor?: ShortcutMonitor, areas?: StartAreas) {
     const { invoke, isBrowserMode } = window.TauriBridge;
     const native = !isBrowserMode();
     const requestId = crypto.randomUUID();
+    this.detach();
     this.request = requestId;
     // Starting this way once is as good as reading what it does.
     if (areas === "find") acknowledgeFindHint();
@@ -56,22 +84,7 @@ export class TranslationPreparation {
       try {
         await this.home.saveSettings(true);
         if (this.request !== requestId) return;
-        // The first start after a Core install or update measures each translation
-        // option; name the one being measured instead of a bare spinner.
-        const unlisten = await window.TauriBridge.event.listen(
-          "engine-ready-progress",
-          ({ payload }) => {
-            const step = typeof payload === "string" ? automaticStep(payload) : undefined;
-            if (step && this.request === requestId) this.home.publish({ startStep: step });
-          },
-        );
-        try {
-          if (this.request !== requestId) return;
-          await this.ready();
-        } finally {
-          unlisten();
-          if (this.request === requestId) this.home.publish({ startStep: undefined });
-        }
+        await this.warmup(requestId);
       } catch (error) {
         if (this.request !== requestId) return;
         if (native) {

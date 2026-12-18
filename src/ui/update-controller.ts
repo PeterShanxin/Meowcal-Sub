@@ -49,6 +49,7 @@ export class UpdateController {
   private inFlightCheck: ActiveCheck | null = null;
   private nextCheckId = 0;
   private disposed = false;
+  private automaticTimer: number | null = null;
   private applying = false;
 
   constructor(private readonly publish: (patch: Partial<UiSnapshot>) => void) {}
@@ -248,8 +249,18 @@ export class UpdateController {
     );
   }
 
+  scheduleAutomatic(check: () => void): void {
+    if (this.disposed) return;
+    if (this.automaticTimer !== null) window.clearTimeout(this.automaticTimer);
+    this.automaticTimer = window.setTimeout(() => {
+      this.automaticTimer = null;
+      if (!this.disposed) check();
+    }, 2000);
+  }
+
   dispose(): void {
     this.disposed = true;
+    if (this.automaticTimer !== null) window.clearTimeout(this.automaticTimer);
     this.inFlightCheck?.cancel();
     this.replacePending(null);
   }

@@ -6,8 +6,8 @@ mod config;
 pub(crate) mod idle;
 #[path = "core_client_ocr.rs"]
 mod ocr;
-pub(crate) use ocr::{initialize_reader, manage_pack};
-pub use ocr::{ocr_initialize_blocking, ocr_languages_blocking, ocr_recognize};
+pub(crate) use ocr::{initialize_reader, live_ocr_pid, manage_pack};
+pub use ocr::{ocr_initialize_blocking, ocr_languages_blocking, ocr_recognize, preconnect_ocr};
 #[path = "core_client_readiness.rs"]
 mod readiness;
 #[path = "core_client_recovery.rs"]

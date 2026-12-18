@@ -34,6 +34,7 @@ pub(crate) struct Reading {
     pub eligibility: Eligibility,
     pub min_chars: usize,
     pub interval_ms: u64,
+    pub mode: crate::ocr::RecognitionMode,
 }
 
 /// The capture one tick's lines came from.
@@ -68,6 +69,7 @@ pub(crate) struct Lane {
     /// The source language's writing system, when the catalog knows it.
     script: Option<String>,
     band_filter: BandFilter,
+    readings: crate::ocr::CaptureOcr,
     translator: Translator,
     workers: Option<TranslationWorkers>,
     notices: Notices,
@@ -95,6 +97,7 @@ impl Lane {
             script: crate::language_catalog::cached_language(&session.source_language)
                 .map(|language| language.script.clone()),
             band_filter: BandFilter::new(reading.interval_ms),
+            readings: crate::ocr::CaptureOcr::with_mode(reading.mode),
             translator,
             workers: Some(workers),
             notices: Notices::new(),
@@ -125,12 +128,23 @@ impl Lane {
         self.region = area.region;
         self.physical = physical;
         self.band_filter = BandFilter::new(reading.interval_ms);
+        self.readings.reset();
         self.notices = Notices::new();
         self.translator.reset();
         manager.forget_recent_lines();
         self.since = now;
         self.spoke_at = None;
         self.asked = false;
+    }
+
+    /// This area's recent readings, for the session's reader.
+    pub(crate) fn readings(&mut self) -> &mut crate::ocr::CaptureOcr {
+        &mut self.readings
+    }
+
+    /// A capture that failed says nothing about what the area shows now.
+    pub(crate) fn forget_readings(&mut self) {
+        self.readings.reset();
     }
 
     pub(crate) async fn close(mut self) {
@@ -187,6 +201,8 @@ impl Lane {
         let mut observed = Observed {
             saw_text: !observed_text.is_empty(),
             new_line: None,
+            confirming: rejection.is_none() && self.band_filter.needs_confirmation(),
+            quiet: None,
         };
         if result.is_empty() {
             debug!(
@@ -197,7 +213,8 @@ impl Lane {
                 "Subtitle band skipped"
             );
             let held = self.band_filter.held_lines();
-            let busy = self.translator.is_busy();
+            let (busy, left) = self.translator.quiet_status(tick.started);
+            observed.quiet = left;
             if let Some(quiet) =
                 self.notices
                     .quiet_region(token.session_id, token.capture_id, held, busy)
@@ -267,6 +284,10 @@ fn quiet_verdict(origin: AreaOrigin, spoke: bool, silent: Duration, kept: bool) 
 pub(crate) struct Observed {
     pub saw_text: bool,
     pub new_line: Option<String>,
+    /// New text was seen once and waits for a second reading.
+    pub confirming: bool,
+    /// How long until the line this area shows is cleared, while it is blank.
+    pub quiet: Option<Duration>,
 }
 
 /// Open a lane for each new area, update the ones that changed and close the

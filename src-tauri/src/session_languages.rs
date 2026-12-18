@@ -87,13 +87,21 @@ pub(crate) async fn start(
         .lock_for_start(id, &state.startup_gate)
         .await?;
     let config = crate::sync_utils::lock_or_recover(&state.config).clone();
-    // The reader opens under the transition lock, which Stop also needs.
+    // Both waits hold the transition lock, which Stop also needs. Revalidate
+    // the display after the waits, before opening the capture session.
     let opened = tokio::select! {
         biased;
         _ = stop.changed() => return Err(crate::overlay::preparation::cancelled()),
-        opened = async { reader_for_start(&config).await?.open().await } => opened,
+        opened = async {
+            let reader = reader_for_start(&config).await?.open().await?;
+            let ready = match take_warmup(&mut preparation, id) {
+                Some(job) => job.finish().await,
+                None => None,
+            };
+            Ok::<_, String>((reader, ready))
+        } => opened,
     };
-    let ocr = opened.inspect_err(|code| {
+    let (ocr, device) = opened.inspect_err(|code| {
         if let Some(id) = id {
             preparation.publish_failure(&app, id, code);
         }
@@ -118,8 +126,22 @@ pub(crate) async fn start(
             ocr.status.clone(),
         ),
     )?;
-    crate::capture_loop::launch(app, &state, selection, session_id, config, ocr);
+    crate::capture_loop::launch(app, &state, selection, session_id, config, ocr, device);
     Ok(())
+}
+
+fn take_warmup(
+    pending: &mut Preparation,
+    id: Option<&str>,
+) -> Option<crate::capture::DeviceWarmup> {
+    match pending {
+        Preparation::Warming {
+            id: current,
+            device,
+            ..
+        } if Some(current.as_str()) == id => device.take(),
+        _ => None,
+    }
 }
 
 fn persist_pair(
@@ -205,6 +227,7 @@ pub async fn change_translation_languages(
             session.session_id,
             config,
             ocr,
+            None,
         );
         Ok(session)
     }

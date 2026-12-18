@@ -2,7 +2,7 @@
 
 use crate::capture::CaptureResult;
 use crate::capture_target::CaptureSelection;
-use crate::ocr::{OcrResult, ReadingSession, RecognitionMode};
+use crate::ocr::{CaptureOcr, OcrResult, ReadingSession};
 use crate::pipeline_session::PipelineToken;
 use crate::session_lifecycle::until_stopped;
 use std::time::{Instant, SystemTime};
@@ -24,7 +24,6 @@ pub(crate) enum Read {
 pub(crate) struct Reader {
     app: AppHandle,
     ocr: ReadingSession,
-    mode: RecognitionMode,
     scale_factor: f64,
     session_id: u64,
     source_language: String,
@@ -34,7 +33,6 @@ impl Reader {
     pub(crate) fn new(
         app: AppHandle,
         mut ocr: ReadingSession,
-        mode: RecognitionMode,
         selection: &CaptureSelection,
         session_id: u64,
         source_language: String,
@@ -44,7 +42,6 @@ impl Reader {
         Self {
             app,
             ocr,
-            mode,
             scale_factor,
             session_id,
             source_language,
@@ -55,8 +52,11 @@ impl Reader {
         &self.ocr
     }
 
+    /// Read one area's picture. `readings` is that area's own recent
+    /// readings, which answer an unchanged picture without a new read.
     pub(crate) async fn read(
         &mut self,
+        readings: &mut CaptureOcr,
         frame: &CaptureResult,
         token: PipelineToken,
         captured_at: SystemTime,
@@ -81,8 +81,7 @@ impl Reader {
                 self.session_id,
                 token.capture_id,
                 frame,
-                self.mode
-                    .recognize(&self.ocr.client, &frame.data, frame.width, frame.height),
+                readings.recognize(&self.ocr.client, frame),
             ),
             stop,
         )

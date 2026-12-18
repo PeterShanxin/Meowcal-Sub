@@ -107,6 +107,9 @@ impl RecoveryState {
 }
 static STATE: RecoveryState = RecoveryState::new();
 
+pub(super) fn stopped() -> bool {
+    STATE.stopped.load(Ordering::SeqCst)
+}
 pub(super) fn cpu_locked() -> bool {
     STATE.cpu_locked.load(Ordering::SeqCst)
 }

@@ -1,9 +1,12 @@
 import type { EngineStatus } from "./contracts";
+import type { ListenerGroup } from "./listener-group";
 
 import { SETUP_DONE_KEY as COMPLETED_KEY } from "./setup-plan";
 
 export class InitialSetup {
   private pending = false;
+
+  constructor(private readonly listeners: ListenerGroup) {}
 
   async start(
     engine: EngineStatus | undefined,
@@ -23,12 +26,14 @@ export class InitialSetup {
       return null;
     } catch (error) {
       this.pending = false;
+      if (this.listeners.disposed) return null;
       await window.TauriBridge.invoke("show_main_after_setup").catch(() => {});
       return error instanceof Error ? error.message : String(error);
     }
   }
 
   closed(payload: unknown): void {
+    if (this.listeners.disposed) return;
     const completed = Boolean((payload as { modelDownloaded?: boolean } | null)?.modelDownloaded);
     if (completed) localStorage.setItem(COMPLETED_KEY, "true");
     if (this.pending) {

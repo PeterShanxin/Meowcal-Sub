@@ -35,6 +35,13 @@ impl CoreOcr {
         self
     }
 
+    pub(super) fn embedded_worker(&self) -> Option<(u32, u8)> {
+        if self.engine != Engine::PpOcrV6 || self.recognizer.is_some() {
+            return None;
+        }
+        Some((core_client::live_ocr_pid()?, pp_ocr_threads()))
+    }
+
     pub fn engine(&self) -> Engine {
         self.engine
     }

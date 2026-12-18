@@ -1,6 +1,7 @@
 //! Start, Cancel, failure and Stop commit under SessionLifecycle.control.
 use crate::active_session::{ActiveSession, StartedSession};
 use crate::app_state::AppState;
+use crate::capture::DeviceWarmup;
 use crate::capture_target::{CaptureMonitor, CaptureSelection, StartAreas, TargetError};
 use crate::display_session;
 use crate::pipeline_session::PipelineClock;
@@ -49,6 +50,7 @@ pub enum Preparation {
     Warming {
         id: String,
         selected: CaptureSelection,
+        device: Option<DeviceWarmup>,
         since: Instant,
     },
     Failed {
@@ -67,11 +69,9 @@ impl Preparation {
     }
 
     fn opening(&self, id: &str) -> Result<(), StartError> {
-        if matches!(self, Self::Opening(current) if current == id) {
-            Ok(())
-        } else {
-            Err(cancelled())
-        }
+        matches!(self, Self::Opening(current) if current == id)
+            .then_some(())
+            .ok_or_else(cancelled)
     }
 
     async fn cancel(
@@ -246,7 +246,7 @@ pub async fn prepare_translation(
             super::show_overlay(&app, &selected).await?;
             app.emit("overlay-preparing", json!({"requestId": request_id}))
                 .map_err(|e| e.to_string())?;
-            Ok(selected)
+            Ok((selected, DeviceWarmup::begin()))
         },
         || app.hide_overlay(),
     )
@@ -258,7 +258,7 @@ async fn prepare(
     request_id: &str,
     running: impl FnOnce() -> bool,
     gate: impl Future<Output = Result<(), String>>,
-    open: impl Future<Output = Result<CaptureSelection, String>>,
+    open: impl Future<Output = Result<(CaptureSelection, DeviceWarmup), String>>,
     hide: impl FnOnce(),
 ) -> Result<(), StartError> {
     {
@@ -272,11 +272,10 @@ async fn prepare(
     let ready = gate.await;
     let mut pending = control.lock().await;
     pending.opening(request_id)?;
-    let selected = async {
-        ready?;
-        open.await
+    let (selected, device) = match ready {
+        Ok(()) => open.await,
+        Err(error) => Err(error),
     }
-    .await
     .inspect_err(|_| {
         pending.clear();
         hide();
@@ -284,6 +283,7 @@ async fn prepare(
     *pending = Preparation::Warming {
         id: request_id.to_owned(),
         selected,
+        device: Some(device),
         since: Instant::now(),
     };
     Ok(())

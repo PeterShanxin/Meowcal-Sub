@@ -33,6 +33,7 @@
     "src/ui/initial-setup.ts",
     "src/ui/languages.ts",
     "src/ui/language-search.ts",
+    "src/ui/listener-group.ts",
     "src/ui/recognition.ts",
     "src/ui/recognition-packs.ts",
     "src/ui/settings-defaults.ts",
@@ -85,7 +86,6 @@
     "scripts/site/worker.js"
   ],
   "legacyFileMaxLines": {
-    "src-tauri/src/capture/graphics_capture.rs": 469,
     "src-tauri/src/llm/local_engine.rs": 1400,
     "src-tauri/src/llm/manager.rs": 661,
     "src/scripts/overlay.js": 572,

@@ -1,87 +1,53 @@
-// =============================================================================
-// GRAPHICS_CAPTURE.RS - Windows.Graphics.Capture Screen Capture
-// =============================================================================
-// This file implements screen capture using the Windows.Graphics.Capture API.
-// Unlike the GDI-based capture in win32.rs, this API can capture:
-// - Hardware-accelerated video content (YouTube, Netflix, etc.)
-// - DirectX games
-// - Any content rendered by the GPU
-//
-// Features:
-// - Persistent capture session (no flashing border on each frame)
-// - Border disabled (requires Windows 10 2004+)
-// - Efficient frame grabbing from pre-allocated pool
-// =============================================================================
+//! Persistent Windows.Graphics.Capture sessions for GPU-rendered content.
 
 use super::d3d;
-use super::frame::{crop_region, read_texture_pixels};
+use super::frame::copy_selection;
+use super::latest_frame::LatestFrame;
 use super::{CaptureError, CaptureResult};
 use crate::capture_target::CaptureMonitor;
 use crate::config::CaptureRegion;
 use crate::sync_utils::lock_or_recover;
-use std::sync::mpsc::{channel, Receiver};
-use std::sync::Mutex;
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Arc,
-};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tracing::{info, warn};
 
-use windows::core::{IInspectable, Interface};
-use windows::Foundation::TypedEventHandler;
+use windows::core::IInspectable;
+use windows::Foundation::{TimeSpan, TypedEventHandler};
 use windows::Graphics::Capture::{
     Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession,
 };
 use windows::Graphics::DirectX::DirectXPixelFormat;
-use windows::Win32::Graphics::Direct3D11::{
-    ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_CPU_ACCESS_READ,
-    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
-};
+use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D};
 use windows::Win32::Graphics::Gdi::HMONITOR;
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
 
-// =============================================================================
-// PERSISTENT CAPTURE SESSION
-// =============================================================================
-
-/// A persistent screen capture session that can grab multiple frames efficiently.
-///
-/// This struct holds all the resources needed for capture and keeps them alive
-/// across multiple frame grabs, avoiding the overhead of creating a new session
-/// for each capture and eliminating the flashing border.
+/// Keep the device and pool alive across captures to avoid a flashing border.
 pub struct ScreenCaptureSession {
     monitor: CaptureMonitor,
     item: GraphicsCaptureItem,
     closed_token: i64,
-    closed: Arc<AtomicBool>,
+    frames: Arc<LatestFrame<Direct3D11CaptureFrame>>,
     d3d_device: ID3D11Device,
     d3d_context: ID3D11DeviceContext,
     frame_pool: Direct3D11CaptureFramePool,
     session: GraphicsCaptureSession,
-    frame_receiver: Receiver<Direct3D11CaptureFrame>,
     full_width: u32,
     full_height: u32,
     staging_texture: Option<ID3D11Texture2D>,
-    last_full_buffer: Option<Vec<u8>>,
 }
 
 impl ScreenCaptureSession {
-    /// Create a new persistent capture session for the selected monitor.
-    ///
-    /// This sets up all the D3D11 resources and starts the capture session.
-    /// The border is disabled where Windows allows it (build 20348 or later).
-    pub fn new(monitor: &CaptureMonitor) -> Result<Self, CaptureError> {
+    fn new(monitor: &CaptureMonitor, device: Option<ID3D11Device>) -> Result<Self, CaptureError> {
         info!("Creating persistent screen capture session...");
 
-        // Check if Graphics Capture is supported
         if !is_graphics_capture_supported() {
             return Err(CaptureError::GraphicsCaptureError(
                 "Windows.Graphics.Capture is not supported. Requires Windows 10 1803+.".to_string(),
             ));
         }
 
-        // Create D3D device
-        let d3d_device = d3d::create_d3d_device()
+        let d3d_device = device
+            .map_or_else(d3d::create_d3d_device, Ok)
             .map_err(|e| CaptureError::D3DError(format!("Failed to create D3D device: {}", e)))?;
 
         let d3d_context = unsafe {
@@ -93,20 +59,20 @@ impl ScreenCaptureSession {
         let monitor_handle =
             crate::display_monitor::handle(monitor).map_err(|_| CaptureError::DisplayChanged)?;
 
-        // Create capture item for the monitor
         let item = create_capture_item_for_monitor(monitor_handle)?;
-        let closed = Arc::new(AtomicBool::new(false));
-        let was_closed = closed.clone();
+        let frames = Arc::new(LatestFrame::new());
+        let on_close = Arc::downgrade(&frames);
         let closed_token = item
             .Closed(
                 &TypedEventHandler::<GraphicsCaptureItem, IInspectable>::new(move |_, _| {
-                    was_closed.store(true, Ordering::Release);
+                    if let Some(frames) = on_close.upgrade() {
+                        frames.close();
+                    }
                     Ok(())
                 }),
             )
             .map_err(|e| CaptureError::GraphicsCaptureError(e.to_string()))?;
 
-        // Get screen size
         let item_size = item.Size().map_err(|e| {
             CaptureError::GraphicsCaptureError(format!("Failed to get item size: {}", e))
         })?;
@@ -118,23 +84,21 @@ impl ScreenCaptureSession {
         let full_height = item_size.Height as u32;
         info!("Capture size: {}x{}", full_width, full_height);
 
-        // Create the WinRT device wrapper
         let device = d3d::create_direct3d_device(&d3d_device).map_err(|e| {
             CaptureError::D3DError(format!("Failed to create Direct3D device: {}", e))
         })?;
 
-        // Create a frame pool with 2 buffers for double-buffering
+        // One buffer can be pending while Windows writes the next frame.
         let frame_pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
             &device,
             DirectXPixelFormat::B8G8R8A8UIntNormalized,
-            2, // Number of frames in pool (double-buffering)
+            2,
             item_size,
         )
         .map_err(|e| {
             CaptureError::GraphicsCaptureError(format!("Failed to create frame pool: {}", e))
         })?;
 
-        // Create a capture session
         let session = frame_pool.CreateCaptureSession(&item).map_err(|e| {
             CaptureError::GraphicsCaptureError(format!("Failed to create capture session: {}", e))
         })?;
@@ -149,24 +113,24 @@ impl ScreenCaptureSession {
             ),
         }
 
-        // Set up a channel to receive captured frames
-        let (sender, receiver) = channel();
-
-        // Subscribe to frame arrived events
+        // Request at most one update per 50 ms (100 ns ticks). Older Windows
+        // versions can still deliver frames at their normal refresh rate.
+        let _ = session.SetMinUpdateInterval(TimeSpan { Duration: 500_000 });
+        let on_frame = Arc::downgrade(&frames);
         frame_pool
             .FrameArrived(
-                &TypedEventHandler::<Direct3D11CaptureFramePool, IInspectable>::new({
-                    let sender = sender.clone();
+                &TypedEventHandler::<Direct3D11CaptureFramePool, IInspectable>::new(
                     move |frame_pool, _| {
-                        if let Some(frame_pool) = frame_pool.as_ref() {
-                            if let Ok(frame) = frame_pool.TryGetNextFrame() {
-                                // Send frame, ignore if receiver is gone
-                                let _ = sender.send(frame);
+                        if let (Some(pool), Some(frames)) =
+                            (frame_pool.as_ref(), on_frame.upgrade())
+                        {
+                            if let Ok(frame) = pool.TryGetNextFrame() {
+                                frames.publish(frame);
                             }
                         }
                         Ok(())
-                    }
-                }),
+                    },
+                ),
             )
             .map_err(|e| {
                 CaptureError::GraphicsCaptureError(format!(
@@ -175,7 +139,6 @@ impl ScreenCaptureSession {
                 ))
             })?;
 
-        // Start capturing
         session.StartCapture().map_err(|e| {
             CaptureError::GraphicsCaptureError(format!("Failed to start capture: {}", e))
         })?;
@@ -186,166 +149,61 @@ impl ScreenCaptureSession {
             monitor: monitor.clone(),
             item,
             closed_token,
-            closed,
+            frames,
             d3d_device,
             d3d_context,
             frame_pool,
             session,
-            frame_receiver: receiver,
             full_width,
             full_height,
             staging_texture: None,
-            last_full_buffer: None,
         })
     }
 
-    /// Ensure we have a captured full-screen frame in memory.
-    ///
-    /// If no new frame arrives, reuses the last captured buffer. This avoids
-    /// treating "no changes on screen" as an error, and keeps region cropping
-    /// responsive when the user moves/resizes the capture box.
-    fn ensure_full_frame(&mut self) -> Result<(), CaptureError> {
-        if self.closed.load(Ordering::Acquire) {
-            return Err(CaptureError::DisplayChanged);
-        }
-        // Drain all available frames to get the latest one
-        let mut frame = None;
-        while let Ok(f) = self.frame_receiver.try_recv() {
-            frame = Some(f);
-        }
-
-        let frame = match frame {
-            Some(f) => f,
-            None => {
-                // If we already have a buffer, it's fine to reuse it.
-                if self.last_full_buffer.is_some() {
-                    return Ok(());
-                }
-
-                // Otherwise, wait a bit longer for the very first frame.
-                self.frame_receiver
-                    .recv_timeout(std::time::Duration::from_millis(1500))
-                    .map_err(|_| {
-                        CaptureError::GraphicsCaptureError(
-                            "Timeout waiting for first frame".to_string(),
-                        )
-                    })?
-            }
-        };
+    fn capture_pixels(&mut self, region: &CaptureRegion) -> Result<Vec<u8>, CaptureError> {
+        let frame = self.frames.current(Duration::from_millis(1500))?;
 
         let size = frame
             .ContentSize()
             .map_err(|e| CaptureError::GraphicsCaptureError(e.to_string()))?;
         if size.Width != self.full_width as i32 || size.Height != self.full_height as i32 {
-            self.last_full_buffer = None;
+            self.staging_texture = None;
             return Err(CaptureError::DisplayChanged);
         }
 
-        if self.closed.load(Ordering::Acquire) {
-            return Err(CaptureError::DisplayChanged);
-        }
-        // Get the surface from the frame
+        self.frames.check_open()?;
         let surface = frame.Surface().map_err(|e| {
             CaptureError::GraphicsCaptureError(format!("Failed to get frame surface: {}", e))
         })?;
 
-        // Get the D3D11 texture from the surface
         let source_texture: ID3D11Texture2D = d3d::get_d3d_interface_from_object(&surface)
             .map_err(|e| {
                 CaptureError::D3DError(format!("Failed to get texture from surface: {}", e))
             })?;
 
-        // Get or create staging texture
-        let staging_texture = self.get_or_create_staging_texture(&source_texture)?;
-
-        // Copy from GPU texture to staging texture
-        unsafe {
-            self.d3d_context.CopyResource(
-                Some(
-                    &staging_texture
-                        .cast()
-                        .map_err(|e| CaptureError::D3DError(e.to_string()))?,
-                ),
-                Some(
-                    &source_texture
-                        .cast()
-                        .map_err(|e| CaptureError::D3DError(e.to_string()))?,
-                ),
-            );
-        }
-
-        // Read pixels from staging texture
-        let buffer = read_texture_pixels(
+        copy_selection(
+            &self.d3d_device,
             &self.d3d_context,
-            &staging_texture,
-            self.full_width,
-            self.full_height,
-        )?;
-        self.last_full_buffer = Some(buffer);
-        Ok(())
-    }
-
-    /// Get or create a staging texture for CPU readback.
-    fn get_or_create_staging_texture(
-        &mut self,
-        source: &ID3D11Texture2D,
-    ) -> Result<ID3D11Texture2D, CaptureError> {
-        if let Some(ref texture) = self.staging_texture {
-            return Ok(texture.clone());
-        }
-
-        // Get source texture description
-        let mut desc = D3D11_TEXTURE2D_DESC::default();
-        unsafe { source.GetDesc(&mut desc) };
-
-        // Modify for staging (CPU read access)
-        desc.BindFlags = 0;
-        desc.MiscFlags = 0;
-        desc.Usage = D3D11_USAGE_STAGING;
-        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
-
-        let texture = unsafe {
-            let mut texture = None;
-            self.d3d_device
-                .CreateTexture2D(&desc, None, Some(&mut texture))
-                .map_err(|e| {
-                    CaptureError::D3DError(format!("Failed to create staging texture: {}", e))
-                })?;
-            texture.ok_or_else(|| {
-                CaptureError::D3DError("CreateTexture2D returned no texture".into())
-            })?
-        };
-
-        self.staging_texture = Some(texture.clone());
-        Ok(texture)
+            &source_texture,
+            (self.full_width, self.full_height),
+            region,
+            &mut self.staging_texture,
+        )
     }
 
     /// Capture a specific region of the screen.
-    ///
-    /// This grabs the full screen and then crops to the requested region.
     pub fn capture_region(
         &mut self,
         region: &CaptureRegion,
     ) -> Result<CaptureResult, CaptureError> {
-        // Validate the region
-        if !region.is_valid() {
-            return Err(CaptureError::InvalidRegion(format!(
-                "Invalid dimensions: {}x{}",
-                region.width, region.height
-            )));
-        }
+        // Reject invalid input before accessing the frame or changing the texture.
+        self.monitor
+            .desktop_region(*region)
+            .map_err(|error| CaptureError::InvalidRegion(error.to_string()))?;
 
         crate::display_monitor::handle(&self.monitor).map_err(|_| CaptureError::DisplayChanged)?;
-        self.ensure_full_frame()?;
-        let full_buffer = self.last_full_buffer.as_deref().ok_or_else(|| {
-            CaptureError::GraphicsCaptureError("No captured frame available".to_string())
-        })?;
-
-        // Crop to region
-        let cropped = crop_region(full_buffer, self.full_width, self.full_height, region)?;
-        if self.closed.load(Ordering::Acquire) {
-            return Err(CaptureError::DisplayChanged);
-        }
+        let cropped = self.capture_pixels(region)?;
+        self.frames.check_open()?;
 
         Ok(CaptureResult::new(
             cropped,
@@ -357,6 +215,7 @@ impl ScreenCaptureSession {
     /// Close the capture session and release resources.
     pub fn close(&self) {
         info!("Closing capture session...");
+        self.frames.close();
         let _ = self.session.Close();
         let _ = self.frame_pool.Close();
         let _ = self.item.RemoveClosed(self.closed_token);
@@ -369,10 +228,6 @@ impl Drop for ScreenCaptureSession {
     }
 }
 
-// =============================================================================
-// GLOBAL SESSION MANAGEMENT
-// =============================================================================
-
 lazy_static::lazy_static! {
     static ref CAPTURE_SESSION: Mutex<Option<ScreenCaptureSession>> = Mutex::new(None);
 }
@@ -380,12 +235,19 @@ lazy_static::lazy_static! {
 /// Initialize the global capture session.
 /// Call this once when starting translation.
 pub fn init_capture_session(monitor: &CaptureMonitor) -> Result<(), CaptureError> {
+    init_with_device(monitor, None)
+}
+
+pub(crate) fn init_with_device(
+    monitor: &CaptureMonitor,
+    device: Option<ID3D11Device>,
+) -> Result<(), CaptureError> {
     let mut session = lock_or_recover(&CAPTURE_SESSION);
     if session
         .as_ref()
         .is_none_or(|session| &session.monitor != monitor)
     {
-        *session = Some(ScreenCaptureSession::new(monitor)?);
+        *session = Some(ScreenCaptureSession::new(monitor, device)?);
     }
     Ok(())
 }
@@ -413,10 +275,6 @@ pub fn capture_with_session(
         )),
     }
 }
-
-// =============================================================================
-// STANDALONE FUNCTIONS (original API, kept for compatibility)
-// =============================================================================
 
 /// Check if the Graphics Capture API is supported on this system
 pub fn is_graphics_capture_supported() -> bool {
@@ -460,10 +318,6 @@ pub fn capture_region_graphics(
     drop(session);
 
     // Otherwise create a one-shot session
-    let mut session = ScreenCaptureSession::new(monitor)?;
+    let mut session = ScreenCaptureSession::new(monitor, None)?;
     session.capture_region(region)
 }
-
-// =============================================================================
-// TESTS
-// =============================================================================

@@ -31,6 +31,31 @@ pub(crate) async fn manage_pack(
     result
 }
 
+/// Overlap only the reader handshake with window creation. Home still asks
+/// Windows for the current languages and can start a reader if this fails.
+pub fn preconnect_ocr() {
+    use super::{readiness, HELLO_TIMEOUT, OCR_KILL};
+    let Ok(generation) = readiness::generation() else {
+        return;
+    };
+    let Ok(mut slot) = OCR.get_or_init(|| std::sync::Mutex::new(None)).try_lock() else {
+        return;
+    };
+    // A queued startup task may first run after shutdown invalidated the
+    // generation. Cached installation metadata survives that invalidation.
+    if slot.is_some() || super::recovery::stopped() || readiness::cached_status().is_none() {
+        return;
+    }
+    let deadline = std::time::Instant::now() + HELLO_TIMEOUT;
+    if let Ok(reader) = super::spawn_initialized(&OCR_KILL, deadline, "ocrLanguages", None) {
+        *slot = Some(reader);
+        // An exit or configuration change can race a process without a kill handle yet.
+        if readiness::generation() != Ok(generation) {
+            super::clear_process(&mut slot, &OCR_KILL);
+        }
+    }
+}
+
 pub fn ocr_languages_blocking() -> Result<Vec<String>, String> {
     call::<OcrLanguagesResult>(
         &OCR,
@@ -77,6 +102,13 @@ pub(crate) fn initialize_reader(
         false,
     )
     .map(|result| result.resolved_language)
+}
+
+/// A busy or dead reader needs the normal request and recovery path.
+pub(crate) fn live_ocr_pid() -> Option<u32> {
+    let mut slot = OCR.get()?.try_lock().ok()?;
+    let process = slot.as_mut()?;
+    (!process.has_exited().ok()?).then(|| process.pid())
 }
 
 pub async fn ocr_recognize(

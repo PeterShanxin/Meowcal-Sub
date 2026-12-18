@@ -1,7 +1,25 @@
 use super::*;
 use crate::subtitle_queue::{Display, QueueStats};
+use tauri::Emitter;
 
 impl Translator {
+    /// Notices cannot race a newly displayed line or spend a queued cue's
+    /// ordering position. All display events receive their own sequence.
+    pub(crate) fn emit_if_idle(&self, mut payload: TranslationPayload) {
+        let queue = lock_or_recover(&self.queue);
+        if queue.is_busy() || !self.clock.is_session_current(self.session_id) {
+            return;
+        }
+        payload.area_id = Some(self.area);
+        let sent = self.clock.send_update(|update| {
+            payload.update_id = update;
+            self.app.emit("translation-update", payload)
+        });
+        if let Err(error) = sent {
+            warn!(%error, "Failed to emit subtitle notice");
+        }
+    }
+
     pub(super) async fn display_loop(
         &self,
         mut stop: watch::Receiver<bool>,

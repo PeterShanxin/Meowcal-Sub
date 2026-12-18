@@ -32,6 +32,7 @@ pub(crate) fn launch(
     session_id: u64,
     config: AppConfig,
     ocr: crate::ocr::ReadingSession,
+    device: Option<windows::Win32::Graphics::Direct3D11::ID3D11Device>,
 ) {
     let pipeline_clock = Arc::clone(&state.pipeline_clock);
     crate::runtime_diagnostics::begin(
@@ -54,6 +55,7 @@ pub(crate) fn launch(
         eligibility: translation_config.eligibility(),
         min_chars: strictness.min_significant_chars(),
         interval_ms: interval_ms.into(),
+        mode: recognition_mode,
     };
     debug!(?translation_config.ocr, min_significant_chars = reading.min_chars, "OCR settings");
 
@@ -119,13 +121,12 @@ pub(crate) fn launch(
         let mut reader = crate::capture_read::Reader::new(
             app.clone(),
             ocr,
-            recognition_mode,
             &selection,
             session_id,
             source_language,
         );
 
-        let use_persistent = match capture::init_capture_session(&selection.monitor) {
+        let use_persistent = match capture::init_with_device(&selection.monitor, device) {
             Ok(_) => {
                 info!("✅ Persistent capture session initialized");
                 true
@@ -226,6 +227,7 @@ pub(crate) fn launch(
                 match try_capture(token, &target, &selection.monitor, &mut capture_state, &app) {
                     CaptureAttemptResult::Success(result) => result,
                     CaptureAttemptResult::RetryAfterDelay => {
+                        lanes.iter_mut().for_each(Lane::forget_readings);
                         activity.interrupt();
                         sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
                         continue;
@@ -253,6 +255,10 @@ pub(crate) fn launch(
             let sample_ms = pacer.observed_interval(frame_started).as_millis() as u64;
             let mut saw_text = false;
             let mut read_failed = false;
+            // The next read comes sooner when an area needs a second look at
+            // new text, or is about to clear the line it shows.
+            let mut confirming = false;
+            let mut quiet: Option<Duration> = None;
             // Capture and recognition are the work the pace follows; what
             // the lines then go through is not.
             let mut work = Duration::ZERO;
@@ -268,7 +274,14 @@ pub(crate) fn launch(
                 };
                 let ocr_started = Instant::now();
                 let read = reader
-                    .read(&cut, token, captured_at, capture_started, &mut stop_rx)
+                    .read(
+                        lane.readings(),
+                        &cut,
+                        token,
+                        captured_at,
+                        capture_started,
+                        &mut stop_rx,
+                    )
                     .await;
                 let result = match read {
                     crate::capture_read::Read::Stopped => break 'session,
@@ -313,6 +326,8 @@ pub(crate) fn launch(
                     &translation_manager,
                 );
                 saw_text |= observed.saw_text;
+                confirming |= observed.confirming;
+                quiet = [quiet, observed.quiet].into_iter().flatten().min();
                 if let Some(line) = observed.new_line {
                     names.line_added(&line, &stop_rx);
                 }
@@ -349,7 +364,8 @@ pub(crate) fn launch(
                 );
             }
 
-            sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
+            let wait = pacer.after_observation(frame_started, confirming, quiet);
+            sleep_until_stopped(wait, &mut stop_rx).await;
         }
 
         for lane in lanes {
