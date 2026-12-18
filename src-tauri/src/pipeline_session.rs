@@ -34,7 +34,11 @@ impl PipelineClock {
     /// Number an update and send it in one step. Areas send from their own
     /// tasks, and the overlay drops an update that arrives after a later one.
     pub fn send_update<R>(&self, send: impl FnOnce(u64) -> R) -> R {
-        let _order = crate::sync_utils::lock_or_recover(&self.order);
+        // This file is also built outside the app crate, without its helpers.
+        let _order = self
+            .order
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         send(self.next_update())
     }
 
