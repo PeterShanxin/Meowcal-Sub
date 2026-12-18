@@ -6,11 +6,8 @@ import { morphWidth } from "./motion";
 import type { UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import { backendUnavailablePhase } from "./home-state";
-import { deriveUpdatePresentation, isUpdateAvailable } from "./update-state";
-import { renderUpdateNotes } from "./update-notes-view";
 import { renderAutomaticSettings } from "./automatic-settings-view";
 import type { SettingsActions } from "./settings-view";
-import { switchRow } from "./switch-row";
 
 interface EngineRow {
   chip: string;
@@ -68,14 +65,8 @@ function testLabel({ busy, notice, noticeParameters }: UiSnapshot): TemplateResu
   return html`<span>${t("Test")}</span>`;
 }
 
-export function renderEngineAndUpdates(
-  snapshot: UiSnapshot,
-  actions: SettingsActions,
-): TemplateResult {
+export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   const engine = engineRow(snapshot);
-  const update = deriveUpdatePresentation(snapshot.update, snapshot.appVersion);
-  const hasUpdate = isUpdateAvailable(snapshot.update);
-  const runUpdate = update.action === "install" ? actions.onInstallUpdate : actions.onCheckUpdates;
   return html`
     <div class="list">
       <div class="list-row">
@@ -104,34 +95,10 @@ export function renderEngineAndUpdates(
       </div>
       <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
         ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
-        ${switchRow(
-          t("Automatically check for updates"),
-          t("At most once a day, after startup"),
-          snapshot.settings.autoCheckUpdates !== false,
-          actions.onAutoCheckUpdates,
-        )}
-        <div class=${hasUpdate ? "list-row update-available-row" : "list-row"}>
-          <span
-            ><strong
-              >${update.headline}${hasUpdate ? html`<span class="update-badge" aria-hidden="true">${t("New")}</span>` : nothing}</strong
-            ><small>${update.detail}</small></span
-          >
-          <button
-            class=${hasUpdate ? "primary-button compact" : "secondary-button"}
-            type="button"
-            @click=${() => {
-              if (update.action !== "none") runUpdate();
-            }}
-            ?disabled=${update.actionDisabled}
-          >
-            ${icon(update.action === "install" ? "download" : "update")}${update.actionLabel}
-          </button>
-        </div>
       </fieldset>
     </div>
     <div class="list">
       <meowcal-recognition-packs .snapshot=${snapshot}></meowcal-recognition-packs>
     </div>
-    ${snapshot.update.kind === "available" ? renderUpdateNotes(snapshot.update.version, update.notes) : nothing}
   `;
 }

@@ -262,11 +262,14 @@ and captured or translated text unchanged.
 ## Settings
 
 **Unreleased — Settings sections.** Settings lists its sections on the left:
-General, Translation, Shortcuts, Engine and updates, Logs, and About. A narrow
+General, Translation, Shortcuts, Engine, Privacy, Logs, and About. A narrow
 window shows them as tabs above the selected section.
 
-**Settings → About** shows the app version,
-provider, project link, and model license and usage terms. The first-time setup
+**Settings → About** shows the app version and project link.
+**Help and terms → Translation model terms** there holds the provider and the
+model license and usage terms.
+**Unreleased:** app updates move to **About → Updates**, and the section
+formerly called **Engine and updates** is now **Engine**. The first-time setup
 still presents the provider disclosure and requires agreement to the model terms.
 Settings changes save automatically, with a four-second success notice.
 
@@ -294,12 +297,12 @@ languages, subtitle style, and other preferences before editing.
 | **Advanced → Text recognition**                                    | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. For Korean, choose the Automatic profile with the Korean pack or use Windows OCR. If it cannot read the source language, Home says why.                                                                                                                                                                                                                                                                                                                                                                                                                                | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads.                                              |
 | **Advanced → Run the engine on CPU only**                          | Starts translation without GPU offload. Changing it restarts the engine.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Use it for garbled output or stalls. Your recognition profile stays the same. Translation can be slower. |
 | **Advanced → Recognition quality**                                 | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Use **Accurate** for hard-to-read text if your PC has spare capacity.                                    |
-| **Engine and updates → Translation engine**                        | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Run it at any time. It tries local recovery first and offers **Download needed files** when required.    |
-| **Automatically check for updates**                                | Checks at most once a day, after startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it off to check only by hand.                                                                       |
+| **Engine → Translation engine**                                    | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Run it at any time. It tries local recovery first and offers **Download needed files** when required.    |
+| **About → Automatically check for updates**                        | Checks at most once a day, after startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it off to check only by hand.                                                                       |
 | **Privacy → Help improve Meowcal Sub?**                            | Off by default. Review the fields before choosing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | [What is shared](#usage-statistics).                                                                     |
 | **Developer options → Developer mode**                             | Shows **Show subtitle diagnostics**, the engine phase, and the support code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | For troubleshooting only.                                                                                |
 
-**Unreleased.** Under **Settings → Engine and updates → Recognition languages**,
+**Unreleased.** Under **Settings → Engine → Recognition languages**,
 choose **Install** for a downloadable reader. You can cancel a download, retry
 it or remove an installed pack. Dismissing a recommendation on Home keeps the
 pack available here. **Check & Repair** lists damaged packs separately from
@@ -420,7 +423,12 @@ visible. Short gaps and successful retries do not show a notice.
 | Video capture is blank or incomplete                                  | Protected content or a player's display mode may not be capturable. Home can show **Compatibility capture · Protected video may not be read**. Test with a non-protected local clip in a normal window; this app is not a capture-protection bypass.                       |
 | The app says it is up to date                                         | Check the installed version against the application release, not a `core-v...` runtime tag. A merged code change is not necessarily a released update.                                                                                                                     |
 
-For update checks, open **Settings → Engine and updates → Check for updates**.
+For update checks, open **Settings → About → Check for updates**
+(**Settings → Engine and updates** in released versions).
+If you installed Meowcal Sub from the MSI package, the first in-app update
+asks Windows twice, right after you start it: to remove the old
+version, then for permission to install. Later updates don't ask.
+The unreleased version says so beside the update.
 In the unreleased version, available updates show a **New** badge and a prominent action in Settings.
 Automatic checks occur at startup at most once per day. Checking does not
 itself download an application update; **Download and install** does in the
@@ -437,7 +445,8 @@ The portable ZIP checks only for an official ZIP for the same architecture. Choo
 It does not run an installer or replace the running copy.
 
 Available GitHub updates show up to three formatted highlights
-under **What's new**, without a separate scroll box. **Full release notes ↗**
+under **New in** and the new version number (for example **New in 0.18.0**),
+right below the update in About, without a separate scroll box. **Full release notes ↗**
 opens that version's complete GitHub release in your browser. The link remains
 available when the update has no summary.
 

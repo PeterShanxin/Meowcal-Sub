@@ -36,6 +36,16 @@ fn installer_build() -> bool {
     !cfg!(any(feature = "store", feature = "portable"))
 }
 
+/// Whether this copy was installed from the MSI package. Updates carry only
+/// the setup installer, which removes an MSI installation before it installs,
+/// so Windows asks to uninstall and for permission the one time that happens.
+/// The bundler stamps the package type into the executable it ships.
+#[tauri::command]
+pub fn installed_from_msi() -> bool {
+    installer_build()
+        && tauri::utils::platform::bundle_type() == Some(tauri::utils::config::BundleType::Msi)
+}
+
 fn client(update: &Update) -> reqwest::Result<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
         .user_agent(USER_AGENT)
