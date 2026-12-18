@@ -197,6 +197,7 @@ fn main() {
                 );
             }
 
+            meowcal_sub::update_window_state::take_at_startup(app.handle());
             meowcal_sub::window_lifecycle::restore_and_show_main(
                 app.handle(),
                 &loaded_config.window_preferences,

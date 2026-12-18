@@ -2,7 +2,7 @@ use super::chat_wire::{ChatCompletionRequest, ChatCompletionResponse};
 use super::{LlmError, ReadyState};
 use crate::language_catalog::canonical_tag;
 
-pub(super) fn runs_on_cpu(config: &crate::config::LocalEngineConfig) -> bool {
+pub(crate) fn runs_on_cpu(config: &crate::config::LocalEngineConfig) -> bool {
     config.managed_runtime.is_some()
         && (config.cpu_only
             || crate::core_client::cached_status().is_some_and(|status| {

@@ -232,3 +232,54 @@ fn two_live_bands_are_both_kept() {
     assert_eq!(banding.dropped, vec![]);
     assert_eq!(banding.included.len(), 2);
 }
+
+// Measured on a laptop session: scene text recognised on the dialogue row
+// (single glyphs left and right of the line) made the row look unstable, and
+// real dialogue stayed muted long after the stray glyphs were gone. Position
+// is judged on recent readings, so the row recovers once the strays stop.
+#[test]
+fn a_subtitle_row_recovers_soon_after_stray_text_beside_it_stops() {
+    // A narrower region keeps the strays clearly past the scatter threshold.
+    let region = 1200.0;
+    let mut tracker = BandTracker::new(region, INTERVAL);
+    play(&mut tracker, 1000.0, 120, 8, 0);
+    assert_eq!(tracker.verdicts()[0].1, Verdict::Subtitle);
+
+    let strays_from = 120 * INTERVAL;
+    let mut banding = Banding::default();
+    for frame in 0..80u64 {
+        let width = 300.0 + ((frame / 8) % 5) as f32 * 60.0;
+        let stray_x = if frame % 2 == 0 { 0.0 } else { 1800.0 };
+        banding = observe(
+            &mut tracker,
+            vec![
+                area(760.0 - width / 2.0, 1000.0, width),
+                area(stray_x, 1000.0, 32.0),
+            ],
+            strays_from + frame * INTERVAL,
+        );
+    }
+    assert_eq!(banding.included, vec![], "strays on both sides scatter");
+    assert_eq!(banding.dropped[0].verdict, Verdict::Scattered);
+
+    // Clean dialogue again. Under a ninety-second judgement the stray readings
+    // would still dominate here; the row must be back well before that.
+    let clean_from = strays_from + 80 * INTERVAL;
+    play(&mut tracker, 1000.0, 70, 8, clean_from);
+    observe_one(
+        &mut tracker,
+        610.0,
+        1000.0,
+        300.0,
+        clean_from + 70 * INTERVAL,
+    );
+    let banding = observe_one(
+        &mut tracker,
+        610.0,
+        1000.0,
+        300.0,
+        clean_from + 71 * INTERVAL,
+    );
+    assert_eq!(banding.dropped, vec![], "dialogue must be translated again");
+    assert_eq!(banding.included.len(), 1);
+}

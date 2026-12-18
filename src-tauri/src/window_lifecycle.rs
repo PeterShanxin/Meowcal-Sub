@@ -220,13 +220,13 @@ pub(crate) fn show_main_if_ready(app: &AppHandle) {
                         })
                         .zip(window.outer_position().ok());
                     if current.is_some() && current == previous {
-                        let _ = window.show();
+                        crate::update_window_state::present(&window);
                         return;
                     }
                     previous = current;
                     tokio::time::sleep(Duration::from_millis(25)).await;
                 }
-                let _ = window.show();
+                crate::update_window_state::present(&window);
             });
         }
     }

@@ -71,7 +71,7 @@ fn related_line(line: &str, session: u64, capture: u64, verbose: bool) -> Option
             "capture_id" if !matched && value.parse::<u64>().ok() == Some(capture) => {
                 matched = true
             }
-            "translated" if matches!(value, "true" | "false") => {}
+            "translated" | "slow" if matches!(value, "true" | "false") => {}
             "state" if matches!(literal, Some("active" | "waiting")) => {}
             "stage" if matches!(literal, Some("capture" | "ocr" | "translation" | "overlay")) => {}
             "code"

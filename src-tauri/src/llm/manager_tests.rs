@@ -354,8 +354,10 @@ fn the_non_cpu_retry_chain_fits_inside_the_pipeline_deadline() {
     // against a 5000ms deadline the first attempt fit, the retry started, and
     // the line was abandoned 1000ms into it - so the passthrough that would have
     // shown the untranslated source line was still unreachable.
-    let deadline = crate::pipeline_deadline::TRANSLATION_DEADLINE;
-    let budget = backend_budget();
+    let engine = base_config().local_engine;
+    let deadline = crate::pipeline_deadline::engine_deadline(&engine);
+    assert_eq!(deadline, crate::pipeline_deadline::SLOW_TRANSLATION);
+    let budget = backend_budget(&engine);
     assert!(
         budget < deadline,
         "the budget must leave room for the passthrough"

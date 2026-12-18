@@ -63,17 +63,29 @@ export async function setupIsland({
     setupLanguagePicker(face, model, render, changedLanguages),
     setupStylePanel(face, model, render, subtitleStyle),
   ];
+  // Too narrow for one line, the latency goes first, then the notice takes its own row.
+  function fitSlowNotice() {
+    face.classList.remove("narrow", "stack");
+    if (face.dataset.kind !== "slow" || face.classList.contains("compact")) return;
+    for (const step of ["narrow", "stack"]) {
+      if (message.offsetHeight <= parseFloat(getComputedStyle(message).lineHeight) * 1.5) return;
+      face.classList.add(step);
+    }
+  }
   function paint(view) {
     const kind = view.kind;
     const stacked = ["failed", "interrupted", "engineStopped"].includes(kind);
-    const tools = ["started", "controls", "waiting"].includes(kind);
+    // A slow computer keeps the full controls; faded, it shrinks to the notice.
+    const slow = kind === "slow";
+    const tools = ["started", "controls", "waiting"].includes(kind) || (slow && !view.compact);
     face.dataset.kind = kind;
     paintPanels.forEach((paintPanel) => paintPanel(view));
     find(".island-row").hidden = kind === "picker" || kind === "style";
     face.classList.toggle("stacked", stacked);
+    face.classList.toggle("compact", slow && view.compact);
     find(".island-orbit").style.display = kind === "preparing" ? "" : "none";
     find(".island-row > .island-arrow").style.display = kind === "started" ? "" : "none";
-    find(".island-alert").hidden = !stacked;
+    find(".island-alert").hidden = !stacked && !slow;
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
     cancel.hidden = kind !== "preparing";
     home.hidden = !stacked;
@@ -172,6 +184,7 @@ export async function setupIsland({
           face.style.maxHeight = `${Math.max(42, r.y - 18, innerHeight - r.y - r.height - 22)}px`;
         }
       }
+      fitSlowNotice();
       next = { width: face.offsetWidth, height: face.offsetHeight };
       if (!getRegion() || !anchor(surface, getRegion(), next)) {
         // A panel that cannot be placed gives way to the controls that opened it.

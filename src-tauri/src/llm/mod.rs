@@ -27,6 +27,7 @@ mod translation_planner;
 mod transport_errors;
 mod transport_http;
 
+pub(crate) use core_translation::runs_on_cpu;
 pub(crate) use display_state::retryable_cue;
 pub use local_engine::*;
 pub use manager::*;

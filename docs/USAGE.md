@@ -362,6 +362,10 @@ at the bottom of the picker and choose **Install**. Approve the Windows prompt, 
 choose the source. Close the picker with **Close**, Esc, or a click that
 moves focus outside the island. Moving the pointer away lets the picker fade. Move the pointer near
 the area to bring faded controls back. Waiting and interruption messages stay visible.
+When two of the last five lines each took five seconds or more to translate, the island
+shows **Translation is slow. Closing other apps helps.** The notice stays while the
+controls fade and clears once lines speed up again. On CPU, a slow line is still
+translated and shown; the app no longer drops it after five seconds.
 
 The current release shows these messages.
 
@@ -420,7 +424,9 @@ For update checks, open **Settings → Engine and updates → Check for updates*
 In the unreleased version, available updates show a **New** badge and a prominent action in Settings.
 Automatic checks occur at startup at most once per day. Checking does not
 itself download an application update; **Download and install** does in the
-GitHub installer edition.
+GitHub installer edition. When the installer finishes, the new version opens
+the window the way you left it: in front if it was in front, otherwise behind
+other windows, minimized or in the tray.
 
 The Microsoft Store edition uses the same automatic and manual
 checks. When the Store has an update for your installation, select **Open

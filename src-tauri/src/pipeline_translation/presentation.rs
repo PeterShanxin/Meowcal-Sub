@@ -78,6 +78,8 @@ impl Translator {
                         result.update_id = self.clock.next_update();
                         let translated =
                             result.display_state == TranslationDisplayState::Translated;
+                        result.slow =
+                            translated && crate::pipeline_deadline::is_slow(result.model_ms);
                         info!(
                             session_id = self.session_id,
                             cue_id = job.cue_id,
@@ -91,8 +93,16 @@ impl Translator {
                             total_ms = result.total_ms,
                             depth = stats.depth,
                             translated,
+                            slow = result.slow,
                             "pipeline_frame_complete"
                         );
+                        if result.slow {
+                            // Counted for feedback records; usage statistics do not send it.
+                            crate::runtime_diagnostics::failure(
+                                self.session_id,
+                                "TRANSLATION_SLOW",
+                            );
+                        }
                         if translated {
                             crate::runtime_diagnostics::cue_displayed(
                                 self.session_id,
