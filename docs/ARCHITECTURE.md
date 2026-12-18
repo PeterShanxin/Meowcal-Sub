@@ -668,7 +668,10 @@ Shared contracts have one owner before parallel decomposition begins:
   visible to capture the scan skips text there and text that matches a recent
   translation (`Shown`); its plates would otherwise be read as subtitles. With
   the overlay excluded from capture neither rule applies. The scan always skips
-  text inside the app's other visible windows, such as Home.
+  text where one of the app's other windows, such as Home, is in front; a
+  window behind the video hides nothing. Areas send their updates from their own
+  tasks; `PipelineClock::send_update` numbers and emits each one in a single
+  step, because the overlay drops an update that arrives after a later one.
 - Finding: `capture_scan.rs` reads a downscaled frame of the whole monitor and
   maps lines back to logical pixels. `ocr/scout.rs` follows each block of text
   across scans and proposes a block as an area when its text is replaced at the

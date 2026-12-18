@@ -12,6 +12,7 @@ pub struct PipelineClock {
     capture_id: AtomicU64,
     translation_id: AtomicU64,
     update_id: AtomicU64,
+    order: std::sync::Mutex<()>,
 }
 
 impl PipelineClock {
@@ -28,6 +29,13 @@ impl PipelineClock {
 
     pub fn next_update(&self) -> u64 {
         self.update_id.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Number an update and send it in one step. Areas send from their own
+    /// tasks, and the overlay drops an update that arrives after a later one.
+    pub fn send_update<R>(&self, send: impl FnOnce(u64) -> R) -> R {
+        let _order = crate::sync_utils::lock_or_recover(&self.order);
+        send(self.next_update())
     }
 
     pub fn next_capture(&self, session_id: u64) -> PipelineToken {

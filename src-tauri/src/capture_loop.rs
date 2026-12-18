@@ -368,8 +368,10 @@ pub(crate) fn launch(
         if pipeline_clock.is_session_current(session_id) {
             let stopped_token = pipeline_clock.next_capture(session_id);
             let mut stopped = TranslationPayload::stopped(session_id, stopped_token.capture_id);
-            stopped.update_id = pipeline_clock.next_update();
-            let _ = app.emit("translation-update", stopped);
+            pipeline_clock.send_update(|update| {
+                stopped.update_id = update;
+                let _ = app.emit("translation-update", stopped);
+            });
         }
 
         crate::runtime_diagnostics::end(session_id);

@@ -141,9 +141,12 @@ impl Translator {
         if queue.is_busy() || !self.clock.is_session_current(self.session_id) {
             return;
         }
-        payload.update_id = self.clock.next_update();
         payload.area_id = Some(self.area);
-        if let Err(error) = self.app.emit("translation-update", payload) {
+        let sent = self.clock.send_update(|update| {
+            payload.update_id = update;
+            self.app.emit("translation-update", payload)
+        });
+        if let Err(error) = sent {
             warn!(%error, "Failed to emit subtitle notice");
         }
     }

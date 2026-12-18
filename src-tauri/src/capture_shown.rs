@@ -35,30 +35,114 @@ impl Shown {
     }
 }
 
-/// Where Meowcal's own windows sit on `monitor`, in its logical pixels. Home
-/// and its other windows are full of text that is never a subtitle. The
-/// overlay is left out: it has its own rule.
-pub(crate) fn own_windows(
-    app: &tauri::AppHandle,
-    monitor: &crate::capture_target::CaptureMonitor,
-) -> Vec<crate::config::CaptureRegion> {
-    use tauri::Manager;
-    app.webview_windows()
-        .into_iter()
-        .filter(|(label, _)| label != "overlay")
-        .filter(|(_, window)| {
-            window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false)
+/// Meowcal's own windows on a monitor. Home and its other windows are full of
+/// text that is never a subtitle. The overlay is left out: it has its own rule.
+pub(crate) struct OwnWindows {
+    /// Each window's handle and its place in the monitor's logical pixels.
+    windows: Vec<(isize, crate::config::CaptureRegion)>,
+    overlay: Option<isize>,
+    origin: (i32, i32),
+    scale: f64,
+}
+
+impl OwnWindows {
+    pub(crate) fn on(
+        app: &tauri::AppHandle,
+        monitor: &crate::capture_target::CaptureMonitor,
+    ) -> Self {
+        use tauri::Manager;
+        let mut overlay = None;
+        let mut windows = Vec::new();
+        for (label, window) in app.webview_windows() {
+            let handle = handle(&window);
+            if label == "overlay" {
+                overlay = handle;
+            } else if window.is_visible().unwrap_or(false)
+                && !window.is_minimized().unwrap_or(false)
+            {
+                if let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) {
+                    let place = local((position.x, position.y), (size.width, size.height), monitor);
+                    windows.push((handle.unwrap_or(0), place));
+                }
+            }
+        }
+        Self {
+            windows,
+            overlay,
+            origin: (monitor.bounds.x, monitor.bounds.y),
+            scale: scale(monitor),
+        }
+    }
+
+    /// Whether the screen shows one of the windows at a point given in the
+    /// monitor's logical pixels. A window behind a video shows the video.
+    pub(crate) fn shows(&self, x: f32, y: f32) -> bool {
+        let inside = |place: &crate::config::CaptureRegion| {
+            x >= place.x as f32
+                && x <= (place.x + place.width) as f32
+                && y >= place.y as f32
+                && y <= (place.y + place.height) as f32
+        };
+        if !self.windows.iter().any(|(_, place)| inside(place)) {
+            return false;
+        }
+        let point = (
+            self.origin.0 + (f64::from(x) * self.scale).round() as i32,
+            self.origin.1 + (f64::from(y) * self.scale).round() as i32,
+        );
+        match window_at(point) {
+            // The overlay is in front while the user works with it and tells
+            // nothing about what lies beneath; the window's place decides.
+            Some(top) if Some(top) != self.overlay => {
+                self.windows.iter().any(|(handle, _)| *handle == top)
+            }
+            _ => true,
+        }
+    }
+}
+
+#[cfg(windows)]
+fn handle(window: &tauri::WebviewWindow) -> Option<isize> {
+    window.hwnd().ok().map(|hwnd| hwnd.0 as isize)
+}
+
+#[cfg(not(windows))]
+fn handle(_: &tauri::WebviewWindow) -> Option<isize> {
+    None
+}
+
+/// The top-level window in front at a physical desktop point.
+#[cfg(windows)]
+fn window_at(point: (i32, i32)) -> Option<isize> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, WindowFromPoint, GA_ROOT};
+    // SAFETY: WindowFromPoint takes the point by value and keeps nothing.
+    let hit = unsafe {
+        WindowFromPoint(POINT {
+            x: point.0,
+            y: point.1,
         })
-        .filter_map(|(_, window)| {
-            let position = window.outer_position().ok()?;
-            let size = window.outer_size().ok()?;
-            Some(local(
-                (position.x, position.y),
-                (size.width, size.height),
-                monitor,
-            ))
-        })
-        .collect()
+    };
+    if hit.0.is_null() {
+        return None;
+    }
+    // SAFETY: `hit` was just returned by the system; a stale handle only
+    // makes the call return null.
+    let root = unsafe { GetAncestor(hit, GA_ROOT) };
+    Some(if root.0.is_null() { hit.0 } else { root.0 } as isize)
+}
+
+#[cfg(not(windows))]
+fn window_at(_: (i32, i32)) -> Option<isize> {
+    None
+}
+
+fn scale(monitor: &crate::capture_target::CaptureMonitor) -> f64 {
+    if monitor.scale_factor.is_finite() && monitor.scale_factor > 0.0 {
+        monitor.scale_factor
+    } else {
+        1.0
+    }
 }
 
 /// A window's physical desktop rectangle in the monitor's logical pixels.
@@ -67,11 +151,7 @@ fn local(
     size: (u32, u32),
     monitor: &crate::capture_target::CaptureMonitor,
 ) -> crate::config::CaptureRegion {
-    let scale = if monitor.scale_factor.is_finite() && monitor.scale_factor > 0.0 {
-        monitor.scale_factor
-    } else {
-        1.0
-    };
+    let scale = scale(monitor);
     let to_logical = |value: i32| (f64::from(value) / scale).round() as i32;
     crate::config::CaptureRegion::new(
         to_logical(position.0 - monitor.bounds.x),
@@ -86,6 +166,18 @@ mod window_tests {
     use super::local;
     use crate::capture_target::CaptureMonitor;
     use crate::config::CaptureRegion;
+
+    #[test]
+    fn a_point_outside_every_window_is_not_the_apps() {
+        let windows = super::OwnWindows {
+            windows: vec![(1, CaptureRegion::new(200, 100, 850, 625))],
+            overlay: None,
+            origin: (0, 0),
+            scale: 1.0,
+        };
+        assert!(!windows.shows(150.0, 400.0));
+        assert!(!windows.shows(600.0, 900.0));
+    }
 
     #[test]
     fn a_window_is_placed_in_the_monitors_logical_pixels() {

@@ -194,14 +194,14 @@ impl Scan {
         let hidden =
             tauri::Manager::try_state::<crate::overlay::window_capture::OverlayCapture>(app)
                 .is_some_and(|capture| capture.excluded());
-        let mut own = if hidden {
+        let own = if hidden {
             Vec::new()
         } else {
             lock_or_recover(&state.overlay_surfaces).clone()
         };
-        own.extend(crate::capture_shown::own_windows(app, &self.monitor));
+        let windows = crate::capture_shown::OwnWindows::on(app, &self.monitor);
         let shown = (!hidden).then_some(shown);
-        let candidates = self.observe(lines, read.width, shown, &own, read.at);
+        let candidates = self.observe(lines, read.width, shown, &own, &windows, read.at);
         let mut areas = lock_or_recover(&state.areas);
         for candidate in candidates {
             if let Some(id) = areas.offer_found(candidate.region, read.at) {
@@ -225,6 +225,7 @@ impl Scan {
         width: u32,
         shown: Option<&Shown>,
         own: &[CaptureRegion],
+        windows: &crate::capture_shown::OwnWindows,
         at: Instant,
     ) -> Vec<Candidate> {
         let to_logical = self.logical.0 as f32 / width.max(1) as f32;
@@ -239,6 +240,7 @@ impl Scan {
                 height: line.height * to_logical,
             })
             .filter(|line| !own.iter().any(|surface| covers(surface, line)))
+            .filter(|line| !windows.shows(line.x + line.width / 2.0, line.y + line.height / 2.0))
             .collect();
         if !lines.is_empty() {
             self.last_text = at;

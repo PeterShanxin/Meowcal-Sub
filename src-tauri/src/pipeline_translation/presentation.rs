@@ -75,7 +75,6 @@ impl Translator {
                         result.total_ms =
                             now.saturating_duration_since(job.frame.started).as_millis() as u64;
                         result.cue_id = job.cue_id;
-                        result.update_id = self.clock.next_update();
                         result.area_id = Some(self.area);
                         let translated =
                             result.display_state == TranslationDisplayState::Translated;
@@ -113,7 +112,10 @@ impl Translator {
                                 None,
                             );
                         }
-                        let outcome = self.app.emit("translation-update", result);
+                        let outcome = self.clock.send_update(|update| {
+                            result.update_id = update;
+                            self.app.emit("translation-update", result)
+                        });
                         if translated {
                             let (status, code) = if outcome.is_ok() {
                                 ("sent", None)
@@ -134,9 +136,11 @@ impl Translator {
                     }
                     Some(Display::Clear) => {
                         let mut payload = TranslationPayload::no_subtitle_text(self.session_id, 0);
-                        payload.update_id = self.clock.next_update();
                         payload.area_id = Some(self.area);
-                        let _ = self.app.emit("translation-update", payload);
+                        self.clock.send_update(|update| {
+                            payload.update_id = update;
+                            let _ = self.app.emit("translation-update", payload);
+                        });
                     }
                     None => {}
                 }
