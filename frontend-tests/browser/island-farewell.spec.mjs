@@ -69,7 +69,7 @@ test("a session that opens during the goodbye gets its controls back", async ({ 
   });
   expect(hiddenAfterRestart).toBe(0);
   await expect(page.locator(".island-farewell")).toBeHidden();
-  await page.locator("#capture-frame").hover({ position: { x: 20, y: 10 } });
+  await page.locator(".capture-frame").hover({ position: { x: 20, y: 10 } });
   await expect(exit).toBeEnabled();
 });
 

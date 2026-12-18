@@ -33,6 +33,7 @@ test("status notices do not intercept the primary action in a compact window", a
     app.snapshot = {
       ...app.snapshot,
       engine: { phase: "ready" },
+      settings: { ...app.snapshot.settings, findSubtitles: false },
       ocrLanguages: new Set([app.snapshot.settings.sourceLanguage]),
       region: { x: 10, y: 10, width: 200, height: 50 },
       notice: "Subtitle area selected",

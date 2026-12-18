@@ -6,7 +6,13 @@ async function openHome(
   settings = {},
   { ocrLanguages = ["ja-JP", "en-US", "zh-CN"], catalog = subtitleCatalog } = {},
 ) {
-  let stored = { uiLanguage: "en", sourceLanguage: "ja-JP", targetLanguage: "en-US", ...settings };
+  let stored = {
+    uiLanguage: "en",
+    findSubtitles: false,
+    sourceLanguage: "ja-JP",
+    targetLanguage: "en-US",
+    ...settings,
+  };
   await page.route("**/api/settings", (route) => {
     if (route.request().method() === "POST") stored = route.request().postDataJSON();
     return route.fulfill({ json: stored });
