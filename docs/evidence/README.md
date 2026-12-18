@@ -226,5 +226,9 @@ with the [faded](2026-12-18-slow-notice-after-faded.png) and
 [narrow layout](2026-12-18-slow-notice-narrow-after.png) beside its
 [clipped predecessor](2026-12-18-slow-notice-narrow-before.png), show the overlay in
 Chromium after authored lines marked slow, using the browser-test fixture.
-They show layout only; native WebView2 appearance still requires Windows
-validation.
+They show layout only. The [native WebView2 notice](2026-12-18-vm-slow-notice-on.png)
+and the [same line after it cleared](2026-12-18-vm-slow-notice-off.png) come from
+a Windows 10 22H2 x64 virtual machine (4 vCPU, 8 GB) running the portable build
+on CPU with the translation engine held to one core, over an authored test
+window. The per-line timings are in
+[pull request #611](https://github.com/PeterShanxin/Meowcal-Sub/pull/611).
