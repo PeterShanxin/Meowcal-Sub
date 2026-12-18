@@ -90,6 +90,7 @@ pub(crate) fn launch(
         stop_rx.clone(),
     ));
 
+    let own_areas = lock_or_recover(&state.areas).session();
     let translation_handle = tokio::spawn(async move {
         let mut activity =
             SessionStatus::new(app.clone(), session_id, stop_rx.clone(), pacer.period());
@@ -157,7 +158,7 @@ pub(crate) fn launch(
                 }
             }
 
-            scan.collect(&app, &translators.shown);
+            let scan_failure = scan.collect(&app, &translators.shown);
             // A scan read still under way holds this tick's reads up. That wait
             // is not the areas' own work and must not slow their pace.
             let held_up = scan.reading();
@@ -198,6 +199,14 @@ pub(crate) fn launch(
             let scanning = snapshot.auto_find && scan.due(frame_started, lanes.len());
             let token = pipeline_clock.next_capture(session_id);
             let region_generation = pipeline_clock.translation_generation();
+            // With areas open, their own reads meet the same failure and
+            // recover from it; before the first area only the scan reads.
+            if let Some(error) = scan_failure.filter(|_| lanes.is_empty()) {
+                match reader.failed(&error).await {
+                    crate::capture_read::Read::Recovered => activity.interrupt(),
+                    _ => activity.recognition_failed(token),
+                }
+            }
             let target = if scanning {
                 Some(whole)
             } else {
@@ -346,16 +355,14 @@ pub(crate) fn launch(
         for lane in lanes {
             lane.close().await;
         }
-        if let Some(snapshot) = seen.filter(|snapshot| snapshot.revision != remembered) {
-            let latest = lock_or_recover(&app.state::<AppState>().areas).snapshot();
-            // A replacement session may already own the set.
-            let snapshot = if latest.revision >= snapshot.revision
-                && pipeline_clock.is_session_current(session_id)
-            {
-                latest
-            } else {
-                snapshot
-            };
+        // An edit made after the last tick is still this session's, unless a
+        // replacement session has begun the set anew.
+        let last = {
+            let state = app.state::<AppState>();
+            let areas = lock_or_recover(&state.areas);
+            (areas.session() == own_areas).then(|| areas.snapshot())
+        };
+        if let Some(snapshot) = last.or(seen).filter(|last| last.revision != remembered) {
             remember(&app, &selection, &snapshot).await;
         }
         if pipeline_clock.is_session_current(session_id) {

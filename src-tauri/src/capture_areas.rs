@@ -112,9 +112,15 @@ pub struct AreaSet {
     auto_find: bool,
     next_id: u32,
     revision: u64,
+    session: u64,
 }
 
 impl AreaSet {
+    /// Counts the sessions begun, so a loop can tell the set is still its own.
+    pub fn session(&self) -> u64 {
+        self.session
+    }
+
     /// Start a session. `restored` are the areas of the previous session when
     /// the user chose to use them; they count as drawn, because keeping them was
     /// the user's choice.
@@ -122,6 +128,7 @@ impl AreaSet {
         let revision = self.revision + 1;
         *self = Self {
             revision,
+            session: self.session + 1,
             auto_find,
             ..Self::default()
         };

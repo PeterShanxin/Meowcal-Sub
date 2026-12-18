@@ -158,14 +158,19 @@ impl Scan {
         self.pending = Some(pending);
     }
 
-    /// Add the subtitle areas a finished read shows to the session.
-    pub(crate) fn collect(&mut self, app: &tauri::AppHandle, shown: &Shown) {
+    /// Add the subtitle areas a finished read shows to the session. A read
+    /// that failed is handed back for the session's reader to recover from.
+    pub(crate) fn collect(
+        &mut self,
+        app: &tauri::AppHandle,
+        shown: &Shown,
+    ) -> Option<crate::ocr::OcrError> {
         use tokio::sync::oneshot::error::TryRecvError;
         let read = match self.pending.as_mut().map(|pending| pending.try_recv()) {
-            None | Some(Err(TryRecvError::Empty)) => return,
+            None | Some(Err(TryRecvError::Empty)) => return None,
             Some(Err(TryRecvError::Closed)) => {
                 self.pending = None;
-                return;
+                return None;
             }
             Some(Ok(read)) => read,
         };
@@ -173,16 +178,24 @@ impl Scan {
         self.bands = read.bands;
         if let Some((error, what)) = read.failure {
             tracing::warn!("⚠️ {}: {}", what, error);
-            return;
+            return Some(error);
         }
         // The scout is shown the screen once every band has been read again,
         // so it counts scans the way it would with whole frames.
         if !read.whole {
-            return;
+            return None;
         }
         let lines = self.bands.lines();
         let state = tauri::Manager::state::<crate::app_state::AppState>(app);
-        let own = lock_or_recover(&state.overlay_surfaces).clone();
+        // An overlay kept out of the capture hides nothing beneath it.
+        let hidden =
+            tauri::Manager::try_state::<crate::overlay::window_capture::OverlayCapture>(app)
+                .is_some_and(|capture| capture.excluded());
+        let own = if hidden {
+            Vec::new()
+        } else {
+            lock_or_recover(&state.overlay_surfaces).clone()
+        };
         let candidates = self.observe(lines, read.width, shown, &own, read.at);
         let mut areas = lock_or_recover(&state.areas);
         for candidate in candidates {
@@ -197,6 +210,7 @@ impl Scan {
                 areas.grow_found(candidate.region);
             }
         }
+        None
     }
 
     /// Hand the scout the lines of a frame `width` pixels wide.

@@ -27,6 +27,16 @@ fn a_new_session_starts_without_the_previous_sessions_areas() {
 }
 
 #[test]
+fn an_edit_keeps_the_set_with_its_session_and_a_new_session_takes_it() {
+    let mut set = finding();
+    let own = set.session();
+    set.add_drawn(bottom()).unwrap();
+    assert_eq!(set.session(), own, "a stopping session may still save it");
+    set.begin(&[], &[], true);
+    assert_ne!(set.session(), own, "the old session must not save these");
+}
+
+#[test]
 fn restored_areas_are_the_users_and_keep_their_plates_and_pins() {
     let mut set = AreaSet::default();
     set.begin(

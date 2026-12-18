@@ -104,22 +104,24 @@ impl Reader {
             }
             Err((error, what)) => {
                 warn!("⚠️ {}: {}", what, error);
-                match self.ocr.recover(&error, self.scale_factor).await {
-                    Some(reader) => {
-                        crate::runtime_diagnostics::reader_changed(
-                            self.session_id,
-                            &reader.observation(),
-                        );
-                        let _ = self.app.emit(
-                            "session-reader-changed",
-                            serde_json::json!({"sessionId": self.session_id,
-                                "sourceLanguage": self.source_language, "recognition": reader}),
-                        );
-                        Read::Recovered
-                    }
-                    None => Read::Failed,
-                }
+                self.failed(&error).await
             }
+        }
+    }
+
+    /// Move the session to its next reader after a recognition failure.
+    pub(crate) async fn failed(&mut self, error: &crate::ocr::OcrError) -> Read {
+        match self.ocr.recover(error, self.scale_factor).await {
+            Some(reader) => {
+                crate::runtime_diagnostics::reader_changed(self.session_id, &reader.observation());
+                let _ = self.app.emit(
+                    "session-reader-changed",
+                    serde_json::json!({"sessionId": self.session_id,
+                        "sourceLanguage": self.source_language, "recognition": reader}),
+                );
+                Read::Recovered
+            }
+            None => Read::Failed,
         }
     }
 }
