@@ -375,3 +375,22 @@ fn pruning_keeps_an_original_until_its_newest_repeat_goes() -> io::Result<()> {
     assert_eq!(records(&root)?.len(), 2);
     std::fs::remove_dir_all(root)
 }
+
+#[test]
+fn the_repeat_marker_is_replaced_whole() -> io::Result<()> {
+    let root = directory();
+    let original =
+        write_record_keeping(&root, b"12345", Some(b"abcde"), 1 << 20, || true, None)?.unwrap();
+    let repeat =
+        write_record_keeping(&root, b"12345", None, 1 << 20, || true, Some(&original))?.unwrap();
+    let marker = std::fs::read(original.join("newest-repeat"))?;
+    assert_eq!(marker, repeat.file_name().unwrap().as_encoded_bytes());
+    assert!(!original.join("newest-repeat.pending").exists());
+
+    // A pending marker left by a failed write is pruned with its record.
+    std::fs::remove_dir_all(&repeat)?;
+    std::fs::write(original.join("newest-repeat.pending"), b"rec")?;
+    write_record(&root, b"12345", None, 15, || true)?;
+    assert!(!original.exists());
+    std::fs::remove_dir_all(root)
+}

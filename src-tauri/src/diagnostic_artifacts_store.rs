@@ -6,6 +6,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// In a record that holds an image: the name of its newest repeat.
 const REPEAT_MARKER: &str = "newest-repeat";
+/// The next marker while it is written, so a failed write leaves the old one.
+const PENDING_MARKER: &str = "newest-repeat.pending";
 pub(super) static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// The record a repeat would name lost its image before the writer lock was
@@ -79,7 +81,7 @@ pub(super) fn records(root: &Path) -> io::Result<Vec<(PathBuf, u64)>> {
                 || is_link(&kind)
                 || !matches!(
                     file.file_name().to_str(),
-                    Some("record.json" | "input.png" | REPEAT_MARKER)
+                    Some("record.json" | "input.png" | REPEAT_MARKER | PENDING_MARKER)
                 )
             {
                 return Err(io::Error::other(
@@ -219,12 +221,21 @@ pub(super) fn write_record_keeping(
     Ok(Some(directory))
 }
 
+/// Replace the marker in one rename, so a failed write keeps the previous one.
 fn mark_repeat(original: &Path, repeat: &std::ffi::OsStr) -> io::Result<()> {
     let marker = original.join(REPEAT_MARKER);
-    if std::fs::symlink_metadata(&marker).is_ok_and(|meta| !meta.is_file() || is_link(&meta)) {
-        return Err(io::Error::other("Invalid diagnostics repeat marker"));
+    let pending = original.join(PENDING_MARKER);
+    for path in [&marker, &pending] {
+        if std::fs::symlink_metadata(path).is_ok_and(|meta| !meta.is_file() || is_link(&meta)) {
+            return Err(io::Error::other("Invalid diagnostics repeat marker"));
+        }
     }
-    std::fs::write(marker, repeat.as_encoded_bytes())
+    let written = std::fs::write(&pending, repeat.as_encoded_bytes())
+        .and_then(|()| std::fs::rename(&pending, &marker));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&pending);
+    }
+    written
 }
 
 /// The newest repeat named in `directory`'s marker, while it is still on disk.
@@ -244,7 +255,7 @@ fn newest_repeat(root: &Path, directory: &Path) -> io::Result<Option<String>> {
 
 fn remove_record(directory: &Path) -> io::Result<()> {
     plain_directory(directory)?;
-    for name in ["record.json", "input.png", REPEAT_MARKER] {
+    for name in ["record.json", "input.png", REPEAT_MARKER, PENDING_MARKER] {
         match std::fs::remove_file(directory.join(name)) {
             Ok(()) => (),
             Err(error) if error.kind() == io::ErrorKind::NotFound => (),
