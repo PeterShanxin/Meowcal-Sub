@@ -1,22 +1,26 @@
 //! The full-screen scan that looks for subtitle areas during a session.
 //!
 //! `ocr::scout` decides what a subtitle looks like. This module gives it frames:
-//! it decides when a scan is due, shrinks the monitor frame to a size that
-//! reads in a fraction of a second, and maps the recognised lines back to the
-//! logical pixels that areas are measured in.
+//! it decides when a scan is due, shrinks the monitor frame, has it read beside
+//! the session so the areas are not kept waiting, and maps the recognised
+//! lines back to the logical pixels that areas are measured in.
 
 use crate::capture::CaptureResult;
+use crate::capture_scan_bands::{spans, Bands};
+pub use crate::capture_shown::Shown;
 use crate::capture_target::CaptureMonitor;
 use crate::config::CaptureRegion;
-use crate::ocr::scout::{identity, Candidate, Scout, ScoutLine};
-use crate::ocr::{CoreOcr, OcrError, RecognitionMode};
+use crate::ocr::scout::{Candidate, Scout, ScoutLine};
+use crate::ocr::{CoreOcr, RecognitionMode};
 use crate::sync_utils::lock_or_recover;
-use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Scan width limits in pixels. Below the lower one small subtitles stop
 /// reading; above the upper one a scan costs more than the areas it finds.
+/// Once the session has an area, scans watch for another at the lower limit:
+/// a band that size is read in the pause between two reads of the areas, so
+/// they are not kept waiting. A scan has to see where text is and when it
+/// changes; reading it exactly is the area's job.
 const SCAN_WIDTH: std::ops::RangeInclusive<f64> = 1024.0..=1600.0;
 /// Share of the logical width a scan keeps. Subtitles read well below their
 /// drawn size; the page furniture a scan does not need is the first to go.
@@ -29,38 +33,9 @@ const SEARCHING_PATIENCE: Duration = Duration::from_secs(30);
 const IDLE_EVERY: Duration = Duration::from_millis(1_500);
 /// Early in a session a second subtitle position is still likely to appear.
 const SETTLING_FOR: Duration = Duration::from_secs(20);
-const SETTLING_EVERY: Duration = Duration::from_millis(1_500);
-const SETTLED_EVERY: Duration = Duration::from_secs(4);
-
-/// The translations on screen a moment ago. When the overlay is visible to
-/// screen capture, a scan reads Meowcal's own plates; they must not be found
-/// as subtitles.
-#[derive(Clone, Default)]
-pub struct Shown(Arc<Mutex<VecDeque<String>>>);
-
-impl Shown {
-    const KEPT: usize = 24;
-
-    pub fn add(&self, text: &str) {
-        let text = identity(text);
-        if text.is_empty() {
-            return;
-        }
-        let mut shown = lock_or_recover(&self.0);
-        if shown.len() == Self::KEPT {
-            shown.pop_front();
-        }
-        shown.push_back(text);
-    }
-
-    pub fn holds(&self, text: &str) -> bool {
-        let text = identity(text);
-        text.chars().count() >= 2
-            && lock_or_recover(&self.0)
-                .iter()
-                .any(|shown| shown.contains(&text) || text.contains(shown.as_str()))
-    }
-}
+/// With areas a scan goes band by band; these are the time a whole pass takes.
+const SETTLING_EVERY: Duration = Duration::from_millis(2_000);
+const SETTLED_EVERY: Duration = Duration::from_secs(5);
 
 pub(crate) struct Scan {
     scout: Scout,
@@ -68,6 +43,12 @@ pub(crate) struct Scan {
     started: Instant,
     last: Option<Instant>,
     last_text: Instant,
+    bands: Bands,
+    /// The band the next read takes.
+    next: usize,
+    /// How many bands a frame is read in.
+    pieces: u32,
+    pending: Option<tokio::sync::oneshot::Receiver<Read>>,
 }
 
 impl Scan {
@@ -76,17 +57,34 @@ impl Scan {
         let logical = logical_size(monitor);
         let script = crate::language_catalog::cached_language(source_language)
             .map(|language| language.script.clone());
+        let physical = (
+            monitor.bounds.width.max(0) as u32,
+            monitor.bounds.height.max(0) as u32,
+        );
+        let pieces = spans(scan_size(physical.0, physical.1, logical.0, true).1).len() as u32;
         Self {
+            next: 0,
+            pieces: pieces.max(1),
             scout: Scout::new(logical.0, logical.1).reading(script),
             logical,
             started: now,
             last: None,
             last_text: now,
+            bands: Bands::default(),
+            pending: None,
         }
+    }
+
+    /// Whether a read is still under way.
+    pub(crate) fn reading(&self) -> bool {
+        self.pending.is_some()
     }
 
     /// Whether to read the whole screen on this tick.
     pub(crate) fn due(&self, now: Instant, areas: usize) -> bool {
+        if self.pending.is_some() {
+            return false;
+        }
         let every = if areas == 0 {
             if now.saturating_duration_since(self.last_text) >= SEARCHING_PATIENCE {
                 IDLE_EVERY
@@ -94,37 +92,101 @@ impl Scan {
                 SEARCHING_EVERY
             }
         } else if now.saturating_duration_since(self.started) < SETTLING_FOR {
-            SETTLING_EVERY
+            SETTLING_EVERY / self.pieces
         } else {
-            SETTLED_EVERY
+            SETTLED_EVERY / self.pieces
         };
         self.last
             .is_none_or(|last| now.saturating_duration_since(last) >= every)
     }
 
-    /// Read a frame of the whole monitor and add the subtitle areas it shows
-    /// to the session.
-    pub(crate) async fn find(
+    /// Start reading a frame of the whole monitor. The read runs beside the
+    /// session; `collect` takes what it found.
+    ///
+    /// With no area yet the whole frame is read. With areas, one band is: Core
+    /// reads one picture at a time, and a band is short enough that the areas
+    /// keep their pace.
+    pub(crate) fn start(
         &mut self,
-        app: &tauri::AppHandle,
         frame: &CaptureResult,
         ocr: &CoreOcr,
-        mode: &RecognitionMode,
-        shown: &Shown,
+        mode: RecognitionMode,
+        areas: usize,
         now: Instant,
     ) {
-        let state = tauri::Manager::state::<crate::app_state::AppState>(app);
-        let own = lock_or_recover(&state.overlay_surfaces).clone();
-        let candidates = match self.read(frame, ocr, mode, shown, &own, now).await {
-            Ok(candidates) => candidates,
-            Err((error, what)) => {
-                tracing::warn!("⚠️ {}: {}", what, error);
+        self.last = Some(now);
+        let (width, height) = scan_size(frame.width, frame.height, self.logical.0, areas > 0);
+        let spans = spans(height);
+        let wanted = if areas == 0 {
+            self.next = 0;
+            0..spans.len()
+        } else {
+            let index = self.next % spans.len();
+            self.next = index + 1;
+            index..index + 1
+        };
+        let whole = wanted.end == spans.len();
+        let mut cuts = Vec::with_capacity(wanted.len());
+        for index in wanted {
+            let (top, bottom) = spans[index];
+            let Some(cut) = band(frame, (width, height), top, bottom) else {
+                tracing::warn!("⚠️ Subtitle scan failed: scan frame");
+                return;
+            };
+            cuts.push((index, cut));
+        }
+        // The bands are already at the size they should be read at.
+        let reader = ocr.clone().for_capture_scale(1.0);
+        let mut bands = std::mem::take(&mut self.bands);
+        let (done, pending) = tokio::sync::oneshot::channel();
+        tauri::async_runtime::spawn(async move {
+            let mut failure = None;
+            for (index, cut) in cuts {
+                if let Err(error) = bands.read(index, &cut, width, height, &reader, mode).await {
+                    failure = Some(error);
+                    break;
+                }
+            }
+            let _ = done.send(Read {
+                bands,
+                failure,
+                whole,
+                width,
+                at: now,
+            });
+        });
+        self.pending = Some(pending);
+    }
+
+    /// Add the subtitle areas a finished read shows to the session.
+    pub(crate) fn collect(&mut self, app: &tauri::AppHandle, shown: &Shown) {
+        use tokio::sync::oneshot::error::TryRecvError;
+        let read = match self.pending.as_mut().map(|pending| pending.try_recv()) {
+            None | Some(Err(TryRecvError::Empty)) => return,
+            Some(Err(TryRecvError::Closed)) => {
+                self.pending = None;
                 return;
             }
+            Some(Ok(read)) => read,
         };
+        self.pending = None;
+        self.bands = read.bands;
+        if let Some((error, what)) = read.failure {
+            tracing::warn!("⚠️ {}: {}", what, error);
+            return;
+        }
+        // The scout is shown the screen once every band has been read again,
+        // so it counts scans the way it would with whole frames.
+        if !read.whole {
+            return;
+        }
+        let lines = self.bands.lines();
+        let state = tauri::Manager::state::<crate::app_state::AppState>(app);
+        let own = lock_or_recover(&state.overlay_surfaces).clone();
+        let candidates = self.observe(lines, read.width, shown, &own, read.at);
         let mut areas = lock_or_recover(&state.areas);
         for candidate in candidates {
-            if let Some(id) = areas.offer_found(candidate.region, now) {
+            if let Some(id) = areas.offer_found(candidate.region, read.at) {
                 tracing::info!(
                     area = id,
                     lively = candidate.lively,
@@ -137,61 +199,44 @@ impl Scan {
         }
     }
 
-    async fn read(
+    /// Hand the scout the lines of a frame `width` pixels wide.
+    fn observe(
         &mut self,
-        frame: &CaptureResult,
-        ocr: &CoreOcr,
-        mode: &RecognitionMode,
+        lines: Vec<ScoutLine>,
+        width: u32,
         shown: &Shown,
         own: &[CaptureRegion],
-        now: Instant,
-    ) -> Result<Vec<Candidate>, (OcrError, &'static str)> {
-        self.last = Some(now);
-        let (width, height) = scan_size(frame.width, frame.height, self.logical.0);
-        let scaled;
-        let pixels = if (width, height) == (frame.width, frame.height) {
-            &frame.data
-        } else {
-            scaled = crate::ocr::frame_budget::scale_bgra(
-                &frame.data,
-                frame.width,
-                frame.height,
-                width,
-                height,
-            )
-            .ok_or((
-                OcrError::InvalidImage("scan frame".to_owned()),
-                "Subtitle scan failed",
-            ))?;
-            &scaled
-        };
-        // The frame is already at the size it should be read at.
-        let reader = ocr.clone().for_capture_scale(1.0);
-        let result = mode.recognize(&reader, pixels, width, height).await?;
-        if result.boxes.len() != result.lines.len() || result.frame_width <= 0.0 {
-            return Ok(Vec::new());
-        }
-        let to_logical = self.logical.0 as f32 / result.frame_width;
-        let lines: Vec<ScoutLine> = result
-            .lines
-            .iter()
-            .zip(&result.boxes)
-            .filter(|(text, _)| !shown.holds(text))
-            .map(|(text, area)| ScoutLine {
-                text: text.clone(),
-                x: area.x * to_logical,
-                y: area.y * to_logical,
-                width: area.width * to_logical,
-                height: area.height * to_logical,
+        at: Instant,
+    ) -> Vec<Candidate> {
+        let to_logical = self.logical.0 as f32 / width.max(1) as f32;
+        let lines: Vec<ScoutLine> = lines
+            .into_iter()
+            .filter(|line| !shown.holds(&line.text))
+            .map(|line| ScoutLine {
+                text: line.text,
+                x: line.x * to_logical,
+                y: line.y * to_logical,
+                width: line.width * to_logical,
+                height: line.height * to_logical,
             })
             .filter(|line| !own.iter().any(|surface| covers(surface, line)))
             .collect();
         if !lines.is_empty() {
-            self.last_text = now;
+            self.last_text = at;
         }
-        let at_ms = now.saturating_duration_since(self.started).as_millis() as u64;
-        Ok(self.scout.observe(&lines, at_ms))
+        let at_ms = at.saturating_duration_since(self.started).as_millis() as u64;
+        self.scout.observe(&lines, at_ms)
     }
+}
+
+/// What a finished read hands back.
+struct Read {
+    bands: Bands,
+    failure: Option<crate::capture_scan_bands::Failure>,
+    /// Whether the read ended a pass over every band.
+    whole: bool,
+    width: u32,
+    at: Instant,
 }
 
 /// Whether a line's middle is on one of Meowcal's own surfaces.
@@ -216,9 +261,30 @@ pub(crate) fn logical_size(monitor: &CaptureMonitor) -> (i32, i32) {
     )
 }
 
-fn scan_size(width: u32, height: u32, logical_width: i32) -> (u32, u32) {
-    let wanted =
-        (f64::from(logical_width) * SCAN_SCALE).clamp(*SCAN_WIDTH.start(), *SCAN_WIDTH.end());
+/// Rows `top..bottom` of the frame as it looks shrunk to `size`.
+fn band(frame: &CaptureResult, size: (u32, u32), top: u32, bottom: u32) -> Option<Vec<u8>> {
+    if size.1 == 0 || !frame.is_valid() {
+        return None;
+    }
+    let row = frame.width as usize * 4;
+    let from = (u64::from(top) * u64::from(frame.height) / u64::from(size.1)) as usize;
+    let to = (u64::from(bottom) * u64::from(frame.height)).div_ceil(u64::from(size.1)) as usize;
+    let rows = frame
+        .data
+        .get(from * row..to.min(frame.height as usize) * row)?;
+    let height = (rows.len() / row) as u32;
+    if (size.0, bottom - top) == (frame.width, height) {
+        return Some(rows.to_vec());
+    }
+    crate::ocr::frame_budget::scale_bgra(rows, frame.width, height, size.0, bottom - top)
+}
+
+fn scan_size(width: u32, height: u32, logical_width: i32, watching: bool) -> (u32, u32) {
+    let wanted = if watching {
+        *SCAN_WIDTH.start()
+    } else {
+        (f64::from(logical_width) * SCAN_SCALE).clamp(*SCAN_WIDTH.start(), *SCAN_WIDTH.end())
+    };
     if wanted >= f64::from(width) || width == 0 {
         return (width, height);
     }
@@ -271,110 +337,5 @@ pub(crate) fn union(regions: impl IntoIterator<Item = CaptureRegion>) -> Option<
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn frame(width: u32, height: u32) -> CaptureResult {
-        let data = (0..width * height)
-            .flat_map(|pixel| [(pixel % width) as u8, (pixel / width) as u8, 0, 255])
-            .collect();
-        CaptureResult::new(data, width, height)
-    }
-
-    #[test]
-    fn a_crop_takes_its_pixels_from_the_right_place_in_the_frame() {
-        let cut = crop(&frame(8, 6), (100, 50), CaptureRegion::new(102, 51, 3, 2)).unwrap();
-        assert_eq!((cut.width, cut.height), (3, 2));
-        assert!(cut.is_valid());
-        // Blue carries the source column, green the source row.
-        assert_eq!(&cut.data[..4], &[2, 1, 0, 255]);
-        assert_eq!(&cut.data[cut.data.len() - 4..], &[4, 2, 0, 255]);
-    }
-
-    #[test]
-    fn a_crop_outside_the_frame_is_refused() {
-        let source = frame(8, 6);
-        for region in [
-            CaptureRegion::new(99, 50, 3, 2),
-            CaptureRegion::new(106, 50, 3, 2),
-            CaptureRegion::new(100, 55, 3, 2),
-            CaptureRegion::new(100, 50, 0, 2),
-        ] {
-            assert!(crop(&source, (100, 50), region).is_none());
-        }
-    }
-
-    #[test]
-    fn the_union_holds_every_region() {
-        assert_eq!(
-            union([
-                CaptureRegion::new(100, 900, 800, 100),
-                CaptureRegion::new(300, 40, 1000, 120),
-            ]),
-            Some(CaptureRegion::new(100, 40, 1200, 960))
-        );
-        assert_eq!(union([]), None);
-    }
-
-    #[test]
-    fn a_scan_shrinks_a_large_screen_and_leaves_a_small_one_alone() {
-        // 4K at 200 %: 1920 logical pixels wide.
-        assert_eq!(scan_size(3840, 2160, 1920), (1536, 864));
-        // A wide logical desktop stops at the upper limit.
-        assert_eq!(scan_size(3440, 1440, 3440), (1600, 670));
-        // A small screen is read as it is.
-        assert_eq!(scan_size(1280, 720, 1280), (1024, 576));
-        assert_eq!(scan_size(1000, 600, 1000), (1000, 600));
-    }
-
-    #[test]
-    fn text_on_meowcals_own_surfaces_is_not_scanned() {
-        let island = CaptureRegion::new(700, 880, 420, 46);
-        let line = |x: f32, y: f32| ScoutLine {
-            text: "English to Chinese".into(),
-            x,
-            y,
-            width: 200.0,
-            height: 24.0,
-        };
-        assert!(covers(&island, &line(760.0, 890.0)));
-        assert!(!covers(&island, &line(760.0, 960.0)));
-        assert!(!covers(&island, &line(1200.0, 890.0)));
-    }
-
-    #[test]
-    fn scans_are_frequent_while_searching_and_rare_once_settled() {
-        let monitor = CaptureMonitor {
-            device_id: "display".into(),
-            bounds: CaptureRegion::new(0, 0, 1920, 1080),
-            scale_factor: 1.0,
-        };
-        let start = Instant::now();
-        let mut scan = Scan::new(&monitor, "en", start);
-        assert!(scan.due(start, 0), "the first scan runs at once");
-        scan.last = Some(start);
-        assert!(!scan.due(start + Duration::from_millis(500), 0));
-        assert!(scan.due(start + Duration::from_millis(700), 0));
-        assert!(!scan.due(start + Duration::from_millis(700), 1));
-        assert!(scan.due(start + Duration::from_millis(1_500), 1));
-        scan.last = Some(start + Duration::from_secs(30));
-        assert!(!scan.due(start + Duration::from_secs(33), 1));
-        assert!(scan.due(start + Duration::from_secs(34), 1));
-        // Nothing to read for a long time: the screen is probably still.
-        assert!(!scan.due(start + Duration::from_secs(31), 0));
-        assert!(scan.due(start + Duration::from_millis(31_500), 0));
-    }
-
-    #[test]
-    fn a_translation_just_shown_is_recognised_as_meowcals_own_text() {
-        let shown = Shown::default();
-        shown.add("我从没说过这很容易。");
-        assert!(shown.holds("我从没说过这很容易"));
-        assert!(
-            shown.holds("从没说过这很"),
-            "a partly read plate still matches"
-        );
-        assert!(!shown.holds("完全不同的一句话"));
-        assert!(!shown.holds("。"));
-    }
-}
+#[path = "capture_scan_tests.rs"]
+mod tests;

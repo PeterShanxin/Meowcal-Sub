@@ -14,7 +14,7 @@ use crate::llm::TranslationManager;
 use crate::pipeline_capture::{try_capture, CaptureAttemptResult, CaptureSessionState};
 use crate::pipeline_status::SessionStatus;
 use crate::pipeline_translation::TranslatorSession;
-use crate::session_lifecycle::{sleep_until_stopped, until_stopped};
+use crate::session_lifecycle::sleep_until_stopped;
 use crate::sync_utils::lock_or_recover;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -157,6 +157,10 @@ pub(crate) fn launch(
                 }
             }
 
+            scan.collect(&app, &translators.shown);
+            // A scan read still under way holds this tick's reads up. That wait
+            // is not the areas' own work and must not slow their pace.
+            let held_up = scan.reading();
             let (snapshot, bound) = {
                 let state = app.state::<AppState>();
                 let bound = state
@@ -240,6 +244,9 @@ pub(crate) fn launch(
             let sample_ms = pacer.observed_interval(frame_started).as_millis() as u64;
             let mut saw_text = false;
             let mut read_failed = false;
+            // Capture and recognition are the work the pace follows; what
+            // the lines then go through is not.
+            let mut work = Duration::ZERO;
             for (index, lane) in lanes.iter_mut().enumerate() {
                 // Each area's line is traced under its own capture identity.
                 let token = if index == 0 {
@@ -269,6 +276,7 @@ pub(crate) fn launch(
                     }
                     crate::capture_read::Read::Text(result) => result,
                 };
+                work = frame_started.elapsed();
                 if *stop_rx.borrow() {
                     break 'session;
                 }
@@ -304,9 +312,9 @@ pub(crate) fn launch(
                 sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
                 continue;
             }
-            if !lanes.is_empty() {
+            if !lanes.is_empty() && !held_up {
                 let previous_period = pacer.period();
-                pacer.observe_work(frame_started.elapsed());
+                pacer.observe_work(work);
                 if pacer.period() != previous_period {
                     debug!(
                         session_id,
@@ -323,21 +331,13 @@ pub(crate) fn launch(
             crate::capture_lane::retire_quiet(&app, &mut lanes, now);
 
             if scanning {
-                let found = until_stopped(
-                    scan.find(
-                        &app,
-                        &frame,
-                        &reader.session().client,
-                        &recognition_mode,
-                        &translators.shown,
-                        now,
-                    ),
-                    &mut stop_rx,
-                )
-                .await;
-                if found.is_none() {
-                    break;
-                }
+                scan.start(
+                    &frame,
+                    &reader.session().client,
+                    recognition_mode,
+                    lanes.len(),
+                    now,
+                );
             }
 
             sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
