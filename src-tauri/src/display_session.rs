@@ -97,9 +97,9 @@ pub async fn get_translation_shortcut_target(
     }
     state.startup_gate.wait_until_ready().await?;
     let monitor = display_monitor::under_cursor(&app)?;
-    let has_saved_area = state.current_capture_selection().is_some_and(|selection| {
-        selection.monitor == monitor && selection.physical_local().is_ok()
-    });
+    let has_saved_area =
+        crate::saved_areas::SavedAreas::of_settings(&lock_or_recover(&state.config))
+            .is_some_and(|saved| saved.monitor == monitor);
     Ok(ShortcutTarget {
         monitor,
         has_saved_area,

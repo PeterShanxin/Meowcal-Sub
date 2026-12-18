@@ -27,6 +27,9 @@ pub struct AppState {
     pub capture: Mutex<CaptureState>,
     /// The subtitle areas of the preparing or running session.
     pub areas: Mutex<crate::capture_areas::AreaSet>,
+    /// Where Meowcal's own island and plates are drawn, so a scan of the
+    /// screen does not find them as subtitles.
+    pub overlay_surfaces: Mutex<Vec<CaptureRegion>>,
     pub area_selection: crate::area_selection::SelectionRequests,
     /// Stop signal sender for the translation loop
     /// When we send `true` through this, the loop stops
@@ -60,6 +63,7 @@ impl Default for AppState {
             topology_watch: Mutex::new(None),
             capture: Mutex::new(CaptureState::default()),
             areas: Mutex::new(crate::capture_areas::AreaSet::default()),
+            overlay_surfaces: Mutex::new(Vec::new()),
             area_selection: crate::area_selection::SelectionRequests::default(),
             stop_signal: Mutex::new(None),
             translation_diagnostics: Arc::new(Mutex::new(TranslationDiagnosticsState::default())),
@@ -106,6 +110,7 @@ impl AppState {
     ) {
         lock_or_recover(&self.capture).anchor = Some(anchor);
         lock_or_recover(&self.areas).begin(restored, pins, auto_find);
+        lock_or_recover(&self.overlay_surfaces).clear();
     }
 
     /// Caller holds the session transition lock. A delayed display probe must

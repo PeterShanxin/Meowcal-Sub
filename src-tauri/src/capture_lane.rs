@@ -22,7 +22,7 @@ use tokio::sync::watch;
 use tracing::{debug, info, warn};
 
 /// A found area that never showed a subtitle was a wrong guess.
-const WRONG_GUESS_AFTER: Duration = Duration::from_secs(20);
+const WRONG_GUESS_AFTER: Duration = Duration::from_secs(12);
 /// A found area whose subtitles stopped this long ago is removed. Meowcal
 /// finds it again when they come back.
 const FOUND_QUIET_AFTER: Duration = Duration::from_secs(120);

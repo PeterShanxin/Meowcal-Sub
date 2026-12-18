@@ -45,6 +45,7 @@
         'get_subtitle_plate',
         'get_capture_areas',
         'edit_capture_areas',
+        'set_overlay_surfaces',
         'set_overlay_click_through',
         'feedback_overlay_received',
         'record_update_check',

@@ -71,10 +71,13 @@ pub(crate) struct Scan {
 }
 
 impl Scan {
-    pub(crate) fn new(monitor: &CaptureMonitor, now: Instant) -> Self {
+    /// `source_language` narrows the search to text in that language's script.
+    pub(crate) fn new(monitor: &CaptureMonitor, source_language: &str, now: Instant) -> Self {
         let logical = logical_size(monitor);
+        let script = crate::language_catalog::cached_language(source_language)
+            .map(|language| language.script.clone());
         Self {
-            scout: Scout::new(logical.0, logical.1),
+            scout: Scout::new(logical.0, logical.1).reading(script),
             logical,
             started: now,
             last: None,
@@ -110,14 +113,15 @@ impl Scan {
         shown: &Shown,
         now: Instant,
     ) {
-        let candidates = match self.read(frame, ocr, mode, shown, now).await {
+        let state = tauri::Manager::state::<crate::app_state::AppState>(app);
+        let own = lock_or_recover(&state.overlay_surfaces).clone();
+        let candidates = match self.read(frame, ocr, mode, shown, &own, now).await {
             Ok(candidates) => candidates,
             Err((error, what)) => {
                 tracing::warn!("⚠️ {}: {}", what, error);
                 return;
             }
         };
-        let state = tauri::Manager::state::<crate::app_state::AppState>(app);
         let mut areas = lock_or_recover(&state.areas);
         for candidate in candidates {
             if let Some(id) = areas.offer_found(candidate.region, now) {
@@ -139,6 +143,7 @@ impl Scan {
         ocr: &CoreOcr,
         mode: &RecognitionMode,
         shown: &Shown,
+        own: &[CaptureRegion],
         now: Instant,
     ) -> Result<Vec<Candidate>, (OcrError, &'static str)> {
         self.last = Some(now);
@@ -179,6 +184,7 @@ impl Scan {
                 width: area.width * to_logical,
                 height: area.height * to_logical,
             })
+            .filter(|line| !own.iter().any(|surface| covers(surface, line)))
             .collect();
         if !lines.is_empty() {
             self.last_text = now;
@@ -186,6 +192,15 @@ impl Scan {
         let at_ms = now.saturating_duration_since(self.started).as_millis() as u64;
         Ok(self.scout.observe(&lines, at_ms))
     }
+}
+
+/// Whether a line's middle is on one of Meowcal's own surfaces.
+fn covers(surface: &CaptureRegion, line: &ScoutLine) -> bool {
+    let (x, y) = (line.x + line.width / 2.0, line.y + line.height / 2.0);
+    x >= surface.x as f32
+        && x <= (surface.x + surface.width) as f32
+        && y >= surface.y as f32
+        && y <= (surface.y + surface.height) as f32
 }
 
 /// The monitor's size in the logical pixels areas are measured in.
@@ -313,6 +328,21 @@ mod tests {
     }
 
     #[test]
+    fn text_on_meowcals_own_surfaces_is_not_scanned() {
+        let island = CaptureRegion::new(700, 880, 420, 46);
+        let line = |x: f32, y: f32| ScoutLine {
+            text: "English to Chinese".into(),
+            x,
+            y,
+            width: 200.0,
+            height: 24.0,
+        };
+        assert!(covers(&island, &line(760.0, 890.0)));
+        assert!(!covers(&island, &line(760.0, 960.0)));
+        assert!(!covers(&island, &line(1200.0, 890.0)));
+    }
+
+    #[test]
     fn scans_are_frequent_while_searching_and_rare_once_settled() {
         let monitor = CaptureMonitor {
             device_id: "display".into(),
@@ -320,7 +350,7 @@ mod tests {
             scale_factor: 1.0,
         };
         let start = Instant::now();
-        let mut scan = Scan::new(&monitor, start);
+        let mut scan = Scan::new(&monitor, "en", start);
         assert!(scan.due(start, 0), "the first scan runs at once");
         scan.last = Some(start);
         assert!(!scan.due(start + Duration::from_millis(500), 0));

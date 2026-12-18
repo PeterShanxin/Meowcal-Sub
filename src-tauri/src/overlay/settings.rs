@@ -33,6 +33,9 @@ pub struct OverlayConfig {
     /// Subtitle plate opacity in percent, 0-100; the text stays opaque.
     pub plate_opacity: u8,
 
+    /// Where a subtitle plate starts out until the user drags it.
+    pub plate_initial_position: PlatePosition,
+
     pub show_in_screen_capture: bool,
 
     #[serde(flatten, default)]
@@ -52,10 +55,21 @@ impl Default for OverlayConfig {
             subtitle_plate: PlatePreferences::default(),
             light_background: false,
             plate_opacity: 78,
+            plate_initial_position: PlatePosition::default(),
             show_in_screen_capture: false,
             unmodelled: serde_json::Map::new(),
         }
     }
+}
+
+/// Covering the area hides the original subtitles, so it is never the default.
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PlatePosition {
+    #[default]
+    Below,
+    Above,
+    Cover,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

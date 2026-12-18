@@ -83,10 +83,30 @@ pub(crate) fn publish(app: &AppHandle) -> AreasSnapshot {
     snapshot
 }
 
+/// One island, a tip and a plate per area is all an overlay can show.
+const MAX_SURFACES: usize = 16;
+
 #[tauri::command]
 pub async fn get_capture_areas(state: State<'_, AppState>) -> Result<AreasSnapshot, String> {
     state.startup_gate.wait_until_ready().await?;
     Ok(lock_or_recover(&state.areas).snapshot())
+}
+
+/// The overlay says where its island and plates are. A screen scan skips the
+/// text there: it is Meowcal's own, whatever it reads as.
+#[tauri::command]
+pub fn set_overlay_surfaces(
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+    surfaces: Vec<CaptureRegion>,
+) -> Result<(), String> {
+    if window.label() != "overlay" {
+        return Err("AREA_EDIT_UNAVAILABLE".into());
+    }
+    let mut surfaces = surfaces;
+    surfaces.truncate(MAX_SURFACES);
+    *lock_or_recover(&state.overlay_surfaces) = surfaces;
+    Ok(())
 }
 
 #[tauri::command]

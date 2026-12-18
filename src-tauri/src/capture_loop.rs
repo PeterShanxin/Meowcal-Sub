@@ -114,6 +114,7 @@ pub(crate) fn launch(
             turn: Arc::default(),
             shown: Shown::default(),
         };
+        let mut scan = Scan::new(&selection.monitor, &source_language, Instant::now());
         let mut reader = crate::capture_read::Reader::new(
             app.clone(),
             ocr,
@@ -139,7 +140,6 @@ pub(crate) fn launch(
         let mut capture_state = CaptureSessionState::new(use_persistent);
         let whole = selection.physical_local().ok();
         let mut lanes: Vec<Lane> = Vec::new();
-        let mut scan = Scan::new(&selection.monitor, Instant::now());
         let mut seen: Option<AreasSnapshot> = None;
         let mut remembered = 0u64;
         let mut changed_at = Instant::now();

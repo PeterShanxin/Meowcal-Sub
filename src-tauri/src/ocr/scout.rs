@@ -4,7 +4,7 @@
 //! follows each block of text across scans. A block is proposed as a subtitle
 //! area when it behaves like one:
 //!
-//! - its text is replaced by other text at the same place, or
+//! - its text is replaced by different text at the same place, or
 //! - it sits where subtitles usually sit: centred, in the lower part of the
 //!   screen, at a subtitle's size. This one is proposed on first sight, so the
 //!   common case does not wait for the next line.
@@ -16,6 +16,11 @@
 //! screen pixels and no history beyond the last text of each block.
 
 use crate::config::CaptureRegion;
+
+#[path = "scout_text.rs"]
+mod text;
+pub use text::{identity, same_text};
+use text::{reads_as_words, replaced, written_in};
 
 /// One recognised line, in logical monitor pixels.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,7 +61,7 @@ const USUAL_WIDTH: std::ops::RangeInclusive<f32> = 0.06..=0.88;
 const MAX_TRACK_LINES: f32 = 4.5;
 
 struct Block {
-    text: String,
+    text: Vec<String>,
     left: f32,
     top: f32,
     right: f32,
@@ -79,7 +84,7 @@ struct Track {
     bottom: f32,
     line_height: f32,
     widest: f32,
-    last_text: String,
+    last_text: Vec<String>,
     changes: u32,
     scans: u32,
     centred_scans: u32,
@@ -118,6 +123,8 @@ impl Track {
 
 pub struct Scout {
     screen: (f32, f32),
+    /// The source language's writing system, when the catalog knows it.
+    script: Option<String>,
     tracks: Vec<Track>,
     next_track: u64,
 }
@@ -127,16 +134,24 @@ impl Scout {
     pub fn new(screen_width: i32, screen_height: i32) -> Self {
         Self {
             screen: (screen_width.max(1) as f32, screen_height.max(1) as f32),
+            script: None,
             tracks: Vec::new(),
             next_track: 0,
         }
+    }
+
+    /// Only text written in `script` can be a subtitle. Other text on the
+    /// screen, such as an application in the user's own language, is skipped.
+    pub fn reading(mut self, script: Option<String>) -> Self {
+        self.script = script;
+        self
     }
 
     /// Record one scan. Returns every place that looks like a subtitle area
     /// in this scan, most convincing first.
     pub fn observe(&mut self, lines: &[ScoutLine], at_ms: u64) -> Vec<Candidate> {
         let (width, height) = self.screen;
-        let blocks = blocks(lines, width, height);
+        let blocks = blocks(lines, width, height, self.script.as_deref());
         let mut seen = vec![false; self.tracks.len()];
         let mut changed = Vec::new();
         for block in blocks {
@@ -156,7 +171,7 @@ impl Scout {
                         bottom: block.bottom,
                         line_height: block.line_height,
                         widest: 0.0,
-                        last_text: String::new(),
+                        last_text: Vec::new(),
                         changes: 0,
                         scans: 0,
                         centred_scans: 0,
@@ -173,7 +188,7 @@ impl Scout {
             }
             seen[index] = true;
             let track = &mut self.tracks[index];
-            if track.scans > 0 && !same_text(&track.last_text, &block.text) {
+            if track.scans > 0 && replaced(&track.last_text, &block.text) {
                 changed.push(index);
             }
             // The rectangle follows the text. A union taller than a few lines
@@ -238,13 +253,19 @@ impl Scout {
 
 /// Lines that belong to one piece of text: stacked closely, of similar size,
 /// and sharing a column or a centre line.
-fn blocks(lines: &[ScoutLine], screen_width: f32, screen_height: f32) -> Vec<Block> {
+fn blocks(
+    lines: &[ScoutLine],
+    screen_width: f32,
+    screen_height: f32,
+    script: Option<&str>,
+) -> Vec<Block> {
     let mut usable: Vec<&ScoutLine> = lines
         .iter()
         .filter(|line| {
             line.width > 0.0
                 && LINE_HEIGHT.contains(&(line.height / screen_height))
                 && reads_as_words(&line.text)
+                && script.is_none_or(|script| written_in(script, &line.text))
         })
         .collect();
     usable.sort_by(|a, b| a.y.total_cmp(&b.y));
@@ -263,8 +284,7 @@ fn blocks(lines: &[ScoutLine], screen_width: f32, screen_height: f32) -> Vec<Blo
         });
         match joined {
             Some(block) => {
-                block.text.push(' ');
-                block.text.push_str(line.text.trim());
+                block.text.push(line.text.trim().to_owned());
                 block.left = block.left.min(left);
                 block.right = block.right.max(right);
                 block.bottom = block.bottom.max(line.y + line.height);
@@ -272,7 +292,7 @@ fn blocks(lines: &[ScoutLine], screen_width: f32, screen_height: f32) -> Vec<Blo
                 block.lines += 1;
             }
             None => blocks.push(Block {
-                text: line.text.trim().to_owned(),
+                text: vec![line.text.trim().to_owned()],
                 left,
                 top: line.y,
                 right,
@@ -331,49 +351,6 @@ fn area_for(track: &Track, width: f32, height: f32) -> CaptureRegion {
         (right - left) as i32,
         (bottom - top) as i32,
     )
-}
-
-/// Clocks, counters and progress readouts change all the time and are not
-/// subtitles. A subtitle is mostly letters.
-fn reads_as_words(text: &str) -> bool {
-    let letters = text.chars().filter(|ch| ch.is_alphabetic()).count();
-    let digits = text.chars().filter(|ch| ch.is_numeric()).count();
-    letters >= 2 && letters > digits
-}
-
-/// Letters and digits only, so punctuation and spacing noise between two reads
-/// of one line do not look like new text.
-pub fn identity(text: &str) -> String {
-    text.chars()
-        .filter(|ch| ch.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
-}
-
-/// Whether two reads are the same line. A small frame misreads a character now
-/// and then, so most of the character pairs must agree, not all of them.
-pub fn same_text(a: &str, b: &str) -> bool {
-    let a: Vec<char> = identity(a).chars().collect();
-    let b: Vec<char> = identity(b).chars().collect();
-    if a == b {
-        return true;
-    }
-    if a.len() < 2 || b.len() < 2 {
-        return false;
-    }
-    let pairs = |text: &[char]| -> Vec<(char, char)> {
-        text.windows(2).map(|pair| (pair[0], pair[1])).collect()
-    };
-    let (left, mut right) = (pairs(&a), pairs(&b));
-    let longer = left.len().max(right.len());
-    let mut shared = 0usize;
-    for pair in &left {
-        if let Some(index) = right.iter().position(|other| other == pair) {
-            right.swap_remove(index);
-            shared += 1;
-        }
-    }
-    shared as f32 / longer as f32 >= 0.7
 }
 
 #[cfg(test)]

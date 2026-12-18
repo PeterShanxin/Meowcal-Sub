@@ -190,3 +190,83 @@ fn a_misread_character_is_the_same_line_and_a_new_sentence_is_not() {
     ));
     assert!(!same_text("好", "不"));
 }
+
+#[test]
+fn text_in_another_script_is_never_a_subtitle() {
+    let mut scout = Scout::new(WIDTH, HEIGHT).reading(Some("Latn".into()));
+    // A settings window in the user's own language, changing as they click.
+    for (scan, text) in [
+        "翻译模型 在这台电脑上翻译",
+        "确认下载内容 共需下载",
+        "额外字幕包 可选",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let found = scout.observe(
+            &[line(text, 1300.0, 500.0, 300.0, 30.0)],
+            scan as u64 * 1500,
+        );
+        assert!(found.is_empty(), "{text} is not English");
+    }
+    // The same place in the source language is a subtitle like any other.
+    let mut scout = Scout::new(WIDTH, HEIGHT).reading(Some("Hans".into()));
+    scout.observe(
+        &[line(
+            "翻译模型 在这台电脑上翻译",
+            1300.0,
+            500.0,
+            300.0,
+            30.0,
+        )],
+        0,
+    );
+    let found = scout.observe(
+        &[line("确认下载内容 共需下载", 1300.0, 500.0, 300.0, 30.0)],
+        1500,
+    );
+    assert_eq!(found.len(), 1);
+}
+
+#[test]
+fn a_script_the_table_does_not_know_filters_nothing() {
+    let mut scout = Scout::new(WIDTH, HEIGHT).reading(Some("Zzzz".into()));
+    scout.observe(&[line("First line here", 1300.0, 300.0, 300.0, 30.0)], 0);
+    let found = scout.observe(&[line("Another one now", 1300.0, 300.0, 300.0, 30.0)], 1500);
+    assert_eq!(found.len(), 1);
+}
+
+#[test]
+fn a_label_that_flickers_is_not_a_replaced_subtitle() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let reads = [
+        "GPU acceleration latency 0.5 seconds",
+        "GPU acceleration latency 1.6 seconds now",
+        "GPU acceleration latency 1.7 seconds",
+        "GPU acceleration, latency 0.8 second",
+    ];
+    for (scan, text) in reads.iter().enumerate() {
+        let found = scout.observe(
+            &[line(text, 1300.0, 300.0, 420.0, 30.0)],
+            scan as u64 * 1500,
+        );
+        assert!(found.is_empty(), "{text} is the same label, read again");
+    }
+}
+
+#[test]
+fn a_block_that_loses_a_line_or_counts_is_not_a_replaced_subtitle() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let meter = |text: &str| line(text, 1250.0, 10.0, 300.0, 22.0);
+    let logo = line("MEOW TV", 1340.0, 34.0, 120.0, 24.0);
+    let scans: [Vec<ScoutLine>; 4] = [
+        vec![meter("FPS 60 GPU 41 CPU 12 Latency 8"), logo.clone()],
+        vec![logo.clone()],
+        vec![meter("FPS 144 GPU 97 CPU 55 Latency 21"), logo.clone()],
+        vec![meter("FPS 30 GPU 5 CPU 3 Latency 2")],
+    ];
+    for (scan, lines) in scans.iter().enumerate() {
+        let found = scout.observe(lines, scan as u64 * 1500);
+        assert!(found.is_empty(), "scan {scan} is still the same readout");
+    }
+}

@@ -21,6 +21,7 @@ pub enum HomeOverlayField {
     FontSize,
     LightBackground,
     PlateOpacity,
+    PlateInitialPosition,
     ShowInScreenCapture,
     ShowDiagnostics,
 }
@@ -37,6 +38,9 @@ fn merge_overlay_fields(updated: &mut AppConfig, live: &AppConfig, fields: &[Hom
             }
             HomeOverlayField::PlateOpacity => {
                 overlay.plate_opacity = submitted.plate_opacity.min(100)
+            }
+            HomeOverlayField::PlateInitialPosition => {
+                overlay.plate_initial_position = submitted.plate_initial_position
             }
             HomeOverlayField::ShowInScreenCapture => {
                 overlay.show_in_screen_capture = submitted.show_in_screen_capture
