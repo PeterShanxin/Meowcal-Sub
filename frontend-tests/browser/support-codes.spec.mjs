@@ -145,7 +145,7 @@ test("Settings shows the reader support code without opening details", async ({
     };
   }, reader);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
   const list = page.locator("meowcal-recognition-packs");
   await list.getByRole("button", { name: "Install", exact: true }).click();
   const error = list.getByRole("alert");

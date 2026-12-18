@@ -156,6 +156,7 @@ fn main() {
             meowcal_sub::update_mirror::check_mirror_update,
             meowcal_sub::update_download::download_update,
             meowcal_sub::update_download::install_update,
+            meowcal_sub::update_download::installed_from_msi,
         ])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -200,6 +201,7 @@ fn main() {
                 );
             }
 
+            meowcal_sub::update_window_state::take_at_startup(app.handle());
             meowcal_sub::window_lifecycle::restore_and_show_main(
                 app.handle(),
                 &loaded_config.window_preferences,

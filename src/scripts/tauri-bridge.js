@@ -55,6 +55,7 @@
         'check_mirror_update',
         'download_update',
         'install_update',
+        'installed_from_msi',
         'open_portable_update',
         'open_store_listing',
     ];

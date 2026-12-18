@@ -9,7 +9,7 @@ import { profileOf, type Profile } from "./recognition";
 import type { AppearancePreferences } from "./theme";
 import { renderThemeSettings } from "./theme-settings-view";
 import { renderAbout } from "./about-view";
-import { renderEngineAndUpdates } from "./engine-settings-view";
+import { renderEngine } from "./engine-settings-view";
 import "./usage-statistics";
 import "./name-cloud";
 import { switchRow } from "./switch-row";
@@ -301,7 +301,7 @@ function renderSection(
           )
         : html``;
     case "engine":
-      return renderEngineAndUpdates(snapshot, actions);
+      return renderEngine(snapshot, actions);
     case "privacy":
       return html`<meowcal-usage surface="settings"></meowcal-usage>`;
     case "logs":
@@ -310,7 +310,7 @@ function renderSection(
         ${renderDeveloper(snapshot, actions)}`,
       );
     case "about":
-      return renderAbout(snapshot.appVersion, actions);
+      return renderAbout(snapshot, actions);
   }
 }
 

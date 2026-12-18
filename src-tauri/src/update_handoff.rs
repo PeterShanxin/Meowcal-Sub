@@ -7,7 +7,8 @@
 // runs, so the work has to happen before the handoff instead of after it.
 //
 // Stop the translation engine before it competes with the installer, and save
-// window geometry because the normal exit hook will not run.
+// window geometry because the normal exit hook will not run. Where the main
+// window was is recorded later, by `install_update`, once the download is done.
 //
 // Deliberately not a no-op when translation is stopped: the overlay window and
 // the engine can both be alive without a session running.

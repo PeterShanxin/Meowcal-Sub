@@ -189,6 +189,8 @@ export interface UiSnapshot {
   update: UpdateStatus;
   /** `null` until the app reports its own version, and always so in browser mode. */
   appVersion: string | null;
+  /** True when this copy came from the MSI package, whose first update asks Windows twice. */
+  installedFromMsi?: boolean;
   automatic?: import("./automatic-profile").AutomaticStatus | null;
   accelerationOffer?: number;
   shortcuts?: import("./shortcut-settings").ShortcutStatus;

@@ -144,6 +144,7 @@ pub mod update_download;
 /// Quiescing the app so an update installer can replace its files
 pub mod update_handoff;
 pub mod update_mirror;
+pub mod update_window_state;
 
 /// Windows built on first use instead of at launch
 pub mod configured_window;
