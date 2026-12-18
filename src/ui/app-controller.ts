@@ -60,7 +60,7 @@ export class AppController {
     appVersion: null,
   };
   private engines = new EngineStatusController((patch) => this.publish(patch));
-  private preparation = new TranslationPreparation(this, () => this.engines.ready());
+  private preparation = new TranslationPreparation(this, this.engines);
   private sessionStatus = new SessionStatusController(
     this.listeners,
     (patch) => this.publish(patch),

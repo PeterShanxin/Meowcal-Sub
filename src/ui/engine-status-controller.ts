@@ -130,16 +130,24 @@ export class EngineStatusController {
     return this.preparation;
   }
 
-  async ready(): Promise<EngineStatus> {
-    const revision = ++this.revision;
-    // A status read during preparation can report busy; join it before checking again.
+  async ready(active: () => boolean = () => true): Promise<EngineStatus> {
+    let revision = this.revision;
+    const check = () => {
+      if (this.disposed || revision !== this.revision || !active())
+        throw new Error("Engine status changed. Try again.");
+    };
+    // Home still owns the result of a shared warmup if this Start is cancelled.
+    // A status read during preparation can report busy. Wait before refreshing.
     if (this.preparation) await this.preparation;
+    check();
+    revision = ++this.revision;
     let engine = await window.TauriBridge.invoke<EngineStatus>("refresh_engine_status");
+    // Stop can arrive while the bridge is returning a cold status.
+    check();
     if (["notRunning", "notrunning", "preparing"].includes(engine.phase ?? "")) {
       engine = await this.prepare();
+      check();
     }
-    if (this.disposed || revision !== this.revision)
-      throw new Error("Engine status changed. Try again.");
     this.accept(engine);
     if (engine.phase !== "ready") throw new Error("The local translation engine is not ready yet.");
     return engine;

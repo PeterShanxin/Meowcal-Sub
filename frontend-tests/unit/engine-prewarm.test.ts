@@ -88,6 +88,54 @@ it("does not publish warmup after disposal", async () => {
   controller.dispose();
 });
 
+it("does not send another status request when Home closes during a shared warmup", async () => {
+  const { controller, invoke, finish } = setup();
+  await controller.read("get_engine_status", {});
+  const warming = controller.prewarm();
+  const start = controller.ready();
+  controller.dispose();
+  finish({ phase: "ready" });
+  await warming;
+  await expect(start).rejects.toThrow("Engine status changed");
+  expect(invoke).not.toHaveBeenCalledWith("refresh_engine_status");
+});
+
+it.each(["ready", "error"])(
+  "keeps Home's shared preparation result (%s) after Start is cancelled",
+  async (phase) => {
+    const { controller, publish, invoke, finish, fail } = setup("preparing");
+    const engine = await controller.read("get_engine_status", {});
+    const warming = controller.finishPreparation(engine);
+    let active = true;
+    const start = controller.ready(() => active);
+    active = false;
+    if (phase === "error") fail(new Error("Model unavailable"));
+    else finish({ phase: "ready" });
+    await expect(start).rejects.toThrow(
+      phase === "error" ? "Model unavailable" : "Engine status changed",
+    );
+    await warming;
+    expect(publish).toHaveBeenCalledWith({ engine: { phase } });
+    expect(invoke).not.toHaveBeenCalledWith("refresh_engine_status");
+    controller.dispose();
+  },
+);
+
+it("preserves a newer status read when a joined preparation finishes", async () => {
+  const { controller, publish, invoke, finish } = setup("preparing");
+  const engine = await controller.read("get_engine_status", {});
+  const warming = controller.finishPreparation(engine);
+  const start = controller.ready();
+  invoke.mockResolvedValueOnce({ phase: "damaged" });
+  await controller.read("get_engine_status", {});
+  finish({ phase: "ready" });
+  await expect(start).rejects.toThrow("Engine status changed");
+  await warming;
+  expect(publish).toHaveBeenLastCalledWith({ engine: { phase: "damaged" } });
+  expect(invoke).not.toHaveBeenCalledWith("refresh_engine_status");
+  controller.dispose();
+});
+
 it("rechecks readiness after joining warmup so a changed execution policy is respected", async () => {
   const { controller, invoke, finish } = setup();
   await controller.read("get_engine_status", {});
