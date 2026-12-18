@@ -2,7 +2,7 @@
 
 [Back to the project](../README.md) · [简体中文](USAGE.zh-CN.md)
 
-Meowcal Sub translates **visible text in a selected screen region**, not audio.
+Meowcal Sub translates **visible text in subtitle areas on your screen**, not audio.
 Turn on subtitles in the video and select the language you see on screen.
 
 Features marked **Unreleased** are planned for a future version. See the notes under
@@ -106,15 +106,30 @@ the app. Setup changes only your language pair; other settings are kept.
    setup download and test the local engine.
 2. On Home, check **Original subtitles** and **Translate into**.
 3. Move the Home window onto the screen that plays the video.
-4. Choose **Select subtitle area**. The subtitle-area selector opens.
-5. Drag across the original subtitles, or press <kbd>Enter</kbd> to place a
+4. Choose **Start translation**. Meowcal Sub looks over the whole screen,
+   finds the places where subtitles appear, and translates each one. You do not
+   draw anything first.
+
+**Unreleased — finding subtitles automatically.** The switch **Find subtitles
+automatically** under the main button is on by default. The first time, a line
+under the switch explains what **Start translation** does; it goes away after your first
+automatic start. With the switch off, the button reads **Select subtitle area**
+and you draw the area yourself:
+
+1. Choose **Select subtitle area**. The subtitle-area selector opens.
+2. Drag across the original subtitles, or press <kbd>Enter</kbd> to place a
    suggested box in the lower part of the screen. Drag the box or its handles to
    move or resize it. When the video shows two-line subtitles, include both
    lines. Avoid player controls, unrelated text, and
    the place where the translation will appear.
-6. Choose **Confirm and start**, or press <kbd>Enter</kbd>. **Redraw** starts the
+3. Choose **Confirm and start**, or press <kbd>Enter</kbd>. **Redraw** starts the
    box again. **Exit** or <kbd>Esc</kbd> returns to Home without starting; before
    a box is drawn, use **Cancel**.
+
+When areas from your previous session exist for this display, a quieter button,
+**Use last areas**, appears beside the main button. It brings back those areas,
+where each translated subtitle was placed, and which subtitles were joined
+together. Every other start looks for subtitles afresh.
 
 **Searchable subtitle languages.** Open **Original subtitles** or
 **Translate into** to search by name or language tag. Each list shows your recent
@@ -141,7 +156,7 @@ If Start cannot open a reader, Home says why. Install the Windows recognition la
 the selector’s buttons. An outline marks the button with keyboard focus.
 
 The first start takes longer while the model warms up. Translations appear in a
-floating overlay near the selected area. The overlay has two controls; when
+floating overlay near each subtitle area. The overlay has two controls; when
 they have faded, point at the overlay or switch to it with
 <kbd>Alt</kbd>+<kbd>Tab</kbd>. **Subtitle style** sets text size and a Dark or
 Light plate, and **Exit translation** stops and returns to Home. **Stop translation** on Home
@@ -174,29 +189,66 @@ the system tray. An open main window stays on the screen you are using. **Exit t
 Home** on a failure message still returns to Home.
 
 While Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
-opens the selector on the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
-starts with the saved area on that screen. If there is no valid saved area,
-it opens the selector instead. Open **Settings** → **Shortcuts** to turn
+opens the selector on the screen under the pointer, whatever the switch says.
+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> follows the switch **Find subtitles
+automatically**: when it is on, the shortcut starts finding subtitles on that screen;
+when it is off, it starts with the last areas on that screen, or opens the
+selector if there are none. Open **Settings** → **Shortcuts** to turn
 them off or focus either field and press a new combination.
-**Unreleased:** while translation is running, the saved-area shortcut stops it.
+**Unreleased:** while translation is running, the start shortcut stops it.
 Home shows the active shortcut on **Stop translation**.
 
-**Unreleased — adjusting the capture area.** Point near the frame to show it.
-Drag the outside edge or a corner to resize; drag just inside the outline to
-move the area. The controls fade again when you move away.
+**Unreleased — subtitle areas.** A session can hold up to 6 subtitle areas, and
+Meowcal Sub adds at most 3 of them by itself. Each area has its own frame: dashed
+when Meowcal Sub found it, solid when you drew it. Point near an area to show its
+frame, with resize handles and a remove button (**×**). Drag the outside edge or a
+corner to resize; drag just inside the outline to move the area. The controls fade
+again when you move away. To add an area, choose **Add a subtitle area** on the
+island and drag across the subtitles; <kbd>Esc</kbd> cancels.
 
-**Unreleased — moving subtitles.** Drag the translated text anywhere on the capture screen,
-including over the capture area.
-Between lines, point at the capture frame and drag **Tip: Drag to move subtitles**.
-With the keyboard, tab to the subtitles and use the arrow keys; hold Shift for
-larger steps. The capture area stays put. The plate keeps the capture area's width and remembers
-its position across restarts on the same screen, with the same bounds and scaling.
-To put it back, double-click the subtitles or point at the plate and click the
-reset button in its top-right corner. By default, Windows hides the overlay from
-supported screenshots, recordings and streams. The unreleased **Settings → Translation →
-Show overlay in recordings and streams** option changes this the next time you start
-translation. When Windows does not exclude the overlay, Meowcal keeps translated
-subtitles outside the OCR region to avoid reading its own output.
+Areas you draw, move or resize are yours and are never removed automatically.
+An area Meowcal Sub found is dropped if it never shows a subtitle (after about
+12 seconds), or after about two minutes without one, unless you have moved or
+joined its subtitles. A place you remove is left alone for a minute, and for longer
+each time you remove it again. If you remove a found area at the same place twice
+within five minutes, the island asks **Stop finding subtitles here?**; **Stop
+here** ignores that place for the rest of the session. If a drawn area shows no
+subtitles for about 90 seconds, the island asks **No subtitles here for a while.
+Remove this area?** Choose **Remove**, or **Not now** to keep it. The island never
+opens a dialog for either.
+
+**What finding looks at.** Meowcal Sub looks for text in the source language's
+writing system that changes the way subtitles do, or a short centred line low on the
+screen. It never reads its own windows. Changing text from other apps in the same
+language can be picked up; remove it with **×** and it stays away. While nothing
+is found, the island shows **Finding subtitles…** and still offers **Add a subtitle
+area**. If you switched finding off and have no area, it shows **No subtitle area yet**
+with the same button.
+
+**Unreleased — moving subtitles.** Each area has its own translated subtitles. Drag them
+anywhere on the capture screen, including over the capture area. A moved subtitle
+stays where you put it. Between lines, point at the capture frame and drag **Tip:
+Drag to move subtitles**. With the keyboard, tab to the subtitles and use the arrow
+keys; hold Shift for larger steps. Moving subtitles does not change the capture
+area. The plate keeps its area's width and remembers its position across restarts on
+the same screen, with the same bounds and scaling. To put it back, double-click the
+subtitles or point at the plate and click the reset button in its top-right corner.
+
+To show two areas' subtitles in one box, drag one onto the other. The target is
+outlined while you hover, and the dragged one snaps on top as a preview. The joined
+box has one line per area. Buttons that appear when you point at a box do the same
+without dragging: join with the nearest, split apart, and put back where it belongs.
+
+**Unreleased — subtitle position.** **Subtitle style** → **Subtitle position** →
+**Where subtitles first appear** sets where each translated subtitle first appears:
+**Below the subtitle area** (default), **Above the subtitle area**, or **Over the
+subtitle area**, which hides the original subtitles. Subtitles you dragged keep
+their place. **Over the subtitle area** works only while Windows hides the overlay from
+screenshots, recordings and streams, which is the default. The unreleased **Settings →
+Translation → Show overlay in recordings and streams** option changes this the next
+time you start translation. When the overlay is visible there, **Over the subtitle
+area** falls back to below the area, so the original text can still be read and the app
+does not read its own output; subtitles also stay outside the subtitle areas.
 
 **Unreleased — large selections.** If the selection leaves no room for subtitles
 and **Show overlay in recordings and streams** is on, the selector shows that
@@ -206,33 +258,33 @@ outside position fits, the default subtitle position is inside the bottom of
 the selection.
 
 Home shows readiness through the primary button: preparation disables it and
-shows a spinner; **Select subtitle area**
-opens the selector when ready. The selector offers **Confirm and start**,
+shows a spinner. The button reads **Start translation** with the switch on and
+**Select subtitle area** with it off; the selector offers **Confirm and start**,
 **Redraw**, **Save and exit**, and **Exit**. The mouse can move or resize a
 selection; arrow-key movement and resizing are not available. Home shows
 **Let’s watch** when ready (unreleased: a short greeting that changes each time
-the window opens). If a valid area is saved for the current display,
-**Start with saved area** starts without reopening the selector. Repair instructions
+the window opens). Repair instructions
 and other actionable messages remain visible when needed.
 
-To choose or adjust the area without starting, choose **Select subtitle area**,
-then **Save and exit**. To reuse it directly, choose **Start with saved area**.
+To choose or adjust an area without starting, turn the switch off, choose
+**Select subtitle area**, then **Save and exit**. To reuse it directly, choose
+**Use last areas**.
 
 Short, zoomed windows place each language
 label beside its selector so the first area selection stays within reach.
 Session notices appear above the navigation and leave room for the running
 status and **Stop translation**.
 
-The area is a fixed screen region, not an object tracker. When the video moves,
-changes size, or switches between window and full screen, select the area again.
+An area is a fixed screen region, not an object tracker. When the video moves,
+changes size, or switches between window and full screen, Meowcal Sub finds the
+subtitles again, or you draw the area again.
 
 ### Multiple displays
 
 With multiple displays, Home shows a short notice. The selector, recognition,
 and overlay use the screen that contains the largest part of the Home window
 when the selector opens. A running session stays on that screen even if you
-move Home. To switch screens, stop translation, move Home, and select the area
-again.
+move Home. To switch screens, stop translation, move Home, and start again.
 
 **Unreleased — screen hint in the selector.** Home no longer shows the notice.
 With multiple displays, the area selector shows a hint, including when it opens
@@ -241,9 +293,8 @@ move Meowcal Sub there, and select again.
 
 If the capture screen disconnects, or its position, resolution, or scaling
 changes, translation stops and the overlay hides. Reconnecting does not resume
-capture; select the subtitle area again. After a restart, the app restores a
-saved area only when the same screen, bounds, and scaling are still present and
-Home is on that screen.
+capture; start again. After a restart, **Use last areas** appears only when the
+same screen, bounds, and scaling are still present and Home is on that screen.
 
 ## App language
 
@@ -284,7 +335,9 @@ languages, subtitle style, and other preferences before editing.
 | --- | --- | --- |
 | **Appearance → Theme** | **Follow system**, **Midnight** (default), **Porcelain**, **Aurora**, or **Cinema**. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style (upcoming release). | Pick what suits the room. **Follow system** switches between Porcelain and Midnight with Windows. |
 | **Appearance → Reduce motion** | Replaces springs, slides, and fades with instant changes. In the upcoming release, the area selector skips the exit animation when you confirm or cancel. The Windows reduce-motion setting has the same effect. | Turn it on if movement distracts you. |
-| **Translate any text** | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default. | Turn it on for slides or apps. For video, keep it off and select just the subtitle area. |
+| **Find subtitles automatically** | Home switch. On by default: **Start translation** finds subtitles on the whole screen. Off: you draw the area with **Select subtitle area**. Upcoming release. | Turn it off to translate one area you choose. |
+| **Subtitle style → Subtitle position** | **Where subtitles first appear**: below the area (default), above it, or over it. Upcoming release. | Choose **Over the subtitle area** to hide the original subtitles. |
+| **Translate any text** | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default. | Turn it on for slides or apps. For video, keep it off. |
 | **Keep names consistent** | For Chinese and English subtitles. In the upcoming release, Meowcal Sub notes names of people, places and things as they appear, translates each name once, and passes that translation along with later lines, so a name stays spelled the same way for the session. The list stays on your PC and is cleared when translation stops. On by default, including for settings that turned it off while it was greyed out. In the current release the switch is greyed out. | Turn it off if a name keeps coming out wrong. |
 | **Keep names consistent → Improve name recognition with cloud AI** | Upcoming release, beta. Shown while **Keep names consistent** is on; off by default. Uses your own API key from OpenAI, Anthropic, DeepSeek, Google Gemini or another OpenAI-compatible service (**Other**, which needs an https address, or http for a server on this PC) to find names the built-in rules miss. While it is on, recent subtitle lines go to that provider, under its terms and billing. With **Translate any text** on, that is any text read in the selected region. The key is kept in Windows Credential Manager, not in settings; **Remove** deletes it. **Check** sends one made-up sentence to test the key and model. | Turn it on if names in Chinese anime or dramas keep changing and you already have a key. |
 | **Profile → Automatic** | Starts the first available reader tested for the source language. A calibration-capable Core measures the available translation backends on your PC. | The default for most PCs. |
@@ -325,7 +378,7 @@ for translation; with GPU translation it uses up to four.
 
 | Status | Meaning | What to do |
 | --- | --- | --- |
-| **Getting things ready** | The app checks the engine, recognition, and saved area. | Wait. |
+| **Getting things ready** | The app checks the engine, recognition, and last areas. | Wait. |
 | **Set up private translation** | The engine is not installed. | Choose **Set up translation**. |
 | **Warming up translation** | The engine is loading or checking its model. | Wait; you can start when it is ready. |
 | **Waiting for the engine** | The engine is finishing another operation, such as an install or repair. | Wait, then try again. |
@@ -368,7 +421,7 @@ The current release shows these messages.
 | --- | --- | --- |
 | A translated line | The latest subtitle that finished translating. | Nothing. |
 | **Preparing translation…** | The engine is still warming up or recovering. | Wait. |
-| **Waiting for subtitles…** | Recognition works, but the area has shown no text for 15 seconds. | Check that subtitles are visible inside the area. The notice clears when text returns. |
+| **Waiting for subtitles…** | Recognition works, but the areas have shown no text for 15 seconds. | Check that subtitles are visible on screen. The notice clears when text returns. |
 | **Translation engine stopped.** | Engine recovery failed. The app tries again after 30, 60, 120, and then every 300 seconds while subtitles need translation. | Wait, or choose **Exit translation** and use **Check & Repair**. |
 | **Translation is interrupted.** | Capture or recognition stopped working, or the session ended. | Choose **Exit translation**, then start again. |
 
@@ -394,11 +447,13 @@ visible. Short gaps and successful retries do not show a notice.
   translated and shown again. Two identical lines with no blank between them
   count as one subtitle. Changes in case, spacing, or final punctuation do not
   create a new subtitle; a changed word, number, or character does.
-- **Screen changes.** Moving or resizing the video does not move the area.
-  Select the area again. Changing the selected area during a session restarts
-  the session and discards translations still in progress.
-- **Credits and signs.** Text inside the selected area, including watermarks and
-  names in the credits, can be translated. Narrow the area to avoid other text.
+- **Screen changes.** Moving or resizing the video does not move a drawn area;
+  drag it to the new place or remove it. Found areas are dropped and found
+  again. Each area is read on its own, so a quiet area does not clear another
+  area's line.
+- **Credits and signs.** Text inside a subtitle area, including watermarks and
+  names in the credits, can be translated. Remove an area that picks up other text
+  with **×**, or narrow it.
 
 ## When something does not look right
 
@@ -409,6 +464,7 @@ visible. Short gaps and successful retries do not show a notice.
 | Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE` | Check the Windows 10 22H2 or Windows 11, 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
 | Text is missing or misread | Check that the area is aligned, visible, contains every subtitle line, and excludes player controls and the overlay. Try clearer, larger source subtitles, or the other **Text recognition** engine. |
 | Readable non-subtitle text is ignored | Normal mode filters for subtitle-like text. Turn on **Translate any text** only when that is your intended use. It does not improve recognition itself. |
+| Meowcal Sub does not find the subtitles, or finds other text | Choose **Add a subtitle area** on the island and drag across the subtitles. Remove unwanted areas with **×**; a removed place is left alone. Check that **Original subtitles** matches the language on screen. |
 | The same line is translated twice | The subtitle disappeared briefly, or recognition returned an empty frame, between two readings. Keep the area tight around the subtitles. |
 | Translations come out garbled, or the PC stalls while the engine runs | Choose **Profile → Compatibility**, or turn on **Advanced → Run the engine on CPU only**. The engine restarts on CPU. Include the support code and your GPU and driver version in a report. |
 | Translation feels slow or lags behind | Allow for the initial warm-up. Close CPU- or memory-heavy apps; on a busy PC CPU translation can slow down sharply. Keep the area small. |

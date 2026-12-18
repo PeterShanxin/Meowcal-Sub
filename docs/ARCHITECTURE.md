@@ -38,7 +38,9 @@ finished downloads.
 Area selection returns both the saved region and the user's start intent. A
 save-only confirmation persists the region without starting a session; exiting
 without saving leaves the previous region intact. The request ID and native
-display token still guard every confirmed region.
+display token still guard every confirmed region. With **Find subtitles
+automatically** on, Start needs no selection: the session finds its areas
+itself (see the subtitle-area entries under Shared contracts).
 
 ```text
 main/setup UI ─┐
@@ -100,11 +102,14 @@ the packs and preserves both findings. A download requires explicit consent.
 The current session path is:
 
 ```text
-capture -> OCR in Core -> band/text eligibility -> stable cue FIFO
+capture -> OCR in Core -> per-area lane (band/text eligibility -> stable cue FIFO)
         -> serial translation/validation -> readable FIFO presentation -> overlay
 ```
 
-`capture_loop.rs` coordinates capture and recognition. `subtitle_queue.rs` and its
+A session captures one monitor and holds a set of subtitle areas, each with its
+own lane (`capture_lane.rs`: band filter, translator state, notices and quiet
+timers). `capture_loop.rs` coordinates capture and recognition across the lanes,
+and `capture_scan.rs` adds the periodic whole-screen scan that finds areas. `subtitle_queue.rs` and its
 observation module own stable cue identity, pending work, the active source and
 display lifetime. `pipeline_translation.rs` runs one inference worker while
 `pipeline_translation/presentation.rs` presents completed cues in FIFO order.
@@ -122,20 +127,25 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
 
 ### Session sequence and event ordering
 
-1. **Start.** Home's **Select subtitle area** opens the selector with
-   **Confirm and start**. `area_selection.rs` correlates that confirmation, the
-   controller saves settings and waits for engine readiness, and
-   `start_translation` begins the session. When an area is available for the
-   current display, **Start with saved area** skips the selector; the backend
-   still validates the saved display and region before starting capture.
+1. **Start.** `start_translation` takes a start intent (`StartAreas`): `find`
+   starts with no area and lets the scan find them; `last` restores `last_areas`;
+   `drawn` first opens the selector with **Confirm and start**, where
+   `area_selection.rs` correlates the confirmation. Home's main button sends
+   `find` when `find_subtitles` is on and `drawn` otherwise; **Use last areas**
+   sends `last`. The start shortcut sends `find` or, with the switch off, `last`
+   when `last_areas` exist, else `drawn`. The controller saves settings and
+   waits for engine readiness, and the backend validates the display (and, for
+   `last`, the saved monitor) before starting capture.
 2. **Capture loop.** After the overlay opens, `capture_loop.rs` starts the session's OCR
    engine in Core's OCR process, starts the translation workers, then repeats:
-   capture, OCR, band filter, eligibility gate, and `Translator::observe`.
+   capture, OCR, and for each area its lane (band filter, eligibility gate,
+   `Translator::observe`). When the set allows finding, the scan runs on its own
+   schedule and adds areas.
 3. **Translation.** One inference worker takes the oldest queued cue that has
    no result. The worker never runs two cues at once.
 4. **Presentation.** A display loop checks the FIFO head every 25 ms and emits
    a line or a clear when the reading rules below allow it.
-5. **Stop.** Stop, a region change, or display loss invalidates the session or
+5. **Stop.** Stop, an area edit that moves an area's pixels, or display loss invalidates the session or
    translation generation; see `session_lifecycle.rs` and `display_session.rs`.
 
 On confirm or cancel, `entries/selector.ts` waits for the bars' exit animations
@@ -144,7 +154,7 @@ motion skips this wait. Both paths allow one frame without bars before hiding
 the window, because the reused window shows its last frame when it reopens.
 
 Every subtitle display event is a `translation-update` carrying `sessionId`,
-`captureId`, `cueId`, and `updateId`. `pipeline_session.rs` issues session,
+`captureId`, `cueId`, `updateId`, and `areaId` (the area whose subtitle it is). `pipeline_session.rs` issues session,
 capture and update IDs; the subtitle queue issues cue IDs.
 `updateId` increases for every displayed line, clear, and notice in a session.
 The island accepts updates for the bound session in order of increasing `updateId` (`pipeline-update.ts`). Notices are emitted only while
@@ -173,6 +183,11 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | App install transport (unreleased) | 5 min without transfer for Core advertising install activity; old Core retains its existing 30 min limit | Renew only on actual bytes written. Downloader retries, setup verification, the sample translation, and optional acceleration keep separate bounds. |
 | Core runtime provisioning | Packaged Core (unreleased) uses its verified base runtime in the package; source builds without it use 20 s to connect, 45 s without data, up to 3 attempts | Setup verifies the runtime archive before extraction. Only the source-build download path needs GitHub; optional accelerator downloads are unchanged. |
 | Healthy empty recognition | 15 s | The overlay shows **Waiting for subtitles…** until text returns. |
+| Whole-screen scan (`capture_scan.rs`) | Every 700 ms while no area exists, 1.5 s after 30 s without text; with areas, one of five bands at a time, a pass over the screen taking 2 s for the first 20 s of the session, then 5 s | Runs only while the set's `autoFind` is on. A scan reads a downscaled monitor frame (1024–1600 px wide; 1024 px once an area exists) beside the session, and only the parts of a band that changed (`capture_scan_bands.rs`). Time an area waits behind a band is kept out of the pacer. |
+| Found area never shows a subtitle | 12 s | The lane retires the area and the spot is ignored for the session. |
+| Found area goes quiet | 120 s | The lane retires the area unless the user pinned or merged its plate; it can be found again. |
+| Drawn area goes quiet | 90 s | One `capture-area-suggestion` of kind quiet-area; the area is never removed on its own. |
+| Removed spot | 60 s, times the number of removals, up to 300 s | The scan does not re-add the spot. A second removal within 300 s emits a repeated-delete suggestion. |
 | Display probe | every 250 ms | A changed or lost capture screen stops the session and hides the overlay. |
 
 Stop waits for the capture task to exit before reporting success. Region
@@ -373,10 +388,10 @@ identifiers and storage locations remain independent of the display name.
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tauri commands             | `src-tauri/src/commands.rs`                                                                                                                                                                                           | Thin adapters only; application services own behavior                                                                                                                                        |
 | Browser routes             | `src-tauri/src/http_server.rs`, `http_port.rs`                                                                                                                                                                        | Adapter parity with supported Tauri contracts; explicit `501` for native-only behavior. `http_port.rs` owns the listening port so verification can take a free one instead of requiring 3001 |
-| Application state          | `src-tauri/src/app_state.rs`                                                                                                                                                                                          | One owner for shared session state and the region/monitor/DPI invariants                                                                                                                           |
+| Application state          | `src-tauri/src/app_state.rs`                                                                                                                                                                                          | One owner for shared session state, including the session's `AreaSet` and the region/monitor/DPI invariants; holds the session's `AreaSet`                                                                                            |
 | App/window lifecycle       | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                              | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                         |
 | Persisted configuration    | `src-tauri/src/config.rs`, `capture_region.rs`, `settings_service.rs`                                                                                                                                                 | One versioned config service owns defaults, validation, migration, and writes                                                                                                                |
-| Capture and OCR            | `capture/`, `ocr/` (product policy), `core/src/ocr/` (native recognition), `ocr_language_packs.rs` (Windows pack setup)                                                                                                                                            | Separate capture/OCR services; pipeline orchestrator owns sequencing                                                                                                                         |
+| Capture and OCR            | `capture/`, `capture_areas.rs` and `capture_areas/` (`AreaSet`), `capture_lane.rs`, `capture_scan.rs`, `capture_area_commands.rs`, `ocr/` (product policy), `core/src/ocr/` (native recognition), `ocr_language_packs.rs` (Windows pack setup)                                                                                                                                            | Separate capture/OCR services; pipeline orchestrator owns sequencing                                                                                                                         |
 | Subtitle lifecycle | `subtitle_queue.rs`, `subtitle_queue/observation.rs`, `subtitle_timing.rs` | One owner for cue identity, FIFO work and readable presentation |
 | Translation eligibility    | `translation_eligibility.rs`                                                                                                                                                                                          | One owner for whether the pipeline judges subtitle shape; `ocr::BandFilter` and `ocr_gate` read it, neither decides it                                                                       |
 | Translation                | `llm/manager.rs` (selection/fallback/name table), `llm/translation_planner.rs` (context-tier progression), `llm/translation_attempt.rs` (attempt/retry state machine)                                            | Pipeline service owns attempts and typed outcomes; validators do not own transport                                                                                                           |
@@ -390,7 +405,7 @@ identifiers and storage locations remain independent of the display name.
 | Overlay presentation state | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                             | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                               |
 | Subtitle plate | `scripts/subtitle-pin.ts`, `scripts/subtitle-plate.ts` | Monitor-local placement, no-overlap fallback, pointer interaction and reset tips |
 | Overlay capture policy | `overlay/window_capture.rs`, `overlay/settings.rs` | Window-lifetime Win32 display affinity and the read-only result returned with plate settings |
-| Overlay/selector UI        | `overlay.js`, `selector.js` | DOM and interaction state on top of the geometry and state owners. Commands and events use `TauriBridge`. The adapters use native window and webview APIs for DPI, cursor position, focus, and background color. |
+| Overlay/selector UI        | `overlay.js`, `selector.js`, `capture-frames.ts`, `subtitle-plate*.ts`, `plate-placement.ts`, `area-layout.ts`, `island-suggestions.ts` | DOM and interaction state on top of the geometry and state owners. Commands and events use `TauriBridge`. The adapters use native window and webview APIs for DPI, cursor position, focus, and background color. |
 
 Home and Settings run the same native repair dialog. The session control lock excludes capture startup while a check is running. The app initializes the recognizer selected for the current source language in the OCR process. The translation process checks repairable assets through Core's `checkRepair` method. The initial request uses local files. Downloads require a separate action on the reported findings. Setup continues to own first-install model consent.
 
@@ -606,6 +621,8 @@ Shared contracts have one owner before parallel decomposition begins:
   Capture starts only after the selector is hidden and the confirmed selection
   is saved. A standalone selector saves through `set_capture_region` and closes.
   The overlay also uses `set_capture_region` to save frame adjustments.
+- Multi-area capture: the decision record is
+  [ADR-0015](adr/0015-multi-area-capture.md).
 - Display targeting: `capture_target.rs` owns monitor identity, local geometry,
   pending selector tokens and restore validation. `display_monitor.rs` combines
   Tauri physical bounds/DPI with the Windows monitor device interface identity.
@@ -636,6 +653,50 @@ Shared contracts have one owner before parallel decomposition begins:
   Display context also reports `captureBorder` when Windows draws a capture
   border Meowcal cannot hide (builds before 20348, i.e. Windows 10);
   `ui/capture-border-hint.ts` explains it once during the first running session.
+- Subtitle areas: a session's areas live in one `AreaSet`
+  (`capture_areas.rs`, `capture_areas/`) in `AppState`, as a `Drawn` or `Found`
+  area with a plate id, plus user plate pins. The overlay calls
+  `get_capture_areas`, and sends every change through `edit_capture_areas`
+  (`add`, `adjust`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
+  `autoFind`), which only the overlay window may call; the command returns the
+  new snapshot and emits `capture-areas-changed` to every window. At most 6
+  areas exist, at most 3 found. Drawn, moved or resized areas are never removed
+  automatically. `capture_lane.rs` holds one lane per area (band filter,
+  translator, notices, quiet timers); `capture_loop.rs` reads the set on every
+  tick and opens or closes lanes to match it. The overlay reports where its
+  island and plates sit with `set_overlay_surfaces`, so the scan skips text there
+  (the overlay may be visible to capture, and its plates would otherwise be read
+  as subtitles; `capture_scan.rs` also remembers recent translations in `Shown`).
+- Finding: `capture_scan.rs` reads a downscaled frame of the whole monitor and
+  maps lines back to logical pixels. `ocr/scout.rs` follows each block of text
+  across scans and proposes a block as an area when its text is replaced at the
+  same place, or when it is centred, low on the screen and subtitle-sized.
+  `ocr/scout_text.rs` keeps only text written in the source language's script
+  (`written_in`). `AreaSet` decides whether a proposal is added (limits,
+  overlap with existing areas, dismissed spots). Each lane also drops stray
+  characters of another script from a found area. The lane's `Quiet` outcome
+  asks the capture loop to retire an area or to emit `capture-area-suggestion`
+  (`quietArea`, `repeatedDelete`) to the overlay window; the island shows it
+  through `island-suggestions.ts`, never a dialog. Accepting `repeatedDelete`
+  sends `ignoreSpot`.
+- Area configuration: `find_subtitles` (default on) selects the start intent.
+  `last_areas` (`saved_areas.rs`) stores the monitor, the areas with their plate
+  ids and the plate pins when a session ends; it is written only when the
+  session had at least one area, and a `last` start restores it when its monitor
+  is still present. `overlay.plateInitialPosition` is `below` (default), `above` or
+  `cover`.
+- Area overlay modules: `capture-frames.ts` draws a frame per area with resize
+  handles and a remove control, and the drawing layer for **Add a subtitle area**;
+  the backend snapshot is the truth and a failed edit returns the frames to it.
+  `subtitle-plate.ts`, `subtitle-plate-view.ts` and `subtitle-plate-gestures.ts`
+  draw one plate per plate id, stack the lines of merged areas, and turn drags
+  and buttons into `merge`, `split`, `pin` and `unpin` edits. `area-layout.ts`
+  owns plate groups, the initial placement and the drop target for a merge;
+  `plate-placement.ts` places each plate: a pinned plate where the user put it,
+  otherwise per `plateInitialPosition`. `cover` applies only when the overlay is
+  excluded from capture; otherwise it uses `below`, and an unexcluded overlay
+  keeps plates out of every area's crop.
+
 - Subtitle position: `overlay.subtitlePlate` contains `pin` (null or logical
   `x`, `y` and a `CaptureMonitor`). `overlay/settings.rs` restores pins through
   `CaptureMonitor::is_present` against the selected screen. Old settings
@@ -660,7 +721,7 @@ Shared contracts have one owner before parallel decomposition begins:
   it predicts there is no outside position. A successful edit updates Home.
 - `get_subtitle_plate` returns the read-only `captureExcluded` result alongside
   the monitor and preferences. When the overlay is not excluded, the plate
-  stays outside the crop. During capture-frame
+  stays outside every area's crop. During capture-frame
   edits it clears both the preview and the last committed crop, using
   device-pixel rounding and one pixel of clearance. If no space fits, the
   plate stays hidden until space becomes available. An excluded overlay can
