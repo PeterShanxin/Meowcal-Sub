@@ -244,7 +244,7 @@ impl OcrService {
                                 root.as_deref(),
                                 frame.recognizer.as_deref(),
                             )?
-                            .recognize_frame(bytes, frame.width, frame.height)
+                            .recognize_bgra(&bytes, frame.width, frame.height)
                             .map_err(map_error)?;
                         return serde_json::to_value(result).map_err(|_| {
                             Error::new("OCR_ERROR", "OCR result serialization failed")

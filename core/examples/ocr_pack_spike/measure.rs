@@ -68,7 +68,7 @@ fn measure(
     let ms = start.elapsed().as_secs_f64() * 1000.;
     // A separate pass exposes detector misses even when the confidence filter
     // suppresses every line. It also times the recognizer on actual detections.
-    let bounded = bounded_bgra(pixels, 1280, 720);
+    let bounded = within_bounds(&Bgr::from_bgra(pixels, 1280, 720));
     let boxes = engine.detect(&bounded)?;
     let crops: Vec<_> = boxes.iter().map(|b| crop(&bounded, b)).collect();
     let start = Instant::now();

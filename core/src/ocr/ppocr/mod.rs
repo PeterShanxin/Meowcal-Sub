@@ -110,32 +110,20 @@ impl PpOcr {
         width: u32,
         height: u32,
     ) -> Result<NativeResult, OcrError> {
-        self.recognize_frame(bytes, width, height)
-    }
-
-    pub(crate) fn recognize_frame(
-        &self,
-        frame: impl AsRef<[u8]>,
-        width: u32,
-        height: u32,
-    ) -> Result<NativeResult, OcrError> {
-        let bytes = frame.as_ref();
         let expected = frame_bytes(width, height, width.saturating_mul(4))?;
         if bytes.len() != expected {
             return Err(OcrError::Frame(
                 "byte length does not match dimensions".into(),
             ));
         }
-        let bounded = bounded_bgra(bytes, width as usize, height as usize);
-        // The service owns a frame of up to 64 MiB. Free that input before
-        // allocating the detector tensors. Borrowed callers retain their bytes.
-        drop(frame);
+        let original = Bgr::from_bgra(bytes, width as usize, height as usize);
+        let bounded = within_bounds(&original);
         let found = self.detect(&bounded)?;
         let crops: Vec<Bgr> = found.iter().map(|text| crop(&bounded, text)).collect();
         let read = self.recognize(&crops)?;
 
-        let scale_x = width as f32 / bounded.width as f32;
-        let scale_y = height as f32 / bounded.height as f32;
+        let scale_x = original.width as f32 / bounded.width as f32;
+        let scale_y = original.height as f32 / bounded.height as f32;
         let mut lines = Vec::new();
         let mut boxes = Vec::new();
         let mut line_confidence = Vec::new();
@@ -144,8 +132,8 @@ impl PpOcr {
             .zip(read)
             .filter(|(_, (text, score))| !(*score < MIN_LINE_SCORE || text.trim().is_empty()));
         let append = |(text_box, (text, score)): (TextBox, (String, f32))| {
-            let y = |value: i32| (value as f32 * scale_y).min(height as f32);
-            let x = |value: i32| (value as f32 * scale_x).min(width as f32);
+            let y = |value: i32| (value as f32 * scale_y).min(original.height as f32);
+            let x = |value: i32| (value as f32 * scale_x).min(original.width as f32);
             lines.push(text);
             line_confidence.push(observe_confidence(text_box.confidence, score));
             boxes.push(LineBox {
@@ -174,13 +162,9 @@ impl PpOcr {
             return Ok(Vec::new());
         };
         let mut data = vec![0.0; 3 * width * height];
-        if (width, height) == (image.width, image.height) {
-            image.write_normalized(&mut data, width);
-        } else {
-            image
-                .resize(width, height)
-                .write_normalized(&mut data, width);
-        }
+        image
+            .resize(width, height)
+            .write_normalized(&mut data, width);
         let output = self.run(
             &self.detector,
             Tensor::from_data(&[1, 3, height, width], data),
@@ -245,7 +229,7 @@ impl PpOcr {
 
     fn run(&self, model: &Model, input: Tensor<f32>) -> Result<Tensor<f32>, OcrError> {
         model
-            .run_one(input.into(), Some(self.options.clone()))
+            .run_one(input.view().into(), Some(self.options.clone()))
             .map_err(|error| recognition_error(error.to_string()))?
             .into_tensor::<f32>()
             .ok_or_else(|| recognition_error("model output is not a float tensor".into()))
@@ -256,21 +240,23 @@ fn recognition_error(message: String) -> OcrError {
     OcrError::Recognition(message)
 }
 
-/// Use the same pixel centres and rounded dimensions as converting to BGR
-/// before resizing. In-bounds inputs need only the alpha removal pass.
-fn bounded_bgra(bytes: &[u8], width: usize, height: usize) -> Bgr {
-    let longest = width.max(height);
-    let shortest = width.min(height);
-    // Fitting the long side also brings the short side to at least 32.
-    let ratio = if longest > MAX_SIDE {
-        MAX_SIDE as f64 / longest as f64
-    } else if shortest < MIN_SIDE {
-        MIN_SIDE as f64 / shortest as f64
-    } else {
-        return Bgr::from_bgra(bytes, width, height);
+/// Resize into `MIN_SIDE..=MAX_SIDE`, rounding both sides to multiples of 32
+/// whenever a resize happens.
+fn within_bounds(image: &Bgr) -> Bgr {
+    let mut bounded = image.clone();
+    let fit = |ratio: f64, current: &Bgr| {
+        let side = |value: usize| detect::round_to_32((value as f64 * ratio) as usize).max(32);
+        current.resize(side(current.width), side(current.height))
     };
-    let fit = |n: usize| detect::round_to_32((n as f64 * ratio) as usize).max(32);
-    Bgr::resize_bgra(bytes, (width, height), (fit(width), fit(height)))
+    let longest = bounded.width.max(bounded.height);
+    if longest > MAX_SIDE {
+        bounded = fit(MAX_SIDE as f64 / longest as f64, &bounded);
+    }
+    let shortest = bounded.width.min(bounded.height);
+    if shortest < MIN_SIDE {
+        bounded = fit(MIN_SIDE as f64 / shortest as f64, &bounded);
+    }
+    bounded
 }
 
 /// The box's pixels, turned upright when it is much taller than wide.

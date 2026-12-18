@@ -108,40 +108,17 @@ fn frames_must_match_their_dimensions() {
 }
 
 #[test]
-fn bounded_frames_keep_the_same_dimensions_and_pixels_as_converting_first() {
-    // Each tuple fixes the rounded output size as well as the input.
-    // Exercise the half-to-even tie at 2000 / 32, both orientations,
-    // and a thin input where fitting the long side already sets the short side.
-    for (width, height, fitted_width, fitted_height) in [
-        (4000, 500, 1984, 256),
-        (71, 2001, 64, 1984),
-        (2001, 1, 1984, 32),
-        (300, 10, 896, 32),
-        (1, 5, 32, 160),
-        (1, 1, 32, 32),
-    ] {
-        let bytes = pixels(width, height);
-        let expected = Bgr::from_bgra(&bytes, width, height).resize(fitted_width, fitted_height);
-        let actual = bounded_bgra(&bytes, width, height);
-        assert_eq!((actual.width, actual.height), (fitted_width, fitted_height));
-        assert!(actual.data == expected.data, "input {width} x {height}");
-    }
-}
-
-#[test]
-fn in_bounds_strips_only_drop_alpha() {
-    for (width, height) in [(960, 156), (2000, 30), (30, 2000), (31, 37)] {
-        let bytes = pixels(width, height);
-        let strip = Bgr::from_bgra(&bytes, width, height);
-        assert!(bounded_bgra(&bytes, width, height) == strip);
-    }
-}
-
-fn pixels(width: usize, height: usize) -> Vec<u8> {
-    // Vary all four channels, including the discarded alpha byte.
-    (0..width * height * 4)
-        .map(|i| ((i * 173) ^ (i >> 4)) as u8)
-        .collect()
+fn oversized_and_tiny_images_are_brought_into_bounds() {
+    let image = |width, height| Bgr {
+        width,
+        height,
+        data: vec![0; width * height * 3],
+    };
+    let large = within_bounds(&image(4000, 500));
+    // Python rounds 2000 / 32 = 62.5 to 62.
+    assert_eq!((large.width, large.height), (1984, 256));
+    let small = within_bounds(&image(300, 10));
+    assert_eq!((small.width, small.height), (896, 32));
 }
 
 #[test]

@@ -60,37 +60,13 @@ impl Bgr {
     }
 
     pub fn resize(&self, width: usize, height: usize) -> Self {
-        Self::resample(
-            self.data.as_chunks::<3>().0,
-            (self.width, self.height),
-            (width, height),
-        )
-    }
-
-    pub(super) fn resize_bgra(
-        bytes: &[u8],
-        source: (usize, usize),
-        target: (usize, usize),
-    ) -> Self {
-        Self::resample(bytes.as_chunks::<4>().0, source, target)
-    }
-
-    // Both packed inputs start with BGR. Ignore alpha when sampling a
-    // raw BGRA frame so a large input does not need a full-size BGR copy.
-    fn resample<const N: usize>(
-        pixels: &[[u8; N]],
-        (source_width, source_height): (usize, usize),
-        (width, height): (usize, usize),
-    ) -> Self {
-        let columns = axis(source_width, width);
-        let rows = axis(source_height, height);
+        let columns = axis(self.width, width);
+        let rows = axis(self.height, height);
         let mut data = Vec::with_capacity(width * height * 3);
         for &(y0, y1, fy) in &rows {
-            let top_row = &pixels[y0 * source_width..][..source_width];
-            let bottom_row = &pixels[y1 * source_width..][..source_width];
             for &(x0, x1, fx) in &columns {
-                let (a, b) = (&top_row[x0], &top_row[x1]);
-                let (c, d) = (&bottom_row[x0], &bottom_row[x1]);
+                let (a, b) = (self.pixel(x0, y0), self.pixel(x1, y0));
+                let (c, d) = (self.pixel(x0, y1), self.pixel(x1, y1));
                 for channel in 0..3 {
                     let top = f32::from(a[channel]) * (1.0 - fx) + f32::from(b[channel]) * fx;
                     let bottom = f32::from(c[channel]) * (1.0 - fx) + f32::from(d[channel]) * fx;
@@ -166,31 +142,6 @@ mod tests {
             data: vec![0, 0, 0, 200, 100, 50],
         };
         assert_eq!(image.resize(1, 1).data, vec![100, 50, 25]);
-    }
-
-    #[test]
-    fn resizing_packed_frames_samples_the_same_pixel_centres_and_ignores_alpha() {
-        let bgra = [
-            [0, 10, 64, 1],
-            [60, 50, 64, 80],
-            [180, 150, 64, 255],
-            [20, 20, 192, 0],
-            [80, 60, 192, 149],
-            [200, 160, 192, 235],
-        ];
-        // The destination samples x at 0.25 and 1.75, and y at 0, 0.5 and 1.
-        let expected = [
-            [15, 20, 64],
-            [150, 125, 64],
-            [25, 25, 128],
-            [160, 130, 128],
-            [35, 30, 192],
-            [170, 135, 192],
-        ];
-        let bytes = bgra.as_flattened();
-        let direct = Bgr::resize_bgra(bytes, (3, 2), (2, 3));
-        assert_eq!(direct.data, expected.as_flattened());
-        assert_eq!(direct, Bgr::from_bgra(bytes, 3, 2).resize(2, 3));
     }
 
     #[test]
