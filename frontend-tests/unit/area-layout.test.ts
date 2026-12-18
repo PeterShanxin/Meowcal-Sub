@@ -7,8 +7,10 @@ import {
   dropTarget,
   homeArea,
   initialPlacement,
+  keepPins,
   nearestPlate,
   plateGroups,
+  withPin,
   type Area,
 } from "../../src/scripts/area-layout";
 
@@ -163,5 +165,22 @@ describe("bigEnough", () => {
     expect(bigEnough({ x: 0, y: 0, ...MIN_AREA })).toBe(true);
     expect(bigEnough({ x: 0, y: 0, width: MIN_AREA.width - 1, height: 100 })).toBe(false);
     expect(bigEnough({ x: 0, y: 0, width: 100, height: MIN_AREA.height - 1 })).toBe(false);
+  });
+});
+
+describe("keepPins", () => {
+  const before = { ...EMPTY_AREAS, revision: 1, pins: [{ plate: 1, x: 10, y: 10 }] };
+  const moved = withPin(withPin(before, 1, { x: 60, y: 10 }), 2, { x: 5, y: 5 });
+  const scanned = { ...before, revision: 2, areas: [area(3, 3, 0, 0)] };
+
+  it("keeps a place that is not saved yet when a scan's snapshot arrives", () => {
+    const next = keepPins(scanned, moved, (plate) => plate === 1);
+    expect(next.revision).toBe(2);
+    expect(next.areas).toEqual(scanned.areas);
+    expect(next.pins).toEqual([{ plate: 1, x: 60, y: 10 }]);
+  });
+
+  it("takes the snapshot as it is when nothing is waiting to be saved", () => {
+    expect(keepPins(scanned, moved, () => false)).toBe(scanned);
   });
 });

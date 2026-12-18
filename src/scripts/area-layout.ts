@@ -35,6 +35,32 @@ export function plateGroups(areas: Area[]): Map<number, Area[]> {
   return groups;
 }
 
+/** The snapshot with `plate` pinned at `point`. */
+export function withPin(
+  snapshot: AreasSnapshot,
+  plate: number,
+  point: { x: number; y: number },
+): AreasSnapshot {
+  const others = snapshot.pins.filter((pin) => pin.plate !== plate);
+  return { ...snapshot, pins: [...others, { plate, ...point }] };
+}
+
+/**
+ * A newer snapshot with the pins of `pending` plates kept from `current`: a
+ * place the user has just given a plate and that is not saved yet outlives a
+ * snapshot taken before it.
+ */
+export function keepPins(
+  next: AreasSnapshot,
+  current: AreasSnapshot,
+  pending: (plate: number) => boolean,
+): AreasSnapshot {
+  const kept = current.pins.filter((pin) => pending(pin.plate));
+  if (!kept.length) return next;
+  const others = next.pins.filter((pin) => !kept.some((mine) => mine.plate === pin.plate));
+  return { ...next, pins: [...others, ...kept] };
+}
+
 /** The area a plate is placed against: the lowest one, where subtitles usually are. */
 export function homeArea(areas: Area[]): Area | undefined {
   return areas.reduce<Area | undefined>(

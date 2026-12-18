@@ -242,19 +242,25 @@ impl Lane {
     /// it; such an area is not removed behind their back.
     pub(crate) fn quiet(&mut self, now: Instant, kept: bool) -> Quiet {
         let silent = now.saturating_duration_since(self.spoke_at.unwrap_or(self.since));
-        match self.origin {
-            AreaOrigin::Found if self.spoke_at.is_none() && silent >= WRONG_GUESS_AFTER => {
-                Quiet::Retire { wrong_guess: true }
-            }
-            AreaOrigin::Found if !kept && silent >= FOUND_QUIET_AFTER => {
-                Quiet::Retire { wrong_guess: false }
-            }
-            AreaOrigin::Drawn if !self.asked && silent >= DRAWN_QUIET_AFTER => {
-                self.asked = true;
-                Quiet::Ask
-            }
-            _ => Quiet::No,
+        let verdict = quiet_verdict(self.origin, self.spoke_at.is_some(), silent, kept);
+        if verdict == Quiet::Ask && std::mem::replace(&mut self.asked, true) {
+            return Quiet::No;
         }
+        verdict
+    }
+}
+
+/// What a silence of `silent` means for an area; a drawn area is asked about
+/// once, which the caller tracks.
+fn quiet_verdict(origin: AreaOrigin, spoke: bool, silent: Duration, kept: bool) -> Quiet {
+    match origin {
+        AreaOrigin::Found if kept => Quiet::No,
+        AreaOrigin::Found if !spoke && silent >= WRONG_GUESS_AFTER => {
+            Quiet::Retire { wrong_guess: true }
+        }
+        AreaOrigin::Found if silent >= FOUND_QUIET_AFTER => Quiet::Retire { wrong_guess: false },
+        AreaOrigin::Drawn if silent >= DRAWN_QUIET_AFTER => Quiet::Ask,
+        _ => Quiet::No,
     }
 }
 
@@ -315,5 +321,43 @@ pub(crate) fn retire_quiet(app: &AppHandle, lanes: &mut [Lane], now: Instant) {
             }
             Quiet::Ask => suggest(app, AreaSuggestion::QuietArea { id: lane.id }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_found_area_the_user_placed_or_merged_is_never_removed() {
+        let long = FOUND_QUIET_AFTER * 2;
+        assert_eq!(
+            quiet_verdict(AreaOrigin::Found, false, long, true),
+            Quiet::No
+        );
+        assert_eq!(
+            quiet_verdict(AreaOrigin::Found, true, long, true),
+            Quiet::No
+        );
+    }
+
+    #[test]
+    fn an_untouched_found_area_goes_when_it_never_spoke_or_fell_silent() {
+        assert_eq!(
+            quiet_verdict(AreaOrigin::Found, false, WRONG_GUESS_AFTER, false),
+            Quiet::Retire { wrong_guess: true }
+        );
+        assert_eq!(
+            quiet_verdict(AreaOrigin::Found, true, WRONG_GUESS_AFTER, false),
+            Quiet::No
+        );
+        assert_eq!(
+            quiet_verdict(AreaOrigin::Found, true, FOUND_QUIET_AFTER, false),
+            Quiet::Retire { wrong_guess: false }
+        );
+        assert_eq!(
+            quiet_verdict(AreaOrigin::Drawn, false, DRAWN_QUIET_AFTER, false),
+            Quiet::Ask
+        );
     }
 }

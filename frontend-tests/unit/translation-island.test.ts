@@ -284,6 +284,15 @@ it("samples a damped spring with strictly increasing times and a settled endpoin
 describe("area suggestions and empty states", () => {
   const quiet = { kind: "quietArea", id: 3 } as const;
 
+  it("opens subtitle style from the gear while there are no areas", () => {
+    for (const autoFind of [true, false]) {
+      const island = started();
+      island.areas(0, autoFind);
+      island.openStyle(4000);
+      expect(island.view(4000).kind).toBe("style");
+    }
+  });
+
   it("says nothing about areas until their count is known", () => {
     expect(started().view(0).kind).toBe("waiting");
   });

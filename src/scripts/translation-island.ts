@@ -73,7 +73,8 @@ export class TranslationIsland {
 
   /** Subtitle style opens wherever the island shows its gear. */
   openStyle(now: number) {
-    if (["started", "controls", "slow", "waiting"].includes(this.view(now).kind))
+    const kind = this.view(now).kind;
+    if (["started", "controls", "slow", "waiting", "finding", "noAreas"].includes(kind))
       this.panel = "style";
   }
 
