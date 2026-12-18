@@ -114,18 +114,79 @@ pub fn present<R: Runtime>(window: &WebviewWindow<R>) {
     match lock_or_recover(&PENDING).take() {
         Some(Placement::Tray) => {}
         Some(Placement::Minimized) => {
-            let _ = window.show();
+            show_without_activating(window);
             let _ = window.minimize();
         }
         Some(Placement::Front) => {
             let _ = window.show();
             let _ = window.set_focus();
         }
-        Some(Placement::Behind) | None => {
+        Some(Placement::Behind) => {
+            show_without_activating(window);
+            keep_behind_foreground(window);
+        }
+        None => {
             let _ = window.show();
         }
     }
 }
+
+/// Tao shows a window with SW_SHOW, which activates it whenever Windows lets
+/// the process take the foreground, so a plain show could still pull it over
+/// the app the user is in. While the window is not focusable the same show
+/// leaves the foreground alone; focus comes back before anything else runs,
+/// and before a minimise, which skips Tao's style update.
+fn show_without_activating<R: Runtime>(window: &WebviewWindow<R>) {
+    let _ = window.set_focusable(false);
+    let _ = window.show();
+    let _ = window.set_focusable(true);
+}
+
+/// A window shown without activation can still sit on top of the foreground
+/// window. Put it directly beneath, where the update found it. A topmost
+/// foreground window is already above it, and placing it after one would
+/// make it topmost too.
+#[cfg(windows)]
+fn keep_behind_foreground<R: Runtime>(window: &WebviewWindow<R>) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, SWP_NOACTIVATE,
+        SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOPMOST,
+    };
+    let Ok(handle) = window.hwnd() else {
+        return;
+    };
+    let ours = handle.0 as isize;
+    let _ = window.run_on_main_thread(move || {
+        let ours = HWND(ours as *mut _);
+        // SAFETY: plain Win32 queries and a z-order move of our own window on
+        // its owner thread; a stale foreground handle only makes the call fail.
+        unsafe {
+            let foreground = GetForegroundWindow();
+            if foreground.is_invalid() || foreground == ours {
+                return;
+            }
+            let topmost = GetWindowLongPtrW(foreground, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0;
+            if topmost {
+                return;
+            }
+            if let Err(error) = SetWindowPos(
+                ours,
+                Some(foreground),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            ) {
+                warn!(%error, "Could not keep the main window behind the active app");
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn keep_behind_foreground<R: Runtime>(_window: &WebviewWindow<R>) {}
 
 #[cfg(test)]
 mod tests {
