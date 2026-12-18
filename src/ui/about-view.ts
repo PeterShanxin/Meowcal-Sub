@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { html, type TemplateResult } from "lit";
 import type { UiSnapshot } from "./contracts";
 import { brandLogo, icon } from "./icons";
-import { renderModelTerms, renderNonAffiliation, renderProviderLine } from "./model-license";
+import { renderModelTerms, renderProvider } from "./model-license";
 import type { SettingsActions } from "./settings-view";
 import { renderUpdates } from "./update-settings-view";
 import "../styles/about.css";
@@ -37,10 +37,9 @@ export function renderAbout(snapshot: UiSnapshot, actions: SettingsActions): Tem
           <summary class="list-row about-row">
             <strong>${t("Translation model terms")}</strong>${icon("chevron-right")}
           </summary>
-          <div class="about-terms-body">${renderNonAffiliation()} ${renderModelTerms()}</div>
+          <div class="about-terms-body">${renderProvider()} ${renderModelTerms()}</div>
         </details>
       </div>
-      <div class="about-provider">${renderProviderLine()}</div>
     </div>
   `;
 }

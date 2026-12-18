@@ -42,7 +42,7 @@ export function renderUpdates(snapshot: UiSnapshot, actions: SettingsActions): T
         fromMsi
           ? html`<p class="list-row update-msi-note">
               ${t(
-                "This time only, Windows asks twice: to remove the old version, then for permission, which may name an unknown publisher. Choose Yes both times. Later updates don't ask.",
+                "This time only, Windows asks twice right after you start the update: to remove the old version, then for permission to install. Choose Yes only for prompts that appear at that moment. Later updates don't ask.",
               )}
             </p>`
           : nothing

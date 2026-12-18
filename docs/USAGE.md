@@ -265,8 +265,9 @@ and captured or translated text unchanged.
 General, Translation, Shortcuts, Engine, Privacy, Logs, and About. A narrow
 window shows them as tabs above the selected section.
 
-**Settings → About** shows the app version,
-provider, project link, and model license and usage terms.
+**Settings → About** shows the app version and project link.
+**Help and terms → Translation model terms** there holds the provider and the
+model license and usage terms.
 **Unreleased:** app updates move to **About → Updates**, and the section
 formerly called **Engine and updates** is now **Engine**. The first-time setup
 still presents the provider disclosure and requires agreement to the model terms.
@@ -421,8 +422,9 @@ visible. Short gaps and successful retries do not show a notice.
 For update checks, open **Settings → About → Check for updates**
 (**Settings → Engine and updates** in released versions).
 If you installed Meowcal Sub from the MSI package, the first in-app update
-asks Windows twice: to remove the old version, then for permission, which may
-name an unknown publisher. Choose **Yes** both times; later updates don't ask.
+asks Windows twice, right after you start it: to remove the old
+version, then for permission to install. Choose **Yes** only for prompts that
+appear at that moment; later updates don't ask.
 The unreleased version says so beside the update.
 In the unreleased version, available updates show a **New** badge and a prominent action in Settings.
 Automatic checks occur at startup at most once per day. Checking does not
