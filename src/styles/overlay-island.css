@@ -131,8 +131,9 @@
 }
 .island-face[data-kind="slow"] .island-message {
   order: -1;
+  min-width: 0;
   margin-right: 6px;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 .island-face[data-kind="slow"] .island-meta {
   padding: 0 6px 0 8px;

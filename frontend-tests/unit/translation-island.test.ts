@@ -249,6 +249,12 @@ describe("translation island", () => {
     expect(island.view(0).kind).toBe("controls");
     expect(island.view(0, true).kind).toBe("hidden");
   });
+  it("shows the slow notice when the first lines all time out", () => {
+    const island = started();
+    for (const captureId of [1, 2])
+      island.translation({ sessionId: 1, captureId, displayState: "engineSlow" });
+    expect(island.view(0)).toMatchObject({ kind: "slow", latency: undefined });
+  });
   it("forgets slow lines when the languages change", () => {
     const island = started();
     island.translation({ ...line(1, 6000), slow: true });

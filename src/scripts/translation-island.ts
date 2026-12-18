@@ -282,14 +282,15 @@ export class TranslationIsland {
         recognition: this.session.recognition,
       } as const;
     if (faded && this.panelFaded) return { kind: "hidden" } as const;
-    if (this.waiting || !this.hasLine)
+    // Lines that keep timing out before the first one lands are slow too.
+    const slow = this.slowness.filter(Boolean).length >= SLOW_LINES;
+    if (this.waiting || (!this.hasLine && !slow))
       return {
         kind: "waiting",
         source: this.session.sourceLanguage,
         target: this.session.targetLanguage,
       } as const;
     // A slow computer stays visible when the frame fades, as a notice only.
-    const slow = this.slowness.filter(Boolean).length >= SLOW_LINES;
     if (faded && !slow) return { kind: "hidden" } as const;
     const sorted = [...this.totals].sort((a, b) => a - b);
     const mid = sorted.length / 2;

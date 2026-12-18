@@ -704,6 +704,32 @@ test("the island tells the viewer when lines keep translating slowly", async ({ 
   await expect(island.getByText("翻译较慢").filter({ visible: true })).toHaveCount(0);
 });
 
+test("the slow notice keeps every island control on screen", async ({ page }) => {
+  await openOverlay(page);
+  for (const captureId of [1, 2])
+    await page.evaluate(
+      (captureId) =>
+        window.overlayTest.emit("translation-update", {
+          sessionId: window.overlayTest.sessionId,
+          captureId,
+          displayState: "engineSlow",
+          timestamp: Date.now(),
+        }),
+      captureId,
+    );
+  // The first lines timing out is enough; no line has to land first.
+  const face = page.locator("#translation-island .island-face:not([inert])");
+  await expect(face).toHaveAttribute("data-kind", "slow");
+  await expect(face).toContainText("Translation is slow. Closing other apps helps.");
+  const faceBox = await face.boundingBox();
+  const viewport = page.viewportSize();
+  expect(faceBox.x + faceBox.width).toBeLessThanOrEqual(viewport.width);
+  const buttons = face.locator("button").filter({ visible: true });
+  expect(await buttons.count()).toBeGreaterThan(0);
+  for (const box of await Promise.all((await buttons.all()).map((button) => button.boundingBox())))
+    expect(box.x + box.width).toBeLessThanOrEqual(faceBox.x + faceBox.width + 0.5);
+});
+
 test("the app's Reduce motion stops overlay motion while Windows animations stay on", async ({
   page,
 }) => {
