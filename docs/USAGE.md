@@ -419,7 +419,9 @@ For update checks, open **Settings → Engine and updates → Check for updates*
 In the unreleased version, available updates show a **New** badge and a prominent action in Settings.
 Automatic checks occur at startup at most once per day. Checking does not
 itself download an application update; **Download and install** does in the
-GitHub installer edition.
+GitHub installer edition. When the installer finishes, the new version opens
+the window the way you left it: in front if it was in front, otherwise behind
+other windows, minimized or in the tray.
 
 The Microsoft Store edition uses the same automatic and manual
 checks. When the Store has an update for your installation, select **Open

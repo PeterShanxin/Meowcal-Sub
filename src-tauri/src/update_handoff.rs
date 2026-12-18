@@ -7,7 +7,8 @@
 // runs, so the work has to happen before the handoff instead of after it.
 //
 // Stop the translation engine before it competes with the installer, and save
-// window geometry because the normal exit hook will not run.
+// window geometry because the normal exit hook will not run. Also record where
+// the main window was, so the new version opens it the same way.
 //
 // Deliberately not a no-op when translation is stopped: the overlay window and
 // the engine can both be alive without a session running.
@@ -32,6 +33,7 @@ pub async fn prepare_for_update(state: State<'_, AppState>, app: AppHandle) -> R
     }
 
     crate::window_lifecycle::persist_main_geometry_from_app(&app);
+    crate::update_window_state::record(&app);
 
     // `kill` then `wait` on a child that is slow to die would otherwise park a
     // tokio worker while the front end is awaiting this command.
