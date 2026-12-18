@@ -706,6 +706,8 @@ test("the island tells the viewer when lines keep translating slowly", async ({ 
 
 test("the slow notice keeps every island control on screen", async ({ page }) => {
   await openOverlay(page);
+  // Narrow enough that the English notice and the language pair cannot share one line.
+  await page.setViewportSize({ width: 420, height: 430 });
   for (const captureId of [1, 2])
     await page.evaluate(
       (captureId) =>
