@@ -160,7 +160,8 @@ Once the engine and recognition language are installed, OCR and translation
 can run offline; online video playback may still need its own connection.
 
 Update checks run on app startup at most once a day, or when you choose
-**Settings → Engine and updates → Check for updates**. An application update is
+**Settings → About → Check for updates** (**Settings → Engine and updates** in
+released versions). An application update is
 not downloaded until you start it. Updater signature verification is separate
 from Windows publisher signing; it does not remove the installer warning above.
 

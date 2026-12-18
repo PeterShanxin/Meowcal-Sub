@@ -215,14 +215,11 @@ fieldset.list {
   }
 }
 
-.update-notes {
-  margin-top: 10px;
+.list-row.update-notes {
+  display: block;
   padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
   color: var(--text-2);
-  font-size: var(--type-body);
+  font-size: var(--type-caption);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }

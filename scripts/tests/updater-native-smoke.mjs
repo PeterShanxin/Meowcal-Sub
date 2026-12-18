@@ -55,7 +55,7 @@ export async function verifyNativeUpdateNotes(page, output, installedVersion) {
   const version = `${major}.${minor}.${patch + 1}`;
   await page
     .getByRole("navigation", { name: "设置分类" })
-    .getByRole("button", { name: /^引擎与更新/ })
+    .getByRole("button", { name: /^关于/ })
     .click();
   const autoCheck = page.getByRole("switch", { name: /自动检查更新/ });
   if (await autoCheck.isChecked()) await autoCheck.click();
@@ -80,7 +80,7 @@ export async function verifyNativeUpdateNotes(page, output, installedVersion) {
   await expect(row.locator(".update-badge")).toBeVisible();
   await expect(row.getByRole("button", { name: "下载并安装", exact: true })).toBeEnabled();
   await row.screenshot({ path: join(output, "08-update-available.png"), animations: "disabled" });
-  const card = page.getByRole("region", { name: "更新内容" });
+  const card = page.getByRole("region", { name: `${version} 新内容` });
   await expect(card.locator("strong").filter({ hasText: /^Send$/ })).toBeVisible();
   await expect(card).not.toContainText("**Send**");
   const more = card.getByText("展开更新详情", { exact: true });
