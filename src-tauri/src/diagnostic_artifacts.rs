@@ -11,6 +11,8 @@ use tokio::sync::Semaphore;
 // About half an hour of normal playback on a laptop that saves every frame.
 const MAX_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
+/// In a record that holds an image: the name of its newest repeat.
+const REPEAT_MARKER: &str = "newest-repeat";
 static NEXT: AtomicU64 = AtomicU64::new(0);
 tokio::task_local! { static FRAME: (u64, u64); }
 
@@ -197,7 +199,8 @@ impl Repeats {
 
 /// Save one evidence record. A frame identical to the last saved one of its
 /// kind keeps only the text, marked `imageUnchanged` and naming the record
-/// that holds the image; that record is not pruned to make room for it.
+/// that holds the image; that record is pruned only together with its newest
+/// repeat, so no saved repeat names a missing image.
 /// Returns the image when the record was written.
 fn save(
     repeats: &Repeats,
@@ -348,7 +351,10 @@ fn records(root: &Path) -> io::Result<Vec<(PathBuf, u64)>> {
             let kind = file.metadata()?;
             if !kind.is_file()
                 || is_link(&kind)
-                || !matches!(file.file_name().to_str(), Some("record.json" | "input.png"))
+                || !matches!(
+                    file.file_name().to_str(),
+                    Some("record.json" | "input.png" | REPEAT_MARKER)
+                )
             {
                 return Err(io::Error::other(
                     "Unexpected file in diagnostics record; preserved",
@@ -416,6 +422,8 @@ fn write_record_keeping(
     }
     let previous = records(root)?;
     let mut total: u64 = previous.iter().map(|(_, size)| size).sum();
+    // Originals whose newest repeat is still on disk, with that repeat's name.
+    let mut held: Vec<(PathBuf, u64, String)> = Vec::new();
     for (directory, size) in previous {
         if total.saturating_add(incoming) <= limit {
             break;
@@ -423,16 +431,21 @@ fn write_record_keeping(
         if keep == Some(directory.as_path()) {
             continue;
         }
-        plain_directory(&directory)?;
-        for name in ["record.json", "input.png"] {
-            match std::fs::remove_file(directory.join(name)) {
-                Ok(()) => (),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => (),
-                Err(error) => return Err(error),
-            }
+        if let Some(repeat) = newest_repeat(root, &directory)? {
+            held.push((directory, size, repeat));
+            continue;
         }
-        std::fs::remove_dir(directory)?;
+        remove_record(&directory)?;
         total -= size;
+        let name = directory.file_name().and_then(|name| name.to_str());
+        while let Some(index) = held
+            .iter()
+            .position(|(_, _, repeat)| Some(repeat.as_str()) == name)
+        {
+            let (original, size, _) = held.swap_remove(index);
+            remove_record(&original)?;
+            total -= size;
+        }
     }
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -460,7 +473,41 @@ fn write_record_keeping(
         Ok(())
     };
     write()?;
+    if let (Some(original), Some(name)) = (keep, directory.file_name()) {
+        let marker = original.join(REPEAT_MARKER);
+        if std::fs::symlink_metadata(&marker).is_ok_and(|meta| !meta.is_file() || is_link(&meta)) {
+            return Err(io::Error::other("Invalid diagnostics repeat marker"));
+        }
+        std::fs::write(marker, name.as_encoded_bytes())?;
+    }
     Ok(Some(directory))
+}
+
+/// The newest repeat named in `directory`'s marker, while it is still on disk.
+fn newest_repeat(root: &Path, directory: &Path) -> io::Result<Option<String>> {
+    let name = match std::fs::read_to_string(directory.join(REPEAT_MARKER)) {
+        Ok(name) => name,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    if !owned_name(&name) {
+        return Ok(None);
+    }
+    Ok(std::fs::symlink_metadata(root.join(&name))
+        .is_ok_and(|meta| meta.is_dir() && !is_link(&meta))
+        .then_some(name))
+}
+
+fn remove_record(directory: &Path) -> io::Result<()> {
+    plain_directory(directory)?;
+    for name in ["record.json", "input.png", REPEAT_MARKER] {
+        match std::fs::remove_file(directory.join(name)) {
+            Ok(()) => (),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error),
+        }
+    }
+    std::fs::remove_dir(directory)
 }
 
 #[cfg(test)]

@@ -305,3 +305,35 @@ fn pruning_keeps_the_record_a_repeat_names() -> io::Result<()> {
     assert!(!other.exists());
     std::fs::remove_dir_all(root)
 }
+
+#[test]
+fn pruning_keeps_an_original_until_its_newest_repeat_goes() -> io::Result<()> {
+    let root = directory();
+    let pause = || std::thread::sleep(std::time::Duration::from_millis(1));
+    let total =
+        |root: &Path| -> io::Result<u64> { Ok(records(root)?.iter().map(|(_, size)| size).sum()) };
+    let roomy = 1 << 20;
+    let original =
+        write_record_keeping(&root, b"12345", Some(b"abcde"), roomy, || true, None)?.unwrap();
+    pause();
+    let first =
+        write_record_keeping(&root, b"12345", None, roomy, || true, Some(&original))?.unwrap();
+    pause();
+    let second =
+        write_record_keeping(&root, b"12345", None, roomy, || true, Some(&original))?.unwrap();
+    pause();
+
+    // Freeing one repeat is enough: the original stays for the newer one.
+    write_record(&root, b"12345", None, total(&root)?, || true)?;
+    assert!(original.exists());
+    assert!(!first.exists());
+    assert!(second.exists());
+    pause();
+
+    // Once its newest repeat goes, the original goes with it.
+    write_record(&root, b"12345", None, total(&root)? - 1, || true)?;
+    assert!(!original.exists());
+    assert!(!second.exists());
+    assert_eq!(records(&root)?.len(), 2);
+    std::fs::remove_dir_all(root)
+}
