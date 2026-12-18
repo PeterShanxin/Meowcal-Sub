@@ -337,11 +337,25 @@ The limit leaves the active context and its prefix reuse intact. A distant
 repeat can require more work when its earlier state has been evicted.
 The GPU and the auxiliary CPU recovery worker keep their existing settings.
 
-On the Windows ARM64 CPU startup path, Core waits 125 ms between health
-requests when the elapsed time is at least one second and under three
-seconds. It waits 500 ms outside that interval. Requests are sequential.
-The timeout and validation sample still apply.
-[Startup and memory measurements](../docs/evidence/2026-12-17-core-readiness-and-memory.md)
+On Windows x64 and ARM64, Core waits 125 ms between CPU health requests
+when elapsed startup time is at least one second and under three seconds.
+It waits 500 ms outside that interval. Requests are sequential. The timeout
+and validation sample still apply.
+
+On Windows x64 with SHA, SSSE3 and SSE4.1, the shared digest reader feeds
+the read buffer directly into `sha2`. Other Windows processors use WinRT.
+Core checks the pinned runtime archive, executable and expected file
+layout before verifying the remaining contents. With more than one
+available core on x64 Windows it can read the model during that final
+check. A runtime failure cancels the outstanding model read between chunks.
+Startup requires both checks to pass.
+
+The primary x64 Windows CPU worker uses `KMP_BLOCKTIME=20` to reduce
+CPU time spent waiting for another request. Core leaves explicit
+`KMP_BLOCKTIME`, `KMP_LIBRARY` and `OMP_WAIT_POLICY` settings alone.
+The change does not apply to accelerators or the recovery worker.
+See the [ARM64 results](../docs/evidence/2026-12-17-core-readiness-and-memory.md)
+and [x64 results](../docs/evidence/2026-12-18-nuc-core.md).
 
 On ARM64, ordinary CPU completions use multiple workers sized to the process's
 available cores. The logical batch size is 16 so llama.cpp can process a

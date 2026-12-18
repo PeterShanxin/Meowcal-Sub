@@ -35,6 +35,12 @@ without the private material.
 
 ## Recorded evidence
 
+[Windows x64 startup and capture](2026-12-18-nuc-startup-and-capture.md)
+compares three app revisions with official Core 0.3.5, repeats the new
+changes on ARM64 and checks the follow-up fixes on Windows x64.
+The [source Core report](2026-12-18-nuc-core.md) covers verification,
+translation, idle CPU time and an OCR experiment we withdrew.
+
 [Windows ARM64 startup and capture](2026-12-17-startup-and-capture.md)
 covers the Home picker, live translation and capture memory. The separate
 [Core readiness and memory report](2026-12-17-core-readiness-and-memory.md)
