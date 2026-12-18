@@ -16,11 +16,14 @@ type Line = Position & {
   totalMs?: number;
   acceleration?: string;
   warnings?: string[];
+  slow?: boolean;
 };
 export type Acceleration = "cpu" | "gpu" | "npu";
 const ACCELERATIONS: readonly string[] = ["cpu", "gpu", "npu"];
 
 const LATENCY_WINDOW = 5;
+/** Slow lines among the last LATENCY_WINDOW that turn the island into a notice. */
+const SLOW_LINES = 2;
 const PAIR_MS = 2400;
 function hasRecoveryFailure(line: { warnings?: string[] }) {
   return line.warnings?.includes("local_engine: engine_recovery_failed") ?? false;
@@ -42,6 +45,7 @@ export class TranslationIsland {
   private engineStopped = false;
   private interrupted = false;
   private totals: number[] = [];
+  private slowness: boolean[] = [];
   private acceleration?: Acceleration;
   private panel: "picker" | "style" | null = null;
   private panelFaded = false;
@@ -52,14 +56,15 @@ export class TranslationIsland {
   changeError: unknown = null;
 
   openPicker(now: number) {
-    if (!["controls", "waiting"].includes(this.view(now).kind)) return;
+    if (!["controls", "slow", "waiting"].includes(this.view(now).kind)) return;
     this.panel = "picker";
     this.changeError = "";
   }
 
   /** Subtitle style opens wherever the island shows its gear. */
   openStyle(now: number) {
-    if (["started", "controls", "waiting"].includes(this.view(now).kind)) this.panel = "style";
+    if (["started", "controls", "slow", "waiting"].includes(this.view(now).kind))
+      this.panel = "style";
   }
 
   closePanel() {
@@ -98,6 +103,7 @@ export class TranslationIsland {
     this.latestActivity = -1;
     this.latestLine = null;
     this.totals = [];
+    this.slowness = [];
     this.acceleration = undefined;
     // A switch from the waiting face still needs its first new subtitle.
     this.hasLine = this.hasLine && !this.waiting;
@@ -157,6 +163,7 @@ export class TranslationIsland {
     this.latestLine = null;
     this.waiting = this.captureFailed = this.engineStopped = this.interrupted = false;
     this.totals = [];
+    this.slowness = [];
     this.acceleration = undefined;
   }
 
@@ -202,9 +209,16 @@ export class TranslationIsland {
       }
       if (line.acceleration && ACCELERATIONS.includes(line.acceleration))
         this.acceleration = line.acceleration as Acceleration;
-    } else if (line.displayState === "stopped") this.engineStopped = false;
+      this.noteSpeed(line.slow === true);
+    } else if (line.displayState === "engineSlow") this.noteSpeed(true);
+    else if (line.displayState === "stopped") this.engineStopped = false;
     if (hasRecoveryFailure(line)) this.engineStopped = true;
     return true;
+  }
+
+  private noteSpeed(slow: boolean) {
+    this.slowness.push(slow);
+    if (this.slowness.length > LATENCY_WINDOW) this.slowness.shift();
   }
 
   activity(report: Position & { state: string }) {
@@ -268,24 +282,28 @@ export class TranslationIsland {
         recognition: this.session.recognition,
       } as const;
     if (faded && this.panelFaded) return { kind: "hidden" } as const;
-    if (this.waiting || !this.hasLine)
+    // Lines that keep timing out before the first one lands are slow too.
+    const slow = this.slowness.filter(Boolean).length >= SLOW_LINES;
+    if (this.waiting || (!this.hasLine && !slow))
       return {
         kind: "waiting",
         source: this.session.sourceLanguage,
         target: this.session.targetLanguage,
       } as const;
-    if (faded) return { kind: "hidden" } as const;
+    // A slow computer stays visible when the frame fades, as a notice only.
+    if (faded && !slow) return { kind: "hidden" } as const;
     const sorted = [...this.totals].sort((a, b) => a - b);
     const mid = sorted.length / 2;
     const median = sorted.length
       ? (sorted[Math.ceil(mid) - 1] + sorted[Math.floor(mid)]) / 2
       : undefined;
-    return {
-      kind: "controls",
+    const controls = {
       source: this.session.sourceLanguage,
       target: this.session.targetLanguage,
       latency: median,
       acceleration: this.acceleration,
-    } as const;
+    };
+    if (slow) return { kind: "slow", ...controls, compact: faded } as const;
+    return { kind: "controls", ...controls } as const;
   }
 }

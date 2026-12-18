@@ -666,6 +666,89 @@ test("the island names the hardware the latest line was translated on", async ({
   await expect(island.locator(".island-backend")).toHaveText("CPU 运行");
 });
 
+test("the island tells the viewer when lines keep translating slowly", async ({ page }) => {
+  await openOverlay(page, undefined, "zh-CN");
+  const slowLine = (captureId) =>
+    page.evaluate(
+      (captureId) =>
+        window.overlayTest.emit("translation-update", {
+          sessionId: window.overlayTest.sessionId,
+          captureId,
+          displayState: "translated",
+          translated: "A subtitle",
+          timestamp: Date.now(),
+          totalMs: 9000,
+          acceleration: "cpu",
+          slow: true,
+        }),
+      captureId,
+    );
+  const island = page.locator("#translation-island");
+  const face = island.locator(".island-face:not([inert])");
+  await slowLine(1);
+  await expect(face).not.toHaveAttribute("data-kind", "slow");
+  await slowLine(2);
+  await expect(face).toHaveAttribute("data-kind", "slow");
+  await expect(face).toContainText("翻译较慢，关掉其他程序会快一些。");
+  await expect(face.locator(".island-alert")).toBeVisible();
+  await expect(page.locator("#island-pair")).toBeVisible();
+  await page.evaluate(() => {
+    window.overlayTest.cursor = { x: 900, y: 600 };
+    document.getElementById("capture-frame").classList.add("faded");
+  });
+  // A faded island still shows the notice, without the controls around it.
+  await expect(face).toContainText("翻译较慢");
+  await expect(page.locator("#island-pair")).toBeHidden();
+  for (const captureId of [3, 4, 5, 6])
+    await page.evaluate((id) => window.overlayTest.line(id, 900, "cpu"), captureId);
+  await expect(island.getByText("翻译较慢").filter({ visible: true })).toHaveCount(0);
+});
+
+test("a narrow screen drops the latency, then gives the slow notice its own row", async ({
+  page,
+}) => {
+  await openOverlay(page);
+  await page.setViewportSize({ width: 1280, height: 430 });
+  for (const captureId of [1, 2])
+    await page.evaluate(
+      (captureId) =>
+        window.overlayTest.emit("translation-update", {
+          sessionId: window.overlayTest.sessionId,
+          captureId,
+          displayState: "engineSlow",
+          timestamp: Date.now(),
+        }),
+      captureId,
+    );
+  // The first lines timing out is enough; no line has to land first.
+  const face = page.locator("#translation-island .island-face:not([inert])");
+  await expect(face).toHaveAttribute("data-kind", "slow");
+  await expect(face).toContainText("Translation is slow. Closing other apps helps.");
+  await page.evaluate(() => window.overlayTest.line(3, 9200, "cpu"));
+  await expect(face.locator(".island-time")).toHaveText("Latency 9.2 s");
+  await expect(face).not.toHaveClass(/narrow|stack/);
+  // Too narrow for one line without the latency.
+  await page.setViewportSize({ width: 640, height: 430 });
+  await expect(face).toHaveClass(/narrow/);
+  await expect(face).not.toHaveClass(/stack/);
+  await expect(face.locator(".island-meta")).toBeHidden();
+  // Narrow enough that the English notice and the language pair cannot share one line.
+  await page.setViewportSize({ width: 420, height: 430 });
+  await expect(face).toHaveClass(/stack/);
+  const faceBox = await face.boundingBox();
+  const messageBox = await face.locator(".island-message").boundingBox();
+  const viewport = page.viewportSize();
+  expect(faceBox.x + faceBox.width).toBeLessThanOrEqual(viewport.width);
+  const buttons = face.locator("button").filter({ visible: true });
+  expect(await buttons.count()).toBeGreaterThan(0);
+  for (const box of await Promise.all(
+    (await buttons.all()).map((button) => button.boundingBox()),
+  )) {
+    expect(box.x + box.width).toBeLessThanOrEqual(faceBox.x + faceBox.width + 0.5);
+    expect(box.y).toBeGreaterThanOrEqual(messageBox.y + messageBox.height - 0.5);
+  }
+});
+
 test("the app's Reduce motion stops overlay motion while Windows animations stay on", async ({
   page,
 }) => {
