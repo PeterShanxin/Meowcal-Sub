@@ -28,7 +28,12 @@
 .island-face[inert] {
   pointer-events: none;
 }
-.island-face:is([data-kind="controls"], [data-kind="waiting"]) {
+.island-face:is(
+  [data-kind="controls"],
+  [data-kind="waiting"],
+  [data-kind="finding"],
+  [data-kind="noAreas"]
+) {
   padding: 5px 7px;
 }
 .island-row {
@@ -36,7 +41,13 @@
   align-items: center;
   gap: 6px;
 }
-.island-face:is([data-kind="controls"], [data-kind="waiting"]) .island-row {
+.island-face:is(
+    [data-kind="controls"],
+    [data-kind="waiting"],
+    [data-kind="finding"],
+    [data-kind="noAreas"]
+  )
+  .island-row {
   gap: 3px;
 }
 .island-divider {
@@ -127,6 +138,26 @@
   font: inherit;
   cursor: pointer;
 }
+.island-face:is([data-kind="finding"], [data-kind="noAreas"]) .island-message {
+  padding: 0 8px 0 6px;
+}
+.island-face[data-kind="finding"] .island-orbit {
+  margin-left: 6px;
+}
+.island-action {
+  padding: 4px 11px;
+  border: 1px solid var(--line-control);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.island-action:hover {
+  background: var(--accent-soft);
+}
+.island-action:focus-visible,
 .island-home:focus-visible {
   outline: 2px solid var(--focus);
 }

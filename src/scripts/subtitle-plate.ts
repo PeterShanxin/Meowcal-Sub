@@ -1,312 +1,395 @@
-import type { CaptureMonitor, CaptureRegion, PlatePreferences } from "../ui/contracts";
+// The plates that show translations. Each subtitle area has its own plate
+// until the user merges two; a merged plate stacks its areas' lines.
+//
+// Which area is on which plate, and where the user put a plate, come from the
+// backend's snapshot. This module draws the plates and turns drags, buttons
+// and keys into edits of that snapshot.
+import type { CaptureMonitor, CaptureRegion } from "../ui/contracts";
+import { homeArea, plateGroups, type AreasSnapshot, type InitialPosition } from "./area-layout";
+import { placePlate } from "./plate-placement";
+import {
+  wirePlate,
+  type Plate,
+  type PlateEdit,
+  type PlateGestures,
+} from "./subtitle-plate-gestures";
+import { asRect, buildPlate, inside, loadTipState, saveTipState } from "./subtitle-plate-view";
 import {
   afterReset,
-  clampPin,
+  outsideCapture,
   resetCrossesRegion,
   resetTipPlacement,
-  outsideCapture,
-  placeDefaultSubtitle,
+  type Point,
 } from "./subtitle-pin";
-import type { Point } from "./subtitle-pin";
-
-type PlateSettings = {
-  captureExcluded: boolean;
-  preferences: PlatePreferences | null;
-  monitor?: CaptureMonitor;
-};
-type Rect = { left: number; top: number; width: number; height: number };
-interface Options {
-  region(): CaptureRegion | null;
-  committedRegion(): CaptureRegion | null;
+type PlateSettings = { captureExcluded: boolean; monitor?: CaptureMonitor };
+export interface Options {
+  host: HTMLElement;
+  tip: HTMLElement;
+  /** Where an area is now, including a move that is still being dragged. */
+  region(id: number): CaptureRegion | undefined;
   controlsActive(): boolean;
-  defaultPlacement(height: number): Rect;
+  initialPosition(): InitialPosition;
+  gap: number;
+  styleLine(line: HTMLElement): void;
   rendered(): void;
   interact(): void;
+  /** Mark the frames of these areas, or none. */
+  highlight(ids: number[] | null): void;
   invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
+  edit(edit: PlateEdit): Promise<unknown>;
+  label(key: string): string;
 }
-const element = (id: string) => document.getElementById(id)!;
-const KEY_STEPS: Record<string, Point> = {
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
-};
-const empty = (): PlatePreferences => ({ pin: null });
-const TIP_STATE_KEY = "meowcal.resetTip";
-function loadTipState(): { tipsShown: number; doubleClickUsed: boolean } {
-  const fresh = { tipsShown: 0, doubleClickUsed: false };
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(TIP_STATE_KEY) ?? "null");
-    return Number.isInteger(saved?.tipsShown) && typeof saved?.doubleClickUsed === "boolean"
-      ? { tipsShown: saved.tipsShown, doubleClickUsed: saved.doubleClickUsed }
-      : fresh;
-  } catch {
-    return fresh;
-  }
-}
-
-export function setupSubtitlePlate(options: Options) {
-  const plate = element("subtitle-container");
-  const frame = element("capture-frame");
-  const resetButton = element("reset-plate");
-  const placeholder = element("plate-placeholder");
-  const tip = element("plate-tip");
+export function setupSubtitlePlates(options: Options) {
+  const { host, tip } = options;
+  const plates = new Map<number, Plate>();
+  const text = new Map<number, string>();
+  let snapshot: AreasSnapshot = { revision: 0, autoFind: false, areas: [], pins: [] };
   let captureExcluded = false;
-  let preferences = empty();
-  // Counted per app run. sessionStorage survives the overlay's recovery reload
-  // (`liveness::recover_overlay`) and ends with the WebView when the app exits.
-  let { tipsShown, doubleClickUsed } = loadTipState();
   let monitor: CaptureMonitor | undefined;
+  // Counted per app run. sessionStorage survives the overlay's recovery reload
+  // and ends with the WebView when the app exits.
+  let { tipsShown, doubleClickUsed } = loadTipState();
   let active = false;
   let exiting = false;
-  let hasLine = false;
   let session = 0;
-  let saving = Promise.resolve();
-  let gesture: { id: number; start: Point; origin: Point; moved: boolean } | null = null;
-  let draft: Point | null = null;
-  let placed: CaptureRegion | null = null;
-  let resetFrom: CaptureRegion | null = null;
-  let grace = 0,
-    tipTimer = 0,
-    glideTimer = 0,
-    keySaveTimer = 0;
+  let tipTimer = 0;
+  let tipPlate = 0;
 
-  function endGlide() {
-    clearTimeout(glideTimer);
-    glideTimer = 0;
-    resetFrom = null;
-    plate.classList.remove("plate-glide");
+  const pinOf = (plate: number) => snapshot.pins.find((pin) => pin.plate === plate);
+  const hasLine = (plate: Plate) => plate.areas.some((area) => text.get(area.id));
+  const viewport = () => ({ width: innerWidth, height: innerHeight });
+  const liveAreas = () =>
+    snapshot.areas.map((area) => ({ ...area, ...(options.region(area.id) ?? area) }));
+  const shownRects = (except?: number) =>
+    [...plates.values()]
+      .filter(
+        (plate) => plate.id !== except && plate.placed && plate.root.classList.contains("visible"),
+      )
+      .map((plate) => ({ plate: plate.id, rect: plate.placed! }));
+
+  function send(edit: PlateEdit) {
+    return options.edit(edit).catch((reason) => console.warn("Could not change the plate", reason));
   }
 
-  function render() {
-    const region = options.region();
-    if (!region || exiting) return;
-    const visible = active && (hasLine || options.controlsActive() || !!gesture || !!grace);
-    placeholder.hidden = hasLine || (!visible && !tipTimer);
-    plate.toggleAttribute("data-pinned", !!preferences.pin);
-    plate.style.width = region.width + "px";
-    const viewport = { width: innerWidth, height: innerHeight };
-    const height = plate.getBoundingClientRect().height;
-    const home = options.defaultPlacement(visible || tipTimer ? height : 0);
-    const pin = draft ?? preferences.pin;
-    const desired = pin
-      ? clampPin(pin, { width: region.width, height }, viewport)
-      : { x: home.left, y: home.top, width: home.width, height: home.height };
-    const scale = monitor?.scaleFactor ?? devicePixelRatio;
-    const committed = options.committedRegion();
-    const crops = committed && committed !== region ? [region, committed] : [region];
-    const position = (rect: CaptureRegion) =>
-      captureExcluded ? rect : outsideCapture(rect, crops, viewport, scale);
-    placed = pin
-      ? position(desired)
-      : placeDefaultSubtitle(desired, crops, viewport, scale, captureExcluded);
+  function endGlide(plate: Plate) {
+    clearTimeout(plate.glideTimer);
+    plate.glideTimer = 0;
+    plate.resetFrom = null;
+    plate.root.classList.remove("plate-glide");
+  }
 
-    tip.hidden = !tipTimer || !placed;
-    if (tipTimer && placed) {
-      const caption = position(
-        resetTipPlacement(placed, { width: tip.offsetWidth, height: tip.offsetHeight }, viewport),
-      );
+  function mark(plate: Plate, target: number | null) {
+    plate.target = target;
+    for (const other of plates.values())
+      other.root.toggleAttribute("data-drop", other.id === target);
+    plate.root.toggleAttribute("data-merging", target !== null);
+    const linked =
+      target === null ? plate.areas : [...plate.areas, ...(plates.get(target)?.areas ?? [])];
+    options.highlight(linked.map((area) => area.id));
+  }
+
+  function renderPlate(plate: Plate, crops: CaptureRegion[], taken: CaptureRegion[]) {
+    const areas = liveAreas().filter((area) => area.plate === plate.id);
+    const home = homeArea(areas);
+    if (!home) return;
+    const pin = plate.draft ?? pinOf(plate.id);
+    const showsTip = !!tipTimer && tipPlate === plate.id;
+    const visible =
+      active && (hasLine(plate) || options.controlsActive() || !!plate.gesture || !!plate.grace);
+    plate.placeholder.hidden = hasLine(plate) || (!visible && !showsTip);
+    plate.root.toggleAttribute("data-pinned", !!pinOf(plate.id));
+    plate.root.style.width = home.width + "px";
+    plate.root.style.minHeight = "";
+    const height = plate.root.getBoundingClientRect().height;
+    const scale = monitor?.scaleFactor ?? devicePixelRatio;
+    const tipSpot = (rect: CaptureRegion) =>
+      captureExcluded ? rect : outsideCapture(rect, crops, viewport(), scale);
+    const { placed, covers } = placePlate({
+      pin,
+      home,
+      height: height || Math.round(parseFloat(getComputedStyle(plate.root).fontSize) * 1.4 + 54),
+      crops,
+      taken,
+      viewport: viewport(),
+      scale,
+      captureExcluded,
+      mode: options.initialPosition(),
+      gap: options.gap,
+    });
+    if (covers) plate.root.style.minHeight = home.height + "px";
+    plate.placed = placed;
+    plate.root.toggleAttribute("data-covers", covers);
+    if (plate.resetFrom) {
+      const from = plate.resetFrom;
+      if (
+        !placed ||
+        (!captureExcluded && crops.some((crop) => resetCrossesRegion(from, placed, crop, scale)))
+      ) {
+        endGlide(plate);
+      } else if (!plate.glideTimer) {
+        plate.root.classList.add("plate-glide");
+        plate.glideTimer = window.setTimeout(() => {
+          endGlide(plate);
+          render();
+        }, 200);
+      }
+    }
+    if (placed) {
+      plate.root.style.left = placed.x + "px";
+      plate.root.style.top = placed.y + "px";
+    }
+    const painted = visible && !!placed;
+    plate.root.style.visibility = !placed ? "hidden" : "";
+    plate.reset.hidden = !pinOf(plate.id) || !painted;
+    plate.split.hidden = plate.areas.length < 2 || !painted;
+    plate.merge.hidden = plates.size < 2 || !painted;
+    const tools = [plate.reset, plate.split, plate.merge].filter((tool) => !tool.hidden).length;
+    plate.root.style.setProperty("--plate-tools", String(tools));
+    plate.root.tabIndex = painted ? 0 : -1;
+    plate.root.classList.toggle("visible", painted);
+    plate.root.classList.toggle("hidden", !painted);
+    if (painted && placed) taken.push(placed);
+    if (showsTip) {
+      const caption =
+        placed &&
+        tipSpot(
+          resetTipPlacement(
+            placed,
+            { width: tip.offsetWidth, height: tip.offsetHeight },
+            viewport(),
+          ),
+        );
       tip.hidden = !caption;
       if (caption) {
         tip.style.left = caption.x + "px";
         tip.style.top = caption.y + "px";
       }
     }
-    if (resetFrom) {
-      if (
-        !placed ||
-        (!captureExcluded &&
-          crops.some((crop) => resetCrossesRegion(resetFrom!, placed!, crop, scale)))
-      ) {
-        endGlide();
-      } else if (!glideTimer) {
-        plate.classList.add("plate-glide");
-        glideTimer = window.setTimeout(() => {
-          endGlide();
-          render();
-        }, 200);
-      }
-    }
-    if (placed) {
-      plate.style.left = placed.x + "px";
-      plate.style.top = placed.y + "px";
-    }
-    const painted = visible && !!placed;
-    plate.style.visibility = !placed ? "hidden" : "";
-    resetButton.hidden = !preferences.pin || !painted;
-    plate.tabIndex = painted ? 0 : -1;
-    plate.classList.toggle("visible", painted);
-    plate.classList.toggle("hidden", !painted);
+  }
+
+  function render() {
+    if (exiting) return;
+    const crops: CaptureRegion[] = liveAreas();
+    for (const area of snapshot.areas) crops.push(area);
+    const taken: CaptureRegion[] = [];
+    if (!tipTimer) tip.hidden = true;
+    // Plates the user placed keep their spot; the others fit around them.
+    const ordered = [...plates.values()].sort(
+      (a, b) => Number(!pinOf(a.id) && !a.draft) - Number(!pinOf(b.id) && !b.draft),
+    );
+    for (const plate of ordered) renderPlate(plate, crops, taken);
     options.rendered();
   }
 
-  function save() {
-    if (!monitor) return;
-    const overlayEdit = { kind: "plate", monitor, preferences: structuredClone(preferences) };
-    saving = saving
-      .then(async () => {
-        await options.invoke("save_settings", { overlayEdit });
-      })
-      .catch((reason) => console.warn("Could not save subtitle position", reason));
-  }
-
-  function reset(byButton: boolean) {
-    if (!preferences.pin || !placed) return;
+  function reset(plate: Plate, byButton: boolean) {
+    if (!pinOf(plate.id) || !plate.placed) return;
     const next = afterReset(tipsShown, doubleClickUsed, byButton);
     tipsShown = next.tipsShown;
     doubleClickUsed = next.doubleClickUsed;
-    sessionStorage.setItem(TIP_STATE_KEY, JSON.stringify({ tipsShown, doubleClickUsed }));
-    const showTip = next.showTip;
-    preferences = { pin: null };
-    endGlide();
-    resetFrom = placed;
-    clearTimeout(grace);
-    grace = window.setTimeout(() => {
-      grace = 0;
+    saveTipState({ tipsShown, doubleClickUsed });
+    snapshot = { ...snapshot, pins: snapshot.pins.filter((pin) => pin.plate !== plate.id) };
+    endGlide(plate);
+    plate.resetFrom = plate.placed;
+    clearTimeout(plate.grace);
+    plate.grace = window.setTimeout(() => {
+      plate.grace = 0;
       render();
     }, 2000);
     clearTimeout(tipTimer);
-    tipTimer = showTip
+    tipPlate = plate.id;
+    tipTimer = next.showTip
       ? window.setTimeout(() => {
           tipTimer = 0;
           render();
         }, 2500)
       : 0;
-    save();
+    void send({ kind: "unpin", plate: plate.id });
     render();
   }
 
-  plate.addEventListener("pointerdown", (event) => {
-    if (
-      !active ||
-      !monitor ||
-      !placed ||
-      gesture ||
-      event.button !== 0 ||
-      resetButton.contains(event.target as Node)
-    )
-      return;
-    const rect = plate.getBoundingClientRect();
-    endGlide();
-    gesture = {
-      id: event.pointerId,
-      start: { x: event.clientX, y: event.clientY },
-      origin: { x: rect.left, y: rect.top },
-      moved: false,
+  function pin(plate: Plate, point: Point) {
+    snapshot = {
+      ...snapshot,
+      pins: [...snapshot.pins.filter((p) => p.plate !== plate.id), { plate: plate.id, ...point }],
     };
-    plate.setPointerCapture(event.pointerId);
-    options.interact();
-  });
-  plate.addEventListener("pointermove", (event) => {
-    if (!gesture || gesture.id !== event.pointerId) return;
-    const dx = event.clientX - gesture.start.x,
-      dy = event.clientY - gesture.start.y;
-    if (!gesture.moved && Math.hypot(dx, dy) < 4) return;
-    if (!gesture.moved) {
+  }
+
+  function savePin(plate: Plate) {
+    if (!plate.keyTimer) return;
+    clearTimeout(plate.keyTimer);
+    plate.keyTimer = 0;
+    const saved = pinOf(plate.id);
+    if (saved) void send({ kind: "pin", plate: plate.id, x: saved.x, y: saved.y });
+  }
+
+  function drop(plate: Plate) {
+    savePin(plate);
+    clearTimeout(plate.grace);
+    clearTimeout(plate.glideTimer);
+    plate.root.remove();
+    plates.delete(plate.id);
+  }
+
+  function paintLines(plate: Plate) {
+    const wanted = new Set(plate.areas.map((area) => area.id));
+    for (const line of [...plate.lines.children] as HTMLElement[]) {
+      if (!wanted.has(Number(line.dataset.area))) line.remove();
+    }
+    for (const area of plate.areas) {
+      let line = plate.lines.querySelector<HTMLElement>(`[data-area="${area.id}"]`);
+      if (!line) {
+        line = document.createElement("div");
+        line.className = "subtitle-text";
+        line.dir = "auto";
+        line.dataset.area = String(area.id);
+        options.styleLine(line);
+      }
+      // Lines keep the order of their areas on screen, top to bottom.
+      plate.lines.append(line);
+      const value = text.get(area.id) ?? "";
+      if (line.textContent !== value) line.textContent = value;
+      line.hidden = !value;
+    }
+  }
+
+  function relabel() {
+    for (const plate of plates.values()) {
+      plate.root.setAttribute("aria-label", options.label("overlay.movePlate"));
+      plate.placeholder.textContent = options.label("overlay.dragPlate");
+      for (const [tool, key] of [
+        [plate.reset, "overlay.resetPlate"],
+        [plate.split, "overlay.splitPlate"],
+        [plate.merge, "overlay.mergePlate"],
+      ] as const) {
+        tool.title = options.label(key);
+        tool.setAttribute("aria-label", tool.title);
+      }
+    }
+  }
+
+  const gestures: PlateGestures = {
+    options,
+    active: () => active,
+    render,
+    send,
+    mark,
+    reset,
+    pin,
+    endGlide,
+    shownRects,
+    savePin,
+    hideTip() {
       clearTimeout(tipTimer);
       tipTimer = 0;
-    }
-    gesture.moved = true;
-    plate.toggleAttribute("data-moving", true);
-    draft = { x: gesture.origin.x + dx, y: gesture.origin.y + dy };
-    render();
-  });
-  function finish(event: PointerEvent) {
-    if (!gesture || gesture.id !== event.pointerId) return;
-    if (event.type === "pointerup" && gesture.moved && placed && monitor) {
-      preferences.pin = { monitor, x: placed.x, y: placed.y };
-      save();
-    }
-    gesture = null;
-    draft = null;
-    if (plate.hasPointerCapture(event.pointerId)) plate.releasePointerCapture(event.pointerId);
-    plate.removeAttribute("data-moving");
-    render();
-  }
-  plate.addEventListener("pointerup", finish);
-  plate.addEventListener("pointercancel", finish);
-  plate.addEventListener("lostpointercapture", finish);
-  plate.addEventListener("dblclick", (event) => {
-    if (!resetButton.contains(event.target as Node)) reset(false);
-  });
-  resetButton.addEventListener("click", () => reset(true));
-  resetButton.addEventListener("focusin", options.interact);
-  plate.addEventListener("focus", options.interact);
-  // Arrow keys move the plate by the same clamp and placement rules as a drag;
-  // Shift takes larger steps. The pin is saved once the keys go quiet.
-  plate.addEventListener("keydown", (event) => {
-    const step = KEY_STEPS[event.key];
-    if (!step || event.target !== plate || !active || !monitor || !placed || gesture) return;
-    event.preventDefault();
-    const distance = event.shiftKey ? 40 : 8;
-    endGlide();
-    clearTimeout(tipTimer);
-    tipTimer = 0;
-    preferences.pin = {
-      monitor,
-      x: placed.x + step.x * distance,
-      y: placed.y + step.y * distance,
-    };
-    options.interact();
-    render();
-    if (placed) preferences.pin = { monitor, x: placed.x, y: placed.y };
-    clearTimeout(keySaveTimer);
-    keySaveTimer = window.setTimeout(() => {
-      keySaveTimer = 0;
-      save();
-    }, 400);
-  });
-
-  new MutationObserver(render).observe(frame, { attributes: true, attributeFilter: ["class"] });
-  new ResizeObserver(render).observe(plate);
+    },
+  };
   window.addEventListener("resize", render);
   return {
     render,
-    dragging: () => !!gesture,
-    line(visible: boolean) {
-      hasLine = visible;
+    relabel,
+    restyle() {
+      for (const line of host.querySelectorAll<HTMLElement>(".subtitle-text"))
+        options.styleLine(line);
+      render();
+    },
+    sync(next: AreasSnapshot) {
+      snapshot = next;
+      const groups = plateGroups(next.areas);
+      for (const plate of [...plates.values()]) if (!groups.has(plate.id)) drop(plate);
+      for (const id of [...text.keys()])
+        if (!next.areas.some((area) => area.id === id)) text.delete(id);
+      for (const [id, areas] of groups) {
+        let plate = plates.get(id);
+        if (!plate) {
+          plate = {
+            ...buildPlate(host, id),
+            id,
+            areas,
+            gesture: null,
+            draft: null,
+            placed: null,
+            resetFrom: null,
+            glideTimer: 0,
+            grace: 0,
+            keyTimer: 0,
+            target: null,
+          };
+          plates.set(id, plate);
+          wirePlate(plate, gestures);
+        }
+        plate.areas = areas;
+        paintLines(plate);
+      }
+      relabel();
+      render();
+    },
+    dragging: () => [...plates.values()].some((plate) => plate.gesture),
+    /** The rectangles of the plates on screen, for the island and for hit tests. */
+    rects: () => shownRects().map((shown) => shown.rect),
+    takesPointer: (point: Point) =>
+      !exiting &&
+      [...plates.values()].some(
+        (plate) =>
+          plate.root.classList.contains("visible") &&
+          inside(asRect(plate.root.getBoundingClientRect()), point),
+      ),
+    current: (area: number) => text.get(area) ?? "",
+    /** Set an area's line. `undefined` leaves the text and only redraws. */
+    line(area: number, value?: string) {
+      if (value !== undefined) {
+        if (value) text.set(area, value);
+        else text.delete(area);
+        const plate = [...plates.values()].find((p) => p.areas.some((a) => a.id === area));
+        if (plate) paintLines(plate);
+      }
+      render();
+    },
+    clear() {
+      text.clear();
+      for (const plate of plates.values()) paintLines(plate);
       render();
     },
     finishFade() {
       exiting = false;
-      element("subtitle-text").textContent = "";
-      render();
+      host.classList.remove("exiting");
+      this.clear();
     },
     closeSession(fade = false) {
-      if (keySaveTimer) save();
-      clearTimeout(keySaveTimer);
-      keySaveTimer = 0;
       ++session;
       active = false;
       captureExcluded = false;
-      exiting = fade && plate.classList.contains("visible");
-      if (!exiting) element("subtitle-text").textContent = "";
+      exiting = fade && shownRects().length > 0;
+      host.classList.toggle("exiting", exiting);
       tip.hidden = true;
-      hasLine = false;
-      if (gesture && plate.hasPointerCapture(gesture.id)) plate.releasePointerCapture(gesture.id);
-      gesture = null;
-      draft = null;
-      plate.removeAttribute("data-moving");
-      endGlide();
-      clearTimeout(grace);
       clearTimeout(tipTimer);
-      grace = tipTimer = 0;
+      tipTimer = 0;
+      for (const plate of plates.values()) {
+        savePin(plate);
+        if (plate.gesture && plate.root.hasPointerCapture(plate.gesture.id))
+          plate.root.releasePointerCapture(plate.gesture.id);
+        plate.gesture = null;
+        plate.draft = null;
+        plate.root.removeAttribute("data-moving");
+        endGlide(plate);
+        clearTimeout(plate.grace);
+        plate.grace = 0;
+      }
+      if (!exiting) text.clear();
       monitor = undefined;
-      preferences = empty();
+      options.highlight(null);
+      if (!exiting) for (const plate of plates.values()) paintLines(plate);
       render();
       return session;
     },
     async restore(token: number) {
       if (token !== session) return false;
-      await saving;
       try {
         const settings = (await options.invoke("get_subtitle_plate")) as PlateSettings;
         if (token !== session) return false;
         monitor = settings.monitor;
         captureExcluded = settings.captureExcluded === true;
-        preferences = settings.preferences ?? empty();
       } catch (reason) {
-        console.warn("Could not restore subtitle position", reason);
+        console.warn("Could not read the plate settings", reason);
       }
       if (token !== session) return false;
       active = true;

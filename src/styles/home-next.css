@@ -90,24 +90,43 @@
 }
 
 /* Side by side at 1 : 1.2 while both labels fit in full; otherwise one per row. */
-.has-saved-area .primary-button {
+.has-last-areas .primary-button {
   flex: 1 1 0;
   min-width: max-content;
   padding-inline: 12px;
 }
 
-.has-saved-area .home-saved-action {
+.has-last-areas .home-action {
   flex-grow: 1.2;
 }
 
-/* Beside the saved-area start, choosing a new area is the lesser action. */
-.has-saved-area .home-action {
+/* Beside Start, bringing back the last areas is the lesser action. */
+.has-last-areas .home-last-action {
   color: var(--text-1);
   background: var(--surface-2);
 }
 
-.has-saved-area .home-action:hover:not(:disabled) {
+.has-last-areas .home-last-action:hover:not(:disabled) {
   background: color-mix(in srgb, var(--surface-2) 82%, var(--text-1));
+}
+
+/* The switch belongs to Start: it says what Start will do. */
+.home-find {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 0 4px;
+  color: var(--text-2);
+  font-size: var(--type-body);
+  cursor: pointer;
+}
+
+.find-hint {
+  display: block;
+  text-align: start;
 }
 
 @media (min-width: 560px) {
@@ -201,7 +220,7 @@
 }
 
 @media (max-width: 360px) {
-  .has-saved-area .primary-button {
+  .has-last-areas .primary-button {
     flex: 1 0 100%;
     min-width: 0;
   }

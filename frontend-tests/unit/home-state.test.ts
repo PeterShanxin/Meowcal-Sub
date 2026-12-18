@@ -67,6 +67,7 @@ function snapshot(patch: Partial<UiSnapshot> = {}): UiSnapshot {
           engine: "windows",
         },
       },
+      findSubtitles: true,
       minimizeToTray: true,
       appearance: { theme: "midnight", reduceMotion: false },
     },
@@ -298,5 +299,28 @@ describe("Home after a recognition language install", () => {
     });
     const other = korean({ recognitionInstall: { source: "ja", outcome: "failed" } });
     expect(deriveHomePresentation(other).supportLine).toBe("");
+  });
+});
+
+describe("start action", () => {
+  const withFinding = (findSubtitles: boolean) => {
+    const base = snapshot();
+    return snapshot({ settings: { ...base.settings, findSubtitles } });
+  };
+
+  it("starts straight away when subtitles are found automatically", () => {
+    expect(deriveHomePresentation(withFinding(true))).toMatchObject({
+      state: "ready",
+      actionLabel: "Start translation",
+      actionIcon: "play",
+    });
+  });
+
+  it("asks for an area first when finding is off", () => {
+    expect(deriveHomePresentation(withFinding(false))).toMatchObject({
+      state: "ready",
+      actionLabel: "Select subtitle area",
+      actionIcon: "area",
+    });
   });
 });

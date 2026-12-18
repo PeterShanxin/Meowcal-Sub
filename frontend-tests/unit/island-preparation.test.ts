@@ -1,7 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { AppController } from "../../src/ui/app-controller";
+import type { StartAreas } from "../../src/ui/contracts";
 
-async function fixture(startError?: unknown, reportFailure: boolean | Error = true) {
+async function fixture(
+  startError?: unknown,
+  reportFailure: boolean | Error = true,
+  areas: StartAreas = "last",
+) {
   const listeners = new Map<string, (event: { payload: unknown }) => void>();
   let finish!: (success: boolean) => void;
   const warming = new Promise<boolean>((resolve) => (finish = resolve));
@@ -31,12 +36,12 @@ async function fixture(startError?: unknown, reportFailure: boolean | Error = tr
       },
     },
   };
-  vi.stubGlobal("localStorage", { getItem: () => null });
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   vi.stubGlobal("window", { TauriBridge: bridge, setTimeout, clearTimeout });
   const controller = new AppController(() => {});
   await controller.initialize();
   bridge.isBrowserMode.mockReturnValue(false);
-  const started = controller.start(true);
+  const started = controller.start(areas);
   await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("refresh_engine_status"));
   const requestId = invoke.mock.calls.find(([name]) => name === "prepare_translation")?.[1]
     ?.requestId;
@@ -154,6 +159,21 @@ it("preserves the original model error when delivering the failure is impossible
     expect(warn).toHaveBeenCalled();
   } finally {
     warn.mockRestore();
+    controller.dispose();
+  }
+});
+
+it("passes the find choice to both Rust calls", async () => {
+  const { controller, invoke, started, finish, requestId } = await fixture(undefined, true, "find");
+  try {
+    finish(true);
+    await started;
+    expect(invoke).toHaveBeenCalledWith(
+      "prepare_translation",
+      expect.objectContaining({ requestId, areas: "find" }),
+    );
+    expect(invoke).toHaveBeenCalledWith("start_translation", { requestId, areas: "find" });
+  } finally {
     controller.dispose();
   }
 });

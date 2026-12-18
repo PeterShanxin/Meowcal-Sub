@@ -10,6 +10,7 @@ import type {
   CaptureRegion,
   NamesPatch,
   UiSnapshot,
+  StartAreas,
 } from "./contracts";
 import {
   applyRecognition,
@@ -279,20 +280,21 @@ export class AppController {
     this.publish({ region, ...display, ...patch });
     await this.engines.finishPreparation(engine);
   }
-  async start(useSavedArea = false, shortcutMonitor?: Monitor): Promise<void> {
+  /** "drawn" asks for an area first; "find" and "last" need none. */
+  async start(areas: StartAreas = "drawn", shortcutMonitor?: Monitor): Promise<void> {
     if (
       this.disposed ||
       this.snapshot.running ||
       this.snapshot.busy !== "idle" ||
       this.selectionRequest ||
-      (useSavedArea && !shortcutMonitor && !this.snapshot.region)
+      (areas === "last" && !shortcutMonitor && !this.snapshot.lastAreas && !this.snapshot.region)
     )
       return;
-    if (!useSavedArea && !(await this.chooseRegion(true, shortcutMonitor))) return;
+    if (areas === "drawn" && !(await this.chooseRegion(true, shortcutMonitor))) return;
     if (this.automatic.shouldCheckOnStart() && !(await this.automatic.beforeStart())) return;
     if (this.disposed || this.snapshot.running) return;
     this.sessionStatus.reset();
-    await this.preparation.start(shortcutMonitor);
+    await this.preparation.start(shortcutMonitor, areas);
   }
   async stop(): Promise<void> {
     this.automatic.cancel();
@@ -361,10 +363,9 @@ export class AppController {
     this.settingsWriter.markPending({ showInScreenCapture: enabled });
     await this.editSettings((settings) => (settings.overlay.showInScreenCapture = enabled));
   }
-  async updatePreference<K extends "minimizeToTray" | "autoCheckUpdates" | "appearance">(
-    kind: K,
-    value: AppSettings[K],
-  ): Promise<void> {
+  async updatePreference<
+    K extends "minimizeToTray" | "autoCheckUpdates" | "appearance" | "findSubtitles",
+  >(kind: K, value: AppSettings[K]): Promise<void> {
     await this.editSettings((settings) => (settings[kind] = value));
   }
   async testTranslation(): Promise<void> {

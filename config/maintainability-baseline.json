@@ -63,6 +63,9 @@
     "src/ui/shortcut-settings.ts",
     "src/ui/display-controller.ts",
     "src/ui/capture-border-hint.ts",
+    "src/ui/find-subtitles-hint.ts",
+    "src/scripts/area-layout.ts",
+    "src/scripts/plate-placement.ts",
     "src/scripts/translation-island.ts",
     "src/scripts/overlay-session.ts",
     "src/scripts/island-motion.ts",
@@ -85,7 +88,7 @@
     "src-tauri/src/capture/graphics_capture.rs": 469,
     "src-tauri/src/llm/local_engine.rs": 1400,
     "src-tauri/src/llm/manager.rs": 661,
-    "src/scripts/overlay.js": 847,
+    "src/scripts/overlay.js": 574,
     "src/scripts/selector.js": 596
   }
 }

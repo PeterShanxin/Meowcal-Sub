@@ -1,5 +1,6 @@
 import { describeError } from "../ui/error-copy";
-import type { TauriBridgeApi, CaptureRegion } from "../ui/contracts";
+import type { TauriBridgeApi } from "../ui/contracts";
+import type { AreasSnapshot } from "./area-layout";
 import { position, shouldAccept, type PipelinePosition } from "./pipeline-update";
 
 type Update = PipelinePosition & { updateId?: number; displayState: string; warnings?: string[] };
@@ -13,7 +14,7 @@ type Replay = {
     sourceLanguage?: string;
     targetLanguage?: string;
   };
-  region: CaptureRegion | null;
+  areas: AreasSnapshot;
   interrupted: boolean;
 };
 

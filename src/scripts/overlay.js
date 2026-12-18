@@ -1,5 +1,7 @@
 import { setupIsland } from "./overlay-island";
-import { setupSubtitlePlate } from "./subtitle-plate";
+import { setupSubtitlePlates } from "./subtitle-plate";
+import { setupCaptureFrames } from "./capture-frames";
+import { EMPTY_AREAS, homeArea } from "./area-layout";
 import { styleSubtitleText } from "../ui/subtitle-text";
 import { t, subscribeLocale } from "../i18n/index";
 
@@ -11,20 +13,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
 const { getTranslationPresentation } = window.TranslationDisplay;
 let island;
-let subtitlePlate;
+let plates;
+let frames;
+// The session's subtitle areas, as the backend last reported them.
+let areas = EMPTY_AREAS;
+let subtitleLanguage = '';
 let lastDiagnostics = null;
 const { resolveSubtitleSurface } = window.OverlaySubtitleSurface;
-const { pointInBounds, rectToPhysicalBounds, regionToPhysicalBounds } = window.OverlayHitBounds;
 const { buildDiagnosticsText } = window.OverlayDiagnostics;
-const { frameScaleTokens, resolveSubtitlePlacement } = window.OverlayGeometry;
-const { moveRegion, resizeRegion } = window.RegionGeometry;
+const { frameScaleTokens } = window.OverlayGeometry;
 const { DEFAULT_APPEARANCE, hydrateAppearance, patchAppearance } = window.OverlayAppearance;
 const { createTimerOwner } = window.OverlayTimers;
 
-// Smallest capture region that leaves room for the resize handles.
-const MIN_REGION_SIZE = 50;
-
-// Gap between the capture region and the subtitle plate.
+// Gap between a subtitle area and its plate.
 const SUBTITLE_GAP_PX = 10;
 
 // Timer slots and cadences. See overlay-timers.js for why these are owned.
@@ -38,19 +39,14 @@ const FRAME_FADE_DELAY_MS = 4000;
 // GLOBAL STATE
 
 const overlayState = {
-    region: null,           // { x, y, width, height }
-    committedRegion: null,  // Native crop while the capture frame previews an edit.
     isVisible: false,       // Whether translation is active
     isOverlayActive: false, // Whether user is interacting with overlay
-    currentText: '',
     debugMode: true,
     // Overlay appearance settings, owned by overlay-appearance.js
     ...DEFAULT_APPEARANCE,
     settingsOpen: false,
-    isDragging: false,
-    isResizing: false,
-    resizeHandle: null,     // Which handle is being dragged
-    dragStart: { x: 0, y: 0, regionX: 0, regionY: 0, regionW: 0, regionH: 0 },
+    // Where a plate starts out: below, above or over its area.
+    plateInitialPosition: 'below',
     scaleFactor: 1,
     physicalOrigin: { x: 0, y: 0 },
     scaleFactorUpdatedAt: 0,
@@ -78,20 +74,7 @@ function syncFrameScaleTokens(scaleFactor) {
 }
 
 // INTERACTION MANAGEMENT (Smart click-through)
-const KEYBOARD_REVEAL_SELECTOR = '#translation-island:not([data-state="picker"]) :focus-visible, .language-panel:popover-open input:focus, #reset-plate:focus-visible';
-
-function updateInteractionClasses() {
-    const isInteracting = overlayState.isDragging || overlayState.isResizing;
-    const captureFrame = document.getElementById('capture-frame');
-    const subtitleContainer = document.getElementById('subtitle-container');
-
-    if (captureFrame) {
-        captureFrame.classList.toggle('dragging', isInteracting);
-    }
-    if (subtitleContainer) {
-        subtitleContainer.classList.toggle('dragging', isInteracting);
-    }
-}
+const KEYBOARD_REVEAL_SELECTOR = '#translation-island:not([data-state="picker"]) :focus-visible, .language-panel:popover-open input:focus, .plate-tool:focus-visible, .frame-remove:focus-visible';
 
 async function refreshScaleFactor() {
     if (!window.__TAURI__?.window?.getCurrentWindow) return overlayState.scaleFactor || 1;
@@ -151,66 +134,14 @@ function setHoveringState(isHovering) {
     }
 }
 
-function getWindowOrigin() {
-    return overlayState.physicalOrigin;
+function controlsActive(root) {
+    return root.classList.contains('visible') && !['hidden', 'faded', 'exiting'].some((name) => root.classList.contains(name));
 }
 
-// Where the cursor reveals the frame and its controls.
-function getRevealBoundsPhysical(scaleFactor) {
-    const bounds = [];
-    const origin = getWindowOrigin();
-
-    if (overlayState.region) {
-        // Padding lets the cursor reveal the frame before reaching its handles.
-        bounds.push(regionToPhysicalBounds(overlayState.region, 40, origin, scaleFactor));
-    }
-
-    const toolbar = document.getElementById('translation-island');
-    if (toolbar && !toolbar.hidden) bounds.push(rectToPhysicalBounds(toolbar.getBoundingClientRect(), origin, scaleFactor));
-
-    const subtitleContainer = document.getElementById('subtitle-container');
-    if (subtitleContainer && !subtitleContainer.classList.contains('hidden')) {
-        bounds.push(rectToPhysicalBounds(subtitleContainer.getBoundingClientRect(), origin, scaleFactor));
-    }
-
-    return bounds;
-}
-
-// Whether the cursor is over a surface that takes the pointer. The rest of the
-// fullscreen window, including the capture area inside the frame border, stays
-// click-through so the video underneath keeps its clicks.
-function isOverInteractiveSurface(cursor, scaleFactor) {
-    const origin = getWindowOrigin();
-    const hits = (element) => pointInBounds(cursor, rectToPhysicalBounds(element.getBoundingClientRect(), origin, scaleFactor));
-
-    const captureFrame = document.getElementById('capture-frame');
-    if (island?.canAdjustRegion() && controlsActive(captureFrame) && !captureFrame.classList.contains('entering')) {
-        const { outer, inner } = frameMoveBand(captureFrame);
-        const border = { outer: rectToPhysicalBounds(outer, origin, scaleFactor), inner: rectToPhysicalBounds(inner, origin, scaleFactor) };
-        if (isOnBorder(cursor, border)) return true;
-        if ([...captureFrame.querySelectorAll('.resize-handle')].some(hits)) return true;
-
-    }
-
-    const subtitleContainer = document.getElementById('subtitle-container');
-    const plateTakesPointer = subtitleContainer.classList.contains('visible') && !subtitleContainer.classList.contains('exiting');
-    if (plateTakesPointer && hits(subtitleContainer)) return true;
-
-    return Boolean(island?.hit((cursor.x - origin.x) / scaleFactor, (cursor.y - origin.y) / scaleFactor));
-}
-
-function controlsActive(frame) {
-    return frame.classList.contains('visible') && !['hidden', 'faded', 'exiting'].some((name) => frame.classList.contains(name));
-}
-
-function frameMoveBand(captureFrame) {
-    const outer = captureFrame.getBoundingClientRect();
-    const width = 5; // Inner move band in CSS pixels; resize lanes extend outward.
-    return { outer, inner: new DOMRect(outer.left + width, outer.top + width, outer.width - 2 * width, outer.height - 2 * width) };
-}
-
-function isOnBorder(point, { outer, inner }) {
-    return pointInBounds(point, outer) && !pointInBounds(point, inner);
+// The area the island follows and diagnostics report: the lowest one.
+function homeRegion() {
+    const home = homeArea(areas.areas);
+    return home ? (frames?.region(home.id) ?? home) : null;
 }
 
 async function updateClickThroughState() {
@@ -224,13 +155,8 @@ async function updateClickThroughState() {
     clickThroughBusy = true;
     clickThroughBusyUntil = Date.now() + CLICK_THROUGH_STALL_MS;
     try {
-        if (!overlayState.region) {
-            await setOverlayClickThrough(true);
-            return;
-        }
-
         // A drag owns the pointer wherever it goes until the button is released.
-        if (subtitlePlate?.dragging() || overlayState.isDragging || overlayState.isResizing) {
+        if (plates?.dragging() || frames?.busy()) {
             setHoveringState(true);
             await setOverlayClickThrough(false);
             return;
@@ -244,8 +170,17 @@ async function updateClickThroughState() {
             !!document.querySelector(KEYBOARD_REVEAL_SELECTOR);
         const scaleFactor = await getScaleFactor();
         const cursor = await window.__TAURI__.window.cursorPosition();
-        const isInteractive = isOverInteractiveSurface(cursor, scaleFactor);
-        const isRevealing = keepRevealed || isInteractive || getRevealBoundsPhysical(scaleFactor).some((rect) => pointInBounds(cursor, rect));
+        // The window covers the whole screen. Only the frames' edges, the
+        // plates and the island take the pointer; the video keeps the rest.
+        const origin = overlayState.physicalOrigin;
+        const point = { x: (cursor.x - origin.x) / scaleFactor, y: (cursor.y - origin.y) / scaleFactor };
+        const root = document.getElementById('capture-frames');
+        const adjustable = island?.canAdjustRegion() && controlsActive(root) && !root.classList.contains('entering');
+        const isNear = frames.near(point);
+        const isInteractive = (adjustable && frames.takesPointer(point)) ||
+            plates.takesPointer(point) ||
+            Boolean(island?.hit(point.x, point.y));
+        const isRevealing = keepRevealed || isInteractive || isNear;
 
         setHoveringState(isRevealing);
         await setOverlayClickThrough(!isInteractive);
@@ -258,7 +193,7 @@ async function updateClickThroughState() {
 
 function startClickThroughMonitor() {
     if (overlayTimers.isPending(CLICK_THROUGH_TIMER)) return;
-    overlayTimers.interval(CLICK_THROUGH_TIMER, updateClickThroughState, CLICK_THROUGH_POLL_MS);
+    overlayTimers.interval(CLICK_THROUGH_TIMER, () => { reportSurfaces(); return updateClickThroughState(); }, CLICK_THROUGH_POLL_MS);
 }
 
 function stopClickThroughMonitor() {
@@ -270,7 +205,7 @@ function stopClickThroughMonitor() {
 function scheduleFadeOut() {
     overlayTimers.cancel(FRAME_FADE_TIMER);
 
-    const captureFrame = document.getElementById('capture-frame');
+    const captureFrame = document.getElementById('capture-frames');
     if (!captureFrame) return;
 
     // Fade out after a few seconds of no interaction
@@ -278,7 +213,7 @@ function scheduleFadeOut() {
         // Keep controls available while the popup is open or the keyboard is
         // focused on the toolbar.
         if (island?.preparing() || overlayState.settingsOpen || document.querySelector(KEYBOARD_REVEAL_SELECTOR)) return;
-        if (!overlayState.isOverlayActive && !overlayState.isDragging && !overlayState.isResizing) {
+        if (!overlayState.isOverlayActive && !frames?.busy() && !plates?.dragging()) {
             captureFrame.classList.add('faded');
         }
     }, FRAME_FADE_DELAY_MS);
@@ -287,7 +222,7 @@ function scheduleFadeOut() {
 function showCaptureFrame() {
     overlayTimers.cancel(FRAME_FADE_TIMER);
 
-    const captureFrame = document.getElementById('capture-frame');
+    const captureFrame = document.getElementById('capture-frames');
     if (captureFrame) {
         captureFrame.classList.remove('faded');
     }
@@ -316,10 +251,8 @@ async function initOverlay() {
         }
     }
 
-    const captureFrame = document.getElementById('capture-frame');
-    const subtitleContainer = document.getElementById('subtitle-container');
-    const subtitleText = document.getElementById('subtitle-text');
-    const debugRegion = document.getElementById('debug-region');
+    const captureFrame = document.getElementById('capture-frames');
+    const plateHost = document.getElementById('subtitle-plates');
     const debugStatus = document.getElementById('debug-status');
 
     if (debugStatus) { debugStatus.dataset.i18n = 'overlay.settingUp'; debugStatus.textContent = t('overlay.settingUp'); }
@@ -328,245 +261,110 @@ async function initOverlay() {
 
     await loadOverlaySettings();
 
-    subtitlePlate = setupSubtitlePlate({
-        region: () => overlayState.region,
-        committedRegion: () => overlayState.committedRegion,
-        controlsActive: () => island?.canAdjustRegion() && controlsActive(captureFrame),
-        defaultPlacement: height => resolveSubtitlePlacement(overlayState.region, innerHeight, height, overlayState.fontSize, SUBTITLE_GAP_PX),
-        rendered: () => island?.reposition(),
+    frames = setupCaptureFrames({
+        root: captureFrame,
+        drawLayer: document.getElementById('area-draw'),
+        canAdjust: () => Boolean(island?.canAdjustRegion()),
         interact: cancelClickThrough,
-        invoke: window.TauriBridge.invoke,
+        moved: () => { plates?.render(); island?.reposition(); },
+        edit: editAreas,
+        reload: reloadAreas,
+        label: t,
     });
-    setupResizeHandles(captureFrame);
-
-    setupDragToReposition(captureFrame);
-
-    setupHoverDetection(captureFrame, subtitleContainer);
+    plates = setupSubtitlePlates({
+        host: plateHost,
+        tip: document.getElementById('plate-tip'),
+        region: id => frames.region(id),
+        controlsActive: () => island?.canAdjustRegion() && controlsActive(captureFrame),
+        initialPosition: () => overlayState.plateInitialPosition,
+        gap: SUBTITLE_GAP_PX,
+        styleLine,
+        rendered: () => { island?.reposition(); reportSurfaces(); },
+        interact: cancelClickThrough,
+        highlight: ids => frames.highlight(ids),
+        invoke: window.TauriBridge.invoke,
+        edit: editAreas,
+        label: t,
+    });
+    new MutationObserver(() => plates.render()).observe(captureFrame, { attributes: true, attributeFilter: ['class'] });
 
     island = await setupIsland({
         frame: captureFrame,
         onInteraction: () => { setHoveringState(true); void updateClickThroughState(); },
-        getRegion: () => overlayState.region,
+        getRegion: homeRegion,
         refreshHitTest: updateClickThroughState,
         scheduleFade: scheduleFadeOut,
-        renderPlate: () => subtitlePlate.render(),
-        setSubtitleLanguage: tag => styleSubtitleText(subtitleText, tag, overlayState.fontFamily, overlayState.fontSize),
-        clearPlate: () => clearLine(subtitleText),
+        renderPlate: () => plates.render(),
+        setSubtitleLanguage: tag => { subtitleLanguage = tag; plates.restyle(); },
+        clearPlate: () => plates.clear(),
         subtitleStyle,
+        areas: { draw: () => frames.draw(), edit: editAreas, highlight: ids => frames.highlight(ids) },
     });
 
     await setupEventListeners({
         captureFrame,
-        subtitleContainer,
-        subtitleText,
+        plateHost,
         debugStatus,
     });
-
-    try {
-        const region = await window.TauriBridge.invoke('get_capture_region');
-        if (region && !overlayState.region) applyRegionToOverlay(region);
-    } catch (e) {
-        console.error('Failed to get initial region:', e);
-    }
+    await reloadAreas().catch(e => console.error('Failed to read the subtitle areas:', e));
 
     if (debugStatus) { debugStatus.dataset.i18n = 'overlay.ready'; debugStatus.textContent = t('overlay.ready'); }
     const unsubscribeLocale = subscribeLocale(() => {
-        if (debugRegion && overlayState.region) debugRegion.textContent = t('overlay.region', overlayState.region);
+        frames.relabel();
+        plates.relabel();
+        showRegionDiagnostics();
         if (debugStatus && lastDiagnostics) debugStatus.textContent = buildDiagnosticsText(lastDiagnostics);
     });
     window.addEventListener('pagehide', unsubscribeLocale, { once: true });
 }
 
-// HOVER DETECTION - Controls click-through and fade
+// SUBTITLE AREAS
 
-function setupHoverDetection(captureFrame, subtitleContainer) {
-    // Track when user is hovering over interactive elements
-    // This controls the fade behavior of the capture frame
-
-    const onEnterInteractiveArea = () => {
-        overlayState.isOverlayActive = true;
-        showCaptureFrame();
-    };
-
-    const onLeaveInteractiveArea = () => {
-        if (!overlayState.isDragging && !overlayState.isResizing && !overlayState.settingsOpen) {
-            overlayState.isOverlayActive = false;
-            scheduleFadeOut();
-        }
-    };
-
-    // Capture frame hover
-    if (captureFrame) {
-        captureFrame.addEventListener('mouseenter', onEnterInteractiveArea);
-        captureFrame.addEventListener('mouseleave', onLeaveInteractiveArea);
-    }
-
-    // Subtitle container hover
-    if (subtitleContainer) {
-        subtitleContainer.addEventListener('mouseenter', onEnterInteractiveArea);
-        subtitleContainer.addEventListener('mouseleave', onLeaveInteractiveArea);
-    }
-
-    // Note: We don't use document-level mousemove tracking because:
-    // 1. The overlay body has pointer-events: none, so document won't receive mouse events
-    // 2. Only the frame, subtitles and toolbar receive mouse events
-    // 3. This ensures clean enter/leave detection without false triggers
+// Single owner of "the areas changed". The frames, the plates, the island and
+// the diagnostics readout are views of one snapshot; updating any of them
+// alone leaves them drawn in different places.
+function applyAreas(snapshot) {
+    if (!snapshot) return;
+    areas = snapshot;
+    frames.sync(snapshot.areas.map(area => ({ ...area })));
+    plates.sync(snapshot);
+    island?.areas(snapshot.areas.length, snapshot.autoFind);
+    showRegionDiagnostics();
 }
 
-// RESIZE HANDLES
-
-function setupResizeHandles(captureFrame) {
-    if (!captureFrame) return;
-
-    const handles = captureFrame.querySelectorAll('.resize-handle');
-
-    handles.forEach(handle => {
-        handle.addEventListener('mousedown', (e) => {
-            if (!island?.canAdjustRegion()) return;
-            e.preventDefault();
-            e.stopPropagation();
-
-            if (!overlayState.region) return;
-
-            overlayState.isResizing = true;
-            overlayState.resizeHandle = handle.dataset.position;
-            overlayState.dragStart = {
-                x: e.clientX,
-                y: e.clientY,
-                regionX: overlayState.region.x,
-                regionY: overlayState.region.y,
-                regionW: overlayState.region.width,
-                regionH: overlayState.region.height,
-            };
-
-            cancelClickThrough();
-            updateInteractionClasses();
-            document.body.style.cursor = getResizeCursor(overlayState.resizeHandle);
-        });
-    });
-
-    document.addEventListener('mousemove', handleResize);
-    document.addEventListener('mouseup', handleResizeEnd);
+async function editAreas(edit) {
+    const snapshot = await window.TauriBridge.invoke('edit_capture_areas', { edit });
+    applyAreas(snapshot);
+    return snapshot;
 }
 
-function getResizeCursor(position) {
-    const cursors = {
-        'nw': 'nwse-resize', 'n': 'ns-resize', 'ne': 'nesw-resize',
-        'w': 'ew-resize', 'e': 'ew-resize',
-        'sw': 'nesw-resize', 's': 'ns-resize', 'se': 'nwse-resize',
-    };
-    return cursors[position] || 'default';
+async function reloadAreas() {
+    applyAreas(await window.TauriBridge.invoke('get_capture_areas'));
 }
 
-function handleResize(e) {
-    if (!overlayState.isResizing || !overlayState.region) return;
-
-    const { x: startX, y: startY, regionX, regionY, regionW, regionH } = overlayState.dragStart;
-
-    overlayState.region = resizeRegion(
-        { x: regionX, y: regionY, width: regionW, height: regionH },
-        overlayState.resizeHandle,
-        e.clientX - startX,
-        e.clientY - startY,
-        MIN_REGION_SIZE,
-    );
-
-    applyRegionToOverlay(overlayState.region, true);
+// Tell the backend where the island, the plates and the tips are drawn. When
+// the overlay is visible to screen capture, a scan for subtitles must not find
+// Meowcal's own text.
+let reportedSurfaces = '';
+function reportSurfaces() {
+    const selector = '#translation-island:not([hidden]), .subtitle-container.visible, #plate-tip:not([hidden]), .area-draw-hint';
+    const surfaces = [...document.querySelectorAll(selector)]
+        .map(element => element.getBoundingClientRect())
+        .filter(rect => rect.width > 0 && rect.height > 0)
+        // Room for a tooltip and for a face that is still growing.
+        .map(rect => ({ x: Math.floor(rect.left - 24), y: Math.floor(rect.top - 24), width: Math.ceil(rect.width + 48), height: Math.ceil(rect.height + 64) }));
+    const next = JSON.stringify(surfaces);
+    if (next === reportedSurfaces) return;
+    reportedSurfaces = next;
+    void window.TauriBridge.invoke('set_overlay_surfaces', { surfaces }).catch(console.warn);
 }
 
-async function handleResizeEnd() {
-    if (!overlayState.isResizing) return;
-
-    overlayState.isResizing = false;
-    overlayState.resizeHandle = null;
-    document.body.style.cursor = 'default';
-    updateInteractionClasses();
-
-    await saveRegionToBackend();
-
-    scheduleFadeOut();
-}
-
-// DRAG TO REPOSITION
-
-function setupDragToReposition(captureFrame) {
-    if (!captureFrame) return;
-
-    captureFrame.addEventListener('mousedown', (e) => {
-        if (!island?.canAdjustRegion()) return;
-        // Ignore if clicking on a resize handle or if already resizing
-        if (e.target.classList.contains('resize-handle') || overlayState.isResizing) return;
-        if (!overlayState.region) return;
-        // Between two click-through polls the window can still take a click inside
-        // the capture area; that area belongs to the video, so only the inner edge band moves.
-        if (e.target === captureFrame && !isOnBorder({ x: e.clientX, y: e.clientY }, frameMoveBand(captureFrame))) return;
-
-        e.preventDefault();
-
-        overlayState.isDragging = true;
-        overlayState.dragStart = {
-            x: e.clientX,
-            y: e.clientY,
-            regionX: overlayState.region.x,
-            regionY: overlayState.region.y,
-            regionW: overlayState.region.width,
-            regionH: overlayState.region.height,
-        };
-
-        cancelClickThrough();
-        updateInteractionClasses();
-        document.body.style.cursor = 'move';
-    });
-
-    document.addEventListener('mousemove', handleDrag);
-    document.addEventListener('mouseup', handleDragEnd);
-}
-
-function handleDrag(e) {
-    if (!overlayState.isDragging || !overlayState.region) return;
-
-    const { x: startX, y: startY, regionX, regionY, regionW, regionH } = overlayState.dragStart;
-
-    overlayState.region = moveRegion(
-        { x: regionX, y: regionY, width: regionW, height: regionH },
-        e.clientX - startX,
-        e.clientY - startY,
-    );
-
-    applyRegionToOverlay(overlayState.region, true);
-}
-
-async function handleDragEnd() {
-    if (!overlayState.isDragging) return;
-
-    overlayState.isDragging = false;
-    document.body.style.cursor = 'default';
-    updateInteractionClasses();
-
-    await saveRegionToBackend();
-
-    scheduleFadeOut();
-}
-
-// SAVE REGION TO BACKEND
-
-async function saveRegionToBackend() {
-    if (!overlayState.region) return;
-
-    try {
-        const { x, y, width, height } = overlayState.region;
-        const scaleFactor = await refreshScaleFactor();
-        await window.TauriBridge.invoke('set_capture_region', {
-            x, y, width, height, scaleFactor
-        });
-        overlayState.committedRegion = { x, y, width, height };
-        subtitlePlate.render();
-        console.log('💾 Region saved:', overlayState.region);
-    } catch (e) {
-        console.error('Failed to save region:', e);
-        const saved = await window.TauriBridge.invoke('get_capture_region').catch(error => console.warn('Failed to restore capture frame:', error));
-        if (saved) applyRegionToOverlay(saved);
-    }
+function showRegionDiagnostics() {
+    const debugRegion = document.getElementById('debug-region');
+    const region = homeRegion();
+    if (!debugRegion || !region) return;
+    debugRegion.removeAttribute('data-i18n');
+    debugRegion.textContent = t('overlay.region', region);
 }
 
 // EVENT LISTENERS
@@ -574,45 +372,33 @@ async function saveRegionToBackend() {
 async function setupEventListeners(elements) {
     const {
         captureFrame,
-        subtitleContainer,
-        subtitleText,
+        plateHost,
         debugStatus,
     } = elements;
 
     try {
-        // Region updates
-        await window.TauriBridge.event.listen('overlay-update-region', (event) => {
-            const region = event.payload;
-            console.log('📍 Region update:', region);
-
-            // Only update if not currently dragging/resizing
-            if (!overlayState.isDragging && !overlayState.isResizing) {
-                applyRegionToOverlay(region);
-            } else {
-                overlayState.committedRegion = region;
-                subtitlePlate.render();
-            }
+        // An older snapshot can arrive after the answer to a newer edit.
+        await window.TauriBridge.event.listen('capture-areas-changed', (event) => {
+            if (event.payload && event.payload.revision >= areas.revision) applyAreas(event.payload);
         });
 
         // Translation updates
         const paintLine = (payload) => {
-            if (subtitleContainer.classList.contains('exiting') || !island.translation(payload)) return;
+            if (plateHost.classList.contains('exiting') || !island.translation(payload)) return;
             const { original, translated, timestamp, backendUsed, warnings, displayState } = payload;
             const presentation = getTranslationPresentation(displayState, backendUsed, warnings);
-
-            const surface = resolveSubtitleSurface(presentation, translated, overlayState.currentText);
-            if (surface.mode === 'text') {
-                updateSubtitleText(subtitleText, translated);
-                void window.TauriBridge.invoke('feedback_overlay_received', {sessionId: payload.sessionId, captureId: payload.captureId}).catch(() => {});
-            } else if (surface.mode === 'clear') {
-                clearLine(subtitleText);
-            } else {
-                subtitlePlate.line(surface.showContainer);
+            // A line belongs to one area. A session notice has none and speaks for all.
+            const targets = Number.isInteger(payload.areaId) ? [payload.areaId] : areas.areas.map(area => area.id);
+            for (const area of targets) {
+                const surface = resolveSubtitleSurface(presentation, translated, plates.current(area));
+                if (surface.mode === 'text') {
+                    plates.line(area, surface.showContainer ? translated : '');
+                    void window.TauriBridge.invoke('feedback_overlay_received', {sessionId: payload.sessionId, captureId: payload.captureId}).catch(() => {});
+                } else if (surface.mode === 'clear') {
+                    plates.line(area, '');
+                }
             }
-
-            requestAnimationFrame(() => {
-                if (overlayState.region) subtitlePlate.render();
-            });
+            requestAnimationFrame(() => plates.render());
             if (debugStatus) {
                 debugStatus.removeAttribute('data-i18n');
                 lastDiagnostics = {
@@ -629,8 +415,12 @@ async function setupEventListeners(elements) {
             overlayState.isVisible = visible;
             island.visibility(visible);
 
-            const session = subtitlePlate.closeSession(!visible);
+            const session = plates.closeSession(!visible);
+            if (!visible) frames.cancel();
             if (visible) {
+                // A new session numbers its areas from one again, so the last
+                // session's frames must not outrank its first snapshot.
+                applyAreas(EMPTY_AREAS);
                 // A stop inside the fade window leaves its hide cleanup pending.
                 // Firing it now would hide the capture frame we are about to
                 // show, for the rest of the session.
@@ -643,7 +433,6 @@ async function setupEventListeners(elements) {
                 // Ensure the capture frame is visible immediately (it may still be faded from a previous session)
                 showCaptureFrame();
                 captureFrame.classList.remove('exiting');
-                subtitleContainer.classList.remove('exiting');
                 captureFrame.classList.remove('hidden');
                 captureFrame.classList.add('visible');
                 captureFrame.classList.remove('faded');
@@ -654,7 +443,9 @@ async function setupEventListeners(elements) {
                 scheduleFadeOut();
                 startClickThroughMonitor();
                 await updateClickThroughState();
-                await subtitlePlate.restore(session);
+                await plates.restore(session);
+                // The session may have changed its areas while this window was hidden.
+                await reloadAreas().catch(console.warn);
             } else {
                 // Fade everything out (Rust will hide the window after a short delay).
                 overlayState.settingsOpen = false;
@@ -665,14 +456,6 @@ async function setupEventListeners(elements) {
                 captureFrame.classList.add('visible');
                 captureFrame.classList.add('exiting');
 
-                if (subtitleContainer.classList.contains('visible')) {
-                    subtitleContainer.classList.add('exiting');
-                }
-
-                // Reset cached subtitle text so restarting translation shows the first line even
-                // if it's identical to the previous session.
-                overlayState.currentText = '';
-
                 overlayTimers.cancel(FRAME_FADE_TIMER);
                 stopClickThroughMonitor();
 
@@ -681,13 +464,12 @@ async function setupEventListeners(elements) {
                     captureFrame.classList.add('hidden');
                     captureFrame.classList.remove('visible', 'exiting', 'faded');
 
-                    subtitleContainer.classList.remove('exiting');
-                    subtitlePlate.finishFade();
+                    plates.finishFade();
                 }, OVERLAY_VISIBILITY_FADE_MS);
                 await setOverlayClickThrough(true);
             }
         };
-        await island.connectSession({ visibility, paintLine, region: applyRegionToOverlay });
+        await island.connectSession({ visibility, paintLine, restoreAreas: applyAreas });
 
         // Listen for settings updates from main UI
         await window.TauriBridge.event.listen('overlay-settings-updated', async (event) => {
@@ -700,10 +482,8 @@ async function setupEventListeners(elements) {
             // Apply all styles to subtitle elements
             applyOverlayStyles();
 
-            // Reposition subtitle if needed (font size affects layout)
-            if (overlayState.region && subtitleContainer) {
-                subtitlePlate.render();
-            }
+            if (typeof payload.plateInitialPosition === 'string') overlayState.plateInitialPosition = payload.plateInitialPosition;
+            plates.restyle();
 
             if (applied.includes('showDiagnostics')) updateDiagnosticsVisibility();
         });
@@ -715,57 +495,6 @@ async function setupEventListeners(elements) {
     }
 }
 
-function clearLine(text) {
-    overlayState.currentText = text.textContent = '';
-    subtitlePlate.line(false);
-}
-
-function updateCaptureFrame(frame, region) {
-    if (!region || !frame) return;
-
-    frame.style.left = `${region.x}px`;
-    frame.style.top = `${region.y}px`;
-    frame.style.width = `${region.width}px`;
-    frame.style.height = `${region.height}px`;
-}
-
-// Single owner of "the capture region moved". The frame, the subtitle plate,
-// the session status, and the diagnostics readout are views of one rectangle;
-// updating any of them alone leaves them drawn in different places.
-// `initOverlay` deliberately does not call this: the region comes from the
-// backend once the overlay is shown.
-function applyRegionToOverlay(region, preview = false) {
-    if (!region) return;
-    if (!preview) overlayState.committedRegion = region;
-    region = window.SelectorGeometry.containRegion(region, {
-        x: 0, y: 0, width: window.innerWidth, height: window.innerHeight,
-    });
-    overlayState.region = region;
-
-    updateCaptureFrame(document.getElementById('capture-frame'), region);
-    subtitlePlate.render();
-
-    const debugRegion = document.getElementById('debug-region');
-    if (debugRegion) {
-        debugRegion.removeAttribute('data-i18n');
-        debugRegion.textContent = t('overlay.region', region);
-    }
-}
-
-function updateSubtitleText(textElement, newText) {
-    if (!newText || newText.trim() === '') {
-        subtitlePlate.line(false);
-        return;
-    }
-
-    if (newText === overlayState.currentText) return;
-
-    overlayState.currentText = newText;
-    textElement.textContent = newText;
-
-    subtitlePlate.line(true);
-}
-
 // SETTINGS FUNCTIONS
 
 async function loadOverlaySettings() {
@@ -773,6 +502,7 @@ async function loadOverlaySettings() {
         const settings = await window.TauriBridge.invoke('get_settings');
         if (settings?.overlay) {
             Object.assign(overlayState, hydrateAppearance(settings.overlay));
+            if (typeof settings.overlay.plateInitialPosition === 'string') overlayState.plateInitialPosition = settings.overlay.plateInitialPosition;
 
             // Apply all styles to subtitle elements
             applyOverlayStyles();
@@ -786,21 +516,19 @@ async function loadOverlaySettings() {
     }
 }
 
+function styleLine(line) {
+    styleSubtitleText(line, subtitleLanguage, overlayState.fontFamily, overlayState.fontSize);
+    line.style.color = overlayState.lightBackground ? '' : overlayState.textColor;
+}
+
 function applyOverlayStyles() {
-    const subtitleText = document.getElementById('subtitle-text');
-    const subtitleContainer = document.getElementById('subtitle-container');
-
-    if (subtitleText) {
-        styleSubtitleText(subtitleText, subtitleText.lang, overlayState.fontFamily, overlayState.fontSize);
-        subtitleText.style.color = overlayState.lightBackground ? '' : overlayState.textColor;
-    }
-
-    if (subtitleContainer) {
-        // Never write an inline background here: the plate colour belongs to
-        // the CSS theme classes.
-        subtitleContainer.classList.toggle('light', overlayState.lightBackground === true);
-        subtitleContainer.style.setProperty('--plate-alpha', String(overlayState.plateOpacity / 100));
-    }
+    const plateHost = document.getElementById('subtitle-plates');
+    if (!plateHost) return;
+    // Never write an inline background here: the plate colour belongs to
+    // the CSS theme classes.
+    plateHost.classList.toggle('light', overlayState.lightBackground === true);
+    plateHost.style.setProperty('--plate-alpha', String(overlayState.plateOpacity / 100));
+    plates?.restyle();
 }
 
 function updateDiagnosticsVisibility() {
@@ -830,7 +558,6 @@ const subtitleStyle = {
     preview({ kind, value }) {
         overlayState[kind] = value;
         applyOverlayStyles();
-        if (overlayState.region) subtitlePlate.render();
     },
     commit: saveOverlaySettings,
     openChanged(open) {

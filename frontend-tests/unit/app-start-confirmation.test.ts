@@ -82,7 +82,7 @@ describe("session area confirmation", () => {
       finishSave = () => resolve(undefined);
     });
     invoke.mockImplementationOnce(async () => saving);
-    const starting = controller.start(true);
+    const starting = controller.start("last");
     expect(controller.current().busy).toBe("warming");
     await controller.selectRegion();
     expect(invoke).not.toHaveBeenCalledWith("request_area_selection", expect.anything());
@@ -92,7 +92,7 @@ describe("session area confirmation", () => {
   });
   it("starts with the saved area without opening the selector", async () => {
     const { controller, invoke } = await fixture();
-    await controller.start(true);
+    await controller.start("last");
     expect(invoke).not.toHaveBeenCalledWith("request_area_selection", expect.anything());
     expect(invoke).toHaveBeenCalledWith("start_translation");
     expect(controller.current()).toMatchObject({ running: true, region: saved });
@@ -101,7 +101,7 @@ describe("session area confirmation", () => {
 
   it("does not start with a missing saved area", async () => {
     const { controller, invoke } = await fixture(null);
-    await controller.start(true);
+    await controller.start("last");
     expect(invoke).not.toHaveBeenCalledWith("start_translation");
     expect(controller.current()).toMatchObject({ running: false, busy: "idle" });
     controller.dispose();
@@ -110,7 +110,7 @@ describe("session area confirmation", () => {
   it("surfaces backend rejection of a stale saved area", async () => {
     const { controller, failStart } = await fixture();
     failStart();
-    await controller.start(true);
+    await controller.start("last");
     expect(controller.current()).toMatchObject({
       running: false,
       busy: "idle",

@@ -102,12 +102,10 @@ export class MeowcalApp extends LitElement {
         await this.controller.selectRegion();
         break;
       case "start":
-        await this.controller.start();
+        await this.controller.start(this.snapshot.settings.findSubtitles ? "find" : "drawn");
         break;
       case "stop":
         await this.controller.stop();
-        break;
-      case "none":
         break;
     }
   }
@@ -141,6 +139,8 @@ export class MeowcalApp extends LitElement {
         onLightBackground: (lightBackground) =>
           void this.controller.updateOverlay({ lightBackground }),
         onPlateOpacity: (plateOpacity) => void this.controller.updateOverlay({ plateOpacity }),
+        onPlateInitialPosition: (plateInitialPosition) =>
+          void this.controller.updateOverlay({ plateInitialPosition }),
       });
     }
     if (snapshot.screen === "settings") {
@@ -183,8 +183,9 @@ export class MeowcalApp extends LitElement {
         localStorage.setItem(dismissalKey(snapshot.settings.sourceLanguage), "1");
         this.requestUpdate();
       },
-      onCaptureBorderAcknowledged: () => this.requestUpdate(),
-      onStartSaved: () => void this.controller.start(true),
+      onHintAcknowledged: () => this.requestUpdate(),
+      onStartSaved: () => void this.controller.start("last"),
+      onFindSubtitles: (enabled) => void this.controller.updatePreference("findSubtitles", enabled),
       onReport: () => this.showFeedback(true),
       onStopAndRepair: () => void this.stopAndRepair(),
     });

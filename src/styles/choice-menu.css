@@ -1,0 +1,50 @@
+/* A settings menu that shares the Home language menu's panel and motion. */
+meowcal-choice-menu {
+  --language-outline: color-mix(in srgb, var(--line-control) 82%, var(--text-1));
+  display: block;
+  flex: none;
+}
+.choice-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 8px 5px 12px;
+  font: inherit;
+  color: var(--text-1);
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--language-outline);
+  border-radius: 10px;
+}
+.choice-trigger .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+}
+.choice-trigger:enabled:hover,
+.choice-trigger[aria-expanded="true"] {
+  background: var(--surface-2);
+}
+.choice-trigger:disabled {
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+.choice-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.choice-panel .language-results:focus {
+  outline: none;
+}
+.choice-panel [role="option"] {
+  padding-block: 8px;
+}
+.choice-text {
+  display: grid;
+  gap: 2px;
+}
+.choice-text small {
+  color: var(--text-3);
+  font-size: var(--type-caption);
+}

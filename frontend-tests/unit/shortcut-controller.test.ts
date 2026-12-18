@@ -81,17 +81,20 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("global shortcut routing", () => {
-  it("selects on the pointer display and reuses only an existing region", async () => {
+  it("draws on the pointer display, and Start follows the Home switch", async () => {
     const app = setup();
     const stop = await app.controller.listen();
     app.trigger("select");
-    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(false, monitor));
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("drawn", monitor));
     app.trigger("continue");
-    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(true, monitor));
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("find", monitor));
     expect(app.invoke).toHaveBeenCalledWith("get_translation_shortcut_target");
+    app.snapshot.settings = { ...app.snapshot.settings, findSubtitles: false };
+    app.trigger("continue");
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("last", monitor));
     app.noSavedArea();
     app.trigger("continue");
-    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(false, monitor));
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("drawn", monitor));
     stop();
     expect(app.stop).toHaveBeenCalledOnce();
   });

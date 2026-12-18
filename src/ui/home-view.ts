@@ -21,6 +21,7 @@ import "./language-pair-picker";
 import "./usage-statistics";
 import { SETUP_DONE_KEY } from "./setup-plan";
 import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
+import { acknowledgeFindHint, showsFindHint } from "./find-subtitles-hint";
 import type { LanguageSide } from "./language-search";
 
 export function renderToastMessage(text: string, snapshot: UiSnapshot) {
@@ -40,11 +41,12 @@ export function renderToastMessage(text: string, snapshot: UiSnapshot) {
 interface HomeActions {
   onInstallReader(): void;
   onDismissReader(): void;
-  onCaptureBorderAcknowledged(): void;
+  onHintAcknowledged(): void;
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
   onStartSaved(): void;
+  onFindSubtitles(enabled: boolean): void;
   onReport(): void;
   onStopAndRepair(): void;
 }
@@ -117,11 +119,15 @@ export function renderHome(
   const selecting = snapshot.busy === "selecting";
   const busy = presentation.actionIcon === "spinner";
   const locked = snapshot.settingsRead !== "ready" || (!selecting && isSessionLocked(snapshot));
-  const hasSavedArea = presentation.action === "start" && snapshot.region !== null;
+  const starting = presentation.action === "start";
+  const finds = snapshot.settings.findSubtitles;
+  const hasLastAreas = starting && snapshot.lastAreas === true;
   const shortcuts = snapshot.shortcuts?.active ? snapshot.shortcuts.config : null;
   const primaryShortcut =
-    presentation.action === "start" && !selecting
-      ? shortcuts?.selectArea
+    starting && !selecting
+      ? finds
+        ? shortcuts?.startSaved
+        : shortcuts?.selectArea
       : presentation.action === "stop"
         ? shortcuts?.startSaved
         : undefined;
@@ -182,7 +188,21 @@ export function renderHome(
               </p>`
             : nothing
         }
-        <div class=${hasSavedArea ? "home-actions has-saved-area" : "home-actions"}>
+        <div class=${hasLastAreas ? "home-actions has-last-areas" : "home-actions"}>
+          ${
+            hasLastAreas
+              ? html`<button
+                  class="primary-button home-last-action"
+                  type="button"
+                  @click=${actions.onStartSaved}
+                  aria-keyshortcuts=${(!finds && shortcuts?.startSaved.replace("Ctrl+", "Control+")) || nothing}
+                  ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}
+                >
+                  ${icon("area")}<span>${t("Use last areas")}</span>
+                  ${!finds && shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.startSaved}</kbd>` : nothing}
+                </button>`
+              : nothing
+          }
           <button
             class="primary-button home-action"
             type="button"
@@ -194,8 +214,42 @@ export function renderHome(
             <span>${presentation.actionLabel}</span>
             ${primaryShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${primaryShortcut}</kbd>` : nothing}
           </button>
-          ${hasSavedArea ? html`<button class="primary-button home-saved-action" type="button" @click=${actions.onStartSaved} aria-keyshortcuts=${shortcuts?.startSaved.replace("Ctrl+", "Control+") ?? nothing} ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}>${icon("play")}<span>${t("Start with saved area")}</span>${shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.startSaved}</kbd>` : nothing}</button>` : nothing}
         </div>
+        ${
+          starting
+            ? html`<label class="home-find">
+                <span>${t("Find subtitles automatically")}</span>
+                <input
+                  class="switch"
+                  type="checkbox"
+                  role="switch"
+                  .checked=${finds}
+                  ?disabled=${locked || presentation.actionDisabled}
+                  @change=${(event: Event) =>
+                    actions.onFindSubtitles((event.target as HTMLInputElement).checked)}
+                />
+              </label>`
+            : nothing
+        }
+        ${
+          starting && showsFindHint(snapshot)
+            ? html`<p class="support-line find-hint" role="status">
+                ${t(
+                  "Press Start and Meowcal Sub finds the subtitles on your screen. You can add, move or remove areas while it runs.",
+                )}
+                <button
+                  type="button"
+                  class="link-button"
+                  @click=${() => {
+                    acknowledgeFindHint();
+                    actions.onHintAcknowledged();
+                  }}
+                >
+                  ${t("Got it")}
+                </button>
+              </p>`
+            : nothing
+        }
         ${
           showsCaptureBorderHint(snapshot)
             ? html`<p class="support-line capture-border-hint" role="status">
@@ -207,7 +261,7 @@ export function renderHome(
                   class="link-button"
                   @click=${() => {
                     acknowledgeCaptureBorderHint();
-                    actions.onCaptureBorderAcknowledged();
+                    actions.onHintAcknowledged();
                   }}
                 >
                   ${t("Got it")}

@@ -2,6 +2,8 @@ import type { AppController } from "./app-controller";
 import { errorMessage } from "./error-copy";
 import { automaticStep } from "./setup-progress";
 import type { ShortcutMonitor } from "./shortcut-controller";
+import type { StartAreas } from "./contracts";
+import { acknowledgeFindHint } from "./find-subtitles-hint";
 
 function wasCancelled(error: unknown) {
   return (
@@ -33,11 +35,13 @@ export class TranslationPreparation {
     });
   }
 
-  async start(shortcutMonitor?: ShortcutMonitor) {
+  async start(shortcutMonitor?: ShortcutMonitor, areas?: StartAreas) {
     const { invoke, isBrowserMode } = window.TauriBridge;
     const native = !isBrowserMode();
     const requestId = crypto.randomUUID();
     this.request = requestId;
+    // Starting this way once is as good as reading what it does.
+    if (areas === "find") acknowledgeFindHint();
     this.home.publish({
       busy: "warming",
       startStep: undefined,
@@ -47,7 +51,7 @@ export class TranslationPreparation {
       readerSession: undefined,
     });
     try {
-      if (native) await invoke("prepare_translation", { requestId, shortcutMonitor });
+      if (native) await invoke("prepare_translation", { requestId, shortcutMonitor, areas });
       if (this.request !== requestId) return;
       try {
         await this.home.saveSettings(true);
@@ -87,7 +91,7 @@ export class TranslationPreparation {
       }
       if (this.request !== requestId) return;
       this.home.publish({ busy: "starting" });
-      if (native) await invoke("start_translation", { requestId });
+      if (native) await invoke("start_translation", { requestId, areas });
       else await invoke("start_translation");
       if (this.request === requestId && this.home.current().busy === "starting")
         this.home.publish({ running: true, busy: "idle", notice: "Translation started" });

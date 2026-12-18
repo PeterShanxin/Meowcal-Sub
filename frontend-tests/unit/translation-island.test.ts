@@ -237,3 +237,72 @@ it("samples a damped spring with strictly increasing times and a settled endpoin
   expect(islandTiming(false, true).duration).toBe(260);
   for (const collapse of [true, false]) expect(islandTiming(true, collapse).duration).toBe(0);
 });
+
+describe("area suggestions and empty states", () => {
+  const quiet = { kind: "quietArea", id: 3 } as const;
+
+  it("says nothing about areas until their count is known", () => {
+    expect(started().view(0).kind).toBe("waiting");
+  });
+
+  it("explains an empty session by whether Meowcal is finding areas", () => {
+    const island = started();
+    island.areas(0, true);
+    expect(island.view(0).kind).toBe("finding");
+    island.areas(0, false);
+    expect(island.view(0).kind).toBe("noAreas");
+    island.areas(1, false);
+    expect(island.view(0).kind).toBe("waiting");
+  });
+
+  it("shows a suggestion until it expires", () => {
+    const island = started();
+    island.suggest(quiet, 100);
+    expect(island.view(100)).toEqual({ kind: "suggestion", suggestion: quiet, nextTick: 12_000 });
+    expect(island.view(5100)).toMatchObject({ kind: "suggestion", nextTick: 7000 });
+    expect(island.view(12_100).kind).toBe("waiting");
+  });
+
+  it("shows a suggestion only while a session runs", () => {
+    const island = new TranslationIsland();
+    island.visibility(true);
+    island.suggest(quiet, 0);
+    expect(island.view(0).kind).toBe("hidden");
+    const running = started();
+    running.interrupt(1);
+    running.suggest(quiet, 0);
+    expect(running.view(0).kind).toBe("interrupted");
+    running.dismissSuggestion();
+  });
+
+  it("puts a suggestion above the empty-area face but not above the language pair", () => {
+    const island = new TranslationIsland();
+    island.visibility(true);
+    island.start(session, 0);
+    island.areas(0, true);
+    island.suggest({ kind: "repeatedDelete", region: { x: 1, y: 2, width: 3, height: 4 } }, 0);
+    expect(island.view(0).kind).toBe("started");
+    expect(island.view(2400).kind).toBe("suggestion");
+  });
+
+  it("drops a suggestion when dismissed or when the island is hidden", () => {
+    const island = started();
+    island.suggest(quiet, 0);
+    island.dismissSuggestion();
+    expect(island.view(0).kind).toBe("waiting");
+    island.suggest(quiet, 0);
+    island.visibility(false);
+    island.visibility(true);
+    island.start({ ...session, sessionId: 2 }, -2400);
+    expect(island.view(0).kind).toBe("waiting");
+  });
+
+  it("drops a quiet-area suggestion once no area is left", () => {
+    const island = started();
+    island.suggest(quiet, 0);
+    island.areas(2, false);
+    expect(island.view(0).kind).toBe("suggestion");
+    island.areas(0, false);
+    expect(island.view(0).kind).toBe("noAreas");
+  });
+});

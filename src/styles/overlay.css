@@ -47,6 +47,8 @@ body {
     /* Enable pointer events for dragging/resizing */
     pointer-events: auto;
     cursor: move;
+    /* The wrapper carries the session's show, hide and fade states. */
+    opacity: inherit;
 
     /* A dark inner hairline keeps the ice line visible over bright video. No
        outer glow: it reads as noise. */
@@ -63,31 +65,140 @@ body {
 }
 
 /* Disable smooth transitions during drag/resize for instant feedback */
-.capture-frame.dragging {
+.capture-frames.dragging .capture-frame {
     transition: opacity 0.5s ease-out, border-color 0.2s ease;
 }
 
 /* Startup/teardown animations */
-.capture-frame.entering {
+.capture-frames.entering .capture-frame {
     opacity: 0;
     pointer-events: none;
 }
 
-.capture-frame.exiting {
+.capture-frames.exiting .capture-frame {
     opacity: 0;
     pointer-events: none;
 }
 
 /* Faded state - invisible until the pointer comes back */
-.capture-frame.faded {
+.capture-frames.faded .capture-frame {
     opacity: 0;
     pointer-events: none;
 }
 
 /* Reappear animation when hovering near */
-.capture-frame.faded:hover {
+.capture-frames.faded .capture-frame:hover {
     opacity: 1;
     pointer-events: auto;
+}
+
+/* The wrapper is only a state holder: it has no box of its own to click. */
+.capture-frames {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.capture-frames:is(.hidden, .faded, .entering, .exiting) .capture-frame {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* An area Meowcal found is dashed until the user makes it theirs. */
+.capture-frame[data-origin="found"] {
+    border-style: dashed;
+}
+
+/* A frame that Meowcal just added brightens once so the eye finds it. */
+.capture-frame.arriving {
+    animation: frame-arrive 0.7s ease-out;
+}
+
+@keyframes frame-arrive {
+    from { border-color: var(--frame-active-line); box-shadow: 0 0 0 4px rgba(232, 238, 247, 0.22); }
+}
+
+/* The frames a plate or a suggestion is about. The others step back. */
+.capture-frames[data-linking] .capture-frame:not([data-linked]) {
+    border-color: rgba(232, 238, 247, 0.22);
+}
+
+.capture-frame[data-linked] {
+    border-color: var(--frame-active-line);
+    background: rgba(157, 184, 255, 0.1);
+}
+
+.frame-remove {
+    position: absolute;
+    top: -30px;
+    right: -2px;
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+    display: none;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--surface-menu);
+    color: var(--text-1);
+}
+
+.capture-frame[data-tools-inside] .frame-remove {
+    top: 6px;
+    right: 6px;
+}
+
+.capture-frame[data-near] .frame-remove,
+.frame-remove:focus-visible {
+    display: block;
+}
+
+.frame-remove:hover {
+    color: var(--danger);
+}
+
+.frame-remove:focus-visible {
+    outline: 2px solid var(--accent);
+}
+
+/* Drawing a new area: the whole screen takes the pointer until it ends. */
+#area-draw {
+    position: absolute;
+    inset: 0;
+    pointer-events: auto;
+    cursor: crosshair;
+    background: rgba(0, 0, 0, 0.28);
+}
+
+#area-draw[hidden] {
+    display: none;
+}
+
+.area-draw-box {
+    position: absolute;
+    border: var(--frame-border) solid var(--frame-active-line);
+    border-radius: var(--frame-radius);
+    background: rgba(157, 184, 255, 0.12);
+}
+
+.area-draw-box[data-small] {
+    border-style: dashed;
+    opacity: 0.6;
+}
+
+.area-draw-hint {
+    position: absolute;
+    left: 50%;
+    top: 96px;
+    translate: -50% 0;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface-menu);
+    color: var(--text-1);
+    font-size: 13px;
+    pointer-events: none;
 }
 
 /* =============================================================================
@@ -153,11 +264,34 @@ body {
     box-sizing: border-box;
 }
 
-.subtitle-container.dragging {
+/* A plate over its area fills it, with the lines in the middle. */
+.subtitle-container[data-covers] {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+/* Merged areas stack their lines; a hairline keeps them apart. */
+.plate-lines .subtitle-text:not([hidden]) ~ .subtitle-text:not([hidden]) {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--plate-edge);
+}
+
+/* Where a dragged plate would join, and the plate about to join it. */
+.subtitle-container[data-drop] {
+    box-shadow: 0 0 0 2px #9db8ff, inset 0 1px 0 var(--plate-sheen);
+}
+
+.subtitle-container[data-merging] {
+    opacity: 0.72;
+}
+
+.capture-frames.dragging ~ #subtitle-plates .subtitle-container {
     transition: opacity 0.3s ease;
 }
 
-.subtitle-container.exiting {
+#subtitle-plates.exiting .subtitle-container {
     opacity: 0;
     transform: translateY(6px);
     pointer-events: none;

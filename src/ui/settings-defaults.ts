@@ -49,6 +49,7 @@ export const defaultSettings: AppSettings = {
     showInScreenCapture: false,
     lightBackground: false,
     plateOpacity: 78,
+    plateInitialPosition: "below",
   },
   translation: {
     enableLocalEngine: true,
@@ -62,6 +63,7 @@ export const defaultSettings: AppSettings = {
     localEngine: { model: null, timeoutMs: 30000, cpuOnly: false },
     ocr: defaultOcr,
   },
+  findSubtitles: true,
   minimizeToTray: true,
   appearance: defaultAppearance,
   autoCheckUpdates: true,

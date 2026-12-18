@@ -683,5 +683,16 @@
   "Use an https address, or http only for this PC.": "请使用 https 地址；http 只能用于本机地址。",
   "The provider refused the key or the model.": "服务商拒绝了这个密钥或模型。",
   "The provider is limiting requests. Try again later.": "服务商正在限制请求，请稍后再试。",
-  "Couldn’t reach the provider.": "无法连接服务商。"
+  "Couldn’t reach the provider.": "无法连接服务商。",
+  "Start translation": "开始翻译",
+  "Use last areas": "使用上次区域",
+  "Find subtitles automatically": "自动寻找字幕",
+  "Press Start and Meowcal Sub finds the subtitles on your screen. You can add, move or remove areas while it runs.": "点「开始翻译」后，妙影会自己找到屏幕上的字幕。翻译过程中可以随时添加、移动或删除区域。",
+  "Subtitle position": "字幕位置",
+  "Where subtitles first appear": "翻译浮窗初始位置",
+  "Subtitles you drag stay where you put them.": "你拖动过的字幕会留在原处。",
+  "Below the subtitle area": "字幕区域下方",
+  "Above the subtitle area": "字幕区域上方",
+  "Over the subtitle area": "覆盖字幕区域",
+  "Hides the original subtitles": "会挡住原字幕"
 }
