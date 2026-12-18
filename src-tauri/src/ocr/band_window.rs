@@ -7,6 +7,16 @@ use std::collections::VecDeque;
 pub(super) const WINDOW_MS: u64 = 90_000;
 /// Brief spatial noise must not demote an established subtitle band.
 const SCATTER_HOLD_MS: u64 = 2_000;
+/// How far back position stability is judged. Turnover keeps the full window,
+/// but position does not: stray scene text recognised on the subtitle row
+/// widens a few readings, and judged over the full window those readings kept
+/// real dialogue muted for up to ninety seconds after the strays stopped.
+/// Text that genuinely moves still scatters within this span.
+pub(super) const SCATTER_WINDOW_MS: u64 = 15_000;
+/// Fewest readings scatter is judged on, reaching back past the recent span
+/// when needed. Scene text that turns up only now and then would otherwise be
+/// judged on one or two readings, which can never scatter.
+pub(super) const SCATTER_MIN_READINGS: usize = 8;
 
 #[derive(Debug)]
 struct Observation {
@@ -118,12 +128,18 @@ impl TrackedBand {
 
     pub(super) fn stats(&self, frame_interval_ms: u64) -> BandStats {
         let observations: Vec<&Observation> = self.window.iter().collect();
-        let lefts: Vec<f32> = observations.iter().map(|o| o.left).collect();
-        let centres: Vec<f32> = observations
+        let newest_ms = observations.last().map_or(0, |o| o.at_ms);
+        let within_span = observations
             .iter()
-            .map(|o| (o.left + o.right) / 2.0)
+            .filter(|o| newest_ms.saturating_sub(o.at_ms) <= SCATTER_WINDOW_MS)
+            .count();
+        let take = within_span.max(SCATTER_MIN_READINGS);
+        let recent: Vec<&&Observation> = observations[observations.len().saturating_sub(take)..]
+            .iter()
             .collect();
-        let rights: Vec<f32> = observations.iter().map(|o| o.right).collect();
+        let lefts: Vec<f32> = recent.iter().map(|o| o.left).collect();
+        let centres: Vec<f32> = recent.iter().map(|o| (o.left + o.right) / 2.0).collect();
+        let rights: Vec<f32> = recent.iter().map(|o| o.right).collect();
         let cues = usize::from(observations.first().is_some_and(|o| o.cue > 0))
             + observations
                 .windows(2)

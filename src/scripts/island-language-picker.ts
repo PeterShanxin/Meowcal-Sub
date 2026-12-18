@@ -145,12 +145,14 @@ export function setupLanguagePicker(
 
   return function paint(view: ReturnType<TranslationIsland["view"]>) {
     const kind = view.kind;
-    pairButton.hidden = kind !== "controls" && kind !== "waiting";
+    const pairShown =
+      kind === "controls" || kind === "waiting" || (view.kind === "slow" && !view.compact);
+    pairButton.hidden = !pairShown;
     if (!picker.hidden && kind !== "picker") controls.dismiss();
     picker.hidden = kind !== "picker";
     pairButton.setAttribute("aria-expanded", String(!picker.hidden));
     if (pairButton.hidden) pairButton.classList.remove("flash");
-    if (view.kind === "controls" || view.kind === "waiting") {
+    if (pairShown && "source" in view) {
       const source = languageLabel(view.source),
         target = languageLabel(view.target);
       pairButton.firstElementChild!.textContent = source;

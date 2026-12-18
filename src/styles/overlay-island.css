@@ -127,6 +127,54 @@
     sans-serif;
   text-align: center;
 }
+/* A slow computer: an amber notice ahead of the usual controls. */
+.island-face[data-kind="slow"] {
+  padding: 5px 7px 5px 12px;
+}
+.island-face[data-kind="slow"] .island-row {
+  gap: 3px;
+}
+.island-face[data-kind="slow"] .island-alert {
+  order: -2;
+  margin-right: 5px;
+  background: var(--warning);
+  color: var(--island-bg);
+}
+.island-face[data-kind="slow"] .island-message {
+  order: -1;
+  min-width: 0;
+  margin-right: 6px;
+  text-wrap: balance;
+}
+.island-face[data-kind="slow"] .island-meta {
+  padding: 0 6px 0 8px;
+}
+.island-face[data-kind="slow"].compact {
+  padding: 7px 12px;
+}
+.island-face[data-kind="slow"].compact .island-row {
+  gap: 0;
+}
+/* Too narrow for one line: the latency goes first, then the notice takes its own row. */
+.island-face[data-kind="slow"].narrow .island-meta {
+  display: none;
+}
+.island-face[data-kind="slow"].stack .island-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 4px;
+}
+.island-face[data-kind="slow"].stack .island-message {
+  flex: 1 0 calc(100% - 24px);
+  margin-right: 0;
+}
+/* Faded, the notice stands alone. */
+.island-face[data-kind="slow"].compact .island-meta {
+  display: none;
+}
+.island-face[data-kind="slow"].compact .island-message {
+  margin-right: 0;
+}
 .island-home {
   display: block;
   margin: 10px 0 0 auto;

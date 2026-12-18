@@ -117,6 +117,10 @@ export const overlayMessages = {
   "overlay.light": { en: "Light", "zh-CN": "浅色" },
   "overlay.interrupted": { en: "Translation is interrupted.", "zh-CN": "翻译已中断。" },
   "overlay.engineStopped": { en: "Translation engine stopped.", "zh-CN": "翻译引擎已停止。" },
+  "overlay.slow": {
+    en: "Translation is slow. Closing other apps helps.",
+    "zh-CN": "翻译较慢，关掉其他程序会快一些。",
+  },
   "overlay.waiting": { en: "Waiting for subtitles…", "zh-CN": "正在等待字幕…" },
   "overlay.preparing": { en: "Loading the translation model…", "zh-CN": "正在加载翻译模型…" },
   "overlay.seconds": { en: "{seconds} s", "zh-CN": "{seconds} 秒" },

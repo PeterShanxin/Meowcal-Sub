@@ -43,6 +43,10 @@ pub(crate) struct TranslationPayload {
     /// Hardware Core translated this line on: `cpu`, `gpu` or `npu`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub acceleration: Option<String>,
+    /// The engine needed at least `SLOW_TRANSLATION` for this translated line.
+    /// The line is still shown; the island tells the viewer the computer is slow.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub slow: bool,
 }
 
 impl TranslationPayload {
@@ -132,6 +136,7 @@ impl TranslationPayload {
             model_ms: 0,
             total_ms: 0,
             acceleration: None,
+            slow: false,
         }
     }
 }

@@ -170,7 +170,7 @@ packaged executable's PE machine type is `0x8664`, so it is genuinely x64 rather
 than an ARM64 binary carrying x64 file names.
 
 The same file records the second half of the answer: an x64 Rust test binary
-*executes* on that host under Windows emulation. That is what lets CI keep the
+_executes_ on that host under Windows emulation. That is what lets CI keep the
 x64 coverage the hosted runners used to provide instead of trading it for ARM64
 coverage. Emulation runs one way only, so the reverse does not hold and an x64
 host cannot stand in for this one.
@@ -217,3 +217,18 @@ still within its reading time. The cue counts and latency
 results behind them are recorded in
 [pull request #315](https://github.com/PeterShanxin/Meowcal-Sub/pull/315);
 these images are not throughput or accuracy evidence by themselves.
+
+The [slow-translation notice](2026-12-18-slow-notice-after.png) screenshots,
+with the [faded](2026-12-18-slow-notice-after-faded.png) and
+[Porcelain](2026-12-18-slow-notice-after-light.png)
+([faded](2026-12-18-slow-notice-after-light-faded.png)) variants and the
+[previous island](2026-12-18-slow-notice-before.png), and the 420-pixel
+[narrow layout](2026-12-18-slow-notice-narrow-after.png) beside its
+[clipped predecessor](2026-12-18-slow-notice-narrow-before.png), show the overlay in
+Chromium after authored lines marked slow, using the browser-test fixture.
+They show layout only. The [native WebView2 notice](2026-12-18-vm-slow-notice-on.png)
+and the [same line after it cleared](2026-12-18-vm-slow-notice-off.png) come from
+a Windows 10 22H2 x64 virtual machine (4 vCPU, 8 GB) running the portable build
+on CPU with the translation engine held to one core, over an authored test
+window. The per-line timings are in
+[pull request #611](https://github.com/PeterShanxin/Meowcal-Sub/pull/611).

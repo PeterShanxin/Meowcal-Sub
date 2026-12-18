@@ -137,3 +137,37 @@ fn scatter_grace_restarts_after_blanks_and_ocr_outages() {
         assert_eq!(band.settled, Some(Verdict::Scattered));
     }
 }
+
+#[test]
+fn scene_text_seen_now_and_then_is_still_judged_on_enough_readings() {
+    // Two readings at a time, twelve seconds apart, hopping between the two
+    // ends of the row. The last two agree, so judged on the recent span alone
+    // this would hold position; the floor reaches back far enough to see it
+    // wander.
+    let mut band = TrackedBand::new(1000.0, INTERVAL);
+    for (index, left) in [0.0, 0.0, 1600.0, 1600.0, 0.0, 0.0, 1600.0, 1600.0]
+        .iter()
+        .enumerate()
+    {
+        band.record(1000.0, *left, left + 200.0, "SALE", index as u64 * 12_000);
+    }
+    assert!(band.stats(INTERVAL).centre_scatter > 0.15 * 1832.0);
+}
+
+#[test]
+fn position_is_judged_on_the_recent_span_once_it_holds_enough_readings() {
+    let mut band = TrackedBand::new(1000.0, INTERVAL);
+    for frame in 0..40 {
+        let left = if frame % 2 == 0 { 0.0 } else { 1600.0 };
+        band.record(1000.0, left, left + 200.0, "SALE", frame * INTERVAL);
+    }
+    let settled_from = 40 * INTERVAL + SCATTER_WINDOW_MS;
+    for frame in 0..80 {
+        record(
+            &mut band,
+            "Please wait here",
+            settled_from + frame * INTERVAL,
+        );
+    }
+    assert_eq!(band.stats(INTERVAL).centre_scatter, 0.0);
+}

@@ -13,6 +13,7 @@ import {
 } from "./island-motion";
 import { playFarewell } from "./island-farewell";
 import { anchor, anchorTop } from "./island-anchor";
+import { paintLatency } from "./island-latency";
 
 const dot = { width: 12, height: 12 };
 
@@ -69,18 +70,32 @@ export async function setupIsland({
     setupStylePanel(face, model, render, subtitleStyle),
     setupAreaActions(face, model, areas, render),
   ];
+  // Too narrow for one line, the latency goes first, then the notice takes its own row.
+  function fitSlowNotice() {
+    face.classList.remove("narrow", "stack");
+    if (face.dataset.kind !== "slow" || face.classList.contains("compact")) return;
+    for (const step of ["narrow", "stack"]) {
+      if (message.offsetHeight <= parseFloat(getComputedStyle(message).lineHeight) * 1.5) return;
+      face.classList.add(step);
+    }
+  }
   function paint(view) {
     const kind = view.kind;
     const stacked = ["failed", "interrupted", "engineStopped"].includes(kind);
-    const tools = ["started", "controls", "waiting", "finding", "noAreas"].includes(kind);
+    // A slow computer keeps the full controls; faded, it shrinks to the notice.
+    const slow = kind === "slow";
+    const tools =
+      ["started", "controls", "waiting", "finding", "noAreas"].includes(kind) ||
+      (slow && !view.compact);
     const suggesting = kind === "suggestion";
     face.dataset.kind = kind;
     paintPanels.forEach((paintPanel) => paintPanel(view));
     find(".island-row").hidden = kind === "picker" || kind === "style";
     face.classList.toggle("stacked", stacked);
+    face.classList.toggle("compact", slow && view.compact);
     find(".island-orbit").style.display = kind === "preparing" || kind === "finding" ? "" : "none";
     find(".island-row > .island-arrow").style.display = kind === "started" ? "" : "none";
-    find(".island-alert").hidden = !stacked;
+    find(".island-alert").hidden = !stacked && !slow;
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
     cancel.hidden = kind !== "preparing";
     home.hidden = !stacked;
@@ -105,26 +120,7 @@ export async function setupIsland({
     } else if (kind !== "controls" && kind !== "picker") {
       setText(message, kind === "failed" ? describeError(view.message).text : t(`overlay.${kind}`));
     }
-    time.hidden = view.latency === undefined && view.seconds === undefined;
-    setText(
-      time,
-      time.hidden
-        ? ""
-        : view.latency === undefined
-          ? t("overlay.seconds", { seconds: view.seconds })
-          : t("overlay.latencySeconds", { seconds: (view.latency / 1000).toFixed(1) }),
-    );
-    backend.hidden = view.latency === undefined || !view.acceleration;
-    setText(backend, backend.hidden ? "" : t(`overlay.backend.${view.acceleration}`));
-    time.setAttribute("role", view.latency === undefined ? "timer" : "img");
-    if (view.latency !== undefined) {
-      time.title = t("overlay.recentLatency");
-      const label = `${time.title}, ${time.textContent}`;
-      time.setAttribute("aria-label", backend.hidden ? label : `${backend.textContent}, ${label}`);
-    } else {
-      time.removeAttribute("title");
-      time.removeAttribute("aria-label");
-    }
+    paintLatency(time, backend, view);
     const reason = model.changeError;
     error.hidden = !exitError && !reason;
     setText(
@@ -181,6 +177,7 @@ export async function setupIsland({
           face.style.maxHeight = `${Math.max(42, r.y - 18, innerHeight - r.y - r.height - 22)}px`;
         }
       }
+      fitSlowNotice();
       next = { width: face.offsetWidth, height: face.offsetHeight };
       if (!place(next)) {
         // A panel that cannot be placed gives way to the controls that opened it.

@@ -221,6 +221,49 @@ describe("translation island", () => {
     island.translation(line(3, 700));
     expect(island.view(7, true).kind).toBe("interrupted");
   });
+  // Issue #605: slow lines are shown in full, and the island says why they lag.
+  it("turns into a slow notice after two slow lines in the last five, and back", () => {
+    const island = started();
+    const slowLine = (captureId: number) => ({ ...line(captureId, 6200), slow: true });
+    island.translation(slowLine(1));
+    expect(island.view(0).kind).toBe("controls");
+    island.translation({ sessionId: 1, captureId: 2, displayState: "engineSlow" });
+    expect(island.view(0)).toEqual({
+      kind: "slow",
+      source: "ja-JP",
+      target: "zh-CN",
+      latency: 6200,
+      acceleration: undefined,
+      compact: false,
+    });
+    expect(island.view(0, true)).toMatchObject({ kind: "slow", compact: true });
+    island.openStyle(0);
+    expect(island.view(0).kind).toBe("style");
+    island.closePanel();
+    island.openPicker(0);
+    expect(island.view(0).kind).toBe("picker");
+    island.closePanel();
+    for (const captureId of [3, 4, 5]) island.translation(line(captureId, 900));
+    expect(island.view(0).kind).toBe("slow");
+    island.translation(line(6, 900));
+    expect(island.view(0).kind).toBe("controls");
+    expect(island.view(0, true).kind).toBe("hidden");
+  });
+  it("shows the slow notice when the first lines all time out", () => {
+    const island = started();
+    for (const captureId of [1, 2])
+      island.translation({ sessionId: 1, captureId, displayState: "engineSlow" });
+    expect(island.view(0)).toMatchObject({ kind: "slow", latency: undefined });
+  });
+  it("forgets slow lines when the languages change", () => {
+    const island = started();
+    island.translation({ ...line(1, 6000), slow: true });
+    island.translation({ ...line(2, 6000), slow: true });
+    expect(island.view(0).kind).toBe("slow");
+    island.replace({ ...session, sessionId: 2, targetLanguage: "en-US" });
+    island.translation({ ...line(3, 800, 2) });
+    expect(island.view(0).kind).toBe("controls");
+  });
 });
 it("samples a damped spring with strictly increasing times and a settled endpoint", () => {
   const { easing, duration } = springCurve();

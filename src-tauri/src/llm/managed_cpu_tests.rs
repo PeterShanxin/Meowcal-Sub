@@ -33,26 +33,59 @@ async fn managed_cpu_accepts_a_slow_first_answer_with_or_without_history() {
     }
 }
 
+// Issue #605: a CPU line that needs longer than five seconds used to be
+// abandoned and shown as untranslated. It now finishes and is shown.
+#[tokio::test(start_paused = true)]
+async fn managed_cpu_finishes_a_line_that_takes_longer_than_five_seconds() {
+    use crate::pipeline_deadline::{await_within_deadline, engine_deadline, SlotOutcome};
+
+    let config = managed_cpu_config();
+    let deadline = engine_deadline(&config.local_engine);
+    let backend = TestBackend {
+        id: BackendId::LocalEngine,
+        available: true,
+        ready_state: ReadyState::Ready,
+        response: Ok("We will take the bus home tomorrow.".into()),
+        delay_ms: 7_000,
+    };
+    let manager =
+        TranslationManager::with_backends(config, vec![Box::new(backend)], Arc::default(), 500);
+    let (_stop, mut stop_rx) = tokio::sync::watch::channel(false);
+    let outcome = await_within_deadline(
+        manager.translate_with_fallback("明天我们坐公共汽车回家。", "zh-CN", "en-US"),
+        deadline,
+        &mut stop_rx,
+    )
+    .await;
+
+    let SlotOutcome::Finished(result) = outcome else {
+        panic!("a seven-second CPU line missed its deadline")
+    };
+    assert_eq!(result.display_state, TranslationDisplayState::Translated);
+    assert_eq!(result.translated, "We will take the bus home tomorrow.");
+}
+
+// Real time: the attempt budget runs on std::time::Instant, which paused
+// tokio time does not move, so a paused clock would let the hung attempt retry.
 #[tokio::test]
 async fn expired_cpu_request_leaves_the_next_answer_for_the_next_cue() {
     use crate::llm::translation_attempt::test_fixtures::{ScriptedBackend, ScriptedStep};
-    use crate::pipeline_deadline::{await_within_deadline, SlotOutcome, TRANSLATION_DEADLINE};
+    use crate::pipeline_deadline::{await_within_deadline, engine_deadline, SlotOutcome};
 
     let backend = ScriptedBackend::new(
         BackendId::LocalEngine,
         vec![ScriptedStep::Hang, ScriptedStep::Ok("Good morning.".into())],
     );
     let calls = Arc::clone(&backend.calls);
-    let manager = TranslationManager::with_backends(
-        managed_cpu_config(),
-        vec![Box::new(backend)],
-        Arc::default(),
-        500,
-    );
+    let mut config = managed_cpu_config();
+    config.local_engine.timeout_ms = 5_000;
+    let deadline = engine_deadline(&config.local_engine);
+    let manager =
+        TranslationManager::with_backends(config, vec![Box::new(backend)], Arc::default(), 500);
     let (_stop, mut stop_rx) = tokio::sync::watch::channel(false);
     let expired = await_within_deadline(
         manager.translate_with_fallback("这句话很长。", "zh-CN", "en-US"),
-        TRANSLATION_DEADLINE,
+        deadline,
         &mut stop_rx,
     )
     .await;
@@ -76,7 +109,7 @@ async fn expired_cpu_request_leaves_the_next_answer_for_the_next_cue() {
 #[tokio::test]
 #[ignore = "requires a release build and an isolated installed CPU engine"]
 async fn native_cpu_timeout_recovery() {
-    use crate::pipeline_deadline::{await_within_deadline, SlotOutcome, TRANSLATION_DEADLINE};
+    use crate::pipeline_deadline::{await_within_deadline, engine_deadline, SlotOutcome};
 
     let root =
         std::env::var_os("MEOWCAL_CPU_TEST_STORE").expect("set an isolated Core storage root");
@@ -99,6 +132,9 @@ async fn native_cpu_timeout_recovery() {
     config.allow_mock_fallback = false;
     config.local_engine.managed_runtime = Some(ready.managed_config.unwrap());
     config.local_engine.model = Some(ready.model);
+    // Keep the old five-second line deadline so long cues still time out for real.
+    config.local_engine.timeout_ms = 5_000;
+    let deadline = engine_deadline(&config.local_engine);
     let backend = LocalEngineBackend::new(config.local_engine.clone());
     let manager =
         TranslationManager::with_backends(config, vec![Box::new(backend)], Arc::default(), 2500);
@@ -109,7 +145,7 @@ async fn native_cpu_timeout_recovery() {
             let start = Instant::now();
             let outcome = await_within_deadline(
                 manager.translate_with_fallback(&text, "zh-CN", "en-US"),
-                TRANSLATION_DEADLINE,
+                deadline,
                 &mut receiver,
             )
             .await;
