@@ -9,11 +9,12 @@ static MAIN_PAGE_READY: AtomicBool = AtomicBool::new(false);
 static MAIN_STARTUP_ALLOWED: AtomicBool = AtomicBool::new(false);
 static RESTORED: OnceLock<Placement> = OnceLock::new();
 pub(crate) const STABLE_FOR: Duration = Duration::from_millis(25);
+type Bounds = (PhysicalSize<u32>, PhysicalPosition<i32>);
 
 #[derive(Clone, Copy)]
 pub(crate) struct Placement {
     at: Instant,
-    bounds: Option<(PhysicalSize<u32>, PhysicalPosition<i32>)>,
+    bounds: Option<Bounds>,
 }
 
 impl Placement {
@@ -31,10 +32,14 @@ impl Placement {
         }
     }
 
-    pub(crate) fn stable_since(&self, previous: &Self) -> bool {
-        self.bounds.is_some()
-            && self.bounds == previous.bounds
-            && self.at.duration_since(previous.at) >= STABLE_FOR
+    /// Keep the newest observation even if the pair was too close
+    /// together to establish stability or the window could not be read.
+    pub(crate) fn advance(&mut self, next: Self) -> (Option<Bounds>, Option<Bounds>) {
+        let last = std::mem::replace(self, next);
+        let previous = last
+            .bounds
+            .filter(|_| next.at.duration_since(last.at) >= STABLE_FOR);
+        (previous, next.bounds)
     }
 }
 
@@ -97,16 +102,39 @@ mod tests {
             bounds: Some((PhysicalSize::new(width, 600), PhysicalPosition::new(x, 50))),
         };
         let first = read(0, 800, -900);
-        assert!(!read(24, 800, -900).stable_since(&first));
-        assert!(read(25, 800, -900).stable_since(&first));
-        assert!(!read(100, 801, -900).stable_since(&first));
-        assert!(!read(100, 800, -899).stable_since(&first));
+        let stable = |mut last: Placement, next| {
+            let (previous, current) = last.advance(next);
+            current.is_some() && current == previous
+        };
+        assert!(!stable(first, read(24, 800, -900)));
+        assert!(stable(first, read(25, 800, -900)));
+        assert!(!stable(first, read(100, 801, -900)));
+        assert!(!stable(first, read(100, 800, -899)));
         let missing = Placement { at, bounds: None };
-        assert!(!read(100, 800, -900).stable_since(&missing));
-        assert!(!Placement {
-            at: at + STABLE_FOR,
-            bounds: None
-        }
-        .stable_since(&missing));
+        assert!(!stable(missing, read(100, 800, -900)));
+        assert!(!stable(
+            missing,
+            Placement {
+                at: at + STABLE_FOR,
+                bounds: None
+            }
+        ));
+    }
+
+    #[test]
+    fn compare_only_the_last_two_samples_even_after_a_short_or_failed_read() {
+        let start = Instant::now();
+        let bounds = (PhysicalSize::new(800, 600), PhysicalPosition::new(-900, 50));
+        let sample = |ms, bounds| Placement {
+            at: start + Duration::from_millis(ms),
+            bounds,
+        };
+        let visible = Some(bounds);
+        let mut last = sample(0, visible);
+        assert_eq!(last.advance(sample(24, visible)), (None, visible));
+        assert_eq!(last.advance(sample(25, visible)), (None, visible));
+        assert_eq!(last.advance(sample(50, None)), (visible, None));
+        assert_eq!(last.advance(sample(75, visible)), (None, visible));
+        assert_eq!(last.advance(sample(100, visible)), (visible, visible));
     }
 }

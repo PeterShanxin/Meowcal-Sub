@@ -209,14 +209,13 @@ pub(crate) fn show_main_if_ready(app: &AppHandle) {
                 return;
             }
             tauri::async_runtime::spawn(async move {
-                let mut previous = restored;
+                let mut placement = restored;
                 for _ in 0..80 {
-                    let current = Placement::read(&window);
-                    if current.stable_since(&previous) {
+                    let (previous, current) = placement.advance(Placement::read(&window));
+                    if current.is_some() && current == previous {
                         let _ = window.show();
                         return;
                     }
-                    previous = current;
                     tokio::time::sleep(STABLE_FOR).await;
                 }
                 let _ = window.show();
