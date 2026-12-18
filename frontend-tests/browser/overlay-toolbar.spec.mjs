@@ -250,6 +250,10 @@ test("window activation reveals controls without a ring and Tab keeps them visib
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Japanese to Simplified Chinese" })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Add a subtitle area", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(settings).toBeFocused();
   await expect(settings).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Tab");
