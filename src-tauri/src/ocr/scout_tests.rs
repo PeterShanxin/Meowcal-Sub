@@ -270,3 +270,37 @@ fn a_block_that_loses_a_line_or_counts_is_not_a_replaced_subtitle() {
         assert!(found.is_empty(), "scan {scan} is still the same readout");
     }
 }
+
+#[test]
+fn a_subtitle_centred_in_a_window_gets_an_area_centred_on_it() {
+    // A video in a window on the left half of the screen.
+    let about = |text: &str, width: f32| line(text, 480.0 - width / 2.0, 700.0, width, 36.0);
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    scout.observe(&[about("Stay close and follow me", 380.0)], 0);
+    let found = scout.observe(&[about("Did you bring the tickets with you", 520.0)], 2_000);
+    assert_eq!(found.len(), 1);
+    let region = found[0].region;
+    assert!((region.x + region.width / 2 - 480).abs() <= 2, "{region:?}");
+    assert!(holds(
+        region,
+        &about("A longer line than any of the ones before", 640.0)
+    ));
+}
+
+#[test]
+fn text_that_keeps_its_left_edge_gets_room_to_its_right() {
+    let from_left = |text: &str, width: f32| line(text, 200.0, 700.0, width, 36.0);
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    scout.observe(&[from_left("Stay close and follow me", 380.0)], 0);
+    let found = scout.observe(
+        &[from_left("Did you bring the tickets with you", 520.0)],
+        2_000,
+    );
+    assert_eq!(found.len(), 1);
+    let region = found[0].region;
+    assert!(region.x >= 150, "{region:?}");
+    assert!(holds(
+        region,
+        &from_left("A longer line than any of the ones before", 640.0)
+    ));
+}

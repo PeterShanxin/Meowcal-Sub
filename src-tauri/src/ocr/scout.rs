@@ -89,6 +89,9 @@ struct Track {
     changes: u32,
     scans: u32,
     centred_scans: u32,
+    /// The least and greatest left edge and middle a line here has had.
+    lefts: (f32, f32),
+    middles: (f32, f32),
     max_lines: u32,
     first_ms: u64,
     last_ms: u64,
@@ -119,6 +122,13 @@ impl Track {
 
     fn centred(&self) -> bool {
         self.centred_scans * 2 > self.scans
+    }
+
+    /// The line the text is centred on, when its lines share a middle rather
+    /// than a left edge: a video in a window is seldom in the screen's middle.
+    fn own_middle(&self) -> Option<f32> {
+        (self.middles.1 - self.middles.0 <= self.lefts.1 - self.lefts.0)
+            .then_some((self.middles.0 + self.middles.1) / 2.0)
     }
 }
 
@@ -176,6 +186,8 @@ impl Scout {
                         changes: 0,
                         scans: 0,
                         centred_scans: 0,
+                        lefts: (block.left, block.left),
+                        middles: (block.centre_x(), block.centre_x()),
                         max_lines: 0,
                         first_ms: at_ms,
                         last_ms: at_ms,
@@ -212,6 +224,9 @@ impl Scout {
                 (track.line_height * 3.0 + block.line_height) / 4.0
             };
             track.max_lines = track.max_lines.max(block.lines);
+            track.lefts = (track.lefts.0.min(block.left), track.lefts.1.max(block.left));
+            let middle = block.centre_x();
+            track.middles = (track.middles.0.min(middle), track.middles.1.max(middle));
             if (block.centre_x() - width / 2.0).abs() <= CENTRED_WITHIN * width {
                 track.centred_scans += 1;
             }
@@ -327,6 +342,12 @@ fn area_for(track: &Track, width: f32, height: f32) -> CaptureRegion {
             .ceil();
         // Whole pixels on both sides keep the area centred.
         let middle = (width / 2.0).floor();
+        (middle - half, middle + half)
+    } else if let Some(middle) = track.own_middle() {
+        let half = (track.widest * 0.5 * 1.35)
+            .max((track.right - track.left) / 2.0 + line)
+            .max(0.20 * width)
+            .ceil();
         (middle - half, middle + half)
     } else {
         let left = track.left - line;
