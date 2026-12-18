@@ -29,16 +29,14 @@ function noteList(items: UpdateHighlight[]): TemplateResult {
   `;
 }
 
+/** What the available version brings, as a row under its update row. */
 export function renderUpdateNotes(version: string, notes: string | null): TemplateResult {
   const { preview, more, fixes } = getUpdateNotes(notes);
+  const heading = t("New in {version}", { version });
   return html`
-    <section class="update-notes" aria-label=${t("What's new")}>
-      ${
-        preview.length
-          ? html`<h3>${t("What's new")}</h3>
-              ${noteList(preview)}`
-          : nothing
-      }
+    <section class="list-row update-notes" aria-label=${heading}>
+      <h3>${heading}</h3>
+      ${preview.length ? noteList(preview) : nothing}
       ${
         more.length || fixes.length
           ? html`

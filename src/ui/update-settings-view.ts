@@ -47,6 +47,7 @@ export function renderUpdates(snapshot: UiSnapshot, actions: SettingsActions): T
             </p>`
           : nothing
       }
+      ${snapshot.update.kind === "available" ? renderUpdateNotes(snapshot.update.version, update.notes) : nothing}
       <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
         ${switchRow(
           t("Automatically check for updates"),
@@ -56,6 +57,5 @@ export function renderUpdates(snapshot: UiSnapshot, actions: SettingsActions): T
         )}
       </fieldset>
     </div>
-    ${snapshot.update.kind === "available" ? renderUpdateNotes(snapshot.update.version, update.notes) : nothing}
   `;
 }

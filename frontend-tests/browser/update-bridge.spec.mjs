@@ -23,7 +23,9 @@ test("Settings shows three formatted highlights and a version-specific full note
       update: { kind: "available", version: "0.9.1", notes },
     });
   }, releaseNotes);
-  const notes = page.getByRole("region", { name: "What's new" });
+  const notes = page.getByRole("region", { name: /^New in / });
+  await expect(notes).toHaveAccessibleName("New in 0.9.1");
+  await expect(notes.getByRole("heading", { name: "New in 0.9.1" })).toBeVisible();
   await expect(notes.getByRole("listitem")).toHaveCount(3);
   await expect(notes.locator(":scope > ul strong.update-note-title")).toHaveText([
     "Keep short replies and small changes.",
@@ -101,7 +103,7 @@ test("Settings formats inline emphasis in the shipped update and expands actual 
       { version, notes },
     );
   }
-  const card = page.getByRole("region", { name: "What's new" });
+  const card = page.getByRole("region", { name: /^New in / });
   await announce("0.11.0", legacy);
   await expect(card.locator("strong").filter({ hasText: /^Send$/ })).toBeVisible();
   await expect(card).not.toContainText("**Send**");
