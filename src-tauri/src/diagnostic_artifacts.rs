@@ -1,12 +1,15 @@
 //! Explicitly opted-in local OCR evidence, bounded independently from session logs.
 use crate::logging_settings;
+use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::Semaphore;
 
-const MAX_BYTES: u64 = 256 * 1024 * 1024;
+// About half an hour of normal playback on a laptop that saves every frame.
+const MAX_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
 static NEXT: AtomicU64 = AtomicU64::new(0);
 tokio::task_local! { static FRAME: (u64, u64); }
@@ -57,6 +60,9 @@ type Evidence = (serde_json::Value, Option<(Vec<u8>, u32, u32)>);
 
 pub fn record(kind: &'static str, evidence: impl FnOnce() -> Evidence) {
     if !logging_settings::verbose() {
+        if REPEATS_PRIMED.swap(false, Ordering::Relaxed) {
+            repeats().forget();
+        }
         return;
     }
     let identity = FRAME.try_with(|identity| *identity).ok();
@@ -67,36 +73,123 @@ pub fn record(kind: &'static str, evidence: impl FnOnce() -> Evidence) {
             if !logging_settings::verbose() {
                 return Ok(());
             }
-            let png = frame
-                .map(|(bgra, width, height)| encode_frame(bgra, width, height))
+            let image = frame
+                .map(|(bgra, width, height)| repeats().image(kind, bgra, width, height))
                 .transpose()?;
-            let json = serde_json::to_vec_pretty(&serde_json::json!({
+            let mut record = serde_json::json!({
                 "kind": kind, "profile": crate::app_logging::profile_label(),
                 "timestamp": timestamp, "frame": identity, "detail": detail,
-            }))
-            .map_err(io::Error::other)?;
+            });
+            if let Some(Image::Repeat(_)) = image {
+                record["imageUnchanged"] = serde_json::Value::Bool(true);
+            }
+            let json = serde_json::to_vec_pretty(&record).map_err(io::Error::other)?;
             if !logging_settings::verbose() {
                 return Ok(());
             }
+            let saved = match &image {
+                Some(Image::Fresh(_, png)) => Some(png.as_slice()),
+                _ => None,
+            };
             write_record(
                 &crate::app_logging::resolve_log_dir().join("verbose"),
                 &json,
-                png.as_deref(),
+                saved,
                 MAX_BYTES,
                 logging_settings::verbose,
             )?;
-            if let ("capture", Some((session_id, capture_id)), Some(png)) = (kind, identity, png) {
+            if let Some(Image::Fresh(fingerprint, png)) = &image {
+                repeats().remember(kind, *fingerprint, png);
+            }
+            if let ("capture", Some((session_id, capture_id)), Some(image)) =
+                (kind, identity, image)
+            {
                 crate::feedback::trace::screenshot(
                     crate::pipeline_session::PipelineToken {
                         session_id,
                         capture_id,
                     },
-                    &png,
+                    image.png(),
                 );
             }
             Ok(())
         }
     });
+}
+
+/// A frame's new PNG with its fingerprint, or the PNG already saved for an
+/// identical previous frame.
+enum Image {
+    Fresh(u64, Arc<Vec<u8>>),
+    Repeat(Arc<Vec<u8>>),
+}
+
+impl Image {
+    fn png(&self) -> &[u8] {
+        match self {
+            Image::Fresh(_, png) | Image::Repeat(png) => png,
+        }
+    }
+}
+
+static REPEATS_PRIMED: AtomicBool = AtomicBool::new(false);
+
+/// The last saved frame of each kind: its fingerprint and encoded PNG.
+type LastFrames = HashMap<&'static str, (u64, Arc<Vec<u8>>)>;
+
+/// Remembers the last frame of each kind so a still screen saves its image once.
+#[derive(Default)]
+struct Repeats {
+    last: Mutex<LastFrames>,
+}
+
+impl Repeats {
+    fn image(
+        &self,
+        kind: &'static str,
+        bgra: Vec<u8>,
+        width: u32,
+        height: u32,
+    ) -> io::Result<Image> {
+        let fingerprint = fingerprint(&bgra, width, height);
+        if let Some((previous, png)) = self.lock().get(kind) {
+            if *previous == fingerprint {
+                return Ok(Image::Repeat(Arc::clone(png)));
+            }
+        }
+        Ok(Image::Fresh(
+            fingerprint,
+            Arc::new(encode_frame(bgra, width, height)?),
+        ))
+    }
+
+    /// Called only once the image is on disk, so a repeat always has a saved original.
+    fn remember(&self, kind: &'static str, fingerprint: u64, png: &Arc<Vec<u8>>) {
+        self.lock().insert(kind, (fingerprint, Arc::clone(png)));
+        REPEATS_PRIMED.store(true, Ordering::Relaxed);
+    }
+
+    fn forget(&self) {
+        self.lock().clear();
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, LastFrames> {
+        self.last
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+fn repeats() -> &'static Repeats {
+    static REPEATS: OnceLock<Repeats> = OnceLock::new();
+    REPEATS.get_or_init(Repeats::default)
+}
+
+fn fingerprint(bgra: &[u8], width: u32, height: u32) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (width, height).hash(&mut hasher);
+    bgra.hash(&mut hasher);
+    hasher.finish()
 }
 
 fn write_slots() -> Arc<Semaphore> {

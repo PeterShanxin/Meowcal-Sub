@@ -208,3 +208,44 @@ fn a_stalled_external_writer_has_a_bounded_wait() -> io::Result<()> {
     drop(owner);
     std::fs::remove_dir_all(root)
 }
+
+#[test]
+fn a_still_screen_saves_its_image_once_per_kind() -> io::Result<()> {
+    let repeats = Repeats::default();
+    let red = || vec![0, 0, 255, 255, 0, 0, 255, 255];
+    let blue = || vec![255, 0, 0, 255, 255, 0, 0, 255];
+
+    let Image::Fresh(first, png) = repeats.image("capture", red(), 2, 1)? else {
+        panic!("the first frame must be saved");
+    };
+    // Until the image is on disk, the next identical frame is saved too.
+    assert!(matches!(
+        repeats.image("capture", red(), 2, 1)?,
+        Image::Fresh(..)
+    ));
+    repeats.remember("capture", first, &png);
+    let Image::Repeat(reused) = repeats.image("capture", red(), 2, 1)? else {
+        panic!("an identical frame must reuse the saved image");
+    };
+    assert_eq!(reused, png);
+
+    assert!(matches!(
+        repeats.image("ocr", red(), 2, 1)?,
+        Image::Fresh(..)
+    ));
+    assert!(matches!(
+        repeats.image("capture", blue(), 2, 1)?,
+        Image::Fresh(..)
+    ));
+    assert!(matches!(
+        repeats.image("capture", red(), 1, 2)?,
+        Image::Fresh(..)
+    ));
+
+    repeats.forget();
+    assert!(matches!(
+        repeats.image("capture", red(), 2, 1)?,
+        Image::Fresh(..)
+    ));
+    Ok(())
+}

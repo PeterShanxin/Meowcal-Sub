@@ -561,6 +561,7 @@ test("logging is opt-in and shows the captured-content warning", async ({ page }
   await level.selectOption("verbose");
   await expect(page.locator("#logging-privacy")).toContainText("Saves captures, OCR images");
   await expect(page.locator("#logging-privacy")).toContainText("Content may be private");
+  await expect(page.locator("#logging-privacy")).toContainText("up to about 1 GB of disk space");
   await expect
     .poll(() =>
       page.evaluate(
