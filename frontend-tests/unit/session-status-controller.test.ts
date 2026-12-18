@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionStatusController } from "../../src/ui/session-status-controller";
+import { ListenerGroup } from "../../src/ui/listener-group";
 import type { UiSnapshot } from "../../src/ui/contracts";
 
 function harness() {
@@ -20,8 +21,10 @@ function harness() {
       },
     },
   });
+  const group = new ListenerGroup();
   return {
-    controller: new SessionStatusController(publish, () => snapshot, vi.fn()),
+    group,
+    controller: new SessionStatusController(group, publish, () => snapshot, vi.fn()),
     publish,
     current: () => snapshot,
     patch: (patch: Partial<UiSnapshot>) => publish(patch),
@@ -158,7 +161,7 @@ describe("session status reports", () => {
 
   it("returns to Home after an explicit exit and removes subscriptions on disposal", async () => {
     const app = harness();
-    const unlisten = await app.controller.listen();
+    await app.controller.listen();
     app.activity(1, 60, "waiting");
     app.emit("translation-exited", { returnHome: true });
     expect(app.current()).toMatchObject({
@@ -168,7 +171,7 @@ describe("session status reports", () => {
       error: null,
       notice: "Translation stopped",
     });
-    unlisten.forEach((stop) => stop());
+    app.group.dispose();
     app.publish.mockClear();
     app.activity(3, 1);
     expect(app.publish).not.toHaveBeenCalled();

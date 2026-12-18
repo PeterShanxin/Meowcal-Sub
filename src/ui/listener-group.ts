@@ -1,18 +1,7 @@
 type Stop = () => void;
 
-/** Keep successful registrations paired with their cleanup even when a
- * different bridge request fails before the last listener is ready. */
-export async function listenTogether(requests: Promise<Stop | Stop[]>[]): Promise<Stop[]> {
-  const results = await Promise.allSettled(requests);
-  const stops = results.flatMap((item) => (item.status === "fulfilled" ? item.value : []));
-  const failure = results.find((item) => item.status === "rejected");
-  if (failure) {
-    stops.forEach((stop) => stop());
-    throw failure.reason;
-  }
-  return stops;
-}
-
+/** Own each native subscription as soon as it resolves. Closing Home can
+ * happen while the bridge is still answering a different request. */
 export class ListenerGroup {
   private stops: Stop[] = [];
   private closed = false;
@@ -21,15 +10,21 @@ export class ListenerGroup {
     return this.closed;
   }
 
-  add(...stops: Stop[]): boolean {
-    if (this.closed) stops.forEach((stop) => stop());
-    else this.stops.push(...stops);
+  add(stop: Stop): boolean {
+    if (this.closed) stop();
+    else this.stops.push(stop);
     return !this.closed;
   }
 
-  async listen(requests: Promise<Stop | Stop[]>[]): Promise<boolean> {
+  async listen(requests: Promise<Stop | void>[]): Promise<boolean> {
     try {
-      return this.add(...(await listenTogether(requests)));
+      await Promise.all(
+        requests.map(async (request) => {
+          const stop = await request;
+          if (stop) this.add(stop);
+        }),
+      );
+      return !this.closed;
     } catch (error) {
       this.dispose();
       throw error;

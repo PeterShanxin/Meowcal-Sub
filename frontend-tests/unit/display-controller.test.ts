@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { UiSnapshot } from "../../src/ui/contracts";
 import { DisplayController } from "../../src/ui/display-controller";
+import { ListenerGroup } from "../../src/ui/listener-group";
 
 const region = { x: 100, y: 200, width: 600, height: 80 };
 let listeners: Map<string, (event: { payload: unknown }) => void>;
 let invoke: ReturnType<typeof vi.fn>;
 let publish = vi.fn<(patch: Partial<UiSnapshot>) => void>();
 let controller: DisplayController;
+let group: ListenerGroup;
 let browserMode: boolean;
 
 beforeEach(() => {
@@ -29,11 +31,12 @@ beforeEach(() => {
       },
     },
   });
-  controller = new DisplayController(publish);
+  group = new ListenerGroup();
+  controller = new DisplayController(group, publish);
 });
 
 afterEach(() => {
-  controller.dispose();
+  group.dispose();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -86,10 +89,22 @@ it("requires selection after a display change and never restarts translation", a
 it("releases listeners and cancels pending display refreshes on disposal", async () => {
   await controller.start();
   listeners.get("display-context-changed")?.({ payload: null });
-  controller.dispose();
+  group.dispose();
   await vi.advanceTimersByTimeAsync(200);
   expect(listeners.size).toBe(0);
   expect(invoke).not.toHaveBeenCalled();
+});
+
+it("ignores display events already queued when Home closes", async () => {
+  await controller.start();
+  const change = listeners.get("display-context-changed")!;
+  const invalidate = listeners.get("display-invalidated")!;
+  group.dispose();
+  change({ payload: null });
+  invalidate({ payload: "late" });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(invoke).not.toHaveBeenCalled();
+  expect(publish).not.toHaveBeenCalled();
 });
 
 it("drops a display response that completes after disposal", async () => {
@@ -102,7 +117,7 @@ it("drops a display response that completes after disposal", async () => {
   await controller.start();
   listeners.get("display-context-changed")?.({ payload: null });
   await vi.advanceTimersByTimeAsync(150);
-  controller.dispose();
+  group.dispose();
   resolve({ multipleDisplays: true, region });
   await Promise.resolve();
   await Promise.resolve();

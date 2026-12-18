@@ -1,5 +1,5 @@
 import type { LanguagePair } from "./languages";
-import { listenTogether } from "./listener-group";
+import type { ListenerGroup } from "./listener-group";
 import type { SessionRecognition, UiSnapshot } from "./contracts";
 
 type Publish = (patch: Partial<UiSnapshot>) => void;
@@ -14,6 +14,7 @@ export class SessionStatusController {
   private captureError: string | null = null;
 
   constructor(
+    private readonly listeners: ListenerGroup,
     private readonly publish: Publish,
     private readonly current: () => UiSnapshot,
     private readonly onExit: () => void,
@@ -65,8 +66,8 @@ export class SessionStatusController {
     });
   }
 
-  async listen(): Promise<Array<() => void>> {
-    const subscriptions = await listenTogether([
+  async listen(): Promise<void> {
+    const ready = await this.listeners.listen([
       ...["overlay-session-started", "session-reader-changed"].map((name) =>
         window.TauriBridge.event.listen(name, ({ payload }) =>
           this.readerChanged(payload as ReaderEvent),
@@ -144,13 +145,12 @@ export class SessionStatusController {
         });
       }),
     ]);
-    if (this.current().running && !window.TauriBridge.isBrowserMode()) {
+    if (ready && this.current().running && !window.TauriBridge.isBrowserMode()) {
       const status = await window.TauriBridge.invoke<ReaderEvent | null>("get_active_reader").catch(
         () => null,
       );
-      if (this.current().running) this.readerChanged(status);
+      if (!this.listeners.disposed && this.current().running) this.readerChanged(status);
     }
-    return subscriptions;
   }
 
   private activity(payload: unknown): void {

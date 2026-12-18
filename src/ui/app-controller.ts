@@ -39,9 +39,8 @@ export class AppController {
   private selectionRequest: string | null = null;
   private refreshRevision = 0;
   private overlaySaveId: number | null = null;
-  private autoCheckTimer: number | null = null;
   private noticeTimer: number | null = null;
-  private initialSetup = new InitialSetup();
+  private initialSetup = new InitialSetup(this.listeners);
   private disposed = false;
   private snapshot: UiSnapshot = {
     settingsRead: "loading",
@@ -63,11 +62,12 @@ export class AppController {
   private engines = new EngineStatusController((patch) => this.publish(patch));
   private preparation = new TranslationPreparation(this, () => this.engines.ready());
   private sessionStatus = new SessionStatusController(
+    this.listeners,
     (patch) => this.publish(patch),
     () => this.snapshot,
     () => this.preparation.detach(),
   );
-  private displays = new DisplayController((patch) => this.publish(patch));
+  private displays = new DisplayController(this.listeners, (patch) => this.publish(patch));
   readonly automatic = new AutomaticProfile(this);
   readonly shortcuts = new ShortcutController(this);
   private updates = new UpdateController((patch) => this.publish(patch));
@@ -124,18 +124,18 @@ export class AppController {
       ...(await this.displays.read()),
       settings: { ...merged, ...pair.latest() },
     });
+    if (this.disposed) return;
     void refreshLanguageCatalog(this);
     this.hideDiagnosticsOutsideDeveloperMode();
-    if (this.disposed) return;
-    if (!(await this.setupEvents())) return;
+    if (!(await this.setupEvents()) || this.disposed) return;
     if (!browserMode) {
       const error = await this.initialSetup
         .start(engine, merged.translation.localEngine.model)
         .catch(errorMessage);
       if (error) this.publish({ error });
     }
-    if (this.autoCheckTimer !== null) window.clearTimeout(this.autoCheckTimer);
-    this.autoCheckTimer = window.setTimeout(() => void this.checkForUpdatesAutomatically(), 2000);
+    if (this.disposed) return;
+    this.updates.scheduleAutomatic(() => void this.checkForUpdatesAutomatically());
     if (!browserMode) await this.engines.finishPreparation(engine);
   }
   private async safeInvoke<T>(command: string, fallback: T): Promise<T> {
@@ -160,7 +160,7 @@ export class AppController {
       listenForRepairedPacks(this),
     ]);
     // A shortcut can start a session as soon as it is registered.
-    return ready && this.listeners.listen([this.shortcuts.listen()]);
+    return ready && this.shortcuts.listen(this.listeners);
   }
   dispose(): void {
     this.disposed = true;
@@ -176,7 +176,6 @@ export class AppController {
       this.selectionRequest = null;
     }
     if (this.overlaySaveId !== null) window.clearTimeout(this.overlaySaveId);
-    if (this.autoCheckTimer !== null) window.clearTimeout(this.autoCheckTimer);
     if (this.noticeTimer !== null) window.clearTimeout(this.noticeTimer);
     this.listeners.dispose();
   }

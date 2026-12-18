@@ -1,17 +1,19 @@
 import type { CaptureRegion, UiSnapshot } from "./contracts";
-import { ListenerGroup } from "./listener-group";
+import type { ListenerGroup } from "./listener-group";
 
 type DisplayContext = { region: CaptureRegion | null; captureBorder?: boolean };
 
 export class DisplayController {
   private timer: number | null = null;
-  private listeners = new ListenerGroup();
   private revision = 0;
 
-  constructor(private readonly publish: (patch: Partial<UiSnapshot>) => void) {}
+  constructor(
+    private readonly listeners: ListenerGroup,
+    private readonly publish: (patch: Partial<UiSnapshot>) => void,
+  ) {}
 
   async read(): Promise<Partial<UiSnapshot>> {
-    if (window.TauriBridge.isBrowserMode()) return {};
+    if (this.listeners.disposed || window.TauriBridge.isBrowserMode()) return {};
     try {
       const context = await window.TauriBridge.invoke<DisplayContext>("get_display_context");
       return context
@@ -23,9 +25,13 @@ export class DisplayController {
     }
   }
 
-  async start(): Promise<() => void> {
+  async start(): Promise<void> {
+    this.listeners.add(() => {
+      if (this.timer !== null) window.clearTimeout(this.timer);
+    });
     await this.listeners.listen([
       window.TauriBridge.event.listen("display-context-changed", () => {
+        if (this.listeners.disposed) return;
         const revision = ++this.revision;
         if (this.timer !== null) window.clearTimeout(this.timer);
         this.timer = window.setTimeout(async () => {
@@ -35,6 +41,7 @@ export class DisplayController {
         }, 150);
       }),
       window.TauriBridge.event.listen("display-invalidated", (event) => {
+        if (this.listeners.disposed) return;
         ++this.revision;
         if (this.timer !== null) window.clearTimeout(this.timer);
         this.timer = null;
@@ -48,11 +55,5 @@ export class DisplayController {
         });
       }),
     ]);
-    return () => this.dispose();
-  }
-
-  dispose(): void {
-    if (this.timer !== null) window.clearTimeout(this.timer);
-    this.listeners.dispose();
   }
 }

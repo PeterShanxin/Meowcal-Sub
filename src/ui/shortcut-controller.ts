@@ -1,6 +1,7 @@
 import type { CaptureRegion, PrimaryAction, UiSnapshot } from "./contracts";
 import { errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
+import type { ListenerGroup } from "./listener-group";
 import type { ShortcutConfig, ShortcutStatus } from "./shortcut-settings";
 
 export interface ShortcutMonitor {
@@ -24,15 +25,17 @@ interface Session {
 export class ShortcutController {
   constructor(private readonly session: Session) {}
 
-  async listen(): Promise<() => void> {
-    if (window.TauriBridge.isBrowserMode()) return () => {};
-    const stop = await window.TauriBridge.event.listen(
-      "translation-shortcut-invoked",
-      (event) => void this.run(event.payload),
-    );
+  async listen(listeners: ListenerGroup): Promise<boolean> {
+    if (window.TauriBridge.isBrowserMode()) return !listeners.disposed;
+    const ready = await listeners.listen([
+      window.TauriBridge.event.listen("translation-shortcut-invoked", (event) => {
+        if (!listeners.disposed) void this.run(event.payload);
+      }),
+    ]);
+    if (!ready) return false;
     const shortcuts = await this.read();
-    if (shortcuts) this.session.publish({ shortcuts });
-    return stop;
+    if (shortcuts && !listeners.disposed) this.session.publish({ shortcuts });
+    return !listeners.disposed;
   }
 
   private read(): Promise<ShortcutStatus | null> {
