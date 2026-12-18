@@ -12,12 +12,16 @@ async fn real_core_stopped_session_releases_only_translation() {
     let ready = super::ready(READY_TIMEOUT, None).await.expect("warm Core");
     assert!(ready.ready);
     let translation = owned_pid().expect("translation process");
+    preconnect_ocr();
+    let prepared = live_ocr_pid().expect("prepared reader");
+    preconnect_ocr();
     ocr_languages_blocking().expect("independent OCR process");
     let ocr_pid = || {
         OCR.get()
             .and_then(|slot| slot.lock().ok()?.as_ref().map(Transport::pid))
     };
     let ocr = ocr_pid().expect("OCR process");
+    assert_eq!(prepared, ocr);
     assert_ne!(translation, ocr);
     let check_answer = |response: Value| {
         let text = response

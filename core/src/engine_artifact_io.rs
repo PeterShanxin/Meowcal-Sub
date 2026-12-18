@@ -10,18 +10,26 @@ pub async fn file_matches(
     expected_size: u64,
     expected_hash: &str,
 ) -> Result<bool, String> {
-    if path
-        .metadata()
-        .map(|metadata| metadata.len() != expected_size)
-        .unwrap_or(true)
-    {
-        return Ok(false);
-    }
-    let owned_path = path.to_path_buf();
-    let digest = tokio::task::spawn_blocking(move || digest_file_hex(&owned_path))
-        .await
-        .map_err(|error| format!("ENGINE_VERIFY_TASK: {error}"))??;
-    Ok(digest.eq_ignore_ascii_case(expected_hash))
+    file_matches_until_cancelled(path, expected_size, expected_hash, || false).await
+}
+
+pub(crate) async fn file_matches_until_cancelled(
+    path: &Path,
+    expected_size: u64,
+    expected_hash: &str,
+    cancelled: impl Fn() -> bool + Send + 'static,
+) -> Result<bool, String> {
+    let path = path.to_path_buf();
+    let digest = tokio::task::spawn_blocking(move || {
+        if path.metadata().map(|metadata| metadata.len()).ok() != Some(expected_size) {
+            return Ok(None);
+        }
+        crate::sha256::digest_file_until_cancelled(&path, cancelled).map(Some)
+    })
+    .await
+    .map_err(|error| format!("ENGINE_VERIFY_TASK: {error}"))??;
+    Ok(digest
+        .is_some_and(|hash| crate::sha256::encode_hex(&hash).eq_ignore_ascii_case(expected_hash)))
 }
 
 /// `file_matches` for synchronous recovery and legacy-adoption callers.

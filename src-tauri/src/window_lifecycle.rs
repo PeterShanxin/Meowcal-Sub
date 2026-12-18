@@ -2,7 +2,6 @@ use crate::app_state::AppState;
 use crate::config::WindowPreferences;
 use crate::sync_utils::lock_or_recover;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 use tauri::{
     webview::PageLoadPayload, AppHandle, CloseRequestApi, Emitter, Manager, Monitor,
     PhysicalPosition, PhysicalSize, Runtime, Webview, WebviewWindow, Window, WindowEvent,
@@ -10,7 +9,6 @@ use tauri::{
 
 const MIN_WINDOW_WIDTH: u32 = 320;
 const MIN_WINDOW_HEIGHT: u32 = 300;
-static MAIN_GEOMETRY_READY: AtomicBool = AtomicBool::new(false);
 static MAIN_SHOW_SCHEDULED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -129,7 +127,7 @@ const OFFSCREEN_LIMIT: i32 = -30_000;
 
 /// Minimise events report a tiny box near (-32000, -32000). Keep the previous
 /// visible geometry rather than persisting that box for the next launch.
-fn is_onscreen_geometry(width: u32, height: u32, x: i32, y: i32) -> bool {
+pub(crate) fn is_onscreen_geometry(width: u32, height: u32, x: i32, y: i32) -> bool {
     width >= MIN_WINDOW_WIDTH
         && height >= MIN_WINDOW_HEIGHT
         && x > OFFSCREEN_LIMIT
@@ -199,32 +197,26 @@ pub fn restore_and_show_main(app: &AppHandle, preferences: &WindowPreferences) {
     if preferences.is_maximized {
         let _ = window.maximize();
     }
-    MAIN_GEOMETRY_READY.store(true, Ordering::Release);
+    crate::window_startup::restored(&window);
     show_main_if_ready(app);
 }
 
 pub(crate) fn show_main_if_ready(app: &AppHandle) {
-    if crate::window_startup::ready_to_show(&MAIN_GEOMETRY_READY) {
+    use crate::window_startup::{ready_to_show, Placement, STABLE_FOR};
+    if let Some(restored) = ready_to_show() {
         if let Some(window) = app.get_webview_window("main") {
             if MAIN_SHOW_SCHEDULED.swap(true, Ordering::AcqRel) {
                 return;
             }
             tauri::async_runtime::spawn(async move {
-                let mut previous = None;
+                let mut placement = restored;
                 for _ in 0..80 {
-                    let current = window
-                        .inner_size()
-                        .ok()
-                        .filter(|size| {
-                            size.width >= MIN_WINDOW_WIDTH && size.height >= MIN_WINDOW_HEIGHT
-                        })
-                        .zip(window.outer_position().ok());
+                    let (previous, current) = placement.advance(Placement::read(&window));
                     if current.is_some() && current == previous {
                         crate::update_window_state::present(&window);
                         return;
                     }
-                    previous = current;
-                    tokio::time::sleep(Duration::from_millis(25)).await;
+                    tokio::time::sleep(STABLE_FOR).await;
                 }
                 crate::update_window_state::present(&window);
             });

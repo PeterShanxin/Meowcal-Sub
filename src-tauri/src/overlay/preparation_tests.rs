@@ -59,7 +59,7 @@ impl Overlay {
             gate,
             async {
                 self.events.borrow_mut().push(format!("show {id}"));
-                Ok(selection())
+                Ok((selection(), DeviceWarmup::failed()))
             },
             || self.hide_overlay(),
         )
@@ -108,6 +108,13 @@ async fn two_prepares_resume_in_reverse_and_only_the_newer_one_shows() {
     assert_eq!(a, Err(cancelled()));
     let pending = lifecycle.control.lock().await;
     assert_eq!(pending.selected("B"), Ok(&selection()));
+    assert!(matches!(
+        &*pending,
+        Preparation::Warming {
+            device: Some(_),
+            ..
+        }
+    ));
     assert_eq!(*overlay.events.borrow(), ["show B"]);
 }
 

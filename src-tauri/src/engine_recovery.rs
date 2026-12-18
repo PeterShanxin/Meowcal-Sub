@@ -46,7 +46,18 @@ pub fn cache_root_of(paths: &HyMtInstallPaths) -> Option<String> {
         .map(|root| root.to_string_lossy().to_string())
 }
 
-pub fn configure_core(
+pub fn startup_config(app: &tauri::AppHandle) -> Result<crate::config::AppConfig, String> {
+    // Preserve the legacy install paths until the verified Core can import them.
+    let core = crate::core_client::register(app);
+    let mut config = load_with_engine(app);
+    match core {
+        Ok(()) => configure_core(app, &mut config)?,
+        Err(error) => tracing::warn!(%error, "Core registration failed"),
+    }
+    Ok(config)
+}
+
+fn configure_core(
     app: &tauri::AppHandle,
     config: &mut crate::config::AppConfig,
 ) -> Result<(), String> {
@@ -124,7 +135,7 @@ pub fn backfill_cache_root(config: &mut LocalEngineConfig) -> bool {
     true
 }
 
-pub fn load_with_engine(app: &tauri::AppHandle) -> crate::config::AppConfig {
+fn load_with_engine(app: &tauri::AppHandle) -> crate::config::AppConfig {
     use tauri::Manager;
 
     let mut config = crate::config_store::load_config(app);

@@ -1,6 +1,14 @@
 use super::*;
 
 impl<R> SubtitleQueue<R> {
+    /// A hint for scheduling the next capture. Only another observation
+    /// can end an active cue, even if recognition itself took this long.
+    pub(crate) fn quiet_remaining(&self, captured: Instant) -> Option<Duration> {
+        self.active.as_ref()?;
+        let elapsed = captured.saturating_duration_since(self.quiet_since?);
+        self.quiet_for.checked_sub(elapsed)
+    }
+
     /// Ineligible observations can keep a paused cue alive, but cannot create
     /// work. Two consecutive readings confirm new text, without fuzzy dedupe.
     pub fn observe(&mut self, frame: Frame, eligible: bool, now: Instant) -> Option<u64> {

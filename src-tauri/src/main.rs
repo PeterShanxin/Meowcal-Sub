@@ -59,6 +59,8 @@ fn main() {
     }
 
     // --- Step 2: Build and run the Tauri app ---
+    let (send_config, startup_config) =
+        std::sync::mpsc::sync_channel::<Result<meowcal_sub::config::AppConfig, String>>(1);
     let builder = tauri::Builder::default();
     #[cfg(not(any(feature = "store", feature = "portable")))]
     let builder = builder
@@ -172,18 +174,7 @@ fn main() {
             meowcal_sub::overlay::window_capture::configure(app.handle());
             info!("Setting up system tray...");
 
-            // Register the shared Core before reading migration settings or starting it.
-            let core = meowcal_sub::core_client::register(app.handle());
-
-            // Preserve old install locations so Core can verify and import them.
-            let mut loaded_config = meowcal_sub::engine_recovery::load_with_engine(app.handle());
-            match core {
-                Ok(()) => {
-                    meowcal_sub::engine_recovery::configure_core(app.handle(), &mut loaded_config)
-                        .map_err(std::io::Error::other)?
-                }
-                Err(error) => tracing::warn!(%error, "Core registration failed"),
-            }
+            let loaded_config = startup_config.recv()?.map_err(std::io::Error::other)?;
 
             {
                 let state = app.state::<AppState>();
@@ -275,6 +266,17 @@ fn main() {
         })
         .build(context)
         .expect("Failed to build Meowcal Sub");
+
+    // Tauri creates its windows before setup. Only disk and Core work may run
+    // here: waiting for the event loop on this worker would deadlock setup.
+    let handle = app.handle().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let config = meowcal_sub::engine_recovery::startup_config(&handle);
+        let configured = config.is_ok();
+        if send_config.send(config).is_ok() && configured {
+            meowcal_sub::core_client::preconnect_ocr();
+        }
+    });
 
     app.run(|app_handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {

@@ -3,6 +3,30 @@ use crate::sync_utils::lock_or_recover;
 use meowcal_core::ocr::Engine;
 
 #[tokio::test]
+async fn only_the_matching_start_can_take_a_device_and_failure_is_optional() {
+    use crate::capture_target::{CaptureMonitor, CaptureSelection};
+    use crate::config::CaptureRegion;
+    let mut pending = Preparation::Warming {
+        id: "new".into(),
+        selected: CaptureSelection {
+            monitor: CaptureMonitor {
+                device_id: "external".into(),
+                bounds: CaptureRegion::new(0, 0, 800, 600),
+                scale_factor: 1.0,
+            },
+            region: CaptureRegion::new(4, 5, 80, 40),
+        },
+        since: std::time::Instant::now(),
+        device: Some(crate::capture::DeviceWarmup::failed()),
+    };
+    assert!(take_warmup(&mut pending, None).is_none());
+    assert!(take_warmup(&mut pending, Some("stale")).is_none());
+    let warmup = take_warmup(&mut pending, Some("new")).unwrap();
+    assert!(take_warmup(&mut pending, Some("new")).is_none());
+    assert!(warmup.finish().await.is_none());
+}
+
+#[tokio::test]
 async fn picks_bind_to_the_running_generation_and_wait_for_its_cleanup() {
     let state = AppState::default();
     let first = state.pipeline_clock.begin_session();

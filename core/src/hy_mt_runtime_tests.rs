@@ -186,6 +186,8 @@ fn cpu_policy_produces_the_cpu_launch_line() {
         assert!(!args.iter().any(|arg| arg == "--batch-size"));
     }
     assert!(!args.contains(&"--no-kv-offload".to_string()));
+    let recovery = launch_arguments(&runtime, &manifest, &policy, "11436", Schedule::CpuRecovery);
+    assert!(!recovery.iter().any(|arg| arg == "--cache-ram"));
 }
 
 #[test]
@@ -300,6 +302,19 @@ fn occupied_preferred_port_selects_another_loopback_port() {
 }
 
 #[test]
+fn only_the_primary_cpu_worker_with_default_wait_settings_can_sleep_earlier() {
+    let cpu = Some(Backend::Cpu);
+    let measured = cfg!(all(windows, target_arch = "x86_64"));
+    assert_eq!(shorten_idle_spin(cpu, |_| false), measured);
+    for worker in [None, Some(Backend::Gpu), Some(Backend::Npu)] {
+        assert!(!shorten_idle_spin(worker, |_| false));
+    }
+    for explicit in ["KMP_BLOCKTIME", "KMP_LIBRARY", "OMP_WAIT_POLICY"] {
+        assert!(!shorten_idle_spin(cpu, |key| key == explicit));
+    }
+}
+
+#[test]
 fn automatic_backend_preserves_api_1_status_and_launch_arguments() {
     let manifest = EngineManifest::shipped().unwrap();
     let aarch64 = manifest.runtime_for(Architecture::Aarch64).unwrap();
@@ -372,6 +387,11 @@ fn automatic_backend_preserves_api_1_status_and_launch_arguments() {
             expected.extend(["--threads".into(), threads.to_string()]);
         }
         expected.extend(tail.iter().map(|arg| (*arg).to_owned()));
+        if cfg!(all(windows, target_arch = "aarch64"))
+            && matches!(backend, Backend::Cpu | Backend::Npu)
+        {
+            expected.extend(["--cache-ram".into(), "48".into()]);
+        }
         assert_eq!(args, expected, "{backend:?} / {}", spec.id);
     }
 }

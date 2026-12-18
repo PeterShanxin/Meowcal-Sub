@@ -35,6 +35,17 @@ without the private material.
 
 ## Recorded evidence
 
+[Windows x64 startup and capture](2026-12-18-nuc-startup-and-capture.md)
+compares three app revisions with official Core 0.3.5, repeats the new
+changes on ARM64 and checks the follow-up fixes on Windows x64.
+The [source Core report](2026-12-18-nuc-core.md) covers verification,
+translation, idle CPU time and an OCR experiment we withdrew.
+
+[Windows ARM64 startup and capture](2026-12-17-startup-and-capture.md)
+covers the Home picker, live translation and capture memory. The separate
+[Core readiness and memory report](2026-12-17-core-readiness-and-memory.md)
+measures asset verification, first translation and prompt reuse.
+
 [Per-clip subtitle reader comparisons on x64](2026-12-12-ocr-reader-intervals-x64.md) report settled accuracy intervals, baseline repeatability, transition reads and whole-path delivery for the completed forty-line comparisons.
 
 [Forty-line continuous playback on x64](2026-12-12-ocr-reader-continuous-x64.md) records clean Filipino and Korean comparisons with settled and transition reads, line-bootstrap intervals and baseline repeatability. The [four-line comparison](2026-12-11-ocr-readers-x64.md) is superseded for admission.

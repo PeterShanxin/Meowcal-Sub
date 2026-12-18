@@ -21,6 +21,7 @@ pub(crate) fn launch(
     session_id: u64,
     config: AppConfig,
     mut ocr: crate::ocr::ReadingSession,
+    device: Option<windows::Win32::Graphics::Direct3D11::ID3D11Device>,
 ) {
     let pipeline_clock = Arc::clone(&state.pipeline_clock);
     let scale_factor = selection.monitor.scale_factor;
@@ -38,7 +39,7 @@ pub(crate) fn launch(
     } = config;
     crate::core_client::idle::capture_started();
     *lock_or_recover(&state.is_running) = true;
-    let recognition_mode = crate::ocr::RecognitionMode::from_config(&translation_config);
+    let mut recognition = crate::ocr::CaptureOcr::new(&translation_config);
     let strictness = translation_config.ocr.validation_strictness;
     let min_chars = strictness.min_significant_chars();
     let eligibility = translation_config.eligibility();
@@ -111,7 +112,7 @@ pub(crate) fn launch(
         let mut last_capture_region: Option<CaptureRegion> = None;
         let mut notices = crate::pipeline_notices::Notices::new();
 
-        let use_persistent = match capture::init_capture_session(&selection.monitor) {
+        let use_persistent = match capture::init_with_device(&selection.monitor, device) {
             Ok(_) => {
                 info!("✅ Persistent capture session initialized");
                 true
@@ -160,6 +161,7 @@ pub(crate) fn launch(
                 .unwrap_or(false)
             {
                 debug!("Capture region changed, clearing recent lines");
+                recognition.reset();
                 translation_manager.forget_recent_lines();
                 activity.interrupt();
                 translator.reset();
@@ -181,6 +183,7 @@ pub(crate) fn launch(
             ) {
                 CaptureAttemptResult::Success(result) => result,
                 CaptureAttemptResult::RetryAfterDelay => {
+                    recognition.reset();
                     activity.interrupt();
                     sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
                     continue;
@@ -221,14 +224,12 @@ pub(crate) fn launch(
             }
 
             let ocr_started = Instant::now();
-            let frame_data = &capture_result.data;
-            let (frame_width, frame_height) = (capture_result.width, capture_result.height);
             let Some(ocr_result) = crate::session_lifecycle::until_stopped(
                 crate::diagnostic_artifacts::capture(
                     session_id,
                     token.capture_id,
                     &capture_result,
-                    recognition_mode.recognize(&ocr.client, frame_data, frame_width, frame_height),
+                    recognition.recognize(&ocr.client, &capture_result),
                 ),
                 &mut stop_rx,
             )
@@ -316,7 +317,7 @@ pub(crate) fn launch(
                 !ocr_result.is_empty() && rejection.is_none(),
             );
 
-            if ocr_result.is_empty() {
+            let quiet_remaining = if ocr_result.is_empty() {
                 debug!(
                     session_id,
                     capture_id = token.capture_id,
@@ -324,43 +325,39 @@ pub(crate) fn launch(
                     "Subtitle band skipped"
                 );
                 let held = band_filter.held_lines();
-                let busy = translator.is_busy();
+                let (busy, left) = translator.quiet_status(frame_started);
                 if let Some(quiet) = notices.quiet_region(session_id, token.capture_id, held, busy)
                 {
                     translator.emit_if_idle(quiet);
                 }
-
-                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                continue;
-            }
-
-            notices.saw_text();
-
-            if let Some(rejection) = rejection {
-                crate::pipeline_ocr::log_rejection(token, rejection, &current_text, min_chars);
-                let busy = translator.is_busy();
-                if let Some(notice) =
-                    notices.unreadable_source(session_id, token.capture_id, rejection, busy)
-                {
-                    translator.emit_if_idle(notice);
+                left
+            } else {
+                notices.saw_text();
+                if let Some(rejection) = rejection {
+                    crate::pipeline_ocr::log_rejection(token, rejection, &current_text, min_chars);
+                    let busy = translator.is_busy();
+                    if let Some(notice) =
+                        notices.unreadable_source(session_id, token.capture_id, rejection, busy)
+                    {
+                        translator.emit_if_idle(notice);
+                    }
+                } else {
+                    if translation_manager.record_ocr_line(&current_text) {
+                        names.line_added(&current_text, &stop_rx);
+                    }
+                    if admitted {
+                        notices.translated();
+                        info!("📝 OCR detected ({} chars)", current_text.chars().count());
+                    }
                 }
-                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                continue;
-            }
-
-            if translation_manager.record_ocr_line(&current_text) {
-                names.line_added(&current_text, &stop_rx);
-            }
-            if !admitted {
-                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                continue;
-            }
-            notices.translated();
-            info!("📝 OCR detected ({} chars)", current_text.chars().count());
-
-            sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
+                None
+            };
+            let confirming = rejection.is_none() && band_filter.needs_confirmation();
+            let wait = pacer.after_observation(frame_started, confirming, quiet_remaining);
+            sleep_until_stopped(wait, &mut stop_rx).await;
         }
 
+        drop(recognition);
         translation_workers.stop().await;
         if pipeline_clock.is_session_current(session_id) {
             let stopped_token = pipeline_clock.next_capture(session_id);

@@ -14,6 +14,15 @@ In subtitle mode the App filters PP-OCRv6 lines with a low weighted confidence
 before subtitle tracking. Missing scores preserve the line. Windows OCR and
 **Translate any text** do not apply this filter.
 
+In subtitle mode the app keeps up to two built-in PP-OCRv6 readings.
+Their pixels share a 2 MiB budget. Reuse requires identical dimensions and
+BGRA bytes, the same live reader and thread count, and less than one second
+since the request began. A hit does not extend the deadline. Changing the
+area, retrying capture, OCR failure and stopping clear both readings. Each
+observation still goes through subtitle tracking and translation policy.
+Recognition packs, Windows OCR, **Translate any text**, verbose logging
+and reader evaluation always use the normal recognition path.
+
 ## Runtime shape
 
 The desktop process owns the application lifecycle, Windows integration, and
@@ -21,6 +30,37 @@ translation session. Four webviews provide the setup/main window, selector,
 subtitle overlay, and setup wizard. Vite builds them as a static multi-page
 frontend. Browser development mode serves the same entries and maps bridge
 calls to a loopback-only Rust HTTP adapter.
+
+Once the Tauri app is built, one blocking worker verifies the bundled Core
+resources with the shared SHA-256 reader, loads settings and configures
+Core storage. It preserves the migration paths until Core can import them.
+Tauri creates the main and overlay windows concurrently with this work.
+Setup receives the result before publishing settings and opening the startup
+gate. The worker must never wait for the UI event loop. After handing over
+the configuration, it can start the dedicated OCR process if Core returned
+a status and the reader is idle. It performs only the handshake. A queued
+connection skips a stopped engine. If shutdown or reconfiguration occurs
+during the handshake, the worker closes its stale connection. Home asks for
+the current Windows recognition languages on each refresh and can open the
+reader itself if necessary.
+
+After restoring the hidden window, the app records its size and position.
+The window is ready for presentation once two consecutive valid readings
+at least 25 ms apart match. The existing fallback runs after 80 checks.
+Home starts the language query while registering for pair changes. It
+waits for that listener before reading settings and applies any newer
+pair to the result.
+It registers independent listeners together and enables shortcuts last.
+Home owns each subscription as soon as it resolves. Closing Home or a
+failed registration releases the others, including any that arrive late.
+A pending setup response cannot reopen Home or schedule an update after
+Home closes.
+
+Each Start owns its progress subscription. Cancelling it releases that
+subscription immediately. A late status reply must still belong to the
+active request before it can load the translation model. An earlier
+warmup shared with Home keeps its own result. A live Start waits for
+that warmup and checks the current execution policy again.
 
 On native startup the main window remains hidden until the frontend confirms
 completed setup. When Core reports an engine already registered by the app,
@@ -487,6 +527,15 @@ Shared contracts have one owner before parallel decomposition begins:
   `engine-ready-progress`. Core reports trial measurements and cache hits on
   stderr, which the app captures in the session log. Compatibility remains CPU-only. The full selection and fallback contract is
   in the [Shared Core guide](../core/README.md#automatic-profile).
+- On Windows x64 and ARM64, source Core checks CPU worker health every
+  125 ms between one and three seconds into startup. Outside that interval
+  checks remain 500 ms apart. Success still requires a sample translation.
+  On ARM64, primary CPU and NPU workers default to 48 MiB of historical
+  prompt states. Eviction can increase the work needed to translate distant
+  repeats. On x64, primary CPU workers shorten idle spinning unless an
+  explicit wait setting takes precedence. See the
+  [ARM64](evidence/2026-12-17-core-readiness-and-memory.md) and
+  [x64](evidence/2026-12-18-nuc-core.md) measurements.
 - First setup may provision the optional component on eligible Qualcomm devices.
   Returning users can accept it or skip at Start. Manual download and
   recalibration live in Settings. Both consumers use the same GGUF, and
@@ -506,6 +555,9 @@ Shared contracts have one owner before parallel decomposition begins:
   ready snapshot during translation. Queued and active installation invalidates
   readiness and rejects older status writes. Without confirmed readiness the app
   reports `busy`; the UI follows it with one bounded status recheck at a time.
+  When native polls overlap and the latest reports busy,
+  a successful older poll can advance the next recheck once the reads
+  finish. The UI uses a new reply. It never restores the older snapshot.
   In-flight preparation is shared and cleared on success and failure.
   Confirming a subtitle area in the native app prewarms an installed, stopped
   engine while idle, provided settings have finished saving. Start joins that
@@ -613,6 +665,16 @@ Shared contracts have one owner before parallel decomposition begins:
   Selector and overlay coordinates are monitor-local logical pixels. WGC crops
   monitor-local physical pixels; GDI adds the unscaled physical desktop origin.
   Overlay hit tests also add the physical origin after scaling local coordinates.
+- When the selected overlay opens, a background task can prepare a D3D11
+  device for this Start request. It has no monitor or pixels. Capture still
+  waits for the matching Start and rechecks the display after initialization.
+- Windows Graphics Capture uses two buffers and requests 50 ms between
+  updates on systems that support it. The callback replaces the pending
+  frame with the newest one. A reader keeps a handle through the GPU copy.
+  The staging texture covers only the selection. Each copy respects the
+  mapped row pitch. A moved selection can read another rectangle from the
+  same frame on a static desktop. Display closure, a changed display identity
+  or a size mismatch invalidates capture.
 - Overlay window: a fullscreen WebView2 window without a GDI redirection
   surface (`noRedirectionBitmap`), so the page composites with per-pixel alpha
   and has no window region. It is shown click-through; the overlay's cursor
@@ -870,6 +932,12 @@ control exposes it). A new
   work that overruns the period makes sampling slower.
 - **Step.** Each sample moves the period toward the target by at most one
   eighth of the current period.
+- **Confirmation.** When the band filter first holds a plausible new line
+  for a second reading, the next check can use the minimum interval. A run
+  of unconfirmed text gets only one such check. During a blank, the loop
+  spaces the remaining checks across the active cue's quiet interval,
+  within the same bounds. Neither hint changes the calibrated period.
+  Only observed frames can confirm text or retire a cue.
 - **Over budget.** When a frame's work exceeds the period, the next capture
   starts immediately. Recognition overruns already slow sampling, so no extra
   pacing penalty is added. Failed captures and OCR errors wait out the current

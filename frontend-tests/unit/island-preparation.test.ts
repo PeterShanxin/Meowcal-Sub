@@ -1,7 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { AppController } from "../../src/ui/app-controller";
 
-async function fixture(startError?: unknown, reportFailure: boolean | Error = true) {
+async function fixture(
+  startError?: unknown,
+  reportFailure: boolean | Error = true,
+  afterRefresh = "ready",
+) {
   const listeners = new Map<string, (event: { payload: unknown }) => void>();
   let finish!: (success: boolean) => void;
   const warming = new Promise<boolean>((resolve) => (finish = resolve));
@@ -12,7 +16,7 @@ async function fixture(startError?: unknown, reportFailure: boolean | Error = tr
     if (name === "get_engine_status") return { phase: "ready" };
     if (name === "refresh_engine_status") {
       if (!(await warming)) throw new Error("Model unavailable");
-      return { phase: "ready" };
+      return { phase: afterRefresh };
     }
     if (name === "fail_translation_preparation") {
       if (reportFailure instanceof Error) throw reportFailure;
@@ -27,7 +31,9 @@ async function fixture(startError?: unknown, reportFailure: boolean | Error = tr
       emit: vi.fn(),
       listen: async (name: string, cb: (event: { payload: unknown }) => void) => {
         listeners.set(name, cb);
-        return () => listeners.delete(name);
+        return () => {
+          if (listeners.get(name) === cb) listeners.delete(name);
+        };
       },
     },
   };
@@ -40,9 +46,75 @@ async function fixture(startError?: unknown, reportFailure: boolean | Error = tr
   await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("refresh_engine_status"));
   const requestId = invoke.mock.calls.find(([name]) => name === "prepare_translation")?.[1]
     ?.requestId;
-  return { controller, invoke, emit, started, finish, requestId };
+  return { controller, invoke, emit, started, finish, requestId, listeners };
 }
 afterEach(() => vi.unstubAllGlobals());
+
+it.each(["stop", "cancel", "exit", "dispose"])(
+  "does not load a model from a late status reply after %s",
+  async (action) => {
+    const { controller, listeners, invoke, emit, requestId, started, finish } = await fixture(
+      undefined,
+      true,
+      "notRunning",
+    );
+    try {
+      expect(listeners.has("engine-ready-progress")).toBe(true);
+      if (action === "stop") await controller.stop();
+      if (action === "cancel") emit("translation-preparation-cancelled", { requestId });
+      if (action === "exit") emit("translation-exited", {});
+      if (action === "dispose") controller.dispose();
+      const attached = listeners.has("engine-ready-progress");
+      finish(true);
+      await started;
+      expect.soft(attached).toBe(false);
+      expect.soft(invoke).not.toHaveBeenCalledWith("make_engine_ready");
+      expect(listeners.has("engine-ready-progress")).toBe(false);
+      expect(invoke.mock.calls.map(([name]) => name)).not.toContain("start_translation");
+      expect(invoke.mock.calls.map(([name]) => name)).not.toContain("fail_translation_preparation");
+    } finally {
+      finish(true);
+      controller.dispose();
+    }
+  },
+);
+
+it("keeps the next Start subscribed when the cancelled refresh finishes", async () => {
+  const { controller, listeners, invoke, emit, requestId, started, finish } = await fixture(
+    undefined,
+    true,
+    "notRunning",
+  );
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  try {
+    emit("translation-preparation-cancelled", { requestId });
+    invoke.mockImplementation(async (name) => {
+      if (name !== "refresh_engine_status") return;
+      await pending;
+      return { phase: "ready" };
+    });
+    const next = controller.start(true);
+    const calls = (command: string) => invoke.mock.calls.filter(([name]) => name === command);
+    await vi.waitFor(() => expect(calls("refresh_engine_status")).toHaveLength(2));
+    finish(true);
+    await started;
+    expect.soft(invoke).not.toHaveBeenCalledWith("make_engine_ready");
+    expect.soft(listeners.has("engine-ready-progress")).toBe(true);
+    resume();
+    await next;
+    expect(calls("start_translation")).toHaveLength(1);
+    expect(calls("start_translation")[0][1]?.requestId).not.toBe(requestId);
+    expect(controller.current().running).toBe(true);
+    expect(listeners.has("engine-ready-progress")).toBe(false);
+  } finally {
+    finish(true);
+    resume();
+    controller.dispose();
+  }
+});
 
 it.each(["ready", "failed", "cancelled"] as const)(
   "shows the overlay while warming and handles %s",

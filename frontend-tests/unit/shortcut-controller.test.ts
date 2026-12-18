@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShortcutController } from "../../src/ui/shortcut-controller";
+import { ListenerGroup } from "../../src/ui/listener-group";
 import { defaultSettings } from "../../src/ui/settings-defaults";
 import type { UiSnapshot } from "../../src/ui/contracts";
 import type { ShortcutStatus } from "../../src/ui/shortcut-settings";
@@ -65,6 +66,7 @@ function setup() {
     stop: stopSession,
   });
   return {
+    group: new ListenerGroup(),
     controller,
     snapshot,
     start,
@@ -83,7 +85,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("global shortcut routing", () => {
   it("selects on the pointer display and reuses only an existing region", async () => {
     const app = setup();
-    const stop = await app.controller.listen();
+    await app.controller.listen(app.group);
     app.trigger("select");
     await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(false, monitor));
     app.trigger("continue");
@@ -92,13 +94,13 @@ describe("global shortcut routing", () => {
     app.noSavedArea();
     app.trigger("continue");
     await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(false, monitor));
-    stop();
+    app.group.dispose();
     expect(app.stop).toHaveBeenCalledOnce();
   });
 
   it("does not steal attention from settings or start another active session", async () => {
     const app = setup();
-    await app.controller.listen();
+    await app.controller.listen(app.group);
     app.snapshot.screen = "settings";
     app.trigger("select");
     app.snapshot.screen = "home";
@@ -113,7 +115,7 @@ describe("global shortcut routing", () => {
 
   it("stops a running session from the saved-area shortcut only", async () => {
     const app = setup();
-    await app.controller.listen();
+    await app.controller.listen(app.group);
     app.snapshot.running = true;
     app.trigger("select");
     app.trigger("continue");
@@ -125,9 +127,19 @@ describe("global shortcut routing", () => {
     expect(app.invoke).not.toHaveBeenCalledWith("get_translation_shortcut_target");
   });
 
+  it("ignores shortcut invocations already queued when Home closes", async () => {
+    const app = setup();
+    await app.controller.listen(app.group);
+    app.group.dispose();
+    app.trigger("continue");
+    await Promise.resolve();
+    expect(app.invoke).not.toHaveBeenCalledWith("get_translation_shortcut_target");
+    expect(app.start).not.toHaveBeenCalled();
+  });
+
   it("restores the UI to the active bindings after a conflict", async () => {
     const app = setup();
-    await app.controller.listen();
+    await app.controller.listen(app.group);
     await app.controller.save({ ...keys.config, selectArea: "Alt+8" });
     expect(app.snapshot).toMatchObject({
       shortcuts: keys,

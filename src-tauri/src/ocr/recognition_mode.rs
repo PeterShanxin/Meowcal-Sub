@@ -14,8 +14,10 @@
 // =============================================================================
 
 use super::{CoreOcr, OcrError, OcrResult, PreprocessingConfig};
+use crate::capture::CaptureResult;
 use crate::config::TranslationConfig;
 use meowcal_core::ocr::Engine;
+use std::time::{Duration, Instant};
 
 /// The recognition settings that decide which path a frame takes.
 ///
@@ -139,6 +141,123 @@ fn without_small_lines(result: OcrResult) -> OcrResult {
         .unzip();
     OcrResult::with_boxes(lines, boxes, result.frame_width)
 }
+
+/// One reader per capture loop. The band filter and translation pipeline
+/// still see every observation, including empty frames and held subtitles.
+pub(crate) struct CaptureOcr {
+    mode: RecognitionMode,
+    recent: Vec<Reading>,
+}
+
+const PIXEL_BUDGET: usize = 2 * 1024 * 1024;
+const REFRESH_AFTER: Duration = Duration::from_secs(1);
+
+struct Reading {
+    worker: (u32, u8),
+    started: Instant,
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+    result: OcrResult,
+}
+
+impl CaptureOcr {
+    pub(crate) fn new(config: &TranslationConfig) -> Self {
+        Self {
+            mode: RecognitionMode::from_config(config),
+            recent: Vec::new(),
+        }
+    }
+
+    pub(crate) fn reset(&mut self) {
+        self.recent.clear();
+    }
+
+    fn lookup(
+        &mut self,
+        worker: Option<(u32, u8)>,
+        frame: &CaptureResult,
+        now: Instant,
+    ) -> Option<OcrResult> {
+        // A hit must not postpone the next real read, even on a paused video.
+        self.recent.retain(|item| {
+            Some(item.worker) == worker
+                && now.duration_since(item.started) < REFRESH_AFTER
+                && (item.width, item.height) == (frame.width, frame.height)
+                && item.pixels.len() == frame.data.len()
+        });
+        self.recent
+            .iter()
+            .rev()
+            .find(|item| item.pixels == frame.data)
+            .map(|item| item.result.clone())
+    }
+
+    fn remember(
+        &mut self,
+        worker: (u32, u8),
+        frame: &CaptureResult,
+        started: Instant,
+        result: &OcrResult,
+    ) {
+        // A/B/A backgrounds can reuse A. Keep B as well only when both fit
+        // in the original pixel budget. Lookup removed other shapes.
+        let limit = if frame.data.len() <= PIXEL_BUDGET / 2 {
+            2
+        } else {
+            1
+        };
+        let pixels = if self.recent.len() == limit {
+            let mut pixels = self.recent.remove(0).pixels;
+            pixels.clone_from(&frame.data);
+            pixels
+        } else {
+            frame.data.clone()
+        };
+        self.recent.push(Reading {
+            worker,
+            started,
+            width: frame.width,
+            height: frame.height,
+            pixels,
+            result: result.clone(),
+        });
+    }
+
+    pub(crate) async fn recognize(
+        &mut self,
+        client: &CoreOcr,
+        frame: &CaptureResult,
+    ) -> Result<OcrResult, (OcrError, &'static str)> {
+        // Diagnostics and reader evaluation need a real request for each sample.
+        let worker = if self.mode.white_glyphs_first
+            && frame.data.len() <= PIXEL_BUDGET
+            && !cfg!(feature = "ocr-reader-eval")
+            && !crate::logging_settings::verbose()
+        {
+            client.embedded_worker()
+        } else {
+            None
+        };
+        let started = Instant::now();
+        if let Some(reading) = self.lookup(worker, frame, started) {
+            return Ok(reading);
+        }
+        let result = self
+            .mode
+            .recognize(client, &frame.data, frame.width, frame.height)
+            .await
+            .inspect_err(|_| self.reset())?;
+        if let Some(worker) = worker.filter(|_| started.elapsed() < REFRESH_AFTER) {
+            self.remember(worker, frame, started, &result);
+        }
+        Ok(result)
+    }
+}
+
+#[cfg(test)]
+#[path = "recent_readings_tests.rs"]
+mod recent_readings_tests;
 
 #[cfg(test)]
 mod tests {

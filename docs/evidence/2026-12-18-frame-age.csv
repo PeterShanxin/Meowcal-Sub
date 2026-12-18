@@ -1,0 +1,5 @@
+series,scenario,pair,order,build,frames,samples,clock_drift_ms,interval_ms,frames_s,age_p50_ms,age_p95_ms,age_max_ms,age_min_ms,age_negative,queue_min_ms,queue_p50_ms,queue_p95_ms,queue_max_ms
+nuc-instrumented,changing,1,1,c8e0e32,159,79,0.526,0,9.701,171.55,235.07,237.98,-3.85,1,0.01,177.14,240.84,244.01
+nuc-instrumented,changing,1,2,71030b43,296,84,0.526,50,18.121,25.72,50.63,61.68,-3.57,3,0.01,30.3,57.01,63.64
+nuc-instrumented,changing,2,1,71030b43,293,84,0.526,50,17.94,27.01,60.3,62.83,-4.54,10,0.01,30.16,61.63,64.01
+nuc-instrumented,changing,2,2,c8e0e32,162,81,0.526,0,9.899,169.1,234.85,239.91,-4.17,1,0.01,174.93,238.62,245.22

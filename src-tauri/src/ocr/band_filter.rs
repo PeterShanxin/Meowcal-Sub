@@ -21,6 +21,7 @@ pub struct BandFilter {
     frame_interval_ms: u64,
     started: Instant,
     held_lines: usize,
+    confirming: bool,
 }
 
 impl BandFilter {
@@ -30,6 +31,7 @@ impl BandFilter {
             frame_interval_ms: frame_interval_ms.max(1),
             started: Instant::now(),
             held_lines: 0,
+            confirming: false,
         }
     }
 
@@ -43,6 +45,10 @@ impl BandFilter {
     /// silently; the band filter was routing around that. See issue #59.
     pub fn held_lines(&self) -> usize {
         self.held_lines
+    }
+
+    pub(crate) fn needs_confirmation(&self) -> bool {
+        self.confirming
     }
 
     /// Why the last frame produced nothing, in the capture loop's own words.
@@ -91,6 +97,7 @@ impl BandFilter {
         captured_at: SystemTime,
     ) -> OcrResult {
         self.held_lines = 0;
+        self.confirming = false;
         if !eligibility.requires_subtitle_shape() {
             self.tracker = None;
             return result;
@@ -125,6 +132,10 @@ impl BandFilter {
 
         self.held_lines = banding.dropped.iter().map(|band| band.lines).sum();
         for band in &banding.dropped {
+            if banding.included.is_empty() && band.verdict == super::band_verdict::Verdict::Glimpsed
+            {
+                self.confirming = true;
+            }
             // Glimpses are held every few seconds all session long; logging each
             // would bury the drops that explain a subtitle actually vanishing.
             if let (true, Some(reason)) = (band.verdict.is_worth_reporting(), band.verdict.reason())
@@ -177,6 +188,7 @@ mod tests {
             SystemTime::UNIX_EPOCH,
         );
         assert!(first.is_empty());
+        assert!(filter.needs_confirmation());
         let second = filter.apply_captured(
             frame(300.0, 600.0, 0),
             SUBTITLE,
@@ -184,6 +196,7 @@ mod tests {
             SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(2_900),
         );
         assert!(!second.is_empty());
+        assert!(!filter.needs_confirmation());
     }
 
     impl BandFilter {
@@ -269,6 +282,13 @@ mod tests {
         assert!(held.is_empty(), "the frame should come back empty");
         assert_eq!(filter.held_lines(), 1);
         assert_eq!(filter.skip_reason(), "band_held");
+        assert!(filter.needs_confirmation());
+        filter.apply(OcrResult::empty(), SUBTITLE);
+        assert!(!filter.needs_confirmation());
+        filter.apply(frame(1000.0, 300.0, 22), SUBTITLE);
+        assert!(filter.needs_confirmation());
+        filter.apply(frame(1000.0, 300.0, 23), ANY_TEXT);
+        assert!(!filter.needs_confirmation());
     }
 
     // Reselecting the region changes the coordinate space, so a band remembered

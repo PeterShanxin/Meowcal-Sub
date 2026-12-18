@@ -75,6 +75,182 @@ describe("AppController settings persistence", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reads OCR packs during subscription but keeps a live language change ahead of settings", async () => {
+    let finish!: (languages: string[]) => void;
+    const packs = new Promise<string[]>((resolve) => {
+      finish = resolve;
+    });
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_ocr_languages") return packs;
+      if (command === "get_settings") return { sourceLanguage: "en-US", targetLanguage: "ja-JP" };
+      return undefined;
+    });
+    const { controller, listeners } = createController(invoke as TauriBridgeApi["invoke"]);
+    const starting = controller.initialize();
+    expect(invoke).toHaveBeenCalledWith("get_ocr_languages");
+    expect(invoke).not.toHaveBeenCalledWith("get_settings");
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("get_settings"));
+    expect(controller.current().busy).toBe("loading");
+    listeners.get("session-languages-changed")!({
+      payload: { sessionId: 1, sourceLanguage: "fr-FR", targetLanguage: "de-DE" },
+    });
+    finish(["en-US", "fr-FR"]);
+    await starting;
+    expect(controller.current().ocrLanguages).toEqual(new Set(["en-US", "fr-FR"]));
+    expect(controller.current().settings).toMatchObject({
+      sourceLanguage: "fr-FR",
+      targetLanguage: "de-DE",
+    });
+    controller.dispose();
+    expect(listeners.size).toBe(0);
+  });
+
+  it.each(["complete", "dispose", "capture-status", "display-context-changed", "recognition-pack"])(
+    "waits for every session and display listener before shortcuts (%s)",
+    async (action) => {
+      const invoke = vi.fn().mockResolvedValue(undefined);
+      const { controller, listeners } = createController(invoke, undefined, false);
+      const listen = window.TauriBridge.event.listen;
+      let allow!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        allow = resolve;
+      });
+      window.TauriBridge.event.listen = async (name, callback) => {
+        if (name === "display-invalidated") await pending;
+        if (name === action) throw new Error("Cannot subscribe");
+        return listen(name, callback);
+      };
+      const starting = controller.initialize();
+      const failure = action !== "complete" && action !== "dispose";
+      if (failure) {
+        await expect(starting).rejects.toThrow("Cannot subscribe");
+        expect(listen).toHaveBeenCalledWith("subtitle-activity", expect.any(Function));
+        expect(listeners.size).toBe(0);
+      } else {
+        await vi.waitFor(() => expect(listeners.has("recognition-pack")).toBe(true));
+      }
+      expect(listeners.has("translation-shortcut-invoked")).toBe(false);
+      if (action === "dispose") controller.dispose();
+      allow();
+      if (failure) {
+        // Initialization has already rejected. Verify the late registration also gets removed.
+        await vi.waitFor(() => {
+          expect(listen).toHaveBeenCalledWith("display-invalidated", expect.any(Function));
+          expect(listeners.size).toBe(0);
+        });
+      } else await starting;
+      if (action === "complete") {
+        expect(listeners.has("translation-shortcut-invoked")).toBe(true);
+        expect(listeners.has("display-invalidated")).toBe(true);
+        controller.dispose();
+      } else {
+        expect(invoke).not.toHaveBeenCalledWith("get_translation_shortcuts");
+        expect(invoke).not.toHaveBeenCalledWith("open_engine_wizard");
+      }
+      expect(listeners.size).toBe(0);
+    },
+  );
+
+  it.each(["display-invalidated", "capture-status", "recognition-pack"])(
+    "detaches ready listeners during startup while %s is still pending",
+    async (delayed) => {
+      const invoke = vi.fn().mockResolvedValue(undefined);
+      const { controller, listeners } = createController(invoke, undefined, false);
+      const listen = window.TauriBridge.event.listen;
+      let resume!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      window.TauriBridge.event.listen = async (name, callback) => {
+        if (name === delayed) await pending;
+        return listen(name, callback);
+      };
+      const starting = controller.initialize();
+      await vi.waitFor(() => expect(listeners.has("engine-wizard-closed")).toBe(true));
+      expect(listeners.has("display-context-changed")).toBe(true);
+      expect(listeners.has("subtitle-activity")).toBe(true);
+      controller.dispose();
+      const stillActive = [...listeners.keys()];
+      resume();
+      await starting;
+      expect(stillActive).toEqual([]);
+      expect(listeners.size).toBe(0);
+      expect(invoke).not.toHaveBeenCalledWith("open_engine_wizard");
+    },
+  );
+
+  it.each([true, false])(
+    "leaves Home closed when the delayed setup request succeeds=%s",
+    async (success) => {
+      vi.useFakeTimers();
+      let resume!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      const invoke = vi.fn(async (name: string) => {
+        if (name !== "open_engine_wizard") return undefined;
+        await pending;
+        if (!success) throw new Error("Wizard unavailable");
+      });
+      const { controller } = createController(invoke as TauriBridgeApi["invoke"], undefined, false);
+      const starting = controller.initialize();
+      await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("open_engine_wizard"));
+      controller.dispose();
+      expect(vi.getTimerCount()).toBe(0);
+      resume();
+      await starting;
+      expect(invoke).not.toHaveBeenCalledWith("show_main_after_setup");
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
+  it("skips the initial display read when Home closes during the version check", async () => {
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    const { controller } = createController(invoke, undefined, false);
+    let resume!: () => void;
+    const pending = new Promise<string>((resolve) => {
+      resume = () => resolve("app");
+    });
+    const identifier = vi.fn(() => pending);
+    window.TauriBridge.appIdentifier = identifier;
+    const starting = controller.initialize();
+    await vi.waitFor(() => expect(identifier).toHaveBeenCalledOnce());
+    controller.dispose();
+    resume();
+    await starting;
+    expect(invoke).not.toHaveBeenCalledWith("get_display_context");
+    expect(invoke).not.toHaveBeenCalledWith("open_engine_wizard");
+  });
+
+  it.each(["get_active_reader", "get_translation_shortcuts"])(
+    "removes subscriptions before %s returns",
+    async (delayed) => {
+      let resume!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      const invoke = vi.fn(async (name: string) => {
+        if (name === "is_translation_running") return delayed === "get_active_reader";
+        if (name === delayed) return pending;
+        return undefined;
+      });
+      const { controller, listeners } = createController(
+        invoke as TauriBridgeApi["invoke"],
+        undefined,
+        false,
+      );
+      const starting = controller.initialize();
+      await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith(delayed));
+      controller.dispose();
+      const stillActive = [...listeners.keys()];
+      resume();
+      await starting;
+      expect(stillActive).toEqual([]);
+      expect(listeners.size).toBe(0);
+      expect(invoke).not.toHaveBeenCalledWith("open_engine_wizard");
+    },
+  );
+
   it("keeps the committed island pair in Home and in the next unrelated save", async () => {
     const invoke = vi.fn().mockResolvedValue(undefined);
     const { controller, listeners } = createController(invoke);

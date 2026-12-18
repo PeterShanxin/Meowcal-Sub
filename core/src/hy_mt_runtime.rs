@@ -90,9 +90,9 @@ async fn owned_runtime_is_healthy(runtime: &ManagedLocalRuntimeConfig, endpoint:
 }
 
 /// The exact `llama-server` argument vector for a managed runtime, built pure
-/// so the launch line is testable without spawning a process. Policy args are
-/// appended last; manifest validation rejects any that name the Core-owned
-/// flags above them (see `engine_launch`).
+/// so the launch line is testable without spawning a process. Manifest
+/// validation guards Core-owned flags. Explicit arguments take precedence
+/// over the prompt history default.
 pub(crate) fn launch_arguments(
     runtime: &ManagedLocalRuntimeConfig,
     manifest: &EngineManifest,
@@ -124,6 +124,16 @@ pub(crate) fn launch_arguments(
         schedule,
     ));
     arguments.extend(policy.launch_args.iter().cloned());
+    // Reusing a slot's active prefix does not require keeping every earlier
+    // subtitle's prompt. Limit that separate history on the measured workers.
+    if cfg!(all(windows, target_arch = "aarch64"))
+        && matches!(
+            (policy.backend, schedule),
+            (Backend::Cpu, Schedule::Cpu) | (Backend::Npu, Schedule::Offload)
+        )
+    {
+        crate::engine_launch::limit_prompt_history(&mut arguments);
+    }
     arguments
 }
 
@@ -217,7 +227,7 @@ fn start_owned_backend(
         schedule,
     );
     info!("HY-MT launch policy: {}", policy.backend.as_str());
-    let child = spawn_backend(&executable, args, policy.backend == Backend::Npu)?;
+    let child = spawn_backend(&executable, args, Some(policy.backend))?;
     *owned = Some(OwnedRuntime {
         child,
         config: runtime.clone(),
@@ -228,19 +238,32 @@ fn start_owned_backend(
 }
 
 fn spawn_owned(executable: &std::path::Path, args: Vec<String>) -> Result<Child, String> {
-    spawn_backend(executable, args, false)
+    spawn_backend(executable, args, None)
+}
+
+// Leave recovery, accelerators and explicit OpenMP settings alone. On x64
+// the default worker spun for about 200 ms after each short answer.
+fn shorten_idle_spin(primary: Option<Backend>, configured: impl Fn(&str) -> bool) -> bool {
+    cfg!(all(windows, target_arch = "x86_64"))
+        && primary == Some(Backend::Cpu)
+        && !["KMP_BLOCKTIME", "KMP_LIBRARY", "OMP_WAIT_POLICY"]
+            .into_iter()
+            .any(configured)
 }
 
 fn spawn_backend(
     executable: &std::path::Path,
     args: Vec<String>,
-    npu: bool,
+    primary: Option<Backend>,
 ) -> Result<Child, String> {
     let log_dir = executable
         .parent()
         .ok_or_else(|| "HY-MT runtime path has no parent directory".to_string())?;
     let mut command = Command::new(executable);
-    if npu {
+    if shorten_idle_spin(primary, |key| std::env::var_os(key).is_some()) {
+        command.env("KMP_BLOCKTIME", "20");
+    }
+    if primary == Some(Backend::Npu) {
         // Use the signed DSP beside the worker. Preserve the consumer's app-local
         // or Microsoft Store VCLibs path, which can provide the required CRT.
         command.env("ADSP_LIBRARY_PATH", log_dir);
