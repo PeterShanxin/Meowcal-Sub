@@ -9,7 +9,7 @@ use crate::subtitle_queue::{Completion, Job, Presentation, SubtitleQueue};
 use crate::sync_utils::lock_or_recover;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tokio::sync::{watch, Notify};
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
@@ -149,19 +149,6 @@ impl Translator {
     pub(crate) fn quiet_status(&self, at: Instant) -> (bool, Option<Duration>) {
         let queue = lock_or_recover(&self.queue);
         (queue.is_busy(), queue.quiet_remaining(at))
-    }
-
-    /// Notices cannot race a newly displayed line or spend a queued cue's
-    /// ordering position. All display events receive their own sequence.
-    pub(crate) fn emit_if_idle(&self, mut payload: TranslationPayload) {
-        let queue = lock_or_recover(&self.queue);
-        if queue.is_busy() || !self.clock.is_session_current(self.session_id) {
-            return;
-        }
-        payload.update_id = self.clock.next_update();
-        if let Err(error) = self.app.emit("translation-update", payload) {
-            warn!(%error, "Failed to emit subtitle notice");
-        }
     }
 
     async fn infer_loop(

@@ -127,6 +127,16 @@ mod tests {
     }
 
     #[test]
+    fn a_slow_first_read_consumes_the_short_confirmation_interval() {
+        let ms = Duration::from_millis;
+        let mut pacer = Pacer::new(250);
+        let started = Instant::now() - ms(150);
+        assert_eq!(pacer.after_observation(started, true, None), Duration::ZERO);
+        assert_eq!(pacer.next_interval(true, None), ms(250));
+        assert_eq!(pacer.period(), ms(250));
+    }
+
+    #[test]
     fn blank_checks_approach_the_deadline_within_the_same_bounds() {
         let ms = Duration::from_millis;
         let mut pacer = Pacer::new(250);
