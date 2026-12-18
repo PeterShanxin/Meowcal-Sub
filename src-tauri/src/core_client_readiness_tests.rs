@@ -1,6 +1,11 @@
 use super::tests::hold_readiness;
 use super::*;
 
+#[test]
+fn readiness_deadline_covers_server_budget_and_handshake() {
+    assert!(READY_TIMEOUT >= meowcal_core::protocol::READY_BUDGET + HELLO_TIMEOUT);
+}
+
 pub(super) fn ready_test_status() -> CoreStatus {
     CoreStatus {
         installed: true,

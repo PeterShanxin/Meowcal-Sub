@@ -16,11 +16,6 @@ pub(super) fn hold_readiness() -> std::sync::MutexGuard<'static, ()> {
 }
 
 #[test]
-fn readiness_deadline_covers_server_budget_and_handshake() {
-    assert!(READY_TIMEOUT >= meowcal_core::protocol::READY_BUDGET + HELLO_TIMEOUT);
-}
-
-#[test]
 fn managed_backend_snapshots_do_not_wait_for_an_active_core_request() {
     use crate::llm::{LocalEngineBackend, ReadyState, TranslatorBackend};
     let _readiness = hold_readiness();
@@ -259,6 +254,13 @@ async fn real_core_handshake_status_and_shutdown() {
 
     shutdown_owned();
     assert!(owned_pid().is_none());
+    // Exit may run between sending the startup settings and preconnecting.
+    assert!(cached_status().is_some());
+    preconnect_ocr();
+    assert!(
+        live_ocr_pid().is_none(),
+        "a late startup task must not reopen the reader after shutdown"
+    );
     let _ = std::fs::remove_dir_all(storage);
 }
 

@@ -41,7 +41,9 @@ pub fn preconnect_ocr() {
     let Ok(mut slot) = OCR.get_or_init(|| std::sync::Mutex::new(None)).try_lock() else {
         return;
     };
-    if slot.is_some() || readiness::cached_status().is_none() {
+    // A queued startup task may first run after shutdown invalidated the
+    // generation. Cached installation metadata survives that invalidation.
+    if slot.is_some() || super::recovery::stopped() || readiness::cached_status().is_none() {
         return;
     }
     let deadline = std::time::Instant::now() + HELLO_TIMEOUT;
