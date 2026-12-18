@@ -769,10 +769,12 @@ Shared contracts have one owner before parallel decomposition begins:
 Band stability uses monotonic capture times, so uneven OCR completion cannot
 expire an otherwise consecutive pair of source images.
 Spatial scatter rejects wandering scene text; unchanging bands retain static
-watermark history. Scatter is judged over the last 15 seconds of a band, while
-turnover keeps the 90-second window, so stray scene text read on the dialogue
-row stops muting it soon after the strays disappear. Confirmed dialogue is not
-rejected for changing rapidly or for changing a number. Two identical changed
+watermark history. Scatter is judged over the last 15 seconds of a band, and
+over at least its last eight readings, while turnover keeps the 90-second
+window. Stray scene text read on the dialogue row stops muting it soon after
+the strays disappear, and scene text seen only now and then still scatters.
+Confirmed dialogue is not rejected for changing rapidly or for changing a
+number. Two identical changed
 readings also release a static anchor after a pause; a single changed reading
 retains it.
 Pure numeric readings remain untranslatable.
