@@ -2,7 +2,7 @@
 
 use crate::event_payloads::TranslationPayload;
 use crate::llm::{BackendId, TranslationDisplayState, TranslationManager, TranslationOutcome};
-use crate::pipeline_deadline::{await_within_deadline, SlotOutcome, TRANSLATION_DEADLINE};
+use crate::pipeline_deadline::{await_within_deadline, engine_deadline, SlotOutcome};
 use crate::pipeline_session::PipelineClock;
 pub use crate::subtitle_queue::Frame;
 use crate::subtitle_queue::{Completion, Job, Presentation, SubtitleQueue};
@@ -279,16 +279,15 @@ impl Translator {
         }
     }
 
+    fn local_engine(&self) -> Option<crate::config::LocalEngineConfig> {
+        let state = self.app.try_state::<crate::app_state::AppState>()?;
+        let config = lock_or_recover(&state.config);
+        Some(config.translation.local_engine.clone())
+    }
+
     fn engine_is_managed(&self) -> bool {
-        self.app
-            .try_state::<crate::app_state::AppState>()
-            .is_some_and(|state| {
-                lock_or_recover(&state.config)
-                    .translation
-                    .local_engine
-                    .managed_runtime
-                    .is_some()
-            })
+        self.local_engine()
+            .is_some_and(|engine| engine.managed_runtime.is_some())
     }
 
     async fn translate(
@@ -303,28 +302,32 @@ impl Translator {
             &self.target_language,
             job.frame.context_prompt.as_deref(),
         );
-        let outcome =
-            match await_within_deadline(translation, TRANSLATION_DEADLINE, &mut stop).await {
-                SlotOutcome::Finished(outcome) => outcome,
-                SlotOutcome::Cancelled => return None,
-                SlotOutcome::DeadlineMissed => {
-                    let waited_ms = TRANSLATION_DEADLINE.as_millis() as u64;
-                    self.manager.record_abandoned(waited_ms as u128);
-                    warn!(
-                        session_id = self.session_id,
-                        cue_id = job.cue_id,
-                        capture_id = job.frame.token.capture_id,
-                        waited_ms,
-                        "Translation missed its deadline"
-                    );
-                    return Some(TranslationPayload::engine_slow(
-                        self.session_id,
-                        job.frame.token.capture_id,
-                        waited_ms,
-                        job.frame.started.elapsed().as_millis() as u64,
-                    ));
-                }
-            };
+        let deadline = self
+            .local_engine()
+            .map_or(crate::pipeline_deadline::SLOW_TRANSLATION, |engine| {
+                engine_deadline(&engine)
+            });
+        let outcome = match await_within_deadline(translation, deadline, &mut stop).await {
+            SlotOutcome::Finished(outcome) => outcome,
+            SlotOutcome::Cancelled => return None,
+            SlotOutcome::DeadlineMissed => {
+                let waited_ms = deadline.as_millis() as u64;
+                self.manager.record_abandoned(waited_ms as u128);
+                warn!(
+                    session_id = self.session_id,
+                    cue_id = job.cue_id,
+                    capture_id = job.frame.token.capture_id,
+                    waited_ms,
+                    "Translation missed its deadline"
+                );
+                return Some(TranslationPayload::engine_slow(
+                    self.session_id,
+                    job.frame.token.capture_id,
+                    waited_ms,
+                    job.frame.started.elapsed().as_millis() as u64,
+                ));
+            }
+        };
         let TranslationOutcome {
             translated,
             backend_used,
@@ -361,6 +364,7 @@ impl Translator {
                 .then(crate::core_client::cached_status)
                 .flatten()
                 .and_then(|status| status.acceleration),
+            slow: false,
         })
     }
 }

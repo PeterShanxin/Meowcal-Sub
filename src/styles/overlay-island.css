@@ -116,6 +116,36 @@
     sans-serif;
   text-align: center;
 }
+/* A slow computer: an amber notice ahead of the usual controls. */
+.island-face[data-kind="slow"] {
+  padding: 5px 7px 5px 12px;
+}
+.island-face[data-kind="slow"] .island-row {
+  gap: 3px;
+}
+.island-face[data-kind="slow"] .island-alert {
+  order: -2;
+  margin-right: 5px;
+  background: var(--warning);
+  color: var(--island-bg);
+}
+.island-face[data-kind="slow"] .island-message {
+  order: -1;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+.island-face[data-kind="slow"] .island-meta {
+  padding: 0 6px 0 8px;
+}
+.island-face[data-kind="slow"].compact {
+  padding: 7px 12px;
+}
+.island-face[data-kind="slow"].compact .island-row {
+  gap: 0;
+}
+.island-face[data-kind="slow"].compact .island-meta {
+  padding: 0;
+}
 .island-home {
   display: block;
   margin: 10px 0 0 auto;

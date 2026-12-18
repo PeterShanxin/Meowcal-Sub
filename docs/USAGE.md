@@ -361,6 +361,10 @@ at the bottom of the picker and choose **Install**. Approve the Windows prompt, 
 choose the source. Close the picker with **Close**, Esc, or a click that
 moves focus outside the island. Moving the pointer away lets the picker fade. Move the pointer near
 the area to bring faded controls back. Waiting and interruption messages stay visible.
+When two of the last five lines each took five seconds or more to translate, the island
+shows **Translation is slow. Closing other apps helps.** The notice stays while the
+controls fade and clears once lines speed up again. On CPU, a slow line is still
+translated and shown; the app no longer drops it after five seconds.
 
 The current release shows these messages.
 

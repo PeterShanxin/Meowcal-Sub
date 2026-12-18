@@ -160,7 +160,7 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 
 | Operation | Budget | On expiry or failure |
 | --- | --- | --- |
-| One subtitle translation (`pipeline_deadline.rs`) | 5 s per cue. The managed CPU engine can spend the entire remaining 4.6 s backend budget on one attempt, with or without context. Other local-engine attempts are capped at 2.5 s. | A completed transient failure can retry within the same budget. On timeout, the cue reports engine slow, the line on screen stays, and the cue may retry while its source is visible. Core cancels its CPU inference HTTP request when the remaining budget expires. On ARM64 CPU, Core prepares a single-threaded slot during a slow request and routes the first completion after timeout to it. Ordinary completions use the multithreaded primary. |
+| One subtitle translation (`pipeline_deadline.rs`) | 5 s per cue on GPU or NPU. On the managed CPU engine the cue waits for the configured `local_engine.timeout_ms` (30 s by default, never under 5 s), and one attempt can spend all of that budget less 400 ms, with or without context. A translated line that took 5 s or more is marked slow: the island shows a notice after two slow lines among the last five, and the session counts `TRANSLATION_SLOW` in its local diagnostics. Other local-engine attempts are capped at 2.5 s. | A completed transient failure can retry within the same budget. On timeout, the cue reports engine slow, the line on screen stays, and the cue may retry while its source is visible. Core cancels its CPU inference HTTP request when the remaining budget expires. On ARM64 CPU, Core prepares a single-threaded slot during a slow request and routes the first completion after timeout to it. Ordinary completions use the multithreaded primary. |
 | OCR frame (`ocrRecognizeBgra`) | 30 s in Core; the app waits 2 s longer | `OCR_TIMEOUT` ends that OCR process; the next frame starts a new one. The third consecutive recognition failure emits an error `capture-status`, and the overlay shows **Translation is interrupted.** |
 | `ocrInitialize`, `ocrLanguages` | 5 s | Error to the caller; the session does not start OCR. |
 | Recognition pack model transfer (`ocrPackInstall`) | 20 s to connect, 45 s without data, up to 3 attempts | Resumes from a validated byte offset. Only a complete model with the pinned digest becomes available. |
@@ -804,7 +804,8 @@ subtitle from stable OCR through translation and display.
   after its cue ended, it is a new cue and is translated again; identical lines
   with no empty gap between them stay one cue.
 - **Dequeue.** One worker takes the oldest cue without a result. Each attempt
-  is bounded by the five-second translation deadline (`pipeline_deadline.rs`).
+  is bounded by the translation deadline (`pipeline_deadline.rs`): five seconds
+  on GPU or NPU, the configured engine timeout on CPU.
   A translated result is shown; a source-only, stopped, or no-text result
   clears the display; other states keep the current line.
 - **Held-cue retry.** When the active cue's result was engine warming, engine

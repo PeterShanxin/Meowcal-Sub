@@ -4,12 +4,14 @@ use std::future::Future;
 use std::time::Duration;
 use tokio::sync::watch;
 
-/// A healthy recorded session had 2291 ms p99 inference latency. Five seconds
-/// bounds an abnormal request while leaving the manager's shorter attempt and
-/// fallback budgets reachable. Expiration releases this caller; an active Core
-/// request can still drain under Core's transport deadline before its slot is
-/// reusable. Cancellation is not evidence that the model has stopped.
-pub(crate) const TRANSLATION_DEADLINE: Duration = Duration::from_secs(5);
+/// A healthy recorded session had 2291 ms p99 inference latency. On GPU and NPU
+/// a line that has not answered in five seconds has stalled, so it is abandoned
+/// here and the slot moves on. On CPU the same wait only means the computer is
+/// slow: the line is still wanted, so it is marked slow and kept (see
+/// [`line_deadline`]). Expiration releases this caller; an active Core request
+/// can still drain under Core's transport deadline before its slot is reusable.
+/// Cancellation is not evidence that the model has stopped.
+pub(crate) const SLOW_TRANSLATION: Duration = Duration::from_secs(5);
 
 /// Room kept back from the deadline for the fallback after the engine gives up.
 ///
@@ -20,10 +22,32 @@ pub(crate) const TRANSLATION_DEADLINE: Duration = Duration::from_secs(5);
 /// would need this raised and a cap of its own.
 const FALLBACK_RESERVE_MS: u64 = 400;
 
+/// How long one line may hold the translation slot.
+///
+/// GPU and NPU keep [`SLOW_TRANSLATION`]. A managed engine on CPU gets the
+/// configured engine timeout instead (30 seconds by default, never under 15
+/// after config normalisation), so a slow computer finishes the line rather than
+/// skipping it. That timeout still bounds the hang issue #60 measured at 135
+/// seconds, and the subtitle queue drops a line that has gone stale before then.
+pub(crate) fn line_deadline(on_cpu: bool, configured_ms: u64) -> Duration {
+    if on_cpu {
+        Duration::from_millis(configured_ms).max(SLOW_TRANSLATION)
+    } else {
+        SLOW_TRANSLATION
+    }
+}
+
+/// [`line_deadline`] for the engine this configuration describes.
+pub(crate) fn engine_deadline(engine: &crate::config::LocalEngineConfig) -> Duration {
+    line_deadline(
+        crate::llm::runs_on_cpu(engine),
+        u64::from(engine.timeout_ms),
+    )
+}
+
 /// How long the backends may spend on one line, whatever config asks for.
 ///
-/// The manager's own budget comes from config and is measured in tens of
-/// seconds; this deadline is five. Bounding one by the other is what makes the
+/// Bounding the manager's budget by the line deadline is what makes the
 /// fallback reachable rather than merely defined - without it the retry starts
 /// and is killed mid-flight, which is the worst of both.
 ///
@@ -31,8 +55,13 @@ const FALLBACK_RESERVE_MS: u64 = 400;
 /// debug command, which is capped here rather than at its configured timeout.
 /// That is intended: the cap describes what the engine can deliver, not what a
 /// particular caller is willing to wait for.
-pub(crate) fn backend_budget() -> Duration {
-    TRANSLATION_DEADLINE.saturating_sub(Duration::from_millis(FALLBACK_RESERVE_MS))
+pub(crate) fn backend_budget(engine: &crate::config::LocalEngineConfig) -> Duration {
+    engine_deadline(engine).saturating_sub(Duration::from_millis(FALLBACK_RESERVE_MS))
+}
+
+/// Whether a line that took `model_ms` should count as slow.
+pub(crate) fn is_slow(model_ms: u64) -> bool {
+    Duration::from_millis(model_ms) >= SLOW_TRANSLATION
 }
 
 /// What became of a line that claimed the translation slot.
@@ -82,6 +111,29 @@ mod tests {
         // resolving with a closed-channel error and looking like a stop.
         Box::leak(Box::new(tx));
         rx
+    }
+
+    #[test]
+    fn gpu_and_npu_lines_keep_the_five_second_deadline() {
+        assert_eq!(line_deadline(false, 30_000), SLOW_TRANSLATION);
+        assert_eq!(line_deadline(false, 120_000), SLOW_TRANSLATION);
+    }
+
+    // Issue #605: on an 8 GB laptop running the engine on CPU, every line that
+    // took longer than five seconds was dropped. CPU now waits for the
+    // configured engine timeout and the line is shown.
+    #[test]
+    fn a_cpu_line_waits_for_the_configured_engine_timeout() {
+        assert_eq!(line_deadline(true, 30_000), Duration::from_secs(30));
+        assert_eq!(line_deadline(true, 120_000), Duration::from_secs(120));
+        assert_eq!(line_deadline(true, 2_000), SLOW_TRANSLATION);
+    }
+
+    #[test]
+    fn a_line_is_slow_from_five_seconds() {
+        assert!(!is_slow(4_999));
+        assert!(is_slow(5_000));
+        assert!(is_slow(9_000));
     }
 
     #[tokio::test]

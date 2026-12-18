@@ -66,14 +66,17 @@ export async function setupIsland({
   function paint(view) {
     const kind = view.kind;
     const stacked = ["failed", "interrupted", "engineStopped"].includes(kind);
-    const tools = ["started", "controls", "waiting"].includes(kind);
+    // A slow computer keeps the full controls; faded, it shrinks to the notice.
+    const slow = kind === "slow";
+    const tools = ["started", "controls", "waiting"].includes(kind) || (slow && !view.compact);
     face.dataset.kind = kind;
     paintPanels.forEach((paintPanel) => paintPanel(view));
     find(".island-row").hidden = kind === "picker" || kind === "style";
     face.classList.toggle("stacked", stacked);
+    face.classList.toggle("compact", slow && view.compact);
     find(".island-orbit").style.display = kind === "preparing" ? "" : "none";
     find(".island-row > .island-arrow").style.display = kind === "started" ? "" : "none";
-    find(".island-alert").hidden = !stacked;
+    find(".island-alert").hidden = !stacked && !slow;
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
     cancel.hidden = kind !== "preparing";
     home.hidden = !stacked;

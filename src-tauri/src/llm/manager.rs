@@ -313,10 +313,10 @@ impl TranslationManager {
 
             let started = Instant::now();
             let timeout_ms = self.timeout_ms_for_backend(id);
-            let total_timeout = Duration::from_millis(timeout_ms).min(backend_budget());
+            let budget = backend_budget(&self.config.local_engine);
+            let total_timeout = Duration::from_millis(timeout_ms).min(budget);
             if id == BackendId::LocalEngine {
-                // Core drains an active request after its caller times out. On CPU,
-                // give generation the remaining budget before abandoning its answer.
+                // On CPU, give generation the whole budget before abandoning its answer.
                 let cap_ms = if super::core_translation::runs_on_cpu(&self.config.local_engine) {
                     timeout_ms
                 } else {
