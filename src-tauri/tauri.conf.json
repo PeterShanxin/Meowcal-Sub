@@ -24,7 +24,8 @@
         "center": false,
         "decorations": false,
         "transparent": false,
-        "visible": false
+        "visible": false,
+        "focus": false
       },
       {
         "title": "Select Area",
