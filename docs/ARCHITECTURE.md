@@ -241,7 +241,8 @@ happen under one lock. The image folder keeps a `newest-repeat` file naming
 its latest repeat, and pruning removes that folder only together with that
 repeat, so no saved repeat names a missing image; if the image is gone when a
 frame repeats, even if another process pruned it just before this write took
-the OS file lock, the frame is saved again. An OS file lock
+the OS file lock, the frame is saved again. Record names always sort after
+existing records, even if the system clock goes back. An OS file lock
 serializes writers in the same directory on blocking worker threads, with a
 two-second lock wait limit. Capture, OCR and translation never wait for an
 evidence write. Each of the two slots is held until its background write

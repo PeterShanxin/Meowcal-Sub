@@ -158,6 +158,12 @@ pub(super) fn write_record_keeping(
         return Err(io::Error::other(OriginalGone));
     }
     let previous = records(root)?;
+    // Names only move forward, even if the clock goes back, so the newest
+    // record always sorts last.
+    let floor = previous
+        .last()
+        .and_then(|(directory, _)| record_time(directory))
+        .map_or(0, |time| time + 1);
     let mut total: u64 = previous.iter().map(|(_, size)| size).sum();
     // Originals whose newest repeat is still on disk, with that repeat's name.
     let mut held: Vec<(PathBuf, u64, String)> = Vec::new();
@@ -187,7 +193,8 @@ pub(super) fn write_record_keeping(
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(io::Error::other)?
-        .as_nanos();
+        .as_nanos()
+        .max(floor);
     let directory = root.join(format!(
         "record-{timestamp:020}-{}-{}",
         std::process::id(),
@@ -238,6 +245,15 @@ fn mark_repeat(original: &Path, repeat: &std::ffi::OsStr) -> io::Result<()> {
     written
 }
 
+fn record_time(directory: &Path) -> Option<u128> {
+    let name = directory.file_name()?.to_str()?;
+    name.strip_prefix("record-")?
+        .split('-')
+        .next()?
+        .parse()
+        .ok()
+}
+
 /// The newest repeat named in `directory`'s marker, while it is still on disk.
 fn newest_repeat(root: &Path, directory: &Path) -> io::Result<Option<String>> {
     let name = match std::fs::read_to_string(directory.join(REPEAT_MARKER)) {
@@ -264,3 +280,18 @@ fn remove_record(directory: &Path) -> io::Result<()> {
     }
     std::fs::remove_dir(directory)
 }
+
+#[cfg(test)]
+pub(super) fn scratch_directory() -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "meowcal-diagnostics-test-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir(&root).unwrap();
+    root
+}
+
+#[cfg(test)]
+#[path = "diagnostic_artifacts_store_tests.rs"]
+mod tests;
