@@ -63,6 +63,15 @@ export async function setupIsland({
     setupLanguagePicker(face, model, render, changedLanguages),
     setupStylePanel(face, model, render, subtitleStyle),
   ];
+  // Too narrow for one line, the latency goes first, then the notice takes its own row.
+  function fitSlowNotice() {
+    face.classList.remove("narrow", "stack");
+    if (face.dataset.kind !== "slow" || face.classList.contains("compact")) return;
+    for (const step of ["narrow", "stack"]) {
+      if (message.offsetHeight <= parseFloat(getComputedStyle(message).lineHeight) * 1.5) return;
+      face.classList.add(step);
+    }
+  }
   function paint(view) {
     const kind = view.kind;
     const stacked = ["failed", "interrupted", "engineStopped"].includes(kind);
@@ -175,6 +184,7 @@ export async function setupIsland({
           face.style.maxHeight = `${Math.max(42, r.y - 18, innerHeight - r.y - r.height - 22)}px`;
         }
       }
+      fitSlowNotice();
       next = { width: face.offsetWidth, height: face.offsetHeight };
       if (!getRegion() || !anchor(surface, getRegion(), next)) {
         // A panel that cannot be placed gives way to the controls that opened it.

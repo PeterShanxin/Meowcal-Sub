@@ -144,6 +144,19 @@
 .island-face[data-kind="slow"].compact .island-row {
   gap: 0;
 }
+/* Too narrow for one line: the latency goes first, then the notice takes its own row. */
+.island-face[data-kind="slow"].narrow .island-meta {
+  display: none;
+}
+.island-face[data-kind="slow"].stack .island-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 4px;
+}
+.island-face[data-kind="slow"].stack .island-message {
+  flex: 1 0 calc(100% - 24px);
+  margin-right: 0;
+}
 /* Faded, the notice stands alone. */
 .island-face[data-kind="slow"].compact .island-meta {
   display: none;

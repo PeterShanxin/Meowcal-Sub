@@ -704,10 +704,11 @@ test("the island tells the viewer when lines keep translating slowly", async ({ 
   await expect(island.getByText("翻译较慢").filter({ visible: true })).toHaveCount(0);
 });
 
-test("the slow notice keeps every island control on screen", async ({ page }) => {
+test("a narrow screen drops the latency, then gives the slow notice its own row", async ({
+  page,
+}) => {
   await openOverlay(page);
-  // Narrow enough that the English notice and the language pair cannot share one line.
-  await page.setViewportSize({ width: 420, height: 430 });
+  await page.setViewportSize({ width: 1280, height: 430 });
   for (const captureId of [1, 2])
     await page.evaluate(
       (captureId) =>
@@ -723,13 +724,29 @@ test("the slow notice keeps every island control on screen", async ({ page }) =>
   const face = page.locator("#translation-island .island-face:not([inert])");
   await expect(face).toHaveAttribute("data-kind", "slow");
   await expect(face).toContainText("Translation is slow. Closing other apps helps.");
+  await page.evaluate(() => window.overlayTest.line(3, 9200, "cpu"));
+  await expect(face.locator(".island-time")).toHaveText("Latency 9.2 s");
+  await expect(face).not.toHaveClass(/narrow|stack/);
+  // Too narrow for one line without the latency.
+  await page.setViewportSize({ width: 640, height: 430 });
+  await expect(face).toHaveClass(/narrow/);
+  await expect(face).not.toHaveClass(/stack/);
+  await expect(face.locator(".island-meta")).toBeHidden();
+  // Narrow enough that the English notice and the language pair cannot share one line.
+  await page.setViewportSize({ width: 420, height: 430 });
+  await expect(face).toHaveClass(/stack/);
   const faceBox = await face.boundingBox();
+  const messageBox = await face.locator(".island-message").boundingBox();
   const viewport = page.viewportSize();
   expect(faceBox.x + faceBox.width).toBeLessThanOrEqual(viewport.width);
   const buttons = face.locator("button").filter({ visible: true });
   expect(await buttons.count()).toBeGreaterThan(0);
-  for (const box of await Promise.all((await buttons.all()).map((button) => button.boundingBox())))
+  for (const box of await Promise.all(
+    (await buttons.all()).map((button) => button.boundingBox()),
+  )) {
     expect(box.x + box.width).toBeLessThanOrEqual(faceBox.x + faceBox.width + 0.5);
+    expect(box.y).toBeGreaterThanOrEqual(messageBox.y + messageBox.height - 0.5);
+  }
 });
 
 test("the app's Reduce motion stops overlay motion while Windows animations stay on", async ({
