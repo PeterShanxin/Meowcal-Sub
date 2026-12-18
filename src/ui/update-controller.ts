@@ -58,7 +58,7 @@ export class UpdateController {
   }
 
   /** What the Settings screen should show before the user asks for anything. */
-  async initialState(): Promise<Pick<UiSnapshot, "update" | "appVersion">> {
+  async initialState(): Promise<Pick<UiSnapshot, "update" | "appVersion" | "installedFromMsi">> {
     const identifier = await window.TauriBridge.appIdentifier?.().catch(() => null);
     this.storeManaged =
       identifier === "com.meowcal.sub.store" || identifier === "com.meowcal.sub.store.dev";
@@ -69,11 +69,17 @@ export class UpdateController {
     }
     const updates = window.TauriBridge.updates;
     if (!updates) return { update: { kind: "unsupported" }, appVersion: null };
+    const installedFromMsi =
+      (await window.TauriBridge.invoke<boolean>("installed_from_msi").catch(() => false)) === true;
     try {
-      return { update: { kind: "idle" }, appVersion: await updates.currentVersion() };
+      return {
+        update: { kind: "idle" },
+        appVersion: await updates.currentVersion(),
+        installedFromMsi,
+      };
     } catch (error) {
       console.warn("[Meowcal] app version unavailable", error);
-      return { update: { kind: "idle" }, appVersion: null };
+      return { update: { kind: "idle" }, appVersion: null, installedFromMsi };
     }
   }
 

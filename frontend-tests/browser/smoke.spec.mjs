@@ -92,7 +92,7 @@ test("offline browser explains how to check the desktop app", async ({ page }) =
   ).toBeDisabled();
 
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
   const engine = page.locator(".list-row", { hasText: "Translation engine" });
   await expect(engine).toContainText("Backend offline");
   await engine.getByRole("button", { name: "Check & Repair" }).click();
@@ -163,11 +163,7 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
     "aria-current",
     "page",
   );
-  await page.getByRole("button", { name: "Check for updates" }).click();
-  await expect(page.getByRole("button", { name: "Engine and updates" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(page.getByRole("heading", { name: "Updates", level: 2 })).toBeVisible();
   const autoCheckInput = page.getByLabel(/Automatically check for updates/i);
   await expect(autoCheckInput).toBeVisible();
   await expect(autoCheckInput).toBeChecked();

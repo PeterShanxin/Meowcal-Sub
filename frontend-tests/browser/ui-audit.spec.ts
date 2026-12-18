@@ -439,7 +439,7 @@ for (const phase of ["busy", "preparing"]) {
     await page.route("**/api/engine/status", (route) => route.fulfill({ json: { phase } }));
     await page.goto("/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Engine and updates" }).click();
+    await page.getByRole("button", { name: "Engine", exact: true }).click();
     const engine = page.locator(".list-row", { hasText: "Translation engine" });
     await expect(engine.locator(".status-chip")).toHaveCount(0);
     await expect(engine).toContainText(phase === "busy" ? "Busy" : "Preparing");
@@ -464,7 +464,7 @@ for (const width of [400, 900]) {
       await page.route("**/api/engine/status", (route) => route.fulfill({ json: { phase } }));
       await page.goto("/");
       await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await page.getByRole("button", { name: "Engine and updates" }).click();
+      await page.getByRole("button", { name: "Engine", exact: true }).click();
       const engine = page.locator(".list-row", { hasText: "Translation engine" });
       await expect(engine.locator("small")).toHaveText(label);
       await expect(engine.locator(".status-chip")).toHaveCount(0);
@@ -505,7 +505,7 @@ test("the Settings section list switches content, sits beside the pane, and wrap
   await expect(sections).toHaveText([
     "General",
     "Translation",
-    "Engine and updates",
+    "Engine",
     "Privacy",
     "Logs",
     "About",
@@ -536,11 +536,14 @@ test("the Settings section list switches content, sits beside the pane, and wrap
     });
   });
   await expect(
-    list.getByRole("button", { name: /^Engine and updates/ }).locator(".nav-indicator"),
+    list.getByRole("button", { name: /^About/ }).locator(".nav-indicator"),
   ).toBeVisible();
-  await expect(list.getByRole("button", { name: /^Engine and updates/ })).toHaveAccessibleName(
-    "Engine and updates · Update available",
+  await expect(list.getByRole("button", { name: /^About/ })).toHaveAccessibleName(
+    "About · Update available",
   );
+  await expect(
+    list.getByRole("button", { name: "Engine", exact: true }).locator(".nav-indicator"),
+  ).toHaveCount(0);
   await expect(page.locator(".settings-pane")).toHaveAccessibleName("Translation");
 });
 

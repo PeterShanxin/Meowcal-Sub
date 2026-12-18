@@ -22,7 +22,7 @@ test("repair checks locally, offers only needed downloads and retries a failed t
     };
   });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
   await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Check & Repair" });
   await expect(dialog).toContainText("Download needed");
@@ -65,7 +65,7 @@ test("repair shows measured file progress, clears it during a trial, and reports
         : originalInvoke(name, args);
   });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
   await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Check & Repair" });
   await page.waitForFunction(() => typeof window.finishRepair === "function");
@@ -135,7 +135,7 @@ test("a skipped acceleration offer stays installable in Repair and retries witho
     };
   });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
   await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Check & Repair" });
   const install = dialog.getByRole("button", { name: "Install acceleration (108 MiB)" });
@@ -207,7 +207,7 @@ test("installing a recognition language in Repair updates the language list used
     };
   });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
   await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Check & Repair" });
   await dialog.getByRole("button", { name: "Install recognition language" }).click();

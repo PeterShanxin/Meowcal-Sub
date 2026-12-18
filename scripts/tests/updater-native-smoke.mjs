@@ -55,7 +55,7 @@ export async function verifyNativeUpdateNotes(page, output, installedVersion) {
   const version = `${major}.${minor}.${patch + 1}`;
   await page
     .getByRole("navigation", { name: "设置分类" })
-    .getByRole("button", { name: /^引擎与更新/ })
+    .getByRole("button", { name: /^关于/ })
     .click();
   const autoCheck = page.getByRole("switch", { name: /自动检查更新/ });
   if (await autoCheck.isChecked()) await autoCheck.click();

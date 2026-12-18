@@ -114,19 +114,38 @@ describe("initial state", () => {
     expect(await controller.initialState()).toEqual({
       update: { kind: "idle" },
       appVersion: "0.6.6",
+      installedFromMsi: false,
     });
   });
 
-  it("stays usable when the app cannot report its own version", async () => {
-    const { controller } = harness({
-      currentVersion: vi.fn().mockRejectedValue(new Error("no app api")),
-      check: vi.fn(),
-      restart: vi.fn(),
+  it("knows an MSI installation, whose first update asks Windows twice", async () => {
+    const { controller, invoke } = harness(
+      { currentVersion: vi.fn().mockResolvedValue("0.6.6"), check: vi.fn(), restart: vi.fn() },
+      vi.fn().mockResolvedValue(true),
+    );
+
+    expect(await controller.initialState()).toEqual({
+      update: { kind: "idle" },
+      appVersion: "0.6.6",
+      installedFromMsi: true,
     });
+    expect(invoke).toHaveBeenCalledWith("installed_from_msi", undefined);
+  });
+
+  it("stays usable when the app cannot report its own version", async () => {
+    const { controller } = harness(
+      {
+        currentVersion: vi.fn().mockRejectedValue(new Error("no app api")),
+        check: vi.fn(),
+        restart: vi.fn(),
+      },
+      vi.fn().mockRejectedValue(new Error("no bundle info")),
+    );
 
     expect(await controller.initialState()).toEqual({
       update: { kind: "idle" },
       appVersion: null,
+      installedFromMsi: false,
     });
   });
 

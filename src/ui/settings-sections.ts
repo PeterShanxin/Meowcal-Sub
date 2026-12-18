@@ -8,7 +8,7 @@ const labels: Record<SettingsSection, string> = {
   general: "General",
   translation: "Translation",
   shortcuts: "Shortcuts",
-  engine: "Engine and updates",
+  engine: "Engine",
   privacy: "Privacy",
   logs: "Logs",
   about: "About",
@@ -34,7 +34,7 @@ export function renderSettingsNav(
   return html`
     <nav class="settings-nav" aria-label=${t("Settings sections")}>
       ${sections.map((section) => {
-        const flagged = section === "engine" && hasUpdate;
+        const flagged = section === "about" && hasUpdate;
         return html`
           <button
             type="button"

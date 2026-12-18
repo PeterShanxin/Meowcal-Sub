@@ -17,7 +17,7 @@ test("Settings shows three formatted highlights and a version-specific full note
 }, testInfo) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "About", exact: true }).click();
   await page.evaluate((notes) => {
     document.querySelector("meowcal-app").controller.publish({
       update: { kind: "available", version: "0.9.1", notes },
@@ -86,7 +86,7 @@ test("Settings formats inline emphasis in the shipped update and expands actual 
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "About", exact: true }).click();
   const raw = readFileSync(new URL("../../docs/releases/v0.11.0.md", import.meta.url), "utf8");
   const legacy =
     "- **Send a report from the app.** Choose a feedback type, describe what happened and select **Send**.\n" +
@@ -135,7 +135,7 @@ test("the Store update row checks the Store and opens its listing instead of ins
 }, testInfo) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Engine and updates" }).click();
+  await page.getByRole("button", { name: "About", exact: true }).click();
   await page.evaluate(async () => {
     const bridge = window.TauriBridge;
     const originalInvoke = bridge.invoke;
@@ -408,4 +408,25 @@ test("the bridge classifies selector and overlay IPC without HTTP routes as nati
       error: "Capture, translation, and native windows require the Windows app.",
     })),
   );
+});
+
+test("About tells an MSI installation that its first update asks Windows twice", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "About", exact: true }).click();
+  const publish = (patch) =>
+    page.evaluate(
+      (patch) => document.querySelector("meowcal-app").controller.publish(patch),
+      patch,
+    );
+  const note = page.locator(".update-msi-note");
+
+  await publish({ installedFromMsi: true, update: { kind: "upToDate" } });
+  await expect(note).toHaveCount(0);
+  await publish({ update: { kind: "available", version: "0.18.0", notes: "Fixes" } });
+  await expect(note).toContainText("Choose Yes both times");
+  await publish({ installedFromMsi: false });
+  await expect(note).toHaveCount(0);
 });
