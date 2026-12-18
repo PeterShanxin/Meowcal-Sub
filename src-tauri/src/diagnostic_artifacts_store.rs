@@ -1,0 +1,255 @@
+//! On-disk records for verbose evidence: one directory each, pruned oldest
+//! first under a cross-process writer lock.
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// In a record that holds an image: the name of its newest repeat.
+const REPEAT_MARKER: &str = "newest-repeat";
+pub(super) static NEXT: AtomicU64 = AtomicU64::new(0);
+
+/// The record a repeat would name lost its image before the writer lock was
+/// held, for example to another process pruning it.
+#[derive(Debug)]
+struct OriginalGone;
+
+impl std::fmt::Display for OriginalGone {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Diagnostics image record is gone")
+    }
+}
+
+impl std::error::Error for OriginalGone {}
+
+pub(super) fn original_gone(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(|inner| inner.is::<OriginalGone>())
+}
+
+fn is_link(metadata: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        metadata.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        metadata.file_type().is_symlink()
+    }
+}
+
+fn plain_directory(path: &Path) -> io::Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() && !is_link(&meta) => Ok(()),
+        Ok(_) => Err(io::Error::other(
+            "Diagnostics directory is not a plain directory",
+        )),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => std::fs::create_dir_all(path),
+        Err(error) => Err(error),
+    }
+}
+
+pub(super) fn owned_name(name: &str) -> bool {
+    name.strip_prefix("record-").is_some_and(|suffix| {
+        let parts: Vec<_> = suffix.split('-').collect();
+        parts.len() == 3
+            && parts
+                .iter()
+                .all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit()))
+    })
+}
+
+pub(super) fn records(root: &Path) -> io::Result<Vec<(PathBuf, u64)>> {
+    let mut records = Vec::new();
+    for entry in std::fs::read_dir(root)? {
+        let entry = entry?;
+        if !owned_name(&entry.file_name().to_string_lossy()) {
+            continue;
+        }
+        let meta = entry.metadata()?;
+        if !meta.is_dir() || is_link(&meta) {
+            continue;
+        }
+        let mut size = 0;
+        for file in std::fs::read_dir(entry.path())? {
+            let file = file?;
+            let kind = file.metadata()?;
+            if !kind.is_file()
+                || is_link(&kind)
+                || !matches!(
+                    file.file_name().to_str(),
+                    Some("record.json" | "input.png" | REPEAT_MARKER)
+                )
+            {
+                return Err(io::Error::other(
+                    "Unexpected file in diagnostics record; preserved",
+                ));
+            }
+            size += kind.len();
+        }
+        records.push((entry.path(), size));
+    }
+    records.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(records)
+}
+
+pub(super) fn lock_writer(file: &std::fs::File, wait: std::time::Duration) -> io::Result<()> {
+    let start = std::time::Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(std::fs::TryLockError::WouldBlock) if start.elapsed() < wait => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(error) => return Err(io::Error::other(error)),
+        }
+    }
+}
+
+#[cfg(test)]
+pub(super) fn write_record(
+    root: &Path,
+    json: &[u8],
+    png: Option<&[u8]>,
+    limit: u64,
+    allowed: impl FnOnce() -> bool,
+) -> io::Result<()> {
+    write_record_keeping(root, json, png, limit, allowed, None).map(|_| ())
+}
+
+/// Write one record, pruning the oldest records except `keep` to stay under
+/// `limit`. A record without an image names `keep`, which must still hold its
+/// image once the lock is held; otherwise this fails and `original_gone` is
+/// true for the error. Returns the new record's directory, or `None` when not
+/// allowed.
+pub(super) fn write_record_keeping(
+    root: &Path,
+    json: &[u8],
+    png: Option<&[u8]>,
+    limit: u64,
+    allowed: impl FnOnce() -> bool,
+    keep: Option<&Path>,
+) -> io::Result<Option<PathBuf>> {
+    let incoming = json.len() as u64 + png.map_or(0, |bytes| bytes.len() as u64);
+    if incoming > limit {
+        return Err(io::Error::other("Diagnostics record exceeds storage limit"));
+    }
+    plain_directory(root)?;
+    let lock_path = root.join(".writer.lock");
+    if std::fs::symlink_metadata(&lock_path).is_ok_and(|meta| !meta.is_file() || is_link(&meta)) {
+        return Err(io::Error::other("Invalid diagnostics lock"));
+    }
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(lock_path)?;
+    lock_writer(&lock, std::time::Duration::from_secs(2))?;
+    if !allowed() {
+        return Ok(None);
+    }
+    if keep.is_some_and(|original| {
+        !std::fs::symlink_metadata(original.join("input.png"))
+            .is_ok_and(|meta| meta.is_file() && !is_link(&meta))
+    }) {
+        return Err(io::Error::other(OriginalGone));
+    }
+    let previous = records(root)?;
+    let mut total: u64 = previous.iter().map(|(_, size)| size).sum();
+    // Originals whose newest repeat is still on disk, with that repeat's name.
+    let mut held: Vec<(PathBuf, u64, String)> = Vec::new();
+    for (directory, size) in previous {
+        if total.saturating_add(incoming) <= limit {
+            break;
+        }
+        if keep == Some(directory.as_path()) {
+            continue;
+        }
+        if let Some(repeat) = newest_repeat(root, &directory)? {
+            held.push((directory, size, repeat));
+            continue;
+        }
+        remove_record(&directory)?;
+        total -= size;
+        let name = directory.file_name().and_then(|name| name.to_str());
+        while let Some(index) = held
+            .iter()
+            .position(|(_, _, repeat)| Some(repeat.as_str()) == name)
+        {
+            let (original, size, _) = held.swap_remove(index);
+            remove_record(&original)?;
+            total -= size;
+        }
+    }
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?
+        .as_nanos();
+    let directory = root.join(format!(
+        "record-{timestamp:020}-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir(&directory)?;
+    let write = || -> io::Result<()> {
+        let mut file = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(directory.join("record.json"))?;
+        file.write_all(json)?;
+        if let Some(bytes) = png {
+            let mut file = std::fs::OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(directory.join("input.png"))?;
+            file.write_all(bytes)?;
+        }
+        Ok(())
+    };
+    write()?;
+    if let (Some(original), Some(name)) = (keep, directory.file_name()) {
+        if let Err(error) = mark_repeat(original, name) {
+            // Without the marker the original could be pruned first, leaving
+            // this record naming a missing image.
+            let _ = remove_record(&directory);
+            return Err(error);
+        }
+    }
+    Ok(Some(directory))
+}
+
+fn mark_repeat(original: &Path, repeat: &std::ffi::OsStr) -> io::Result<()> {
+    let marker = original.join(REPEAT_MARKER);
+    if std::fs::symlink_metadata(&marker).is_ok_and(|meta| !meta.is_file() || is_link(&meta)) {
+        return Err(io::Error::other("Invalid diagnostics repeat marker"));
+    }
+    std::fs::write(marker, repeat.as_encoded_bytes())
+}
+
+/// The newest repeat named in `directory`'s marker, while it is still on disk.
+fn newest_repeat(root: &Path, directory: &Path) -> io::Result<Option<String>> {
+    let name = match std::fs::read_to_string(directory.join(REPEAT_MARKER)) {
+        Ok(name) => name,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    if !owned_name(&name) {
+        return Ok(None);
+    }
+    Ok(std::fs::symlink_metadata(root.join(&name))
+        .is_ok_and(|meta| meta.is_dir() && !is_link(&meta))
+        .then_some(name))
+}
+
+fn remove_record(directory: &Path) -> io::Result<()> {
+    plain_directory(directory)?;
+    for name in ["record.json", "input.png", REPEAT_MARKER] {
+        match std::fs::remove_file(directory.join(name)) {
+            Ok(()) => (),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error),
+        }
+    }
+    std::fs::remove_dir(directory)
+}

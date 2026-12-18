@@ -1,4 +1,6 @@
+use super::store::*;
 use super::*;
+use std::path::PathBuf;
 
 fn directory() -> PathBuf {
     let root = std::env::temp_dir().join(format!(
@@ -237,6 +239,7 @@ fn a_still_screen_saves_its_image_once_per_kind() -> io::Result<()> {
     let Some(Image::Repeat {
         png: reused,
         record,
+        ..
     }) = save("capture", red())?
     else {
         panic!("an identical frame must reuse the saved image");
@@ -288,6 +291,41 @@ fn a_repeat_saves_the_image_again_once_its_original_is_gone() -> io::Result<()> 
     let original = records(&root)?.pop().unwrap().0;
     std::fs::remove_file(original.join("input.png"))?;
     assert!(matches!(save(red())?, Some(Image::Fresh(..))));
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn a_repeat_whose_original_goes_while_it_waits_saves_the_image_again() -> io::Result<()> {
+    let root = directory();
+    let repeats = Repeats::default();
+    let red = || Some((vec![0, 0, 255, 255, 0, 0, 255, 255], 2, 1));
+    let save = |allowed: &dyn Fn() -> bool| {
+        save(
+            &repeats,
+            &root,
+            "capture",
+            serde_json::json!({}),
+            red(),
+            1 << 20,
+            allowed,
+        )
+    };
+    save(&|| true)?;
+    let original = records(&root)?.pop().unwrap().0;
+    // Another process prunes the original after this one chose to repeat it.
+    let pruned = std::sync::Once::new();
+    let image = save(&|| {
+        pruned.call_once(|| std::fs::remove_dir_all(&original).unwrap());
+        true
+    })?;
+    assert!(matches!(image, Some(Image::Fresh(..))));
+    let saved = records(&root)?;
+    assert_eq!(saved.len(), 1);
+    assert!(saved[0].0.join("input.png").is_file());
+    let json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(saved[0].0.join("record.json"))?)?;
+    assert!(json.get("imageUnchanged").is_none());
+    assert!(json.get("imageRecord").is_none());
     std::fs::remove_dir_all(root)
 }
 

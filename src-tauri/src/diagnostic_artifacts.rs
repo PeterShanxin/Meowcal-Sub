@@ -2,18 +2,19 @@
 use crate::logging_settings;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::io;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use store::{original_gone, write_record_keeping};
 use tokio::sync::Semaphore;
+
+#[path = "diagnostic_artifacts_store.rs"]
+mod store;
 
 // About half an hour of normal playback on a laptop that saves every frame.
 const MAX_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
-/// In a record that holds an image: the name of its newest repeat.
-const REPEAT_MARKER: &str = "newest-repeat";
-static NEXT: AtomicU64 = AtomicU64::new(0);
 tokio::task_local! { static FRAME: (u64, u64); }
 
 type Recognition = Result<crate::ocr::OcrResult, (crate::ocr::OcrError, &'static str)>;
@@ -108,7 +109,11 @@ pub fn record(kind: &'static str, evidence: impl FnOnce() -> Evidence) {
 /// identical previous frame, with the record directory that holds it.
 enum Image {
     Fresh(u64, Arc<Vec<u8>>),
-    Repeat { png: Arc<Vec<u8>>, record: String },
+    Repeat {
+        fingerprint: u64,
+        png: Arc<Vec<u8>>,
+        record: String,
+    },
 }
 
 impl Image {
@@ -153,6 +158,7 @@ impl Repeats {
                 && root.join(&saved.record).join("input.png").is_file()
             {
                 return Ok(Image::Repeat {
+                    fingerprint,
                     png: Arc::clone(&saved.png),
                     record: saved.record.clone(),
                 });
@@ -200,7 +206,8 @@ impl Repeats {
 /// Save one evidence record. A frame identical to the last saved one of its
 /// kind keeps only the text, marked `imageUnchanged` and naming the record
 /// that holds the image; that record is pruned only together with its newest
-/// repeat, so no saved repeat names a missing image.
+/// repeat, so no saved repeat names a missing image. If another process
+/// removed that record first, the image is saved again.
 /// Returns the image when the record was written.
 fn save(
     repeats: &Repeats,
@@ -212,17 +219,20 @@ fn save(
     allowed: impl Fn() -> bool,
 ) -> io::Result<Option<Image>> {
     let _turn = repeats.turn();
-    let image = frame
+    let mut image = frame
         .map(|(bgra, width, height)| repeats.image(root, kind, bgra, width, height))
         .transpose()?;
-    if let Some(Image::Repeat {
-        record: original, ..
-    }) = &image
-    {
-        record["imageUnchanged"] = serde_json::Value::Bool(true);
-        record["imageRecord"] = serde_json::Value::String(original.clone());
-    }
-    let json = serde_json::to_vec_pretty(&record).map_err(io::Error::other)?;
+    let plain = serde_json::to_vec_pretty(&record).map_err(io::Error::other)?;
+    let json = match &image {
+        Some(Image::Repeat {
+            record: original, ..
+        }) => {
+            record["imageUnchanged"] = serde_json::Value::Bool(true);
+            record["imageRecord"] = serde_json::Value::String(original.clone());
+            serde_json::to_vec_pretty(&record).map_err(io::Error::other)?
+        }
+        _ => plain.clone(),
+    };
     if !allowed() {
         return Ok(None);
     }
@@ -231,8 +241,21 @@ fn save(
         Some(Image::Repeat { record, .. }) => (None, Some(root.join(record))),
         None => (None, None),
     };
-    let Some(written) = write_record_keeping(root, &json, png, limit, &allowed, keep.as_deref())?
-    else {
+    let mut written = write_record_keeping(root, &json, png, limit, &allowed, keep.as_deref());
+    let retry = match (&written, &image) {
+        (
+            Err(error),
+            Some(Image::Repeat {
+                fingerprint, png, ..
+            }),
+        ) if original_gone(error) => Some((*fingerprint, Arc::clone(png))),
+        _ => None,
+    };
+    if let Some((fingerprint, png)) = retry {
+        written = write_record_keeping(root, &plain, Some(png.as_slice()), limit, &allowed, None);
+        image = Some(Image::Fresh(fingerprint, png));
+    }
+    let Some(written) = written? else {
         return Ok(None);
     };
     if let Some(Image::Fresh(fingerprint, png)) = &image {
@@ -299,215 +322,6 @@ fn encode_frame(mut bgra: Vec<u8>, width: u32, height: u32) -> io::Result<Vec<u8
     )
     .map_err(io::Error::other)?;
     Ok(bytes)
-}
-
-fn is_link(metadata: &std::fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        metadata.file_attributes() & 0x400 != 0
-    }
-    #[cfg(not(windows))]
-    {
-        metadata.file_type().is_symlink()
-    }
-}
-
-fn plain_directory(path: &Path) -> io::Result<()> {
-    match std::fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_dir() && !is_link(&meta) => Ok(()),
-        Ok(_) => Err(io::Error::other(
-            "Diagnostics directory is not a plain directory",
-        )),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => std::fs::create_dir_all(path),
-        Err(error) => Err(error),
-    }
-}
-
-fn owned_name(name: &str) -> bool {
-    name.strip_prefix("record-").is_some_and(|suffix| {
-        let parts: Vec<_> = suffix.split('-').collect();
-        parts.len() == 3
-            && parts
-                .iter()
-                .all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit()))
-    })
-}
-
-fn records(root: &Path) -> io::Result<Vec<(PathBuf, u64)>> {
-    let mut records = Vec::new();
-    for entry in std::fs::read_dir(root)? {
-        let entry = entry?;
-        if !owned_name(&entry.file_name().to_string_lossy()) {
-            continue;
-        }
-        let meta = entry.metadata()?;
-        if !meta.is_dir() || is_link(&meta) {
-            continue;
-        }
-        let mut size = 0;
-        for file in std::fs::read_dir(entry.path())? {
-            let file = file?;
-            let kind = file.metadata()?;
-            if !kind.is_file()
-                || is_link(&kind)
-                || !matches!(
-                    file.file_name().to_str(),
-                    Some("record.json" | "input.png" | REPEAT_MARKER)
-                )
-            {
-                return Err(io::Error::other(
-                    "Unexpected file in diagnostics record; preserved",
-                ));
-            }
-            size += kind.len();
-        }
-        records.push((entry.path(), size));
-    }
-    records.sort_by(|a, b| a.0.cmp(&b.0));
-    Ok(records)
-}
-
-fn lock_writer(file: &std::fs::File, wait: std::time::Duration) -> io::Result<()> {
-    let start = std::time::Instant::now();
-    loop {
-        match file.try_lock() {
-            Ok(()) => return Ok(()),
-            Err(std::fs::TryLockError::WouldBlock) if start.elapsed() < wait => {
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            Err(error) => return Err(io::Error::other(error)),
-        }
-    }
-}
-
-#[cfg(test)]
-fn write_record(
-    root: &Path,
-    json: &[u8],
-    png: Option<&[u8]>,
-    limit: u64,
-    allowed: impl FnOnce() -> bool,
-) -> io::Result<()> {
-    write_record_keeping(root, json, png, limit, allowed, None).map(|_| ())
-}
-
-/// Write one record, pruning the oldest records except `keep` to stay under
-/// `limit`. Returns the new record's directory, or `None` when not allowed.
-fn write_record_keeping(
-    root: &Path,
-    json: &[u8],
-    png: Option<&[u8]>,
-    limit: u64,
-    allowed: impl FnOnce() -> bool,
-    keep: Option<&Path>,
-) -> io::Result<Option<PathBuf>> {
-    let incoming = json.len() as u64 + png.map_or(0, |bytes| bytes.len() as u64);
-    if incoming > limit {
-        return Err(io::Error::other("Diagnostics record exceeds storage limit"));
-    }
-    plain_directory(root)?;
-    let lock_path = root.join(".writer.lock");
-    if std::fs::symlink_metadata(&lock_path).is_ok_and(|meta| !meta.is_file() || is_link(&meta)) {
-        return Err(io::Error::other("Invalid diagnostics lock"));
-    }
-    let lock = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(lock_path)?;
-    lock_writer(&lock, std::time::Duration::from_secs(2))?;
-    if !allowed() {
-        return Ok(None);
-    }
-    let previous = records(root)?;
-    let mut total: u64 = previous.iter().map(|(_, size)| size).sum();
-    // Originals whose newest repeat is still on disk, with that repeat's name.
-    let mut held: Vec<(PathBuf, u64, String)> = Vec::new();
-    for (directory, size) in previous {
-        if total.saturating_add(incoming) <= limit {
-            break;
-        }
-        if keep == Some(directory.as_path()) {
-            continue;
-        }
-        if let Some(repeat) = newest_repeat(root, &directory)? {
-            held.push((directory, size, repeat));
-            continue;
-        }
-        remove_record(&directory)?;
-        total -= size;
-        let name = directory.file_name().and_then(|name| name.to_str());
-        while let Some(index) = held
-            .iter()
-            .position(|(_, _, repeat)| Some(repeat.as_str()) == name)
-        {
-            let (original, size, _) = held.swap_remove(index);
-            remove_record(&original)?;
-            total -= size;
-        }
-    }
-    let timestamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_err(io::Error::other)?
-        .as_nanos();
-    let directory = root.join(format!(
-        "record-{timestamp:020}-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir(&directory)?;
-    let write = || -> io::Result<()> {
-        let mut file = std::fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(directory.join("record.json"))?;
-        file.write_all(json)?;
-        if let Some(bytes) = png {
-            let mut file = std::fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(directory.join("input.png"))?;
-            file.write_all(bytes)?;
-        }
-        Ok(())
-    };
-    write()?;
-    if let (Some(original), Some(name)) = (keep, directory.file_name()) {
-        let marker = original.join(REPEAT_MARKER);
-        if std::fs::symlink_metadata(&marker).is_ok_and(|meta| !meta.is_file() || is_link(&meta)) {
-            return Err(io::Error::other("Invalid diagnostics repeat marker"));
-        }
-        std::fs::write(marker, name.as_encoded_bytes())?;
-    }
-    Ok(Some(directory))
-}
-
-/// The newest repeat named in `directory`'s marker, while it is still on disk.
-fn newest_repeat(root: &Path, directory: &Path) -> io::Result<Option<String>> {
-    let name = match std::fs::read_to_string(directory.join(REPEAT_MARKER)) {
-        Ok(name) => name,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error),
-    };
-    if !owned_name(&name) {
-        return Ok(None);
-    }
-    Ok(std::fs::symlink_metadata(root.join(&name))
-        .is_ok_and(|meta| meta.is_dir() && !is_link(&meta))
-        .then_some(name))
-}
-
-fn remove_record(directory: &Path) -> io::Result<()> {
-    plain_directory(directory)?;
-    for name in ["record.json", "input.png", REPEAT_MARKER] {
-        match std::fs::remove_file(directory.join(name)) {
-            Ok(()) => (),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => (),
-            Err(error) => return Err(error),
-        }
-    }
-    std::fs::remove_dir(directory)
 }
 
 #[cfg(test)]
