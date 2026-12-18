@@ -222,6 +222,9 @@ accelerator, a driver and a recognized first-generation X Elite/Plus SoC.
 OpenCL keeps the narrower, tested Adreno driver guard. On Windows x64 the
 installed Vulkan runtime must open a real hardware device and pass the
 translation checks. Eligible installations can reuse verified sibling files.
+While an earlier Core version or the other client keeps a complete copy,
+`automaticProfile` reports no download or offer, because the next start adopts
+that copy offline.
 Only an explicit setup or an accepted component download uses the network.
 Sub 2 owns its BGE process and subtitle matching.
 

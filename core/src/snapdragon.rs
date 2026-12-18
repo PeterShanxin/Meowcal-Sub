@@ -133,7 +133,8 @@ pub(crate) async fn pending_download(paths: &HyMtInstallPaths) -> Option<u64> {
     if crate::hy_mt_runtime::cpu_locked() || !device::present() {
         return None;
     }
-    let installed = installed_integrity(paths).await.ok().flatten() == Some(true);
+    let installed =
+        installed_integrity(paths).await.ok().flatten() == Some(true) || available_offline(paths);
     Some(if installed { 0 } else { download_bytes() })
 }
 
@@ -195,6 +196,28 @@ fn sources(paths: &HyMtInstallPaths) -> Vec<PathBuf> {
         .collect()
 }
 
+/// An earlier Core version or the other consumer kept a complete copy, so the
+/// next start adopts it offline (`import_offline`) and nothing needs a download.
+/// Sizes only, like the base asset check: adoption still verifies every digest
+/// and an explicit download falls back to the network if that fails.
+pub(crate) fn available_offline(paths: &HyMtInstallPaths) -> bool {
+    !ADOPTION_FAILED.load(std::sync::atomic::Ordering::Relaxed)
+        && copy_available(paths, &packages())
+}
+
+// Set when an offline import ran and left no runtime, so the download is offered again.
+static ADOPTION_FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn copy_available(paths: &HyMtInstallPaths, packages: &[Package]) -> bool {
+    sources(paths).iter().any(|root| {
+        let dir = root.join("runtime").join(DIRECTORY);
+        packages.iter().flat_map(|p| &p.files).all(|file| {
+            fs::symlink_metadata(dir.join(&file.name))
+                .is_ok_and(|m| m.is_file() && regular(&m) && m.len() == file.size)
+        })
+    })
+}
+
 // A new Core version or second consumer can adopt the already reviewed files offline.
 // Never wait on a sibling holding an install lease: two concurrent upgrades may each own one.
 async fn adopt(paths: &HyMtInstallPaths, siblings: Vec<PathBuf>) -> Result<bool, String> {
@@ -253,6 +276,9 @@ pub(super) async fn import_offline(paths: &HyMtInstallPaths) {
         if !directory(paths).exists() {
             if let Err(error) = adopt(paths, siblings).await {
                 tracing::warn!("Optional offline Snapdragon import failed: {error}");
+            }
+            if !directory(paths).exists() {
+                ADOPTION_FAILED.store(true, std::sync::atomic::Ordering::Relaxed);
             }
         }
     }

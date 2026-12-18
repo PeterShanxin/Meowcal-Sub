@@ -115,12 +115,21 @@ impl Session {
             || self.assets_available_offline().await;
         let device = snapdragon::device::identity();
         let eligible = usable && installed && device.is_some();
-        let missing = eligible && !automatic::component_present(&self.paths);
+        let present = automatic::component_present(&self.paths);
+        // After a Core update the copy still sits in the previous version's
+        // partition until the next start adopts it, as the base assets do.
+        // A damaged copy in this partition blocks that adoption, so it still
+        // offers the download, which repairs it from the sibling or network.
+        let kept = eligible
+            && !present
+            && !snapdragon::directory(&self.paths).exists()
+            && snapdragon::available_offline(&self.paths);
+        let missing = eligible && !present && !kept;
         let offer = missing && automatic::offer_path(&self.paths.root).is_some_and(|p| !p.exists());
         let selected = automatic::read(&self.paths.root, &automatic::fingerprint(&self.paths))
             .map(|r| r.selected);
         log_component_state(format!(
-            "Optional NPU component: eligible={eligible} (CPU lock: {}, base installed: {installed}, NPU: {}), missing={missing}, offer={offer}",
+            "Optional NPU component: eligible={eligible} (CPU lock: {}, base installed: {installed}, NPU: {}), earlier copy: {kept}, missing={missing}, offer={offer}",
             !usable,
             device.as_deref().unwrap_or("none qualified")
         ));
