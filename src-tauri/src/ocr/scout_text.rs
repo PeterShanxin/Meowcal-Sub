@@ -16,7 +16,7 @@ pub(super) fn reads_as_words(text: &str) -> bool {
 
 /// Whether most of the letters belong to `script`. A script the table does not
 /// know decides nothing.
-pub(super) fn written_in(script: &str, text: &str) -> bool {
+pub(crate) fn written_in(script: &str, text: &str) -> bool {
     use crate::llm::output_script::matches;
     if !matches(script, sample_of(script)) {
         return true;

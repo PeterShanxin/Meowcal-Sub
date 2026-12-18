@@ -3,10 +3,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  /* Centres the heading-to-actions block (about 250px) between the title bar and
+  /* Centres the heading-to-switch block (about 290px) between the title bar and
      navigation from the window height alone, so toasts, notes and longer headings
      never move it. */
-  padding: max(24px, calc(50vh - 163px)) clamp(24px, 9vw, 64px) 24px;
+  padding: max(24px, calc(50vh - 183px)) clamp(24px, 9vw, 64px) 24px;
   text-align: left;
 }
 
@@ -124,9 +124,12 @@
   cursor: pointer;
 }
 
+/* Said once, to someone who has not started this way before. */
 .find-hint {
   display: block;
-  text-align: start;
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: var(--type-caption);
 }
 
 @media (min-width: 560px) {

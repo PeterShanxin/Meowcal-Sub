@@ -148,7 +148,8 @@ export function setupSubtitlePlates(options: Options) {
     plate.root.tabIndex = painted ? 0 : -1;
     plate.root.classList.toggle("visible", painted);
     plate.root.classList.toggle("hidden", !painted);
-    if (painted && placed) taken.push(placed);
+    // A plate in the hand takes no room: the plate it is dropped on must stay put.
+    if (painted && placed && !plate.draft) taken.push(placed);
     if (showsTip) {
       const caption =
         placed &&
@@ -174,9 +175,8 @@ export function setupSubtitlePlates(options: Options) {
     const taken: CaptureRegion[] = [];
     if (!tipTimer) tip.hidden = true;
     // Plates the user placed keep their spot; the others fit around them.
-    const ordered = [...plates.values()].sort(
-      (a, b) => Number(!pinOf(a.id) && !a.draft) - Number(!pinOf(b.id) && !b.draft),
-    );
+    const rank = (plate: Plate) => (plate.draft ? 2 : pinOf(plate.id) ? 0 : 1);
+    const ordered = [...plates.values()].sort((a, b) => rank(a) - rank(b));
     for (const plate of ordered) renderPlate(plate, crops, taken);
     options.rendered();
   }

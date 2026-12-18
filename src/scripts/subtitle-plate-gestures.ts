@@ -66,11 +66,14 @@ export function wirePlate(plate: Plate, ctx: PlateGestures) {
     }
     gesture.moved = true;
     root.toggleAttribute("data-moving", true);
-    plate.draft = { x: gesture.origin.x + dx, y: gesture.origin.y + dy };
-    ctx.mark(
-      plate,
-      dropTarget({ x: event.clientX, y: event.clientY }, plate.id, ctx.shownRects(plate.id)),
-    );
+    const others = ctx.shownRects(plate.id);
+    const target = dropTarget({ x: event.clientX, y: event.clientY }, plate.id, others);
+    const onto = others.find((other) => other.plate === target)?.rect;
+    // Over another plate, sit on top of it: that is how the two will be joined.
+    plate.draft = onto
+      ? { x: onto.x, y: onto.y - root.getBoundingClientRect().height }
+      : { x: gesture.origin.x + dx, y: gesture.origin.y + dy };
+    ctx.mark(plate, target);
     ctx.render();
   });
   const finish = (event: PointerEvent) => {

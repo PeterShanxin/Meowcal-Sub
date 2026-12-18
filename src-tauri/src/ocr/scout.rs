@@ -19,8 +19,9 @@ use crate::config::CaptureRegion;
 
 #[path = "scout_text.rs"]
 mod text;
+pub(crate) use text::written_in;
 pub use text::{identity, same_text};
-use text::{reads_as_words, replaced, written_in};
+use text::{reads_as_words, replaced};
 
 /// One recognised line, in logical monitor pixels.
 #[derive(Clone, Debug, PartialEq)]

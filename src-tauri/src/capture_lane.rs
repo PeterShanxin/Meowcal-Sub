@@ -65,6 +65,8 @@ pub(crate) struct Lane {
     pub region: CaptureRegion,
     pub physical: CaptureRegion,
     origin: AreaOrigin,
+    /// The source language's writing system, when the catalog knows it.
+    script: Option<String>,
     band_filter: BandFilter,
     translator: Translator,
     workers: Option<TranslationWorkers>,
@@ -90,6 +92,8 @@ impl Lane {
             region: area.region,
             physical,
             origin: area.origin,
+            script: crate::language_catalog::cached_language(&session.source_language)
+                .map(|language| language.script.clone()),
             band_filter: BandFilter::new(reading.interval_ms),
             translator,
             workers: Some(workers),
@@ -159,7 +163,14 @@ impl Lane {
             result.text.trim().to_string()
         };
         let rejection = crate::ocr_gate::classify(&text, reading.min_chars, reading.eligibility);
-        let readable = !result.is_empty() && rejection.is_none();
+        // An empty picture sometimes reads as a stray character of another
+        // script. In an area Meowcal chose itself, that is not a subtitle.
+        let stray = self.origin == AreaOrigin::Found
+            && self
+                .script
+                .as_deref()
+                .is_some_and(|script| !crate::ocr::scout::written_in(script, &text));
+        let readable = !result.is_empty() && rejection.is_none() && !stray;
         let admitted = self.translator.observe(
             Frame {
                 token,
@@ -193,6 +204,9 @@ impl Lane {
             {
                 self.translator.emit_if_idle(quiet);
             }
+            return observed;
+        }
+        if stray {
             return observed;
         }
         self.notices.saw_text();

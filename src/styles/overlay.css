@@ -284,7 +284,7 @@ body {
 }
 
 .subtitle-container[data-merging] {
-    opacity: 0.72;
+    box-shadow: 0 0 0 2px #9db8ff, inset 0 1px 0 var(--plate-sheen);
 }
 
 .capture-frames.dragging ~ #subtitle-plates .subtitle-container {

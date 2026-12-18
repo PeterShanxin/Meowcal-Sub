@@ -21,7 +21,7 @@ import "./language-pair-picker";
 import "./usage-statistics";
 import { SETUP_DONE_KEY } from "./setup-plan";
 import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
-import { acknowledgeFindHint, showsFindHint } from "./find-subtitles-hint";
+import { showsFindHint } from "./find-subtitles-hint";
 import type { LanguageSide } from "./language-search";
 
 export function renderToastMessage(text: string, snapshot: UiSnapshot) {
@@ -218,7 +218,16 @@ export function renderHome(
         ${
           starting
             ? html`<label class="home-find">
-                <span>${t("Find subtitles automatically")}</span>
+                <span>
+                  ${t("Find subtitles automatically")}
+                  ${
+                    showsFindHint(snapshot)
+                      ? html`<small class="find-hint"
+                          >${t("Press Start and Meowcal Sub finds the subtitles on your screen.")}</small
+                        >`
+                      : nothing
+                  }
+                </span>
                 <input
                   class="switch"
                   type="checkbox"
@@ -229,25 +238,6 @@ export function renderHome(
                     actions.onFindSubtitles((event.target as HTMLInputElement).checked)}
                 />
               </label>`
-            : nothing
-        }
-        ${
-          starting && showsFindHint(snapshot)
-            ? html`<p class="support-line find-hint" role="status">
-                ${t(
-                  "Press Start and Meowcal Sub finds the subtitles on your screen. You can add, move or remove areas while it runs.",
-                )}
-                <button
-                  type="button"
-                  class="link-button"
-                  @click=${() => {
-                    acknowledgeFindHint();
-                    actions.onHintAcknowledged();
-                  }}
-                >
-                  ${t("Got it")}
-                </button>
-              </p>`
             : nothing
         }
         ${
