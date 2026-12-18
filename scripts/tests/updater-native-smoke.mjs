@@ -80,7 +80,7 @@ export async function verifyNativeUpdateNotes(page, output, installedVersion) {
   await expect(row.locator(".update-badge")).toBeVisible();
   await expect(row.getByRole("button", { name: "下载并安装", exact: true })).toBeEnabled();
   await row.screenshot({ path: join(output, "08-update-available.png"), animations: "disabled" });
-  const card = page.getByRole("region", { name: "更新内容" });
+  const card = page.getByRole("region", { name: `${version} 新内容` });
   await expect(card.locator("strong").filter({ hasText: /^Send$/ })).toBeVisible();
   await expect(card).not.toContainText("**Send**");
   const more = card.getByText("展开更新详情", { exact: true });
