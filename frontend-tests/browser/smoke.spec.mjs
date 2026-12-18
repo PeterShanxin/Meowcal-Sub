@@ -148,11 +148,11 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
     "href",
     "https://github.com/PeterShanxin/Meowcal-Sub",
   );
-  await expect(page.getByRole("link", { name: "Shanxin Li (@PeterShanxin)" })).toBeVisible();
   await expect(page.getByText(/Not affiliated with/)).toBeHidden();
   const modelTerms = page.locator(".about-terms summary");
   await expect(page.getByText(/The model license excludes use/)).toBeHidden();
   await modelTerms.click();
+  await expect(page.getByRole("link", { name: "Shanxin Li (@PeterShanxin)" })).toBeVisible();
   await expect(page.getByText(/Not affiliated with/)).toBeVisible();
   await expect(page.getByLabel("Tencent HY Community License Agreement")).toBeVisible();
   await modelTerms.click();

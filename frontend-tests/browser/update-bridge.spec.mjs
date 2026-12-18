@@ -428,7 +428,7 @@ test("About tells an MSI installation that its first update asks Windows twice",
   await publish({ installedFromMsi: true, update: { kind: "upToDate" } });
   await expect(note).toHaveCount(0);
   await publish({ update: { kind: "available", version: "0.18.0", notes: "Fixes" } });
-  await expect(note).toContainText("Choose Yes both times");
+  await expect(note).toContainText("Choose Yes only for prompts that appear at that moment");
   await publish({ installedFromMsi: false });
   await expect(note).toHaveCount(0);
 });
