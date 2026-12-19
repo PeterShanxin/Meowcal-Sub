@@ -58,7 +58,7 @@ export class FeatureTour extends LitElement {
 
   protected render() {
     const steps = tours[this.tour];
-    const { title, body, scene } = steps[this.step];
+    const { title, tag, body, scene } = steps[this.step];
     const last = this.step === steps.length - 1;
     const offers = this.tour === "find" && !this.finding;
     return html`<dialog
@@ -68,7 +68,9 @@ export class FeatureTour extends LitElement {
       @close=${() => completeTour(this.tour)}
     >
       <header class="feedback-header">
-        <h2 id="feature-tour-title">${t(title)}</h2>
+        <h2 id="feature-tour-title">
+          ${t(title)}${tag ? html`<span class="title-tag">${t(tag)}</span>` : nothing}
+        </h2>
       </header>
       ${tourScene(scene)}
       <div class="feedback-confirm-body">

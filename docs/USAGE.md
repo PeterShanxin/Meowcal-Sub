@@ -128,12 +128,11 @@ automatically · Change** or **Drawing the subtitle area yourself · Try automat
 finding (Beta)**. The link opens that setting. **Most subtitle areas found
 automatically** sets how many areas Meowcal Sub adds by itself: 1 to 6 or **No
 limit**, 2 by default. Two short introductions, a few steps each with a small moving picture, open
-once on an idle Home, one each time the app is opened. The first is about finding
-subtitles automatically: how areas are found, how wrong guesses leave or are removed
-with **×**, and that an area you move or resize becomes your own. It offers **Turn it
-on** or **Maybe later**; see it again with **See how it works** in **Settings** →
-**Translation**. The second is about several subtitle areas: adding one, showing
-translations together, and moving, resizing or removing an area. Both can be
+once on an idle Home, one each time the app is opened. The first is about several
+subtitle areas: adding one, showing translations together, and moving, resizing or
+removing an area. The second is about finding subtitles automatically: how areas
+are found, how wrong guesses leave or are removed with **×**, and that areas you add
+or change are yours. It offers **Turn it on** or **Maybe later**. Both can be
 watched again at any time under **Settings** → **Help**.
 
 When areas from your previous session exist for this display, a quieter button,

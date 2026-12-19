@@ -18,12 +18,12 @@ afterEach(() => vi.unstubAllGlobals());
 const snapshot = (patch: Partial<UiSnapshot> = {}) =>
   ({ screen: "home", settingsRead: "ready", running: false, busy: "idle", ...patch }) as UiSnapshot;
 
-it("offers the finding tour first, then the tour of subtitle areas, then nothing", () => {
-  expect(dueTour(snapshot())).toBe("find");
-  completeTour("find");
-  expect(stored.get(TOUR_KEYS.find)).toBe("1");
+it("offers the tour of subtitle areas first, then the finding tour, then nothing", () => {
   expect(dueTour(snapshot())).toBe("areas");
   completeTour("areas");
+  expect(stored.get(TOUR_KEYS.areas)).toBe("1");
+  expect(dueTour(snapshot())).toBe("find");
+  completeTour("find");
   expect(dueTour(snapshot())).toBeNull();
 });
 

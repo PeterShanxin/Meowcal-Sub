@@ -3,10 +3,10 @@ import { SETUP_DONE_KEY } from "./setup-plan";
 
 export type TourName = "find" | "areas";
 
-/** Set once the user has finished or skipped a tour. */
+/** Set once the user has finished or skipped a tour, in the order they are offered. */
 export const TOUR_KEYS: Record<TourName, string> = {
-  find: "meowcal.featureTour.findSubtitles.v1",
   areas: "meowcal.featureTour.subtitleAreas.v1",
+  find: "meowcal.featureTour.findSubtitles.v1",
 };
 
 /**

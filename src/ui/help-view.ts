@@ -4,14 +4,14 @@ import type { TourName } from "./feature-tour-state";
 
 const guides: readonly { tour: TourName; title: string; detail: string }[] = [
   {
-    tour: "find",
-    title: "Finding subtitles automatically",
-    detail: "Meowcal finds the subtitles on your screen and translates them",
-  },
-  {
     tour: "areas",
     title: "Several subtitle areas",
     detail: "Add areas, show translations together, move or remove them",
+  },
+  {
+    tour: "find",
+    title: "Finding subtitles automatically",
+    detail: "Meowcal finds the subtitles on your screen and translates them",
   },
 ];
 
