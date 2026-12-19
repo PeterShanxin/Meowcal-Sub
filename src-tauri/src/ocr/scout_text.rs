@@ -11,7 +11,12 @@ const REPLACED_BELOW: f32 = 0.45;
 pub(super) fn reads_as_words(text: &str) -> bool {
     let letters = text.chars().filter(|ch| ch.is_alphabetic()).count();
     let digits = text.chars().filter(|ch| ch.is_numeric()).count();
-    letters >= 2 && letters > digits
+    // One character can be a whole word where words are not spelled out.
+    let word = text
+        .chars()
+        .any(|ch| ch.is_alphabetic() && ch >= '\u{2E80}');
+    // A date in a caption is half digits; a clock is all digits.
+    (letters >= 2 || word) && letters * 2 >= digits
 }
 
 /// Whether most of the letters belong to `script`. A script the table does not

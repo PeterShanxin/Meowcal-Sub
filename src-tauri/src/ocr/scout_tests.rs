@@ -367,3 +367,17 @@ fn an_area_narrows_once_long_lines_are_behind_it() {
     );
     assert!(holds(last.region, &centred("明天见", 800.0, 260.0)));
 }
+
+#[test]
+fn a_name_called_out_or_a_line_over_a_title_is_a_subtitle_too() {
+    // Two characters, and a subtitle read together with the title behind it.
+    let name = line("光！", 761.0, 800.0, 78.0, 52.0);
+    let dated = line("2020年1母馳山", 568.0, 760.0, 464.0, 118.0);
+    let over_title = line("2020年1月丹砂山", 568.0, 760.0, 464.0, 118.0);
+    for subtitle in [name, dated, over_title] {
+        let mut scout = Scout::new(WIDTH, HEIGHT);
+        let found = scout.observe(std::slice::from_ref(&subtitle), 0);
+        assert_eq!(found.len(), 1, "{}", subtitle.text);
+        assert!(found[0].region.height < HEIGHT / 3);
+    }
+}

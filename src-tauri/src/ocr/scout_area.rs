@@ -1,12 +1,18 @@
 //! The rectangle to read for a place the scout follows.
 
-use super::{Track, USUAL_BAND, USUAL_WIDTH};
+use super::{Track, SHORTEST, USUAL_BAND, USUAL_WIDTH};
 use crate::config::CaptureRegion;
+
+/// The tallest line the room around a track is measured by, as a share of the
+/// screen height.
+const TALLEST_LINE: f32 = 0.07;
 
 /// The rectangle to read for a track: wide enough for a longer line than the
 /// ones seen so far, and tall enough for a second line.
 pub(super) fn area_for(track: &Track, width: f32, height: f32) -> CaptureRegion {
-    let line = track.line_height;
+    // A subtitle read together with a title behind it is no measure of the
+    // room the next line needs.
+    let line = track.line_height.min(TALLEST_LINE * height);
     // Until the lines here are known, leave room for a long one.
     let (centred_floor, own_floor) = if track.settled() {
         (0.18, 0.14)
@@ -60,6 +66,7 @@ pub(super) fn usual_place(track: &Track, width: f32, height: f32) -> bool {
     track.centred()
         && track.max_lines <= 3
         && USUAL_BAND.contains(&middle)
-        && USUAL_WIDTH.contains(&(track.widest / width))
+        && track.widest <= USUAL_WIDTH * width
+        && track.widest >= SHORTEST * track.line_height
         && track.line_height / height >= 0.02
 }
