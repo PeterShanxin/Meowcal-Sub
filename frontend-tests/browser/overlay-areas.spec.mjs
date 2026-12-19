@@ -234,3 +234,40 @@ test("dismissing a suggestion changes nothing", async ({ page }) => {
   expect(await edits(page)).toEqual([]);
   await expect(page.locator(".capture-frame")).toHaveCount(2);
 });
+
+test("only the main area shows its frame until the areas button shows them all", async ({
+  page,
+}) => {
+  await openAreas(page);
+  // The lowest area is the main one.
+  await expect(frame(page, 2)).toHaveAttribute("data-main", "");
+  await expect(frame(page, 2)).toHaveCSS("opacity", "1");
+  await expect(frame(page, 1)).toHaveCSS("opacity", "0");
+  await expect(frame(page, 1)).toHaveCSS("pointer-events", "none");
+  const all = page.getByRole("button", { name: /Show every subtitle area/ });
+  await expect(all).toHaveAttribute("aria-pressed", "false");
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(frame(page, 1)).toHaveCSS("opacity", "1");
+  await expect(frame(page, 1)).toHaveCSS("pointer-events", "auto");
+  await all.click();
+  await expect(frame(page, 1)).toHaveCSS("opacity", "0");
+});
+
+test("a dragged plate says what letting go will do", async ({ page }) => {
+  await openAreas(page);
+  await sayBoth(page);
+  const start = await plate(page, 1).boundingBox();
+  const resting = await plate(page, 2).boundingBox();
+  const hint = page.locator(".plate-hint");
+  await page.mouse.move(start.x + 42, start.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 42, start.y + 120, { steps: 6 });
+  await expect(hint).toHaveText(/^Release to place it here/);
+  await page.mouse.move(resting.x + resting.width / 2, resting.y + resting.height / 2, {
+    steps: 12,
+  });
+  await expect(hint).toHaveText("Release to show these together");
+  await page.mouse.up();
+  await expect(hint).toBeHidden();
+});

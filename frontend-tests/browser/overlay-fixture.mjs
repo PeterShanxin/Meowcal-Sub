@@ -219,10 +219,8 @@ export async function openOverlay(
   await expect(page.locator(".capture-frame").first()).toHaveAttribute("style", /width/);
   await page.evaluate(() => window.overlayTest.emit("overlay-visibility", true));
   if (startSession) await page.evaluate(() => window.overlayTest.start());
-  await page
-    .locator(".capture-frame")
-    .first()
-    .hover({ position: { x: 20, y: 10 } });
+  // Only the main area's frame shows until the island's areas button is used.
+  await page.locator(".capture-frame[data-main]").hover({ position: { x: 20, y: 10 } });
 }
 
 // Moves the OS cursor the click-through poll reads to a CSS-pixel point.
