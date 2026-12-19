@@ -201,12 +201,14 @@ for (const width of [320, 680, 900]) {
     if (width === 680) return;
     if (width === 320) {
       expect(Math.abs(select.width - start.width)).toBeLessThan(1);
-      // Stacked, bringing the last areas back comes first and Select follows.
-      expect(select.y).toBeGreaterThanOrEqual(start.y + start.height);
+      // Stacked, Select comes first and bringing the last areas back follows.
+      expect(start.y).toBeGreaterThanOrEqual(select.y + select.height);
     } else {
       // Side by side, selecting is the wider, primary action.
       expect(select.width).toBeGreaterThan(start.width);
       expect(start.y).toBe(select.y);
+      // The main button keeps its place on the left in both modes.
+      expect(select.x).toBeLessThan(start.x);
     }
   });
 }

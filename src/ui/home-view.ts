@@ -186,6 +186,17 @@ export function renderHome(
             : nothing
         }
         <div class=${hasLastAreas ? "home-actions has-last-areas" : "home-actions"}>
+          <button
+            class="primary-button home-action"
+            type="button"
+            @click=${actions.onPrimary}
+            aria-keyshortcuts=${primaryShortcut?.replace("Ctrl+", "Control+") ?? nothing}
+            ?disabled=${presentation.actionDisabled || (snapshot.settingsRead !== "ready" && presentation.action !== "stop")}
+          >
+            ${icon(presentation.actionIcon, busy ? "spin" : "")}
+            <span>${presentation.actionLabel}</span>
+            ${primaryShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${primaryShortcut}</kbd>` : nothing}
+          </button>
           ${
             hasLastAreas
               ? html`<button
@@ -200,17 +211,6 @@ export function renderHome(
                 </button>`
               : nothing
           }
-          <button
-            class="primary-button home-action"
-            type="button"
-            @click=${actions.onPrimary}
-            aria-keyshortcuts=${primaryShortcut?.replace("Ctrl+", "Control+") ?? nothing}
-            ?disabled=${presentation.actionDisabled || (snapshot.settingsRead !== "ready" && presentation.action !== "stop")}
-          >
-            ${icon(presentation.actionIcon, busy ? "spin" : "")}
-            <span>${presentation.actionLabel}</span>
-            ${primaryShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${primaryShortcut}</kbd>` : nothing}
-          </button>
         </div>
         ${
           starting
