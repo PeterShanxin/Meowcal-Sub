@@ -654,7 +654,7 @@ Shared contracts have one owner before parallel decomposition begins:
   old task exits, it persists both languages under the config lock and announces
   `session-languages-changed` before starting a fresh capture loop on the same
   monitor. The replacement uses the settings captured at Start, changing only
-  its language pair. The picker uses that snapshot’s OCR engine to check language packs.
+  its language pair. The picker only chooses languages; readers are installed in Settings.
   Update handoff and display queries wait for the lifecycle transition to finish.
   The new ID, translator, queue and context retire earlier lines. Core
   keeps the model loaded. The overlay clears the plate and latency samples;
@@ -786,7 +786,8 @@ Shared contracts have one owner before parallel decomposition begins:
   picker intersects that history with the current choices when it opens.
 - The source list and Swap use languages with a shipping or admitted reader. A target needs translation support. Home checks the
   selected reader's installation to choose between Install and Start. The island
-  uses the same check to list missing Windows languages. Windows OCR availability
+  picker lists every such language and installs nothing: Settings → Engine →
+  Recognition languages owns installation. Windows OCR availability
   and initialization use the reader's own Windows tag. The elevated Windows pack
   installer checks its own allowlist.
 - Pipeline ordering: `pipeline_session.rs` owns monotonic session/capture IDs.

@@ -38,15 +38,6 @@ export const overlayMessages = {
   "overlay.swap": { en: "Swap", "zh-CN": "互换" },
   "overlay.from": { en: "From", "zh-CN": "源语言" },
   "overlay.to": { en: "To", "zh-CN": "目标语言" },
-  "overlay.packHint": {
-    en: "Missing recognition language",
-    "zh-CN": "缺少的识别语言",
-  },
-  "overlay.installPack": { en: "Install", "zh-CN": "安装" },
-  "overlay.packStillMissing": {
-    en: "The language pack is still unavailable.",
-    "zh-CN": "该语言包仍不可用。",
-  },
   "overlay.changeFailed": {
     en: "Couldn’t switch languages. {reason}",
     "zh-CN": "无法切换语言。{reason}",

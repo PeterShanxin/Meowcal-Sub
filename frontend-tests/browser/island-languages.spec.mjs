@@ -10,64 +10,17 @@ async function controls(page, locale = "en") {
   return page.locator("#island-pair");
 }
 
-for (const engine of ["ppOcrV6", "windows"]) {
-  test(`a missing Korean reader installs during the session via ${engine === "windows" ? "Windows" : "the pack"}`, async ({
-    page,
-  }) => {
-    await openOverlay(page, undefined, "en", true, false);
-    await page.evaluate((engine) => {
-      window.overlayTest.start(1, undefined, engine);
-      const original = window.TauriBridge.invoke;
-      let installed = false;
-      window.TauriBridge.invoke = async (command, params) => {
-        if (command === "install_ocr_language" || command === "install_source_pack") {
-          window.overlayTest.install = { command, params };
-          installed = true;
-          return;
-        }
-        if (installed && engine === "windows" && command === "get_ocr_languages")
-          return ["ja-JP", "en-US", "ko-KR"];
-        const response = await original(command, params);
-        if (installed && engine !== "windows" && command === "get_subtitle_languages") {
-          const catalog = structuredClone(response);
-          catalog
-            .find((entry) => entry.tag === "ko")
-            .readers.find((r) => r.id === "korean").installed = true;
-          return catalog;
-        }
-        return response;
-      };
-    }, engine);
-    await page.locator("#island-pair").click();
-    const source = page.getByRole("button", { name: /^From / });
-    await source.click();
-    await expect(page.getByRole("combobox", { name: "Search source languages" })).toBeFocused();
-    await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
-    await page.keyboard.press("Escape");
-    await page
-      .getByRole("combobox", { name: "Missing recognition language" })
-      .selectOption("ko-KR");
-    await page.getByRole("button", { name: "Install", exact: true }).click();
-    expect(await page.evaluate(() => window.overlayTest.install)).toEqual(
-      engine === "windows"
-        ? { command: "install_ocr_language", params: { languageTag: "ko-KR" } }
-        : { command: "install_source_pack", params: { language: "ko-KR" } },
-    );
-    await expect(source).toBeVisible();
-    await expect(
-      page
-        .getByRole("combobox", { name: "Missing recognition language" })
-        .locator('option[value="ko-KR"]'),
-    ).toHaveCount(0);
-    await source.click();
-    await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
-    expect(
-      await page.evaluate(() =>
-        window.overlayTest.calls.some((call) => call.command === "exit_translation"),
-      ),
-    ).toBe(false);
-  });
-}
+test("the picker lists a language without its reader and offers no install", async ({ page }) => {
+  await openOverlay(page, undefined, "en", true, false);
+  await page.evaluate(() => window.overlayTest.start(1));
+  await page.locator("#island-pair").click();
+  await page.getByRole("button", { name: /^From / }).click();
+  await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  // Readers are installed in Settings; the island only picks languages.
+  await expect(page.locator("#island-picker select")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Install", exact: true })).toHaveCount(0);
+});
 
 test("both sides apply immediately, swap on collision, and reset the plate and median", async ({
   page,
@@ -82,7 +35,6 @@ test("both sides apply immediately, swap on collision, and reset the plate and m
   await expect(
     page.getByRole("listbox").getByRole("option", { name: "Japanese", selected: true }),
   ).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Missing recognition language" })).toBeVisible();
   await page.getByRole("listbox").getByRole("option", { name: "Simplified Chinese" }).click();
   await expect(to).toContainText("Japanese");
   await expect(page.locator("#subtitle-text")).toBeEmpty();
@@ -266,12 +218,10 @@ test("the waiting face offers the pair before its status and reopens before any 
   expect(gap).toBeGreaterThanOrEqual(0);
   await pair.click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  // This session uses Windows OCR. German still appears in the source list and the installer.
+  // This session uses Windows OCR. German still appears in the source list.
   await page.getByRole("button", { name: /^From / }).click();
   await expect(page.getByRole("listbox").getByRole("option", { name: "German" })).toBeEnabled();
   await page.keyboard.press("Escape");
-  const missing = page.getByRole("combobox", { name: "Missing recognition language" });
-  await expect(missing.locator('option[value="de-DE"]')).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(waiting).toBeVisible();
   await expect(pair).toBeFocused();
@@ -313,9 +263,9 @@ test("the search list stays inside a small island window and accepts the pointer
   await expect(page.getByRole("combobox", { name: "Search source languages" })).toBeFocused();
 });
 
-for (const [locale, dialog, targetButton, pack] of [
-  ["zh-CN", "翻译语言", /^目标语言/, "虚构识别包（7.9MB）"],
-  ["en", "Translation languages", /^To /, "Fictional Recognition Pack (7.9 MB)"],
+for (const [locale, dialog, targetButton] of [
+  ["zh-CN", "翻译语言", /^目标语言/],
+  ["en", "Translation languages", /^To /],
 ]) {
   test(`the ${locale} island language controls stay on one line in a narrow window`, async ({
     page,
@@ -331,11 +281,6 @@ for (const [locale, dialog, targetButton, pack] of [
     const labels = await options.allTextContents();
     const longest = labels.reduce((a, b) => (b.length > a.length ? b : a));
     await options.filter({ hasText: longest }).first().click();
-    await page.evaluate((pack) => {
-      const hint = document.querySelector(".picker-pack-hint");
-      hint.querySelector("select").innerHTML = `<option>${pack}</option>`;
-      hint.hidden = false;
-    }, pack);
     const measured = await page.evaluate(() => {
       const lines = (element) => {
         const range = document.createRange();
@@ -347,8 +292,6 @@ for (const [locale, dialog, targetButton, pack] of [
         ".island-picker .language-name",
         ".island-picker .language-caption",
         ".picker-head strong",
-        ".picker-pack-hint label > span",
-        ".picker-pack-hint button",
       ].flatMap((selector) =>
         [...document.querySelectorAll(selector)]
           .filter((element) => element.getClientRects().length > 0)
@@ -357,26 +300,9 @@ for (const [locale, dialog, targetButton, pack] of [
             lines: lines(element),
           })),
       );
-      const select = document.querySelector(".picker-pack-hint select").getBoundingClientRect();
-      const install = document.querySelector("#island-install-pack").getBoundingClientRect();
-      const label = document
-        .querySelector(".picker-pack-hint label > span")
-        .getBoundingClientRect();
-      return {
-        text,
-        selectHeight: select.height,
-        sameRow: Math.abs(select.top + select.height / 2 - (install.top + install.height / 2)) < 4,
-        labelAbove: label.bottom <= select.top + 1,
-      };
+      return { text };
     });
     expect(measured.text.some((row) => row.name.includes("language-name"))).toBe(true);
     for (const row of measured.text) expect(row.lines, row.name).toBe(1);
-    expect(measured.selectHeight).toBeLessThan(30);
-    // The pack select and its install button share one row under the label.
-    expect(measured.sameRow).toBe(true);
-    expect(measured.labelAbove).toBe(true);
-    const face = await page.locator("#translation-island").boundingBox();
-    const hint = await page.locator(".picker-pack-hint").boundingBox();
-    expect(hint.x + hint.width).toBeLessThanOrEqual(face.x + face.width + 1);
   });
 }
