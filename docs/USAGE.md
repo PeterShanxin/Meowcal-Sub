@@ -194,12 +194,13 @@ still running.", then closes (at once with reduced motion); Meowcal Sub stays in
 the system tray. An open main window stays on the screen you are using. **Exit to
 Home** on a failure message still returns to Home.
 
-While Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
-opens the selector on the screen under the pointer, whatever that setting says.
-<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> follows the setting **Find subtitles
-automatically**: when it is on, the shortcut starts finding subtitles on that screen;
-when it is off, it starts with the last areas on that screen, or opens the
-selector if there are none. Open **Settings** → **Shortcuts** to turn
+While Meowcal Sub is running, each shortcut does what a Home button does, on
+the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> is the
+ordinary start: with **Find subtitles automatically** on, it starts finding
+subtitles there; with it off, it opens the area selector.
+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> starts with the last areas on that
+screen, like **Use last areas**; if that screen has none, it does the ordinary
+start. Open **Settings** → **Shortcuts** to turn
 them off or focus either field and press a new combination.
 **Unreleased:** while translation is running, the start shortcut stops it.
 Home shows the active shortcut on **Stop translation**.
@@ -217,24 +218,29 @@ edge or a corner to resize; drag just inside the outline to move the area. To ad
 an area, choose **Add a subtitle area** on the island and drag across the
 subtitles; <kbd>Esc</kbd> cancels.
 
-**Shown only once the text changes.** A place Meowcal Sub finds is read and
-translated from the start, but it becomes an area you see (frame and translation)
-only after its text has been replaced by different text. Titles, menus and
-watermarks that never change are never shown. At most two places wait like this at
-once. When an area appears, the line that led up to the one on screen is shown
-first for its normal reading time if it is recent (within 6 seconds), then the
-current line. A place whose text was seen being replaced while Meowcal Sub scanned
-is shown at once.
+**Shown at once.** A place Meowcal Sub finds is shown (dashed frame and
+translation) and translated from its first line. There is no waiting. Meowcal Sub
+tells subtitles from titles, menus and watermarks by when an area goes (below). A
+found area also fits itself to the text: it grows as soon as text is read partly
+outside it, such as a longer line or a second line, and gets smaller only once the
+place has settled (at least 3 line changes over 30 seconds) and it would lose 30%
+or more of a side. An area you drew, moved or resized is never resized. A found area
+stops above a visible taskbar, and text on the Windows taskbar is never taken for a
+subtitle.
 
 Areas you draw, move or resize are yours and are never removed automatically.
-Found areas go quietly, without a prompt. A found place that reads no line for 12
-seconds is dropped and not found again in that session. A waiting place whose one
-line has not changed for 20 seconds is dropped. A shown found area with no new
-line for 60 seconds is removed, unless you moved it or joined its subtitles. When
-the limit is reached, a shown found area that has been silent for 15 seconds gives
-its place to a newly found one. Meowcal Sub remembers the last line of up to 8
-dropped places; if text that reads differently appears there again, the area is
-shown at once, which covers subtitles that only appear now and then. A place you
+Found areas go quietly, without a prompt. A found area that reads no line for 20
+seconds is removed as a wrong guess; it is found again only once text is seen
+changing there. If its first line is still standing on screen 15 seconds later,
+with no new line and no blank moment, it was a title, menu or watermark and is
+removed; Meowcal Sub remembers the lines it read there (up to 8 places) and finds
+the place again when it reads something new. A first line followed by a pause is
+kept. An area with no new line for 60 seconds is removed, unless you moved it or
+joined its subtitles; it is found again when subtitles return. When the limit is
+reached and a subtitle is seen changing somewhere else, a found area gives up its
+place after 6 seconds without a new line if it has shown at most one line, or after
+15 seconds otherwise. A label that flickers between two readings does not count as
+a new line. A place you
 remove is left alone for a minute, and for longer each time you remove it again. If
 you remove a found area at the same place twice within five minutes, the island
 asks **Stop finding subtitles here?**; **Stop here** ignores that place for the

@@ -706,7 +706,7 @@
   "No limit": "不限",
   "See what’s new": "查看新功能介绍",
   "Meowcal can now find subtitles for you": "妙影现在能自己找字幕了",
-  "Press Start and Meowcal looks over your screen and follows up to two subtitle areas. It shows a translation once it is sure the text is a subtitle.": "点「开始翻译」后，妙影会扫一遍屏幕，最多同时跟踪两个字幕区域。确认文字确实是字幕后，才会显示译文。",
+  "Press Start and Meowcal looks over your screen and follows up to two subtitle areas. It translates each one as soon as it finds it, and drops it again if it turns out not to be a subtitle.": "点「开始翻译」后，妙影会扫一遍屏幕，最多同时跟踪两个字幕区域。找到一个就马上翻译；发现不是字幕，会自己去掉。",
   "You stay in control": "始终由你说了算",
   "Draw, move or remove areas whenever you like. To show two translations together, drag one onto the other.": "区域可以随时重画、移动或删除。想把两条译文放在一起显示，把其中一条拖到另一条上就行。",
   "Try it": "试一试",

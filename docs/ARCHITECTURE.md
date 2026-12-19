@@ -172,8 +172,10 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    `drawn` first opens the selector with **Confirm and start**, where
    `area_selection.rs` correlates the confirmation. Home's main button sends
    `find` when `find_subtitles` is on and `drawn` otherwise; **Use last areas**
-   sends `last`. The start shortcut sends `find` or, with the setting off, `last`
-   when `last_areas` exist, else `drawn`. The controller saves settings and
+   sends `last`. Each global shortcut matches one button: the select shortcut
+   (Ctrl+Alt+R by default) sends what the main button sends, for the screen under
+   the pointer; the start shortcut (Ctrl+Alt+T) sends `last` when that screen has
+   saved areas, else what the main button sends. The controller saves settings and
    waits for engine readiness, and the backend validates the display (and, for
    `last`, the saved monitor) before starting capture.
 2. **Capture loop.** After the overlay opens, `capture_loop.rs` starts the session's OCR
@@ -225,10 +227,10 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Core runtime provisioning | Packaged Core (unreleased) uses its verified base runtime in the package; source builds without it use 20 s to connect, 45 s without data, up to 3 attempts | Setup verifies the runtime archive before extraction. Only the source-build download path needs GitHub; optional accelerator downloads are unchanged. |
 | Healthy empty recognition | 15 s | The overlay shows **Waiting for subtitles…** until text returns. |
 | Whole-screen scan (`capture_scan.rs`) | Every 700 ms while no area exists, 1.5 s after 30 s without text; with areas, one of five bands at a time, a pass over the screen taking 2 s for the first 20 s of the session, then 5 s | Runs only while the set's `autoFind` is on. A scan reads a downscaled monitor frame (1024–1600 px wide; 1024 px once an area exists) beside the session, and only the parts of a band that changed (`capture_scan_bands.rs`). Time an area waits behind a band is kept out of the pacer. |
-| Found place reads no line | 12 s | The lane drops the area and the spot is ignored for the session. |
-| Waiting found area, one unchanged line | 20 s | The lane drops the area and remembers its line with the spot. |
-| Shown found area goes quiet | 60 s | The lane removes the area unless the user pinned or merged its plate; it can be found again. |
-| Shown found area silent while the limit is reached | 15 s | The area gives its place to a newly confirmed one. |
+| Found area reads no line (`WRONG_GUESS_AFTER`) | 20 s | The lane removes the area as a wrong guess; the spot is found again only once text is seen changing there. |
+| Found area's first line still stands, no new line and no blank moment (`UNCHANGED_AFTER`) | 15 s | The lane removes the area as a title, menu or watermark and remembers the lines it read with the spot (up to `GLIMPSES` = 8 spots); the spot is found again when it reads something new. A first line followed by a pause is kept. |
+| Found area goes quiet (`FOUND_QUIET_AFTER`) | 60 s | The lane removes the area unless the user pinned or merged its plate; it can be found again when subtitles return. |
+| Found area silent while the limit is reached and a subtitle is seen changing elsewhere | 6 s (`UNPROVEN_GIVES_WAY_AFTER`) if it has shown at most one line, else 15 s (`GIVES_WAY_AFTER`) | The area gives its place to the newly found one. |
 | Drawn area goes quiet | 90 s | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own. |
 | Removed spot | 60 s, times the number of removals, up to 300 s | The scan does not re-add the spot. A second removal within 300 s emits a repeated-delete suggestion. |
 | Display probe | every 250 ms | A changed or lost capture screen stops the session and hides the overlay. |
@@ -730,19 +732,18 @@ Shared contracts have one owner before parallel decomposition begins:
   `ui/capture-border-hint.ts` explains it once during the first running session.
 - Subtitle areas: a session's areas live in one `AreaSet`
   (`capture_areas.rs`, `capture_areas/`) in `AppState`, as a `Drawn` or `Found`
-  area with a plate id, plus user plate pins. A found `Area` starts `pending`:
-  the lane reads and translates it, but `AreaSet::snapshot()`, which windows and
-  the saved `last_areas` receive, leaves pending areas out; `AreaSet::read()`,
-  which the capture loop reads, includes them. The overlay calls
+  area with a plate id, plus user plate pins. A found `Area` is shown and
+  translated from its first line; `AreaSet::snapshot()` returns every area and
+  is what the capture loop, the windows and the saved `last_areas` read. The overlay calls
   `get_capture_areas`, and sends every change through `edit_capture_areas`
   (`add`, `adjust`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
   `autoFind`), which only the overlay window may call; the command returns the
   new snapshot and emits `capture-areas-changed` to every window. At most 6
   areas exist, at most `auto_area_limit` found (1 to 6, default 2, 0 for no
-  limit), and at most `PENDING_SLOTS` (2) found areas wait unconfirmed. Drawn, moved or resized areas are never removed
+  limit). Drawn, moved or resized areas are never removed
   automatically. `capture_lane.rs` holds one lane per area (band filter,
-  translator, notices); `capture_lane/settle.rs` decides when a pending area is
-  confirmed, dropped or shown, and when a shown one goes; `capture_loop.rs` reads the set on every
+  translator, notices); `capture_lane/settle.rs` decides when an area goes (see
+  the timings table); `capture_loop.rs` reads the set on every
   tick and opens or closes lanes to match it. The overlay reports where its
   island and plates sit with `set_overlay_surfaces`. While the overlay is
   visible to capture the scan skips text there and text that matches a recent
@@ -759,13 +760,22 @@ Shared contracts have one owner before parallel decomposition begins:
   `ocr/scout_text.rs` keeps only text written in the source language's script
   (`written_in`). `AreaSet` decides whether a proposal is added (limits,
   overlap with existing areas, dismissed spots). Each lane also drops stray
-  characters of another script from a found area. The scout marks a place
-  lively when it saw its text replaced, and a lively place is shown at once. A
-  found area is created with a hidden translator that the lane `reveal()`s on
-  confirmation; `subtitle_queue.rs` then shows the line that led up to the
-  current one first when it is under `KEPT_BACK_FOR` (6 s) old, in the queue's
-  ordinary order. When the lane drops a found area it remembers the last line
-  with the spot (up to 8 spots); different text there is shown at once. Found
+  characters of another script from a found area. The scout passes each
+  candidate's text, a `lively` flag (its text was seen replaced) and a
+  `settled` flag to `AreaSet::offer_found(region, text, lively, now)`; a
+  found area is shown and translated at once. Subtitles are told from titles,
+  menus and watermarks by when an area goes, not by a wait before it shows.
+  When the lane removes a found area for an unchanged first line it remembers
+  the lines it read with the spot (up to `GLIMPSES` = 8 spots); a line new to
+  that place brings the area back. `AreaSet::fit_found`
+  (`capture_areas/found.rs`, using the rectangle from `ocr/scout_area.rs`)
+  resizes a found area to its text: it grows (in `GROW_STEP` steps) as soon as
+  text is read partly outside it, and shrinks only once the place has settled
+  (at least 3 line changes over at least 30 s) and it would lose
+  `SHRINK_STEP` (30%) or more of a side; the line stays on the plate, and an
+  area the user touched is never resized. A found area stops above a visible
+  taskbar, and text on the Windows taskbar is never taken for a subtitle
+  (`capture_shown.rs`, `OwnWindows::shows` / `above_taskbar`). Found
   areas are removed without a prompt. Only a drawn area gets
   `capture-area-suggestion` `quietArea`; `repeatedDelete` follows the user's
   removals. The overlay window gets both, and the island shows them

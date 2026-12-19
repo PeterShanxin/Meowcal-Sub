@@ -69,17 +69,19 @@ Finding is a second, slower reader on the same frames:
   where they are drawn, because it can be visible to screen capture.
 - At most six areas exist in a session. The user sets how many Meowcal adds
   by itself: 1 to 6 or no limit, 2 by default.
-- A found place is read and translated from the start, but it becomes an area
-  the user sees only once its text has been replaced by different text. At
-  most two places wait like this at once. A place the scout saw replaced is
-  shown at once. Titles, menus and watermarks never become areas.
-- Found areas go without a prompt. A place that reads no line for 12 s is
-  dropped and left alone for the session; a waiting place whose one line stays
-  20 s is dropped; a shown area with no new line for 60 s is removed unless the
-  user gave its subtitle a place or joined it; at the limit, a shown area
-  silent for 15 s gives way to a new one. A dropped place keeps its last line
-  (up to 8 places), and different text there is shown at once, which handles a
-  subtitle that only appears now and then.
+- A found place is shown and translated from its first line. Titles, menus
+  and watermarks are sorted out by when an area goes, not by a wait before it
+  shows.
+- Found areas go without a prompt. An area that reads no line for 20 s is
+  removed as a wrong guess; one whose first line still stands 15 s later with
+  no new line and no blank moment is removed as a title, menu or watermark; one
+  with no new line for 60 s is removed unless the user gave its subtitle a
+  place or joined it; at the limit, an area silent for 6 s (at most one line
+  shown) or 15 s gives way to a subtitle seen changing elsewhere. A removed
+  place keeps the lines it read (up to 8 places), and a new line there brings
+  the area back, which handles a subtitle that only appears now and then.
+- A found area is resized to its text: it grows as soon as text is read partly
+  outside it, and shrinks only once the place has settled.
 
 The user's edits win and are never undone:
 
@@ -136,6 +138,14 @@ to confirmation before showing, quiet retirement of found areas, a user-set
 limit that defaults to 2, finding off by default with a Beta label, and a
 one-time tour.
 
+## 2026-12-19 note: second hands-on test
+
+On a real streaming page the confirmation rule hid real subtitles: both
+waiting places were taken by page furniture that read slightly differently on
+each scan. Found areas are now shown from the first line and sorted out by when
+they go. They also resize to the text. Each global shortcut now matches one
+Home button.
+
 ## Alternatives considered
 
 - **Separate automatic and manual modes.** Two modes need a choice before the
@@ -156,7 +166,7 @@ one-time tour.
 ## Verification and follow-up
 
 - Rust unit tests cover the area set, the scout's proposals and rejections,
-  the scan cadence and the lane's confirmation and retirement rules; frontend unit and browser tests
+  the scan cadence and the lane's retirement rules; frontend unit and browser tests
   cover placement, joining, splitting, drawing and the island's suggestions.
 - The measurements above came from scripted sessions against the development
   build on Windows x64. Windows ARM64 runs the same code with the Windows

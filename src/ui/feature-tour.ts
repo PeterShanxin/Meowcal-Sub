@@ -9,7 +9,7 @@ import "../styles/feature-tour.css";
 const steps = [
   {
     title: "Meowcal can now find subtitles for you",
-    body: "Press Start and Meowcal looks over your screen and follows up to two subtitle areas. It shows a translation once it is sure the text is a subtitle.",
+    body: "Press Start and Meowcal looks over your screen and follows up to two subtitle areas. It translates each one as soon as it finds it, and drops it again if it turns out not to be a subtitle.",
   },
   {
     title: "You stay in control",
