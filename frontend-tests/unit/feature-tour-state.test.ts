@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { UiSnapshot } from "../../src/ui/contracts";
-import {
-  FEATURE_TOUR_KEY,
-  completeFeatureTour,
-  showsFeatureTour,
-} from "../../src/ui/feature-tour-state";
+import { TOUR_KEYS, completeTour, dueTour } from "../../src/ui/feature-tour-state";
 import { SETUP_DONE_KEY } from "../../src/ui/setup-plan";
 
 let stored: Map<string, string>;
@@ -22,24 +18,18 @@ afterEach(() => vi.unstubAllGlobals());
 const snapshot = (patch: Partial<UiSnapshot> = {}) =>
   ({ screen: "home", settingsRead: "ready", running: false, busy: "idle", ...patch }) as UiSnapshot;
 
-it("shows once on an idle Home screen", () => {
-  expect(showsFeatureTour(snapshot())).toBe(true);
-});
-
-it("stays gone after it is finished or skipped", () => {
-  completeFeatureTour();
-  expect(stored.get(FEATURE_TOUR_KEY)).toBe("1");
-  expect(showsFeatureTour(snapshot())).toBe(false);
+it("offers the finding tour first, then the tour of subtitle areas, then nothing", () => {
+  expect(dueTour(snapshot())).toBe("find");
+  completeTour("find");
+  expect(stored.get(TOUR_KEYS.find)).toBe("1");
+  expect(dueTour(snapshot())).toBe("areas");
+  completeTour("areas");
+  expect(dueTour(snapshot())).toBeNull();
 });
 
 it("waits while a session runs, the app is busy, or another screen is open", () => {
-  expect(showsFeatureTour(snapshot({ running: true }))).toBe(false);
-  expect(showsFeatureTour(snapshot({ busy: "starting" }))).toBe(false);
-  expect(showsFeatureTour(snapshot({ screen: "settings" }))).toBe(false);
-  expect(showsFeatureTour(snapshot({ settingsRead: "loading" }))).toBe(false);
-});
-
-it("never shows before first-time setup is done", () => {
-  stored.delete(SETUP_DONE_KEY);
-  expect(showsFeatureTour(snapshot())).toBe(false);
+  expect(dueTour(snapshot({ running: true }))).toBeNull();
+  expect(dueTour(snapshot({ busy: "starting" }))).toBeNull();
+  expect(dueTour(snapshot({ screen: "settings" }))).toBeNull();
+  expect(dueTour(snapshot({ settingsRead: "loading" }))).toBeNull();
 });

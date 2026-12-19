@@ -2,29 +2,21 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { LocaleController } from "../i18n/lit-controller";
 import { t } from "../i18n";
-import { completeFeatureTour } from "./feature-tour-state";
+import { tourScene } from "./feature-tour-scenes";
+import { completeTour, type TourName } from "./feature-tour-state";
+import { tours } from "./feature-tour-steps";
 import { showModalFrom } from "./motion";
 import "../styles/feature-tour.css";
 
-const steps = [
-  {
-    title: "Meowcal can now find subtitles for you",
-    body: "Press Start and Meowcal looks over your screen and follows up to two subtitle areas. It translates each one as soon as it finds it, and drops it again if it turns out not to be a subtitle.",
-  },
-  {
-    title: "You stay in control",
-    body: "Draw, move or remove areas whenever you like. To show two translations together, drag one onto the other.",
-  },
-  {
-    title: "Try it",
-    body: "Finding subtitles automatically is off by default and marked Beta. Turn it on now, or later in Settings.",
-  },
-] as const;
-
-/** A short first-run tour of automatic subtitle finding, shown once. */
+/**
+ * A short tour of one feature: offered once, and opened again from Settings.
+ */
 @customElement("meowcal-feature-tour")
 export class FeatureTour extends LitElement {
   @property({ attribute: false }) onEnable!: () => void;
+  /** Whether finding subtitles is already on, so the tour need not offer it. */
+  @property({ type: Boolean }) finding = false;
+  @state() private tour: TourName = "find";
   @query("dialog") private dialog!: HTMLDialogElement;
   @state() private step = 0;
 
@@ -41,7 +33,8 @@ export class FeatureTour extends LitElement {
     return Boolean(this.dialog?.open);
   }
 
-  async open(origin: Element | null = null): Promise<void> {
+  async open(tour: TourName, origin: Element | null = null): Promise<void> {
+    this.tour = tour;
     this.step = 0;
     await this.updateComplete;
     if (!this.dialog.open) showModalFrom(this.dialog, origin);
@@ -64,17 +57,20 @@ export class FeatureTour extends LitElement {
   }
 
   protected render() {
-    const { title, body } = steps[this.step];
+    const steps = tours[this.tour];
+    const { title, body, scene } = steps[this.step];
     const last = this.step === steps.length - 1;
+    const offers = this.tour === "find" && !this.finding;
     return html`<dialog
       class="feedback-confirm feature-tour"
       aria-labelledby="feature-tour-title"
       aria-describedby="feature-tour-body"
-      @close=${completeFeatureTour}
+      @close=${() => completeTour(this.tour)}
     >
       <header class="feedback-header">
         <h2 id="feature-tour-title">${t(title)}</h2>
       </header>
+      ${tourScene(scene)}
       <div class="feedback-confirm-body">
         <p class="tour-step">
           ${t("Step {step} of {total}", { step: this.step + 1, total: steps.length })}
@@ -101,21 +97,34 @@ export class FeatureTour extends LitElement {
             : nothing
         }
         ${
-          last
-            ? html`<button
-                  type="button"
-                  class="secondary-button"
-                  @click=${() => this.finish(false)}
-                >
-                  ${t("Maybe later")}
-                </button>
-                <button
+          !last
+            ? nothing
+            : offers
+              ? html`<button
+                    type="button"
+                    class="secondary-button"
+                    @click=${() => this.finish(false)}
+                  >
+                    ${t("Maybe later")}
+                  </button>
+                  <button
+                    type="button"
+                    class="primary-button compact"
+                    @click=${() => this.finish(true)}
+                  >
+                    ${t("Turn it on")}
+                  </button>`
+              : html`<button
                   type="button"
                   class="primary-button compact"
-                  @click=${() => this.finish(true)}
+                  @click=${() => this.finish(false)}
                 >
-                  ${t("Turn it on")}
+                  ${t("Done")}
                 </button>`
+        }
+        ${
+          last
+            ? nothing
             : html`<button
                 type="button"
                 class="primary-button compact"

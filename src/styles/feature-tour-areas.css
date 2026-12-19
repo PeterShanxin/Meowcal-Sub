@@ -1,0 +1,238 @@
+/* The pictures of the tour of several subtitle areas. */
+/* Add: the island's button, then a box dragged over a second line. */
+.tour-scene .tour-island {
+  top: 8px;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  padding: 5px 9px;
+  background: #05070ce6;
+  border: 1px solid #ffffff24;
+  border-radius: 12px;
+  translate: -50% 0;
+}
+.tour-island b {
+  display: block;
+  width: 9px;
+  height: 9px;
+  background: #ffffff55;
+  border-radius: 3px;
+}
+.tour-island .add {
+  background: #9fb4ff;
+  animation: tour-press var(--loop) ease-in-out infinite both;
+}
+.scene-add .tour-sub.high {
+  top: 52px;
+}
+.scene-add .tour-frame.high {
+  top: 43px;
+  left: 22%;
+  border-style: solid;
+  translate: 0 0;
+  animation-name: tour-draw;
+}
+.scene-add .tour-plate.high {
+  top: 74px;
+  animation-name: tour-appear;
+  animation-delay: 3.4s;
+}
+.scene-add .tour-cursor {
+  top: 62px;
+  left: 78%;
+  animation-name: tour-add-cursor;
+}
+@keyframes tour-press {
+  0%,
+  12%,
+  24%,
+  100% {
+    scale: 1;
+  }
+  18% {
+    scale: 1.5;
+  }
+}
+@keyframes tour-draw {
+  0%,
+  30% {
+    width: 0;
+    height: 0;
+    opacity: 0;
+  }
+  32% {
+    width: 0;
+    height: 0;
+    opacity: 1;
+  }
+  55%,
+  100% {
+    width: 56%;
+    height: 25px;
+    opacity: 1;
+  }
+}
+@keyframes tour-add-cursor {
+  0%,
+  10% {
+    top: 30px;
+    left: 62%;
+  }
+  16%,
+  20% {
+    top: 14px;
+    left: 54%;
+  }
+  30% {
+    top: 43px;
+    left: 22%;
+  }
+  55%,
+  100% {
+    top: 62px;
+    left: 78%;
+  }
+}
+
+/* Merge: one translation dragged onto the other. */
+.scene-merge .tour-plate.high {
+  opacity: 0;
+  animation-name: tour-merge-drag;
+}
+.scene-merge .tour-plate.low {
+  animation-name: tour-merge-target;
+}
+.scene-merge .tour-plate.low b + b {
+  display: block;
+  animation: tour-merge-line var(--loop) ease-in-out infinite both;
+}
+.scene-merge .tour-cursor {
+  top: 146px;
+  left: 56%;
+  animation-name: tour-merge-cursor;
+}
+@keyframes tour-merge-drag {
+  0%,
+  20% {
+    top: 62px;
+    opacity: 1;
+  }
+  52% {
+    top: 132px;
+    opacity: 1;
+  }
+  58%,
+  100% {
+    top: 132px;
+    opacity: 0;
+  }
+}
+@keyframes tour-merge-target {
+  0%,
+  38% {
+    top: 138px;
+    box-shadow: none;
+  }
+  46%,
+  54% {
+    top: 138px;
+    box-shadow: 0 0 0 2px #9fb4ff;
+  }
+  62%,
+  100% {
+    top: 132px;
+    box-shadow: none;
+  }
+}
+@keyframes tour-merge-line {
+  0%,
+  56% {
+    height: 0;
+    margin-top: -5px;
+  }
+  62%,
+  100% {
+    height: 6px;
+    margin-top: 0;
+  }
+}
+@keyframes tour-merge-cursor {
+  0%,
+  8% {
+    top: 100px;
+    left: 70%;
+  }
+  20% {
+    top: 70px;
+    left: 56%;
+  }
+  52%,
+  100% {
+    top: 146px;
+    left: 56%;
+  }
+}
+
+/* Own: a found area the user resizes becomes theirs. */
+.scene-own .tour-frame {
+  border-style: solid;
+  animation-name: tour-own-frame;
+}
+.scene-own .tour-cursor {
+  top: 128px;
+  left: 83%;
+  animation-name: tour-own-cursor;
+}
+.tour-remove {
+  top: 99px;
+  left: calc(84% - 2px);
+  width: 14px;
+  height: 14px;
+  background: #05070c;
+  border: 1px solid #ffffff66;
+  border-radius: 50%;
+  animation-name: tour-appear;
+  animation-delay: 3.2s;
+}
+.tour-remove::before,
+.tour-remove::after {
+  position: absolute;
+  inset: 5.5px 2.5px;
+  background: #fff;
+  content: "";
+  rotate: 45deg;
+}
+.tour-remove::after {
+  rotate: -45deg;
+}
+@keyframes tour-own-frame {
+  0%,
+  22% {
+    width: 56%;
+    border-style: dashed;
+  }
+  50%,
+  100% {
+    width: 68%;
+    border-style: solid;
+  }
+}
+.scene-own .tour-frame {
+  width: 68%;
+}
+@keyframes tour-own-cursor {
+  0%,
+  8% {
+    top: 80px;
+    left: 88%;
+  }
+  22% {
+    top: 128px;
+    left: 77%;
+  }
+  50%,
+  100% {
+    top: 128px;
+    left: 83%;
+  }
+}

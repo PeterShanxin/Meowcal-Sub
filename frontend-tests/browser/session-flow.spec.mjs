@@ -19,6 +19,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
   await page.addInitScript((savedRegion) => {
     localStorage.setItem("meowcal.setupAcknowledged", "true");
     localStorage.setItem("meowcal.featureTour.findSubtitles.v1", "1");
+    localStorage.setItem("meowcal.featureTour.subtitleAreas.v1", "1");
     const listeners = new Map();
     window.sessionTest = {
       region: savedRegion,

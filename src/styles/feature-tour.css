@@ -1,8 +1,11 @@
-/* Shares the confirm dialog's frame; only the step layout is its own. */
+/* Shares the confirm dialog's frame; the steps and their pictures are its own. */
 .feature-tour .tour-step {
   margin: 0 0 6px;
   color: var(--text-3);
   font-size: var(--type-caption);
+}
+.feature-tour .feedback-confirm-body p {
+  height: auto;
 }
 .feature-tour .tour-text {
   min-height: 4.5em;

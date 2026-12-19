@@ -143,6 +143,21 @@ export function renderAppearance(
             ></meowcal-choice-menu>
           </div>
         </fieldset>
+        <p class="support-line">
+          <button
+            type="button"
+            class="link-button"
+            @click=${(event: Event) =>
+              event.currentTarget?.dispatchEvent(
+                new CustomEvent("show-tour", {
+                  bubbles: true,
+                  detail: { tour: "areas", origin: event.currentTarget },
+                }),
+              )}
+          >
+            ${t("See how several subtitle areas work")}
+          </button>
+        </p>
       </div>
     </main>
   `;

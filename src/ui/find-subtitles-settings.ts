@@ -45,7 +45,7 @@ export function renderFindSubtitles(
     </div>
     <p class="support-line">
       <button type="button" class="link-button" @click=${actions.onShowTour}>
-        ${t("See what’s new")}
+        ${t("See how it works")}
       </button>
     </p>
   `;

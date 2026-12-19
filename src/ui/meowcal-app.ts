@@ -15,7 +15,7 @@ import { settingsActions } from "./settings-actions";
 import { renderAccelerationOffer } from "./acceleration-offer";
 import "./feature-tour";
 import type { FeatureTour } from "./feature-tour";
-import { showsFeatureTour } from "./feature-tour-state";
+import { dueTour, type TourName } from "./feature-tour-state";
 import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
 import type { SettingsSection } from "./settings-sections";
@@ -89,10 +89,11 @@ export class MeowcalApp extends LitElement {
 
   private offerTour(): void {
     // Another dialog already has the user. Try again after the next update.
-    if (this.tourOffered || !showsFeatureTour(this.snapshot) || this.querySelector("dialog[open]"))
-      return;
+    // One tour a run: the next one waits for the next time the app opens.
+    const due = this.tourOffered ? null : dueTour(this.snapshot);
+    if (!due || this.querySelector("dialog[open]")) return;
     this.tourOffered = true;
-    void this.tour?.open();
+    void this.tour?.open(due);
   }
 
   private async openFindSetting(): Promise<void> {
@@ -179,7 +180,7 @@ export class MeowcalApp extends LitElement {
           setSection: (section) => (this.settingsSection = section),
           showFeedback: () => this.showFeedback(false),
           openRepair: () => this.openRepair(),
-          showTour: (event) => void this.tour?.open(event.currentTarget as Element),
+          showTour: (event) => void this.tour?.open("find", event.currentTarget as Element),
         }),
       );
     }
@@ -334,7 +335,12 @@ export class MeowcalApp extends LitElement {
   protected render() {
     if (!this.snapshot) return nothing;
     return html`
-      <div class="app-frame" @readers-changed=${this.focusRefresh}>
+      <div
+        class="app-frame"
+        @readers-changed=${this.focusRefresh}
+        @show-tour=${(event: CustomEvent<{ tour: TourName; origin: Element }>) =>
+          void this.tour?.open(event.detail.tour, event.detail.origin)}
+      >
         <meowcal-titlebar
           label=${t("Meowcal Sub")}
           .onFeedback=${() => this.showFeedback(false)}
@@ -362,6 +368,7 @@ export class MeowcalApp extends LitElement {
         @setup-needed=${() => void this.controller.openSetup()}
       ></meowcal-repair>
       <meowcal-feature-tour
+        .finding=${this.snapshot.settings.findSubtitles}
         .onEnable=${() => void this.controller.updatePreference("findSubtitles", true)}
       ></meowcal-feature-tour>
       <meowcal-feedback
