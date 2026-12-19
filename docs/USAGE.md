@@ -359,10 +359,11 @@ The pair is also available while waiting for the first subtitle. Click it to ope
 In the picker, open **From** or **To**, type a name or language tag,
 and press Enter to apply the highlighted choice. When both languages are supported
 sources, choose **Swap** or select the language on the other side to reverse the pair.
-Home remembers the new pair. Sources stay listed even when Windows needs a language
-pack. To use one of those sources in the current session, select the missing language
-at the bottom of the picker and choose **Install**. Approve the Windows prompt, then
-choose the source. Close the picker with **Close**, Esc, or a click that
+Home remembers the new pair. Sources stay listed even when their recognition language
+is not installed. To use one of those sources in the current session, select the
+missing language at the bottom of the picker and choose **Install**. In the upcoming
+release the picker no longer offers this: install recognition languages under
+**Settings → Engine → Recognition languages**. Close the picker with **Close**, Esc, or a click that
 moves focus outside the island. Moving the pointer away lets the picker fade. Move the pointer near
 the area to bring faded controls back. Waiting and interruption messages stay visible.
 When two of the last five lines each took five seconds or more to translate, the island
