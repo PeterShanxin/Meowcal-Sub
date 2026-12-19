@@ -80,26 +80,34 @@ fn scans_are_frequent_while_searching_and_rare_once_settled() {
     };
     let start = Instant::now();
     let mut scan = Scan::new(&monitor, "en", start);
-    assert!(scan.due(start, 0), "the first scan runs at once");
+    assert!(
+        scan.due(start, Watch::Searching),
+        "the first scan runs at once"
+    );
     scan.last = Some(start);
-    assert!(!scan.due(start + Duration::from_millis(500), 0));
-    assert!(scan.due(start + Duration::from_millis(700), 0));
+    assert!(!scan.due(start + Duration::from_millis(500), Watch::Searching));
+    assert!(scan.due(start + Duration::from_millis(700), Watch::Searching));
     // With an area, a scan is one band of five: a pass over the screen
     // takes two seconds at first and five once the session has settled.
     assert_eq!(scan.pieces, 5);
-    assert!(!scan.due(start + Duration::from_millis(300), 1));
-    assert!(scan.due(start + Duration::from_millis(400), 1));
+    assert!(!scan.due(start + Duration::from_millis(300), Watch::Looking));
+    assert!(scan.due(start + Duration::from_millis(400), Watch::Looking));
     scan.last = Some(start + Duration::from_secs(30));
-    assert!(!scan.due(start + Duration::from_millis(30_900), 1));
-    assert!(scan.due(start + Duration::from_secs(31), 1));
+    assert!(!scan.due(start + Duration::from_millis(30_900), Watch::Looking));
+    assert!(scan.due(start + Duration::from_secs(31), Watch::Looking));
     // A read still under way is never joined by another.
     let (_done, pending) = tokio::sync::oneshot::channel();
     scan.pending = Some(pending);
-    assert!(!scan.due(start + Duration::from_secs(40), 1));
+    assert!(!scan.due(start + Duration::from_secs(40), Watch::Looking));
     scan.pending = None;
+    // Full and busy, a pass takes twelve seconds; with nothing it could
+    // change, there is none.
+    assert!(!scan.due(start + Duration::from_secs(32), Watch::Following));
+    assert!(scan.due(start + Duration::from_millis(32_400), Watch::Following));
+    assert!(!scan.due(start + Duration::from_secs(600), Watch::Closed));
     // Nothing to read for a long time: the screen is probably still.
-    assert!(!scan.due(start + Duration::from_secs(31), 0));
-    assert!(scan.due(start + Duration::from_millis(31_500), 0));
+    assert!(!scan.due(start + Duration::from_secs(31), Watch::Searching));
+    assert!(scan.due(start + Duration::from_millis(31_500), Watch::Searching));
 }
 
 #[test]

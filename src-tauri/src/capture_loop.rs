@@ -5,7 +5,7 @@ use crate::app_state::AppState;
 use crate::capture;
 use crate::capture_area_commands::{publish, remember};
 use crate::capture_areas::AreasSnapshot;
-use crate::capture_lane::{follow_areas, Lane, Reading, Tick};
+use crate::capture_lane::{follow_areas, watch, Lane, Reading, Tick};
 use crate::capture_scan::{crop, union, Scan, Shown};
 use crate::capture_target::CaptureSelection;
 use crate::config::AppConfig;
@@ -197,7 +197,8 @@ pub(crate) fn launch(
                 remember(&app, &selection, &snapshot).await;
             }
 
-            let scanning = snapshot.auto_find && scan.due(frame_started, lanes.len());
+            let watching = watch(&lanes, snapshot.full, frame_started);
+            let scanning = snapshot.auto_find && scan.due(frame_started, watching);
             let token = pipeline_clock.next_capture(session_id);
             let region_generation = pipeline_clock.translation_generation();
             // With areas open, their own reads meet the same failure and

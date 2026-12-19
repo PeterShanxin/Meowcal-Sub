@@ -36,6 +36,22 @@ const SETTLING_FOR: Duration = Duration::from_secs(20);
 /// With areas a scan goes band by band; these are the time a whole pass takes.
 const SETTLING_EVERY: Duration = Duration::from_millis(2_000);
 const SETTLED_EVERY: Duration = Duration::from_secs(5);
+/// With every found area busy and no room for another, a pass can only
+/// resize an area or see a subtitle that has no place.
+const FOLLOWING_EVERY: Duration = Duration::from_secs(12);
+
+/// What a scan could still do for the session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Watch {
+    /// No area yet.
+    Searching,
+    /// Another area may be found, or a found one is quiet and may give way.
+    Looking,
+    /// No room for another area, and every found one is showing subtitles.
+    Following,
+    /// No room, and every area is the user's: a scan can change nothing.
+    Closed,
+}
 
 pub(crate) struct Scan {
     scout: Scout,
@@ -83,11 +99,11 @@ impl Scan {
     }
 
     /// Whether to read the whole screen on this tick.
-    pub(crate) fn due(&self, now: Instant, areas: usize) -> bool {
-        if self.pending.is_some() {
+    pub(crate) fn due(&self, now: Instant, watch: Watch) -> bool {
+        if self.pending.is_some() || watch == Watch::Closed {
             return false;
         }
-        let every = if areas == 0 {
+        let every = if watch == Watch::Searching {
             if now.saturating_duration_since(self.last_text) >= SEARCHING_PATIENCE {
                 IDLE_EVERY
             } else {
@@ -95,6 +111,8 @@ impl Scan {
             }
         } else if now.saturating_duration_since(self.started) < SETTLING_FOR {
             SETTLING_EVERY / self.pieces
+        } else if watch == Watch::Following {
+            FOLLOWING_EVERY / self.pieces
         } else {
             SETTLED_EVERY / self.pieces
         };

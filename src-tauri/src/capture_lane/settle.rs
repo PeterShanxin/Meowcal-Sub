@@ -10,6 +10,7 @@ use super::Lane;
 use crate::app_state::AppState;
 use crate::capture_area_commands::{suggest, AreaSuggestion};
 use crate::capture_areas::{AreaId, AreaOrigin, AreaSet};
+use crate::capture_scan::Watch;
 use crate::sync_utils::lock_or_recover;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
@@ -81,6 +82,36 @@ struct Told {
     /// The last new line has been on screen ever since. A subtitle is gone
     /// before long; a title, a menu or a watermark stays.
     standing: bool,
+}
+
+/// A found area that showed a new line this recently is busy.
+const BUSY_WITHIN: Duration = Duration::from_secs(20);
+/// A found area this young may still be resized to its lines.
+const FITTED_AFTER: Duration = Duration::from_secs(60);
+
+/// What a scan of the whole screen could still do, which sets its pace.
+pub(crate) fn watch(lanes: &[Lane], full: bool, now: Instant) -> Watch {
+    let found = lanes
+        .iter()
+        .filter(|lane| lane.origin == AreaOrigin::Found)
+        .map(|lane| (lane.silent(now), now.saturating_duration_since(lane.since)));
+    watch_for(lanes.len(), full, found)
+}
+
+/// `found` is how long each found area has been silent, and how old it is.
+fn watch_for(areas: usize, full: bool, found: impl Iterator<Item = (Duration, Duration)>) -> Watch {
+    let mut found = found.peekable();
+    if areas == 0 {
+        Watch::Searching
+    } else if !full {
+        Watch::Looking
+    } else if found.peek().is_none() {
+        Watch::Closed
+    } else if found.all(|(silent, age)| silent < BUSY_WITHIN && age >= FITTED_AFTER) {
+        Watch::Following
+    } else {
+        Watch::Looking
+    }
 }
 
 /// What an area has `told` means. `kept` is true when the user gave the
@@ -226,5 +257,23 @@ mod tests {
         assert!(may_give_way(1, UNPROVEN_GIVES_WAY_AFTER));
         assert!(!may_give_way(4, UNPROVEN_GIVES_WAY_AFTER));
         assert!(may_give_way(4, GIVES_WAY_AFTER));
+    }
+
+    #[test]
+    fn a_scan_is_paced_by_what_it_can_still_do() {
+        let secs = Duration::from_secs;
+        let none = || std::iter::empty();
+        assert_eq!(watch_for(0, false, none()), Watch::Searching);
+        // The user's two areas leave room for found ones.
+        assert_eq!(watch_for(2, false, none()), Watch::Looking);
+        // Six areas, all the user's: nothing a scan finds can be added.
+        assert_eq!(watch_for(6, true, none()), Watch::Closed);
+        let busy = [(secs(3), secs(90)), (secs(8), secs(200))];
+        assert_eq!(watch_for(2, true, busy.into_iter()), Watch::Following);
+        // A quiet found area may have to give way; a young one is still fitted.
+        let quiet = [(secs(3), secs(90)), (secs(25), secs(200))];
+        assert_eq!(watch_for(2, true, quiet.into_iter()), Watch::Looking);
+        let young = [(secs(3), secs(30))];
+        assert_eq!(watch_for(1, true, young.into_iter()), Watch::Looking);
     }
 }

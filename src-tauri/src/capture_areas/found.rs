@@ -41,12 +41,7 @@ impl AreaSet {
         {
             return None;
         }
-        let found = self
-            .areas
-            .iter()
-            .filter(|area| area.origin == AreaOrigin::Found)
-            .count();
-        if self.areas.len() >= MAX_AREAS || found >= self.found_limit {
+        if self.areas.len() >= MAX_AREAS || self.found() >= self.found_limit {
             self.crowded |= lively;
             return None;
         }

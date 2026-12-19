@@ -73,6 +73,9 @@ pub struct AreasSnapshot {
     /// The line each found area was found by.
     #[serde(skip)]
     pub found_by: Vec<(AreaId, String)>,
+    /// No further area can be found: the limits are reached.
+    #[serde(skip)]
+    pub full: bool,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -196,7 +199,13 @@ impl AreaSet {
             areas: self.areas.clone(),
             pins: self.pins.clone(),
             found_by: self.found_by.clone(),
+            full: self.areas.len() >= MAX_AREAS || self.found() >= self.found_limit,
         }
+    }
+
+    pub(crate) fn found(&self) -> usize {
+        let found = |area: &&Area| area.origin == AreaOrigin::Found;
+        self.areas.iter().filter(found).count()
     }
 
     pub fn revision(&self) -> u64 {
