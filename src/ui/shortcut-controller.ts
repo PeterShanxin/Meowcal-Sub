@@ -1,4 +1,4 @@
-import type { CaptureRegion, PrimaryAction, UiSnapshot } from "./contracts";
+import type { CaptureRegion, PrimaryAction, StartAreas, UiSnapshot } from "./contracts";
 import { errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import type { ListenerGroup } from "./listener-group";
@@ -18,7 +18,7 @@ interface ShortcutTarget {
 interface Session {
   current(): UiSnapshot;
   publish(patch: Partial<UiSnapshot>): void;
-  start(useSavedArea: boolean, shortcutMonitor: ShortcutMonitor): Promise<void>;
+  start(areas: StartAreas, shortcutMonitor: ShortcutMonitor): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -65,8 +65,12 @@ export class ShortcutController {
       this.session.publish({ error: errorMessage(error) });
       return null;
     });
-    if (target && this.availableAction() === "start")
-      await this.session.start(action === "continue" && target.hasSavedArea, target.monitor);
+    if (!target || this.availableAction() !== "start") return;
+    // Each shortcut does what its Home button does: one starts afresh, by
+    // finding the subtitles or drawing an area, and the other reuses the last areas.
+    const fresh: StartAreas = this.session.current().settings.findSubtitles ? "find" : "drawn";
+    const areas: StartAreas = action === "continue" && target.hasSavedArea ? "last" : fresh;
+    await this.session.start(areas, target.monitor);
   }
 
   async save(config: ShortcutConfig): Promise<void> {

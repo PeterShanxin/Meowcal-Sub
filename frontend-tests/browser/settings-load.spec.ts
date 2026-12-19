@@ -4,7 +4,11 @@ import { defaultSettings } from "../../src/ui/settings-defaults";
 test("settings edits wait for the saved profile and recover from a failed read", async ({
   page,
 }) => {
-  let stored = { ...structuredClone(defaultSettings), sourceLanguage: "ja-JP" };
+  let stored = {
+    ...structuredClone(defaultSettings),
+    findSubtitles: false,
+    sourceLanguage: "ja-JP",
+  };
   stored.translation.ocr.engine = "windows";
   let writes = 0;
   let fail = true;

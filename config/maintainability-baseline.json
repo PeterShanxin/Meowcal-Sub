@@ -64,6 +64,10 @@
     "src/ui/shortcut-settings.ts",
     "src/ui/display-controller.ts",
     "src/ui/capture-border-hint.ts",
+    "src/ui/feature-tour-state.ts",
+    "src/ui/auto-area-limit.ts",
+    "src/scripts/area-layout.ts",
+    "src/scripts/plate-placement.ts",
     "src/scripts/translation-island.ts",
     "src/scripts/overlay-session.ts",
     "src/scripts/island-motion.ts",
@@ -85,7 +89,7 @@
   "legacyFileMaxLines": {
     "src-tauri/src/llm/local_engine.rs": 1400,
     "src-tauri/src/llm/manager.rs": 661,
-    "src/scripts/overlay.js": 847,
+    "src/scripts/overlay.js": 572,
     "src/scripts/selector.js": 596
   }
 }

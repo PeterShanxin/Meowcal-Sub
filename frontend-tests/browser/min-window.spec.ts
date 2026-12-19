@@ -4,7 +4,9 @@ import { test, expect } from "@playwright/test";
 test.use({ viewport: { width: 546, height: 422 }, deviceScaleFactor: 1.25 });
 
 test("the minimum native window shows the region button without scrolling", async ({ page }) => {
-  await page.route("**/api/settings", (r) => r.fulfill({ json: { uiLanguage: "en" } }));
+  await page.route("**/api/settings", (r) =>
+    r.fulfill({ json: { uiLanguage: "en", findSubtitles: false } }),
+  );
   await page.route("**/api/engine/status", (r) => r.fulfill({ json: { phase: "ready" } }));
   await page.route("**/api/ocr/languages", (r) => r.fulfill({ json: ["zh-CN", "en-US"] }));
   await page.goto("/");

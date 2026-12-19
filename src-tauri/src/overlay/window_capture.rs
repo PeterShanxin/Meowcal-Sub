@@ -13,7 +13,7 @@ impl OverlayCapture {
         Self(AtomicU8::new(if excluded { EXCLUDED } else { UNKNOWN }))
     }
 
-    pub(super) fn excluded(&self) -> bool {
+    pub(crate) fn excluded(&self) -> bool {
         self.0.load(Ordering::Acquire) == EXCLUDED
     }
 

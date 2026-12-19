@@ -2,7 +2,7 @@
 
 [Back to the project](../README.md) · [简体中文](USAGE.zh-CN.md)
 
-Meowcal Sub translates **visible text in a selected screen region**, not audio.
+Meowcal Sub translates **visible text in subtitle areas on your screen**, not audio.
 Turn on subtitles in the video and select the language you see on screen.
 
 Features marked **Unreleased** are planned for a future version. See the notes under
@@ -117,6 +117,30 @@ the app. Setup changes only your language pair; other settings are kept.
    box again. **Exit** or <kbd>Esc</kbd> returns to Home without starting; before
    a box is drawn, use **Cancel**.
 
+**Unreleased — finding subtitles automatically (Beta).** Meowcal Sub can look over
+the whole screen, find the places where subtitles appear, and translate each one,
+so you do not draw anything first. It is off by default. To turn it on, open
+**Settings** → **Translation** → **Finding subtitles** and switch on **Find
+subtitles automatically**. The main button on Home then reads **Start
+translation**; with it off, the button reads **Select subtitle area**. A light line
+under the button says how the session will start: **Finding subtitles
+automatically · Change** or **Drawing the subtitle area yourself · Try automatic
+finding (Beta)**. The link opens that setting. **Most subtitle areas found
+automatically** sets how many areas Meowcal Sub adds by itself: 1 to 6 or **No
+limit**, 2 by default. Two short introductions, a few steps each with a small moving picture, open
+once on an idle Home, one each time the app is opened. The first is about several
+subtitle areas: adding one, showing translations together, and moving, resizing or
+removing an area. The second is about finding subtitles automatically: how areas
+are found, how wrong guesses leave or are removed with **×**, and that areas you add
+or change are yours. It offers **Turn it on** or **Maybe later**. Both can be
+watched again at any time under **Settings** → **Help**.
+
+When areas from your previous session exist for this display, a quieter button,
+**Use last areas**, appears beside the main button. It brings back those areas,
+where each translated subtitle was placed, and which subtitles were joined
+together. Every other start looks for subtitles afresh, or opens the selector when
+automatic finding is off.
+
 **Searchable subtitle languages.** Open **Original subtitles** or
 **Translate into** to search by name or language tag. Each list shows your recent
 choices first. Use the arrow keys to browse and Enter to choose. Esc or a click
@@ -142,7 +166,7 @@ If Start cannot open a reader, Home says why. Install the Windows recognition la
 the selector’s buttons. An outline marks the button with keyboard focus.
 
 The first start takes longer while the model warms up. Translations appear in a
-floating overlay near the selected area. The overlay has two controls; when
+floating overlay near each subtitle area. The overlay has two controls; when
 they have faded, point at the overlay or switch to it with
 <kbd>Alt</kbd>+<kbd>Tab</kbd>. **Subtitle style** sets text size and a Dark or
 Light plate, and **Exit translation** stops and returns to Home. **Stop translation** on Home
@@ -174,30 +198,98 @@ still running.", then closes (at once with reduced motion); Meowcal Sub stays in
 the system tray. An open main window stays on the screen you are using. **Exit to
 Home** on a failure message still returns to Home.
 
-While Meowcal Sub is running, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>
-opens the selector on the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
-starts with the saved area on that screen. If there is no valid saved area,
-it opens the selector instead. Open **Settings** → **Shortcuts** to turn
+While Meowcal Sub is running, each shortcut does what a Home button does, on
+the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> is the
+ordinary start: with **Find subtitles automatically** on, it starts finding
+subtitles there; with it off, it opens the area selector.
+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> starts with the last areas on that
+screen, like **Use last areas**; if that screen has none, it does the ordinary
+start. Open **Settings** → **Shortcuts** to turn
 them off or focus either field and press a new combination.
-**Unreleased:** while translation is running, the saved-area shortcut stops it.
+**Unreleased:** while translation is running, the start shortcut stops it.
 Home shows the active shortcut on **Stop translation**.
 
-**Unreleased — adjusting the capture area.** Point near the frame to show it.
-Drag the outside edge or a corner to resize; drag just inside the outline to
-move the area. The controls fade again when you move away.
+**Unreleased — subtitle areas.** A session can hold up to 6 subtitle areas. With
+automatic finding on, Meowcal Sub adds up to the limit you set (2 by default) by
+itself. Each area has its own frame: dashed when Meowcal Sub found it, solid when
+you drew it. Point near the main area, the lowest one, to show its frame, with
+resize handles and a remove button (**×**). The other areas' frames stay hidden
+until you press the areas button on the island (**Show every subtitle area to
+move, resize or remove it**, shown when the session has two or more areas) or point
+at the translation that belongs to an area. Press the button again, or wait for the
+controls to fade, to hide them. A hidden frame takes no clicks. Drag the outside
+edge or a corner to resize; drag just inside the outline to move the area. To add
+an area, choose **Add a subtitle area** on the island and drag across the
+subtitles; <kbd>Esc</kbd> cancels.
 
-**Unreleased — moving subtitles.** Drag the translated text anywhere on the capture screen,
-including over the capture area.
-Between lines, point at the capture frame and drag **Tip: Drag to move subtitles**.
-With the keyboard, tab to the subtitles and use the arrow keys; hold Shift for
-larger steps. The capture area stays put. The plate keeps the capture area's width and remembers
-its position across restarts on the same screen, with the same bounds and scaling.
-To put it back, double-click the subtitles or point at the plate and click the
-reset button in its top-right corner. By default, Windows hides the overlay from
-supported screenshots, recordings and streams. The unreleased **Settings → Translation →
-Show overlay in recordings and streams** option changes this the next time you start
-translation. When Windows does not exclude the overlay, Meowcal keeps translated
-subtitles outside the OCR region to avoid reading its own output.
+**Shown at once.** A place Meowcal Sub finds is shown (dashed frame and
+translation) and translated from its first line. There is no waiting, and the line
+it was found by is translated even if it has left the screen by then. Text beside
+the subtitle inside a found area, such as a column of credits, is left out of the
+translation while a subtitle is showing. Meowcal Sub
+tells subtitles from titles, menus and watermarks by when an area goes (below). A
+found area also fits itself to the text: it grows as soon as text is read partly
+outside it, such as a longer line or a second line, and gets smaller only once the
+place has settled (at least 3 line changes over 30 seconds) and it would lose 30%
+or more of a side. An area you drew, moved or resized is never resized. A found area
+stops above a visible taskbar, and text on the Windows taskbar is never taken for a
+subtitle.
+
+Areas you draw, move or resize are yours and are never removed automatically.
+Found areas go quietly, without a prompt. A found area that reads no line for 20
+seconds is removed as a wrong guess; it is found again only once text is seen
+changing there. If its first line is still standing on screen 15 seconds later,
+with no new line and no blank moment, it was a title, menu or watermark and is
+removed; Meowcal Sub remembers the lines it read there (up to 8 places) and finds
+the place again when it reads something new. A first line followed by a pause is
+kept. An area with no new line for 60 seconds is removed, unless you moved it or
+joined its subtitles; it is found again when subtitles return. When the limit is
+reached and a subtitle is seen changing somewhere else, a found area gives up its
+place after 6 seconds without a new line if it has shown at most one line, or after
+15 seconds otherwise. A label that flickers between two readings does not count as
+a new line. A place you
+remove is left alone for a minute, and for longer each time you remove it again. If
+you remove a found area at the same place twice within five minutes, the island
+asks **Stop finding subtitles here?**; **Stop here** ignores that place for the
+rest of the session. If a drawn area shows no subtitles for about 90 seconds, the
+island asks **No subtitles here for a while. Remove this area?** once. Choose
+**Remove**, or **Not now** to keep it. The island never opens a dialog for either.
+
+**What finding looks at.** Meowcal Sub looks for text in the source language's
+writing system that changes the way subtitles do, or a short centred line low on the
+screen. It never reads its own windows. Changing text from other apps in the same
+language can be picked up; remove it with **×** and it stays away. While nothing
+is found, the island shows **Finding subtitles…** and still offers **Add a subtitle
+area**. If automatic finding is off and you have no area, it shows **No subtitle area yet**
+with the same button.
+
+**Unreleased — moving subtitles.** Each area has its own translated subtitles. Drag them
+anywhere on the capture screen, including over the capture area. A moved subtitle
+stays where you put it. Between lines, point at the capture frame and drag **Tip:
+Drag to move subtitles**. With the keyboard, tab to the subtitles and use the arrow
+keys; hold Shift for larger steps. Moving subtitles does not change the capture
+area. The plate keeps its area's width and remembers its position across restarts on
+the same screen, with the same bounds and scaling. To put it back, double-click the
+subtitles or point at the plate and click the reset button in its top-right corner.
+
+To show two areas' subtitles in one box, drag one onto the other. The target is
+outlined while you hover, and the dragged one snaps on top as a preview. While you
+drag, a line above the subtitles says what letting go does: **Release to show these
+together** over another translation, otherwise **Release to place it here, or drop
+it on another translation to show them together**. The joined
+box has one line per area. Buttons that appear when you point at a box do the same
+without dragging: join with the nearest, split apart, and put back where it belongs.
+
+**Unreleased — subtitle position.** **Subtitle style** → **Subtitle position** →
+**Where subtitles first appear** sets where each translated subtitle first appears:
+**Below the subtitle area** (default), **Above the subtitle area**, or **Over the
+subtitle area**, which hides the original subtitles. Subtitles you dragged keep
+their place. **Over the subtitle area** works only while Windows hides the overlay from
+screenshots, recordings and streams, which is the default. The unreleased **Settings →
+Translation → Show overlay in recordings and streams** option changes this the next
+time you start translation. When the overlay is visible there, **Over the subtitle
+area** falls back to below the area, so the original text can still be read and the app
+does not read its own output; subtitles also stay outside the subtitle areas.
 
 **Unreleased — large selections.** If the selection leaves no room for subtitles
 and **Show overlay in recordings and streams** is on, the selector shows that
@@ -207,33 +299,33 @@ outside position fits, the default subtitle position is inside the bottom of
 the selection.
 
 Home shows readiness through the primary button: preparation disables it and
-shows a spinner; **Select subtitle area**
-opens the selector when ready. The selector offers **Confirm and start**,
+shows a spinner. The button reads **Start translation** with automatic finding on and
+**Select subtitle area** with it off; the selector offers **Confirm and start**,
 **Redraw**, **Save and exit**, and **Exit**. The mouse can move or resize a
 selection; arrow-key movement and resizing are not available. Home shows
 **Let’s watch** when ready (unreleased: a short greeting that changes each time
-the window opens). If a valid area is saved for the current display,
-**Start with saved area** starts without reopening the selector. Repair instructions
+the window opens). Repair instructions
 and other actionable messages remain visible when needed.
 
-To choose or adjust the area without starting, choose **Select subtitle area**,
-then **Save and exit**. To reuse it directly, choose **Start with saved area**.
+To choose or adjust an area without starting, turn automatic finding off, choose
+**Select subtitle area**, then **Save and exit**. To reuse it directly, choose
+**Use last areas**.
 
 Short, zoomed windows place each language
 label beside its selector so the first area selection stays within reach.
 Session notices appear above the navigation and leave room for the running
 status and **Stop translation**.
 
-The area is a fixed screen region, not an object tracker. When the video moves,
-changes size, or switches between window and full screen, select the area again.
+An area is a fixed screen region, not an object tracker. When the video moves,
+changes size, or switches between window and full screen, Meowcal Sub finds the
+subtitles again, or you draw the area again.
 
 ### Multiple displays
 
 With multiple displays, Home shows a short notice. The selector, recognition,
 and overlay use the screen that contains the largest part of the Home window
 when the selector opens. A running session stays on that screen even if you
-move Home. To switch screens, stop translation, move Home, and select the area
-again.
+move Home. To switch screens, stop translation, move Home, and start again.
 
 **Unreleased — screen hint in the selector.** Home no longer shows the notice.
 With multiple displays, the area selector shows a hint, including when it opens
@@ -242,9 +334,8 @@ move Meowcal Sub there, and select again.
 
 If the capture screen disconnects, or its position, resolution, or scaling
 changes, translation stops and the overlay hides. Reconnecting does not resume
-capture; select the subtitle area again. After a restart, the app restores a
-saved area only when the same screen, bounds, and scaling are still present and
-Home is on that screen.
+capture; start again. After a restart, **Use last areas** appears only when the
+same screen, bounds, and scaling are still present and Home is on that screen.
 
 ## App language
 
@@ -284,29 +375,30 @@ Settings can be edited once the saved
 profile loads. If reading fails, choose **Try again** to recover the saved
 languages, subtitle style, and other preferences before editing.
 
-| Setting                                                            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | When to change it                                                                                        |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| **Appearance → Theme**                                             | **Follow system**, **Midnight** (default), **Porcelain**, **Aurora**, or **Cinema**. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                    | Pick what suits the room. **Follow system** switches between Porcelain and Midnight with Windows.        |
-| **Appearance → Reduce motion**                                     | Replaces springs, slides, and fades with instant changes. In the upcoming release, the area selector skips the exit animation when you confirm or cancel. The Windows reduce-motion setting has the same effect.                                                                                                                                                                                                                                                                                                                                                                                                                               | Turn it on if movement distracts you.                                                                    |
-| **Translate any text**                                             | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it on for slides or apps. For video, keep it off and select just the subtitle area.                 |
-| **Keep names consistent**                                          | For Chinese and English subtitles. In the upcoming release, Meowcal Sub notes names of people, places and things as they appear, translates each name once, and passes that translation along with later lines, so a name stays spelled the same way for the session. The list stays on your PC and is cleared when translation stops. On by default, including for settings that turned it off while it was greyed out. In the current release the switch is greyed out.                                                                                                                                                                      | Turn it off if a name keeps coming out wrong.                                                            |
-| **Keep names consistent → Improve name recognition with cloud AI** | Upcoming release, beta. Shown while **Keep names consistent** is on; off by default. Uses your own API key from OpenAI, Anthropic, DeepSeek, Google Gemini or another OpenAI-compatible service (**Other**, which needs an https address, or http for a server on this PC) to find names the built-in rules miss. While it is on, recent subtitle lines go to that provider, under its terms and billing. With **Translate any text** on, that is any text read in the selected region. The key is kept in Windows Credential Manager, not in settings; **Remove** deletes it. **Check** sends one made-up sentence to test the key and model. | Turn it on if names in Chinese anime or dramas keep changing and you already have a key.                 |
-| **Profile → Automatic**                                            | Starts the first available reader tested for the source language. A calibration-capable Core measures the available translation backends on your PC.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | The default for most PCs.                                                                                |
-| **Profile → Compatibility**                                        | Reads with Windows OCR and translates on the CPU.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Use it when translations are garbled, the graphics driver misbehaves, or the PC stalls.                  |
-| **Profile → Custom**                                               | Shown after you choose a recognition engine under **Advanced**, and for settings saved by earlier versions that mix the two profiles.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Select Automatic or Compatibility to return to that preset.                                              |
-| **Advanced → Text recognition**                                    | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. For Korean, choose the Automatic profile with the Korean pack or use Windows OCR. If it cannot read the source language, Home says why.                                                                                                                                                                                                                                                                                                                                                                                                                                | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads.                                              |
-| **Advanced → Run the engine on CPU only**                          | Starts translation without GPU offload. Changing it restarts the engine.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Use it for garbled output or stalls. Your recognition profile stays the same. Translation can be slower. |
-| **Advanced → Recognition quality**                                 | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Use **Accurate** for hard-to-read text if your PC has spare capacity.                                    |
-| **Engine → Translation engine**                                    | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Run it at any time. It tries local recovery first and offers **Download needed files** when required.    |
-| **About → Automatically check for updates**                        | Checks at most once a day, after startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it off to check only by hand.                                                                       |
-| **Privacy → Help improve Meowcal Sub?**                            | Off by default. Review the fields before choosing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | [What is shared](#usage-statistics).                                                                     |
-| **Developer options → Developer mode**                             | Shows **Show subtitle diagnostics**, the engine phase, and the support code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | For troubleshooting only.                                                                                |
-
-**Unreleased.** Under **Settings → Engine → Recognition languages**,
-choose **Install** for a downloadable reader. You can cancel a download, retry
-it or remove an installed pack. Dismissing a recommendation on Home keeps the
-pack available here. **Check & Repair** lists damaged packs separately from
-the active reader. Choose **Download needed files** to replace missing files.
+| Setting                                                                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | When to change it                                                                                        |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Appearance → Theme**                                                         | **Follow system**, **Midnight** (default), **Porcelain**, **Aurora**, or **Cinema**. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                    | Pick what suits the room. **Follow system** switches between Porcelain and Midnight with Windows.        |
+| **Appearance → Reduce motion**                                                 | Replaces springs, slides, and fades with instant changes. In the upcoming release, the area selector skips the exit animation when you confirm or cancel. The Windows reduce-motion setting has the same effect.                                                                                                                                                                                                                                                                                                                                                                                                                               | Turn it on if movement distracts you.                                                                    |
+| **Translation → Finding subtitles → Find subtitles automatically**             | Beta, off by default. Turn it on and **Start translation** finds subtitles on the whole screen. Off: you draw the area with **Select subtitle area**. **Most subtitle areas found automatically** (1 to 6 or **No limit**, 2 by default) limits how many areas it adds. **See what's new** reopens the introduction. Upcoming release.                                                                                                                                                                                                                                                                                                         | Turn it on to let Meowcal Sub find subtitles; leave it off to translate one area you choose.             |
+| **Subtitle style → Subtitle position**                                         | **Where subtitles first appear**: below the area (default), above it, or over it. Upcoming release.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Choose **Over the subtitle area** to hide the original subtitles.                                        |
+| **Translate any text**                                                         | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it on for slides or apps. For video, keep it off.                                                   |
+| **Keep names consistent**                                                      | For Chinese and English subtitles. In the upcoming release, Meowcal Sub notes names of people, places and things as they appear, translates each name once, and passes that translation along with later lines, so a name stays spelled the same way for the session. The list stays on your PC and is cleared when translation stops. On by default, including for settings that turned it off while it was greyed out. In the current release the switch is greyed out.                                                                                                                                                                      | Turn it off if a name keeps coming out wrong.                                                            |
+| **Keep names consistent → Improve name recognition with cloud AI**             | Upcoming release, beta. Shown while **Keep names consistent** is on; off by default. Uses your own API key from OpenAI, Anthropic, DeepSeek, Google Gemini or another OpenAI-compatible service (**Other**, which needs an https address, or http for a server on this PC) to find names the built-in rules miss. While it is on, recent subtitle lines go to that provider, under its terms and billing. With **Translate any text** on, that is any text read in the selected region. The key is kept in Windows Credential Manager, not in settings; **Remove** deletes it. **Check** sends one made-up sentence to test the key and model. | Turn it on if names in Chinese anime or dramas keep changing and you already have a key.                 |
+| **Profile → Automatic**                                                        | Starts the first available reader tested for the source language. A calibration-capable Core measures the available translation backends on your PC.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | The default for most PCs.                                                                                |
+| **Profile → Compatibility**                                                    | Reads with Windows OCR and translates on the CPU.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Use it when translations are garbled, the graphics driver misbehaves, or the PC stalls.                  |
+| **Profile → Custom**                                                           | Shown after you choose a recognition engine under **Advanced**, and for settings saved by earlier versions that mix the two profiles.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Select Automatic or Compatibility to return to that preset.                                              |
+| **Advanced → Text recognition**                                                | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. For Korean, choose the Automatic profile with the Korean pack or use Windows OCR. If it cannot read the source language, Home says why.                                                                                                                                                                                                                                                                                                                                                                                                                                | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads.                                              |
+| **Advanced → Run the engine on CPU only**                                      | Starts translation without GPU offload. Changing it restarts the engine.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Use it for garbled output or stalls. Your recognition profile stays the same. Translation can be slower. |
+| **Advanced → Recognition quality**                                             | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Use **Accurate** for hard-to-read text if your PC has spare capacity.                                    |
+| **Engine → Translation engine**                                                | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Run it at any time. It tries local recovery first and offers **Download needed files** when required.    |
+| **About → Automatically check for updates**                                    | Checks at most once a day, after startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it off to check only by hand.                                                                       |
+| **Privacy → Help improve Meowcal Sub?**                                        | Off by default. Review the fields before choosing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | [What is shared](#usage-statistics).                                                                     |
+| **Developer options → Developer mode**                                         | Shows **Show subtitle diagnostics**, the engine phase, and the support code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | For troubleshooting only.                                                                                |
+| **Unreleased.** Under **Settings → Engine → Recognition languages**,           |
+| choose **Install** for a downloadable reader. You can cancel a download, retry |
+| it or remove an installed pack. Dismissing a recommendation on Home keeps the  |
+| pack available here. **Check & Repair** lists damaged packs separately from    |
+| the active reader. Choose **Download needed files** to replace missing files.  |
 
 The check shows the current operation and elapsed time. Model verification and downloads show measured progress. If Automatic needs calibration, the panel shows which option it is testing. On compatible PCs, **Install acceleration** is available here even if you skipped the earlier offer. The button shows the download size. [View the desktop workflow](evidence/2026-12-check-repair/README.md).
 
@@ -329,7 +421,7 @@ for translation; with GPU translation it uses up to four.
 
 | Status                               | Meaning                                                                  | What to do                                                        |
 | ------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| **Getting things ready**             | The app checks the engine, recognition, and saved area.                  | Wait.                                                             |
+| **Getting things ready**             | The app checks the engine, recognition, and last areas.                  | Wait.                                                             |
 | **Set up private translation**       | The engine is not installed.                                             | Choose **Set up translation**.                                    |
 | **Warming up translation**           | The engine is loading or checking its model.                             | Wait; you can start when it is ready.                             |
 | **Waiting for the engine**           | The engine is finishing another operation, such as an install or repair. | Wait, then try again.                                             |
@@ -373,13 +465,13 @@ translated and shown; the app no longer drops it after five seconds.
 
 The current release shows these messages.
 
-| Overlay shows                   | Meaning                                                                                                                     | What to do                                                                             |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| A translated line               | The latest subtitle that finished translating.                                                                              | Nothing.                                                                               |
-| **Preparing translation…**      | The engine is still warming up or recovering.                                                                               | Wait.                                                                                  |
-| **Waiting for subtitles…**      | Recognition works, but the area has shown no text for 15 seconds.                                                           | Check that subtitles are visible inside the area. The notice clears when text returns. |
-| **Translation engine stopped.** | Engine recovery failed. The app tries again after 30, 60, 120, and then every 300 seconds while subtitles need translation. | Wait, or choose **Exit translation** and use **Check & Repair**.                       |
-| **Translation is interrupted.** | Capture or recognition stopped working, or the session ended.                                                               | Choose **Exit translation**, then start again.                                         |
+| Overlay shows                   | Meaning                                                                                                                     | What to do                                                                       |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| A translated line               | The latest subtitle that finished translating.                                                                              | Nothing.                                                                         |
+| **Preparing translation…**      | The engine is still warming up or recovering.                                                                               | Wait.                                                                            |
+| **Waiting for subtitles…**      | Recognition works, but the areas have shown no text for 15 seconds.                                                         | Check that subtitles are visible on screen. The notice clears when text returns. |
+| **Translation engine stopped.** | Engine recovery failed. The app tries again after 30, 60, 120, and then every 300 seconds while subtitles need translation. | Wait, or choose **Exit translation** and use **Check & Repair**.                 |
+| **Translation is interrupted.** | Capture or recognition stopped working, or the session ended.                                                               | Choose **Exit translation**, then start again.                                   |
 
 When one translation takes too long or the engine briefly fails, the current
 line stays on screen and the app retries that subtitle while it is still
@@ -403,39 +495,41 @@ visible. Short gaps and successful retries do not show a notice.
   translated and shown again. Two identical lines with no blank between them
   count as one subtitle. Changes in case, spacing, or final punctuation do not
   create a new subtitle; a changed word, number, or character does.
-- **Screen changes.** Moving or resizing the video does not move the area.
-  Select the area again. Changing the selected area during a session restarts
-  the session and discards translations still in progress.
-- **Credits and signs.** Text inside the selected area, including watermarks and
-  names in the credits, can be translated. Narrow the area to avoid other text.
+- **Screen changes.** Moving or resizing the video does not move a drawn area;
+  drag it to the new place or remove it. Found areas are dropped and found
+  again. Each area is read on its own, so a quiet area does not clear another
+  area's line.
+- **Credits and signs.** Text inside a subtitle area, including watermarks and
+  names in the credits, can be translated. Remove an area that picks up other text
+  with **×**, or narrow it.
 
 ## When something does not look right
 
-| Symptom                                                               | Check first                                                                                                                                                                                                                                                                |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home says the recognition language is missing                         | Windows OCR is active, for example when the Korean pack is unavailable or you select **Compatibility** or **Windows OCR**. Install the Windows OCR language for the original subtitles, not the target language.                                                           |
-| Home offers **Check & Repair**                                        | Use that action to check and restore the managed engine. Keep the displayed support code if repair fails.                                                                                                                                                                  |
-| Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE`            | Check the Windows 10 22H2 or Windows 11, 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
-| Text is missing or misread                                            | Check that the area is aligned, visible, contains every subtitle line, and excludes player controls and the overlay. Try clearer, larger source subtitles, or the other **Text recognition** engine.                                                                       |
-| Readable non-subtitle text is ignored                                 | Normal mode filters for subtitle-like text. Turn on **Translate any text** only when that is your intended use. It does not improve recognition itself.                                                                                                                    |
-| The same line is translated twice                                     | The subtitle disappeared briefly, or recognition returned an empty frame, between two readings. Keep the area tight around the subtitles.                                                                                                                                  |
-| Translations come out garbled, or the PC stalls while the engine runs | Choose **Profile → Compatibility**, or turn on **Advanced → Run the engine on CPU only**. The engine restarts on CPU. Include the support code and your GPU and driver version in a report.                                                                                |
-| Translation feels slow or lags behind                                 | Allow for the initial warm-up. Close CPU- or memory-heavy apps; on a busy PC CPU translation can slow down sharply. Keep the area small.                                                                                                                                   |
-| Video capture is blank or incomplete                                  | Protected content or a player's display mode may not be capturable. Home can show **Compatibility capture · Protected video may not be read**. Test with a non-protected local clip in a normal window; this app is not a capture-protection bypass.                       |
-| The app says it is up to date                                         | Check the installed version against the application release, not a `core-v...` runtime tag. A merged code change is not necessarily a released update.                                                                                                                     |
-
-For update checks, open **Settings → About → Check for updates**
-(**Settings → Engine and updates** in released versions).
-If you installed Meowcal Sub from the MSI package, the first in-app update
-asks Windows twice, right after you start it: to remove the old
-version, then for permission to install. Later updates don't ask.
-The unreleased version says so beside the update.
-In the unreleased version, available updates show a **New** badge and a prominent action in Settings.
-Automatic checks occur at startup at most once per day. Checking does not
-itself download an application update; **Download and install** does in the
-GitHub installer edition. When the installer finishes, the new version opens
-the window the way you left it: in front if it was in front, otherwise behind
-other windows, minimized or in the tray.
+| Symptom                                                                                               | Check first                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home says the recognition language is missing                                                         | Windows OCR is active, for example when the Korean pack is unavailable or you select **Compatibility** or **Windows OCR**. Install the Windows OCR language for the original subtitles, not the target language.                                                           |
+| Home offers **Check & Repair**                                                                        | Use that action to check and restore the managed engine. Keep the displayed support code if repair fails.                                                                                                                                                                  |
+| Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE`                                            | Check the Windows 10 22H2 or Windows 11, 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
+| Text is missing or misread                                                                            | Check that the area is aligned, visible, contains every subtitle line, and excludes player controls and the overlay. Try clearer, larger source subtitles, or the other **Text recognition** engine.                                                                       |
+| Readable non-subtitle text is ignored                                                                 | Normal mode filters for subtitle-like text. Turn on **Translate any text** only when that is your intended use. It does not improve recognition itself.                                                                                                                    |
+| Meowcal Sub does not find the subtitles, or finds other text                                          | Choose **Add a subtitle area** on the island and drag across the subtitles. Remove unwanted areas with **×**; a removed place is left alone. Check that **Original subtitles** matches the language on screen.                                                             |
+| The same line is translated twice                                                                     | The subtitle disappeared briefly, or recognition returned an empty frame, between two readings. Keep the area tight around the subtitles.                                                                                                                                  |
+| Translations come out garbled, or the PC stalls while the engine runs                                 | Choose **Profile → Compatibility**, or turn on **Advanced → Run the engine on CPU only**. The engine restarts on CPU. Include the support code and your GPU and driver version in a report.                                                                                |
+| Translation feels slow or lags behind                                                                 | Allow for the initial warm-up. Close CPU- or memory-heavy apps; on a busy PC CPU translation can slow down sharply. Keep the area small.                                                                                                                                   |
+| Video capture is blank or incomplete                                                                  | Protected content or a player's display mode may not be capturable. Home can show **Compatibility capture · Protected video may not be read**. Test with a non-protected local clip in a normal window; this app is not a capture-protection bypass.                       |
+| The app says it is up to date                                                                         | Check the installed version against the application release, not a `core-v...` runtime tag. A merged code change is not necessarily a released update.                                                                                                                     |
+| For update checks, open **Settings → About → Check for updates**                                      |
+| (**Settings → Engine and updates** in released versions).                                             |
+| If you installed Meowcal Sub from the MSI package, the first in-app update                            |
+| asks Windows twice, right after you start it: to remove the old                                       |
+| version, then for permission to install. Later updates don't ask.                                     |
+| The unreleased version says so beside the update.                                                     |
+| In the unreleased version, available updates show a **New** badge and a prominent action in Settings. |
+| Automatic checks occur at startup at most once per day. Checking does not                             |
+| itself download an application update; **Download and install** does in the                           |
+| GitHub installer edition. When the installer finishes, the new version opens                          |
+| the window the way you left it: in front if it was in front, otherwise behind                         |
+| other windows, minimized or in the tray.                                                              |
 
 The Microsoft Store edition uses the same automatic and manual
 checks. When the Store has an update for your installation, select **Open

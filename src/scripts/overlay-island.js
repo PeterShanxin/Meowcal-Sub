@@ -1,3 +1,4 @@
+import { setupAreaActions } from "./island-suggestions";
 import { t, subscribeLocale } from "../i18n/index";
 import { describeError } from "../ui/error-copy";
 import { languageLabel, resolveLanguage } from "../ui/languages";
@@ -11,7 +12,8 @@ import {
   prefersReducedMotion,
 } from "./island-motion";
 import { playFarewell } from "./island-farewell";
-import { anchor } from "./island-anchor";
+import { anchor, anchorTop } from "./island-anchor";
+import { paintLatency } from "./island-latency";
 
 const dot = { width: 12, height: 12 };
 
@@ -30,6 +32,7 @@ export async function setupIsland({
   setSubtitleLanguage,
   clearPlate,
   subtitleStyle,
+  areas,
 }) {
   const model = new TranslationIsland();
   const surface = document.getElementById("translation-island");
@@ -40,6 +43,9 @@ export async function setupIsland({
     exit = find("#exit-translation-button");
   const cancel = find("#island-cancel"),
     home = find("#island-home");
+  // The island follows the lowest subtitle area; with none it waits at the top.
+  const place = (size) =>
+    getRegion() ? anchor(surface, getRegion(), size) : anchorTop(surface, size);
   const message = find(".island-message"),
     target = find(".island-target"),
     time = find(".island-time"),
@@ -62,6 +68,7 @@ export async function setupIsland({
   const paintPanels = [
     setupLanguagePicker(face, model, render, changedLanguages),
     setupStylePanel(face, model, render, subtitleStyle),
+    setupAreaActions(face, model, areas, render),
   ];
   // Too narrow for one line, the latency goes first, then the notice takes its own row.
   function fitSlowNotice() {
@@ -77,13 +84,16 @@ export async function setupIsland({
     const stacked = ["failed", "interrupted", "engineStopped"].includes(kind);
     // A slow computer keeps the full controls; faded, it shrinks to the notice.
     const slow = kind === "slow";
-    const tools = ["started", "controls", "waiting"].includes(kind) || (slow && !view.compact);
+    const tools =
+      ["started", "controls", "waiting", "finding", "noAreas"].includes(kind) ||
+      (slow && !view.compact);
+    const suggesting = kind === "suggestion";
     face.dataset.kind = kind;
     paintPanels.forEach((paintPanel) => paintPanel(view));
     find(".island-row").hidden = kind === "picker" || kind === "style";
     face.classList.toggle("stacked", stacked);
     face.classList.toggle("compact", slow && view.compact);
-    find(".island-orbit").style.display = kind === "preparing" ? "" : "none";
+    find(".island-orbit").style.display = kind === "preparing" || kind === "finding" ? "" : "none";
     find(".island-row > .island-arrow").style.display = kind === "started" ? "" : "none";
     find(".island-alert").hidden = !stacked && !slow;
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
@@ -105,29 +115,12 @@ export async function setupIsland({
         "aria-label",
         t("overlay.languagePair", { source, target: target.textContent }),
       );
+    } else if (suggesting) {
+      setText(message, t(`overlay.suggest.${view.suggestion.kind}`));
     } else if (kind !== "controls" && kind !== "picker") {
       setText(message, kind === "failed" ? describeError(view.message).text : t(`overlay.${kind}`));
     }
-    time.hidden = view.latency === undefined && view.seconds === undefined;
-    setText(
-      time,
-      time.hidden
-        ? ""
-        : view.latency === undefined
-          ? t("overlay.seconds", { seconds: view.seconds })
-          : t("overlay.latencySeconds", { seconds: (view.latency / 1000).toFixed(1) }),
-    );
-    backend.hidden = view.latency === undefined || !view.acceleration;
-    setText(backend, backend.hidden ? "" : t(`overlay.backend.${view.acceleration}`));
-    time.setAttribute("role", view.latency === undefined ? "timer" : "img");
-    if (view.latency !== undefined) {
-      time.title = t("overlay.recentLatency");
-      const label = `${time.title}, ${time.textContent}`;
-      time.setAttribute("aria-label", backend.hidden ? label : `${backend.textContent}, ${label}`);
-    } else {
-      time.removeAttribute("title");
-      time.removeAttribute("aria-label");
-    }
+    paintLatency(time, backend, view);
     const reason = model.changeError;
     error.hidden = !exitError && !reason;
     setText(
@@ -186,7 +179,7 @@ export async function setupIsland({
       }
       fitSlowNotice();
       next = { width: face.offsetWidth, height: face.offsetHeight };
-      if (!getRegion() || !anchor(surface, getRegion(), next)) {
+      if (!place(next)) {
         // A panel that cannot be placed gives way to the controls that opened it.
         if (kind === "style" && getRegion()) {
           model.closePanel();
@@ -327,6 +320,7 @@ export async function setupIsland({
       renderPlate();
     },
     "session-languages-changed": changedLanguages,
+    "capture-area-suggestion": (p) => model.suggest(p, performance.now()),
     "capture-status": (p) => model.capture(p.isError, p.sessionId, p.faultCode),
     "subtitle-activity": (p) => model.activity(p),
     "translation-interrupted": (p) => {
@@ -355,9 +349,9 @@ export async function setupIsland({
   const unsubscribe = subscribeLocale(render);
   window.addEventListener("pagehide", unsubscribe, { once: true });
   return {
-    connectSession({ visibility, paintLine, region }) {
+    connectSession({ visibility, paintLine, restoreAreas }) {
       return listenOverlaySession(bridge.event, visibility, paintLine, (snapshot) => {
-        region(snapshot.region);
+        restoreAreas(snapshot.areas);
         void visibility(true).catch(console.warn);
         const { event, payload } = snapshot;
         if (event === "overlay-preparation-failed")
@@ -368,18 +362,24 @@ export async function setupIsland({
       });
     },
     reposition: render,
+    /** The session's areas changed: how many there are, and whether more are looked for. */
+    areas(count, autoFind) {
+      model.areas(count, autoFind);
+      render();
+    },
     canAdjustRegion: () => model.canAdjustRegion(),
     hit: (x, y) => !surface.hidden && surface.contains(document.elementFromPoint(x, y)),
     visibility(visible) {
       exitError = null;
       model.visibility(visible);
+      // A control left in focus would show its tooltip over the next session.
+      if (!visible && face.contains(document.activeElement)) document.activeElement.blur();
       if (farewell) {
         farewell.stop();
         endFarewell();
       }
       if (!visible && exiting && !returnHome && !prefersReducedMotion() && !surface.hidden) {
         resize?.cancel();
-        const place = (line) => getRegion() && anchor(surface, getRegion(), line);
         const current = (farewell = playFarewell(surface, face, note, place));
         void current.done.then(() => farewell === current && endFarewell());
       }

@@ -25,6 +25,11 @@ pub struct AppState {
     pub topology_watch: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     /// Region, monitor identity, DPI and pending selector share one lock.
     pub capture: Mutex<CaptureState>,
+    /// The subtitle areas of the preparing or running session.
+    pub areas: Mutex<crate::capture_areas::AreaSet>,
+    /// Where Meowcal's own island and plates are drawn, so a scan of the
+    /// screen does not find them as subtitles.
+    pub overlay_surfaces: Mutex<Vec<CaptureRegion>>,
     pub area_selection: crate::area_selection::SelectionRequests,
     /// Stop signal sender for the translation loop
     /// When we send `true` through this, the loop stops
@@ -57,6 +62,8 @@ impl Default for AppState {
             session_lifecycle: crate::session_lifecycle::SessionLifecycle::default(),
             topology_watch: Mutex::new(None),
             capture: Mutex::new(CaptureState::default()),
+            areas: Mutex::new(crate::capture_areas::AreaSet::default()),
+            overlay_surfaces: Mutex::new(Vec::new()),
             area_selection: crate::area_selection::SelectionRequests::default(),
             stop_signal: Mutex::new(None),
             translation_diagnostics: Arc::new(Mutex::new(TranslationDiagnosticsState::default())),
@@ -82,8 +89,29 @@ impl AppState {
         self.pipeline_clock.invalidate_capture();
     }
 
+    /// The area the user selected on Home, whether or not a session runs.
     pub fn current_capture_selection(&self) -> Option<CaptureSelection> {
         lock_or_recover(&self.capture).selected.clone()
+    }
+
+    /// The monitor the preparing or running session reads.
+    pub fn session_anchor(&self) -> Option<CaptureSelection> {
+        lock_or_recover(&self.capture).anchor.clone()
+    }
+
+    /// Bind the next session to a monitor and give it its first areas. Caller
+    /// holds the session transition lock.
+    pub fn begin_areas(
+        &self,
+        anchor: CaptureSelection,
+        restored: &[(CaptureRegion, u32)],
+        pins: &[crate::capture_areas::PlatePin],
+        auto_find: bool,
+    ) {
+        lock_or_recover(&self.capture).anchor = Some(anchor);
+        let limit = lock_or_recover(&self.config).auto_area_limit;
+        lock_or_recover(&self.areas).begin(restored, pins, auto_find, limit);
+        lock_or_recover(&self.overlay_surfaces).clear();
     }
 
     /// Caller holds the session transition lock. A delayed display probe must
@@ -95,23 +123,12 @@ impl AppState {
         self.pipeline_clock.invalidate_session();
         let mut capture = lock_or_recover(&self.capture);
         capture.selected = None;
+        capture.anchor = None;
         capture.cancel_selection();
         if let Some(stop) = lock_or_recover(&self.stop_signal).as_ref() {
             let _ = stop.send(true);
         }
         true
-    }
-
-    /// The region currently being captured, if the user has chosen one.
-    pub fn current_capture_region(&self) -> Option<CaptureRegion> {
-        self.current_capture_selection()
-            .map(|selection| selection.region)
-    }
-
-    /// The DPI scale factor the current region was measured at.
-    pub fn capture_scale_factor(&self) -> f64 {
-        self.current_capture_selection()
-            .map_or(1.0, |selection| selection.monitor.scale_factor)
     }
 
     /// Caller holds lifecycle.control until cleanup and any replacement launch finish.

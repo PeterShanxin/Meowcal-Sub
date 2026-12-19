@@ -76,6 +76,12 @@ impl CaptureMonitor {
 }
 
 impl CaptureSelection {
+    /// The whole of one monitor, which is what a session is bound to.
+    pub fn whole(monitor: CaptureMonitor) -> Result<Self, TargetError> {
+        let (width, height) = crate::capture_scan::logical_size(&monitor);
+        Self::new(CaptureRegion::new(0, 0, width, height), monitor)
+    }
+
     pub fn validate_start(
         &self,
         current: &CaptureMonitor,
@@ -122,9 +128,25 @@ impl CaptureSelection {
     }
 }
 
+/// How a session gets its first subtitle areas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StartAreas {
+    /// Find them on the screen.
+    Find,
+    /// Use the areas and plate positions of the last session.
+    Last,
+    /// Use the area the user selected.
+    Drawn,
+}
+
 #[derive(Default)]
 pub struct CaptureState {
+    /// The area the user selected on Home.
     pub selected: Option<CaptureSelection>,
+    /// The whole monitor a preparing or running session reads. Its subtitle
+    /// areas are in `AppState::areas`.
+    pub anchor: Option<CaptureSelection>,
     pending: Option<(u64, CaptureMonitor)>,
     next_selection_id: u64,
 }

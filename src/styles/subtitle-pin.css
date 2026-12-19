@@ -21,38 +21,49 @@
     left 180ms ease-out,
     top 180ms ease-out;
 }
-#plate-placeholder {
+.plate-placeholder {
   color: var(--text-2);
   font-size: 16px;
   line-height: 30px;
 }
-.light #plate-placeholder {
+.light .plate-placeholder {
   color: var(--plate-light-ink);
 }
-#reset-plate {
+.plate-tools {
   position: absolute;
   top: 3px;
   right: 3px;
+  display: flex;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+}
+.plate-tool {
   width: 28px;
   height: 28px;
   padding: 5px;
-  opacity: 0;
-  pointer-events: none;
   cursor: pointer;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: var(--surface-menu);
   color: var(--text-1);
 }
-.subtitle-container:hover #reset-plate,
-#reset-plate:focus-visible {
+.plate-tool[hidden] {
+  display: none;
+}
+.subtitle-container:hover .plate-tools,
+.plate-tools:focus-within {
   opacity: 1;
   pointer-events: auto;
 }
-.subtitle-container[data-pinned]:is(:hover, :has(#reset-plate:focus-visible)) {
-  padding-right: 38px;
+/* Make room for the buttons so they never sit on the text. */
+.subtitle-container:is(:hover, :has(.plate-tool:focus-visible)) {
+  padding-right: max(20px, calc(7px + var(--plate-tools, 0) * 31px));
 }
-#reset-plate:focus-visible {
+.plate-tool:hover {
+  background: var(--accent-soft);
+}
+.plate-tool:focus-visible {
   outline: 2px solid var(--accent);
 }
 #plate-tip {
@@ -120,4 +131,19 @@
 }
 [data-reduce-motion="true"] :is(#plate-tip > span, #plate-tip path) {
   animation: none;
+}
+
+/* What letting go of a plate will do, said just above it. */
+.plate-hint {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  padding: 5px 10px;
+  transform: translate(-50%, calc(-100% - 6px));
+  border-radius: 6px;
+  background: var(--surface-menu);
+  color: var(--text-1);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
 }

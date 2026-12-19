@@ -280,8 +280,9 @@ pub async fn start_translation(
     state: State<'_, AppState>,
     request_id: Option<String>,
     shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
+    areas: Option<crate::capture_target::StartAreas>,
 ) -> Result<(), overlay::preparation::StartError> {
-    crate::session_languages::start(app, state, request_id, shortcut_monitor).await
+    crate::session_languages::start(app, state, request_id, shortcut_monitor, areas).await
 }
 
 /// Stop the translation process

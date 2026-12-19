@@ -162,9 +162,16 @@ struct Reading {
 }
 
 impl CaptureOcr {
+    #[cfg(test)]
     pub(crate) fn new(config: &TranslationConfig) -> Self {
+        Self::with_mode(RecognitionMode::from_config(config))
+    }
+
+    /// A reader for one subtitle area. Areas differ in shape, so each keeps
+    /// its own recent readings.
+    pub(crate) fn with_mode(mode: RecognitionMode) -> Self {
         Self {
-            mode: RecognitionMode::from_config(config),
+            mode,
             recent: Vec::new(),
         }
     }

@@ -18,6 +18,8 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
   await page.addInitScript((entries) => (window.testCatalog = entries), subtitleCatalog);
   await page.addInitScript((savedRegion) => {
     localStorage.setItem("meowcal.setupAcknowledged", "true");
+    localStorage.setItem("meowcal.featureTour.findSubtitles.v1", "1");
+    localStorage.setItem("meowcal.featureTour.subtitleAreas.v1", "1");
     const listeners = new Map();
     window.sessionTest = {
       region: savedRegion,
@@ -67,7 +69,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
                 success ? resolve() : reject(new Error("Model unavailable"));
             });
           }
-          if (command === "get_settings") return { autoCheckUpdates: false };
+          if (command === "get_settings") return { autoCheckUpdates: false, findSubtitles: false };
           if (command === "get_translation_shortcuts") return app.shortcuts;
           if (command === "set_translation_shortcuts") {
             if (args.config.selectArea === "Alt+8") throw "SELECT_SHORTCUT_IN_USE";
@@ -87,6 +89,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
             return {
               multipleDisplays: false,
               region: app.region,
+              lastAreas: !!app.region,
               captureBorder: window.testCaptureBorder === true,
             };
           if (command === "is_translation_running") return app.running;
@@ -162,7 +165,7 @@ async function startConfirmed(page) {
 test("saved area can start directly while selecting remains available", async ({ page }) => {
   await openMain(page);
   await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeVisible();
-  await page.getByRole("button", { name: "Start with saved area" }).click();
+  await page.getByRole("button", { name: "Use last areas" }).click();
   await expect(page.getByRole("button", { name: "Stop translation" })).toBeEnabled();
   expect(
     await page.evaluate(() =>
@@ -193,17 +196,20 @@ for (const width of [320, 680, 900]) {
       );
     }
     const select = await page.getByRole("button", { name: "Select subtitle area" }).boundingBox();
-    const start = await page.getByRole("button", { name: "Start with saved area" }).boundingBox();
+    const start = await page.getByRole("button", { name: "Use last areas" }).boundingBox();
     expect(select.x).toBeGreaterThanOrEqual(0);
     expect(start.x + start.width).toBeLessThanOrEqual(width);
     if (width === 680) return;
     if (width === 320) {
       expect(Math.abs(select.width - start.width)).toBeLessThan(1);
+      // Stacked, Select comes first and bringing the last areas back follows.
       expect(start.y).toBeGreaterThanOrEqual(select.y + select.height);
     } else {
-      // Side by side, the saved-area start is the wider, primary action.
-      expect(start.width).toBeGreaterThan(select.width);
+      // Side by side, selecting is the wider, primary action.
+      expect(select.width).toBeGreaterThan(start.width);
       expect(start.y).toBe(select.y);
+      // The main button keeps its place on the left in both modes.
+      expect(select.x).toBeLessThan(start.x);
     }
   });
 }
@@ -365,7 +371,7 @@ for (const region of [null, { x: 100, y: 180, width: 350, height: 100 }]) {
 
 test("first use confirms and starts without returning for a second Start", async ({ page }) => {
   await openMain(page, null);
-  await expect(page.getByRole("button", { name: "Start with saved area" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Use last areas" })).toHaveCount(0);
   await page.getByRole("button", { name: "Select subtitle area", exact: true }).click();
   await expect.poll(() => page.evaluate(() => Boolean(window.sessionTest.selection))).toBe(true);
   await page.evaluate(() => window.sessionTest.confirm({ x: 80, y: 200, width: 300, height: 70 }));
@@ -380,7 +386,7 @@ test("first use confirms and starts without returning for a second Start", async
 test("Start names the Automatic trial while the engine is measured", async ({ page }) => {
   await openMain(page);
   await page.evaluate(() => (window.sessionTest.holdWarm = true));
-  await page.getByRole("button", { name: "Start with saved area" }).click();
+  await page.getByRole("button", { name: "Use last areas" }).click();
   await expect
     .poll(() => page.evaluate(() => typeof window.sessionTest.finishWarm))
     .toBe("function");
@@ -453,7 +459,7 @@ test("Windows 10 explains the capture border once, during the first running sess
   await hint.getByRole("button", { name: "Got it" }).click();
   await expect(hint).toHaveCount(0);
   await page.getByRole("button", { name: "Stop translation", exact: true }).click();
-  await page.getByRole("button", { name: "Start with saved area", exact: true }).click();
+  await page.getByRole("button", { name: "Use last areas", exact: true }).click();
   await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
   await expect(hint).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("meowcal.captureBorderHintSeen"))).toBe(
@@ -592,9 +598,10 @@ test("native shortcut events use the pointer display and reuse only a valid save
   await expect(
     page.getByRole("button", { name: "Select subtitle area", exact: true }),
   ).toHaveAttribute("aria-keyshortcuts", "Control+Alt+R");
-  await expect(
-    page.getByRole("button", { name: "Start with saved area", exact: true }),
-  ).toHaveAttribute("aria-keyshortcuts", "Control+Alt+T");
+  await expect(page.getByRole("button", { name: "Use last areas", exact: true })).toHaveAttribute(
+    "aria-keyshortcuts",
+    "Control+Alt+T",
+  );
   await page.evaluate(() => window.sessionTest.emit("translation-shortcut-invoked", "continue"));
   const stop = page.getByRole("button", { name: "Stop translation", exact: true });
   await expect(stop).toBeEnabled();
@@ -613,6 +620,7 @@ test("native shortcut events use the pointer display and reuse only a valid save
       "prepare_translation",
       {
         requestId: expect.any(String),
+        areas: "last",
         shortcutMonitor: {
           deviceId: "display-a",
           bounds: { x: 0, y: 0, width: 1600, height: 900 },
@@ -712,7 +720,7 @@ for (const outcome of [
       }, outcome);
       const island = overlay.locator("#translation-island");
       await expect(island).toHaveAttribute("data-state", "preparing");
-      await expect(overlay.locator("#capture-frame")).toHaveClass(/visible/);
+      await expect(overlay.locator("#capture-frames")).toHaveClass(/visible/);
       await expect
         .poll(() => page.evaluate(() => typeof window.sessionTest.finishWarm))
         .toBe("function");
@@ -720,12 +728,12 @@ for (const outcome of [
         await page.close();
         await island.getByRole("button", { name: "Cancel" }).click();
         await expect(island).toBeHidden();
-        await expect(overlay.locator("#capture-frame")).toHaveClass(/hidden/);
+        await expect(overlay.locator("#capture-frames")).toHaveClass(/hidden/);
         expect(reserved).toBeUndefined();
         const reopened = await context.newPage();
         await openMain(reopened);
         await expect(
-          reopened.getByRole("button", { name: "Start with saved area", exact: true }),
+          reopened.getByRole("button", { name: "Use last areas", exact: true }),
         ).toBeEnabled();
         await reopened.close();
         await overlay.close();
@@ -734,7 +742,7 @@ for (const outcome of [
       if (outcome === "cancel") {
         await island.getByRole("button", { name: "Cancel" }).click();
         await expect(
-          page.getByRole("button", { name: "Start with saved area", exact: true }),
+          page.getByRole("button", { name: "Use last areas", exact: true }),
         ).toBeEnabled();
       }
       await page.evaluate(

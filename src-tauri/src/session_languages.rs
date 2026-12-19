@@ -78,6 +78,7 @@ pub(crate) async fn start(
     state: State<'_, AppState>,
     request_id: Option<String>,
     shortcut_monitor: Option<crate::capture_target::CaptureMonitor>,
+    areas: Option<crate::capture_target::StartAreas>,
 ) -> Result<(), crate::overlay::preparation::StartError> {
     let id = request_id.as_deref();
     let mut stop = state.session_lifecycle.stop_requests();
@@ -111,6 +112,7 @@ pub(crate) async fn start(
         &mut preparation,
         id,
         shortcut_monitor,
+        areas,
     )
     .await?;
     let session_id = state.pipeline_clock.begin_session();
@@ -184,7 +186,7 @@ pub async fn change_translation_languages(
         .await
         .map_err(OcrUnavailable)?;
     running(&pending, &state, session_id)?;
-    let selection = state.current_capture_selection().ok_or(SessionChanged)?;
+    let selection = state.session_anchor().ok_or(SessionChanged)?;
     selection
         .validate_start(
             &selection.monitor,
@@ -195,7 +197,7 @@ pub async fn change_translation_languages(
     let result = async {
         state.stop_capture().await.map_err(CaptureStopFailed)?;
         // A capture-time topology check may have retired the selection during teardown.
-        if state.current_capture_selection().as_ref() != Some(&selection) {
+        if state.session_anchor().as_ref() != Some(&selection) {
             return Err(SessionChanged);
         }
         let saving = app.clone();

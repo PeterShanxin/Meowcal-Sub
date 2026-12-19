@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { t } from "../i18n";
 
 export type SettingsSection =
-  "general" | "translation" | "shortcuts" | "engine" | "privacy" | "logs" | "about";
+  "general" | "translation" | "shortcuts" | "engine" | "privacy" | "logs" | "help" | "about";
 
 const labels: Record<SettingsSection, string> = {
   general: "General",
@@ -11,6 +11,7 @@ const labels: Record<SettingsSection, string> = {
   engine: "Engine",
   privacy: "Privacy",
   logs: "Logs",
+  help: "Help",
   about: "About",
 };
 

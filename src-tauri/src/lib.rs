@@ -29,8 +29,15 @@ pub mod ui_language;
 
 /// Screen capture functionality - takes screenshots of selected areas
 pub mod capture;
+pub mod capture_area_commands;
+pub mod capture_areas;
+mod capture_lane;
 mod capture_loop;
+mod capture_read;
 pub mod capture_region;
+pub mod capture_scan;
+mod capture_scan_bands;
+mod capture_shown;
 pub mod capture_target;
 pub mod display_monitor;
 pub mod display_session;
@@ -82,6 +89,7 @@ pub mod translation_eligibility;
 pub mod translation_shortcuts;
 
 /// The capture-area selector window and its desktop-snapshot background
+pub mod saved_areas;
 pub mod selector_window;
 
 /// Reading and writing the settings the UI edits

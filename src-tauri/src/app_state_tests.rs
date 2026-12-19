@@ -20,8 +20,8 @@ fn region() -> CaptureRegion {
 fn a_fresh_state_has_no_region_and_no_scaling() {
     let state = AppState::default();
 
-    assert_eq!(state.current_capture_region(), None);
-    assert_eq!(state.capture_scale_factor(), 1.0);
+    assert_eq!(state.current_capture_selection(), None);
+    assert_eq!(state.session_anchor(), None);
     assert!(!state.is_translation_running());
 }
 
@@ -31,8 +31,16 @@ fn setting_a_region_records_it_with_its_scale_factor() {
 
     state.set_capture_selection(selection(1.5));
 
-    assert_eq!(state.current_capture_region(), Some(region()));
-    assert_eq!(state.capture_scale_factor(), 1.5);
+    let selected = state
+        .current_capture_selection()
+        .expect("the selection is kept");
+    assert_eq!(selected.region, region());
+    assert_eq!(selected.monitor.scale_factor, 1.5);
+    assert_eq!(
+        state.session_anchor(),
+        None,
+        "a selection starts no session"
+    );
 }
 
 /// A frame captured from the previous region has already been framed, and may

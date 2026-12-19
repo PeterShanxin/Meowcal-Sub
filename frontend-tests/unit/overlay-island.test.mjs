@@ -34,6 +34,28 @@ it("paints only the latest accepted line after restoring the session", async () 
   expect(visibility).toHaveBeenCalledExactlyOnceWith(false);
 });
 
+it("replays the latest buffered line of every area, in the order they were sent", async () => {
+  const listeners = new Map(),
+    paint = vi.fn();
+  await listenOverlaySession(
+    { listen: async (n, cb) => listeners.set(n, cb) },
+    async () => {},
+    paint,
+    vi.fn(),
+  );
+  const line = (areaId, updateId, sessionId = 4) => ({
+    sessionId,
+    captureId: updateId,
+    updateId,
+    areaId,
+    displayState: "translated",
+  });
+  for (const update of [line(2, 9, 3), line(2, 13), line(1, 11), line(1, 12), line(3, 8, 3)])
+    listeners.get("translation-update")({ payload: update });
+  listeners.get("overlay-restored")({ payload: {} });
+  expect(paint.mock.calls.map(([sent]) => sent)).toEqual([line(1, 12), line(2, 13)]);
+});
+
 it("a live visibility change discards buffered lines and overrides replay", async () => {
   const listeners = new Map(),
     paint = vi.fn(),

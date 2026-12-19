@@ -9,7 +9,13 @@ import { describeError, type MessageAction, type MessagePresentation } from "./e
 import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
-import { dismissalKey, profiles } from "./recognition";
+import { dismissalKey } from "./recognition";
+import { FIND_SETTING_SELECTOR } from "./find-subtitles-settings";
+import { settingsActions } from "./settings-actions";
+import { renderAccelerationOffer } from "./acceleration-offer";
+import "./feature-tour";
+import type { FeatureTour } from "./feature-tour";
+import { dueTour, type TourName } from "./feature-tour-state";
 import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
 import type { SettingsSection } from "./settings-sections";
@@ -20,7 +26,6 @@ import type { RepairDialog } from "./repair-dialog";
 import type { FeedbackDialog } from "./feedback-dialog";
 import { currentFault, requestPreview, type PreviewResult } from "./feedback-model";
 import { AppearanceController, GreetingController, NavPillController } from "./shell-controllers";
-import { APPEARANCE_EVENT } from "./theme";
 
 @customElement("meowcal-app")
 export class MeowcalApp extends LitElement {
@@ -37,6 +42,7 @@ export class MeowcalApp extends LitElement {
   @state() private settingsSection: SettingsSection = "general";
   @state() private retryingSettings = false;
   private editingFeedback = false;
+  private tourOffered = false;
   private fault: {
     code: string;
     identity: string;
@@ -77,7 +83,30 @@ export class MeowcalApp extends LitElement {
     super.disconnectedCallback();
   }
 
+  private get tour() {
+    return this.querySelector<FeatureTour>("meowcal-feature-tour");
+  }
+
+  private offerTour(): void {
+    // Another dialog already has the user. Try again after the next update.
+    // One tour a run: the next one waits for the next time the app opens.
+    const due = this.tourOffered ? null : dueTour(this.snapshot);
+    if (!due || this.querySelector("dialog[open]")) return;
+    this.tourOffered = true;
+    void this.tour?.open(due);
+  }
+
+  private async openFindSetting(): Promise<void> {
+    this.settingsSection = "translation";
+    this.controller.setScreen("settings");
+    await this.updateComplete;
+    const control = this.querySelector<HTMLElement>(FIND_SETTING_SELECTOR);
+    control?.scrollIntoView({ block: "center" });
+    control?.focus();
+  }
+
   protected updated(changed: Map<PropertyKey, unknown>): void {
+    this.offerTour();
     const offer = this.querySelector<HTMLDialogElement>("#acceleration-offer");
     if (offer && this.snapshot.accelerationOffer !== undefined && !offer.open) offer.showModal();
     else if (offer?.open && this.snapshot.accelerationOffer === undefined) offer.close();
@@ -102,12 +131,10 @@ export class MeowcalApp extends LitElement {
         await this.controller.selectRegion();
         break;
       case "start":
-        await this.controller.start();
+        await this.controller.start(this.snapshot.settings.findSubtitles ? "find" : "drawn");
         break;
       case "stop":
         await this.controller.stop();
-        break;
-      case "none":
         break;
     }
   }
@@ -141,36 +168,21 @@ export class MeowcalApp extends LitElement {
         onLightBackground: (lightBackground) =>
           void this.controller.updateOverlay({ lightBackground }),
         onPlateOpacity: (plateOpacity) => void this.controller.updateOverlay({ plateOpacity }),
+        onPlateInitialPosition: (plateInitialPosition) =>
+          void this.controller.updateOverlay({ plateInitialPosition }),
       });
     }
     if (snapshot.screen === "settings") {
-      return renderSettings(snapshot, this.settingsSection, {
-        onUiLanguage: (value) => void this.controller.setUiLanguage(value),
-        onSection: (section) => (this.settingsSection = section),
-        onFeedback: () => this.showFeedback(false),
-        onLogLevel: (level) => void this.controller.setLogLevel(level),
-        onTranslationShortcuts: (config) => void this.controller.shortcuts.save(config),
-        onRecognition: (value) => void this.controller.setRecognitionPreset(value),
-        onOcrEngine: (engine) => void this.controller.setRecognition({ engine }),
-        onProfile: (profile) => void this.controller.setRecognition(profiles[profile]),
-        onNames: (patch) => void this.controller.setNames(patch),
-        onTranslateAllOcrText: (enabled) => void this.controller.setTranslateAllOcrText(enabled),
-        onAutomatic: (action) => void this.controller.automatic.run(action),
-        onRepair: () => this.openRepair(),
-        onTest: () => void this.controller.testTranslation(),
-        onDeveloper: (enabled) => this.controller.setDeveloperMode(enabled),
-        onShowInScreenCapture: (enabled) => void this.controller.setShowInScreenCapture(enabled),
-        onDiagnostics: (showDiagnostics) => void this.controller.updateOverlay({ showDiagnostics }),
-        onCheckUpdates: () => void this.controller.checkForUpdates(),
-        onInstallUpdate: () => void this.controller.installUpdate(),
-        onCpuOnly: (enabled) => void this.controller.setCpuOnly(enabled),
-        onAppearance: (appearance) => {
-          void this.controller.updatePreference("appearance", appearance);
-          void window.TauriBridge.event.emit(APPEARANCE_EVENT, appearance);
-        },
-        onAutoCheckUpdates: (enabled) =>
-          void this.controller.updatePreference("autoCheckUpdates", enabled),
-      });
+      return renderSettings(
+        snapshot,
+        this.settingsSection,
+        settingsActions(this.controller, {
+          setSection: (section) => (this.settingsSection = section),
+          showFeedback: () => this.showFeedback(false),
+          openRepair: () => this.openRepair(),
+          showTour: (event) => void this.tour?.open("find", event.currentTarget as Element),
+        }),
+      );
     }
 
     const presentation = deriveHomePresentation(snapshot);
@@ -183,8 +195,9 @@ export class MeowcalApp extends LitElement {
         localStorage.setItem(dismissalKey(snapshot.settings.sourceLanguage), "1");
         this.requestUpdate();
       },
-      onCaptureBorderAcknowledged: () => this.requestUpdate(),
-      onStartSaved: () => void this.controller.start(true),
+      onHintAcknowledged: () => this.requestUpdate(),
+      onStartSaved: () => void this.controller.start("last"),
+      onFindSettings: () => void this.openFindSetting(),
       onReport: () => this.showFeedback(true),
       onStopAndRepair: () => void this.stopAndRepair(),
     });
@@ -322,7 +335,12 @@ export class MeowcalApp extends LitElement {
   protected render() {
     if (!this.snapshot) return nothing;
     return html`
-      <div class="app-frame" @readers-changed=${this.focusRefresh}>
+      <div
+        class="app-frame"
+        @readers-changed=${this.focusRefresh}
+        @show-tour=${(event: CustomEvent<{ tour: TourName; origin: Element }>) =>
+          void this.tour?.open(event.detail.tour, event.detail.origin)}
+      >
         <meowcal-titlebar
           label=${t("Meowcal Sub")}
           .onFeedback=${() => this.showFeedback(false)}
@@ -338,42 +356,7 @@ export class MeowcalApp extends LitElement {
         </nav>
         ${this.renderMessage()}
       </div>
-      <dialog
-        class="feedback-dialog"
-        id="acceleration-offer"
-        aria-labelledby="acceleration-title"
-        @cancel=${(event: Event) => {
-          event.preventDefault();
-          this.controller.automatic.decide("skip");
-        }}
-      >
-        <header class="feedback-header">
-          <h2 id="acceleration-title">${t("Use on-device acceleration?")}</h2>
-        </header>
-        <div class="feedback-fields">
-          <p>
-            ${t("Download the optional accelerator ({size} MiB) to test translation speed. If you skip, you can install it later in Settings → Check & Repair.", { size: this.snapshot.accelerationOffer ?? 0 })}
-          </p>
-        </div>
-        <footer class="feedback-footer">
-          <div class="feedback-footer-row">
-            <button
-              class="secondary-button"
-              type="button"
-              @click=${() => this.controller.automatic.decide("skip")}
-            >
-              ${t("Skip and translate")}
-            </button>
-            <button
-              class="primary-button compact"
-              type="button"
-              @click=${() => this.controller.automatic.decide("download")}
-            >
-              ${t("Download and translate")}
-            </button>
-          </div>
-        </footer>
-      </dialog>
+      ${renderAccelerationOffer(this.snapshot, this.controller)}
       <meowcal-repair
         .snapshot=${this.snapshot}
         .installRecognitionLanguage=${() => this.controller.installRecognitionLanguage()}
@@ -384,6 +367,10 @@ export class MeowcalApp extends LitElement {
         }}
         @setup-needed=${() => void this.controller.openSetup()}
       ></meowcal-repair>
+      <meowcal-feature-tour
+        .finding=${this.snapshot.settings.findSubtitles}
+        .onEnable=${() => void this.controller.updatePreference("findSubtitles", true)}
+      ></meowcal-feature-tour>
       <meowcal-feedback
         .logLevel=${this.snapshot.settings.logging.level}
         @feedback-closed=${this.feedbackClosed}

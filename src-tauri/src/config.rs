@@ -40,6 +40,14 @@ pub struct AppConfig {
     pub last_capture_scale_factor: Option<f64>,
     pub last_capture_monitor: Option<crate::capture_target::CaptureMonitor>,
 
+    /// Find subtitle areas on the screen when a session starts.
+    pub find_subtitles: bool,
+    /// Most areas Meowcal shows on its own in one session. `0` means no limit
+    /// of its own; `capture_areas::MAX_AREAS` still holds.
+    pub auto_area_limit: u32,
+    /// The areas and plate positions of the last session.
+    pub last_areas: Option<crate::saved_areas::SavedAreas>,
+
     /// Window size/position preferences
     pub window_preferences: WindowPreferences,
 
@@ -304,6 +312,9 @@ impl Default for AppConfig {
             last_capture_region: None,
             last_capture_scale_factor: None,
             last_capture_monitor: None,
+            find_subtitles: false,
+            auto_area_limit: 2,
+            last_areas: None,
             window_preferences: WindowPreferences::default(),
             minimize_to_tray: true,
             unmodelled: serde_json::Map::new(),

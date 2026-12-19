@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::CaptureRegion;
 use crate::session_lifecycle::SessionLifecycle;
 use crate::startup_gate::StartupGate;
 use std::cell::RefCell;

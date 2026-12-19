@@ -93,9 +93,10 @@ interface. See [App language](docs/USAGE.md#app-language).
    the original subtitle language and the language you want to read on Home after
    setup installs and tests the engine.
 2. **Start translation.** Move the app window onto the screen playing the
-   video and choose **Select subtitle area**. Draw a box around the original
-   subtitles, not the whole video, and choose **Confirm and start**. Reselect
-   the area when the video moves or changes size.
+   video and choose **Start translation**. Meowcal Sub finds the subtitles on the
+   screen. To choose the area yourself, turn off **Find subtitles
+   automatically**, choose **Select subtitle area**, and draw a box around the
+   original subtitles, not the whole video.
 3. **Watch.** Read the floating translation overlay. Use **Subtitle style** for
    text size and a Dark or Light plate; use **Exit translation** or
    **Stop translation** when you are done.
@@ -116,16 +117,16 @@ interface. See [App language](docs/USAGE.md#app-language).
 
 | What you need | What Meowcal Sub does |
 | --- | --- |
-| Translate visible subtitles without finding a separate subtitle file | Reads the selected screen region with the built-in PP-OCRv6 recognizer, or Windows OCR if you choose it. |
+| Translate visible subtitles without finding a separate subtitle file | Reads the subtitle areas on your screen with the built-in PP-OCRv6 recognizer, or Windows OCR if you choose it. |
 | Keep captured and translated words off cloud services | Runs OCR and Tencent HY-MT translation on your PC. |
 | Read the translation without leaving the video | Shows an always-on-top overlay with adjustable text size and a Dark or Light plate. |
 | Translate readable text beyond subtitles | **Translate any text** in Settings relaxes the subtitle-only filter. It is off by default. |
 | Keep the local engine working | Guided setup, integrity checks, engine repair, and signature-verified in-app updates. |
 
 **Know the limits.** Each session translates one screen: the screen containing
-the app when you select the subtitle area. Moving the app during translation
-keeps that screen selected. Stop and select again to switch screens. A changed
-or disconnected capture screen stops translation and requires a new selection.
+the app when you start. Moving the app during translation
+keeps that screen selected. Stop and start again to switch screens. A changed
+or disconnected capture screen stops translation and requires a new start.
 Recognition depends on the source language,
 text clarity, and what screen capture can actually see. Stylized fonts,
 fast-changing text, and protected video can cause missing or incorrect results.

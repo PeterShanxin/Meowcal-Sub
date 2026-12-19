@@ -101,6 +101,8 @@ export interface OverlayConfig {
   lightBackground: boolean;
   /** Plate opacity in percent, 0-100. */
   plateOpacity: number;
+  /** Where a subtitle plate starts out, until the user drags it. */
+  plateInitialPosition?: PlateInitialPosition;
 }
 
 /** Optional cloud name detection. The API key is kept by the OS, not here. */
@@ -139,12 +141,20 @@ export interface AppSettings {
   overlay: OverlayConfig;
   translation: TranslationConfig;
   lastCaptureRegion?: CaptureRegion | null;
+  /** Find subtitle areas on the screen when a session starts. */
+  findSubtitles: boolean;
+  /** Most subtitle areas opened automatically; `0` is no limit. */
+  autoAreaLimit: number;
   minimizeToTray: boolean;
   appearance: AppearancePreferences;
   autoCheckUpdates?: boolean;
   lastUpdateCheckTimeMs?: number | null;
   [key: string]: unknown;
 }
+
+/** Settings the UI saves on their own, one value at a time. */
+export type PreferenceKey =
+  "minimizeToTray" | "autoCheckUpdates" | "appearance" | "findSubtitles" | "autoAreaLimit";
 
 export interface EngineStatus {
   phase?: string;
@@ -174,6 +184,8 @@ export interface UiSnapshot {
   captureWarning: string | null;
   /** Windows draws a border around a running capture that the app cannot hide (Windows 10). */
   captureBorder?: boolean;
+  /** The last session left subtitle areas on this display that a new one can use. */
+  lastAreas?: boolean;
   readerSession?: SessionRecognition & { sourceLanguage: string };
   /** The last Windows recognizer install that did not leave the language usable. */
   recognitionInstall?: import("./recognition").RecognitionInstall;
@@ -191,6 +203,11 @@ export interface UiSnapshot {
   shortcutError?: string | null;
   shortcutSaving?: boolean;
 }
+
+export type PlateInitialPosition = "below" | "above" | "cover";
+
+/** How a session gets its first subtitle areas. */
+export type StartAreas = "find" | "last" | "drawn";
 
 export type PrimaryAction =
   "setup" | "installOcr" | "repair" | "selectRegion" | "start" | "stop" | "none";

@@ -35,6 +35,10 @@ test("the preview explains where to select a subtitle area", async ({ page, requ
   await request.post(new URL("/__ui-audit/api/ui-language", origin).href, {
     data: { language: "en" },
   });
+  // With finding on, the primary action starts translation instead of selecting an area.
+  const settingsUrl = new URL("/__ui-audit/api/settings", origin).href;
+  const previous = await (await request.get(settingsUrl)).json();
+  await request.post(settingsUrl, { data: { ...previous, findSubtitles: false } });
   await page.goto(origin);
   await page.getByRole("button", { name: "Select subtitle area" }).click();
   await expect(page.getByRole("alert")).toContainText("require the Windows app");

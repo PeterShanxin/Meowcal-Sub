@@ -1,0 +1,194 @@
+/* A picture of a screen with a video on it. It is dark in every theme. */
+.tour-scene {
+  --loop: 6s;
+  position: relative;
+  height: 168px;
+  margin: 14px 20px 0;
+  overflow: hidden;
+  background: linear-gradient(160deg, #232a3a, #11141c 70%);
+  border-radius: 10px;
+}
+.tour-scene i {
+  position: absolute;
+  display: block;
+  animation: var(--loop) ease-in-out infinite both;
+}
+/* The source subtitle, the area around it and its translation. */
+.tour-sub {
+  left: 50%;
+  width: 44%;
+  height: 7px;
+  background: #f4f6fb;
+  border-radius: 4px;
+  translate: -50% 0;
+}
+.tour-frame {
+  left: 50%;
+  width: 56%;
+  height: 25px;
+  border: 1.5px dashed #9fb4ff;
+  border-radius: 6px;
+  translate: -50% 0;
+}
+.tour-scene .tour-plate {
+  left: 50%;
+  display: grid;
+  gap: 5px;
+  width: 40%;
+  padding: 7px 10px;
+  background: #05070ccc;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  translate: -50% 0;
+}
+.tour-plate b {
+  display: block;
+  height: 6px;
+  background: #ffd98a;
+  border-radius: 3px;
+}
+.tour-plate b + b {
+  display: none;
+  width: 70%;
+}
+.tour-sub.low {
+  top: 116px;
+}
+.tour-frame.low {
+  top: 107px;
+}
+.tour-plate.low {
+  top: 138px;
+}
+.tour-sub.high {
+  top: 40px;
+}
+.tour-frame.high {
+  top: 31px;
+}
+.tour-plate.high {
+  top: 62px;
+}
+.tour-cursor {
+  width: 12px;
+  height: 16px;
+  background: #fff;
+  clip-path: polygon(0 0, 0 100%, 30% 74%, 52% 100%, 68% 92%, 48% 66%, 86% 66%);
+  filter: drop-shadow(0 1px 2px #000);
+}
+
+/* Find: a line shows, an area closes round it, its translation follows. */
+.scene-find .tour-sub,
+.scene-leave .tour-sub.low {
+  animation-name: tour-line;
+}
+.scene-find .tour-frame {
+  animation-name: tour-appear;
+  animation-delay: 0.5s;
+}
+.scene-find .tour-plate {
+  animation-name: tour-appear;
+  animation-delay: 1s;
+}
+@keyframes tour-line {
+  0%,
+  6% {
+    width: 0;
+  }
+  12%,
+  52% {
+    width: 44%;
+  }
+  56% {
+    width: 0;
+  }
+  62%,
+  100% {
+    width: 30%;
+  }
+}
+@keyframes tour-appear {
+  0%,
+  10% {
+    opacity: 0;
+  }
+  20%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Leave: the area round a title that never changes goes away. */
+.scene-leave .tour-sub.high {
+  width: 30%;
+  opacity: 0.75;
+}
+.scene-leave .tour-frame.high {
+  width: 42%;
+  opacity: 0;
+  animation-name: tour-leave;
+}
+.scene-leave .tour-remove {
+  top: 24px;
+  left: calc(71% - 7px);
+  opacity: 0;
+  animation: tour-leave var(--loop) ease-in-out infinite both;
+}
+@keyframes tour-leave {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Switch: the setting being turned on. */
+.tour-switch {
+  inset: 50% auto auto 50%;
+  width: 68px;
+  height: 38px;
+  background: #9fb4ff;
+  border-radius: 19px;
+  translate: -50% -50%;
+  animation-name: tour-switch-track;
+}
+.tour-switch b {
+  position: absolute;
+  top: 4px;
+  left: 34px;
+  width: 30px;
+  height: 30px;
+  background: #fff;
+  border-radius: 50%;
+  animation: tour-switch-knob var(--loop) ease-in-out infinite both;
+}
+@keyframes tour-switch-track {
+  0%,
+  35% {
+    background: #4a5163;
+  }
+  45%,
+  100% {
+    background: #9fb4ff;
+  }
+}
+@keyframes tour-switch-knob {
+  0%,
+  35% {
+    left: 4px;
+  }
+  45%,
+  100% {
+    left: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-scene i,
+  .tour-scene b {
+    animation: none !important;
+  }
+}

@@ -103,6 +103,12 @@ impl ScreenCaptureSession {
             CaptureError::GraphicsCaptureError(format!("Failed to create capture session: {}", e))
         })?;
 
+        // The pointer is not part of the picture: resting on a subtitle, it is
+        // read as a letter. Needs Windows 10 2004; older builds keep it.
+        if let Err(error) = session.SetIsCursorCaptureEnabled(false) {
+            warn!(%error, "Could not keep the pointer out of the capture");
+        }
+
         // Hiding the border needs build 20348 (Windows 11). On Windows 10 this fails,
         // capture keeps the yellow border, and Home explains it once (`border_shown`).
         match session.SetIsBorderRequired(false) {

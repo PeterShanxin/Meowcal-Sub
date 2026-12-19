@@ -1,5 +1,6 @@
 //! Serial inference and FIFO presentation, independent of the capture loop.
 
+use crate::capture_areas::AreaId;
 use crate::event_payloads::TranslationPayload;
 use crate::llm::{BackendId, TranslationDisplayState, TranslationManager, TranslationOutcome};
 use crate::pipeline_deadline::{await_within_deadline, engine_deadline, SlotOutcome};
@@ -15,6 +16,8 @@ use tokio::task::JoinHandle;
 use tracing::{info, warn};
 
 mod presentation;
+mod session;
+pub use session::TranslatorSession;
 
 struct TranslationTask(JoinHandle<Option<TranslationPayload>>);
 
@@ -40,38 +43,23 @@ impl TranslationWorkers {
     }
 }
 
+/// The queue, inference and display of one subtitle area.
 #[derive(Clone)]
 pub struct Translator {
-    app: AppHandle,
-    manager: Arc<TranslationManager>,
-    clock: Arc<PipelineClock>,
-    session_id: u64,
-    source_language: String,
-    target_language: String,
+    session: TranslatorSession,
+    area: AreaId,
     queue: Arc<Mutex<SubtitleQueue<TranslationPayload>>>,
     changed: Arc<Notify>,
     generation: watch::Sender<u64>,
 }
 
 impl Translator {
-    pub fn new(
-        app: AppHandle,
-        manager: Arc<TranslationManager>,
-        clock: Arc<PipelineClock>,
-        session_id: u64,
-        source_language: String,
-        target_language: String,
-        interval: Duration,
-    ) -> Self {
+    pub fn new(session: &TranslatorSession, area: AreaId) -> Self {
         let (generation, _) = watch::channel(0);
         Self {
-            app,
-            manager,
-            clock,
-            session_id,
-            source_language,
-            target_language,
-            queue: Arc::new(Mutex::new(SubtitleQueue::new(interval))),
+            queue: Arc::new(Mutex::new(SubtitleQueue::new(session.interval))),
+            session: session.clone(),
+            area,
             changed: Arc::new(Notify::new()),
             generation,
         }
@@ -287,6 +275,12 @@ impl Translator {
         job: &Job,
         mut stop: watch::Receiver<bool>,
     ) -> Option<TranslationPayload> {
+        // Waiting for another area's line is queue time, not model time.
+        let _turn = tokio::select! {
+            biased;
+            _ = stop.changed() => return None,
+            turn = self.turn.lock() => turn,
+        };
         let model_started = Instant::now();
         let translation = self.manager.translate_with_context(
             &job.frame.text,
@@ -341,6 +335,7 @@ impl Translator {
         }
         Some(TranslationPayload {
             session_id: self.session_id,
+            area_id: None,
             capture_id: job.frame.token.capture_id,
             cue_id: job.cue_id,
             update_id: 0,

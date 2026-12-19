@@ -326,6 +326,9 @@ async function main() {
     const effectiveLocale = await page.evaluate(async () => {
       const invoke = globalThis.__TAURI__.core.invoke;
       globalThis.localStorage.setItem("meowcal.setupAcknowledged", "true");
+      // The new-feature tour would cover Home.
+      globalThis.localStorage.setItem("meowcal.featureTour.findSubtitles.v1", "1");
+      globalThis.localStorage.setItem("meowcal.featureTour.subtitleAreas.v1", "1");
       if ((await invoke("get_settings")).uiLanguage !== "zh-CN")
         await invoke("set_ui_language", { language: "zh-CN" });
       return (await invoke("get_settings")).uiLanguage;

@@ -278,6 +278,24 @@ describe("AppController settings persistence", () => {
     controller.dispose();
   });
 
+  it("saves the automatic area limit, including no limit, with finding on", async () => {
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    const { controller } = createController(invoke);
+    await controller.updatePreference("findSubtitles", true);
+    for (const limit of [4, 0]) {
+      await controller.updatePreference("autoAreaLimit", limit);
+      expect(controller.current().settings).toMatchObject({
+        findSubtitles: true,
+        autoAreaLimit: limit,
+      });
+      expect(invoke).toHaveBeenLastCalledWith("save_settings", {
+        preserveLanguages: true,
+        settings: controller.current().settings,
+      });
+    }
+    controller.dispose();
+  });
+
   it("persists logging choices without changing other settings", async () => {
     const invoke = vi.fn().mockResolvedValue(undefined);
     const { controller } = createController(invoke);

@@ -15,6 +15,7 @@
 }
 
 .overlay-tool-button:hover,
+.overlay-tool-button[aria-pressed="true"],
 .overlay-tool-button[aria-expanded="true"] {
   color: var(--accent);
   background: var(--accent-soft);
