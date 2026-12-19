@@ -178,7 +178,8 @@
   border-style: solid;
   animation-name: tour-own-frame;
 }
-.scene-own .tour-cursor {
+.scene-own .tour-cursor,
+.scene-edit .tour-cursor {
   top: 128px;
   left: 83%;
   animation-name: tour-own-cursor;
@@ -234,5 +235,29 @@
   100% {
     top: 128px;
     left: 83%;
+  }
+}
+
+/* Edit: any area can be resized, or removed with its button. */
+.scene-edit .tour-frame {
+  width: 68%;
+  border-style: solid;
+  animation-name: tour-edit-frame;
+}
+.scene-edit .tour-island .add {
+  background: #ffffff55;
+  animation: none;
+}
+.scene-edit .tour-island b:nth-child(2) {
+  background: #9fb4ff;
+}
+@keyframes tour-edit-frame {
+  0%,
+  22% {
+    width: 56%;
+  }
+  50%,
+  100% {
+    width: 68%;
   }
 }

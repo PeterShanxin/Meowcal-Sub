@@ -1,6 +1,6 @@
 import type { TourName } from "./feature-tour-state";
 
-export type TourScene = "find" | "leave" | "switch" | "add" | "merge" | "own";
+export type TourScene = "find" | "leave" | "own" | "switch" | "add" | "merge" | "edit";
 
 export interface TourStep {
   title: string;
@@ -18,8 +18,13 @@ export const tours: Record<TourName, readonly TourStep[]> = {
     },
     {
       title: "Wrong guesses leave on their own",
-      body: "A title or a menu can look like a subtitle at first. Its area goes away quietly once nothing new shows up there. Meowcal keeps up to two areas; you can change that in Settings.",
+      body: "A title or a menu can look like a subtitle at first. Its area goes away quietly once nothing new shows up there. To remove one right away, press × on it.",
       scene: "leave",
+    },
+    {
+      title: "Change one and it is yours",
+      body: "Move or resize an area Meowcal found and it becomes your own. Meowcal no longer resizes or removes it, and it does not count towards the areas Meowcal may find.",
+      scene: "own",
     },
     {
       title: "Try it",
@@ -39,9 +44,9 @@ export const tours: Record<TourName, readonly TourStep[]> = {
       scene: "merge",
     },
     {
-      title: "Your areas stay yours",
-      body: "An area you draw, move or resize is never changed or removed for you. Press × on an area you no longer want.",
-      scene: "own",
+      title: "Move, resize or remove",
+      body: "Press the areas button on the island to show every area. Drag an area to move it, drag its edge to resize it, or press × to remove it.",
+      scene: "edit",
     },
   ],
 };

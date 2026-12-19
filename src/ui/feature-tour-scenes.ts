@@ -11,7 +11,8 @@ const cursor = html`<i class="tour-cursor"></i>`;
 
 const scenes: Record<TourScene, TemplateResult> = {
   find: html`${subtitle("low")}${frame("low")}${plate("low")}`,
-  leave: html`${subtitle("high")}${frame("high")}${subtitle("low")}${frame("low")}${plate("low")}`,
+  leave: html`${subtitle("high")}${frame("high")}<i class="tour-remove"></i
+    >${subtitle("low")}${frame("low")}${plate("low")}`,
   switch: html`<i class="tour-switch"><b></b></i>`,
   add: html`${island}${subtitle("high")}${frame("high")}${plate("high")}${subtitle("low")}${frame(
     "low",
@@ -19,7 +20,9 @@ const scenes: Record<TourScene, TemplateResult> = {
   merge: html`${subtitle("high")}${frame("high")}${plate("high")}${subtitle("low")}${frame(
     "low",
   )}${plate("low")}${cursor}`,
-  own: html`${subtitle("low")}${frame("low")}${plate("low")}<i class="tour-remove"></i>${cursor}`,
+  own: html`${subtitle("low")}${frame("low")}${plate("low")}${cursor}`,
+  edit: html`${island}${subtitle("low")}${frame("low")}${plate("low")}<i class="tour-remove"></i
+    >${cursor}`,
 };
 
 /**

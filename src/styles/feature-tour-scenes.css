@@ -128,6 +128,12 @@
   opacity: 0;
   animation-name: tour-leave;
 }
+.scene-leave .tour-remove {
+  top: 24px;
+  left: calc(71% - 7px);
+  opacity: 0;
+  animation: tour-leave var(--loop) ease-in-out infinite both;
+}
 @keyframes tour-leave {
   0%,
   55% {
