@@ -219,7 +219,10 @@ an area, choose **Add a subtitle area** on the island and drag across the
 subtitles; <kbd>Esc</kbd> cancels.
 
 **Shown at once.** A place Meowcal Sub finds is shown (dashed frame and
-translation) and translated from its first line. There is no waiting. Meowcal Sub
+translation) and translated from its first line. There is no waiting, and the line
+it was found by is translated even if it has left the screen by then. Text beside
+the subtitle inside a found area, such as a column of credits, is left out of the
+translation while a subtitle is showing. Meowcal Sub
 tells subtitles from titles, menus and watermarks by when an area goes (below). A
 found area also fits itself to the text: it grows as soon as text is read partly
 outside it, such as a longer line or a second line, and gets smaller only once the

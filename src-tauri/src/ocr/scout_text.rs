@@ -7,16 +7,14 @@
 const REPLACED_BELOW: f32 = 0.45;
 
 /// Clocks, counters and progress readouts change all the time and are not
-/// subtitles. A subtitle is mostly letters.
+/// subtitles: a subtitle has words. One character can be a whole word where
+/// words are not spelled out.
 pub(super) fn reads_as_words(text: &str) -> bool {
     let letters = text.chars().filter(|ch| ch.is_alphabetic()).count();
-    let digits = text.chars().filter(|ch| ch.is_numeric()).count();
-    // One character can be a whole word where words are not spelled out.
-    let word = text
-        .chars()
-        .any(|ch| ch.is_alphabetic() && ch >= '\u{2E80}');
-    // A date in a caption is half digits; a clock is all digits.
-    (letters >= 2 || word) && letters * 2 >= digits
+    letters >= 2
+        || text
+            .chars()
+            .any(|ch| ch.is_alphabetic() && ch >= '\u{2E80}')
 }
 
 /// Whether most of the letters belong to `script`. A script the table does not

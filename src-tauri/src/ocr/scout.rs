@@ -58,9 +58,9 @@ const FORGET_AFTER_MS: u64 = 20_000;
 /// When more blocks than this change in one scan, the page scrolled or the
 /// scene cut. That says nothing about any one of them.
 const MASS_CHANGE: usize = 4;
-/// Subtitle line height as a share of the screen height. A subtitle drawn
-/// over a title in the picture reads as one tall line.
-const LINE_HEIGHT: std::ops::RangeInclusive<f32> = 0.016..=0.14;
+/// The smallest line read, as a share of the screen height. Smaller text is
+/// an interface's.
+const SMALLEST_LINE: f32 = 0.016;
 /// Where a subtitle's middle usually is, as a share of the screen height.
 const USUAL_BAND: std::ops::RangeInclusive<f32> = 0.55..=0.97;
 /// How far from the screen's centre line a centred block may sit, as a share of
@@ -68,8 +68,6 @@ const USUAL_BAND: std::ops::RangeInclusive<f32> = 0.55..=0.97;
 const CENTRED_WITHIN: f32 = 0.07;
 /// The widest a subtitle is, as a share of the screen width.
 const USUAL_WIDTH: f32 = 0.88;
-/// The shortest subtitle is a word or a name: this many times as wide as tall.
-const SHORTEST: f32 = 1.2;
 /// Text that changed this often is a subtitle wherever and however it is set.
 const SURE_CHANGES: u32 = 3;
 /// A track's rectangle holds the lines of this long. Older, longer lines no
@@ -353,7 +351,7 @@ fn blocks(
         .iter()
         .filter(|line| {
             line.width > 0.0
-                && LINE_HEIGHT.contains(&(line.height / screen_height))
+                && line.height >= SMALLEST_LINE * screen_height
                 && reads_as_words(&line.text)
                 && script.is_none_or(|script| written_in(script, &line.text))
         })

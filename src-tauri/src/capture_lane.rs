@@ -15,6 +15,7 @@ use crate::pipeline_translation::{Frame, TranslationWorkers, Translator, Transla
 use crate::translation_eligibility::Eligibility;
 use std::time::{Duration, Instant, SystemTime};
 
+mod axis;
 mod settle;
 pub(crate) use settle::settle;
 use tokio::sync::watch;
@@ -59,6 +60,10 @@ pub(crate) struct Lane {
     lines: u32,
     /// The area has been blank since its last new line.
     cleared: bool,
+    /// The line the area was found by, until the area reads another, and
+    /// whether it has been handed on for translation.
+    found_by: Option<String>,
+    caught_up: u8,
 }
 
 impl Lane {
@@ -69,6 +74,7 @@ impl Lane {
         reading: &Reading,
         stop: watch::Receiver<bool>,
         now: Instant,
+        found_by: Option<String>,
     ) -> Self {
         let translator = Translator::new(session, area.id);
         let workers = translator.start(stop);
@@ -90,6 +96,8 @@ impl Lane {
             recent: Default::default(),
             lines: 0,
             cleared: false,
+            found_by,
+            caught_up: 0,
         }
     }
 
@@ -158,6 +166,8 @@ impl Lane {
         manager: &TranslationManager,
     ) -> Observed {
         let token = tick.token;
+        let found = self.origin == AreaOrigin::Found;
+        let result = if found { axis::on_axis(result) } else { result };
         let observed_text = result.text.trim().to_string();
         self.cleared |= observed_text.is_empty();
         let result = self.band_filter.apply_captured(
@@ -166,20 +176,39 @@ impl Lane {
             tick.started,
             tick.captured_at,
         );
-        let text = if result.is_empty() {
+        let mut text = if result.is_empty() {
             observed_text.clone()
         } else {
             result.text.trim().to_string()
         };
+        // The scan read the line this area was found by in full, so it is
+        // translated at once: by the time the area has read it twice for
+        // itself, a short line has left the screen. The area's own reads of
+        // that line are the same cue.
+        let mut told = false;
+        if let Some(line) = self.found_by.clone().filter(|_| found) {
+            // The cue queue takes a line it is shown twice.
+            if self.caught_up < 2 {
+                self.caught_up += 1;
+                told = true;
+                text = line;
+            } else if !result.is_empty() {
+                if crate::ocr::scout::fresh(&line, &text) {
+                    self.found_by = None;
+                } else {
+                    text = line;
+                }
+            }
+        }
         let rejection = crate::ocr_gate::classify(&text, reading.min_chars, reading.eligibility);
         // An empty picture sometimes reads as a stray character of another
         // script. In an area Meowcal chose itself, that is not a subtitle.
-        let stray = self.origin == AreaOrigin::Found
+        let stray = found
             && self
                 .script
                 .as_deref()
                 .is_some_and(|script| !crate::ocr::scout::written_in(script, &text));
-        let readable = !result.is_empty() && rejection.is_none() && !stray;
+        let readable = (told || !result.is_empty()) && rejection.is_none() && !stray;
         let admitted = self.translator.observe(
             Frame {
                 token,
@@ -199,7 +228,7 @@ impl Lane {
             confirming: rejection.is_none() && self.band_filter.needs_confirmation(),
             quiet: None,
         };
-        if result.is_empty() {
+        if result.is_empty() && !told {
             debug!(
                 session_id = token.session_id,
                 capture_id = token.capture_id,
@@ -287,7 +316,22 @@ pub(crate) async fn follow_areas(
                 lane.follow(area, physical, reading, &translators.manager, now);
                 lane
             }
-            None => Lane::open(area, physical, translators, reading, stop.clone(), now),
+            None => {
+                let found_by = snapshot
+                    .found_by
+                    .iter()
+                    .find(|(id, _)| *id == area.id)
+                    .map(|(_, line)| line.clone());
+                Lane::open(
+                    area,
+                    physical,
+                    translators,
+                    reading,
+                    stop.clone(),
+                    now,
+                    found_by,
+                )
+            }
         });
     }
     for lane in open.into_iter().flatten() {

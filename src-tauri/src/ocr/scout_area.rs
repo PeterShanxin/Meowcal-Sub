@@ -1,6 +1,6 @@
 //! The rectangle to read for a place the scout follows.
 
-use super::{Track, SHORTEST, USUAL_BAND, USUAL_WIDTH};
+use super::{Track, USUAL_BAND, USUAL_WIDTH};
 use crate::config::CaptureRegion;
 
 /// The tallest line the room around a track is measured by, as a share of the
@@ -67,6 +67,5 @@ pub(super) fn usual_place(track: &Track, width: f32, height: f32) -> bool {
         && track.max_lines <= 3
         && USUAL_BAND.contains(&middle)
         && track.widest <= USUAL_WIDTH * width
-        && track.widest >= SHORTEST * track.line_height
         && track.line_height / height >= 0.02
 }

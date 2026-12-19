@@ -50,7 +50,12 @@ impl AreaSet {
             self.crowded |= lively;
             return None;
         }
-        Some(self.push(region, AreaOrigin::Found))
+        let id = self.push(region, AreaOrigin::Found);
+        let areas = &self.areas;
+        self.found_by
+            .retain(|(id, _)| areas.iter().any(|area| area.id == *id));
+        self.found_by.push((id, text.to_owned()));
+        Some(id)
     }
 
     /// Whether a subtitle was found since the last call and had no place.

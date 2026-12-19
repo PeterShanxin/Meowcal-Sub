@@ -70,6 +70,9 @@ pub struct AreasSnapshot {
     pub auto_find: bool,
     pub areas: Vec<Area>,
     pub pins: Vec<PlatePin>,
+    /// The line each found area was found by.
+    #[serde(skip)]
+    pub found_by: Vec<(AreaId, String)>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -120,6 +123,8 @@ pub struct AreaSet {
     /// Spots where a found area read nothing. They are found again only once
     /// text is seen to change there.
     guesses: Vec<CaptureRegion>,
+    /// The line each found area was found by.
+    found_by: Vec<(AreaId, String)>,
     /// A subtitle was found and had no place: every found area was in use.
     crowded: bool,
     next_id: u32,
@@ -190,6 +195,7 @@ impl AreaSet {
             auto_find: self.auto_find,
             areas: self.areas.clone(),
             pins: self.pins.clone(),
+            found_by: self.found_by.clone(),
         }
     }
 

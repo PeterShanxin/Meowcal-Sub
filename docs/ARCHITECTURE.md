@@ -763,7 +763,14 @@ Shared contracts have one owner before parallel decomposition begins:
   characters of another script from a found area. The scout passes each
   candidate's text, a `lively` flag (its text was seen replaced) and a
   `settled` flag to `AreaSet::offer_found(region, text, lively, now)`; a
-  found area is shown and translated at once. Subtitles are told from titles,
+  found area is shown and translated at once: `AreaSet` keeps the line each
+  area was found by, and its lane hands that line to the cue queue on its
+  first two reads, so a line that leaves the screen before the area has read
+  it twice for itself is still translated; the lane's own reads of that line
+  are the same cue. A centred line low on the screen is proposed whatever its
+  length or height, as long as it has words. In a found area
+  `capture_lane/axis.rs` drops lines that stand to one side of the lines on
+  the area's centre line, such as credits beside the dialogue. Subtitles are told from titles,
   menus and watermarks by when an area goes, not by a wait before it shows.
   When the lane removes a found area for an unchanged first line it remembers
   the lines it read with the spot (up to `GLIMPSES` = 8 spots); a line new to
