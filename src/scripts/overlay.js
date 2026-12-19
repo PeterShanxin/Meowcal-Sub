@@ -298,7 +298,7 @@ async function initOverlay() {
         setSubtitleLanguage: tag => { subtitleLanguage = tag; plates.restyle(); },
         clearPlate: () => plates.clear(),
         subtitleStyle,
-        areas: { draw: () => frames.draw(), edit: editAreas, highlight: ids => frames.highlight(ids) },
+        areas: { draw: () => frames.draw(), edit: editAreas, highlight: ids => frames.highlight(ids), count: () => areas.areas.length, toggleAll: () => frames.showAll(!frames.all()) },
     });
 
     await setupEventListeners({
@@ -327,7 +327,7 @@ async function initOverlay() {
 function applyAreas(snapshot, reset = false) {
     if (!snapshot || (!reset && snapshot.revision < areas.revision)) return;
     areas = snapshot;
-    frames.sync(snapshot.areas.map(area => ({ ...area })));
+    frames.sync(snapshot.areas.map(area => ({ ...area })), homeArea(snapshot.areas)?.id);
     plates.sync(snapshot);
     island?.areas(snapshot.areas.length, snapshot.autoFind);
     showRegionDiagnostics();

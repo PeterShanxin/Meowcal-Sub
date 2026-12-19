@@ -38,6 +38,24 @@ export interface PlateGestures {
   hideTip(): void;
 }
 
+/** Say above a plate in the hand what letting go will do. */
+function hint(root: HTMLElement, text: string) {
+  const host = root.parentElement;
+  if (!host) return;
+  let line = host.querySelector<HTMLElement>(".plate-hint");
+  if (!line) {
+    line = document.createElement("p");
+    line.className = "plate-hint";
+    line.setAttribute("role", "status");
+    host.append(line);
+  }
+  line.textContent = text;
+  line.hidden = !text;
+  const rect = root.getBoundingClientRect();
+  line.style.left = `${rect.left + rect.width / 2}px`;
+  line.style.top = `${Math.max(rect.top, 36)}px`;
+}
+
 export function wirePlate(plate: Plate, ctx: PlateGestures) {
   const { root } = plate;
   const onTool = (event: Event) => plate.tools.contains(event.target as Node);
@@ -75,6 +93,15 @@ export function wirePlate(plate: Plate, ctx: PlateGestures) {
       : { x: gesture.origin.x + dx, y: gesture.origin.y + dy };
     ctx.mark(plate, target);
     ctx.render();
+    const label = ctx.options.label;
+    hint(
+      root,
+      target !== null
+        ? label("overlay.dropMerge")
+        : others.length
+          ? label("overlay.dropApart")
+          : "",
+    );
   });
   const finish = (event: PointerEvent) => {
     const gesture = plate.gesture;
@@ -91,6 +118,7 @@ export function wirePlate(plate: Plate, ctx: PlateGestures) {
     plate.draft = null;
     if (root.hasPointerCapture(event.pointerId)) root.releasePointerCapture(event.pointerId);
     root.removeAttribute("data-moving");
+    hint(root, "");
     ctx.mark(plate, null);
     ctx.options.highlight(null);
     ctx.render();

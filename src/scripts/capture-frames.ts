@@ -1,6 +1,10 @@
 // The frames around a session's subtitle areas: one per area, each of which
 // the user can move, resize or remove, plus the layer for drawing a new one.
 //
+// Only the main area's frame, the one the island follows, shows when the
+// pointer comes near. The others stay out of the picture until the user asks
+// for all of them, or points at the plate one belongs to.
+//
 // The backend's snapshot is the truth. A drag previews locally and then sends
 // one edit; when the edit fails the frames return to the last snapshot.
 import type { CaptureRegion } from "../ui/contracts";
@@ -58,6 +62,9 @@ export function setupCaptureFrames(options: Options) {
     );
   const frames = new Map<number, HTMLElement>();
   let areas: Area[] = [];
+  let main: number | undefined;
+  let all = false;
+  const shown = (id: number) => all || id === main || !!frames.get(id)?.hasAttribute("data-linked");
   let gesture: Gesture | null = null;
   let preview: CaptureRegion | null = null;
   let drawStart: Point | null = null;
@@ -109,8 +116,9 @@ export function setupCaptureFrames(options: Options) {
     drawLayer.querySelector(".area-draw-hint")!.textContent = options.label("overlay.drawHint");
   }
 
-  function sync(next: Area[]) {
+  function sync(next: Area[], mainId?: number) {
     areas = next;
+    main = mainId;
     for (const [id, frame] of frames) {
       if (!next.some((area) => area.id === id)) {
         frame.remove();
@@ -129,12 +137,23 @@ export function setupCaptureFrames(options: Options) {
         });
       }
       frame.dataset.origin = area.origin;
+      frame.toggleAttribute("data-main", area.id === main);
       if (gesture?.id !== area.id) place(frame, area);
     }
     if (gesture && !frames.has(gesture.id)) end(false);
     relabel();
     options.moved();
   }
+
+  function showAll(on: boolean) {
+    all = on;
+    root.toggleAttribute("data-all", on);
+    document.getElementById("island-areas")?.setAttribute("aria-pressed", String(on));
+  }
+  // Showing every area ends when the controls fade.
+  new MutationObserver(() => {
+    if (all && root.classList.contains("faded")) showAll(false);
+  }).observe(root, { attributes: true, attributeFilter: ["class"] });
 
   function region(id: number): CaptureRegion | undefined {
     if (gesture?.id === id && preview) return preview;
@@ -165,7 +184,8 @@ export function setupCaptureFrames(options: Options) {
     const frame = frames.get(id);
     const from = areas.find((area) => area.id === id);
     const target = event.target as HTMLElement;
-    if (!frame || !from || gesture || event.button !== 0 || !options.canAdjust()) return;
+    if (!frame || !from || gesture || event.button !== 0 || !options.canAdjust() || !shown(id))
+      return;
     if (target.closest(".frame-remove")) return;
     const handle = target.classList.contains("resize-handle")
       ? (target.dataset.position ?? null)
@@ -292,12 +312,15 @@ export function setupCaptureFrames(options: Options) {
       for (const [id, frame] of frames) frame.toggleAttribute("data-linked", marked.has(id));
       root.toggleAttribute("data-linking", marked.size > 0);
     },
+    /** Show every area's frame, to change them, or only the main one again. */
+    showAll,
+    all: () => all,
     /** Show the controls of the frames the pointer is near. Returns whether it is near any. */
     near(point: Point) {
       let any = false;
       for (const [id, frame] of frames) {
         const area = region(id);
-        const near = !!area && within(area, point, NEAR);
+        const near = !!area && shown(id) && within(area, point, NEAR);
         frame.toggleAttribute("data-near", near);
         any ||= near;
       }
@@ -307,7 +330,8 @@ export function setupCaptureFrames(options: Options) {
     takesPointer(point: Point) {
       if (!drawLayer.hidden) return true;
       if (!options.canAdjust()) return false;
-      for (const frame of frames.values()) {
+      for (const [id, frame] of frames) {
+        if (!shown(id)) continue;
         if (onBand(frame, point)) return true;
         const controls = frame.querySelectorAll<HTMLElement>(".resize-handle, .frame-remove");
         for (const control of controls) {

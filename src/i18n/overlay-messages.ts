@@ -69,6 +69,18 @@ export const overlayMessages = {
     "zh-CN": "拆开，各区域单独显示",
   },
   "overlay.addArea": { en: "Add a subtitle area", "zh-CN": "添加字幕区域" },
+  "overlay.showAreas": {
+    en: "Show every subtitle area to move, resize or remove it",
+    "zh-CN": "显示所有字幕区域，可移动、调整或移除",
+  },
+  "overlay.dropMerge": {
+    en: "Release to show these together",
+    "zh-CN": "松手后合并显示",
+  },
+  "overlay.dropApart": {
+    en: "Release to place it here, or drop it on another translation to show them together",
+    "zh-CN": "松手放在这里；拖到另一条译文上可合并显示",
+  },
   "overlay.removeArea": { en: "Remove this area", "zh-CN": "移除这个区域" },
   "overlay.drawHint": {
     en: "Drag over the subtitles. Press Esc to cancel.",

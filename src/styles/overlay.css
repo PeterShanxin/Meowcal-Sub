@@ -105,6 +105,14 @@ body {
     pointer-events: none;
 }
 
+/* Only the main area's frame shows by itself. The others wait for the
+   island's areas button, or for the pointer on the plate they belong to. */
+.capture-frames:not([data-all]) .capture-frame:not([data-main], [data-linked]) {
+    opacity: 0;
+    pointer-events: none;
+    animation: none;
+}
+
 /* An area Meowcal found is dashed until the user makes it theirs. */
 .capture-frame[data-origin="found"] {
     border-style: dashed;
