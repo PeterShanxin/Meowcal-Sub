@@ -301,6 +301,9 @@ describe("area suggestions and empty states", () => {
     const island = started();
     island.areas(0, true);
     expect(island.view(0).kind).toBe("finding");
+    // The spinner stops once the search has gone on a while without an area.
+    expect(island.view(29_000)).toMatchObject({ eager: true, nextTick: 1000 });
+    expect(island.view(30_000)).toEqual({ kind: "finding", eager: false, nextTick: undefined });
     island.areas(0, false);
     expect(island.view(0).kind).toBe("noAreas");
     island.areas(1, false);

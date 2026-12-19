@@ -32,6 +32,10 @@ const SUGGESTION_MS = 12_000;
 /** Slow lines among the last LATENCY_WINDOW that turn the island into a notice. */
 const SLOW_LINES = 2;
 const PAIR_MS = 2400;
+/** How long the search for a first area shows its spinner. After that the
+ * backend looks less often too, and a spinner that never stops keeps the
+ * whole overlay redrawing. */
+const EAGER_MS = 30_000;
 function hasRecoveryFailure(line: { warnings?: string[] }) {
   return line.warnings?.includes("local_engine: engine_recovery_failed") ?? false;
 }
@@ -59,6 +63,7 @@ export class TranslationIsland {
   private changed = false;
   private areaCount: number | null = null;
   private autoFind = false;
+  private emptySince: number | undefined;
   private suggestion?: { value: AreaSuggestion; until: number };
   private pending?: LanguagePair;
   private editGeneration = 0;
@@ -86,6 +91,7 @@ export class TranslationIsland {
   areas(count: number, autoFind: boolean) {
     this.areaCount = count;
     this.autoFind = autoFind;
+    if (count > 0) this.emptySince = undefined;
     if (this.suggestion?.value.kind === "quietArea" && count === 0) this.suggestion = undefined;
   }
 
@@ -215,6 +221,7 @@ export class TranslationIsland {
     this.latestSession = session.sessionId;
     this.session = session;
     this.startedAt = now;
+    this.emptySince = undefined;
   }
 
   translation(line: Line) {
@@ -315,7 +322,11 @@ export class TranslationIsland {
         nextTick: this.suggestion.until - now,
       } as const;
     // With no area there is nothing to wait at, so say what is going on.
-    if (this.areaCount === 0) return { kind: this.autoFind ? "finding" : "noAreas" } as const;
+    if (this.areaCount === 0) {
+      if (!this.autoFind) return { kind: "noAreas" } as const;
+      const left = (this.emptySince ??= now) + EAGER_MS - now;
+      return { kind: "finding", eager: left > 0, nextTick: left > 0 ? left : undefined } as const;
+    }
     if (faded && this.panelFaded) return { kind: "hidden" } as const;
     // Lines that keep timing out before the first one lands are slow too.
     const slow = this.slowness.filter(Boolean).length >= SLOW_LINES;
