@@ -12,6 +12,7 @@ async function controls(page, locale = "en") {
 
 test("the picker lists a language without its reader and offers no install", async ({ page }) => {
   await openOverlay(page, undefined, "en", true, false);
+  await page.evaluate(() => window.overlayTest.start(1));
   await page.locator("#island-pair").click();
   await page.getByRole("button", { name: /^From / }).click();
   await expect(page.getByRole("listbox").getByRole("option", { name: "Korean" })).toBeEnabled();
@@ -34,7 +35,6 @@ test("both sides apply immediately, swap on collision, and reset the plate and m
   await expect(
     page.getByRole("listbox").getByRole("option", { name: "Japanese", selected: true }),
   ).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Missing recognition language" })).toBeVisible();
   await page.getByRole("listbox").getByRole("option", { name: "Simplified Chinese" }).click();
   await expect(to).toContainText("Japanese");
   await expect(page.locator("#subtitle-text")).toBeEmpty();
@@ -218,12 +218,10 @@ test("the waiting face offers the pair before its status and reopens before any 
   expect(gap).toBeGreaterThanOrEqual(0);
   await pair.click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  // This session uses Windows OCR. German still appears in the source list and the installer.
+  // This session uses Windows OCR. German still appears in the source list.
   await page.getByRole("button", { name: /^From / }).click();
   await expect(page.getByRole("listbox").getByRole("option", { name: "German" })).toBeEnabled();
   await page.keyboard.press("Escape");
-  const missing = page.getByRole("combobox", { name: "Missing recognition language" });
-  await expect(missing.locator('option[value="de-DE"]')).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(waiting).toBeVisible();
   await expect(pair).toBeFocused();
