@@ -204,16 +204,15 @@ impl Scan {
         let candidates = self.observe(lines, read.width, shown, &own, &windows, read.at);
         let mut areas = lock_or_recover(&state.areas);
         for candidate in candidates {
-            let offered =
-                areas.offer_found(candidate.region, &candidate.text, candidate.lively, read.at);
-            match offered {
+            let region = windows.above_taskbar(candidate.region);
+            match areas.offer_found(region, &candidate.text, candidate.lively, read.at) {
                 Some(id) => tracing::info!(
                     area = id,
                     lively = candidate.lively,
-                    region = ?candidate.region,
+                    ?region,
                     "Subtitle area found"
                 ),
-                None => drop(areas.fit_found(candidate.region, candidate.settled)),
+                None => drop(areas.fit_found(region, candidate.settled)),
             }
         }
         None

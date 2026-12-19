@@ -106,6 +106,30 @@ impl OwnWindows {
             _ => true,
         }
     }
+
+    /// `region` without the rows a taskbar along the bottom covers: an area
+    /// that reaches under it would read the taskbar's labels as subtitle text.
+    pub(crate) fn above_taskbar(
+        &self,
+        region: crate::config::CaptureRegion,
+    ) -> crate::config::CaptureRegion {
+        let physical = |value: i32| (f64::from(value) * self.scale).round() as i32;
+        let point = (
+            self.origin.0 + physical(region.x + region.width / 2),
+            self.origin.1 + physical(region.y + region.height - 1),
+        );
+        let Some(top) = window_at(point)
+            .filter(|window| is_taskbar(*window))
+            .and_then(top_edge)
+        else {
+            return region;
+        };
+        let top = (f64::from(top - self.origin.1) / self.scale).floor() as i32;
+        if top <= region.y || top >= region.y + region.height {
+            return region;
+        }
+        crate::config::CaptureRegion::new(region.x, region.y, region.width, top - region.y)
+    }
 }
 
 #[cfg(windows)]
@@ -158,6 +182,23 @@ fn is_taskbar(window: isize) -> bool {
 #[cfg(not(windows))]
 fn is_taskbar(_: isize) -> bool {
     false
+}
+
+/// A window's top edge in physical desktop pixels.
+#[cfg(windows)]
+fn top_edge(window: isize) -> Option<i32> {
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+    let mut rect = RECT::default();
+    // SAFETY: the rectangle outlives the call; a stale handle makes it fail.
+    unsafe { GetWindowRect(HWND(window as *mut _), &mut rect) }
+        .ok()
+        .map(|()| rect.top)
+}
+
+#[cfg(not(windows))]
+fn top_edge(_: isize) -> Option<i32> {
+    None
 }
 
 fn scale(monitor: &crate::capture_target::CaptureMonitor) -> f64 {

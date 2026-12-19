@@ -2,9 +2,9 @@
 //!
 //! An area Meowcal found is shown and translated from its first line. What
 //! tells a subtitle from a title, a menu or a watermark is that the next line
-//! replaces it: a found area whose text never changes is taken away without a
-//! word, and so is one whose subtitles stopped. Only an area the user drew is
-//! asked about.
+//! replaces it or it goes: a found area whose first line is still standing a
+//! while later is taken away without a word, and so is one whose subtitles
+//! stopped. Only an area the user drew is asked about.
 
 use super::Lane;
 use crate::app_state::AppState;
@@ -17,7 +17,8 @@ use tracing::info;
 
 /// A found area that never read a line was a wrong guess.
 const WRONG_GUESS_AFTER: Duration = Duration::from_secs(20);
-/// A found area whose one line has stood this long is not a subtitle.
+/// A found area whose first line has stood this long without a blank moment
+/// is not a subtitle.
 const UNCHANGED_AFTER: Duration = Duration::from_secs(15);
 /// A found area whose subtitles stopped this long ago is removed. Meowcal
 /// finds it again when they come back.
@@ -49,6 +50,17 @@ impl Lane {
         if self.recent.take(text) {
             self.lines += 1;
             self.spoke_at = Some(at);
+            self.cleared = false;
+        }
+    }
+
+    /// What this area has shown: how many new lines, how long since the last
+    /// one, and whether that line is still standing.
+    fn told(&self, now: Instant) -> Told {
+        Told {
+            lines: self.lines,
+            silent: self.silent(now),
+            standing: !self.cleared,
         }
     }
 
@@ -62,14 +74,30 @@ impl Lane {
     }
 }
 
-/// What `lines` new lines and a silence of `silent` since the last of them
-/// mean. `kept` is true when the user gave the area's plate a place or merged
-/// it; such an area is not removed behind their back.
-fn verdict(origin: AreaOrigin, lines: u32, silent: Duration, kept: bool) -> Verdict {
+#[derive(Clone, Copy)]
+struct Told {
+    lines: u32,
+    silent: Duration,
+    /// The last new line has been on screen ever since. A subtitle is gone
+    /// before long; a title, a menu or a watermark stays.
+    standing: bool,
+}
+
+/// What an area has `told` means. `kept` is true when the user gave the
+/// area's plate a place or merged it; such an area is not removed behind
+/// their back.
+fn verdict(origin: AreaOrigin, told: Told, kept: bool) -> Verdict {
+    let Told {
+        lines,
+        silent,
+        standing,
+    } = told;
     match (origin, lines) {
         (AreaOrigin::Found, _) if kept => Verdict::Stay,
         (AreaOrigin::Found, 0) if silent >= WRONG_GUESS_AFTER => Verdict::Retire { read: false },
-        (AreaOrigin::Found, 1) if silent >= UNCHANGED_AFTER => Verdict::Retire { read: true },
+        (AreaOrigin::Found, 1) if standing && silent >= UNCHANGED_AFTER => {
+            Verdict::Retire { read: true }
+        }
         (AreaOrigin::Found, 1..) if silent >= FOUND_QUIET_AFTER => Verdict::Retire { read: true },
         (AreaOrigin::Drawn, _) if silent >= DRAWN_QUIET_AFTER => Verdict::Ask,
         _ => Verdict::Stay,
@@ -109,7 +137,7 @@ pub(crate) fn settle(app: &AppHandle, lanes: &mut [Lane], now: Instant) {
     let mut areas = lock_or_recover(&state.areas);
     for lane in lanes.iter_mut() {
         let kept = areas.is_kept(lane.id);
-        match verdict(lane.origin, lane.lines, lane.silent(now), kept) {
+        match verdict(lane.origin, lane.told(now), kept) {
             Verdict::Stay => {}
             Verdict::Retire { read } => {
                 info!(area = lane.id, read, "Found subtitle area retired");
@@ -133,17 +161,29 @@ pub(crate) fn settle(app: &AppHandle, lanes: &mut [Lane], now: Instant) {
 mod tests {
     use super::*;
 
+    /// An area whose last line is still on screen.
+    fn told(lines: u32, silent: Duration) -> Told {
+        Told {
+            lines,
+            silent,
+            standing: true,
+        }
+    }
+
     #[test]
     fn a_found_area_the_user_placed_or_merged_is_never_removed() {
         let long = FOUND_QUIET_AFTER * 2;
         for lines in [0, 1, 5] {
-            assert_eq!(verdict(AreaOrigin::Found, lines, long, true), Verdict::Stay);
+            assert_eq!(
+                verdict(AreaOrigin::Found, told(lines, long), true),
+                Verdict::Stay
+            );
         }
     }
 
     #[test]
     fn a_found_area_goes_when_it_reads_nothing_one_line_only_or_falls_silent() {
-        let found = |lines, silent| verdict(AreaOrigin::Found, lines, silent, false);
+        let found = |lines, silent| verdict(AreaOrigin::Found, told(lines, silent), false);
         let soon = Duration::from_secs(3);
         // It is shown from the start, whatever it turns out to be.
         for lines in [0, 1, 5] {
@@ -158,8 +198,23 @@ mod tests {
     }
 
     #[test]
+    fn a_first_line_followed_by_a_pause_is_still_a_subtitle() {
+        let gone = |silent| Told {
+            lines: 1,
+            silent,
+            standing: false,
+        };
+        let found = |told| verdict(AreaOrigin::Found, told, false);
+        assert_eq!(found(gone(UNCHANGED_AFTER * 2)), Verdict::Stay);
+        assert_eq!(
+            found(gone(FOUND_QUIET_AFTER)),
+            Verdict::Retire { read: true }
+        );
+    }
+
+    #[test]
     fn a_drawn_area_is_asked_about_and_never_removed() {
-        let drawn = |lines, silent| verdict(AreaOrigin::Drawn, lines, silent, false);
+        let drawn = |lines, silent| verdict(AreaOrigin::Drawn, told(lines, silent), false);
         assert_eq!(drawn(0, FOUND_QUIET_AFTER), Verdict::Stay);
         assert_eq!(drawn(0, DRAWN_QUIET_AFTER), Verdict::Ask);
         assert_eq!(drawn(9, DRAWN_QUIET_AFTER), Verdict::Ask);

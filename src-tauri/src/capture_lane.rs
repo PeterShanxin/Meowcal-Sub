@@ -57,6 +57,8 @@ pub(crate) struct Lane {
     /// The lines read here lately, and how many of them were new; see `settle`.
     recent: crate::ocr::scout::Recent,
     lines: u32,
+    /// The area has been blank since its last new line.
+    cleared: bool,
 }
 
 impl Lane {
@@ -87,6 +89,7 @@ impl Lane {
             asked: false,
             recent: Default::default(),
             lines: 0,
+            cleared: false,
         }
     }
 
@@ -100,18 +103,26 @@ impl Lane {
         manager: &TranslationManager,
         now: Instant,
     ) {
+        // An area the user moves becomes theirs, so one that is still found
+        // was only refitted around the subtitle it already reads.
+        let refitted = self.origin == AreaOrigin::Found && area.origin == AreaOrigin::Found;
         self.origin = area.origin;
         if self.region == area.region {
+            return;
+        }
+        self.region = area.region;
+        self.physical = physical;
+        // Remembered bands are measured from the old corner.
+        self.band_filter = BandFilter::new(reading.interval_ms);
+        self.readings.reset();
+        if refitted {
+            // The line on its plate and what the area has read still stand.
             return;
         }
         debug!(
             area = self.id,
             "Subtitle area changed, clearing recent lines"
         );
-        self.region = area.region;
-        self.physical = physical;
-        self.band_filter = BandFilter::new(reading.interval_ms);
-        self.readings.reset();
         self.notices = Notices::new();
         self.translator.reset();
         manager.forget_recent_lines();
@@ -148,6 +159,7 @@ impl Lane {
     ) -> Observed {
         let token = tick.token;
         let observed_text = result.text.trim().to_string();
+        self.cleared |= observed_text.is_empty();
         let result = self.band_filter.apply_captured(
             result,
             reading.eligibility,
