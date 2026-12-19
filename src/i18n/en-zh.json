@@ -696,7 +696,7 @@
   "Above the subtitle area": "字幕区域上方",
   "Over the subtitle area": "覆盖字幕区域",
   "Hides the original subtitles": "会挡住原字幕",
-  "Finding subtitles automatically": "正在自动寻找字幕",
+  "Finding subtitles automatically": "自动寻找字幕",
   "Drawing the subtitle area yourself": "由你自己框选字幕区域",
   "Change": "更改",
   "Try automatic finding (Beta)": "试试自动找字幕（测试版）",
@@ -705,7 +705,6 @@
   "Most subtitle areas found automatically": "自动最多找几个字幕区域",
   "No limit": "不限",
   "See how it works": "看看怎么用",
-  "See how several subtitle areas work": "看看多个字幕区域怎么用",
   "Meowcal can find subtitles for you": "妙影能自己找字幕",
   "Press Start and Meowcal looks over your screen. It puts an area around each subtitle it finds and translates it right away.": "点开始后，妙影会扫一遍屏幕，找到字幕就框起来，马上翻译。",
   "Wrong guesses leave on their own": "找错的会自己离开",
@@ -722,5 +721,12 @@
   "Finding subtitles automatically is off by default and marked Beta. Turn it on now, or later in Settings.": "自动找字幕默认关闭，目前是测试版。可以现在打开，也可以以后在设置里打开。",
   "Next": "下一步",
   "Maybe later": "以后再说",
-  "Turn it on": "现在打开"
+  "Turn it on": "现在打开",
+  "Help": "帮助",
+  "Feature guides": "功能介绍",
+  "Meowcal finds the subtitles on your screen and translates them": "妙影自己找到屏幕上的字幕并翻译",
+  "Several subtitle areas": "多个字幕区域",
+  "Add areas, show translations together, move or remove them": "添加区域、把译文放在一起、移动或移除区域",
+  "Watch": "观看",
+  "Watch: {title}": "观看：{title}"
 }

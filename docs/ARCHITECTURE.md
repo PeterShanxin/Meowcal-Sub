@@ -794,8 +794,7 @@ Shared contracts have one owner before parallel decomposition begins:
   (`feature-tour*.ts`), one of finding and one of several areas, are each
   offered once on an idle Home, one a run, and remembered in WebView local
   storage under `meowcal.featureTour.findSubtitles.v1` and
-  `meowcal.featureTour.subtitleAreas.v1`. Settings opens either again through
-  a `show-tour` event. Their pictures are drawn in CSS
+  `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists them and opens either again through a `show-tour` event. Their pictures are drawn in CSS
   (`feature-tour-scenes.css`, `feature-tour-areas.css`) and stand still under
   reduced motion.
   `last_areas` (`saved_areas.rs`) stores the monitor, the areas with their plate

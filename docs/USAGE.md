@@ -133,8 +133,8 @@ subtitles automatically: how areas are found, how wrong guesses leave or are rem
 with **×**, and that an area you move or resize becomes your own. It offers **Turn it
 on** or **Maybe later**; see it again with **See how it works** in **Settings** →
 **Translation**. The second is about several subtitle areas: adding one, showing
-translations together, and moving, resizing or removing an area; see it again with **See how several subtitle areas work** in **Subtitle
-style**.
+translations together, and moving, resizing or removing an area. Both can be
+watched again at any time under **Settings** → **Help**.
 
 When areas from your previous session exist for this display, a quieter button,
 **Use last areas**, appears beside the main button. It brings back those areas,

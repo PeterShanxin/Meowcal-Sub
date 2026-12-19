@@ -9,6 +9,7 @@ import { profileOf, type Profile } from "./recognition";
 import type { AppearancePreferences } from "./theme";
 import { renderThemeSettings } from "./theme-settings-view";
 import { renderAbout } from "./about-view";
+import { renderHelp } from "./help-view";
 import { renderEngine } from "./engine-settings-view";
 import "./usage-statistics";
 import "./name-cloud";
@@ -311,6 +312,8 @@ function renderSection(
         html`${renderLogging(snapshot.settings.logging.level, actions.onLogLevel)}
         ${renderDeveloper(snapshot, actions)}`,
       );
+    case "help":
+      return controls(renderHelp());
     case "about":
       return renderAbout(snapshot, actions);
   }
