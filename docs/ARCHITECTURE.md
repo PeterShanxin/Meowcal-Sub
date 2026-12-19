@@ -79,7 +79,7 @@ Area selection returns both the saved region and the user's start intent. A
 save-only confirmation persists the region without starting a session; exiting
 without saving leaves the previous region intact. The request ID and native
 display token still guard every confirmed region. With **Find subtitles
-automatically** on, Start needs no selection: the session finds its areas
+automatically** (Settings, Beta, off by default) on, Start needs no selection: the session finds its areas
 itself (see the subtitle-area entries under Shared contracts).
 
 ```text
@@ -147,8 +147,8 @@ capture -> OCR in Core -> per-area lane (band/text eligibility -> stable cue FIF
 ```
 
 A session captures one monitor and holds a set of subtitle areas, each with its
-own lane (`capture_lane.rs`: band filter, translator state, notices and quiet
-timers). `capture_loop.rs` coordinates capture and recognition across the lanes,
+own lane (`capture_lane.rs`: band filter, translator state, notices;
+`capture_lane/settle.rs`: when an area is shown and when it goes). `capture_loop.rs` coordinates capture and recognition across the lanes,
 and `capture_scan.rs` adds the periodic whole-screen scan that finds areas. `subtitle_queue.rs` and its
 observation module own stable cue identity, pending work, the active source and
 display lifetime. `pipeline_translation.rs` runs one inference worker while
@@ -172,7 +172,7 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    `drawn` first opens the selector with **Confirm and start**, where
    `area_selection.rs` correlates the confirmation. Home's main button sends
    `find` when `find_subtitles` is on and `drawn` otherwise; **Use last areas**
-   sends `last`. The start shortcut sends `find` or, with the switch off, `last`
+   sends `last`. The start shortcut sends `find` or, with the setting off, `last`
    when `last_areas` exist, else `drawn`. The controller saves settings and
    waits for engine readiness, and the backend validates the display (and, for
    `last`, the saved monitor) before starting capture.
@@ -180,7 +180,8 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    engine in Core's OCR process, starts the translation workers, then repeats:
    capture, OCR, and for each area its lane (band filter, eligibility gate,
    `Translator::observe`). When the set allows finding, the scan runs on its own
-   schedule and adds areas.
+   schedule and adds areas; a found area starts hidden and is shown only after its
+   text has changed.
 3. **Translation.** One inference worker takes the oldest queued cue that has
    no result. The worker never runs two cues at once.
 4. **Presentation.** A display loop checks the FIFO head every 25 ms and emits
@@ -224,9 +225,11 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Core runtime provisioning | Packaged Core (unreleased) uses its verified base runtime in the package; source builds without it use 20 s to connect, 45 s without data, up to 3 attempts | Setup verifies the runtime archive before extraction. Only the source-build download path needs GitHub; optional accelerator downloads are unchanged. |
 | Healthy empty recognition | 15 s | The overlay shows **Waiting for subtitles…** until text returns. |
 | Whole-screen scan (`capture_scan.rs`) | Every 700 ms while no area exists, 1.5 s after 30 s without text; with areas, one of five bands at a time, a pass over the screen taking 2 s for the first 20 s of the session, then 5 s | Runs only while the set's `autoFind` is on. A scan reads a downscaled monitor frame (1024–1600 px wide; 1024 px once an area exists) beside the session, and only the parts of a band that changed (`capture_scan_bands.rs`). Time an area waits behind a band is kept out of the pacer. |
-| Found area never shows a subtitle | 12 s | The lane retires the area and the spot is ignored for the session. |
-| Found area goes quiet | 120 s | The lane retires the area unless the user pinned or merged its plate; it can be found again. |
-| Drawn area goes quiet | 90 s | One `capture-area-suggestion` of kind quiet-area; the area is never removed on its own. |
+| Found place reads no line | 12 s | The lane drops the area and the spot is ignored for the session. |
+| Waiting found area, one unchanged line | 20 s | The lane drops the area and remembers its line with the spot. |
+| Shown found area goes quiet | 60 s | The lane removes the area unless the user pinned or merged its plate; it can be found again. |
+| Shown found area silent while the limit is reached | 15 s | The area gives its place to a newly confirmed one. |
+| Drawn area goes quiet | 90 s | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own. |
 | Removed spot | 60 s, times the number of removals, up to 300 s | The scan does not re-add the spot. A second removal within 300 s emits a repeated-delete suggestion. |
 | Display probe | every 250 ms | A changed or lost capture screen stops the session and hides the overlay. |
 
@@ -717,14 +720,19 @@ Shared contracts have one owner before parallel decomposition begins:
   `ui/capture-border-hint.ts` explains it once during the first running session.
 - Subtitle areas: a session's areas live in one `AreaSet`
   (`capture_areas.rs`, `capture_areas/`) in `AppState`, as a `Drawn` or `Found`
-  area with a plate id, plus user plate pins. The overlay calls
+  area with a plate id, plus user plate pins. A found `Area` starts `pending`:
+  the lane reads and translates it, but `AreaSet::snapshot()`, which windows and
+  the saved `last_areas` receive, leaves pending areas out; `AreaSet::read()`,
+  which the capture loop reads, includes them. The overlay calls
   `get_capture_areas`, and sends every change through `edit_capture_areas`
   (`add`, `adjust`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
   `autoFind`), which only the overlay window may call; the command returns the
   new snapshot and emits `capture-areas-changed` to every window. At most 6
-  areas exist, at most 3 found. Drawn, moved or resized areas are never removed
+  areas exist, at most `auto_area_limit` found (1 to 6, default 2, 0 for no
+  limit), and at most `PENDING_SLOTS` (2) found areas wait unconfirmed. Drawn, moved or resized areas are never removed
   automatically. `capture_lane.rs` holds one lane per area (band filter,
-  translator, notices, quiet timers); `capture_loop.rs` reads the set on every
+  translator, notices); `capture_lane/settle.rs` decides when a pending area is
+  confirmed, dropped or shown, and when a shown one goes; `capture_loop.rs` reads the set on every
   tick and opens or closes lanes to match it. The overlay reports where its
   island and plates sit with `set_overlay_surfaces`. While the overlay is
   visible to capture the scan skips text there and text that matches a recent
@@ -741,23 +749,37 @@ Shared contracts have one owner before parallel decomposition begins:
   `ocr/scout_text.rs` keeps only text written in the source language's script
   (`written_in`). `AreaSet` decides whether a proposal is added (limits,
   overlap with existing areas, dismissed spots). Each lane also drops stray
-  characters of another script from a found area. The lane's `Quiet` outcome
-  asks the capture loop to retire an area or to emit `capture-area-suggestion`
-  (`quietArea`, `repeatedDelete`) to the overlay window; the island shows it
+  characters of another script from a found area. The scout marks a place
+  lively when it saw its text replaced, and a lively place is shown at once. A
+  found area is created with a hidden translator that the lane `reveal()`s on
+  confirmation; `subtitle_queue.rs` then shows the line that led up to the
+  current one first when it is under `KEPT_BACK_FOR` (6 s) old, in the queue's
+  ordinary order. When the lane drops a found area it remembers the last line
+  with the spot (up to 8 spots); different text there is shown at once. Found
+  areas are removed without a prompt. Only a drawn area gets
+  `capture-area-suggestion` `quietArea`; `repeatedDelete` follows the user's
+  removals. The overlay window gets both, and the island shows them
   through `island-suggestions.ts`, never a dialog. Accepting `repeatedDelete`
   sends `ignoreSpot`.
-- Area configuration: `find_subtitles` (default on) selects the start intent.
+- Area configuration: `find_subtitles` (default off, Settings → Translation →
+  Finding subtitles, Beta) selects the start intent; `autoAreaLimit`
+  (`auto_area_limit`, default 2) caps found areas. The first-use introduction is
+  remembered in WebView local storage under `meowcal.featureTour.findSubtitles.v1`
+  (`feature-tour*.ts`).
   `last_areas` (`saved_areas.rs`) stores the monitor, the areas with their plate
   ids and the plate pins when a session ends; it is written only when the
   session had at least one area, and a `last` start restores it when its monitor
   is still present. `overlay.plateInitialPosition` is `below` (default), `above` or
   `cover`.
 - Area overlay modules: `capture-frames.ts` draws a frame per area with resize
-  handles and a remove control, and the drawing layer for **Add a subtitle area**;
+  handles and a remove control, and the drawing layer for **Add a subtitle area**.
+  Only the main area's frame (the lowest, which the island follows) shows when the
+  pointer is near; the others stay hidden, and take no clicks, until the island's
+  areas button shows them all or the pointer is on their plate;
   the backend snapshot is the truth and a failed edit returns the frames to it.
   `subtitle-plate.ts`, `subtitle-plate-view.ts` and `subtitle-plate-gestures.ts`
   draw one plate per plate id, stack the lines of merged areas, and turn drags
-  and buttons into `merge`, `split`, `pin` and `unpin` edits. `area-layout.ts`
+  (with a line above the plate saying what release does) and buttons into `merge`, `split`, `pin` and `unpin` edits. `area-layout.ts`
   owns plate groups, the initial placement and the drop target for a merge;
   `plate-placement.ts` places each plate: a pinned plate where the user put it,
   otherwise per `plateInitialPosition`. `cover` applies only when the overlay is

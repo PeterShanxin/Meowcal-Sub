@@ -67,10 +67,19 @@ Finding is a second, slower reader on the same frames:
 - Only text in the source language's writing system is considered. Text on
   Meowcal's own island and plates is skipped by position: the overlay reports
   where they are drawn, because it can be visible to screen capture.
-- At most three areas are found automatically, six in total. A found area that
-  never shows a subtitle is dropped after 12 s and that spot is left alone; one
-  that goes quiet for two minutes is dropped unless the user gave its subtitle
-  a place or joined it to another.
+- At most six areas exist in a session. The user sets how many Meowcal adds
+  by itself: 1 to 6 or no limit, 2 by default.
+- A found place is read and translated from the start, but it becomes an area
+  the user sees only once its text has been replaced by different text. At
+  most two places wait like this at once. A place the scout saw replaced is
+  shown at once. Titles, menus and watermarks never become areas.
+- Found areas go without a prompt. A place that reads no line for 12 s is
+  dropped and left alone for the session; a waiting place whose one line stays
+  20 s is dropped; a shown area with no new line for 60 s is removed unless the
+  user gave its subtitle a place or joined it; at the limit, a shown area
+  silent for 15 s gives way to a new one. A dropped place keeps its last line
+  (up to 8 places), and different text there is shown at once, which handles a
+  subtitle that only appears now and then.
 
 The user's edits win and are never undone:
 
@@ -78,8 +87,11 @@ The user's edits win and are never undone:
   never removed automatically.
 - Removing an area keeps finding away from that spot for a minute, longer each
   time. Removing the same spot twice in five minutes, or a drawn area staying
-  silent for 90 s, produces a suggestion on the island. Nothing is asked in a
+  silent for 90 s, produces a suggestion on the island. Found areas never ask. Nothing is asked in a
   dialog and nothing happens unless the user accepts.
+
+Only the main area's frame (the lowest) shows when the pointer is near; the
+others appear on request, through the island or the area's plate.
 
 Each area has its own translated-subtitle plate. Plates can be joined and
 split; a joined plate shows one line per area. Where a plate first appears is a
@@ -88,8 +100,9 @@ place.
 
 Every session looks for subtitles afresh. The previous session's areas, plate
 places and joins are restored only when the user starts with **Use last
-areas**. Home keeps one primary button; a switch, on by default, chooses
-between finding subtitles and drawing one area first.
+areas**. Home keeps one primary button; a setting, off by default and marked Beta,
+chooses between finding subtitles and drawing one area first. A three-step
+introduction offers it once.
 
 ## Consequences
 
@@ -112,9 +125,16 @@ between finding subtitles and drawing one area first.
   from screen capture, because a visible plate would be read instead of the
   subtitle under it.
 - `translation-update` carries an area id, the overlay holds one frame and one
-  plate per area, and settings gain `find_subtitles`, `last_areas` and the
+  plate per area, and settings gain `find_subtitles`, `auto_area_limit`, `last_areas` and the
   initial plate position. A config written by an older version loads with
-  finding on and no saved areas.
+  finding off and no saved areas.
+
+## 2026-12-19 note: first hands-on test
+
+The first hands-on test showed too many areas and too many prompts. That led
+to confirmation before showing, quiet retirement of found areas, a user-set
+limit that defaults to 2, finding off by default with a Beta label, and a
+one-time tour.
 
 ## Alternatives considered
 
@@ -136,10 +156,10 @@ between finding subtitles and drawing one area first.
 ## Verification and follow-up
 
 - Rust unit tests cover the area set, the scout's proposals and rejections,
-  the scan cadence and the lane's quiet rules; frontend unit and browser tests
+  the scan cadence and the lane's confirmation and retirement rules; frontend unit and browser tests
   cover placement, joining, splitting, drawing and the island's suggestions.
 - The measurements above came from scripted sessions against the development
   build on Windows x64. Windows ARM64 runs the same code with the Windows
   recognizer and is covered by the unit tests and the ARM64 CI build.
 - The cadence and thresholds are constants beside the code that uses them
-  (`capture_scan.rs`, `capture_lane.rs`, `capture_areas.rs`, `ocr/scout.rs`).
+  (`capture_scan.rs`, `capture_lane/settle.rs`, `capture_areas.rs`, `ocr/scout.rs`).
