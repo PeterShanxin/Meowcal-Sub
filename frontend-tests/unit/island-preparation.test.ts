@@ -1,10 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { AppController } from "../../src/ui/app-controller";
+import type { StartAreas } from "../../src/ui/contracts";
 
 async function fixture(
   startError?: unknown,
   reportFailure: boolean | Error = true,
   afterRefresh = "ready",
+  areas: StartAreas = "last",
 ) {
   const listeners = new Map<string, (event: { payload: unknown }) => void>();
   let finish!: (success: boolean) => void;
@@ -37,12 +39,12 @@ async function fixture(
       },
     },
   };
-  vi.stubGlobal("localStorage", { getItem: () => null });
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   vi.stubGlobal("window", { TauriBridge: bridge, setTimeout, clearTimeout });
   const controller = new AppController(() => {});
   await controller.initialize();
   bridge.isBrowserMode.mockReturnValue(false);
-  const started = controller.start(true);
+  const started = controller.start(areas);
   await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("refresh_engine_status"));
   const requestId = invoke.mock.calls.find(([name]) => name === "prepare_translation")?.[1]
     ?.requestId;
@@ -96,7 +98,7 @@ it("keeps the next Start subscribed when the cancelled refresh finishes", async 
       await pending;
       return { phase: "ready" };
     });
-    const next = controller.start(true);
+    const next = controller.start("last");
     const calls = (command: string) => invoke.mock.calls.filter(([name]) => name === command);
     await vi.waitFor(() => expect(calls("refresh_engine_status")).toHaveLength(2));
     finish(true);
@@ -226,6 +228,26 @@ it("preserves the original model error when delivering the failure is impossible
     expect(warn).toHaveBeenCalled();
   } finally {
     warn.mockRestore();
+    controller.dispose();
+  }
+});
+
+it("passes the find choice to both Rust calls", async () => {
+  const { controller, invoke, started, finish, requestId } = await fixture(
+    undefined,
+    true,
+    "ready",
+    "find",
+  );
+  try {
+    finish(true);
+    await started;
+    expect(invoke).toHaveBeenCalledWith(
+      "prepare_translation",
+      expect.objectContaining({ requestId, areas: "find" }),
+    );
+    expect(invoke).toHaveBeenCalledWith("start_translation", { requestId, areas: "find" });
+  } finally {
     controller.dispose();
   }
 });

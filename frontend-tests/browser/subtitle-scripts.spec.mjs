@@ -25,7 +25,7 @@ async function start(page, targetLanguage, translated, sessionId = 1) {
 
 test("a new session uses the catalog script and canonical tag on the plate", async ({ page }) => {
   await openOverlay(page, region, "en", true, false);
-  const text = page.locator("#subtitle-text");
+  const text = page.locator(".subtitle-text");
   await start(page, "ar", "عادت سفينة Luma 27.");
   await expect(text).toHaveAttribute("dir", "rtl");
   await expect(text).toHaveAttribute("lang", "ar");
@@ -45,7 +45,7 @@ test("a custom font keeps the target script fallback after it", async ({ page })
   await page.evaluate(() =>
     window.overlayTest.emit("overlay-settings-updated", { fontFamily: "Georgia" }),
   );
-  await expect(page.locator("#subtitle-text")).toHaveCSS(
+  await expect(page.locator(".subtitle-text")).toHaveCSS(
     "font-family",
     /Georgia.*,.*Segoe UI.*,.*Yu Gothic UI/,
   );
@@ -53,14 +53,14 @@ test("a custom font keeps the target script fallback after it", async ({ page })
 
 test("Tibetan scales with the saved size and restores it for the next script", async ({ page }) => {
   await openOverlay(page, region, "en", true, false);
-  const text = page.locator("#subtitle-text");
+  const text = page.locator(".subtitle-text");
   await start(page, "bo", "ཤོག་གྲུ་ཆུ་ལ་གཡེང་། ".repeat(6).trim());
   for (const size of [28, 48, 20]) {
     await page.evaluate((fontSize) => {
       window.overlayTest.emit("overlay-settings-updated", { fontSize });
     }, size);
     const layout = await text.evaluate((el) => {
-      const plate = el.parentElement;
+      const plate = el.closest(".subtitle-container");
       const box = plate.getBoundingClientRect();
       const style = getComputedStyle(plate);
       const top = box.top + plate.clientTop + parseFloat(style.paddingTop);
@@ -82,7 +82,7 @@ test("Tibetan scales with the saved size and restores it for the next script", a
 
 test("the plate clears its target between Arabic and English sessions", async ({ page }) => {
   await openOverlay(page, region, "en", true, false);
-  const text = page.locator("#subtitle-text");
+  const text = page.locator(".subtitle-text");
   expect.soft(await text.getAttribute("lang")).toBeNull();
   await expect(text).toHaveAttribute("dir", "auto");
   await start(page, "ar", "عادت سفينة Luma 27.");
@@ -114,10 +114,10 @@ for (const [tag, phrase, digits] of [
   test(`${tag} wraps words and an unbroken number inside a 560 px plate`, async ({ page }) => {
     await openOverlay(page, region, "en", true, false);
     await start(page, tag, phrase.repeat(4) + digits.repeat(25));
-    const box = await page.locator("#subtitle-text").evaluate((el) => {
+    const box = await page.locator(".subtitle-text").evaluate((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
-      const bounds = el.parentElement.getBoundingClientRect();
+      const bounds = el.closest(".subtitle-container").getBoundingClientRect();
       const lines = [...range.getClientRects()];
       return {
         width: bounds.width,

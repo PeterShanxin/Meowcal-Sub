@@ -180,6 +180,7 @@ fn display_context_uses_camel_case_and_monitor_local_geometry() {
     let value = serde_json::to_value(meowcal_sub::display_session::DisplayContext {
         multiple_displays: true,
         region: Some(meowcal_sub::config::CaptureRegion::new(100, 200, 600, 80)),
+        last_areas: true,
         capture_border: true,
     })
     .expect("serialize display context");
@@ -187,7 +188,7 @@ fn display_context_uses_camel_case_and_monitor_local_geometry() {
         value,
         serde_json::json!({ "multipleDisplays": true,
         "region": { "x": 100, "y": 200, "width": 600, "height": 80 },
-        "captureBorder": true })
+        "lastAreas": true, "captureBorder": true })
     );
 }
 

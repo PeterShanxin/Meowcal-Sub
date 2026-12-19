@@ -21,7 +21,14 @@ type Line = Position & {
 export type Acceleration = "cpu" | "gpu" | "npu";
 const ACCELERATIONS: readonly string[] = ["cpu", "gpu", "npu"];
 
+/** Something Meowcal noticed about an area that the user may want to act on. */
+export type AreaSuggestion =
+  | { kind: "repeatedDelete"; region: { x: number; y: number; width: number; height: number } }
+  | { kind: "quietArea"; id: number };
+
 const LATENCY_WINDOW = 5;
+/** A suggestion leaves on its own; it never waits for an answer. */
+const SUGGESTION_MS = 12_000;
 /** Slow lines among the last LATENCY_WINDOW that turn the island into a notice. */
 const SLOW_LINES = 2;
 const PAIR_MS = 2400;
@@ -50,6 +57,9 @@ export class TranslationIsland {
   private panel: "picker" | "style" | null = null;
   private panelFaded = false;
   private changed = false;
+  private areaCount: number | null = null;
+  private autoFind = false;
+  private suggestion?: { value: AreaSuggestion; until: number };
   private pending?: LanguagePair;
   private editGeneration = 0;
   private applying = false;
@@ -63,12 +73,28 @@ export class TranslationIsland {
 
   /** Subtitle style opens wherever the island shows its gear. */
   openStyle(now: number) {
-    if (["started", "controls", "slow", "waiting"].includes(this.view(now).kind))
+    const kind = this.view(now).kind;
+    if (["started", "controls", "slow", "waiting", "finding", "noAreas"].includes(kind))
       this.panel = "style";
   }
 
   closePanel() {
     this.panel = null;
+  }
+
+  /** How many subtitle areas the session has, and whether Meowcal looks for more. */
+  areas(count: number, autoFind: boolean) {
+    this.areaCount = count;
+    this.autoFind = autoFind;
+    if (this.suggestion?.value.kind === "quietArea" && count === 0) this.suggestion = undefined;
+  }
+
+  suggest(value: AreaSuggestion, now: number) {
+    if (this.session && !this.interrupted) this.suggestion = { value, until: now + SUGGESTION_MS };
+  }
+
+  dismissSuggestion() {
+    this.suggestion = undefined;
   }
 
   frameFade(faded: boolean) {
@@ -165,6 +191,7 @@ export class TranslationIsland {
     this.totals = [];
     this.slowness = [];
     this.acceleration = undefined;
+    this.suggestion = undefined;
   }
 
   prepare(requestId: string, now: number) {
@@ -281,6 +308,14 @@ export class TranslationIsland {
         ocrEngine: this.session.ocrEngine,
         recognition: this.session.recognition,
       } as const;
+    if (this.suggestion && this.suggestion.until > now)
+      return {
+        kind: "suggestion",
+        suggestion: this.suggestion.value,
+        nextTick: this.suggestion.until - now,
+      } as const;
+    // With no area there is nothing to wait at, so say what is going on.
+    if (this.areaCount === 0) return { kind: this.autoFind ? "finding" : "noAreas" } as const;
     if (faded && this.panelFaded) return { kind: "hidden" } as const;
     // Lines that keep timing out before the first one lands are slow too.
     const slow = this.slowness.filter(Boolean).length >= SLOW_LINES;

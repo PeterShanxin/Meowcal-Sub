@@ -1,18 +1,29 @@
+//! The session's capture task: one screen capture per tick, read once for
+//! every subtitle area, and now and then read whole to find new areas.
+
 use crate::app_state::AppState;
 use crate::capture;
+use crate::capture_area_commands::{publish, remember};
+use crate::capture_areas::AreasSnapshot;
+use crate::capture_lane::{follow_areas, watch, Lane, Reading, Tick};
+use crate::capture_scan::{crop, union, Scan, Shown};
 use crate::capture_target::CaptureSelection;
-use crate::config::{AppConfig, CaptureRegion};
+use crate::config::AppConfig;
 use crate::event_payloads::TranslationPayload;
 use crate::llm::TranslationManager;
 use crate::pipeline_capture::{try_capture, CaptureAttemptResult, CaptureSessionState};
 use crate::pipeline_status::SessionStatus;
+use crate::pipeline_translation::TranslatorSession;
 use crate::session_lifecycle::sleep_until_stopped;
 use crate::sync_utils::lock_or_recover;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::watch;
 use tracing::{debug, info, warn};
+
+/// How long the areas must stay unchanged before they are written to disk.
+const REMEMBER_AFTER: Duration = Duration::from_secs(2);
 
 pub(crate) fn launch(
     app: AppHandle,
@@ -20,11 +31,10 @@ pub(crate) fn launch(
     selection: CaptureSelection,
     session_id: u64,
     config: AppConfig,
-    mut ocr: crate::ocr::ReadingSession,
+    ocr: crate::ocr::ReadingSession,
     device: Option<windows::Win32::Graphics::Direct3D11::ID3D11Device>,
 ) {
     let pipeline_clock = Arc::clone(&state.pipeline_clock);
-    let scale_factor = selection.monitor.scale_factor;
     crate::runtime_diagnostics::begin(
         session_id,
         &config,
@@ -39,25 +49,24 @@ pub(crate) fn launch(
     } = config;
     crate::core_client::idle::capture_started();
     *lock_or_recover(&state.is_running) = true;
-    let mut recognition = crate::ocr::CaptureOcr::new(&translation_config);
+    let recognition_mode = crate::ocr::RecognitionMode::from_config(&translation_config);
     let strictness = translation_config.ocr.validation_strictness;
-    let min_chars = strictness.min_significant_chars();
-    let eligibility = translation_config.eligibility();
-    debug!(?translation_config.ocr, min_significant_chars = min_chars, "OCR settings");
+    let reading = Reading {
+        eligibility: translation_config.eligibility(),
+        min_chars: strictness.min_significant_chars(),
+        interval_ms: interval_ms.into(),
+        mode: recognition_mode,
+    };
+    debug!(?translation_config.ocr, min_significant_chars = reading.min_chars, "OCR settings");
 
     // Pace capture independently of inference.
     let mut pacer = crate::pipeline_pacing::Pacer::new(interval_ms);
-
     let (stop_tx, mut stop_rx) = watch::channel(false);
-
-    {
-        let mut stop_signal = lock_or_recover(&state.stop_signal);
-        *stop_signal = Some(stop_tx);
-    }
+    *lock_or_recover(&state.stop_signal) = Some(stop_tx);
 
     info!(
         "✅ Translation started! Interval: {}ms, Target: {}, Text: {:?}",
-        interval_ms, target_language, eligibility
+        interval_ms, target_language, reading.eligibility
     );
 
     let diagnostics = state.translation_diagnostics.clone();
@@ -74,9 +83,8 @@ pub(crate) fn launch(
         &source_language,
         &target_language,
     )
-    .with_cloud_gate(cloud_gate(&app, &name_worker_config));
+    .with_cloud_gate(crate::name_cloud::session_gate(&app, &name_worker_config));
 
-    let app_for_region = app.clone();
     drop(crate::display_session::watch(
         app.clone(),
         selection.clone(),
@@ -84,6 +92,7 @@ pub(crate) fn launch(
         stop_rx.clone(),
     ));
 
+    let own_areas = lock_or_recover(&state.areas).session();
     let translation_handle = tokio::spawn(async move {
         let mut activity =
             SessionStatus::new(app.clone(), session_id, stop_rx.clone(), pacer.period());
@@ -97,20 +106,25 @@ pub(crate) fn launch(
             }
         }
 
-        ocr.client = ocr.client.for_capture_scale(scale_factor);
-
-        let translator = crate::pipeline_translation::Translator::new(
-            app.clone(),
-            Arc::clone(&translation_manager),
-            Arc::clone(&pipeline_clock),
+        let translators = TranslatorSession {
+            app: app.clone(),
+            manager: Arc::clone(&translation_manager),
+            clock: Arc::clone(&pipeline_clock),
             session_id,
-            source_language.clone(),
-            target_language.clone(),
-            pacer.period(),
+            source_language: source_language.clone(),
+            target_language,
+            interval: pacer.period(),
+            turn: Arc::default(),
+            shown: Shown::default(),
+        };
+        let mut scan = Scan::new(&selection.monitor, &source_language, Instant::now());
+        let mut reader = crate::capture_read::Reader::new(
+            app.clone(),
+            ocr,
+            &selection,
+            session_id,
+            source_language,
         );
-        let translation_workers = translator.start(stop_rx.clone());
-        let mut last_capture_region: Option<CaptureRegion> = None;
-        let mut notices = crate::pipeline_notices::Notices::new();
 
         let use_persistent = match capture::init_with_device(&selection.monitor, device) {
             Ok(_) => {
@@ -126,16 +140,17 @@ pub(crate) fn launch(
             }
         };
         let mut capture_state = CaptureSessionState::new(use_persistent);
-        // A region taller than one subtitle also holds scene text, credits and
-        // static overlays. See `ocr::BandFilter`.
-        let mut band_filter = crate::ocr::BandFilter::new(interval_ms.into());
+        let whole = selection.physical_local().ok();
+        let mut lanes: Vec<Lane> = Vec::new();
+        let mut seen: Option<AreasSnapshot> = None;
+        let mut remembered = 0u64;
+        let mut changed_at = Instant::now();
 
-        loop {
+        'session: loop {
             if *stop_rx.borrow() {
                 info!("🛑 Stop signal received, exiting loop");
                 break;
             }
-
             if stop_rx.has_changed().unwrap_or(false) {
                 let _ = stop_rx.borrow_and_update();
                 if *stop_rx.borrow() {
@@ -144,72 +159,87 @@ pub(crate) fn launch(
                 }
             }
 
-            let current_capture_region = {
-                let state = app_for_region.state::<AppState>();
-                match state
-                    .current_capture_selection()
-                    .filter(|s| s.monitor == selection.monitor)
-                    .and_then(|s| s.physical_local().ok())
-                {
-                    Some(region) => region,
-                    None => break,
-                }
+            let scan_failure = scan.collect(&app, &translators.shown);
+            // A scan read still under way holds this tick's reads up. That wait
+            // is not the areas' own work and must not slow their pace.
+            let held_up = scan.reading();
+            let (snapshot, bound) = {
+                let state = app.state::<AppState>();
+                let bound = state
+                    .session_anchor()
+                    .is_some_and(|anchor| anchor.monitor == selection.monitor);
+                let snapshot = lock_or_recover(&state.areas).snapshot();
+                (snapshot, bound)
             };
-
-            if last_capture_region
-                .map(|prev| prev != current_capture_region)
-                .unwrap_or(false)
-            {
-                debug!("Capture region changed, clearing recent lines");
-                recognition.reset();
-                translation_manager.forget_recent_lines();
-                activity.interrupt();
-                translator.reset();
-            }
-            last_capture_region = Some(current_capture_region);
-
-            debug!("📸 Capturing region: {:?}", current_capture_region);
+            let Some(whole) = whole.filter(|_| bound) else {
+                break;
+            };
             let frame_started = Instant::now();
+            if seen.as_ref().map(|s| s.revision) != Some(snapshot.revision) {
+                lanes = follow_areas(
+                    lanes,
+                    &snapshot,
+                    &selection,
+                    &translators,
+                    &reading,
+                    &stop_rx,
+                    frame_started,
+                )
+                .await;
+                publish(&app);
+                activity.interrupt();
+                changed_at = frame_started;
+                seen = Some(snapshot.clone());
+            } else if remembered != snapshot.revision
+                && frame_started.saturating_duration_since(changed_at) >= REMEMBER_AFTER
+            {
+                remembered = snapshot.revision;
+                remember(&app, &selection, &snapshot).await;
+            }
+
+            let watching = watch(&lanes, snapshot.full, frame_started);
+            let scanning = snapshot.auto_find && scan.due(frame_started, watching);
             let token = pipeline_clock.next_capture(session_id);
             let region_generation = pipeline_clock.translation_generation();
-            let capture_started = Instant::now();
-            let captured_at = std::time::SystemTime::now();
-            let capture_result = match try_capture(
-                token,
-                &current_capture_region,
-                &selection.monitor,
-                &mut capture_state,
-                &app,
-            ) {
-                CaptureAttemptResult::Success(result) => result,
-                CaptureAttemptResult::RetryAfterDelay => {
-                    recognition.reset();
-                    activity.interrupt();
-                    sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                    continue;
+            // With areas open, their own reads meet the same failure and
+            // recover from it; before the first area only the scan reads.
+            if let Some(error) = scan_failure.filter(|_| lanes.is_empty()) {
+                match reader.failed(&error).await {
+                    crate::capture_read::Read::Recovered => activity.interrupt(),
+                    _ => activity.recognition_failed(token),
                 }
-                CaptureAttemptResult::DisplayChanged => {
-                    let state = app.state::<AppState>();
-                    crate::display_session::invalidate(&app, &state, session_id);
-                    break;
-                }
+            }
+            let target = if scanning {
+                Some(whole)
+            } else {
+                union(lanes.iter().map(|lane| lane.physical))
             };
-            let capture_ms = capture_started.elapsed().as_millis() as u64;
-            #[cfg(feature = "ocr-reader-eval")]
-            if std::env::var_os("MEOWCAL_EVAL_TRACE").is_some()
-                && !crate::reader_eval::visible(&capture_result)
-            {
-                crate::reader_eval::read(
-                    token.capture_id,
-                    captured_at,
-                    capture_started.elapsed(),
-                    None,
-                    &capture_result,
-                );
+            let Some(target) = target else {
+                // No area yet and no scan due: there is nothing to read.
+                activity.observe(token, false);
                 sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
                 continue;
-            }
+            };
 
+            debug!("📸 Capturing region: {:?}", target);
+            let capture_started = Instant::now();
+            let captured_at = std::time::SystemTime::now();
+            let frame =
+                match try_capture(token, &target, &selection.monitor, &mut capture_state, &app) {
+                    CaptureAttemptResult::Success(result) => result,
+                    CaptureAttemptResult::RetryAfterDelay => {
+                        lanes.iter_mut().for_each(Lane::forget_readings);
+                        activity.interrupt();
+                        sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
+                        continue;
+                    }
+                    CaptureAttemptResult::DisplayChanged => {
+                        let state = app.state::<AppState>();
+                        crate::display_session::invalidate(&app, &state, session_id);
+                        break;
+                    }
+                };
+            let capture_ms = capture_started.elapsed().as_millis() as u64;
             if *stop_rx.borrow() {
                 info!("🛑 Stop signal received, aborting current frame");
                 break;
@@ -223,147 +253,142 @@ pub(crate) fn launch(
                 continue;
             }
 
-            let ocr_started = Instant::now();
-            let Some(ocr_result) = crate::session_lifecycle::until_stopped(
-                crate::diagnostic_artifacts::capture(
-                    session_id,
-                    token.capture_id,
-                    &capture_result,
-                    recognition.recognize(&ocr.client, &capture_result),
-                ),
-                &mut stop_rx,
-            )
-            .await
-            else {
-                break;
-            };
-            let ocr_result = match ocr_result {
-                Ok(result) => result,
-                Err((error, what)) => {
-                    warn!("⚠️ {}: {}", what, error);
-                    match ocr.recover(&error, scale_factor).await {
-                        Some(reader) => {
-                            crate::runtime_diagnostics::reader_changed(
-                                session_id,
-                                &reader.observation(),
-                            );
-                            let _ = app.emit(
-                                "session-reader-changed",
-                                serde_json::json!({"sessionId":session_id,
-                                "sourceLanguage":source_language, "recognition":reader}),
-                            );
-                            activity.interrupt();
-                        }
-                        None => activity.recognition_failed(token),
-                    }
-                    sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
-                    continue;
-                }
-            };
-            let ocr_ms = ocr_started.elapsed().as_millis() as u64;
-            #[cfg(feature = "ocr-reader-eval")]
-            crate::reader_eval::read(
-                token.capture_id,
-                captured_at,
-                capture_started.elapsed(),
-                Some(&ocr_result.text),
-                &capture_result,
-            );
             let sample_ms = pacer.observed_interval(frame_started).as_millis() as u64;
-            let previous_period = pacer.period();
-            pacer.observe_work(frame_started.elapsed());
-            if pacer.period() != previous_period {
-                debug!(
-                    session_id,
-                    period_ms = pacer.period().as_millis() as u64,
-                    capture_ms,
-                    ocr_ms,
-                    "pipeline_sampling_calibrated"
-                );
-            }
-
-            if *stop_rx.borrow() || !pipeline_clock.is_current(token) {
-                info!(
-                    session_id,
-                    capture_id = token.capture_id,
-                    "Stale capture, after OCR"
-                );
+            let mut saw_text = false;
+            let mut read_failed = false;
+            // The next read comes sooner when an area needs a second look at
+            // new text, or is about to clear the line it shows.
+            let mut confirming = false;
+            let mut quiet: Option<Duration> = None;
+            // Capture and recognition are the work the pace follows; what
+            // the lines then go through is not.
+            let mut work = Duration::ZERO;
+            for (index, lane) in lanes.iter_mut().enumerate() {
+                // Each area's line is traced under its own capture identity.
+                let token = if index == 0 {
+                    token
+                } else {
+                    pipeline_clock.next_capture(session_id)
+                };
+                let Some(cut) = crop(&frame, (target.x, target.y), lane.physical) else {
+                    continue;
+                };
+                let ocr_started = Instant::now();
+                let read = reader
+                    .read(
+                        lane.readings(),
+                        &cut,
+                        token,
+                        captured_at,
+                        capture_started,
+                        &mut stop_rx,
+                    )
+                    .await;
+                let result = match read {
+                    crate::capture_read::Read::Stopped => break 'session,
+                    crate::capture_read::Read::Skipped => continue,
+                    crate::capture_read::Read::Recovered => {
+                        activity.interrupt();
+                        read_failed = true;
+                        break;
+                    }
+                    crate::capture_read::Read::Failed => {
+                        activity.recognition_failed(token);
+                        read_failed = true;
+                        break;
+                    }
+                    crate::capture_read::Read::Text(result) => result,
+                };
+                work = frame_started.elapsed();
                 if *stop_rx.borrow() {
+                    break 'session;
+                }
+                if !pipeline_clock.is_current(token) {
+                    info!(
+                        session_id,
+                        capture_id = token.capture_id,
+                        "Stale capture, after OCR"
+                    );
+                    read_failed = true;
                     break;
                 }
+                let observed = lane.observe(
+                    result,
+                    &Tick {
+                        token,
+                        region_generation,
+                        started: frame_started,
+                        captured_at,
+                        capture_ms,
+                        ocr_ms: ocr_started.elapsed().as_millis() as u64,
+                        sample_ms,
+                    },
+                    &reading,
+                    &translation_manager,
+                );
+                saw_text |= observed.saw_text;
+                confirming |= observed.confirming;
+                quiet = [quiet, observed.quiet].into_iter().flatten().min();
+                if let Some(line) = observed.new_line {
+                    names.line_added(&line, &stop_rx);
+                }
+            }
+            if read_failed {
+                sleep_until_stopped(pacer.remaining_for(frame_started), &mut stop_rx).await;
                 continue;
             }
-            activity.observe(token, !ocr_result.is_empty());
-            let observed_text = ocr_result.text.trim().to_string();
-            let ocr_result =
-                band_filter.apply_captured(ocr_result, eligibility, frame_started, captured_at);
-            let current_text = if ocr_result.is_empty() {
-                observed_text
-            } else {
-                ocr_result.text.trim().to_string()
-            };
-            let rejection = crate::ocr_gate::classify(&current_text, min_chars, eligibility);
-            let admitted = translator.observe(
-                crate::pipeline_translation::Frame {
-                    token,
-                    region_generation,
-                    text: current_text.clone(),
-                    context_prompt: translation_manager.get_context_prompt(&current_text),
-                    started: frame_started,
-                    capture_ms,
-                    ocr_ms,
-                    sample_ms,
-                },
-                !ocr_result.is_empty() && rejection.is_none(),
-            );
+            if !lanes.is_empty() && !held_up {
+                let previous_period = pacer.period();
+                pacer.observe_work(work);
+                if pacer.period() != previous_period {
+                    debug!(
+                        session_id,
+                        period_ms = pacer.period().as_millis() as u64,
+                        capture_ms,
+                        areas = lanes.len(),
+                        "pipeline_sampling_calibrated"
+                    );
+                }
+            }
+            activity.observe(token, saw_text);
 
-            let quiet_remaining = if ocr_result.is_empty() {
-                debug!(
-                    session_id,
-                    capture_id = token.capture_id,
-                    reason = band_filter.skip_reason(),
-                    "Subtitle band skipped"
+            let now = Instant::now();
+            crate::capture_lane::settle(&app, &mut lanes, now);
+
+            if scanning {
+                scan.start(
+                    &frame,
+                    &reader.session().client,
+                    recognition_mode,
+                    lanes.len(),
+                    now,
                 );
-                let held = band_filter.held_lines();
-                let (busy, left) = translator.quiet_status(frame_started);
-                if let Some(quiet) = notices.quiet_region(session_id, token.capture_id, held, busy)
-                {
-                    translator.emit_if_idle(quiet);
-                }
-                left
-            } else {
-                notices.saw_text();
-                if let Some(rejection) = rejection {
-                    crate::pipeline_ocr::log_rejection(token, rejection, &current_text, min_chars);
-                    let busy = translator.is_busy();
-                    if let Some(notice) =
-                        notices.unreadable_source(session_id, token.capture_id, rejection, busy)
-                    {
-                        translator.emit_if_idle(notice);
-                    }
-                } else {
-                    if translation_manager.record_ocr_line(&current_text) {
-                        names.line_added(&current_text, &stop_rx);
-                    }
-                    if admitted {
-                        notices.translated();
-                        info!("📝 OCR detected ({} chars)", current_text.chars().count());
-                    }
-                }
-                None
-            };
-            let confirming = rejection.is_none() && band_filter.needs_confirmation();
-            let wait = pacer.after_observation(frame_started, confirming, quiet_remaining);
+            }
+
+            let wait = pacer.after_observation(frame_started, confirming, quiet);
             sleep_until_stopped(wait, &mut stop_rx).await;
         }
 
-        drop(recognition);
-        translation_workers.stop().await;
+        for lane in lanes {
+            lane.close().await;
+        }
+        // An edit made after the last tick is still this session's, unless a
+        // replacement session has begun the set anew.
+        let last = {
+            let state = app.state::<AppState>();
+            let areas = lock_or_recover(&state.areas);
+            (areas.session() == own_areas).then(|| areas.snapshot())
+        };
+        if let Some(snapshot) = last.or(seen).filter(|last| last.revision != remembered) {
+            remember(&app, &selection, &snapshot).await;
+        }
         if pipeline_clock.is_session_current(session_id) {
             let stopped_token = pipeline_clock.next_capture(session_id);
             let mut stopped = TranslationPayload::stopped(session_id, stopped_token.capture_id);
-            stopped.update_id = pipeline_clock.next_update();
-            let _ = app.emit("translation-update", stopped);
+            pipeline_clock.send_update(|update| {
+                stopped.update_id = update;
+                let _ = app.emit("translation-update", stopped);
+            });
         }
 
         crate::runtime_diagnostics::end(session_id);
@@ -371,24 +396,4 @@ pub(crate) fn launch(
     });
 
     state.session_lifecycle.monitor(translation_handle);
-}
-
-/// Cloud name detection keeps sending only while the session's cloud settings
-/// stay as they were and its key is still saved. A change takes effect at the
-/// next session; turning it off takes effect on the next line.
-fn cloud_gate(
-    app: &AppHandle,
-    session: &crate::config::TranslationConfig,
-) -> crate::llm::CloudGate {
-    let app = app.clone();
-    let cloud = session.name_cloud.clone();
-    let deletions = crate::name_cloud::secret::deletions();
-    Arc::new(move || {
-        if crate::name_cloud::secret::deletions() != deletions {
-            return false;
-        }
-        let state = app.state::<AppState>();
-        let config = lock_or_recover(&state.config);
-        config.translation.keep_names && config.translation.name_cloud == cloud
-    })
 }

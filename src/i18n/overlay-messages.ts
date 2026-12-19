@@ -51,6 +51,45 @@ export const overlayMessages = {
     en: "Reset subtitle position (or double-click the subtitles)",
     "zh-CN": "复位字幕位置（也可双击字幕）",
   },
+  "overlay.mergePlate": {
+    en: "Show these subtitles together with the nearest ones",
+    "zh-CN": "和最近的字幕合并显示",
+  },
+  "overlay.splitPlate": {
+    en: "Show each area's subtitles on their own",
+    "zh-CN": "拆开，各区域单独显示",
+  },
+  "overlay.addArea": { en: "Add a subtitle area", "zh-CN": "添加字幕区域" },
+  "overlay.showAreas": {
+    en: "Show every subtitle area to move, resize or remove it",
+    "zh-CN": "显示所有字幕区域，可移动、调整或移除",
+  },
+  "overlay.dropMerge": {
+    en: "Release to show these together",
+    "zh-CN": "松手后合并显示",
+  },
+  "overlay.dropApart": {
+    en: "Release to place it here, or drop it on another translation to show them together",
+    "zh-CN": "松手放在这里；拖到另一条译文上可合并显示",
+  },
+  "overlay.removeArea": { en: "Remove this area", "zh-CN": "移除这个区域" },
+  "overlay.drawHint": {
+    en: "Drag over the subtitles. Press Esc to cancel.",
+    "zh-CN": "拖动框住字幕，按 Esc 取消。",
+  },
+  "overlay.finding": { en: "Finding subtitles…", "zh-CN": "正在寻找字幕…" },
+  "overlay.noAreas": { en: "No subtitle area yet", "zh-CN": "还没有字幕区域" },
+  "overlay.suggest.repeatedDelete": {
+    en: "Stop finding subtitles here?",
+    "zh-CN": "以后不在这里找字幕了？",
+  },
+  "overlay.suggest.repeatedDelete.yes": { en: "Stop here", "zh-CN": "不再找" },
+  "overlay.suggest.quietArea": {
+    en: "No subtitles here for a while. Remove this area?",
+    "zh-CN": "这个区域好一阵没字幕了，要移除吗？",
+  },
+  "overlay.suggest.quietArea.yes": { en: "Remove", "zh-CN": "移除" },
+  "overlay.suggest.dismiss": { en: "Not now", "zh-CN": "先不用" },
   "overlay.tip": { en: "Tip:", "zh-CN": "小提示：" },
   "overlay.doubleClickTip": {
     en: "Double-click the subtitles to reset",

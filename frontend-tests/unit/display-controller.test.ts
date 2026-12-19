@@ -42,9 +42,9 @@ afterEach(() => {
 });
 
 it("uses the native display context, including a cleared area on another screen", async () => {
-  expect(await controller.read()).toEqual({ region, captureBorder: false });
-  invoke.mockResolvedValue({ multipleDisplays: false, region: null, captureBorder: true });
-  expect(await controller.read()).toEqual({ region: null, captureBorder: true });
+  expect(await controller.read()).toEqual({ region, lastAreas: false, captureBorder: false });
+  invoke.mockResolvedValue({ region: null, lastAreas: true, captureBorder: true });
+  expect(await controller.read()).toEqual({ region: null, lastAreas: true, captureBorder: true });
 });
 
 it("does not invent a display in browser mode or on discovery failure", async () => {
@@ -67,7 +67,7 @@ it("debounces main-window moves without probing or preparing the engine", async 
   expect(invoke).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(invoke).toHaveBeenCalledExactlyOnceWith("get_display_context");
-  expect(publish).toHaveBeenCalledWith({ region, captureBorder: false });
+  expect(publish).toHaveBeenCalledWith({ region, lastAreas: false, captureBorder: false });
 });
 
 it("requires selection after a display change and never restarts translation", async () => {
@@ -79,6 +79,7 @@ it("requires selection after a display change and never restarts translation", a
     running: false,
     busy: "idle",
     region: null,
+    lastAreas: false,
     captureWarning: null,
     notice: null,
     error: "The display changed. Select the subtitle area again.",

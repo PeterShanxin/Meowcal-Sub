@@ -37,7 +37,7 @@ test("both sides apply immediately, swap on collision, and reset the plate and m
   ).toBeVisible();
   await page.getByRole("listbox").getByRole("option", { name: "Simplified Chinese" }).click();
   await expect(to).toContainText("Japanese");
-  await expect(page.locator("#subtitle-text")).toBeEmpty();
+  await expect(page.locator(".subtitle-text")).toBeEmpty();
   await to.click();
   await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(36);
   await page.getByRole("listbox").getByRole("option", { name: "German" }).click();
@@ -67,7 +67,7 @@ test("clicks on overlay surfaces and real document focus loss dismiss the picker
 }) => {
   const pair = await controls(page);
   await pair.click();
-  await page.locator("#subtitle-container").click();
+  await page.locator(".subtitle-container").click();
   await expect(pair).toBeVisible();
   await pair.click();
   await moveCursor(page, { x: 20, y: 20 });
@@ -111,7 +111,7 @@ test("Chinese picker reports a failed change and honors reduced motion on close"
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const pair = await controls(page, "zh-CN");
-  const line = await page.locator("#subtitle-text").textContent();
+  const line = await page.locator(".subtitle-text").textContent();
   expect(line).toBeTruthy();
   await pair.click();
   await expect(page.getByRole("dialog", { name: "翻译语言" })).toBeVisible();
@@ -123,7 +123,7 @@ test("Chinese picker reports a failed change and honors reduced motion on close"
   );
   await page.getByRole("button", { name: "互换" }).click();
   await expect(page.getByRole("alert")).toContainText("无法启动该源语言的文字识别");
-  await expect(page.locator("#subtitle-text")).toHaveText(line);
+  await expect(page.locator(".subtitle-text")).toHaveText(line);
   await expect(page.getByRole("button", { name: /源语言.*日语/ })).toBeVisible();
   await page.evaluate(() => delete window.nativeLanguageChange);
   await page.getByRole("button", { name: "互换" }).click();
@@ -164,7 +164,7 @@ test("rapid picks keep the final intent while a previous change is pending", asy
     { sessionId: 1, sourceLanguage: "ja-JP", targetLanguage: "fr-FR" },
     { sessionId: 2, sourceLanguage: "es-ES", targetLanguage: "ja-JP" },
   ]);
-  await expect(page.locator("#subtitle-text")).toBeEmpty();
+  await expect(page.locator(".subtitle-text")).toBeEmpty();
   await page.evaluate(() => window.overlayTest.emit("overlay-focus-lost"));
   await expect(pair).toHaveAccessibleName("Spanish to Japanese");
 });

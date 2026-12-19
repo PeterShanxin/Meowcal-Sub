@@ -4,11 +4,14 @@ import { styleMap } from "lit/directives/style-map.js";
 import type { AppSettings } from "./contracts";
 import { subtitlePreview } from "./subtitle-preview";
 import { subtitleTextStyle } from "./subtitle-text";
+import type { PlateInitialPosition } from "./contracts";
+import "./choice-menu";
 
 interface SubtitleStyleActions {
   onFontSize(value: number): void;
   onLightBackground(light: boolean): void;
   onPlateOpacity(percent: number): void;
+  onPlateInitialPosition(position: PlateInitialPosition): void;
 }
 
 export function renderAppearance(
@@ -113,6 +116,32 @@ export function renderAppearance(
               <output>${opacity}%</output>
             </span>
           </label>
+        </fieldset>
+
+        <h2 class="group-label" id="plate-position-title">${t("Subtitle position")}</h2>
+        <fieldset class="list" ?disabled=${disabled} aria-labelledby="plate-position-title">
+          <div class="list-row">
+            <span
+              ><strong>${t("Where subtitles first appear")}</strong
+              ><small>${t("Subtitles you drag stay where you put them.")}</small></span
+            >
+            <meowcal-choice-menu
+              .label=${t("Where subtitles first appear")}
+              .value=${config.plateInitialPosition ?? "below"}
+              .choices=${[
+                { value: "below", name: t("Below the subtitle area") },
+                { value: "above", name: t("Above the subtitle area") },
+                {
+                  value: "cover",
+                  name: t("Over the subtitle area"),
+                  detail: t("Hides the original subtitles"),
+                },
+              ]}
+              ?disabled=${disabled}
+              .onPick=${(value: string) =>
+                actions.onPlateInitialPosition(value as PlateInitialPosition)}
+            ></meowcal-choice-menu>
+          </div>
         </fieldset>
       </div>
     </main>

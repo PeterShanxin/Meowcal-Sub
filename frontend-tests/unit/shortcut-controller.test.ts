@@ -83,17 +83,26 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("global shortcut routing", () => {
-  it("selects on the pointer display and reuses only an existing region", async () => {
+  it("starts afresh from one shortcut and reuses the last areas from the other", async () => {
     const app = setup();
     await app.controller.listen(app.group);
     app.trigger("select");
-    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(false, monitor));
-    app.trigger("continue");
-    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(true, monitor));
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("drawn", monitor));
     expect(app.invoke).toHaveBeenCalledWith("get_translation_shortcut_target");
+    app.trigger("continue");
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("last", monitor));
+    // Finding subtitles changes what a fresh start does, and nothing else.
+    app.snapshot.settings = { ...app.snapshot.settings, findSubtitles: true };
+    app.trigger("select");
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("find", monitor));
+    app.trigger("continue");
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("last", monitor));
     app.noSavedArea();
     app.trigger("continue");
-    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith(false, monitor));
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("find", monitor));
+    app.snapshot.settings = { ...app.snapshot.settings, findSubtitles: false };
+    app.trigger("continue");
+    await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("drawn", monitor));
     app.group.dispose();
     expect(app.stop).toHaveBeenCalledOnce();
   });

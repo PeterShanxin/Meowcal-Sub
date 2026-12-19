@@ -10,8 +10,12 @@ impl Translator {
         if queue.is_busy() || !self.clock.is_session_current(self.session_id) {
             return;
         }
-        payload.update_id = self.clock.next_update();
-        if let Err(error) = self.app.emit("translation-update", payload) {
+        payload.area_id = Some(self.area);
+        let sent = self.clock.send_update(|update| {
+            payload.update_id = update;
+            self.app.emit("translation-update", payload)
+        });
+        if let Err(error) = sent {
             warn!(%error, "Failed to emit subtitle notice");
         }
     }
@@ -89,9 +93,12 @@ impl Translator {
                         result.total_ms =
                             now.saturating_duration_since(job.frame.started).as_millis() as u64;
                         result.cue_id = job.cue_id;
-                        result.update_id = self.clock.next_update();
+                        result.area_id = Some(self.area);
                         let translated =
                             result.display_state == TranslationDisplayState::Translated;
+                        if translated {
+                            self.shown.add(&result.translated);
+                        }
                         result.slow =
                             translated && crate::pipeline_deadline::is_slow(result.model_ms);
                         info!(
@@ -133,7 +140,10 @@ impl Translator {
                                 None,
                             );
                         }
-                        let outcome = self.app.emit("translation-update", result);
+                        let outcome = self.clock.send_update(|update| {
+                            result.update_id = update;
+                            self.app.emit("translation-update", result)
+                        });
                         if translated {
                             let (status, code) = if outcome.is_ok() {
                                 ("sent", None)
@@ -154,8 +164,11 @@ impl Translator {
                     }
                     Some(Display::Clear) => {
                         let mut payload = TranslationPayload::no_subtitle_text(self.session_id, 0);
-                        payload.update_id = self.clock.next_update();
-                        let _ = self.app.emit("translation-update", payload);
+                        payload.area_id = Some(self.area);
+                        self.clock.send_update(|update| {
+                            payload.update_id = update;
+                            let _ = self.app.emit("translation-update", payload);
+                        });
                     }
                     None => {}
                 }

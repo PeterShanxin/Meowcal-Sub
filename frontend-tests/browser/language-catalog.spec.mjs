@@ -5,7 +5,7 @@ import { subtitleCatalog } from "../subtitle-catalog.ts";
 test("Home shows the stored pair during a catalog failure and resolves it on refresh", async ({
   page,
 }) => {
-  const pair = { sourceLanguage: "zh-Hant", targetLanguage: "en" };
+  const pair = { sourceLanguage: "zh-Hant", targetLanguage: "en", findSubtitles: false };
   let writes = 0;
   let fail = true;
   let release;

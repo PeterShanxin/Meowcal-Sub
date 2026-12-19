@@ -138,7 +138,7 @@ try {
      invoke('set_capture_region',$regionJson),
      invoke('save_settings',{settings,editedOverlayFields:['fontSize'],preserveLanguages:true})
    ]);
-   await invoke('start_translation');
+   await invoke('start_translation',{areas:'drawn'});
    for(let i=0;i<30&&!updates.some(x=>x.displayState==='translated'&&/Good morning/i.test(x.original));i++) await new Promise(r=>setTimeout(r,1000));
    return {running:await invoke('is_translation_running'),updates};
  } finally {unlisten();}

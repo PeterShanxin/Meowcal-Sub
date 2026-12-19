@@ -193,8 +193,11 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
     title: homeGreeting(),
     description: "",
     action: "start",
-    actionLabel: t("Select subtitle area"),
-    actionIcon: "area",
+    // With finding on, Start needs no area. With it off, the area comes first.
+    actionLabel: snapshot.settings.findSubtitles
+      ? t("Start translation")
+      : t("Select subtitle area"),
+    actionIcon: snapshot.settings.findSubtitles ? "play" : "area",
     actionDisabled: snapshot.busy !== "idle",
     supportLine: "",
     supportTone: "success",

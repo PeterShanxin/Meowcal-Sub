@@ -6,7 +6,12 @@ export type SettingsSaveState = { kind: "idle" | "saving" } | { kind: "error"; m
 export type HomeOverlayPatch = Partial<
   Pick<
     AppSettings["overlay"],
-    "fontSize" | "plateOpacity" | "lightBackground" | "showInScreenCapture" | "showDiagnostics"
+    | "fontSize"
+    | "plateOpacity"
+    | "plateInitialPosition"
+    | "lightBackground"
+    | "showInScreenCapture"
+    | "showDiagnostics"
   >
 >;
 type SettingsWrite = Pending<AppSettings> & { overlayRevision: number };

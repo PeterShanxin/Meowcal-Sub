@@ -8,7 +8,6 @@
 // The overlay is a fullscreen transparent window that is click-through.
 // =============================================================================
 
-use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tracing::{debug, info};
 
@@ -23,30 +22,6 @@ pub mod preparation;
 pub mod settings;
 pub mod window_capture;
 pub mod window_focus;
-
-// =============================================================================
-// OVERLAY PAYLOADS (sent to frontend)
-// =============================================================================
-
-/// Payload for updating the overlay region
-#[derive(Clone, Serialize)]
-pub struct OverlayRegionPayload {
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
-}
-
-impl From<&CaptureRegion> for OverlayRegionPayload {
-    fn from(region: &CaptureRegion) -> Self {
-        Self {
-            x: region.x,
-            y: region.y,
-            width: region.width,
-            height: region.height,
-        }
-    }
-}
 
 // =============================================================================
 // OVERLAY FUNCTIONS
@@ -199,7 +174,7 @@ pub async fn show_overlay(app: &AppHandle, selection: &CaptureSelection) -> Resu
 
     window_focus::allow_interaction(&window)?;
 
-    update_overlay_region(app, &selection.region)?;
+    crate::capture_area_commands::publish(app);
     // Emit visibility event
     app.emit("overlay-visibility", true)
         .map_err(|e| format!("Failed to emit visibility event: {}", e))?;
@@ -221,22 +196,6 @@ pub fn hide_overlay(app: &AppHandle) -> Result<(), String> {
         .map_err(|e| format!("Failed to hide overlay: {}", e))?;
 
     info!("✅ Overlay hidden");
-    Ok(())
-}
-
-/// Update the overlay with the current capture region
-///
-/// This tells the overlay where to draw the border and position subtitles
-pub fn update_overlay_region(app: &AppHandle, region: &CaptureRegion) -> Result<(), String> {
-    let payload = OverlayRegionPayload::from(region);
-
-    app.emit("overlay-update-region", payload)
-        .map_err(|e| format!("Failed to emit region update: {}", e))?;
-
-    debug!(
-        "📍 Overlay region updated: ({}, {}) {}x{}",
-        region.x, region.y, region.width, region.height
-    );
     Ok(())
 }
 

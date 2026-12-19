@@ -86,6 +86,7 @@ exist for anyone who did not write it.
 | [0012](0012-downloadable-ocr-recognizer-packs.md) | Accepted | Downloadable PP-OCRv5 recognizer packs and Automatic reader choice |
 | [0013](0013-runtime-diagnostics-and-opt-in-usage.md) | Accepted | Text-free Runtime Diagnostics for feedback and opt-in usage statistics |
 | [0014](0014-session-name-table.md) | Accepted | Session name table instead of a context prompt, with optional bring-your-own-key detection |
+| [0015](0015-multi-area-capture.md) | Accepted | One session reads several subtitle areas it finds itself, alongside areas the user draws |
 
 ## Superseded direction
 

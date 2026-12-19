@@ -3,10 +3,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  /* Centres the heading-to-actions block (about 250px) between the title bar and
+  /* Centres the heading-to-switch block (about 290px) between the title bar and
      navigation from the window height alone, so toasts, notes and longer headings
      never move it. */
-  padding: max(24px, calc(50vh - 163px)) clamp(24px, 9vw, 64px) 24px;
+  padding: max(24px, calc(50vh - 183px)) clamp(24px, 9vw, 64px) 24px;
   text-align: left;
 }
 
@@ -90,24 +90,36 @@
 }
 
 /* Side by side at 1 : 1.2 while both labels fit in full; otherwise one per row. */
-.has-saved-area .primary-button {
+.has-last-areas .primary-button {
   flex: 1 1 0;
   min-width: max-content;
   padding-inline: 12px;
 }
 
-.has-saved-area .home-saved-action {
+.has-last-areas .home-action {
   flex-grow: 1.2;
 }
 
-/* Beside the saved-area start, choosing a new area is the lesser action. */
-.has-saved-area .home-action {
+/* Beside Start, bringing back the last areas is the lesser action. */
+.has-last-areas .home-last-action {
   color: var(--text-1);
   background: var(--surface-2);
 }
 
-.has-saved-area .home-action:hover:not(:disabled) {
+.has-last-areas .home-last-action:hover:not(:disabled) {
   background: color-mix(in srgb, var(--surface-2) 82%, var(--text-1));
+}
+
+/* One quiet line saying how Start will find subtitles, with a way to change it. */
+.home-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 12px 0 0;
+  color: var(--text-3);
+  font-size: var(--type-caption);
 }
 
 @media (min-width: 560px) {
@@ -201,7 +213,7 @@
 }
 
 @media (max-width: 360px) {
-  .has-saved-area .primary-button {
+  .has-last-areas .primary-button {
     flex: 1 0 100%;
     min-width: 0;
   }

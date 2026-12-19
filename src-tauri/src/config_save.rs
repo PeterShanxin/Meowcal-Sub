@@ -203,6 +203,9 @@ fn preserve_app_owned(on_disk: &AppConfig, config: &mut AppConfig) {
     if config.last_capture_region.is_none() {
         config.last_capture_region = on_disk.last_capture_region;
     }
+    if config.last_areas.is_none() {
+        config.last_areas = on_disk.last_areas.clone();
+    }
     if config.last_capture_scale_factor.is_none() {
         config.last_capture_scale_factor = on_disk.last_capture_scale_factor;
     }

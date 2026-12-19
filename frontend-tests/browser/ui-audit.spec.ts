@@ -508,9 +508,19 @@ test("the Settings section list switches content, sits beside the pane, and wrap
     "Engine",
     "Privacy",
     "Logs",
+    "Help",
     "About",
   ]);
   const current = list.locator('[aria-current="page"]');
+  // Help lists the feature guides; each opens its tour.
+  await list.getByRole("button", { name: "Help", exact: true }).click();
+  await page.getByRole("button", { name: "Watch: Several subtitle areas" }).click();
+  const tour = page.locator("dialog.feature-tour");
+  await expect(tour.getByRole("heading")).toHaveText("Subtitles in two places? Add an area");
+  await expect(tour.locator(".tour-scene")).toBeVisible();
+  await tour.getByRole("button", { name: "Skip" }).click();
+  await expect(tour).toBeHidden();
+  await list.getByRole("button", { name: "General", exact: true }).click();
   await expect(current).toHaveText("General");
   await expect(page.getByRole("combobox", { name: /^App language/ })).toBeVisible();
 

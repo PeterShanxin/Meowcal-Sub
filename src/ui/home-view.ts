@@ -40,11 +40,12 @@ export function renderToastMessage(text: string, snapshot: UiSnapshot) {
 interface HomeActions {
   onInstallReader(): void;
   onDismissReader(): void;
-  onCaptureBorderAcknowledged(): void;
+  onHintAcknowledged(): void;
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
   onStartSaved(): void;
+  onFindSettings(): void;
   onReport(): void;
   onStopAndRepair(): void;
 }
@@ -117,10 +118,12 @@ export function renderHome(
   const selecting = snapshot.busy === "selecting";
   const busy = presentation.actionIcon === "spinner";
   const locked = snapshot.settingsRead !== "ready" || (!selecting && isSessionLocked(snapshot));
-  const hasSavedArea = presentation.action === "start" && snapshot.region !== null;
+  const starting = presentation.action === "start";
+  const finds = snapshot.settings.findSubtitles;
+  const hasLastAreas = starting && snapshot.lastAreas === true;
   const shortcuts = snapshot.shortcuts?.active ? snapshot.shortcuts.config : null;
   const primaryShortcut =
-    presentation.action === "start" && !selecting
+    starting && !selecting
       ? shortcuts?.selectArea
       : presentation.action === "stop"
         ? shortcuts?.startSaved
@@ -182,7 +185,7 @@ export function renderHome(
               </p>`
             : nothing
         }
-        <div class=${hasSavedArea ? "home-actions has-saved-area" : "home-actions"}>
+        <div class=${hasLastAreas ? "home-actions has-last-areas" : "home-actions"}>
           <button
             class="primary-button home-action"
             type="button"
@@ -194,8 +197,32 @@ export function renderHome(
             <span>${presentation.actionLabel}</span>
             ${primaryShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${primaryShortcut}</kbd>` : nothing}
           </button>
-          ${hasSavedArea ? html`<button class="primary-button home-saved-action" type="button" @click=${actions.onStartSaved} aria-keyshortcuts=${shortcuts?.startSaved.replace("Ctrl+", "Control+") ?? nothing} ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}>${icon("play")}<span>${t("Start with saved area")}</span>${shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.startSaved}</kbd>` : nothing}</button>` : nothing}
+          ${
+            hasLastAreas
+              ? html`<button
+                  class="primary-button home-last-action"
+                  type="button"
+                  @click=${actions.onStartSaved}
+                  aria-keyshortcuts=${shortcuts?.startSaved.replace("Ctrl+", "Control+") ?? nothing}
+                  ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}
+                >
+                  ${icon("area")}<span>${t("Use last areas")}</span>
+                  ${shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.startSaved}</kbd>` : nothing}
+                </button>`
+              : nothing
+          }
         </div>
+        ${
+          starting
+            ? html`<p class="home-mode">
+                ${finds ? t("Finding subtitles automatically") : t("Drawing the subtitle area yourself")}
+                <span aria-hidden="true">·</span>
+                <button type="button" class="link-button" @click=${actions.onFindSettings}>
+                  ${finds ? t("Change") : t("Try automatic finding (Beta)")}
+                </button>
+              </p>`
+            : nothing
+        }
         ${
           showsCaptureBorderHint(snapshot)
             ? html`<p class="support-line capture-border-hint" role="status">
@@ -207,7 +234,7 @@ export function renderHome(
                   class="link-button"
                   @click=${() => {
                     acknowledgeCaptureBorderHint();
-                    actions.onCaptureBorderAcknowledged();
+                    actions.onHintAcknowledged();
                   }}
                 >
                   ${t("Got it")}

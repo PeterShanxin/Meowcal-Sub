@@ -25,6 +25,7 @@ mod line_geometry;
 mod preprocessing;
 mod reader;
 mod recognition_mode;
+pub mod scout;
 mod subtitle_confidence;
 mod text_cleanup;
 
