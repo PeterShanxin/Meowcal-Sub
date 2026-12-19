@@ -4,8 +4,6 @@
 //! area cannot clear another area's line and a busy one cannot starve it. The
 //! areas share the capture, the recogniser and the translation engine.
 
-use crate::app_state::AppState;
-use crate::capture_area_commands::{suggest, AreaSuggestion};
 use crate::capture_areas::{Area, AreaId, AreaOrigin, AreasSnapshot};
 use crate::capture_target::CaptureSelection;
 use crate::config::CaptureRegion;
@@ -14,20 +12,13 @@ use crate::ocr::{BandFilter, OcrResult};
 use crate::pipeline_notices::Notices;
 use crate::pipeline_session::PipelineToken;
 use crate::pipeline_translation::{Frame, TranslationWorkers, Translator, TranslatorSession};
-use crate::sync_utils::lock_or_recover;
 use crate::translation_eligibility::Eligibility;
 use std::time::{Duration, Instant, SystemTime};
-use tauri::{AppHandle, Manager};
+
+mod settle;
+pub(crate) use settle::settle;
 use tokio::sync::watch;
 use tracing::{debug, info, warn};
-
-/// A found area that never showed a subtitle was a wrong guess.
-const WRONG_GUESS_AFTER: Duration = Duration::from_secs(12);
-/// A found area whose subtitles stopped this long ago is removed. Meowcal
-/// finds it again when they come back.
-const FOUND_QUIET_AFTER: Duration = Duration::from_secs(120);
-/// A drawn area this long without subtitles is worth asking the user about.
-const DRAWN_QUIET_AFTER: Duration = Duration::from_secs(90);
 
 /// The settings every area of a session reads with.
 pub(crate) struct Reading {
@@ -48,19 +39,6 @@ pub(crate) struct Tick {
     pub sample_ms: u64,
 }
 
-/// What the capture loop should do about an area that has gone quiet.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Quiet {
-    No,
-    /// Remove a found area. `wrong_guess` also keeps Meowcal from finding the
-    /// same spot again in this session.
-    Retire {
-        wrong_guess: bool,
-    },
-    /// Ask the user whether a drawn area is still needed.
-    Ask,
-}
-
 pub(crate) struct Lane {
     pub id: AreaId,
     pub region: CaptureRegion,
@@ -76,6 +54,13 @@ pub(crate) struct Lane {
     since: Instant,
     spoke_at: Option<Instant>,
     asked: bool,
+    /// Found and not shown yet; see `settle`.
+    pending: bool,
+    /// The first line read while pending, and when.
+    first: Option<(String, Instant)>,
+    /// A later line read differently: this is a subtitle.
+    changed: bool,
+    last_line: Option<String>,
 }
 
 impl Lane {
@@ -87,7 +72,7 @@ impl Lane {
         stop: watch::Receiver<bool>,
         now: Instant,
     ) -> Self {
-        let translator = Translator::new(session, area.id);
+        let translator = Translator::new(session, area.id, area.pending);
         let workers = translator.start(stop);
         Self {
             id: area.id,
@@ -104,6 +89,10 @@ impl Lane {
             since: now,
             spoke_at: None,
             asked: false,
+            pending: area.pending,
+            first: None,
+            changed: false,
+            last_line: None,
         }
     }
 
@@ -118,6 +107,10 @@ impl Lane {
         now: Instant,
     ) {
         self.origin = area.origin;
+        if self.pending && !area.pending {
+            self.pending = false;
+            self.translator.reveal();
+        }
         if self.region == area.region {
             return;
         }
@@ -135,6 +128,7 @@ impl Lane {
         self.since = now;
         self.spoke_at = None;
         self.asked = false;
+        (self.first, self.changed, self.last_line) = (None, false, None);
     }
 
     /// This area's recent readings, for the session's reader.
@@ -244,6 +238,7 @@ impl Lane {
         if admitted {
             // A new line, not the same text read again: the area is alive.
             self.spoke_at = Some(tick.started);
+            self.heard(&text, tick.started);
             self.notices.translated();
             info!(
                 area = self.id,
@@ -252,32 +247,6 @@ impl Lane {
             );
         }
         observed
-    }
-
-    /// Whether this area has been without subtitles long enough to act on.
-    /// `kept` is true when the user gave the area's plate a place or merged
-    /// it; such an area is not removed behind their back.
-    pub(crate) fn quiet(&mut self, now: Instant, kept: bool) -> Quiet {
-        let silent = now.saturating_duration_since(self.spoke_at.unwrap_or(self.since));
-        let verdict = quiet_verdict(self.origin, self.spoke_at.is_some(), silent, kept);
-        if verdict == Quiet::Ask && std::mem::replace(&mut self.asked, true) {
-            return Quiet::No;
-        }
-        verdict
-    }
-}
-
-/// What a silence of `silent` means for an area; a drawn area is asked about
-/// once, which the caller tracks.
-fn quiet_verdict(origin: AreaOrigin, spoke: bool, silent: Duration, kept: bool) -> Quiet {
-    match origin {
-        AreaOrigin::Found if kept => Quiet::No,
-        AreaOrigin::Found if !spoke && silent >= WRONG_GUESS_AFTER => {
-            Quiet::Retire { wrong_guess: true }
-        }
-        AreaOrigin::Found if silent >= FOUND_QUIET_AFTER => Quiet::Retire { wrong_guess: false },
-        AreaOrigin::Drawn if silent >= DRAWN_QUIET_AFTER => Quiet::Ask,
-        _ => Quiet::No,
     }
 }
 
@@ -326,59 +295,4 @@ pub(crate) async fn follow_areas(
         lane.close().await;
     }
     next
-}
-
-/// Remove the found areas whose subtitles are gone, and ask about a drawn
-/// area that has shown none for a long time.
-pub(crate) fn retire_quiet(app: &AppHandle, lanes: &mut [Lane], now: Instant) {
-    let state = app.state::<AppState>();
-    for lane in lanes {
-        let kept = lock_or_recover(&state.areas).is_kept(lane.id);
-        match lane.quiet(now, kept) {
-            Quiet::No => {}
-            Quiet::Retire { wrong_guess } => {
-                info!(area = lane.id, wrong_guess, "Found subtitle area retired");
-                lock_or_recover(&state.areas).retire_found(lane.id, wrong_guess, now);
-            }
-            Quiet::Ask => suggest(app, AreaSuggestion::QuietArea { id: lane.id }),
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_found_area_the_user_placed_or_merged_is_never_removed() {
-        let long = FOUND_QUIET_AFTER * 2;
-        assert_eq!(
-            quiet_verdict(AreaOrigin::Found, false, long, true),
-            Quiet::No
-        );
-        assert_eq!(
-            quiet_verdict(AreaOrigin::Found, true, long, true),
-            Quiet::No
-        );
-    }
-
-    #[test]
-    fn an_untouched_found_area_goes_when_it_never_spoke_or_fell_silent() {
-        assert_eq!(
-            quiet_verdict(AreaOrigin::Found, false, WRONG_GUESS_AFTER, false),
-            Quiet::Retire { wrong_guess: true }
-        );
-        assert_eq!(
-            quiet_verdict(AreaOrigin::Found, true, WRONG_GUESS_AFTER, false),
-            Quiet::No
-        );
-        assert_eq!(
-            quiet_verdict(AreaOrigin::Found, true, FOUND_QUIET_AFTER, false),
-            Quiet::Retire { wrong_guess: false }
-        );
-        assert_eq!(
-            quiet_verdict(AreaOrigin::Drawn, false, DRAWN_QUIET_AFTER, false),
-            Quiet::Ask
-        );
-    }
 }

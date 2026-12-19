@@ -193,3 +193,38 @@ fn standalone_minus_and_word_changes_still_make_distinct_cues() {
         );
     }
 }
+
+#[test]
+fn an_unshown_area_keeps_back_its_newest_recent_line_and_shows_it_first() {
+    let start = Instant::now();
+    let ms = Duration::from_millis;
+    let mut queue = SubtitleQueue::new(ms(125));
+    admit(&mut queue, "First", start, 1);
+    let first = queue.next_job(start + ms(200)).unwrap();
+    finish(&mut queue, &first, start + ms(600));
+    queue.keep_back(start + ms(700));
+    // The next line is still being translated: the first one stays.
+    admit(&mut queue, "Second", start + ms(2_000), 10);
+    let second = queue.next_job(start + ms(2_200)).unwrap();
+    queue.keep_back(start + ms(2_300));
+    // The area is shown now. The line that led up to this one comes first
+    // and keeps its reading time.
+    assert_eq!(shown(&mut queue, start + ms(2_400)), (1, "First".into()));
+    finish(&mut queue, &second, start + ms(2_600));
+    assert!(queue.next_display(start + ms(2_700)).is_none());
+    assert_eq!(shown(&mut queue, start + ms(4_000)), (2, "Second".into()));
+
+    // Two finished lines: only the newer is worth keeping. Left long enough,
+    // neither is.
+    let mut queue = SubtitleQueue::new(ms(125));
+    admit(&mut queue, "First", start, 1);
+    let first = queue.next_job(start + ms(200)).unwrap();
+    finish(&mut queue, &first, start + ms(600));
+    admit(&mut queue, "Second", start + ms(2_000), 10);
+    let second = queue.next_job(start + ms(2_200)).unwrap();
+    finish(&mut queue, &second, start + ms(2_600));
+    queue.keep_back(start + ms(2_700));
+    assert_eq!(queue.stats(start + ms(2_700)).depth, 1);
+    queue.keep_back(start + Duration::from_secs(9));
+    assert_eq!(queue.stats(start + Duration::from_secs(9)).depth, 0);
+}

@@ -5,6 +5,10 @@
 //! user's edits win: an adjusted area is never moved or retired again, and a
 //! deleted area keeps Meowcal from finding the same spot for a while.
 //!
+//! A found area starts `pending`: it is read and translated, and shown only
+//! once its text has changed, which is what tells a subtitle from a title, a
+//! menu or a watermark.
+//!
 //! Each area shows its translation on a plate. Areas that share a plate id
 //! share one floating window. Coordinates are logical and monitor-local, the
 //! same space as `CaptureSelection::region`.
@@ -17,8 +21,10 @@ pub type AreaId = u32;
 
 /// More areas than this cost more recognition time than one interval holds.
 pub const MAX_AREAS: usize = 6;
-/// Areas Meowcal may add by itself. The user can still draw up to `MAX_AREAS`.
-pub const MAX_FOUND: usize = 3;
+/// Found areas that may wait, unshown, for their text to change.
+pub const PENDING_SLOTS: usize = 2;
+/// Spots remembered for having shown text once.
+const GLIMPSES: usize = 8;
 /// Smallest side the overlay lets the user drag an area to.
 /// The least growth worth restarting a found area for.
 const GROW_STEP: i32 = 16;
@@ -50,6 +56,9 @@ pub struct Area {
     pub region: CaptureRegion,
     pub origin: AreaOrigin,
     pub plate: u32,
+    /// Found, and not shown yet: its text has not changed so far.
+    #[serde(skip)]
+    pub pending: bool,
 }
 
 /// Where the user dragged a plate, in the overlay's logical pixels.
@@ -110,6 +119,10 @@ pub struct AreaSet {
     pins: Vec<PlatePin>,
     dismissed: Vec<Dismissal>,
     auto_find: bool,
+    /// Most found areas shown at once.
+    found_limit: usize,
+    /// Spots a pending area was set aside from, with the one line it read.
+    glimpses: Vec<(CaptureRegion, String)>,
     next_id: u32,
     revision: u64,
     session: u64,
@@ -124,12 +137,24 @@ impl AreaSet {
     /// Start a session. `restored` are the areas of the previous session when
     /// the user chose to use them; they count as drawn, because keeping them was
     /// the user's choice.
-    pub fn begin(&mut self, restored: &[(CaptureRegion, u32)], pins: &[PlatePin], auto_find: bool) {
+    /// `found_limit` is the most found areas shown at once; `0` leaves only
+    /// `MAX_AREAS`.
+    pub fn begin(
+        &mut self,
+        restored: &[(CaptureRegion, u32)],
+        pins: &[PlatePin],
+        auto_find: bool,
+        found_limit: u32,
+    ) {
         let revision = self.revision + 1;
         *self = Self {
             revision,
             session: self.session + 1,
             auto_find,
+            found_limit: match found_limit {
+                0 => MAX_AREAS,
+                limit => (limit as usize).min(MAX_AREAS),
+            },
             ..Self::default()
         };
         for &(region, plate) in restored.iter().take(MAX_AREAS) {
@@ -142,6 +167,7 @@ impl AreaSet {
                     region,
                     origin: AreaOrigin::Drawn,
                     plate,
+                    pending: false,
                 });
             }
         }
@@ -160,7 +186,15 @@ impl AreaSet {
             .collect();
     }
 
+    /// The areas the user has: every one but those still pending.
     pub fn snapshot(&self) -> AreasSnapshot {
+        let mut snapshot = self.read();
+        snapshot.areas.retain(|area| !area.pending);
+        snapshot
+    }
+
+    /// Every area the session reads, pending ones too.
+    pub fn read(&self) -> AreasSnapshot {
         AreasSnapshot {
             revision: self.revision,
             auto_find: self.auto_find,
@@ -192,8 +226,10 @@ impl AreaSet {
         if !sized(region) {
             return Err(AreaError::Invalid);
         }
+        // An area the user draws takes the place of one that only waits.
         if self.areas.len() >= MAX_AREAS {
-            return Err(AreaError::Limit);
+            let waiting = self.areas.iter().position(|area| area.pending);
+            self.areas.remove(waiting.ok_or(AreaError::Limit)?);
         }
         Ok(self.push(region, AreaOrigin::Drawn))
     }
@@ -207,6 +243,7 @@ impl AreaSet {
         if area.region != region || area.origin != AreaOrigin::Drawn {
             area.region = region;
             area.origin = AreaOrigin::Drawn;
+            area.pending = false;
             self.revision += 1;
         }
         Ok(())
@@ -278,6 +315,7 @@ impl AreaSet {
             region,
             origin,
             plate: self.next_id,
+            pending: origin == AreaOrigin::Found,
         });
         self.revision += 1;
         self.next_id

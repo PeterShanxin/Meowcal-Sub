@@ -1,22 +1,24 @@
 //! The areas Meowcal adds, resizes and removes on its own.
 
 use super::{
-    overlap, sized, AreaId, AreaOrigin, AreaSet, CROWDING, GROW_STEP, MAX_AREAS, MAX_FOUND,
+    overlap, sized, AreaId, AreaOrigin, AreaSet, CROWDING, GLIMPSES, GROW_STEP, MAX_AREAS,
+    PENDING_SLOTS, SAME_SPOT,
 };
 use crate::config::CaptureRegion;
 use std::time::Instant;
 
 impl AreaSet {
-    /// Add an area Meowcal found, unless the user's choices or the limits say no.
-    pub fn offer_found(&mut self, region: CaptureRegion, now: Instant) -> Option<AreaId> {
-        let found = self
-            .areas
-            .iter()
-            .filter(|area| area.origin == AreaOrigin::Found)
-            .count();
+    /// Add an area Meowcal found, unless the user's choices or the limits say
+    /// no. Text that was seen to change is a subtitle and is shown at once;
+    /// anything else waits, read but unshown, until it changes.
+    pub fn offer_found(
+        &mut self,
+        region: CaptureRegion,
+        lively: bool,
+        now: Instant,
+    ) -> Option<AreaId> {
         if !self.auto_find
             || !sized(region)
-            || found >= MAX_FOUND
             || self.areas.len() >= MAX_AREAS
             || self.is_dismissed(region, now)
             || self
@@ -26,7 +28,54 @@ impl AreaSet {
         {
             return None;
         }
-        Some(self.push(region, AreaOrigin::Found))
+        let shown = lively && self.found(false) < self.found_limit;
+        if !shown && self.found(true) >= PENDING_SLOTS {
+            return None;
+        }
+        let id = self.push(region, AreaOrigin::Found);
+        if shown {
+            self.areas.last_mut()?.pending = false;
+        }
+        Some(id)
+    }
+
+    fn found(&self, pending: bool) -> usize {
+        self.areas
+            .iter()
+            .filter(|area| area.origin == AreaOrigin::Found && area.pending == pending)
+            .count()
+    }
+
+    /// The pending area at a place whose text was seen to change.
+    pub fn pending_at(&self, region: CaptureRegion) -> Option<AreaId> {
+        self.areas
+            .iter()
+            .find(|area| area.pending && overlap(area.region, region) >= CROWDING)
+            .map(|area| area.id)
+    }
+
+    /// Show a pending area: its text changed, so it is a subtitle. When every
+    /// place for a found area is taken it stays unshown and is read on.
+    pub fn confirm(&mut self, id: AreaId) -> bool {
+        let room = self.found(false) < self.found_limit;
+        match self.area_mut(id) {
+            Ok(area) if area.pending && room => {
+                area.pending = false;
+                self.revision += 1;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The line read here before a found area was taken away. Text that
+    /// shows here again and reads differently is a subtitle that comes and
+    /// goes.
+    pub fn glimpse(&self, region: CaptureRegion) -> Option<&str> {
+        self.glimpses
+            .iter()
+            .find(|(spot, _)| overlap(*spot, region) >= SAME_SPOT)
+            .map(|(_, line)| line.as_str())
     }
 
     /// Resize a found area that the user has not touched.
@@ -72,15 +121,24 @@ impl AreaSet {
         self.refit_found(id, grown)
     }
 
-    /// Retire a found area whose subtitles stopped. A drawn area stays. A
-    /// `wrong_guess` never showed a subtitle, so the spot is not found again in
-    /// this session.
-    pub fn retire_found(&mut self, id: AreaId, wrong_guess: bool, now: Instant) -> bool {
+    /// Take away a found area that fell silent or whose text never changed;
+    /// a drawn area stays. `line` is the last line it read and is remembered
+    /// with the spot. An area that read nothing was a wrong guess, and the
+    /// spot is not found again in this session.
+    pub fn retire_found(&mut self, id: AreaId, line: Option<String>, now: Instant) -> bool {
         match self.index(id) {
             Ok(index) if self.areas[index].origin == AreaOrigin::Found => {
-                let area = self.areas.remove(index);
-                if wrong_guess {
-                    self.ignore_spot(area.region, now);
+                let region = self.areas.remove(index).region;
+                match line {
+                    Some(line) => {
+                        self.glimpses
+                            .retain(|(spot, _)| overlap(*spot, region) < SAME_SPOT);
+                        if self.glimpses.len() >= GLIMPSES {
+                            self.glimpses.remove(0);
+                        }
+                        self.glimpses.push((region, line));
+                    }
+                    None => self.ignore_spot(region, now),
                 }
                 self.drop_unused_pins();
                 self.revision += 1;

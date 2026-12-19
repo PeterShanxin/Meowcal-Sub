@@ -90,7 +90,7 @@ mod tests {
     #[test]
     fn a_session_round_trips_its_areas_plates_and_pins() {
         let mut set = AreaSet::default();
-        set.begin(&[], &[], true);
+        set.begin(&[], &[], true, 0);
         let top = set
             .add_drawn(CaptureRegion::new(300, 40, 1000, 120))
             .unwrap();
@@ -109,7 +109,7 @@ mod tests {
         assert_eq!(read, saved);
 
         let mut next = AreaSet::default();
-        next.begin(&read.restored(), &read.pins, false);
+        next.begin(&read.restored(), &read.pins, false, 0);
         let snapshot = next.snapshot();
         assert_eq!(snapshot.areas.len(), 2);
         assert!(snapshot.areas.iter().all(|area| area.plate == low));
@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn a_session_that_found_nothing_keeps_the_earlier_areas() {
         let mut set = AreaSet::default();
-        set.begin(&[], &[], true);
+        set.begin(&[], &[], true, 0);
         assert_eq!(SavedAreas::of_session(&monitor(), &set.snapshot()), None);
     }
 

@@ -277,13 +277,13 @@ mod tests {
         let now = Instant::now();
         let spot = CaptureRegion::new(300, 900, 1000, 120);
         let first = lock_or_recover(&state.areas)
-            .offer_found(spot, now)
+            .offer_found(spot, true, now)
             .unwrap();
         let remove = |id| edit(serde_json::json!({"kind": "remove", "id": id}));
         assert_eq!(apply(&state, &anchor, remove(first), now), Ok(None));
         let later = now + std::time::Duration::from_secs(90);
         let second = lock_or_recover(&state.areas)
-            .offer_found(spot, later)
+            .offer_found(spot, true, later)
             .unwrap();
         assert_eq!(
             apply(&state, &anchor, remove(second), later),

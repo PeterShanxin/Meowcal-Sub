@@ -109,7 +109,8 @@ impl AppState {
         auto_find: bool,
     ) {
         lock_or_recover(&self.capture).anchor = Some(anchor);
-        lock_or_recover(&self.areas).begin(restored, pins, auto_find);
+        let limit = lock_or_recover(&self.config).auto_area_limit;
+        lock_or_recover(&self.areas).begin(restored, pins, auto_find, limit);
         lock_or_recover(&self.overlay_surfaces).clear();
     }
 

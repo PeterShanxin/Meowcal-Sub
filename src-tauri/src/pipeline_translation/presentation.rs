@@ -1,13 +1,22 @@
 use super::*;
 use crate::subtitle_queue::{Display, QueueStats};
+use std::sync::atomic::Ordering;
 use tauri::Emitter;
 
 impl Translator {
+    /// The area is on screen from now on.
+    pub(crate) fn reveal(&self) {
+        self.hidden.store(false, Ordering::Relaxed);
+    }
+
     /// Notices cannot race a newly displayed line or spend a queued cue's
     /// ordering position. All display events receive their own sequence.
     pub(crate) fn emit_if_idle(&self, mut payload: TranslationPayload) {
         let queue = lock_or_recover(&self.queue);
-        if queue.is_busy() || !self.clock.is_session_current(self.session_id) {
+        if queue.is_busy()
+            || self.hidden.load(Ordering::Relaxed)
+            || !self.clock.is_session_current(self.session_id)
+        {
             return;
         }
         payload.area_id = Some(self.area);
@@ -47,6 +56,10 @@ impl Translator {
                 let mut queue = lock_or_recover(&self.queue);
                 if !self.clock.is_session_current(self.session_id) {
                     break;
+                }
+                if self.hidden.load(Ordering::Relaxed) {
+                    queue.keep_back(now);
+                    continue;
                 }
                 let action = queue.next_display(now);
                 let stats = queue.stats(now);

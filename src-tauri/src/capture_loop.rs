@@ -168,7 +168,7 @@ pub(crate) fn launch(
                 let bound = state
                     .session_anchor()
                     .is_some_and(|anchor| anchor.monitor == selection.monitor);
-                let snapshot = lock_or_recover(&state.areas).snapshot();
+                let snapshot = lock_or_recover(&state.areas).read();
                 (snapshot, bound)
             };
             let Some(whole) = whole.filter(|_| bound) else {
@@ -352,7 +352,7 @@ pub(crate) fn launch(
             activity.observe(token, saw_text);
 
             let now = Instant::now();
-            crate::capture_lane::retire_quiet(&app, &mut lanes, now);
+            crate::capture_lane::settle(&app, &mut lanes, now);
 
             if scanning {
                 scan.start(
