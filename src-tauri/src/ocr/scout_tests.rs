@@ -63,8 +63,11 @@ fn text_replaced_in_place_is_proposed_wherever_it_is() {
     let mut scout = Scout::new(WIDTH, HEIGHT);
     let first = line("Where are you going tonight", 90.0, 60.0, 420.0, 34.0);
     let second = line("I have not decided yet", 90.0, 60.0, 360.0, 34.0);
+    let between = line("Then come along with us", 90.0, 60.0, 300.0, 34.0);
     assert!(scout.observe(std::slice::from_ref(&first), 0).is_empty());
-    let found = scout.observe(std::slice::from_ref(&second), 2_000);
+    // Text set from the left has to be replaced twice to count as a subtitle.
+    assert!(scout.observe(&[between], 2_000).is_empty());
+    let found = scout.observe(std::slice::from_ref(&second), 4_000);
     assert_eq!(found.len(), 1);
     assert!(found[0].lively);
     assert!(holds(found[0].region, &first) && holds(found[0].region, &second));
@@ -148,7 +151,7 @@ fn subtitles_at_the_top_and_the_bottom_are_two_areas_and_the_lively_one_leads() 
     let found = scout.observe(
         &[
             centred("first line below", 780.0, 400.0),
-            line("换成了另外一句话", 500.0, 60.0, 400.0, 36.0),
+            line("换成了另外一句更长的话", 450.0, 60.0, 500.0, 36.0),
         ],
         1_500,
     );
@@ -222,7 +225,13 @@ fn text_in_another_script_is_never_a_subtitle() {
         0,
     );
     let found = scout.observe(
-        &[line("确认下载内容 共需下载", 1300.0, 500.0, 300.0, 30.0)],
+        &[line(
+            "确认下载内容 共需下载这些",
+            1250.0,
+            500.0,
+            400.0,
+            30.0,
+        )],
         1500,
     );
     assert_eq!(found.len(), 1);
@@ -232,7 +241,7 @@ fn text_in_another_script_is_never_a_subtitle() {
 fn a_script_the_table_does_not_know_filters_nothing() {
     let mut scout = Scout::new(WIDTH, HEIGHT).reading(Some("Zzzz".into()));
     scout.observe(&[line("First line here", 1300.0, 300.0, 300.0, 30.0)], 0);
-    let found = scout.observe(&[line("Another one now", 1300.0, 300.0, 300.0, 30.0)], 1500);
+    let found = scout.observe(&[line("Another one now", 1260.0, 300.0, 380.0, 30.0)], 1500);
     assert_eq!(found.len(), 1);
 }
 
@@ -292,9 +301,10 @@ fn text_that_keeps_its_left_edge_gets_room_to_its_right() {
     let from_left = |text: &str, width: f32| line(text, 200.0, 700.0, width, 36.0);
     let mut scout = Scout::new(WIDTH, HEIGHT);
     scout.observe(&[from_left("Stay close and follow me", 380.0)], 0);
+    scout.observe(&[from_left("Nobody saw us leave", 300.0)], 2_000);
     let found = scout.observe(
         &[from_left("Did you bring the tickets with you", 520.0)],
-        2_000,
+        4_000,
     );
     assert_eq!(found.len(), 1);
     let region = found[0].region;
@@ -303,4 +313,57 @@ fn text_that_keeps_its_left_edge_gets_room_to_its_right() {
         region,
         &from_left("A longer line than any of the ones before", 640.0)
     ));
+}
+
+#[test]
+fn a_menu_that_reads_a_little_differently_each_time_has_not_changed() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let readings = ["主选三 主选四", "主选四 12 备选", "主选三 主选四 备选"];
+    for (scan, reading) in readings.iter().cycle().take(9).enumerate() {
+        let lines = [line(reading, 1560.0, 260.0, 300.0, 30.0)];
+        let found = scout.observe(&lines, scan as u64 * 1_000);
+        assert!(found.is_empty(), "scan {scan}: {found:?}");
+    }
+    assert!(!fresh(
+        "主选三 主选四\n主选四 12 备选",
+        "主选三 主选四 备选"
+    ));
+    assert!(fresh("主选三 主选四\n主选四 12 备选", "你到底去哪里了"));
+    assert!(!fresh("Play Episode 2", "Episode 2 Play"));
+    assert!(fresh(
+        "Play Episode 2\nNext up",
+        "Where have you been all this time?"
+    ));
+}
+
+#[test]
+fn an_area_narrows_once_long_lines_are_behind_it() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let long = [
+        "第一句很长很长很长很长很长的字幕",
+        "又一句同样很长很长很长很长的话",
+    ];
+    let short = ["你来了", "是的呢", "走吧", "好的呀", "再见了", "明天见"];
+    let mut at = 0;
+    let mut wide = 0;
+    for text in long {
+        let found = scout.observe(&[centred(text, 800.0, 1200.0)], at);
+        wide = found
+            .first()
+            .map_or(wide, |candidate| candidate.region.width);
+        at += 3_000;
+    }
+    let mut last = None;
+    for text in short.iter().cycle().take(24) {
+        last = scout.observe(&[centred(text, 800.0, 260.0)], at).pop();
+        at += 3_000;
+    }
+    let last = last.unwrap();
+    assert!(last.settled && last.lively);
+    assert!(
+        last.region.width * 10 <= wide * 7,
+        "{} against {wide}",
+        last.region.width
+    );
+    assert!(holds(last.region, &centred("明天见", 800.0, 260.0)));
 }

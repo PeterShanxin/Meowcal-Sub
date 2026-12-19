@@ -82,6 +82,77 @@ pub(super) fn replaced(before: &[String], now: &[String]) -> bool {
         })
 }
 
+/// Whether most of `text` is not in `known`, the lines read at a place before,
+/// one to a line. A menu read at a small size flickers between the same few
+/// readings and is never new; the next subtitle is.
+pub fn fresh(known: &str, text: &str) -> bool {
+    let known: Vec<String> = known.lines().flat_map(parts).collect();
+    let parts = parts(text);
+    let old = parts.iter().filter(|part| known.contains(part)).count();
+    !parts.is_empty() && old * 2 < parts.len()
+}
+
+/// The pieces a text is compared by: words where words are spaced, and pairs
+/// of characters where they are not.
+fn parts(text: &str) -> Vec<String> {
+    if text.chars().any(|ch| ch as u32 >= 0x2e80) {
+        let letters: Vec<char> = identity(text)
+            .chars()
+            .filter(|ch| !ch.is_numeric())
+            .collect();
+        if letters.len() == 1 {
+            return vec![letters[0].to_string()];
+        }
+        return letters
+            .windows(2)
+            .map(|pair| pair.iter().collect())
+            .collect();
+    }
+    // Short words are in every sentence and tell two of them apart poorly.
+    let words = |least: usize| -> Vec<String> {
+        text.split_whitespace()
+            .map(identity)
+            .filter(|word| word.chars().filter(|ch| ch.is_alphabetic()).count() >= least)
+            .collect()
+    };
+    Some(words(4))
+        .filter(|long| !long.is_empty())
+        .unwrap_or_else(|| words(1))
+}
+
+/// The last few lines read at one place.
+#[derive(Clone, Debug, Default)]
+pub struct Recent(std::collections::VecDeque<String>);
+
+impl Recent {
+    const LINES: usize = 12;
+
+    /// Remember `text`. Returns whether it was new here; see `fresh`.
+    pub fn take(&mut self, text: &str) -> bool {
+        let new = fresh(&self.text(), text);
+        if self.0.back().is_none_or(|last| last != text) {
+            if self.0.len() >= Self::LINES {
+                self.0.pop_front();
+            }
+            self.0.push_back(text.replace('\n', " "));
+        }
+        new
+    }
+
+    /// The remembered lines, one to a line.
+    pub fn text(&self) -> String {
+        self.0
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 /// How much of two reads is the same text, from 0 to 1.
 fn likeness(a: &str, b: &str) -> f32 {
     let a: Vec<char> = identity(a).chars().collect();

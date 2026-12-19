@@ -1,30 +1,30 @@
-//! When an area is shown, and when it goes.
+//! When an area goes.
 //!
-//! An area Meowcal found is read and translated from the start, but it is
-//! shown only once its text has changed: a subtitle is replaced by the next
-//! one, and a title, a menu or a watermark is not. An area whose text never
-//! changes is taken away without a word, and so is a shown one whose
-//! subtitles stopped. Only an area the user drew is asked about.
+//! An area Meowcal found is shown and translated from its first line. What
+//! tells a subtitle from a title, a menu or a watermark is that the next line
+//! replaces it: a found area whose text never changes is taken away without a
+//! word, and so is one whose subtitles stopped. Only an area the user drew is
+//! asked about.
 
 use super::Lane;
 use crate::app_state::AppState;
 use crate::capture_area_commands::{suggest, AreaSuggestion};
 use crate::capture_areas::{AreaId, AreaOrigin, AreaSet};
-use crate::ocr::scout::same_text;
 use crate::sync_utils::lock_or_recover;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tracing::info;
 
 /// A found area that never read a line was a wrong guess.
-const WRONG_GUESS_AFTER: Duration = Duration::from_secs(12);
-/// A pending area whose one line has stood this long is not a subtitle.
-const UNCHANGED_AFTER: Duration = Duration::from_secs(20);
-/// A shown found area whose subtitles stopped this long ago is removed.
-/// Meowcal finds it again when they come back.
+const WRONG_GUESS_AFTER: Duration = Duration::from_secs(20);
+/// A found area whose one line has stood this long is not a subtitle.
+const UNCHANGED_AFTER: Duration = Duration::from_secs(15);
+/// A found area whose subtitles stopped this long ago is removed. Meowcal
+/// finds it again when they come back.
 const FOUND_QUIET_AFTER: Duration = Duration::from_secs(60);
-/// A shown found area this long silent gives its place to a new subtitle
-/// when every place is taken.
+/// When a new subtitle has no place, a found area gives up its own after this
+/// long without a new line: sooner while it has yet to show a second one.
+const UNPROVEN_GIVES_WAY_AFTER: Duration = Duration::from_secs(6);
 const GIVES_WAY_AFTER: Duration = Duration::from_secs(15);
 /// A drawn area this long without subtitles is worth asking the user about.
 const DRAWN_QUIET_AFTER: Duration = Duration::from_secs(90);
@@ -33,144 +33,98 @@ const DRAWN_QUIET_AFTER: Duration = Duration::from_secs(90);
 #[derive(Debug, PartialEq, Eq)]
 enum Verdict {
     Stay,
-    /// A pending area turned out to be a subtitle.
-    Show,
-    /// Remove a found area, remembering the last line it read. An area that
-    /// read none is not found again at that spot in this session.
-    Retire(Option<String>),
+    /// Remove a found area. `read` is false for one that never read a line;
+    /// its spot is found again only once its text changes.
+    Retire {
+        read: bool,
+    },
     /// Ask the user whether a drawn area is still needed.
     Ask,
 }
 
 impl Lane {
-    /// A new line was read here.
+    /// A line was read here. Only one that is new to this place counts: a
+    /// label that flickers between two readings is not a subtitle.
     pub(super) fn heard(&mut self, text: &str, at: Instant) {
-        if self.pending {
-            match &self.first {
-                None => self.first = Some((text.to_owned(), at)),
-                Some((first, _)) => self.changed |= !same_text(first, text),
-            }
+        if self.recent.take(text) {
+            self.lines += 1;
+            self.spoke_at = Some(at);
         }
-        self.last_line = Some(text.to_owned());
     }
 
     fn silent(&self, now: Instant) -> Duration {
         now.saturating_duration_since(self.spoke_at.unwrap_or(self.since))
     }
 
-    /// `kept` is true when the user gave the area's plate a place or merged
-    /// it; such an area is not removed behind their back. `glimpse` is the
-    /// line an earlier found area read at this spot.
-    fn verdict(&mut self, now: Instant, kept: bool, glimpse: Option<&str>) -> Verdict {
-        let silent = self.silent(now);
-        if !self.pending {
-            let verdict = shown_verdict(self.origin, self.spoke_at.is_some(), silent, kept);
-            return match verdict {
-                Verdict::Ask if std::mem::replace(&mut self.asked, true) => Verdict::Stay,
-                Verdict::Retire(_) => Verdict::Retire(self.last_line.clone()),
-                verdict => verdict,
-            };
-        }
-        let Some((first, at)) = &self.first else {
-            return if silent >= WRONG_GUESS_AFTER {
-                Verdict::Retire(None)
-            } else {
-                Verdict::Stay
-            };
-        };
-        pending_verdict(
-            first,
-            self.changed,
-            now.saturating_duration_since(*at),
-            glimpse,
-        )
+    /// What this area read, to remember with its spot.
+    fn read(&self) -> Option<String> {
+        (!self.recent.is_empty()).then(|| self.recent.text())
     }
 }
 
-/// A pending area that has read `first`, `waited` ago.
-fn pending_verdict(first: &str, changed: bool, waited: Duration, glimpse: Option<&str>) -> Verdict {
-    let new_here = glimpse.is_some_and(|earlier| !same_text(earlier, first));
-    if changed || new_here {
-        Verdict::Show
-    } else if glimpse.is_some() || waited >= UNCHANGED_AFTER {
-        Verdict::Retire(Some(first.to_owned()))
-    } else {
-        Verdict::Stay
-    }
-}
-
-/// What a silence of `silent` means for a shown area; a drawn area is asked
-/// about once, which the caller tracks.
-fn shown_verdict(origin: AreaOrigin, spoke: bool, silent: Duration, kept: bool) -> Verdict {
-    match origin {
-        AreaOrigin::Found if kept => Verdict::Stay,
-        AreaOrigin::Found if !spoke && silent >= WRONG_GUESS_AFTER => Verdict::Retire(None),
-        AreaOrigin::Found if silent >= FOUND_QUIET_AFTER => Verdict::Retire(None),
-        AreaOrigin::Drawn if silent >= DRAWN_QUIET_AFTER => Verdict::Ask,
+/// What `lines` new lines and a silence of `silent` since the last of them
+/// mean. `kept` is true when the user gave the area's plate a place or merged
+/// it; such an area is not removed behind their back.
+fn verdict(origin: AreaOrigin, lines: u32, silent: Duration, kept: bool) -> Verdict {
+    match (origin, lines) {
+        (AreaOrigin::Found, _) if kept => Verdict::Stay,
+        (AreaOrigin::Found, 0) if silent >= WRONG_GUESS_AFTER => Verdict::Retire { read: false },
+        (AreaOrigin::Found, 1) if silent >= UNCHANGED_AFTER => Verdict::Retire { read: true },
+        (AreaOrigin::Found, 1..) if silent >= FOUND_QUIET_AFTER => Verdict::Retire { read: true },
+        (AreaOrigin::Drawn, _) if silent >= DRAWN_QUIET_AFTER => Verdict::Ask,
         _ => Verdict::Stay,
     }
 }
 
-/// The shown found area that has been silent longest, when that is long
-/// enough to give its place away.
+/// Whether a found area with `lines` new lines, silent for `silent`, may give
+/// its place to a new subtitle.
+fn may_give_way(lines: u32, silent: Duration) -> bool {
+    silent
+        >= if lines <= 1 {
+            UNPROVEN_GIVES_WAY_AFTER
+        } else {
+            GIVES_WAY_AFTER
+        }
+}
+
+/// The found area to give its place away: one whose single line stood still
+/// first, then one that read nothing, then the longest silent of the rest.
 fn gives_way(lanes: &[Lane], areas: &AreaSet, now: Instant) -> Option<(AreaId, Option<String>)> {
     lanes
         .iter()
         .filter(|lane| {
             lane.origin == AreaOrigin::Found
-                && !lane.pending
                 && !areas.is_kept(lane.id)
-                && lane.silent(now) >= GIVES_WAY_AFTER
+                && may_give_way(lane.lines, lane.silent(now))
         })
-        .max_by_key(|lane| lane.silent(now))
-        .map(|lane| (lane.id, lane.last_line.clone()))
+        .max_by_key(|lane| (lane.lines == 1, lane.lines == 0, lane.silent(now)))
+        .map(|lane| (lane.id, lane.read()))
 }
 
-/// Show the pending areas that proved to be subtitles, remove the found
-/// areas that did not or whose subtitles are gone, and ask about a drawn
-/// area that has shown none for a long time.
+/// Remove the found areas that are not subtitles or whose subtitles are gone,
+/// make room for a subtitle that had none, and ask about a drawn area that
+/// has shown nothing for a long time.
 pub(crate) fn settle(app: &AppHandle, lanes: &mut [Lane], now: Instant) {
     let state = app.state::<AppState>();
-    for index in 0..lanes.len() {
-        let (id, verdict) = {
-            let lane = &mut lanes[index];
-            let (kept, glimpse) = {
-                let areas = lock_or_recover(&state.areas);
-                let glimpse = areas.glimpse(lane.region).map(str::to_owned);
-                (areas.is_kept(lane.id), glimpse)
-            };
-            (lane.id, lane.verdict(now, kept, glimpse.as_deref()))
-        };
-        let mut areas = lock_or_recover(&state.areas);
-        match verdict {
+    let mut areas = lock_or_recover(&state.areas);
+    for lane in lanes.iter_mut() {
+        let kept = areas.is_kept(lane.id);
+        match verdict(lane.origin, lane.lines, lane.silent(now), kept) {
             Verdict::Stay => {}
-            Verdict::Show => {
-                if !areas.confirm(id) {
-                    if let Some((stale, line)) = gives_way(lanes, &areas, now) {
-                        info!(area = stale, "Found subtitle area gave its place away");
-                        areas.retire_found(stale, line, now);
-                        areas.confirm(id);
-                    }
-                }
+            Verdict::Retire { read } => {
+                info!(area = lane.id, read, "Found subtitle area retired");
+                areas.retire_found(lane.id, lane.read().filter(|_| read));
             }
-            Verdict::Retire(line) => {
-                info!(
-                    area = id,
-                    read = line.is_some(),
-                    "Found subtitle area retired"
-                );
-                areas.retire_found(id, line, now);
+            Verdict::Ask if !std::mem::replace(&mut lane.asked, true) => {
+                suggest(app, AreaSuggestion::QuietArea { id: lane.id });
             }
-            Verdict::Ask => suggest(app, AreaSuggestion::QuietArea { id }),
+            Verdict::Ask => {}
         }
     }
-    // With every place taken no new spot can even be tried, so the found
-    // area silent longest makes room for one.
-    let mut areas = lock_or_recover(&state.areas);
-    if areas.is_full() {
-        if let Some((stale, line)) = gives_way(lanes, &areas, now) {
+    if areas.take_crowded() {
+        if let Some((stale, read)) = gives_way(lanes, &areas, now) {
             info!(area = stale, "Found subtitle area made room");
-            areas.retire_found(stale, line, now);
+            areas.retire_found(stale, read);
         }
     }
 }
@@ -182,59 +136,40 @@ mod tests {
     #[test]
     fn a_found_area_the_user_placed_or_merged_is_never_removed() {
         let long = FOUND_QUIET_AFTER * 2;
-        for spoke in [false, true] {
-            assert_eq!(
-                shown_verdict(AreaOrigin::Found, spoke, long, true),
-                Verdict::Stay
-            );
+        for lines in [0, 1, 5] {
+            assert_eq!(verdict(AreaOrigin::Found, lines, long, true), Verdict::Stay);
         }
     }
 
     #[test]
-    fn an_untouched_found_area_goes_when_it_never_spoke_or_fell_silent() {
-        let found = |spoke, silent| shown_verdict(AreaOrigin::Found, spoke, silent, false);
-        assert_eq!(found(false, WRONG_GUESS_AFTER), Verdict::Retire(None));
-        assert_eq!(found(true, WRONG_GUESS_AFTER), Verdict::Stay);
-        assert_eq!(found(true, FOUND_QUIET_AFTER), Verdict::Retire(None));
-        assert_eq!(
-            shown_verdict(AreaOrigin::Drawn, false, DRAWN_QUIET_AFTER, false),
-            Verdict::Ask
-        );
+    fn a_found_area_goes_when_it_reads_nothing_one_line_only_or_falls_silent() {
+        let found = |lines, silent| verdict(AreaOrigin::Found, lines, silent, false);
+        let soon = Duration::from_secs(3);
+        // It is shown from the start, whatever it turns out to be.
+        for lines in [0, 1, 5] {
+            assert_eq!(found(lines, soon), Verdict::Stay);
+        }
+        assert_eq!(found(0, WRONG_GUESS_AFTER), Verdict::Retire { read: false });
+        // A title, a menu or a watermark reads one line and never another.
+        assert_eq!(found(1, UNCHANGED_AFTER), Verdict::Retire { read: true });
+        // A subtitle outlasts a pause in the dialogue, and not the end of it.
+        assert_eq!(found(2, UNCHANGED_AFTER), Verdict::Stay);
+        assert_eq!(found(2, FOUND_QUIET_AFTER), Verdict::Retire { read: true });
     }
 
     #[test]
-    fn a_pending_area_is_shown_only_when_its_text_changes() {
-        let soon = Duration::from_secs(2);
-        assert_eq!(
-            pending_verdict("Main menu", false, soon, None),
-            Verdict::Stay
-        );
-        assert_eq!(
-            pending_verdict("Main menu", true, soon, None),
-            Verdict::Show
-        );
-        assert_eq!(
-            pending_verdict("Main menu", false, UNCHANGED_AFTER, None),
-            Verdict::Retire(Some("Main menu".into()))
-        );
+    fn a_drawn_area_is_asked_about_and_never_removed() {
+        let drawn = |lines, silent| verdict(AreaOrigin::Drawn, lines, silent, false);
+        assert_eq!(drawn(0, FOUND_QUIET_AFTER), Verdict::Stay);
+        assert_eq!(drawn(0, DRAWN_QUIET_AFTER), Verdict::Ask);
+        assert_eq!(drawn(9, DRAWN_QUIET_AFTER), Verdict::Ask);
     }
 
     #[test]
-    fn a_spot_that_showed_another_line_before_is_a_subtitle_that_comes_and_goes() {
-        let soon = Duration::from_secs(1);
-        assert_eq!(
-            pending_verdict(
-                "Where are you going?",
-                false,
-                soon,
-                Some("We still have time")
-            ),
-            Verdict::Show
-        );
-        // The same words again are the same title or watermark.
-        assert_eq!(
-            pending_verdict("Main menu", false, soon, Some("Main  menu")),
-            Verdict::Retire(Some("Main menu".into()))
-        );
+    fn an_area_yet_to_show_a_second_line_gives_way_before_a_proven_one() {
+        assert!(!may_give_way(1, Duration::from_secs(4)));
+        assert!(may_give_way(1, UNPROVEN_GIVES_WAY_AFTER));
+        assert!(!may_give_way(4, UNPROVEN_GIVES_WAY_AFTER));
+        assert!(may_give_way(4, GIVES_WAY_AFTER));
     }
 }

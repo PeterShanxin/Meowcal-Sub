@@ -9,8 +9,6 @@ const MAX_AGE: Duration = Duration::from_secs(15);
 #[path = "subtitle_queue/observation.rs"]
 mod observation;
 
-/// How long a line kept back for an unshown area is still worth showing.
-const KEPT_BACK_FOR: Duration = Duration::from_secs(6);
 const RETRY_AFTER: Duration = Duration::from_millis(2_500);
 
 #[derive(Clone, Debug)]
@@ -225,23 +223,6 @@ impl<R> SubtitleQueue<R> {
         }
         self.stats.completed += 1;
         true
-    }
-
-    /// Keep what is ready back for an area that is not shown yet: the newest
-    /// line only, and only while it is recent. When the area is shown, that
-    /// line is displayed first and stays its reading time, so the reader
-    /// meets the area with the line that led up to the one on screen.
-    pub fn keep_back(&mut self, now: Instant) {
-        let ready = |entry: Option<&Entry<R>>| entry.is_some_and(|entry| entry.ready.is_some());
-        while ready(self.entries.front()) && ready(self.entries.get(1)) {
-            self.entries.pop_front();
-        }
-        let stale = self.entries.front().is_some_and(|entry| {
-            entry.ready.is_some() && now.saturating_duration_since(entry.queued_at) >= KEPT_BACK_FOR
-        });
-        if stale {
-            self.entries.pop_front();
-        }
     }
 
     pub fn next_display(&mut self, now: Instant) -> Option<Display<R>> {

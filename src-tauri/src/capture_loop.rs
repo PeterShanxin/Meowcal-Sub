@@ -168,7 +168,7 @@ pub(crate) fn launch(
                 let bound = state
                     .session_anchor()
                     .is_some_and(|anchor| anchor.monitor == selection.monitor);
-                let snapshot = lock_or_recover(&state.areas).read();
+                let snapshot = lock_or_recover(&state.areas).snapshot();
                 (snapshot, bound)
             };
             let Some(whole) = whole.filter(|_| bound) else {

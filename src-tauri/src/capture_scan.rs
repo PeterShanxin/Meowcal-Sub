@@ -204,20 +204,16 @@ impl Scan {
         let candidates = self.observe(lines, read.width, shown, &own, &windows, read.at);
         let mut areas = lock_or_recover(&state.areas);
         for candidate in candidates {
-            if let Some(id) = areas.offer_found(candidate.region, candidate.lively, read.at) {
-                tracing::info!(
+            let offered =
+                areas.offer_found(candidate.region, &candidate.text, candidate.lively, read.at);
+            match offered {
+                Some(id) => tracing::info!(
                     area = id,
                     lively = candidate.lively,
                     region = ?candidate.region,
                     "Subtitle area found"
-                );
-            } else if let Some(id) = areas
-                .pending_at(candidate.region)
-                .filter(|_| candidate.lively)
-            {
-                areas.confirm(id);
-            } else {
-                areas.grow_found(candidate.region);
+                ),
+                None => drop(areas.fit_found(candidate.region, candidate.settled)),
             }
         }
         None

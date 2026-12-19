@@ -25,11 +25,9 @@ pub struct SavedAreas {
 impl SavedAreas {
     /// What the session had on screen, or `None` when it had no area to keep.
     pub fn of_session(monitor: &CaptureMonitor, snapshot: &AreasSnapshot) -> Option<Self> {
-        // An area still waiting to be shown is not one the user has.
         let areas: Vec<SavedArea> = snapshot
             .areas
             .iter()
-            .filter(|area| !area.pending)
             .map(|area| SavedArea {
                 region: area.region,
                 plate: area.plate,
@@ -124,21 +122,6 @@ mod tests {
         let mut set = AreaSet::default();
         set.begin(&[], &[], true, 0);
         assert_eq!(SavedAreas::of_session(&monitor(), &set.snapshot()), None);
-    }
-
-    #[test]
-    fn an_area_still_waiting_to_be_shown_is_not_saved() {
-        let mut set = AreaSet::default();
-        set.begin(&[], &[], true, 2);
-        let waiting = CaptureRegion::new(300, 40, 1000, 120);
-        set.offer_found(waiting, false, std::time::Instant::now());
-        assert_eq!(set.read().areas.len(), 1);
-        assert_eq!(SavedAreas::of_session(&monitor(), &set.read()), None);
-        set.add_drawn(CaptureRegion::new(300, 900, 1000, 120))
-            .unwrap();
-        let saved = SavedAreas::of_session(&monitor(), &set.read()).unwrap();
-        assert_eq!(saved.areas.len(), 1);
-        assert_eq!(saved.areas[0].region.y, 900);
     }
 
     #[test]

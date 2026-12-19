@@ -17,10 +17,13 @@
 
 use crate::config::CaptureRegion;
 
+#[path = "scout_area.rs"]
+mod area;
 #[path = "scout_text.rs"]
 mod text;
+use area::{area_for, usual_place};
 pub(crate) use text::written_in;
-pub use text::{identity, same_text};
+pub use text::{fresh, identity, same_text, Recent};
 use text::{reads_as_words, replaced};
 
 /// One recognised line, in logical monitor pixels.
@@ -34,12 +37,17 @@ pub struct ScoutLine {
 }
 
 /// A place the scout believes holds subtitles.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Candidate {
     pub track: u64,
     pub region: CaptureRegion,
     /// The text at this place has changed while the scout watched.
     pub lively: bool,
+    /// The place has been watched long enough to know how much room its
+    /// lines need.
+    pub settled: bool,
+    /// What it reads now.
+    pub text: String,
 }
 
 /// A block seen in this many scans without ever changing is page furniture.
@@ -58,6 +66,14 @@ const USUAL_BAND: std::ops::RangeInclusive<f32> = 0.55..=0.97;
 /// the screen width.
 const CENTRED_WITHIN: f32 = 0.07;
 const USUAL_WIDTH: std::ops::RangeInclusive<f32> = 0.06..=0.88;
+/// Text that changed this often is a subtitle wherever and however it is set.
+const SURE_CHANGES: u32 = 3;
+/// A track's rectangle holds the lines of this long. Older, longer lines no
+/// longer keep it wide.
+const RECENT_MS: u64 = 40_000;
+/// Watched this long, through this many lines, a track's size is known.
+const SETTLED_MS: u64 = 30_000;
+const SETTLED_CHANGES: u32 = 3;
 /// A track's rectangle never grows taller than this many of its lines.
 const MAX_TRACK_LINES: f32 = 4.5;
 
@@ -86,12 +102,16 @@ struct Track {
     line_height: f32,
     widest: f32,
     last_text: Vec<String>,
+    recent: Recent,
+    /// When each recent line was seen, and its left, right, top and bottom.
+    spans: std::collections::VecDeque<(u64, [f32; 4])>,
     changes: u32,
     scans: u32,
     centred_scans: u32,
     /// The least and greatest left edge and middle a line here has had.
     lefts: (f32, f32),
     middles: (f32, f32),
+    widths: (f32, f32),
     max_lines: u32,
     first_ms: u64,
     last_ms: u64,
@@ -116,8 +136,61 @@ impl Track {
             && self.last_ms.saturating_sub(self.first_ms) >= STATIC_AFTER_MS
     }
 
+    /// The rectangle follows the recent text. A union taller than a few lines
+    /// means the text moved, so start again from where it is now.
+    fn follow(&mut self, block: &Block, at_ms: u64) {
+        let span = [block.left, block.right, block.top, block.bottom];
+        self.spans.push_back((at_ms, span));
+        while self
+            .spans
+            .front()
+            .is_some_and(|(seen, _)| at_ms.saturating_sub(*seen) > RECENT_MS)
+        {
+            self.spans.pop_front();
+        }
+        let union = |spans: &std::collections::VecDeque<(u64, [f32; 4])>| {
+            spans.iter().fold(span, |all, (_, one)| {
+                [
+                    all[0].min(one[0]),
+                    all[1].max(one[1]),
+                    all[2].min(one[2]),
+                    all[3].max(one[3]),
+                ]
+            })
+        };
+        let mut all = union(&self.spans);
+        if all[3] - all[2] > MAX_TRACK_LINES * block.line_height.max(self.line_height) {
+            self.spans.clear();
+            self.spans.push_back((at_ms, span));
+            all = span;
+        }
+        [self.left, self.right, self.top, self.bottom] = all;
+        self.widest = self
+            .spans
+            .iter()
+            .map(|(_, one)| one[1] - one[0])
+            .fold(0.0, f32::max);
+    }
+
+    fn settled(&self) -> bool {
+        self.changes >= SETTLED_CHANGES && self.last_ms.saturating_sub(self.first_ms) >= SETTLED_MS
+    }
+
+    /// Whether the text here changes the way a subtitle does: one line
+    /// replaces another of a different length around the same middle, or,
+    /// after one more line, from the same left edge. A menu or a grid read a
+    /// little differently each time does neither, and has to change more
+    /// often than its few readings allow.
     fn lively(&self) -> bool {
-        self.changes > 0
+        let spread = |range: (f32, f32)| range.1 - range.0;
+        let kept = |range| spread(range) <= 0.75 * self.line_height;
+        let resized = spread(self.widths) >= self.line_height;
+        let needed = match (resized, kept(self.middles), kept(self.lefts)) {
+            (true, true, _) => 1,
+            (true, _, true) => 2,
+            _ => SURE_CHANGES,
+        };
+        self.changes >= needed
     }
 
     fn centred(&self) -> bool {
@@ -183,11 +256,14 @@ impl Scout {
                         line_height: block.line_height,
                         widest: 0.0,
                         last_text: Vec::new(),
+                        recent: Recent::default(),
+                        spans: Default::default(),
                         changes: 0,
                         scans: 0,
                         centred_scans: 0,
                         lefts: (block.left, block.left),
                         middles: (block.centre_x(), block.centre_x()),
+                        widths: (block.right - block.left, block.right - block.left),
                         max_lines: 0,
                         first_ms: at_ms,
                         last_ms: at_ms,
@@ -201,23 +277,13 @@ impl Scout {
             }
             seen[index] = true;
             let track = &mut self.tracks[index];
-            if track.scans > 0 && replaced(&track.last_text, &block.text) {
+            // Text that only flickers between a few readings did not change.
+            let new = track.recent.take(&block.text.join(" "));
+            if track.scans > 0 && new && replaced(&track.last_text, &block.text) {
                 changed.push(index);
             }
-            // The rectangle follows the text. A union taller than a few lines
-            // means the text moved, so start again from where it is now.
-            let top = track.top.min(block.top);
-            let bottom = track.bottom.max(block.bottom);
-            if bottom - top <= MAX_TRACK_LINES * block.line_height.max(track.line_height) {
-                track.left = track.left.min(block.left);
-                track.right = track.right.max(block.right);
-                (track.top, track.bottom) = (top, bottom);
-            } else {
-                (track.left, track.right) = (block.left, block.right);
-                (track.top, track.bottom) = (block.top, block.bottom);
-            }
+            track.follow(&block, at_ms);
             track.last_ms = at_ms;
-            track.widest = track.widest.max(block.right - block.left);
             track.line_height = if track.scans == 0 {
                 block.line_height
             } else {
@@ -225,6 +291,8 @@ impl Scout {
             };
             track.max_lines = track.max_lines.max(block.lines);
             track.lefts = (track.lefts.0.min(block.left), track.lefts.1.max(block.left));
+            let wide = block.right - block.left;
+            track.widths = (track.widths.0.min(wide), track.widths.1.max(wide));
             let middle = block.centre_x();
             track.middles = (track.middles.0.min(middle), track.middles.1.max(middle));
             if (block.centre_x() - width / 2.0).abs() <= CENTRED_WITHIN * width {
@@ -256,6 +324,8 @@ impl Scout {
                     track: track.id,
                     region,
                     lively: track.lively(),
+                    settled: track.settled(),
+                    text: track.last_text.join(" "),
                 },
             ));
         }
@@ -319,60 +389,6 @@ fn blocks(
         }
     }
     blocks
-}
-
-fn usual_place(track: &Track, width: f32, height: f32) -> bool {
-    let middle = (track.top + track.bottom) / 2.0 / height;
-    track.centred()
-        && track.max_lines <= 3
-        && USUAL_BAND.contains(&middle)
-        && USUAL_WIDTH.contains(&(track.widest / width))
-        && track.line_height / height >= 0.02
-}
-
-/// The rectangle to read for a track: wide enough for a longer line than the
-/// ones seen so far, and tall enough for a second line.
-fn area_for(track: &Track, width: f32, height: f32) -> CaptureRegion {
-    let line = track.line_height;
-    let (left, right) = if track.centred() {
-        let half = (track.widest * 0.5 * 1.35)
-            .max((track.right - track.left) / 2.0 + line)
-            .max(0.30 * width)
-            .min(0.47 * width)
-            .ceil();
-        // Whole pixels on both sides keep the area centred.
-        let middle = (width / 2.0).floor();
-        (middle - half, middle + half)
-    } else if let Some(middle) = track.own_middle() {
-        let half = (track.widest * 0.5 * 1.35)
-            .max((track.right - track.left) / 2.0 + line)
-            .max(0.20 * width)
-            .ceil();
-        (middle - half, middle + half)
-    } else {
-        let left = track.left - line;
-        let right = (track.right + 0.35 * track.widest).max(left + 0.4 * width);
-        (left, right)
-    };
-    // A second line grows away from the nearer screen edge.
-    let lower_half = (track.top + track.bottom) / 2.0 >= height / 2.0;
-    let (above, below) = if lower_half {
-        (1.25, 0.45)
-    } else {
-        (0.45, 1.25)
-    };
-    let top = track.top - above * line;
-    let bottom = track.bottom + below * line;
-    let left = left.max(0.0).floor();
-    let top = top.max(0.0).floor();
-    let right = right.min(width).ceil();
-    let bottom = bottom.min(height).ceil();
-    CaptureRegion::new(
-        left as i32,
-        top as i32,
-        (right - left) as i32,
-        (bottom - top) as i32,
-    )
 }
 
 #[cfg(test)]

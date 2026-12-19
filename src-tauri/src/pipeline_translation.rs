@@ -51,12 +51,10 @@ pub struct Translator {
     queue: Arc<Mutex<SubtitleQueue<TranslationPayload>>>,
     changed: Arc<Notify>,
     generation: watch::Sender<u64>,
-    /// The area is not shown yet: lines are translated and kept back.
-    hidden: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Translator {
-    pub fn new(session: &TranslatorSession, area: AreaId, hidden: bool) -> Self {
+    pub fn new(session: &TranslatorSession, area: AreaId) -> Self {
         let (generation, _) = watch::channel(0);
         Self {
             queue: Arc::new(Mutex::new(SubtitleQueue::new(session.interval))),
@@ -64,7 +62,6 @@ impl Translator {
             area,
             changed: Arc::new(Notify::new()),
             generation,
-            hidden: Arc::new(hidden.into()),
         }
     }
 

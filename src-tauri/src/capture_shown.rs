@@ -74,8 +74,9 @@ impl OwnWindows {
         }
     }
 
-    /// Whether the screen shows one of the windows at a point given in the
-    /// monitor's logical pixels. A window behind a video shows the video.
+    /// Whether the screen shows one of the windows, or the taskbar, at a
+    /// point given in the monitor's logical pixels. A window behind a video
+    /// shows the video, and so does the taskbar behind a full-screen one.
     pub(crate) fn shows(&self, x: f32, y: f32) -> bool {
         let inside = |place: &crate::config::CaptureRegion| {
             x >= place.x as f32
@@ -83,14 +84,20 @@ impl OwnWindows {
                 && y >= place.y as f32
                 && y <= (place.y + place.height) as f32
         };
-        if !self.windows.iter().any(|(_, place)| inside(place)) {
-            return false;
-        }
         let point = (
             self.origin.0 + (f64::from(x) * self.scale).round() as i32,
             self.origin.1 + (f64::from(y) * self.scale).round() as i32,
         );
-        match window_at(point) {
+        let top = window_at(point);
+        // The taskbar's search box is centred low on the screen, where a
+        // subtitle would be.
+        if top.is_some_and(is_taskbar) {
+            return true;
+        }
+        if !self.windows.iter().any(|(_, place)| inside(place)) {
+            return false;
+        }
+        match top {
             // The overlay is in front while the user works with it and tells
             // nothing about what lies beneath; the window's place decides.
             Some(top) if Some(top) != self.overlay => {
@@ -135,6 +142,22 @@ fn window_at(point: (i32, i32)) -> Option<isize> {
 #[cfg(not(windows))]
 fn window_at(_: (i32, i32)) -> Option<isize> {
     None
+}
+
+#[cfg(windows)]
+fn is_taskbar(window: isize) -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
+    let mut name = [0u16; 64];
+    // SAFETY: the buffer outlives the call; a stale handle makes it return 0.
+    let length = unsafe { GetClassNameW(HWND(window as *mut _), &mut name) };
+    let name = String::from_utf16_lossy(&name[..length.clamp(0, 64) as usize]);
+    matches!(name.as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
+}
+
+#[cfg(not(windows))]
+fn is_taskbar(_: isize) -> bool {
+    false
 }
 
 fn scale(monitor: &crate::capture_target::CaptureMonitor) -> f64 {

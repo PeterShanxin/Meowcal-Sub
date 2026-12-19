@@ -5,9 +5,8 @@
 //! user's edits win: an adjusted area is never moved or retired again, and a
 //! deleted area keeps Meowcal from finding the same spot for a while.
 //!
-//! A found area starts `pending`: it is read and translated, and shown only
-//! once its text has changed, which is what tells a subtitle from a title, a
-//! menu or a watermark.
+//! A found area is shown and translated at once. One that turns out not to
+//! be a subtitle goes again on its own; see `capture_lane::settle`.
 //!
 //! Each area shows its translation on a plate. Areas that share a plate id
 //! share one floating window. Coordinates are logical and monitor-local, the
@@ -21,8 +20,6 @@ pub type AreaId = u32;
 
 /// More areas than this cost more recognition time than one interval holds.
 pub const MAX_AREAS: usize = 6;
-/// Found areas that may wait, unshown, for their text to change.
-pub const PENDING_SLOTS: usize = 2;
 /// Spots remembered for having shown text once.
 const GLIMPSES: usize = 8;
 /// Smallest side the overlay lets the user drag an area to.
@@ -56,9 +53,6 @@ pub struct Area {
     pub region: CaptureRegion,
     pub origin: AreaOrigin,
     pub plate: u32,
-    /// Found, and not shown yet: its text has not changed so far.
-    #[serde(skip)]
-    pub pending: bool,
 }
 
 /// Where the user dragged a plate, in the overlay's logical pixels.
@@ -121,8 +115,13 @@ pub struct AreaSet {
     auto_find: bool,
     /// Most found areas shown at once.
     found_limit: usize,
-    /// Spots a pending area was set aside from, with the one line it read.
+    /// Spots a found area was taken away from, with the lines it read there.
     glimpses: Vec<(CaptureRegion, String)>,
+    /// Spots where a found area read nothing. They are found again only once
+    /// text is seen to change there.
+    guesses: Vec<CaptureRegion>,
+    /// A subtitle was found and had no place: every found area was in use.
+    crowded: bool,
     next_id: u32,
     revision: u64,
     session: u64,
@@ -167,7 +166,6 @@ impl AreaSet {
                     region,
                     origin: AreaOrigin::Drawn,
                     plate,
-                    pending: false,
                 });
             }
         }
@@ -186,15 +184,7 @@ impl AreaSet {
             .collect();
     }
 
-    /// The areas the user has: every one but those still pending.
     pub fn snapshot(&self) -> AreasSnapshot {
-        let mut snapshot = self.read();
-        snapshot.areas.retain(|area| !area.pending);
-        snapshot
-    }
-
-    /// Every area the session reads, pending ones too.
-    pub fn read(&self) -> AreasSnapshot {
         AreasSnapshot {
             revision: self.revision,
             auto_find: self.auto_find,
@@ -226,10 +216,8 @@ impl AreaSet {
         if !sized(region) {
             return Err(AreaError::Invalid);
         }
-        // An area the user draws takes the place of one that only waits.
         if self.areas.len() >= MAX_AREAS {
-            let waiting = self.areas.iter().position(|area| area.pending);
-            self.areas.remove(waiting.ok_or(AreaError::Limit)?);
+            return Err(AreaError::Limit);
         }
         Ok(self.push(region, AreaOrigin::Drawn))
     }
@@ -243,7 +231,6 @@ impl AreaSet {
         if area.region != region || area.origin != AreaOrigin::Drawn {
             area.region = region;
             area.origin = AreaOrigin::Drawn;
-            area.pending = false;
             self.revision += 1;
         }
         Ok(())
@@ -315,7 +302,6 @@ impl AreaSet {
             region,
             origin,
             plate: self.next_id,
-            pending: origin == AreaOrigin::Found,
         });
         self.revision += 1;
         self.next_id

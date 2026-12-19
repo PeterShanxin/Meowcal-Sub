@@ -54,13 +54,9 @@ pub(crate) struct Lane {
     since: Instant,
     spoke_at: Option<Instant>,
     asked: bool,
-    /// Found and not shown yet; see `settle`.
-    pending: bool,
-    /// The first line read while pending, and when.
-    first: Option<(String, Instant)>,
-    /// A later line read differently: this is a subtitle.
-    changed: bool,
-    last_line: Option<String>,
+    /// The lines read here lately, and how many of them were new; see `settle`.
+    recent: crate::ocr::scout::Recent,
+    lines: u32,
 }
 
 impl Lane {
@@ -72,7 +68,7 @@ impl Lane {
         stop: watch::Receiver<bool>,
         now: Instant,
     ) -> Self {
-        let translator = Translator::new(session, area.id, area.pending);
+        let translator = Translator::new(session, area.id);
         let workers = translator.start(stop);
         Self {
             id: area.id,
@@ -89,10 +85,8 @@ impl Lane {
             since: now,
             spoke_at: None,
             asked: false,
-            pending: area.pending,
-            first: None,
-            changed: false,
-            last_line: None,
+            recent: Default::default(),
+            lines: 0,
         }
     }
 
@@ -107,10 +101,6 @@ impl Lane {
         now: Instant,
     ) {
         self.origin = area.origin;
-        if self.pending && !area.pending {
-            self.pending = false;
-            self.translator.reveal();
-        }
         if self.region == area.region {
             return;
         }
@@ -128,7 +118,6 @@ impl Lane {
         self.since = now;
         self.spoke_at = None;
         self.asked = false;
-        (self.first, self.changed, self.last_line) = (None, false, None);
     }
 
     /// This area's recent readings, for the session's reader.
@@ -236,8 +225,6 @@ impl Lane {
             observed.new_line = Some(text.clone());
         }
         if admitted {
-            // A new line, not the same text read again: the area is alive.
-            self.spoke_at = Some(tick.started);
             self.heard(&text, tick.started);
             self.notices.translated();
             info!(
