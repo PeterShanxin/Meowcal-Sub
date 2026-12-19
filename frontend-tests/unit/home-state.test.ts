@@ -68,6 +68,7 @@ function snapshot(patch: Partial<UiSnapshot> = {}): UiSnapshot {
         },
       },
       findSubtitles: true,
+      autoAreaLimit: 2,
       minimizeToTray: true,
       appearance: { theme: "midnight", reduceMotion: false },
     },

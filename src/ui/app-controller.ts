@@ -9,6 +9,7 @@ import type {
   AreaSelectionOutcome,
   CaptureRegion,
   NamesPatch,
+  PreferenceKey,
   UiSnapshot,
   StartAreas,
 } from "./contracts";
@@ -363,9 +364,7 @@ export class AppController {
     this.settingsWriter.markPending({ showInScreenCapture: enabled });
     await this.editSettings((settings) => (settings.overlay.showInScreenCapture = enabled));
   }
-  async updatePreference<
-    K extends "minimizeToTray" | "autoCheckUpdates" | "appearance" | "findSubtitles",
-  >(kind: K, value: AppSettings[K]): Promise<void> {
+  async updatePreference<K extends PreferenceKey>(kind: K, value: AppSettings[K]) {
     await this.editSettings((settings) => (settings[kind] = value));
   }
   async testTranslation(): Promise<void> {

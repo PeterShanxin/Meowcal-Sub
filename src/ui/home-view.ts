@@ -21,7 +21,6 @@ import "./language-pair-picker";
 import "./usage-statistics";
 import { SETUP_DONE_KEY } from "./setup-plan";
 import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
-import { showsFindHint } from "./find-subtitles-hint";
 import type { LanguageSide } from "./language-search";
 
 export function renderToastMessage(text: string, snapshot: UiSnapshot) {
@@ -46,7 +45,7 @@ interface HomeActions {
   onSwap(): void;
   onPrimary(): void;
   onStartSaved(): void;
-  onFindSubtitles(enabled: boolean): void;
+  onFindSettings(): void;
   onReport(): void;
   onStopAndRepair(): void;
 }
@@ -217,27 +216,13 @@ export function renderHome(
         </div>
         ${
           starting
-            ? html`<label class="home-find">
-                <span>
-                  ${t("Find subtitles automatically")}
-                  ${
-                    showsFindHint(snapshot)
-                      ? html`<small class="find-hint"
-                          >${t("Press Start and Meowcal Sub finds the subtitles on your screen.")}</small
-                        >`
-                      : nothing
-                  }
-                </span>
-                <input
-                  class="switch"
-                  type="checkbox"
-                  role="switch"
-                  .checked=${finds}
-                  ?disabled=${locked || presentation.actionDisabled}
-                  @change=${(event: Event) =>
-                    actions.onFindSubtitles((event.target as HTMLInputElement).checked)}
-                />
-              </label>`
+            ? html`<p class="home-mode">
+                ${finds ? t("Finding subtitles automatically") : t("Drawing the subtitle area yourself")}
+                <span aria-hidden="true">·</span>
+                <button type="button" class="link-button" @click=${actions.onFindSettings}>
+                  ${finds ? t("Change") : t("Try automatic finding (Beta)")}
+                </button>
+              </p>`
             : nothing
         }
         ${

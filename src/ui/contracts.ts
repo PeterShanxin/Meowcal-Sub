@@ -143,12 +143,18 @@ export interface AppSettings {
   lastCaptureRegion?: CaptureRegion | null;
   /** Find subtitle areas on the screen when a session starts. */
   findSubtitles: boolean;
+  /** Most subtitle areas opened automatically; `0` is no limit. */
+  autoAreaLimit: number;
   minimizeToTray: boolean;
   appearance: AppearancePreferences;
   autoCheckUpdates?: boolean;
   lastUpdateCheckTimeMs?: number | null;
   [key: string]: unknown;
 }
+
+/** Settings the UI saves on their own, one value at a time. */
+export type PreferenceKey =
+  "minimizeToTray" | "autoCheckUpdates" | "appearance" | "findSubtitles" | "autoAreaLimit";
 
 export interface EngineStatus {
   phase?: string;

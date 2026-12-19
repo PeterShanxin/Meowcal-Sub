@@ -5,7 +5,6 @@ import { ListenerGroup } from "./listener-group";
 import { automaticStep } from "./setup-progress";
 import type { ShortcutMonitor } from "./shortcut-controller";
 import type { StartAreas } from "./contracts";
-import { acknowledgeFindHint } from "./find-subtitles-hint";
 
 function wasCancelled(error: unknown) {
   return (
@@ -68,8 +67,6 @@ export class TranslationPreparation {
     const requestId = crypto.randomUUID();
     this.detach();
     this.request = requestId;
-    // Starting this way once is as good as reading what it does.
-    if (areas === "find") acknowledgeFindHint();
     this.home.publish({
       busy: "warming",
       startStep: undefined,

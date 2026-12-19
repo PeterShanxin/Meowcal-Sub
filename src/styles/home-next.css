@@ -110,24 +110,14 @@
   background: color-mix(in srgb, var(--surface-2) 82%, var(--text-1));
 }
 
-/* The switch belongs to Start: it says what Start will do. */
-.home-find {
+/* One quiet line saying how Start will find subtitles, with a way to change it. */
+.home-mode {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  margin-top: 12px;
-  padding: 0 4px;
-  color: var(--text-2);
-  font-size: var(--type-body);
-  cursor: pointer;
-}
-
-/* Said once, to someone who has not started this way before. */
-.find-hint {
-  display: block;
-  margin-top: 2px;
+  justify-content: center;
+  gap: 4px;
+  margin: 12px 0 0;
   color: var(--text-3);
   font-size: var(--type-caption);
 }

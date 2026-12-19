@@ -83,11 +83,12 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("global shortcut routing", () => {
-  it("draws on the pointer display, and Start follows the Home switch", async () => {
+  it("draws on the pointer display, and Start follows automatic finding", async () => {
     const app = setup();
     await app.controller.listen(app.group);
     app.trigger("select");
     await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("drawn", monitor));
+    app.snapshot.settings = { ...app.snapshot.settings, findSubtitles: true };
     app.trigger("continue");
     await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("find", monitor));
     expect(app.invoke).toHaveBeenCalledWith("get_translation_shortcut_target");

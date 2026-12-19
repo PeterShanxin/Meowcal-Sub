@@ -1,0 +1,14 @@
+/* Shares the confirm dialog's frame; only the step layout is its own. */
+.feature-tour .tour-step {
+  margin: 0 0 6px;
+  color: var(--text-3);
+  font-size: var(--type-caption);
+}
+.feature-tour .tour-text {
+  min-height: 4.5em;
+  margin: 0;
+  line-height: 1.5;
+}
+.feature-tour footer .link-button:first-child {
+  margin-inline-end: auto;
+}

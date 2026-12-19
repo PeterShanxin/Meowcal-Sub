@@ -1,4 +1,5 @@
 import { normalizePreference } from "../i18n";
+import { AUTO_AREA_LIMIT_DEFAULT, normalizeAutoAreaLimit } from "./auto-area-limit";
 import type { AppSettings, OcrConfig } from "./contracts";
 import { ensureDistinctLanguagePair } from "./languages";
 import { defaultAppearance, normalizeAppearance } from "./theme";
@@ -63,7 +64,8 @@ export const defaultSettings: AppSettings = {
     localEngine: { model: null, timeoutMs: 30000, cpuOnly: false },
     ocr: defaultOcr,
   },
-  findSubtitles: true,
+  findSubtitles: false,
+  autoAreaLimit: AUTO_AREA_LIMIT_DEFAULT,
   minimizeToTray: true,
   appearance: defaultAppearance,
   autoCheckUpdates: true,
@@ -80,6 +82,7 @@ export function mergeSettings(value: Partial<AppSettings> | null): AppSettings {
     uiLanguage: normalizePreference(value.uiLanguage),
     appearance: normalizeAppearance(value.appearance),
     autoCheckUpdates: value.autoCheckUpdates !== false,
+    autoAreaLimit: normalizeAutoAreaLimit(value.autoAreaLimit),
     lastUpdateCheckTimeMs:
       typeof lastCheck === "number" && Number.isFinite(lastCheck) ? lastCheck : null,
     logging: {

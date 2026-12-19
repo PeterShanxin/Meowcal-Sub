@@ -77,6 +77,7 @@ async function open(page, { available = true, language = "en", setup = false } =
         wizard.step = "ready";
       } else {
         localStorage.setItem("meowcal.setupAcknowledged", "true");
+        localStorage.setItem("meowcal.featureTour.findSubtitles.v1", "1");
         document.querySelector("meowcal-app").controller.publish({ engine: { phase: "ready" } });
       }
     },

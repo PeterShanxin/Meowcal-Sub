@@ -13,6 +13,7 @@ import { renderEngine } from "./engine-settings-view";
 import "./usage-statistics";
 import "./name-cloud";
 import { switchRow } from "./switch-row";
+import { renderFindSubtitles, type FindSubtitlesActions } from "./find-subtitles-settings";
 import {
   availableSections,
   renderSettingsNav,
@@ -22,7 +23,7 @@ import {
 
 type Recognition = "fast" | "balanced" | "accurate";
 
-export interface SettingsActions {
+export interface SettingsActions extends FindSubtitlesActions {
   onUiLanguage(value: UiLanguage): void;
   onAppearance(next: AppearancePreferences): void;
   onSection(section: SettingsSection): void;
@@ -250,6 +251,7 @@ function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateRe
 function renderTranslation(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   return html`
     <div class="list">${renderProfile(snapshot, actions)}</div>
+    ${renderFindSubtitles(snapshot, actions)}
     <h2 class="group-label">${t("What to translate")}</h2>
     <div class="list">
       ${switchRow(
