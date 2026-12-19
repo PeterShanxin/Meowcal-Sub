@@ -6,7 +6,7 @@ const descriptions: Record<LogLevel, string> = {
   off: "No new logs or captures.",
   basic: "Operational diagnostics only.",
   verbose:
-    "Saves captures, OCR images and subtitles locally, including translations. Content may be private.",
+    "Saves captures, OCR images and subtitles locally, including translations. Content may be private. Uses up to about 1 GB of disk space, so turn it on while tracking down a problem or reporting a bug.",
 };
 
 export function renderLogging(

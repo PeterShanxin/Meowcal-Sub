@@ -1,0 +1,232 @@
+use super::scratch_directory as directory;
+use super::*;
+
+#[test]
+fn storage_is_bounded_during_a_running_session() -> io::Result<()> {
+    let root = directory();
+    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
+    let first = records(&root)?[0].0.clone();
+    std::thread::sleep(std::time::Duration::from_millis(1));
+    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
+    std::thread::sleep(std::time::Duration::from_millis(1));
+    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
+    assert!(!first.exists());
+    assert_eq!(
+        records(&root)?.iter().map(|(_, size)| size).sum::<u64>(),
+        20
+    );
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn oversized_records_do_not_evict_existing_evidence() -> io::Result<()> {
+    let root = directory();
+    write_record(&root, b"kept", None, 10, || true)?;
+    assert!(write_record(&root, b"longer than allowed", None, 10, || true).is_err());
+    assert_eq!(records(&root)?.len(), 1);
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn unrelated_files_and_modified_records_are_preserved() -> io::Result<()> {
+    let root = directory();
+    std::fs::write(root.join("notes.txt"), b"user data")?;
+    write_record(&root, b"record", None, 10, || true)?;
+    let record = records(&root)?[0].0.clone();
+    std::fs::write(record.join("original.jpg"), b"user data")?;
+    assert!(write_record(&root, b"new record", None, 10, || true).is_err());
+    assert_eq!(std::fs::read(root.join("notes.txt"))?, b"user data");
+    assert_eq!(std::fs::read(record.join("original.jpg"))?, b"user data");
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn simultaneous_writers_keep_both_records() -> io::Result<()> {
+    let root = directory();
+    write_record(&root, b"kept", None, 20, || true)?;
+    let lock = std::fs::OpenOptions::new()
+        .write(true)
+        .open(root.join(".writer.lock"))?;
+    lock.lock()?;
+    let other_root = root.clone();
+    let writer =
+        std::thread::spawn(move || write_record(&other_root, b"new record", None, 20, || true));
+    drop(lock);
+    writer.join().unwrap()?;
+    assert_eq!(records(&root)?.len(), 2);
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn ownership_names_are_narrow() {
+    assert!(owned_name("record-000123-42-1"));
+    for name in [
+        "notes",
+        "record-notes",
+        "record-1-2-",
+        "record-1-2-3-backup",
+    ] {
+        assert!(!owned_name(name));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn links_are_not_followed_or_removed() -> io::Result<()> {
+    let root = directory();
+    let external = directory();
+    std::fs::write(external.join("record.json"), b"keep")?;
+    std::os::unix::fs::symlink(&external, root.join("record-1-2-3"))?;
+    write_record(&root, b"new", None, 3, || true)?;
+    assert_eq!(std::fs::read(external.join("record.json"))?, b"keep");
+    assert!(write_record(&root.join("record-1-2-3"), b"new", None, 3, || true).is_err());
+    std::fs::remove_dir_all(root)?;
+    std::fs::remove_dir_all(external)
+}
+
+#[test]
+fn disabling_before_write_preserves_existing_evidence() -> io::Result<()> {
+    let root = directory();
+    write_record(&root, b"kept", None, 5, || true)?;
+    write_record(&root, b"new", None, 5, || false)?;
+    let existing = records(&root)?;
+    assert_eq!(existing.len(), 1);
+    assert_eq!(std::fs::read(existing[0].0.join("record.json"))?, b"kept");
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn writer_rechecks_evidence_permission_after_waiting_for_disk() -> io::Result<()> {
+    use std::sync::atomic::AtomicBool;
+
+    let root = directory();
+    write_record(&root, b"before", None, 32, || true)?;
+    let owner = std::fs::OpenOptions::new()
+        .write(true)
+        .open(root.join(".writer.lock"))?;
+    owner.lock()?;
+
+    let permitted = AtomicBool::new(true);
+    let allowed = || permitted.load(Ordering::SeqCst);
+    std::thread::scope(|scope| -> io::Result<()> {
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (checked_tx, checked_rx) = std::sync::mpsc::channel();
+        let root = &root;
+        let pending = scope.spawn(move || {
+            started_tx.send(()).unwrap();
+            write_record(root, b"pending", None, 32, || {
+                checked_tx.send(()).unwrap();
+                allowed()
+            })
+        });
+        started_rx.recv().unwrap();
+        let checked_while_locked = checked_rx.try_recv().is_ok();
+        permitted.store(false, Ordering::SeqCst);
+        drop(owner);
+        pending.join().unwrap()?;
+        assert!(!checked_while_locked);
+        Ok(())
+    })?;
+    let existing = records(&root)?;
+    assert_eq!(existing.len(), 1);
+    assert_eq!(std::fs::read(existing[0].0.join("record.json"))?, b"before");
+
+    permitted.store(true, Ordering::SeqCst);
+    write_record(&root, b"resumed", None, 32, allowed)?;
+    assert_eq!(records(&root)?.len(), 2);
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn a_stalled_external_writer_has_a_bounded_wait() -> io::Result<()> {
+    let root = directory();
+    write_record(&root, b"kept", None, 10, || true)?;
+    let owner = std::fs::OpenOptions::new()
+        .write(true)
+        .open(root.join(".writer.lock"))?;
+    owner.lock()?;
+    let contender = std::fs::OpenOptions::new()
+        .write(true)
+        .open(root.join(".writer.lock"))?;
+    assert!(lock_writer(&contender, std::time::Duration::ZERO).is_err());
+    drop(contender);
+    drop(owner);
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn pruning_keeps_the_record_a_repeat_names() -> io::Result<()> {
+    let root = directory();
+    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
+    let named = records(&root)?[0].0.clone();
+    std::thread::sleep(std::time::Duration::from_millis(1));
+    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
+    let other = records(&root)?[1].0.clone();
+    std::thread::sleep(std::time::Duration::from_millis(1));
+    write_record_keeping(&root, b"12345", None, 20, || true, Some(&named))?;
+    assert!(named.exists());
+    assert!(!other.exists());
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn pruning_keeps_an_original_until_its_newest_repeat_goes() -> io::Result<()> {
+    let root = directory();
+    let pause = || std::thread::sleep(std::time::Duration::from_millis(1));
+    let total =
+        |root: &Path| -> io::Result<u64> { Ok(records(root)?.iter().map(|(_, size)| size).sum()) };
+    let roomy = 1 << 20;
+    let original =
+        write_record_keeping(&root, b"12345", Some(b"abcde"), roomy, || true, None)?.unwrap();
+    pause();
+    let first =
+        write_record_keeping(&root, b"12345", None, roomy, || true, Some(&original))?.unwrap();
+    pause();
+    let second =
+        write_record_keeping(&root, b"12345", None, roomy, || true, Some(&original))?.unwrap();
+    pause();
+
+    // Freeing one repeat is enough: the original stays for the newer one.
+    write_record(&root, b"12345", None, total(&root)?, || true)?;
+    assert!(original.exists());
+    assert!(!first.exists());
+    assert!(second.exists());
+    pause();
+
+    // Once its newest repeat goes, the original goes with it.
+    write_record(&root, b"12345", None, total(&root)? - 1, || true)?;
+    assert!(!original.exists());
+    assert!(!second.exists());
+    assert_eq!(records(&root)?.len(), 2);
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn the_repeat_marker_is_replaced_whole() -> io::Result<()> {
+    let root = directory();
+    let original =
+        write_record_keeping(&root, b"12345", Some(b"abcde"), 1 << 20, || true, None)?.unwrap();
+    let repeat =
+        write_record_keeping(&root, b"12345", None, 1 << 20, || true, Some(&original))?.unwrap();
+    let marker = std::fs::read(original.join("newest-repeat"))?;
+    assert_eq!(marker, repeat.file_name().unwrap().as_encoded_bytes());
+    assert!(!original.join("newest-repeat.pending").exists());
+
+    // A pending marker left by a failed write is pruned with its record.
+    std::fs::remove_dir_all(&repeat)?;
+    std::fs::write(original.join("newest-repeat.pending"), b"rec")?;
+    write_record(&root, b"12345", None, 15, || true)?;
+    assert!(!original.exists());
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn record_names_keep_order_when_the_clock_goes_back() -> io::Result<()> {
+    let root = directory();
+    let ahead = root.join("record-90000000000000000000-1-1");
+    std::fs::create_dir(&ahead)?;
+    std::fs::write(ahead.join("record.json"), b"ahead")?;
+    let written = write_record_keeping(&root, b"later", None, 1 << 20, || true, None)?.unwrap();
+    assert_eq!(records(&root)?.pop().unwrap().0, written);
+    std::fs::remove_dir_all(root)
+}

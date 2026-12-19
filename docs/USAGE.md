@@ -515,14 +515,17 @@ Session files use `meowcal-sub_<dev|prod>_<date>_<time>_<pid>.log` and mark each
 entry `[dev]` or `[prod]`. The installed direct app uses
 `%APPDATA%\com.meowcal.sub\logs`; paste that path into File Explorer.
 The existing seven-day startup cleanup still applies to ordinary `.log` files.
-Verbose evidence lives in `logs\verbose`, separately capped at **256 MiB**.
-Before each new evidence record, the app removes its oldest complete or partial
-records as needed. It does not delete unrelated files. A record larger than the
+Verbose evidence lives in `logs\verbose`, separately capped at **1 GiB**, about
+half an hour of normal playback. When a frame is identical to the previous one,
+the app saves only the text record (marked `imageUnchanged`) instead of the same
+PNG again, so a still screen lasts much longer. Before each new evidence
+record, the app removes its oldest complete or partial records as needed. It does not delete unrelated files. A record larger than the
 cap, a writer lock held for more than two seconds, an unexpected file, or a write failure skips evidence without
 stopping translation. Verbose has no separate age expiry. Turning it off stops
 new evidence but does not erase existing records; remove the `verbose` folder
 when you no longer need its private contents. Review files before sharing them.
-Saving PNGs can slow capture; use Verbose for short troubleshooting sessions.
+Saving PNGs can slow capture and uses up to about 1 GB of disk space; turn
+Verbose on while tracking down a problem or reporting a bug.
 
 Default logs record timings, character counts, queue depth, engine state,
 support codes, and error codes. They are designed to omit subtitle text and

@@ -221,15 +221,15 @@ late results from an old generation are discarded in Rust and in the overlay.
 
 ## Configuration, storage, and build isolation
 
-| Data | Location |
-| --- | --- |
-| Settings | `%APPDATA%\<identifier>\config.json`, with `config.bak.json` as the last known-good copy. Resolve each destination independently, flush a unique temporary file beside it, then rename it on the same volume. An unresolved link fails closed (`config_store.rs`, `config_save.rs`) |
-| My feedback (unreleased) | `%APPDATA%\<identifier>\feedback-history.json` (`feedback/history.rs`) |
-| Session logs | `%APPDATA%\<log identifier>\logs\meowcal-sub_<dev|prod>_<date>_<time>_<pid>.log`, one file per launch; `MEOWCAL_LOG_DIR` overrides the folder |
-| Runtime Diagnostics records (unreleased) | Beside the session logs: `meowcal-sub_<dev|prod>_<date>_<time>_<pid>_s<session>.runtime.json`, one per translation session, never written while logging is Off (`runtime_diagnostics/`) |
-| Core engines and models | `%LOCALAPPDATA%\Meowcal\Core\sub1\<profile>\<version>\<architecture>`; Store builds use the package `LocalCache` instead |
-| Usage choice and retry metadata (unreleased) | `usage-v2.json`, `usage.lock` and `usage-delivery.lock` in the current application data directory |
-| Band diagnostics | Only where `MEOWCAL_BAND_LOG` points |
+| Data                                         | Location                                                                                                                                                                                                                                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings                                     | `%APPDATA%\<identifier>\config.json`, with `config.bak.json` as the last known-good copy. Resolve each destination independently, flush a unique temporary file beside it, then rename it on the same volume. An unresolved link fails closed (`config_store.rs`, `config_save.rs`) |
+| My feedback (unreleased)                     | `%APPDATA%\<identifier>\feedback-history.json` (`feedback/history.rs`)                                                                                                                                                                                                              |
+| Session logs                                 | `%APPDATA%\<log identifier>\logs\meowcal-sub_<dev                                                                                                                                                                                                                                   | prod>_<date>_<time>_<pid>.log`, one file per launch; `MEOWCAL_LOG_DIR` overrides the folder                                                  |
+| Runtime Diagnostics records (unreleased)     | Beside the session logs: `meowcal-sub_<dev                                                                                                                                                                                                                                          | prod>_<date>_<time>_<pid>_s<session>.runtime.json`, one per translation session, never written while logging is Off (`runtime_diagnostics/`) |
+| Core engines and models                      | `%LOCALAPPDATA%\Meowcal\Core\sub1\<profile>\<version>\<architecture>`; Store builds use the package `LocalCache` instead                                                                                                                                                            |
+| Usage choice and retry metadata (unreleased) | `usage-v2.json`, `usage.lock` and `usage-delivery.lock` in the current application data directory                                                                                                                                                                                   |
+| Band diagnostics                             | Only where `MEOWCAL_BAND_LOG` points                                                                                                                                                                                                                                                |
 
 The identifier is `com.meowcal.sub` for direct releases, `com.meowcal.sub.dev`
 for development runs that load `src-tauri/tauri.dev.conf.json`,
@@ -266,13 +266,23 @@ Early startup diagnostics use Basic. Environment filters cannot opt into capture
 content or override Off. Each event and filename carries the runtime Tauri
 identifier's dev/prod label, independent of the build-profile directory choice.
 
-`diagnostic_artifacts.rs` writes opt-in evidence off the async executor. Capture
+`diagnostic_artifacts.rs` writes opt-in evidence off the async executor, with
+the record folders handled in `diagnostic_artifacts_store.rs`. Capture
 and OCR records share session/capture identifiers; translation records include
 those identifiers plus cue ID. It saves original capture PNGs, actual OCR input
 PNGs with raw OCR output, and final translation text. It never serializes engine
 request headers, credentials, or prompts. Artifacts can contain private screen
-content. Feedback can include individual, previewed samples. `logs/verbose` has a 256 MiB total payload budget,
-pruned oldest-first before every write, not only startup. An OS file lock
+content. Feedback can include individual, previewed samples. `logs/verbose` has a 1 GiB total payload budget,
+pruned oldest-first before every write, not only startup. When a capture or OCR
+frame has the same pixels and size as the last saved image of that kind, the
+record skips the PNG and sets `imageUnchanged: true` with `imageRecord` naming
+the record folder that holds the image. Deciding this and writing the record
+happen under one lock. The image folder keeps a `newest-repeat` file naming
+its latest repeat, and pruning removes that folder only together with that
+repeat, so no saved repeat names a missing image; if the image is gone when a
+frame repeats, even if another process pruned it just before this write took
+the OS file lock, the frame is saved again. Record names always sort after
+existing records, even if the system clock goes back. An OS file lock
 serializes writers in the same directory on blocking worker threads, with a
 two-second lock wait limit. Capture, OCR and translation never wait for an
 evidence write. Each of the two slots is held until its background write
