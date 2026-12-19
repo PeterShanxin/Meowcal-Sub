@@ -61,6 +61,8 @@ async function openApp(settings, url = "/", desktop = false, snapshot = null) {
         setFocus: async () => {},
       };
       localStorage.setItem("meowcal.setupAcknowledged", "true");
+      // The new-feature tour would cover Home.
+      localStorage.setItem("meowcal.featureTour.findSubtitles.v1", "1");
       globalThis.window.__TAURI__ = {
         core: {
           invoke: async (command) => {

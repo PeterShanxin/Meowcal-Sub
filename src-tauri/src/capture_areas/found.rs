@@ -39,6 +39,12 @@ impl AreaSet {
         Some(id)
     }
 
+    /// Whether every place a session has is taken, so that no new spot can
+    /// even be tried.
+    pub fn is_full(&self) -> bool {
+        self.areas.len() >= MAX_AREAS
+    }
+
     fn found(&self, pending: bool) -> usize {
         self.areas
             .iter()

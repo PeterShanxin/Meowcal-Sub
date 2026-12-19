@@ -164,6 +164,15 @@ pub(crate) fn settle(app: &AppHandle, lanes: &mut [Lane], now: Instant) {
             Verdict::Ask => suggest(app, AreaSuggestion::QuietArea { id }),
         }
     }
+    // With every place taken no new spot can even be tried, so the found
+    // area silent longest makes room for one.
+    let mut areas = lock_or_recover(&state.areas);
+    if areas.is_full() {
+        if let Some((stale, line)) = gives_way(lanes, &areas, now) {
+            info!(area = stale, "Found subtitle area made room");
+            areas.retire_found(stale, line, now);
+        }
+    }
 }
 
 #[cfg(test)]
