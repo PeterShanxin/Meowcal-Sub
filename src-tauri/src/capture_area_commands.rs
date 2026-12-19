@@ -127,6 +127,11 @@ pub async fn edit_capture_areas(
     if let Some(suggestion) = suggestion {
         suggest(&app, suggestion);
     }
+    // The overlay sends a plate's last move as the session closes. Capture
+    // has made its final save by then, so this edit is saved here.
+    if !state.is_translation_running() {
+        remember(&app, &anchor, &snapshot).await;
+    }
     Ok(snapshot)
 }
 
