@@ -1,97 +1,7 @@
+use super::store::scratch_directory as directory;
+use super::store::*;
 use super::*;
-
-fn directory() -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "meowcal-diagnostics-test-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir(&root).unwrap();
-    root
-}
-
-#[test]
-fn storage_is_bounded_during_a_running_session() -> io::Result<()> {
-    let root = directory();
-    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
-    let first = records(&root)?[0].0.clone();
-    std::thread::sleep(std::time::Duration::from_millis(1));
-    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
-    std::thread::sleep(std::time::Duration::from_millis(1));
-    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
-    assert!(!first.exists());
-    assert_eq!(
-        records(&root)?.iter().map(|(_, size)| size).sum::<u64>(),
-        20
-    );
-    std::fs::remove_dir_all(root)
-}
-
-#[test]
-fn oversized_records_do_not_evict_existing_evidence() -> io::Result<()> {
-    let root = directory();
-    write_record(&root, b"kept", None, 10, || true)?;
-    assert!(write_record(&root, b"longer than allowed", None, 10, || true).is_err());
-    assert_eq!(records(&root)?.len(), 1);
-    std::fs::remove_dir_all(root)
-}
-
-#[test]
-fn unrelated_files_and_modified_records_are_preserved() -> io::Result<()> {
-    let root = directory();
-    std::fs::write(root.join("notes.txt"), b"user data")?;
-    write_record(&root, b"record", None, 10, || true)?;
-    let record = records(&root)?[0].0.clone();
-    std::fs::write(record.join("original.jpg"), b"user data")?;
-    assert!(write_record(&root, b"new record", None, 10, || true).is_err());
-    assert_eq!(std::fs::read(root.join("notes.txt"))?, b"user data");
-    assert_eq!(std::fs::read(record.join("original.jpg"))?, b"user data");
-    std::fs::remove_dir_all(root)
-}
-
-#[test]
-fn simultaneous_writers_keep_both_records() -> io::Result<()> {
-    let root = directory();
-    write_record(&root, b"kept", None, 20, || true)?;
-    let lock = std::fs::OpenOptions::new()
-        .write(true)
-        .open(root.join(".writer.lock"))?;
-    lock.lock()?;
-    let other_root = root.clone();
-    let writer =
-        std::thread::spawn(move || write_record(&other_root, b"new record", None, 20, || true));
-    drop(lock);
-    writer.join().unwrap()?;
-    assert_eq!(records(&root)?.len(), 2);
-    std::fs::remove_dir_all(root)
-}
-
-#[test]
-fn ownership_names_are_narrow() {
-    assert!(owned_name("record-000123-42-1"));
-    for name in [
-        "notes",
-        "record-notes",
-        "record-1-2-",
-        "record-1-2-3-backup",
-    ] {
-        assert!(!owned_name(name));
-    }
-}
-
-#[cfg(unix)]
-#[test]
-fn links_are_not_followed_or_removed() -> io::Result<()> {
-    let root = directory();
-    let external = directory();
-    std::fs::write(external.join("record.json"), b"keep")?;
-    std::os::unix::fs::symlink(&external, root.join("record-1-2-3"))?;
-    write_record(&root, b"new", None, 3, || true)?;
-    assert_eq!(std::fs::read(external.join("record.json"))?, b"keep");
-    assert!(write_record(&root.join("record-1-2-3"), b"new", None, 3, || true).is_err());
-    std::fs::remove_dir_all(root)?;
-    std::fs::remove_dir_all(external)
-}
+use std::path::PathBuf;
 
 #[test]
 fn capture_png_is_opaque_and_preserves_rgb() {
@@ -140,71 +50,119 @@ async fn stalled_writer_does_not_wait_or_prepare_more_evidence() {
 }
 
 #[test]
-fn disabling_before_write_preserves_existing_evidence() -> io::Result<()> {
+fn a_still_screen_saves_its_image_once_per_kind() -> io::Result<()> {
     let root = directory();
-    write_record(&root, b"kept", None, 5, || true)?;
-    write_record(&root, b"new", None, 5, || false)?;
-    let existing = records(&root)?;
-    assert_eq!(existing.len(), 1);
-    assert_eq!(std::fs::read(existing[0].0.join("record.json"))?, b"kept");
+    let repeats = Repeats::default();
+    let red = || Some((vec![0, 0, 255, 255, 0, 0, 255, 255], 2, 1));
+    let blue = || Some((vec![255, 0, 0, 255, 255, 0, 0, 255], 2, 1));
+    let save = |kind, frame| {
+        save(
+            &repeats,
+            &root,
+            kind,
+            serde_json::json!({}),
+            frame,
+            1 << 20,
+            || true,
+        )
+    };
+    let newest = |root: &Path| -> io::Result<PathBuf> { Ok(records(root)?.pop().unwrap().0) };
+
+    let Some(Image::Fresh(_, png)) = save("capture", red())? else {
+        panic!("the first frame must be saved");
+    };
+    let original = newest(&root)?;
+    assert!(original.join("input.png").is_file());
+
+    let Some(Image::Repeat {
+        png: reused,
+        record,
+        ..
+    }) = save("capture", red())?
+    else {
+        panic!("an identical frame must reuse the saved image");
+    };
+    assert_eq!(reused, png);
+    let repeat = newest(&root)?;
+    assert!(!repeat.join("input.png").exists());
+    let json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(repeat.join("record.json"))?)?;
+    assert_eq!(json["imageUnchanged"], true);
+    assert_eq!(json["imageRecord"], record.as_str());
+    assert_eq!(
+        original.file_name().unwrap().to_str(),
+        Some(record.as_str())
+    );
+
+    assert!(matches!(save("ocr", red())?, Some(Image::Fresh(..))));
+    assert!(matches!(save("capture", blue())?, Some(Image::Fresh(..))));
+    assert!(matches!(
+        save(
+            "capture",
+            Some((vec![0, 0, 255, 255, 0, 0, 255, 255], 1, 2))
+        )?,
+        Some(Image::Fresh(..))
+    ));
+
+    repeats.forget();
+    assert!(matches!(save("capture", red())?, Some(Image::Fresh(..))));
     std::fs::remove_dir_all(root)
 }
 
 #[test]
-fn writer_rechecks_evidence_permission_after_waiting_for_disk() -> io::Result<()> {
-    use std::sync::atomic::AtomicBool;
-
+fn a_repeat_saves_the_image_again_once_its_original_is_gone() -> io::Result<()> {
     let root = directory();
-    write_record(&root, b"before", None, 32, || true)?;
-    let owner = std::fs::OpenOptions::new()
-        .write(true)
-        .open(root.join(".writer.lock"))?;
-    owner.lock()?;
+    let repeats = Repeats::default();
+    let red = || Some((vec![0, 0, 255, 255, 0, 0, 255, 255], 2, 1));
+    let save = |frame| {
+        save(
+            &repeats,
+            &root,
+            "capture",
+            serde_json::json!({}),
+            frame,
+            1 << 20,
+            || true,
+        )
+    };
+    save(red())?;
+    let original = records(&root)?.pop().unwrap().0;
+    std::fs::remove_file(original.join("input.png"))?;
+    assert!(matches!(save(red())?, Some(Image::Fresh(..))));
+    std::fs::remove_dir_all(root)
+}
 
-    let permitted = AtomicBool::new(true);
-    let allowed = || permitted.load(Ordering::SeqCst);
-    std::thread::scope(|scope| -> io::Result<()> {
-        let (started_tx, started_rx) = std::sync::mpsc::channel();
-        let (checked_tx, checked_rx) = std::sync::mpsc::channel();
-        let root = &root;
-        let pending = scope.spawn(move || {
-            started_tx.send(()).unwrap();
-            write_record(root, b"pending", None, 32, || {
-                checked_tx.send(()).unwrap();
-                allowed()
-            })
-        });
-        started_rx.recv().unwrap();
-        let checked_while_locked = checked_rx.try_recv().is_ok();
-        permitted.store(false, Ordering::SeqCst);
-        drop(owner);
-        pending.join().unwrap()?;
-        assert!(!checked_while_locked);
-        Ok(())
+#[test]
+fn a_repeat_whose_original_goes_while_it_waits_saves_the_image_again() -> io::Result<()> {
+    let root = directory();
+    let repeats = Repeats::default();
+    let red = || Some((vec![0, 0, 255, 255, 0, 0, 255, 255], 2, 1));
+    let save = |allowed: &dyn Fn() -> bool| {
+        save(
+            &repeats,
+            &root,
+            "capture",
+            serde_json::json!({}),
+            red(),
+            1 << 20,
+            allowed,
+        )
+    };
+    save(&|| true)?;
+    let original = records(&root)?.pop().unwrap().0;
+    // Another process prunes the original after this one chose to repeat it.
+    let pruned = std::sync::Once::new();
+    let image = save(&|| {
+        pruned.call_once(|| std::fs::remove_dir_all(&original).unwrap());
+        true
     })?;
-    let existing = records(&root)?;
-    assert_eq!(existing.len(), 1);
-    assert_eq!(std::fs::read(existing[0].0.join("record.json"))?, b"before");
-
-    permitted.store(true, Ordering::SeqCst);
-    write_record(&root, b"resumed", None, 32, allowed)?;
-    assert_eq!(records(&root)?.len(), 2);
-    std::fs::remove_dir_all(root)
-}
-
-#[test]
-fn a_stalled_external_writer_has_a_bounded_wait() -> io::Result<()> {
-    let root = directory();
-    write_record(&root, b"kept", None, 10, || true)?;
-    let owner = std::fs::OpenOptions::new()
-        .write(true)
-        .open(root.join(".writer.lock"))?;
-    owner.lock()?;
-    let contender = std::fs::OpenOptions::new()
-        .write(true)
-        .open(root.join(".writer.lock"))?;
-    assert!(lock_writer(&contender, std::time::Duration::ZERO).is_err());
-    drop(contender);
-    drop(owner);
+    assert!(matches!(image, Some(Image::Fresh(..))));
+    let saved = records(&root)?;
+    assert_eq!(saved.len(), 1);
+    assert!(saved[0].0.join("input.png").is_file());
+    let json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(saved[0].0.join("record.json"))?)?;
+    assert!(json.get("imageUnchanged").is_none());
+    assert!(json.get("imageRecord").is_none());
     std::fs::remove_dir_all(root)
 }
