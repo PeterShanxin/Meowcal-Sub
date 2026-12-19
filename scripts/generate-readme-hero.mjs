@@ -41,6 +41,7 @@ async function captureHome(browser, defaultSettings, catalog, language, path) {
       localStorage.setItem("meowcal.setupAcknowledged", "true");
       // The new-feature tour would cover Home.
       localStorage.setItem("meowcal.featureTour.findSubtitles.v1", "1");
+      localStorage.setItem("meowcal.featureTour.subtitleAreas.v1", "1");
       globalThis.window.__TAURI__ = {
         core: {
           invoke: async (command) => {
