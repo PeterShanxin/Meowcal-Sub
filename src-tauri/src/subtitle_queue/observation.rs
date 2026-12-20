@@ -35,7 +35,7 @@ impl<R> SubtitleQueue<R> {
                 {
                     let id = active.id;
                     active.retry_at = None;
-                    self.enqueue(id, frame, now);
+                    self.enqueue(id, frame, now, None);
                     return Some(id);
                 }
                 return None;
@@ -49,16 +49,28 @@ impl<R> SubtitleQueue<R> {
         if confirmed && eligible {
             let (_, mut first) = self.candidate.take()?;
             first.text = frame.text;
+            let completes = self
+                .active
+                .as_ref()
+                .filter(|active| {
+                    extends(&key, &active.key)
+                        && first.started.saturating_duration_since(active.started) <= GROWS_WITHIN
+                })
+                .map(|active| active.id);
             self.end_active(first.started);
+            if let Some(partial) = completes {
+                self.supersede(partial);
+            }
             self.next_id += 1;
             let id = self.next_id;
             self.active = Some(Active {
                 id,
                 key,
+                started: first.started,
                 last_seen: frame.started,
                 retry_at: None,
             });
-            self.enqueue(id, first, now);
+            self.enqueue(id, first, now, completes);
             return Some(id);
         }
         if !confirmed {
@@ -78,7 +90,20 @@ impl<R> SubtitleQueue<R> {
         None
     }
 
-    fn enqueue(&mut self, id: u64, frame: Frame, now: Instant) {
+    /// A partial cue that has not started translating is dropped; one already
+    /// translating finishes but is never shown.
+    fn supersede(&mut self, partial: u64) {
+        self.entries.retain(|entry| {
+            entry.job.cue_id != partial || entry.in_flight || entry.ready.is_some()
+        });
+        for entry in &mut self.entries {
+            if entry.job.cue_id == partial {
+                entry.superseded = true;
+            }
+        }
+    }
+
+    fn enqueue(&mut self, id: u64, frame: Frame, now: Instant, completes: Option<u64>) {
         self.entries.push_back(Entry {
             job: Job {
                 cue_id: id,
@@ -90,6 +115,8 @@ impl<R> SubtitleQueue<R> {
             end: None,
             in_flight: false,
             ready: None,
+            completes,
+            superseded: false,
         });
         self.stats.enqueued += 1;
         self.recover_if_stalled(now);
@@ -109,6 +136,30 @@ impl<R> SubtitleQueue<R> {
             }
         }
     }
+}
+
+/// Whether `line` is `partial` with more text around it. A Latin word that
+/// only grew (`can` to `can't`) is a different line, not a completed one.
+pub(super) fn extends(line: &str, partial: &str) -> bool {
+    if partial.is_empty() || line.len() == partial.len() {
+        return false;
+    }
+    line.match_indices(partial).any(|(at, _)| {
+        let before = line[..at].chars().next_back();
+        let after = line[at + partial.len()..].chars().next();
+        let joins = |outer: Option<char>, inner: Option<char>| {
+            outer
+                .zip(inner)
+                .is_some_and(|(o, i)| in_word(o) && in_word(i))
+        };
+        !joins(before, partial.chars().next()) && !joins(after, partial.chars().next_back())
+    })
+}
+
+/// Han and kana run words together, so any of their characters may end a part.
+fn in_word(c: char) -> bool {
+    let unspaced = matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{3134f}');
+    (c.is_alphanumeric() || c == '\'') && !unspaced
 }
 
 /// Keep word boundaries, digits, apostrophes and decimal punctuation. OCR's

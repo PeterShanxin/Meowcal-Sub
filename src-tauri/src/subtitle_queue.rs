@@ -10,6 +10,9 @@ const MAX_AGE: Duration = Duration::from_secs(15);
 mod observation;
 
 const RETRY_AFTER: Duration = Duration::from_millis(2_500);
+/// A line confirmed this soon after the cue it extends is that cue completed,
+/// not a new line: a subtitle fading in, or its second line arriving late.
+const GROWS_WITHIN: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug)]
 pub struct Frame {
@@ -34,6 +37,7 @@ pub struct Job {
 struct Active {
     id: u64,
     key: String,
+    started: Instant,
     last_seen: Instant,
     retry_at: Option<Instant>,
 }
@@ -44,6 +48,10 @@ struct Entry<R> {
     end: Option<Instant>,
     in_flight: bool,
     ready: Option<Completion<R>>,
+    /// The cue this one completes. Its translation replaces that cue's at once.
+    completes: Option<u64>,
+    /// A later cue completes this one, so this one is never shown.
+    superseded: bool,
 }
 
 struct Visible {
@@ -226,10 +234,21 @@ impl<R> SubtitleQueue<R> {
     }
 
     pub fn next_display(&mut self, now: Instant) -> Option<Display<R>> {
-        let can_replace = self
-            .visible
-            .as_ref()
-            .is_none_or(|visible| visible.readable(now));
+        while self
+            .entries
+            .front()
+            .is_some_and(|entry| entry.superseded && entry.ready.is_some())
+        {
+            self.entries.pop_front();
+        }
+        let completes_visible = self.entries.front().is_some_and(|entry| {
+            entry.completes.is_some() && entry.completes == self.visible.as_ref().map(|v| v.id)
+        });
+        let can_replace = completes_visible
+            || self
+                .visible
+                .as_ref()
+                .is_none_or(|visible| visible.readable(now));
         if can_replace
             && self
                 .entries
@@ -313,3 +332,7 @@ mod tests;
 #[cfg(test)]
 #[path = "subtitle_queue_recovery_tests.rs"]
 mod recovery_tests;
+
+#[cfg(test)]
+#[path = "subtitle_queue_growth_tests.rs"]
+mod growth_tests;
