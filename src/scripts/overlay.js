@@ -275,7 +275,6 @@ async function initOverlay() {
         host: plateHost,
         tip: document.getElementById('plate-tip'),
         region: id => frames.region(id),
-        controlsActive: () => island?.canAdjustRegion() && controlsActive(captureFrame),
         initialPosition: () => overlayState.plateInitialPosition,
         gap: SUBTITLE_GAP_PX,
         styleLine,

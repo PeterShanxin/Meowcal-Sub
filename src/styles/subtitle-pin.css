@@ -1,19 +1,23 @@
 .subtitle-container {
-  cursor: grab;
   touch-action: none;
   user-select: none;
   text-align: center;
+}
+.plate-card {
+  cursor: grab;
 }
 .subtitle-container[data-pinned],
 .subtitle-container[data-moving] {
   max-height: 100vh;
 }
-.subtitle-container[data-moving] {
+.subtitle-container[data-moving] .plate-card {
   cursor: grabbing;
 }
-/* Inset: the window region ends at the plate edge, so an outline would be cut off. */
 .subtitle-container:focus-visible {
   outline: none;
+}
+/* Inset: the window region ends at the card edge, so an outline would be cut off. */
+.subtitle-container:focus-visible .plate-card {
   box-shadow: inset 0 0 0 2px #9db8ff;
 }
 .subtitle-container.plate-glide {
@@ -29,14 +33,26 @@
 .light .plate-placeholder {
   color: var(--plate-light-ink);
 }
+/* The buttons sit just above the card's corner, so showing them never moves
+   the text. The row spans the card and bridges the gap to it, so the pointer
+   stays on the plate on its way up to a button. */
 .plate-tools {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  /* Measured from the card's outer edge, past its border. */
+  bottom: calc(100% + 1px);
+  left: -1px;
+  right: -1px;
   display: flex;
+  justify-content: flex-end;
   gap: 3px;
+  padding-bottom: 4px;
   opacity: 0;
   pointer-events: none;
+}
+.subtitle-container[data-tools-below] .plate-tools {
+  top: calc(100% + 1px);
+  bottom: auto;
+  padding: 4px 0 0;
 }
 .plate-tool {
   width: 28px;
@@ -51,14 +67,10 @@
 .plate-tool[hidden] {
   display: none;
 }
-.subtitle-container:hover .plate-tools,
+.plate-card:hover .plate-tools,
 .plate-tools:focus-within {
   opacity: 1;
   pointer-events: auto;
-}
-/* Make room for the buttons so they never sit on the text. */
-.subtitle-container:is(:hover, :has(.plate-tool:focus-visible)) {
-  padding-right: max(20px, calc(7px + var(--plate-tools, 0) * 31px));
 }
 .plate-tool:hover {
   background: var(--accent-soft);

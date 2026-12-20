@@ -6,6 +6,7 @@ const LOWER = { x: 100, y: 400, width: 300, height: 60 };
 
 const frame = (page, id) => page.locator(`.capture-frame[data-area="${id}"]`);
 const plate = (page, id) => page.locator(`.subtitle-container[data-plate="${id}"]`);
+const card = (page, id) => plate(page, id).locator(".plate-card");
 const edits = (page) => page.evaluate(() => window.overlayTest.areaEdits());
 
 async function openAreas(page) {
@@ -38,11 +39,11 @@ test("two areas get two frames and two plates, and each line lands on its own pl
   await expect(frame(page, 2)).toHaveCSS("top", "400px");
   await say(page, 2, "Lower line", 1);
   await expect(plate(page, 2).locator(".subtitle-text")).toHaveText("Lower line");
-  await expect(plate(page, 2)).toBeVisible();
-  // The other area said nothing, so its plate only shows its drag hint.
+  await expect(plate(page, 2)).toHaveClass(/visible/);
+  // The other area said nothing, so its plate stays out of the way.
   await expect(plate(page, 1).locator(".subtitle-text")).toHaveText("");
-  await expect(plate(page, 1).locator(".plate-placeholder")).toBeVisible();
-  await expect(plate(page, 2).locator(".plate-placeholder")).toBeHidden();
+  await expect(plate(page, 1)).toHaveClass(/hidden/);
+  await expect(plate(page, 1).locator(".plate-placeholder")).toBeHidden();
   await say(page, 1, "Upper line", 2);
   await expect(plate(page, 1).locator(".subtitle-text")).toHaveText("Upper line");
   await expect(plate(page, 2).locator(".subtitle-text")).toHaveText("Lower line");
@@ -70,11 +71,11 @@ test("dragging one plate onto another marks the drop and merges on release", asy
   await sayBoth(page);
   const dragged = plate(page, 1);
   const target = plate(page, 2);
-  const start = await dragged.boundingBox();
+  const start = await card(page, 1).boundingBox();
   const resting = await target.boundingBox();
-  await page.mouse.move(start.x + 42, start.y + 15);
+  await page.mouse.move(start.x + 20, start.y + 15);
   await page.mouse.down();
-  await page.mouse.move(start.x + 42, start.y + 120, { steps: 6 });
+  await page.mouse.move(start.x + 20, start.y + 120, { steps: 6 });
   // Still in open space: nothing is a drop target yet.
   await expect(dragged).toHaveAttribute("data-moving", "");
   await expect(target).not.toHaveAttribute("data-drop", /.*/);
@@ -104,9 +105,10 @@ test("letting go over open space pins the plate instead of merging", async ({ pa
   await openAreas(page);
   await sayBoth(page);
   const start = await plate(page, 1).boundingBox();
-  await page.mouse.move(start.x + 42, start.y + 15);
+  const grip = await card(page, 1).boundingBox();
+  await page.mouse.move(grip.x + 20, grip.y + 15);
   await page.mouse.down();
-  await page.mouse.move(start.x + 442, start.y + 75, { steps: 8 });
+  await page.mouse.move(grip.x + 420, grip.y + 75, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => (await edits(page)).map((edit) => edit.kind)).toEqual(["pin"]);
   expect((await edits(page))[0]).toMatchObject({ plate: 1, x: start.x + 400, y: start.y + 60 });
@@ -115,7 +117,7 @@ test("letting go over open space pins the plate instead of merging", async ({ pa
 test("the merge button joins the plate to the nearest other one", async ({ page }) => {
   await openAreas(page);
   await sayBoth(page);
-  await plate(page, 1).hover();
+  await card(page, 1).hover();
   await plate(page, 1).locator(".plate-merge").click();
   await expect.poll(() => edits(page)).toEqual([{ kind: "merge", from: 1, into: 2 }]);
 });
@@ -133,7 +135,7 @@ test("a merged plate offers split, and the split button sends the plate", async 
   await say(page, 2, "Lower line", 2);
   const merged = plate(page, 1);
   await expect(merged).toBeVisible();
-  await merged.hover();
+  await merged.locator(".plate-card").hover();
   await expect(merged.locator(".plate-split")).toBeVisible();
   // Nothing else is left to merge with.
   await expect(merged.locator(".plate-merge")).toBeHidden();
@@ -235,13 +237,25 @@ test("dismissing a suggestion changes nothing", async ({ page }) => {
   await expect(page.locator(".capture-frame")).toHaveCount(2);
 });
 
-test("only the main area shows its frame until the areas button shows them all", async ({
+test("drawn areas show their frames, and a found one waits for the areas button", async ({
   page,
 }) => {
   await openAreas(page);
-  // The lowest area is the main one.
+  await page.evaluate(() =>
+    window.overlayTest.setAreas([
+      { id: 1, x: 100, y: 100, width: 300, height: 60, origin: "found" },
+      { id: 2, x: 100, y: 400, width: 300, height: 60 },
+      { id: 3, x: 500, y: 250, width: 300, height: 60 },
+    ]),
+  );
+  // The lowest area is the main one; the other drawn area shows beside it.
   await expect(frame(page, 2)).toHaveAttribute("data-main", "");
   await expect(frame(page, 2)).toHaveCSS("opacity", "1");
+  await expect(frame(page, 3)).toHaveCSS("opacity", "1");
+  await expect(frame(page, 3).locator(".resize-handle").first()).toHaveCSS(
+    "pointer-events",
+    "auto",
+  );
   await expect(frame(page, 1)).toHaveCSS("opacity", "0");
   await expect(frame(page, 1)).toHaveCSS("pointer-events", "none");
   const all = page.getByRole("button", { name: /Show every subtitle area/ });
@@ -257,12 +271,12 @@ test("only the main area shows its frame until the areas button shows them all",
 test("a dragged plate says what letting go will do", async ({ page }) => {
   await openAreas(page);
   await sayBoth(page);
-  const start = await plate(page, 1).boundingBox();
+  const start = await card(page, 1).boundingBox();
   const resting = await plate(page, 2).boundingBox();
   const hint = page.locator(".plate-hint");
-  await page.mouse.move(start.x + 42, start.y + 15);
+  await page.mouse.move(start.x + 20, start.y + 15);
   await page.mouse.down();
-  await page.mouse.move(start.x + 42, start.y + 120, { steps: 6 });
+  await page.mouse.move(start.x + 20, start.y + 120, { steps: 6 });
   await expect(hint).toHaveText(/^Release to place it here/);
   await page.mouse.move(resting.x + resting.width / 2, resting.y + resting.height / 2, {
     steps: 12,

@@ -1,12 +1,19 @@
 import { expect } from "@playwright/test";
-import { openOverlay, test } from "./overlay-fixture.mjs";
+import { clickThrough, moveCursor, openOverlay, test } from "./overlay-fixture.mjs";
 
 // Where the backend has pinned the only plate, or null.
 const readPin = (page) =>
   page.evaluate(() => window.overlayTest.snapshot.pins.find((pin) => pin.plate === 1) ?? null);
+// A plate shows only with a line on it.
+async function showLine(page) {
+  const shown = page.locator(".subtitle-container.visible");
+  if (!(await shown.count())) await page.evaluate(() => window.overlayTest.line());
+  await expect(shown).toHaveCount(1);
+}
 async function drag(page, dx = 82, dy = -48) {
-  const rect = await page.locator(".subtitle-container").boundingBox();
-  const x = rect.x + 42,
+  await showLine(page);
+  const rect = await page.locator(".plate-card").boundingBox();
+  const x = rect.x + 20,
     y = rect.y + 15;
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -16,7 +23,7 @@ async function drag(page, dx = 82, dy = -48) {
 }
 async function buttonReset(page) {
   await drag(page, 100, 70);
-  await page.locator(".subtitle-container").hover();
+  await page.locator(".plate-card").hover();
   await page.locator(".plate-reset").click();
   await expect.poll(() => readPin(page)).toBeNull();
 }
@@ -60,16 +67,18 @@ test("plate persists independently of capture geometry and restores after reopen
 test("top-right reset offers two tips, including keyboard activation", async ({ page }) => {
   await openOverlay(page);
   const plate = page.locator(".subtitle-container");
+  const card = page.locator(".plate-card");
   const reset = page.getByRole("button", {
     name: "Reset subtitle position (or double-click the subtitles)",
   });
   for (let n = 1; n <= 3; n++) {
     await drag(page, 100, 65);
-    await plate.hover();
-    const p = await plate.boundingBox(),
+    await card.hover();
+    const p = await card.boundingBox(),
       r = await reset.boundingBox();
-    expect(r.y - p.y).toBe(4);
-    expect(p.x + p.width - r.x - r.width).toBe(4);
+    // Just above the card's corner, clear of the text.
+    expect(p.y - (r.y + r.height)).toBe(4);
+    expect(p.x + p.width - r.x - r.width).toBe(0);
     expect(r.width).toBe(28);
     if (n === 2) {
       await reset.focus();
@@ -104,10 +113,12 @@ test("double-click teaches reset and small pointer movement leaves the pin alone
   page,
 }) => {
   await openOverlay(page);
+  await showLine(page);
   const plate = page.locator(".subtitle-container");
-  await page.mouse.move(152, 307);
+  const card = await page.locator(".plate-card").boundingBox();
+  await page.mouse.move(card.x + 20, card.y + 17);
   await page.mouse.down();
-  await page.mouse.move(154, 308);
+  await page.mouse.move(card.x + 22, card.y + 18);
   await page.mouse.up();
   await plate.dblclick();
   expect(await readPin(page)).toBeNull();
@@ -137,8 +148,9 @@ test("an unprotected window keeps dragged and restored subtitles outside the cro
   await page.evaluate(() => {
     window.overlayTest.emit("overlay-visibility", false);
     window.overlayTest.emit("overlay-visibility", true);
+    window.overlayTest.start();
   });
-  await expect(plate).toBeVisible();
+  await showLine(page);
   await expect(plate).toHaveCSS("top", "336px");
   expect(await readPin(page)).toEqual(pin);
 });
@@ -180,9 +192,10 @@ test("clearing the current line during pointer capture keeps the plate where it 
       { id, translated },
     );
   await update(1, "A subtitle");
-  await page.mouse.move(150, 308);
+  const card = await page.locator(".plate-card").boundingBox();
+  await page.mouse.move(card.x + 20, card.y + 18);
   await page.mouse.down();
-  await page.mouse.move(200, 345);
+  await page.mouse.move(card.x + 70, card.y + 55);
   await update(2, "");
   await page.locator("#capture-frames").evaluate((f) => f.classList.add("faded"));
   await expect(page.locator(".subtitle-container")).toHaveClass(/visible/);
@@ -221,7 +234,7 @@ test("a reduced-motion reset keeps a gap visible and places its static tip above
   await openOverlay(page, { x: 120, y: 560, width: 350, height: 80 });
   await drag(page, 60, -240);
   const plate = page.locator(".subtitle-container");
-  await plate.hover();
+  await page.locator(".plate-card").hover();
   await page.locator(".plate-reset").click();
   await expect(plate).toHaveCSS("top", "650px");
   await expect(plate).toHaveCSS("transition-duration", "0s");
@@ -234,7 +247,15 @@ test("a reduced-motion reset keeps a gap visible and places its static tip above
   await page.evaluate(() => {
     window.overlayTest.cursor = { x: 880, y: 20 };
     document.getElementById("capture-frames").classList.add("faded");
+    window.overlayTest.emit("translation-update", {
+      sessionId: 1,
+      captureId: 2,
+      displayState: "noSubtitleText",
+      translated: "",
+      timestamp: Date.now(),
+    });
   });
+  // The line is gone, but the reset plate stays a moment so the eye can follow it.
   await expect(plate).toHaveClass(/visible/);
   await expect(plate).toHaveClass(/hidden/, { timeout: 3200 });
   await expect(tip).toBeHidden();
@@ -265,9 +286,7 @@ test("Stop preserves the visible subtitle until the fade finishes", async ({ pag
   await expect(page.locator(".subtitle-container")).toHaveClass(/hidden/);
 });
 
-test("hovered corner reset leaves every subtitle glyph clear of its hit target", async ({
-  page,
-}) => {
+test("hovering a plate shows its buttons without moving the text", async ({ page }) => {
   await openOverlay(page);
   await drag(page, 150, 85);
   await page.evaluate(() =>
@@ -275,22 +294,59 @@ test("hovered corner reset leaves every subtitle glyph clear of its hit target",
       sessionId: 1,
       captureId: 1,
       areaId: 1,
-      translated: "That's where we meet.",
+      translated: "That's where we meet, by the old bridge after the rain stops.",
     }),
   );
-  await page.locator(".subtitle-container").hover();
+  const glyphs = () =>
+    page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector(".subtitle-text"));
+      return Array.from(range.getClientRects(), ({ x, y, width, height }) => ({
+        x,
+        y,
+        width,
+        height,
+      }));
+    });
+  const before = await glyphs();
+  await page.locator(".plate-card").hover();
   await expect(page.locator(".plate-reset")).toHaveCSS("opacity", "1");
-  const clearance = await page.evaluate(() => {
-    const range = document.createRange();
-    range.selectNodeContents(document.querySelector(".subtitle-text"));
-    const button = document.querySelector(".plate-reset").getBoundingClientRect();
-    return Math.min(...Array.from(range.getClientRects(), (r) => button.left - r.right));
-  });
-  expect(clearance).toBeGreaterThanOrEqual(4);
+  expect(await glyphs()).toEqual(before);
+  const button = await page.locator(".plate-reset").boundingBox();
+  expect(Math.min(...before.map((r) => r.y)) - (button.y + button.height)).toBeGreaterThanOrEqual(
+    4,
+  );
+});
+
+test("only the card takes the pointer, and a plate with no line takes none", async ({ page }) => {
+  await openOverlay(page, { x: 100, y: 180, width: 600, height: 100 });
+  await showLine(page);
+  const card = await page.locator(".plate-card").boundingBox();
+  const plate = await page.locator(".subtitle-container").boundingBox();
+  expect(card.width).toBeLessThan(plate.width / 2);
+  const onCard = { x: card.x + card.width / 2, y: card.y + card.height / 2 };
+  await moveCursor(page, onCard);
+  await expect.poll(() => clickThrough(page)).toBe(false);
+  await moveCursor(page, { x: plate.x + 10, y: onCard.y });
+  await expect.poll(() => clickThrough(page)).toBe(true);
+  await page.evaluate(() =>
+    window.overlayTest.emit("translation-update", {
+      sessionId: 1,
+      captureId: 2,
+      displayState: "noSubtitleText",
+      translated: "",
+      timestamp: Date.now(),
+    }),
+  );
+  await expect(page.locator(".subtitle-container")).toHaveClass(/hidden/);
+  await expect(page.locator(".plate-placeholder")).toBeHidden();
+  await moveCursor(page, onCard);
+  await expect.poll(() => clickThrough(page)).toBe(true);
 });
 
 test("arrow keys move the focused plate with the drag rules and save one pin", async ({ page }) => {
   await openOverlay(page);
+  await showLine(page);
   const plate = page.locator(".subtitle-container");
   await expect(plate).toHaveAttribute("aria-label", /arrow keys/);
   const before = await plate.boundingBox();
@@ -327,10 +383,9 @@ test("a visible session notice moves out of the way of a dragged plate", async (
   });
   await expect(status).toContainText("Translation is interrupted.");
   const target = await status.boundingBox();
-  const rect = await page.locator(".subtitle-container").boundingBox();
-  // Checked mid-drag: on release the pinned hover padding resizes the plate,
-  // which would reposition the notice through its ResizeObserver anyway.
-  await page.mouse.move(rect.x + 42, rect.y + 15);
+  const rect = await page.locator(".plate-card").boundingBox();
+  // Checked mid-drag, before the drop moves anything else.
+  await page.mouse.move(rect.x + 20, rect.y + 15);
   await page.mouse.down();
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
   const overlaps = async () => {

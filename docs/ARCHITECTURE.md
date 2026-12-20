@@ -231,7 +231,7 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Found area's first line still stands, no new line and no blank moment (`UNCHANGED_AFTER`) | 15 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area as a title, menu or watermark and remembers the lines it read with the spot (up to `GLIMPSES` = 8 spots); the spot is found again when it reads something new. A first line followed by a pause is kept.                                                                                                                                                                                                                     |
 | Found area goes quiet (`FOUND_QUIET_AFTER`)                                               | 60 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area unless the user pinned or merged its plate; it can be found again when subtitles return.                                                                                                                                                                                                                                                                                                                                     |
 | Found area silent while the limit is reached and a subtitle is seen changing elsewhere    | 6 s (`UNPROVEN_GIVES_WAY_AFTER`) if it has shown at most one line, else 15 s (`GIVES_WAY_AFTER`)                                                                                                                                                                                                                                                                                                                                                                                        | The area gives its place to the newly found one.                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Drawn area goes quiet                                                                     | 90 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own.                                                                                                                                                                                                                                                                                                                                                          |
+| Drawn area reads no text at all                                                           | 90 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own.                                                                                                                                                                                                                                                                                                                                                          |
 | Removed spot                                                                              | 60 s, times the number of removals, up to 300 s                                                                                                                                                                                                                                                                                                                                                                                                                                         | The scan does not re-add the spot. A second removal within 300 s emits a repeated-delete suggestion.                                                                                                                                                                                                                                                                                                                                                   |
 | Display probe                                                                             | every 250 ms                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A changed or lost capture screen stops the session and hides the overlay.                                                                                                                                                                                                                                                                                                                                                                              |
 
@@ -714,8 +714,8 @@ Shared contracts have one owner before parallel decomposition begins:
   surface (`noRedirectionBitmap`), so the page composites with per-pixel alpha
   and has no window region. It is shown click-through; the overlay's cursor
   poll turns click-through off only while the cursor is over a surface that
-  takes the pointer (frame border and handles, toolbar, subtitle plate, session
-  status, open style menu). The capture area inside the frame stays
+  takes the pointer (frame border and handles, toolbar, a subtitle plate's card
+  and, while they show, its buttons, session status, open style menu). The capture area inside the frame stays
   click-through.
 - Display lifecycle: `display_session.rs` rejects Start after an idle move to a
   different monitor. A running session retains its selected monitor. A 250 ms
@@ -742,8 +742,8 @@ Shared contracts have one owner before parallel decomposition begins:
   (`add`, `adjust`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
   `autoFind`), which only the overlay window may call; the command returns the
   new snapshot and emits `capture-areas-changed` to every window. At most 6
-  areas exist, at most `auto_area_limit` found (1 to 6, default 2, 0 for no
-  limit). Drawn, moved or resized areas are never removed
+  areas exist, finding stops once `auto_area_limit` areas exist, drawn ones
+  included (1 to 6, default 2, 0 for no limit). Drawn, moved or resized areas are never removed
   automatically. `capture_lane.rs` holds one lane per area (band filter,
   translator, notices); `capture_lane/settle.rs` decides when an area goes (see
   the timings table); `capture_loop.rs` reads the set on every
@@ -793,7 +793,8 @@ Shared contracts have one owner before parallel decomposition begins:
   sends `ignoreSpot`.
 - Area configuration: `find_subtitles` (default off, Settings → Translation →
   Finding subtitles, Beta) selects the start intent; `autoAreaLimit`
-  (`auto_area_limit`, default 2) caps found areas. Two introductions
+  (`auto_area_limit`, default 2) stops finding once that many areas exist, drawn
+  ones included. Two introductions
   (`feature-tour*.ts`), first one of several areas, then one of finding, are each
   offered once on an idle Home, the second straight after the first closes, and
   remembered in WebView local
@@ -808,9 +809,12 @@ Shared contracts have one owner before parallel decomposition begins:
   `cover`.
 - Area overlay modules: `capture-frames.ts` draws a frame per area with resize
   handles and a remove control, and the drawing layer for **Add a subtitle area**.
-  Only the main area's frame (the lowest, which the island follows) shows when the
-  pointer is near; the others stay hidden, and take no clicks, until the island's
-  areas button shows them all or the pointer is on their plate;
+  The frames of drawn areas, the main one (the lowest, which the island follows)
+  included, show when the pointer is near; found areas' frames stay hidden, and
+  take no clicks, until the island's areas button shows them all or the pointer is
+  on their plate. A plate is a card as wide as its text inside a click-through box
+  as wide as its area; it shows only with a line, and its buttons sit above the
+  card's corner so showing them never moves the text;
   the backend snapshot is the truth and a failed edit returns the frames to it.
   `subtitle-plate.ts`, `subtitle-plate-view.ts` and `subtitle-plate-gestures.ts`
   draw one plate per plate id, stack the lines of merged areas, and turn drags
@@ -988,6 +992,13 @@ subtitle from stable OCR through translation and display.
   A paused video therefore keeps one cue and creates no new work, even after
   that cue's translation has left the queue. Ineligible readings can keep the
   active cue alive but cannot create a cue.
+- **Completed lines.** A new key that contains the active cue's key, first read
+  within two seconds of that cue's first reading, completes it: a subtitle
+  fading in, or its second line arriving late. A Latin word that only grew
+  (`can` to `can't`) is a new line. A partial cue that has not started
+  translating is dropped; one already translating is never shown; one already
+  shown is replaced as soon as the full line is translated, without waiting for
+  its reading time.
 - **Cue end.** A confirmed new cue ends the previous cue at the new cue's first
   reading. Empty readings end it after a quiet period of twice the starting
   sampling period, bounded to 250–900 ms, measured on capture times. OCR

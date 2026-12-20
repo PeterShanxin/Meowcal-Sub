@@ -14,7 +14,7 @@ import {
   type PlateEdit,
   type PlateGestures,
 } from "./subtitle-plate-gestures";
-import { asRect, buildPlate, inside, loadTipState, saveTipState } from "./subtitle-plate-view";
+import { buildPlate, loadTipState, plateTakes, saveTipState } from "./subtitle-plate-view";
 import {
   afterReset,
   outsideCapture,
@@ -23,12 +23,13 @@ import {
   type Point,
 } from "./subtitle-pin";
 type PlateSettings = { captureExcluded: boolean; monitor?: CaptureMonitor };
+/** A plate this close to the top of the screen shows its buttons below it. */
+const TOOLS_ROOM = 40;
 export interface Options {
   host: HTMLElement;
   tip: HTMLElement;
   /** Where an area is now, including a move that is still being dragged. */
   region(id: number): CaptureRegion | undefined;
-  controlsActive(): boolean;
   initialPosition(): InitialPosition;
   gap: number;
   styleLine(line: HTMLElement): void;
@@ -95,8 +96,8 @@ export function setupSubtitlePlates(options: Options) {
     if (!home) return;
     const pin = plate.draft ?? pinOf(plate.id);
     const showsTip = !!tipTimer && tipPlate === plate.id;
-    const visible =
-      active && (hasLine(plate) || options.controlsActive() || !!plate.gesture || !!plate.grace);
+    // A plate with no line stays away; the island says what is going on.
+    const visible = active && (hasLine(plate) || !!plate.gesture || !!plate.grace);
     plate.placeholder.hidden = hasLine(plate) || (!visible && !showsTip);
     plate.root.toggleAttribute("data-pinned", !!pinOf(plate.id));
     plate.root.style.width = home.width + "px";
@@ -144,8 +145,7 @@ export function setupSubtitlePlates(options: Options) {
     plate.reset.hidden = !pinOf(plate.id) || !painted;
     plate.split.hidden = plate.areas.length < 2 || !painted;
     plate.merge.hidden = plates.size < 2 || !painted;
-    const tools = [plate.reset, plate.split, plate.merge].filter((tool) => !tool.hidden).length;
-    plate.root.style.setProperty("--plate-tools", String(tools));
+    plate.root.toggleAttribute("data-tools-below", !!placed && placed.y < TOOLS_ROOM);
     plate.root.tabIndex = painted ? 0 : -1;
     plate.root.classList.toggle("visible", painted);
     plate.root.classList.toggle("hidden", !painted);
@@ -325,12 +325,7 @@ export function setupSubtitlePlates(options: Options) {
     /** The rectangles of the plates on screen, for the island and for hit tests. */
     rects: () => shownRects().map((shown) => shown.rect),
     takesPointer: (point: Point) =>
-      !exiting &&
-      [...plates.values()].some(
-        (plate) =>
-          plate.root.classList.contains("visible") &&
-          inside(asRect(plate.root.getBoundingClientRect()), point),
-      ),
+      !exiting && [...plates.values()].some((plate) => plateTakes(plate, point)),
     current: (area: number) => text.get(area) ?? "",
     /** Set an area's line. `undefined` leaves the text and only redraws. */
     line(area: number, value?: string) {

@@ -5,13 +5,13 @@
    scene is the case it exists for, so it never keeps white text (#75).
    ============================================================================= */
 
-.light .subtitle-container {
+.light .plate-card {
   background: var(--plate-light);
   border-color: var(--plate-light-edge);
   box-shadow: none;
 }
 
-.light .subtitle-container .subtitle-text {
+.light .plate-card .subtitle-text {
   color: var(--plate-light-ink);
 }
 
