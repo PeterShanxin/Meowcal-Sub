@@ -218,12 +218,32 @@ test("a quiet-area suggestion marks the area and its yes button removes it", asy
   );
   const yes = page.locator("#island-suggest-yes");
   await expect(yes).toHaveText("Remove");
-  await yes.hover();
   await expect(frame(page, 2)).toHaveAttribute("data-linked", "");
   await expect(frame(page, 1)).not.toHaveAttribute("data-linked", /.*/);
   await yes.click();
   await expect.poll(() => edits(page)).toEqual([{ kind: "remove", id: 2 }]);
   await expect(page.locator(".capture-frame")).toHaveCount(1);
+});
+
+test("a question about another area moves the island beside that area", async ({ page }) => {
+  await openAreas(page);
+  const island = page.locator("#translation-island");
+  const near = async (area) => {
+    const box = await island.boundingBox();
+    const middle = box.y + box.height / 2;
+    return Math.abs(middle - (area.y + area.height / 2)) < 160;
+  };
+  await expect.poll(() => near(LOWER)).toBe(true);
+  await page.evaluate(() =>
+    window.overlayTest.emit("capture-area-suggestion", { kind: "quietArea", id: 1 }),
+  );
+  await expect(page.locator("#island-suggest-yes")).toBeVisible();
+  await expect(frame(page, 1)).toHaveAttribute("data-linked", "");
+  await expect(frame(page, 2)).not.toHaveAttribute("data-linked", /.*/);
+  await expect.poll(() => near(UPPER)).toBe(true);
+  await page.locator("#island-suggest-no").click();
+  await expect(frame(page, 1)).not.toHaveAttribute("data-linked", /.*/);
+  await expect.poll(() => near(LOWER)).toBe(true);
 });
 
 test("dismissing a suggestion changes nothing", async ({ page }) => {
