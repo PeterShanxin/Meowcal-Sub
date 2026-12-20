@@ -1,6 +1,6 @@
 //! On-disk records for verbose evidence: one directory each, pruned oldest
 //! first under a cross-process writer lock.
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -106,7 +106,8 @@ fn record_size(directory: &Path) -> io::Result<u64> {
 struct Listing {
     root: PathBuf,
     /// The directory's own modified time, read while the writer lock was
-    /// still held. Any writer adds a record, which moves it on.
+    /// still held. Adding or removing a record moves it on, but two changes
+    /// close together can share one time; `last_writer` covers those.
     stamp: std::time::SystemTime,
     at: std::time::Instant,
     records: Vec<(PathBuf, u64)>,
@@ -115,20 +116,45 @@ struct Listing {
 /// A listing older than this is read from disk again whatever the directory
 /// says, in case its modified time missed a change.
 const LISTING_TRUSTED_FOR: std::time::Duration = std::time::Duration::from_secs(30);
+/// A change this soon after the remembered write could carry the same
+/// modified time, so the listing is not trusted until this has passed.
+const SAME_TIME_WITHIN: std::time::Duration = std::time::Duration::from_millis(50);
 static LISTING: std::sync::Mutex<Option<Listing>> = std::sync::Mutex::new(None);
 
-/// The records in `root`, from memory when no one else has written since.
-/// Call with the writer lock held. The listing is forgotten here and kept
-/// again by `remember`, so a write that fails reads the disk next time.
-fn listed(root: &Path) -> io::Result<Vec<(PathBuf, u64)>> {
+/// The process that last finished a write, as it signed the lock file.
+fn last_writer(mut lock: &std::fs::File) -> Option<u32> {
+    let mut signed = String::new();
+    lock.seek(SeekFrom::Start(0)).ok()?;
+    lock.take(16).read_to_string(&mut signed).ok()?;
+    signed.trim().parse().ok()
+}
+
+/// Sign the lock file as this process, so another process's next write shows
+/// here even when the directory's modified time does not move.
+fn sign(mut lock: &std::fs::File) -> io::Result<()> {
+    lock.set_len(0)?;
+    lock.seek(SeekFrom::Start(0))?;
+    lock.write_all(std::process::id().to_string().as_bytes())
+}
+
+/// The records in `root`, from memory when this process wrote last and the
+/// directory has not changed since. Call with the writer lock held. The
+/// listing is forgotten here and kept again by `remember`, so a write that
+/// fails reads the disk next time.
+fn listed(root: &Path, wrote_last: bool) -> io::Result<Vec<(PathBuf, u64)>> {
     let known = crate::sync_utils::lock_or_recover(&LISTING).take();
-    if let Some(listing) = known {
+    if let Some(listing) = known.filter(|_| wrote_last) {
         let unchanged = std::fs::metadata(root)
             .and_then(|meta| meta.modified())
             .ok();
+        let settled = listing
+            .stamp
+            .elapsed()
+            .is_ok_and(|since| since >= SAME_TIME_WITHIN);
         if listing.root == root
             && listing.at.elapsed() < LISTING_TRUSTED_FOR
             && unchanged == Some(listing.stamp)
+            && settled
         {
             return Ok(listing.records);
         }
@@ -196,6 +222,7 @@ pub(super) fn write_record_keeping(
     let lock = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
+        .read(true)
         .write(true)
         .open(lock_path)?;
     lock_writer(&lock, std::time::Duration::from_secs(2))?;
@@ -208,7 +235,8 @@ pub(super) fn write_record_keeping(
     }) {
         return Err(io::Error::other(OriginalGone));
     }
-    let mut previous = listed(root)?;
+    let wrote_last = last_writer(&lock) == Some(std::process::id());
+    let mut previous = listed(root, wrote_last)?;
     // Names only move forward, even if the clock goes back, so the newest
     // record always sorts last.
     let floor = previous
@@ -290,7 +318,9 @@ pub(super) fn write_record_keeping(
         }
     }
     previous.push((directory.clone(), incoming));
-    remember(root, previous);
+    if wrote_last || sign(&lock).is_ok() {
+        remember(root, previous);
+    }
     Ok(Some(directory))
 }
 

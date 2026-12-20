@@ -236,10 +236,13 @@ fn a_record_another_writer_added_counts_towards_the_limit() -> io::Result<()> {
     let root = directory();
     write_record(&root, b"first", None, 20, || true)?;
     write_record(&root, b"second", None, 20, || true)?;
-    // Another process writes without this one seeing it happen.
+    // Another process writes without this one seeing it happen. Its record
+    // may share the directory's modified time with the write before it.
+    std::fs::write(root.join(".writer.lock"), b"1")?;
     let foreign = root.join(format!("record-{:020}-1-1", u128::MAX / 2));
     std::fs::create_dir(&foreign)?;
     std::fs::write(foreign.join("record.json"), b"0123456789")?;
+    std::thread::sleep(std::time::Duration::from_millis(80));
     write_record(&root, b"third", None, 20, || true)?;
     let left = records(&root)?;
     assert!(left.iter().map(|(_, size)| size).sum::<u64>() <= 20);
@@ -250,7 +253,11 @@ fn a_record_another_writer_added_counts_towards_the_limit() -> io::Result<()> {
 #[test]
 fn many_writes_in_a_row_stay_under_the_limit() -> io::Result<()> {
     let root = directory();
-    for _ in 0..40 {
+    for round in 0..40 {
+        // Some writes come late enough to use the remembered records.
+        if round % 8 == 7 {
+            std::thread::sleep(std::time::Duration::from_millis(80));
+        }
         write_record(&root, b"0123456789", None, 35, || true)?;
         assert!(records(&root)?.iter().map(|(_, size)| size).sum::<u64>() <= 35);
     }

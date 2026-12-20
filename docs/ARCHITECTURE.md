@@ -289,7 +289,8 @@ identifier's dev/prod label, independent of the build-profile directory choice.
 `diagnostic_artifacts.rs` writes opt-in evidence off the async executor, with
 the record folders handled in `diagnostic_artifacts_store.rs`, which keeps the
 list of records in memory between writes and reads the folder again only when
-its modified time shows another writer, or after 30 s. Capture
+another process signed the writer lock last, the folder's modified time moved,
+that time is under 50 ms old, or after 30 s. Capture
 and OCR records share session/capture identifiers; translation records include
 those identifiers plus cue ID. It saves original capture PNGs, actual OCR input
 PNGs with raw OCR output, and final translation text. It never serializes engine
