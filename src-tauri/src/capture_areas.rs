@@ -119,8 +119,8 @@ pub struct AreaSet {
     pins: Vec<PlatePin>,
     dismissed: Vec<Dismissal>,
     auto_find: bool,
-    /// Most found areas shown at once.
-    found_limit: usize,
+    /// Meowcal finds no more areas once this many exist, drawn ones included.
+    find_limit: usize,
     /// Spots a found area was taken away from, with the lines it read there.
     glimpses: Vec<(CaptureRegion, String)>,
     /// Spots where a found area read nothing. They are found again only once
@@ -144,21 +144,21 @@ impl AreaSet {
     /// Start a session. `restored` are the areas of the previous session when
     /// the user chose to use them; they count as drawn, because keeping them was
     /// the user's choice.
-    /// `found_limit` is the most found areas shown at once; `0` leaves only
-    /// `MAX_AREAS`.
+    /// `find_limit` is how many areas, drawn ones included, end finding; `0`
+    /// leaves only `MAX_AREAS`.
     pub fn begin(
         &mut self,
         restored: &[(CaptureRegion, u32)],
         pins: &[PlatePin],
         auto_find: bool,
-        found_limit: u32,
+        find_limit: u32,
     ) {
         let revision = self.revision + 1;
         *self = Self {
             revision,
             session: self.session + 1,
             auto_find,
-            found_limit: match found_limit {
+            find_limit: match find_limit {
                 0 => MAX_AREAS,
                 limit => (limit as usize).min(MAX_AREAS),
             },
@@ -199,13 +199,8 @@ impl AreaSet {
             areas: self.areas.clone(),
             pins: self.pins.clone(),
             found_by: self.found_by.clone(),
-            full: self.areas.len() >= MAX_AREAS || self.found() >= self.found_limit,
+            full: self.areas.len() >= self.find_limit,
         }
-    }
-
-    pub(crate) fn found(&self) -> usize {
-        let found = |area: &&Area| area.origin == AreaOrigin::Found;
-        self.areas.iter().filter(found).count()
     }
 
     pub fn revision(&self) -> u64 {

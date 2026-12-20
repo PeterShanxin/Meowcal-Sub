@@ -1,8 +1,7 @@
 //! The areas Meowcal adds, resizes and removes on its own.
 
 use super::{
-    overlap, sized, AreaId, AreaOrigin, AreaSet, CROWDING, GLIMPSES, GROW_STEP, MAX_AREAS,
-    SAME_SPOT,
+    overlap, sized, AreaId, AreaOrigin, AreaSet, CROWDING, GLIMPSES, GROW_STEP, SAME_SPOT,
 };
 use crate::config::CaptureRegion;
 use crate::ocr::scout::fresh;
@@ -41,7 +40,7 @@ impl AreaSet {
         {
             return None;
         }
-        if self.areas.len() >= MAX_AREAS || self.found() >= self.found_limit {
+        if self.areas.len() >= self.find_limit {
             self.crowded |= lively;
             return None;
         }

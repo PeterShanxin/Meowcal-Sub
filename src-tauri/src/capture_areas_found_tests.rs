@@ -69,3 +69,18 @@ fn a_found_area_grows_at_once_and_shrinks_once_its_place_is_known() {
         "an area the user adjusted is theirs"
     );
 }
+
+#[test]
+fn areas_the_user_drew_count_toward_the_finding_limit() {
+    let now = Instant::now();
+    let drawn = [(rect(300, 40, 1000, 120), 1), (rect(40, 300, 200, 300), 2)];
+    let mut set = AreaSet::default();
+    set.begin(&drawn, &[], true, 2);
+    assert!(set.snapshot().full);
+    assert_eq!(set.offer_found(bottom(), "A line", true, now), None);
+    assert!(set.take_crowded(), "the subtitle still had no place");
+    set.begin(&drawn, &[], true, 3);
+    assert!(!set.snapshot().full);
+    assert!(set.offer_found(bottom(), "A line", true, now).is_some());
+    assert!(set.snapshot().full);
+}
