@@ -287,7 +287,7 @@ describe("area suggestions and empty states", () => {
   it("opens subtitle style from the gear while there are no areas", () => {
     for (const autoFind of [true, false]) {
       const island = started();
-      island.areas(0, autoFind);
+      island.areas(0, autoFind, 0);
       island.openStyle(4000);
       expect(island.view(4000).kind).toBe("style");
     }
@@ -299,15 +299,30 @@ describe("area suggestions and empty states", () => {
 
   it("explains an empty session by whether Meowcal is finding areas", () => {
     const island = started();
-    island.areas(0, true);
+    island.areas(0, true, 0);
     expect(island.view(0).kind).toBe("finding");
     // The spinner stops once the search has gone on a while without an area.
     expect(island.view(29_000)).toMatchObject({ eager: true, nextTick: 1000 });
     expect(island.view(30_000)).toEqual({ kind: "finding", eager: false, nextTick: undefined });
-    island.areas(0, false);
+    island.areas(0, false, 0);
     expect(island.view(0).kind).toBe("noAreas");
-    island.areas(1, false);
+    island.areas(1, false, 0);
     expect(island.view(0).kind).toBe("waiting");
+  });
+
+  it("times uninterrupted finding from the area event and restarts on re-entry", () => {
+    const island = started();
+    island.areas(0, true, 0);
+    expect(island.view(30_000)).toMatchObject({ kind: "finding", eager: false });
+    island.areas(0, false, 31_000);
+    island.areas(0, true, 60_000);
+    expect(island.view(89_000)).toMatchObject({ kind: "finding", eager: true, nextTick: 1000 });
+    expect(island.view(90_000)).toMatchObject({ kind: "finding", eager: false });
+    island.areas(1, true, 91_000);
+    island.areas(0, true, 100_000);
+    island.areas(0, true, 110_000);
+    expect(island.view(129_999)).toMatchObject({ kind: "finding", eager: true, nextTick: 1 });
+    expect(island.view(130_000)).toMatchObject({ kind: "finding", eager: false });
   });
 
   it("shows a suggestion until it expires", () => {
@@ -334,7 +349,7 @@ describe("area suggestions and empty states", () => {
     const island = new TranslationIsland();
     island.visibility(true);
     island.start(session, 0);
-    island.areas(0, true);
+    island.areas(0, true, 0);
     island.suggest({ kind: "repeatedDelete", region: { x: 1, y: 2, width: 3, height: 4 } }, 0);
     expect(island.view(0).kind).toBe("started");
     expect(island.view(2400).kind).toBe("suggestion");
@@ -355,9 +370,9 @@ describe("area suggestions and empty states", () => {
   it("drops a quiet-area suggestion once no area is left", () => {
     const island = started();
     island.suggest(quiet, 0);
-    island.areas(2, false);
+    island.areas(2, false, 0);
     expect(island.view(0).kind).toBe("suggestion");
-    island.areas(0, false);
+    island.areas(0, false, 0);
     expect(island.view(0).kind).toBe("noAreas");
   });
 });

@@ -61,8 +61,8 @@ pub(crate) struct Scan {
     logical: (i32, i32),
     started: Instant,
     last: Option<Instant>,
-    /// When the session last had an area, or when it started.
-    without_area_since: Instant,
+    /// Start of the current uninterrupted search without an area.
+    searching_since: Option<Instant>,
     bands: Bands,
     /// The band the next read takes.
     next: usize,
@@ -90,7 +90,7 @@ impl Scan {
             logical,
             started: now,
             last: None,
-            without_area_since: now,
+            searching_since: Some(now),
             bands: Bands::default(),
             pending: None,
         }
@@ -102,12 +102,20 @@ impl Scan {
     }
 
     /// Whether to read the whole screen on this tick.
-    pub(crate) fn due(&self, now: Instant, watch: Watch) -> bool {
-        if self.pending.is_some() || watch == Watch::Closed {
+    pub(crate) fn due(&mut self, now: Instant, watch: Watch, enabled: bool) -> bool {
+        if enabled && watch == Watch::Searching {
+            self.searching_since.get_or_insert(now);
+        } else {
+            self.searching_since = None;
+        }
+        if !enabled || self.pending.is_some() || watch == Watch::Closed {
             return false;
         }
         let every = if watch == Watch::Searching {
-            if now.saturating_duration_since(self.without_area_since) >= SEARCHING_PATIENCE {
+            if self
+                .searching_since
+                .is_some_and(|since| now.saturating_duration_since(since) >= SEARCHING_PATIENCE)
+            {
                 IDLE_EVERY
             } else {
                 SEARCHING_EVERY
@@ -138,9 +146,6 @@ impl Scan {
         now: Instant,
     ) {
         self.last = Some(now);
-        if areas > 0 {
-            self.without_area_since = now;
-        }
         let (width, height) = scan_size(frame.width, frame.height, self.logical.0, areas > 0);
         let spans = spans(height);
         let wanted = if areas == 0 {

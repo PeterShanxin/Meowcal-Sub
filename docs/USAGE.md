@@ -261,7 +261,10 @@ screen. It never reads its own windows. Changing text from other apps in the sam
 language can be picked up; remove it with **×** and it stays away. While nothing
 is found, the island shows **Finding subtitles…** and still offers **Add a subtitle
 area**. If automatic finding is off and you have no area, it shows **No subtitle area yet**
-with the same button.
+with the same button. In the next release, an uninterrupted search without an
+area slows after 30 seconds and the island's spinner stops. Removing all areas
+while finding is on, or turning finding on without an area, starts a new fast
+search.
 
 **Unreleased — moving subtitles.** Each area has its own translated subtitles. Drag them
 anywhere on the capture screen, including over the capture area. A moved subtitle

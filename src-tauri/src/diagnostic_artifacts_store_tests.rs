@@ -157,13 +157,13 @@ fn a_stalled_external_writer_has_a_bounded_wait() -> io::Result<()> {
 #[test]
 fn pruning_keeps_the_record_a_repeat_names() -> io::Result<()> {
     let root = directory();
-    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
+    write_record(&root, b"12345", Some(b"abcde"), 70, || true)?;
     let named = records(&root)?[0].0.clone();
     std::thread::sleep(std::time::Duration::from_millis(1));
-    write_record(&root, b"12345", Some(b"abcde"), 20, || true)?;
+    write_record(&root, &[b'x'; 50], None, 70, || true)?;
     let other = records(&root)?[1].0.clone();
     std::thread::sleep(std::time::Duration::from_millis(1));
-    write_record_keeping(&root, b"12345", None, 20, || true, Some(&named))?;
+    write_record_keeping(&root, b"12345", None, 70, || true, Some(&named))?;
     assert!(named.exists());
     assert!(!other.exists());
     std::fs::remove_dir_all(root)
@@ -262,5 +262,56 @@ fn many_writes_in_a_row_stay_under_the_limit() -> io::Result<()> {
         assert!(records(&root)?.iter().map(|(_, size)| size).sum::<u64>() <= 35);
     }
     assert_eq!(records(&root)?.len(), 3);
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn repeat_marker_is_included_in_the_storage_budget() -> io::Result<()> {
+    let root = directory();
+    let original =
+        write_record_keeping(&root, b"12345", Some(b"abcde"), 100, || true, None)?.unwrap();
+    let before = records(&root)?;
+    assert!(write_record_keeping(&root, b"12345", None, 20, || true, Some(&original)).is_err());
+    assert_eq!(records(&root)?, before);
+    let repeat =
+        write_record_keeping(&root, b"12345", None, 100, || true, Some(&original))?.unwrap();
+    let limit = records(&root)?.iter().map(|(_, size)| size).sum::<u64>();
+    let _next =
+        write_record_keeping(&root, b"new", None, limit, || true, Some(&original))?.unwrap();
+    assert!(!repeat.exists());
+    assert!(records(&root)?.iter().map(|(_, size)| size).sum::<u64>() <= limit);
+    std::fs::remove_dir_all(root)
+}
+
+#[test]
+fn interrupted_writer_invalidates_a_cached_listing() -> io::Result<()> {
+    const CHILD_ROOT: &str = "MEOWCAL_TEST_INTERRUPTED_WRITER_ROOT";
+    if let Some(root) = std::env::var_os(CHILD_ROOT) {
+        let root = PathBuf::from(root);
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(root.join(".writer.lock"))?;
+        lock_writer(&lock, std::time::Duration::from_secs(2))?;
+        mark_dirty(&lock)?;
+        let original = records(&root)?[0].0.clone();
+        std::fs::write(original.join("record.json"), [b'x'; 18])?;
+        // Exit without signing or unwinding the writer lock.
+        std::process::exit(0);
+    }
+    let root = directory();
+    write_record(&root, b"first", None, 20, || true)?;
+    let test = format!(
+        "{}::interrupted_writer_invalidates_a_cached_listing",
+        module_path!().split_once("::").unwrap().1
+    );
+    let status = std::process::Command::new(std::env::current_exe()?)
+        .args(["--exact", &test, "--nocapture"])
+        .env(CHILD_ROOT, &root)
+        .status()?;
+    assert!(status.success());
+    assert_eq!(records(&root)?[0].1, 18);
+    write_record(&root, b"third", None, 20, || true)?;
+    assert_eq!(records(&root)?.iter().map(|(_, size)| size).sum::<u64>(), 5);
     std::fs::remove_dir_all(root)
 }
