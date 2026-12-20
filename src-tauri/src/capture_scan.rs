@@ -28,7 +28,9 @@ const SCAN_SCALE: f64 = 0.8;
 
 /// Time between scans. With no area yet the scan is the only work there is.
 const SEARCHING_EVERY: Duration = Duration::from_millis(700);
-/// After this long with nothing found, a still screen is likely. Scan less.
+/// After this long without an area, this part of the picture has no
+/// subtitles: reading a moving picture this often costs as much as
+/// translating one, so scan less.
 const SEARCHING_PATIENCE: Duration = Duration::from_secs(30);
 const IDLE_EVERY: Duration = Duration::from_millis(1_500);
 /// Early in a session a second subtitle position is still likely to appear.
@@ -59,7 +61,8 @@ pub(crate) struct Scan {
     logical: (i32, i32),
     started: Instant,
     last: Option<Instant>,
-    last_text: Instant,
+    /// When the session last had an area, or when it started.
+    without_area_since: Instant,
     bands: Bands,
     /// The band the next read takes.
     next: usize,
@@ -87,7 +90,7 @@ impl Scan {
             logical,
             started: now,
             last: None,
-            last_text: now,
+            without_area_since: now,
             bands: Bands::default(),
             pending: None,
         }
@@ -104,7 +107,7 @@ impl Scan {
             return false;
         }
         let every = if watch == Watch::Searching {
-            if now.saturating_duration_since(self.last_text) >= SEARCHING_PATIENCE {
+            if now.saturating_duration_since(self.without_area_since) >= SEARCHING_PATIENCE {
                 IDLE_EVERY
             } else {
                 SEARCHING_EVERY
@@ -135,6 +138,9 @@ impl Scan {
         now: Instant,
     ) {
         self.last = Some(now);
+        if areas > 0 {
+            self.without_area_since = now;
+        }
         let (width, height) = scan_size(frame.width, frame.height, self.logical.0, areas > 0);
         let spans = spans(height);
         let wanted = if areas == 0 {
@@ -260,9 +266,6 @@ impl Scan {
             .filter(|line| !own.iter().any(|surface| covers(surface, line)))
             .filter(|line| !windows.shows(line.x + line.width / 2.0, line.y + line.height / 2.0))
             .collect();
-        if !lines.is_empty() {
-            self.last_text = at;
-        }
         let at_ms = at.saturating_duration_since(self.started).as_millis() as u64;
         self.scout.observe(&lines, at_ms)
     }

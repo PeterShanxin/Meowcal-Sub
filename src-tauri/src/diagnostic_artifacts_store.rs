@@ -1,6 +1,6 @@
 //! On-disk records for verbose evidence: one directory each, pruned oldest
 //! first under a cross-process writer lock.
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -73,27 +73,104 @@ pub(super) fn records(root: &Path) -> io::Result<Vec<(PathBuf, u64)>> {
         if !meta.is_dir() || is_link(&meta) {
             continue;
         }
-        let mut size = 0;
-        for file in std::fs::read_dir(entry.path())? {
-            let file = file?;
-            let kind = file.metadata()?;
-            if !kind.is_file()
-                || is_link(&kind)
-                || !matches!(
-                    file.file_name().to_str(),
-                    Some("record.json" | "input.png" | REPEAT_MARKER | PENDING_MARKER)
-                )
-            {
-                return Err(io::Error::other(
-                    "Unexpected file in diagnostics record; preserved",
-                ));
-            }
-            size += kind.len();
-        }
-        records.push((entry.path(), size));
+        records.push((entry.path(), record_size(&entry.path())?));
     }
     records.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(records)
+}
+
+fn record_size(directory: &Path) -> io::Result<u64> {
+    let mut size = 0;
+    for file in std::fs::read_dir(directory)? {
+        let file = file?;
+        let kind = file.metadata()?;
+        if !kind.is_file()
+            || is_link(&kind)
+            || !matches!(
+                file.file_name().to_str(),
+                Some("record.json" | "input.png" | REPEAT_MARKER | PENDING_MARKER)
+            )
+        {
+            return Err(io::Error::other(
+                "Unexpected file in diagnostics record; preserved",
+            ));
+        }
+        size += kind.len();
+    }
+    Ok(size)
+}
+
+/// The records a directory held when this process last finished a write
+/// there. Listing thousands of records for every new one costs more than the
+/// subtitles themselves.
+struct Listing {
+    root: PathBuf,
+    /// The directory's own modified time, read while the writer lock was
+    /// still held. Adding or removing a record moves it on, but two changes
+    /// close together can share one time; `last_writer` covers those.
+    stamp: std::time::SystemTime,
+    at: std::time::Instant,
+    records: Vec<(PathBuf, u64)>,
+}
+
+/// A listing older than this is read from disk again whatever the directory
+/// says, in case its modified time missed a change.
+const LISTING_TRUSTED_FOR: std::time::Duration = std::time::Duration::from_secs(30);
+/// A change this soon after the remembered write could carry the same
+/// modified time, so the listing is not trusted until this has passed.
+const SAME_TIME_WITHIN: std::time::Duration = std::time::Duration::from_millis(50);
+static LISTING: std::sync::Mutex<Option<Listing>> = std::sync::Mutex::new(None);
+
+/// The process that last finished a write, as it signed the lock file.
+fn last_writer(mut lock: &std::fs::File) -> Option<u32> {
+    let mut signed = String::new();
+    lock.seek(SeekFrom::Start(0)).ok()?;
+    lock.take(16).read_to_string(&mut signed).ok()?;
+    signed.trim().parse().ok()
+}
+
+/// Sign the lock file as this process, so another process's next write shows
+/// here even when the directory's modified time does not move.
+fn sign(mut lock: &std::fs::File) -> io::Result<()> {
+    lock.set_len(0)?;
+    lock.seek(SeekFrom::Start(0))?;
+    lock.write_all(std::process::id().to_string().as_bytes())
+}
+
+/// The records in `root`, from memory when this process wrote last and the
+/// directory has not changed since. Call with the writer lock held. The
+/// listing is forgotten here and kept again by `remember`, so a write that
+/// fails reads the disk next time.
+fn listed(root: &Path, wrote_last: bool) -> io::Result<Vec<(PathBuf, u64)>> {
+    let known = crate::sync_utils::lock_or_recover(&LISTING).take();
+    if let Some(listing) = known.filter(|_| wrote_last) {
+        let unchanged = std::fs::metadata(root)
+            .and_then(|meta| meta.modified())
+            .ok();
+        let settled = listing
+            .stamp
+            .elapsed()
+            .is_ok_and(|since| since >= SAME_TIME_WITHIN);
+        if listing.root == root
+            && listing.at.elapsed() < LISTING_TRUSTED_FOR
+            && unchanged == Some(listing.stamp)
+            && settled
+        {
+            return Ok(listing.records);
+        }
+    }
+    records(root)
+}
+
+fn remember(root: &Path, records: Vec<(PathBuf, u64)>) {
+    if let Ok(stamp) = std::fs::metadata(root).and_then(|meta| meta.modified()) {
+        *crate::sync_utils::lock_or_recover(&LISTING) = Some(Listing {
+            root: root.to_path_buf(),
+            stamp,
+            at: std::time::Instant::now(),
+            records,
+        });
+    }
 }
 
 pub(super) fn lock_writer(file: &std::fs::File, wait: std::time::Duration) -> io::Result<()> {
@@ -145,6 +222,7 @@ pub(super) fn write_record_keeping(
     let lock = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
+        .read(true)
         .write(true)
         .open(lock_path)?;
     lock_writer(&lock, std::time::Duration::from_secs(2))?;
@@ -157,7 +235,8 @@ pub(super) fn write_record_keeping(
     }) {
         return Err(io::Error::other(OriginalGone));
     }
-    let previous = records(root)?;
+    let wrote_last = last_writer(&lock) == Some(std::process::id());
+    let mut previous = listed(root, wrote_last)?;
     // Names only move forward, even if the clock goes back, so the newest
     // record always sorts last.
     let floor = previous
@@ -167,18 +246,23 @@ pub(super) fn write_record_keeping(
     let mut total: u64 = previous.iter().map(|(_, size)| size).sum();
     // Originals whose newest repeat is still on disk, with that repeat's name.
     let mut held: Vec<(PathBuf, u64, String)> = Vec::new();
-    for (directory, size) in previous {
+    let mut removed: Vec<PathBuf> = Vec::new();
+    for (directory, size) in &previous {
         if total.saturating_add(incoming) <= limit {
             break;
         }
         if keep == Some(directory.as_path()) {
             continue;
         }
-        if let Some(repeat) = newest_repeat(root, &directory)? {
-            held.push((directory, size, repeat));
+        if let Some(repeat) = newest_repeat(root, directory)? {
+            held.push((directory.clone(), *size, repeat));
             continue;
         }
-        remove_record(&directory)?;
+        // A remembered record may have been given a file since: look
+        // before removing, so such a record is preserved whole.
+        record_size(directory)?;
+        remove_record(directory)?;
+        removed.push(directory.clone());
         total -= size;
         let name = directory.file_name().and_then(|name| name.to_str());
         while let Some(index) = held
@@ -186,10 +270,13 @@ pub(super) fn write_record_keeping(
             .position(|(_, _, repeat)| Some(repeat.as_str()) == name)
         {
             let (original, size, _) = held.swap_remove(index);
+            record_size(&original)?;
             remove_record(&original)?;
+            removed.push(original);
             total -= size;
         }
     }
+    previous.retain(|(directory, _)| !removed.contains(directory));
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(io::Error::other)?
@@ -224,6 +311,15 @@ pub(super) fn write_record_keeping(
             let _ = remove_record(&directory);
             return Err(error);
         }
+        // The marker is part of the original's size.
+        let marked = record_size(original)?;
+        if let Some(entry) = previous.iter_mut().find(|(path, _)| path == original) {
+            entry.1 = marked;
+        }
+    }
+    previous.push((directory.clone(), incoming));
+    if wrote_last || sign(&lock).is_ok() {
+        remember(root, previous);
     }
     Ok(Some(directory))
 }

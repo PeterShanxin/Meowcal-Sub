@@ -93,7 +93,7 @@ export async function setupIsland({
     find(".island-row").hidden = kind === "picker" || kind === "style";
     face.classList.toggle("stacked", stacked);
     face.classList.toggle("compact", slow && view.compact);
-    find(".island-orbit").style.display = kind === "preparing" || kind === "finding" ? "" : "none";
+    find(".island-orbit").style.display = kind === "preparing" || view.eager ? "" : "none";
     find(".island-row > .island-arrow").style.display = kind === "started" ? "" : "none";
     find(".island-alert").hidden = !stacked && !slow;
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
