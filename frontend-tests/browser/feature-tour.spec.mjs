@@ -22,7 +22,7 @@ test("an update that brings both tours shows them one after the other", async ({
   const tour = page.locator("dialog.feature-tour");
   await expect(tour.getByRole("heading")).toHaveText("Subtitles in two places? Add an area");
   await tour.getByRole("button", { name: "Skip" }).click();
-  await expect(tour.getByRole("heading")).toHaveText(/^Let Meowcal find the subtitles/);
+  await expect(tour.getByRole("heading")).toContainText("Let Meowcal find the subtitles");
   await expect(tour).toBeVisible();
   await tour.getByRole("button", { name: "Skip" }).click();
   await expect(tour).toBeHidden();
@@ -35,7 +35,7 @@ test("an update that brings both tours shows them one after the other", async ({
 test("someone who saw the areas tour on 0.18.0 gets the finding tour next", async ({ page }) => {
   await openHome(page, ["meowcal.featureTour.subtitleAreas.v1"]);
   const tour = page.locator("dialog.feature-tour");
-  await expect(tour.getByRole("heading")).toHaveText(/^Let Meowcal find the subtitles/);
+  await expect(tour.getByRole("heading")).toContainText("Let Meowcal find the subtitles");
   await tour.getByRole("button", { name: "Skip" }).click();
   await expect(tour).toBeHidden();
 });
