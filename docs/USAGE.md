@@ -125,10 +125,10 @@ subtitles automatically**. The main button on Home then reads **Start
 translation**; with it off, the button reads **Select subtitle area**. A light line
 under the button says how the session will start: **Finding subtitles
 automatically · Change** or **Drawing the subtitle area yourself · Try automatic
-finding (Beta)**. The link opens that setting. **Most subtitle areas found
-automatically** sets how many areas Meowcal Sub adds by itself: 1 to 6 or **No
-limit**, 2 by default. Two short introductions, a few steps each with a small moving picture, open
-once on an idle Home, one each time the app is opened. The first is about several
+finding (Beta)**. The link opens that setting. **Stop finding at this
+many areas** stops Meowcal Sub adding areas once the session has that many,
+counting the ones you drew: 1 to 6 or **No limit**, 2 by default. Two short introductions, a few steps each with a small moving picture, open
+once on an idle Home, the second right after the first is closed. The first is about several
 subtitle areas: adding one, showing translations together, and moving, resizing or
 removing an area. The second is about finding subtitles automatically: how areas
 are found, how wrong guesses leave or are removed with **×**, and that areas you add
@@ -210,11 +210,11 @@ them off or focus either field and press a new combination.
 Home shows the active shortcut on **Stop translation**.
 
 **Unreleased — subtitle areas.** A session can hold up to 6 subtitle areas. With
-automatic finding on, Meowcal Sub adds up to the limit you set (2 by default) by
-itself. Each area has its own frame: dashed when Meowcal Sub found it, solid when
-you drew it. Point near the main area, the lowest one, to show its frame, with
-resize handles and a remove button (**×**). The other areas' frames stay hidden
-until you press the areas button on the island (**Show every subtitle area to
+automatic finding on, Meowcal Sub adds areas by itself until the session has as many
+as the limit you set (2 by default), counting the ones you drew. Each area has its own frame: dashed when Meowcal Sub found it, solid when
+you drew it. Point near an area you drew to show its frame, with resize handles and
+a remove button (**×**). Frames of areas Meowcal Sub found stay hidden until you
+press the areas button on the island (**Show every subtitle area to
 move, resize or remove it**, shown when the session has two or more areas) or point
 at the translation that belongs to an area. Press the button again, or wait for the
 controls to fade, to hide them. A hidden frame takes no clicks. Drag the outside
@@ -251,7 +251,7 @@ a new line. A place you
 remove is left alone for a minute, and for longer each time you remove it again. If
 you remove a found area at the same place twice within five minutes, the island
 asks **Stop finding subtitles here?**; **Stop here** ignores that place for the
-rest of the session. If a drawn area shows no subtitles for about 90 seconds, the
+rest of the session. If a drawn area reads no text at all for about 90 seconds, the
 island asks **No subtitles here for a while. Remove this area?** once. Choose
 **Remove**, or **Not now** to keep it. The island never opens a dialog for either.
 
@@ -265,12 +265,14 @@ with the same button.
 
 **Unreleased — moving subtitles.** Each area has its own translated subtitles. Drag them
 anywhere on the capture screen, including over the capture area. A moved subtitle
-stays where you put it. Between lines, point at the capture frame and drag **Tip:
-Drag to move subtitles**. With the keyboard, tab to the subtitles and use the arrow
+stays where you put it. A box shows only while it has a line, and is only as wide
+as its text, up to its area's width: clicks beside it reach what is underneath. With
+the keyboard, tab to the subtitles and use the arrow
 keys; hold Shift for larger steps. Moving subtitles does not change the capture
-area. The plate keeps its area's width and remembers its position across restarts on
+area. The plate remembers its position across restarts on
 the same screen, with the same bounds and scaling. To put it back, double-click the
-subtitles or point at the plate and click the reset button in its top-right corner.
+subtitles or point at the plate and click the reset button just above its top-right
+corner. Buttons that appear there never move the text.
 
 To show two areas' subtitles in one box, drag one onto the other. The target is
 outlined while you hover, and the dragged one snaps on top as a preview. While you
@@ -379,7 +381,7 @@ languages, subtitle style, and other preferences before editing.
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | **Appearance → Theme**                                                         | **Follow system**, **Midnight** (default), **Porcelain**, **Aurora**, or **Cinema**. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                    | Pick what suits the room. **Follow system** switches between Porcelain and Midnight with Windows.        |
 | **Appearance → Reduce motion**                                                 | Replaces springs, slides, and fades with instant changes. In the upcoming release, the area selector skips the exit animation when you confirm or cancel. The Windows reduce-motion setting has the same effect.                                                                                                                                                                                                                                                                                                                                                                                                                               | Turn it on if movement distracts you.                                                                    |
-| **Translation → Finding subtitles → Find subtitles automatically**             | Beta, off by default. Turn it on and **Start translation** finds subtitles on the whole screen. Off: you draw the area with **Select subtitle area**. **Most subtitle areas found automatically** (1 to 6 or **No limit**, 2 by default) limits how many areas it adds. **See what's new** reopens the introduction. Upcoming release.                                                                                                                                                                                                                                                                                                         | Turn it on to let Meowcal Sub find subtitles; leave it off to translate one area you choose.             |
+| **Translation → Finding subtitles → Find subtitles automatically**             | Beta, off by default. Turn it on and **Start translation** finds subtitles on the whole screen. Off: you draw the area with **Select subtitle area**. **Stop finding at this many areas** (1 to 6 or **No limit**, 2 by default) stops it adding areas once the session has that many, counting the ones you drew. **See what's new** reopens the introduction. Upcoming release.                                                                                                                                                                                                                                                                                                         | Turn it on to let Meowcal Sub find subtitles; leave it off to translate one area you choose.             |
 | **Subtitle style → Subtitle position**                                         | **Where subtitles first appear**: below the area (default), above it, or over it. Upcoming release.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Choose **Over the subtitle area** to hide the original subtitles.                                        |
 | **Translate any text**                                                         | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it on for slides or apps. For video, keep it off.                                                   |
 | **Keep names consistent**                                                      | For Chinese and English subtitles. In the upcoming release, Meowcal Sub notes names of people, places and things as they appear, translates each name once, and passes that translation along with later lines, so a name stays spelled the same way for the session. The list stays on your PC and is cleared when translation stops. On by default, including for settings that turned it off while it was greyed out. In the current release the switch is greyed out.                                                                                                                                                                      | Turn it off if a name keeps coming out wrong.                                                            |

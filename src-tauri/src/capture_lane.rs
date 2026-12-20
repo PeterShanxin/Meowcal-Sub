@@ -54,6 +54,8 @@ pub(crate) struct Lane {
     notices: Notices,
     since: Instant,
     spoke_at: Option<Instant>,
+    /// When the area last read any text, new or not.
+    seen_at: Option<Instant>,
     asked: bool,
     /// The lines read here lately, and how many of them were new; see `settle`.
     recent: crate::ocr::scout::Recent,
@@ -92,6 +94,7 @@ impl Lane {
             notices: Notices::new(),
             since: now,
             spoke_at: None,
+            seen_at: None,
             asked: false,
             recent: Default::default(),
             lines: 0,
@@ -136,6 +139,7 @@ impl Lane {
         manager.forget_recent_lines();
         self.since = now;
         self.spoke_at = None;
+        self.seen_at = None;
         self.asked = false;
     }
 
@@ -170,6 +174,9 @@ impl Lane {
         let result = if found { axis::on_axis(result) } else { result };
         let observed_text = result.text.trim().to_string();
         self.cleared |= observed_text.is_empty();
+        if !observed_text.is_empty() {
+            self.seen_at = Some(tick.started);
+        }
         let result = self.band_filter.apply_captured(
             result,
             reading.eligibility,

@@ -1,9 +1,9 @@
 // The frames around a session's subtitle areas: one per area, each of which
 // the user can move, resize or remove, plus the layer for drawing a new one.
 //
-// Only the main area's frame, the one the island follows, shows when the
-// pointer comes near. The others stay out of the picture until the user asks
-// for all of them, or points at the plate one belongs to.
+// The frames of the areas the user drew, the main one included, show when the
+// pointer comes near. Areas Meowcal found stay out of the picture until the
+// user asks for all of them, or points at the plate one belongs to.
 //
 // The backend's snapshot is the truth. A drag previews locally and then sends
 // one edit; when the edit fails the frames return to the last snapshot.
@@ -64,7 +64,15 @@ export function setupCaptureFrames(options: Options) {
   let areas: Area[] = [];
   let main: number | undefined;
   let all = false;
-  const shown = (id: number) => all || id === main || !!frames.get(id)?.hasAttribute("data-linked");
+  const shown = (id: number) => {
+    const frame = frames.get(id);
+    return (
+      all ||
+      id === main ||
+      frame?.dataset.origin === "drawn" ||
+      !!frame?.hasAttribute("data-linked")
+    );
+  };
   let gesture: Gesture | null = null;
   let preview: CaptureRegion | null = null;
   let drawStart: Point | null = null;

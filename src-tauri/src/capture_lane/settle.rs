@@ -28,7 +28,7 @@ const FOUND_QUIET_AFTER: Duration = Duration::from_secs(60);
 /// long without a new line: sooner while it has yet to show a second one.
 const UNPROVEN_GIVES_WAY_AFTER: Duration = Duration::from_secs(6);
 const GIVES_WAY_AFTER: Duration = Duration::from_secs(15);
-/// A drawn area this long without subtitles is worth asking the user about.
+/// A drawn area this long without any text is worth asking the user about.
 const DRAWN_QUIET_AFTER: Duration = Duration::from_secs(90);
 
 /// What to do about an area now.
@@ -62,6 +62,7 @@ impl Lane {
             lines: self.lines,
             silent: self.silent(now),
             standing: !self.cleared,
+            blank: now.saturating_duration_since(self.seen_at.unwrap_or(self.since)),
         }
     }
 
@@ -82,6 +83,9 @@ struct Told {
     /// The last new line has been on screen ever since. A subtitle is gone
     /// before long; a title, a menu or a watermark stays.
     standing: bool,
+    /// How long since the area read any text. A line that repeats an earlier
+    /// one is not new, yet it shows the user's area is still in use.
+    blank: Duration,
 }
 
 /// A found area that showed a new line this recently is busy.
@@ -122,6 +126,7 @@ fn verdict(origin: AreaOrigin, told: Told, kept: bool) -> Verdict {
         lines,
         silent,
         standing,
+        blank,
     } = told;
     match (origin, lines) {
         (AreaOrigin::Found, _) if kept => Verdict::Stay,
@@ -130,7 +135,7 @@ fn verdict(origin: AreaOrigin, told: Told, kept: bool) -> Verdict {
             Verdict::Retire { read: true }
         }
         (AreaOrigin::Found, 1..) if silent >= FOUND_QUIET_AFTER => Verdict::Retire { read: true },
-        (AreaOrigin::Drawn, _) if silent >= DRAWN_QUIET_AFTER => Verdict::Ask,
+        (AreaOrigin::Drawn, _) if blank >= DRAWN_QUIET_AFTER => Verdict::Ask,
         _ => Verdict::Stay,
     }
 }
@@ -198,6 +203,7 @@ mod tests {
             lines,
             silent,
             standing: true,
+            blank: silent,
         }
     }
 
@@ -234,6 +240,7 @@ mod tests {
             lines: 1,
             silent,
             standing: false,
+            blank: silent,
         };
         let found = |told| verdict(AreaOrigin::Found, told, false);
         assert_eq!(found(gone(UNCHANGED_AFTER * 2)), Verdict::Stay);
@@ -249,6 +256,18 @@ mod tests {
         assert_eq!(drawn(0, FOUND_QUIET_AFTER), Verdict::Stay);
         assert_eq!(drawn(0, DRAWN_QUIET_AFTER), Verdict::Ask);
         assert_eq!(drawn(9, DRAWN_QUIET_AFTER), Verdict::Ask);
+    }
+
+    #[test]
+    fn a_drawn_area_still_reading_text_is_not_asked_about() {
+        // Lines that repeat earlier ones are not new, but the area is in use.
+        let reading = Told {
+            lines: 4,
+            silent: DRAWN_QUIET_AFTER * 2,
+            standing: true,
+            blank: Duration::from_secs(1),
+        };
+        assert_eq!(verdict(AreaOrigin::Drawn, reading, false), Verdict::Stay);
     }
 
     #[test]

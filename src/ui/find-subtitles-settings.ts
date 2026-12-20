@@ -19,7 +19,7 @@ export function renderFindSubtitles(
   actions: FindSubtitlesActions,
 ): TemplateResult {
   const { findSubtitles, autoAreaLimit } = snapshot.settings;
-  const label = t("Most subtitle areas found automatically");
+  const label = t("Stop finding at this many areas");
   return html`
     <h2 class="group-label">${t("Finding subtitles")}</h2>
     <div class="list" data-setting="find-subtitles">

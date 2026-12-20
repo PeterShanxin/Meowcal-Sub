@@ -1,4 +1,4 @@
-import { setupAreaActions } from "./island-suggestions";
+import { setupAreaActions, suggestedArea } from "./island-suggestions";
 import { t, subscribeLocale } from "../i18n/index";
 import { describeError } from "../ui/error-copy";
 import { languageLabel, resolveLanguage } from "../ui/languages";
@@ -43,9 +43,12 @@ export async function setupIsland({
     exit = find("#exit-translation-button");
   const cancel = find("#island-cancel"),
     home = find("#island-home");
-  // The island follows the lowest subtitle area; with none it waits at the top.
-  const place = (size) =>
-    getRegion() ? anchor(surface, getRegion(), size) : anchorTop(surface, size);
+  // The island follows the lowest subtitle area, or the area a suggestion is
+  // about; with none it waits at the top.
+  const place = (size) => {
+    const region = suggestedArea(model, areas) ?? getRegion();
+    return region ? anchor(surface, region, size) : anchorTop(surface, size);
+  };
   const message = find(".island-message"),
     target = find(".island-target"),
     time = find(".island-time"),

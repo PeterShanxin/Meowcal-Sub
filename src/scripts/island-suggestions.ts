@@ -4,12 +4,15 @@
 // A suggestion never acts by itself: it waits for a click, and it goes away
 // when ignored.
 import { t } from "../i18n/index";
+import type { CaptureRegion } from "../ui/contracts";
 import type { TranslationIsland } from "./translation-island";
 
 type IslandView = ReturnType<TranslationIsland["view"]>;
 
 interface Areas {
   draw(): void;
+  /** Where an area is now, if it still exists. */
+  region(id: number): CaptureRegion | undefined;
   edit(edit: Record<string, unknown>): Promise<unknown>;
   highlight(ids: number[] | null): void;
   count(): number;
@@ -18,6 +21,15 @@ interface Areas {
 }
 
 const ADD_FACES = ["controls", "waiting", "finding", "noAreas"];
+
+/** The area a shown suggestion is about. The island sits beside it, so the
+ * question is never read as one about the main area. */
+export function suggestedArea(model: TranslationIsland, areas: Areas) {
+  const view = model.view(performance.now());
+  return view.kind === "suggestion" && view.suggestion.kind === "quietArea"
+    ? areas.region(view.suggestion.id)
+    : undefined;
+}
 
 export function setupAreaActions(
   face: HTMLElement,
@@ -53,16 +65,15 @@ export function setupAreaActions(
   all.onclick = () => areas.toggleAll();
   yes.onclick = () => answer(true);
   no.onclick = () => answer(false);
-  // Pointing at the answer shows which area it is about.
-  const pointAt = (on: boolean) => () => {
-    const suggestion = current();
-    areas.highlight(on && suggestion?.kind === "quietArea" ? [suggestion.id] : null);
-  };
-  yes.addEventListener("pointerenter", pointAt(true));
-  yes.addEventListener("pointerleave", pointAt(false));
+  // The area a question is about stays marked while the question shows.
+  let marked = false;
 
   return (view) => {
     const suggesting = view.kind === "suggestion";
+    const about = suggesting && view.suggestion.kind === "quietArea" ? view.suggestion.id : null;
+    if (about !== null) areas.highlight([about]);
+    else if (marked) areas.highlight(null);
+    marked = about !== null;
     add.hidden = !ADD_FACES.includes(view.kind);
     // With one area there is nothing more to show than its own frame.
     all.hidden = add.hidden || areas.count() < 2;

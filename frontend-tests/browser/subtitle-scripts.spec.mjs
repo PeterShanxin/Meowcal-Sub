@@ -61,13 +61,14 @@ test("Tibetan scales with the saved size and restores it for the next script", a
     }, size);
     const layout = await text.evaluate((el) => {
       const plate = el.closest(".subtitle-container");
-      const box = plate.getBoundingClientRect();
-      const style = getComputedStyle(plate);
-      const top = box.top + plate.clientTop + parseFloat(style.paddingTop);
+      const card = el.closest(".plate-card");
+      const box = card.getBoundingClientRect();
+      const style = getComputedStyle(card);
+      const top = box.top + card.clientTop + parseFloat(style.paddingTop);
       return {
         size: parseFloat(getComputedStyle(el).fontSize),
         raised: el.getBoundingClientRect().top < top,
-        width: box.width,
+        width: plate.getBoundingClientRect().width,
         overflow: el.scrollWidth - el.clientWidth,
       };
     });

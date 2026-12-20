@@ -3,7 +3,10 @@ import type { CaptureRegion } from "../ui/contracts";
 import type { Point } from "./subtitle-pin";
 
 export type PlateView = {
+  /** The plate's place: as wide as its area, and never in the way of a click. */
   root: HTMLElement;
+  /** The visible plate, as wide as its text. Only it takes the pointer. */
+  card: HTMLElement;
   lines: HTMLElement;
   placeholder: HTMLElement;
   tools: HTMLElement;
@@ -46,9 +49,12 @@ export function buildPlate(host: HTMLElement, id: number): PlateView {
   const split = tool("split");
   const reset = tool("reset");
   tools.append(merge, split, reset);
-  root.append(lines, placeholder, tools);
+  const card = document.createElement("div");
+  card.className = "plate-card";
+  card.append(lines, placeholder, tools);
+  root.append(card);
   host.append(root);
-  return { root, lines, placeholder, tools, reset, split, merge };
+  return { root, card, lines, placeholder, tools, reset, split, merge };
 }
 
 const TIP_STATE_KEY = "meowcal.resetTip";
@@ -89,3 +95,11 @@ export const inside = (rect: CaptureRegion, point: Point) =>
   point.x <= rect.x + rect.width &&
   point.y >= rect.y &&
   point.y <= rect.y + rect.height;
+
+/** Whether a shown plate takes the pointer here: its card, and the row of
+ * buttons above it while they show. The rest of the plate's place is clear. */
+export function plateTakes(view: PlateView, point: Point) {
+  const on = (el: HTMLElement) => inside(asRect(el.getBoundingClientRect()), point);
+  const toolsOut = view.card.matches(":hover") || view.tools.matches(":focus-within");
+  return view.root.classList.contains("visible") && (on(view.card) || (toolsOut && on(view.tools)));
+}

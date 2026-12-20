@@ -57,9 +57,10 @@ function hint(root: HTMLElement, text: string) {
 }
 
 export function wirePlate(plate: Plate, ctx: PlateGestures) {
-  const { root } = plate;
+  // The pointer is taken on the card; the place it moves is the root's.
+  const { root, card } = plate;
   const onTool = (event: Event) => plate.tools.contains(event.target as Node);
-  root.addEventListener("pointerdown", (event) => {
+  card.addEventListener("pointerdown", (event) => {
     if (!ctx.active() || !plate.placed || plate.gesture || event.button !== 0 || onTool(event))
       return;
     const rect = root.getBoundingClientRect();
@@ -70,10 +71,10 @@ export function wirePlate(plate: Plate, ctx: PlateGestures) {
       origin: { x: rect.left, y: rect.top },
       moved: false,
     };
-    root.setPointerCapture(event.pointerId);
+    card.setPointerCapture(event.pointerId);
     ctx.options.interact();
   });
-  root.addEventListener("pointermove", (event) => {
+  card.addEventListener("pointermove", (event) => {
     const gesture = plate.gesture;
     if (!gesture || gesture.id !== event.pointerId) return;
     const dx = event.clientX - gesture.start.x,
@@ -116,23 +117,23 @@ export function wirePlate(plate: Plate, ctx: PlateGestures) {
     }
     plate.gesture = null;
     plate.draft = null;
-    if (root.hasPointerCapture(event.pointerId)) root.releasePointerCapture(event.pointerId);
+    if (card.hasPointerCapture(event.pointerId)) card.releasePointerCapture(event.pointerId);
     root.removeAttribute("data-moving");
     hint(root, "");
     ctx.mark(plate, null);
     ctx.options.highlight(null);
     ctx.render();
   };
-  root.addEventListener("pointerup", finish);
-  root.addEventListener("pointercancel", finish);
-  root.addEventListener("lostpointercapture", finish);
-  root.addEventListener("dblclick", (event) => {
+  card.addEventListener("pointerup", finish);
+  card.addEventListener("pointercancel", finish);
+  card.addEventListener("lostpointercapture", finish);
+  card.addEventListener("dblclick", (event) => {
     if (!onTool(event)) ctx.reset(plate, false);
   });
-  root.addEventListener("pointerenter", () => {
+  card.addEventListener("pointerenter", () => {
     if (!plate.gesture) ctx.options.highlight(plate.areas.map((area) => area.id));
   });
-  root.addEventListener("pointerleave", () => {
+  card.addEventListener("pointerleave", () => {
     if (!plate.gesture) ctx.options.highlight(null);
   });
   root.addEventListener("focus", ctx.options.interact);

@@ -380,13 +380,13 @@ test("normal subtitle gaps and transient diagnostics leave the movie quiet", asy
     });
     window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 7, state: "waiting" });
   });
-  await expect(page.locator(".plate-placeholder")).toBeVisible();
-  await expect(page.locator(".plate-placeholder")).toHaveText("Tip: Drag to move subtitles");
+  // A plate with no line steps away at once; the island says what is going on.
+  await expect(subtitles).toHaveClass(/hidden/);
+  await expect(page.locator(".plate-placeholder")).toBeHidden();
   await page.evaluate(() => {
     window.overlayTest.cursor = { x: 900, y: 600 };
     document.getElementById("capture-frames").classList.add("faded");
   });
-  await expect(subtitles).toHaveClass(/hidden/);
   await expect(subtitles).toHaveCSS("opacity", "0");
   await expect(page.locator(".subtitle-text")).toHaveText("");
   await expect(page.locator("#translation-island .island-face:not([inert])")).toContainText(

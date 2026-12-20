@@ -702,7 +702,7 @@
   "Try automatic finding (Beta)": "试试自动找字幕（测试版）",
   "Finding subtitles": "寻找字幕",
   "Start looks over the screen and opens subtitle areas for you": "点开始后会扫描屏幕，替你打开字幕区域",
-  "Most subtitle areas found automatically": "自动最多找几个字幕区域",
+  "Stop finding at this many areas": "区域到几个就不再自动找",
   "No limit": "不限",
   "See how it works": "看看怎么用",
   "Press Start and Meowcal looks over your screen. It puts an area around each subtitle it finds and translates it right away.": "点开始后，妙影会扫一遍屏幕，找到字幕就框起来，马上翻译。",

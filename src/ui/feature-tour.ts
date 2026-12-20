@@ -65,7 +65,10 @@ export class FeatureTour extends LitElement {
       class="feedback-confirm feature-tour"
       aria-labelledby="feature-tour-title"
       aria-describedby="feature-tour-body"
-      @close=${() => completeTour(this.tour)}
+      @close=${() => {
+        completeTour(this.tour);
+        this.dispatchEvent(new CustomEvent<TourName>("tour-closed", { detail: this.tour }));
+      }}
     >
       <header class="feedback-header">
         <h2 id="feature-tour-title">

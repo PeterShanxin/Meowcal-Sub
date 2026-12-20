@@ -24,7 +24,7 @@ body {
     -webkit-app-region: no-drag;
 
     /* CRITICAL: Let clicks pass through the transparent overlay window */
-    /* Only the capture-frame and subtitle-container have pointer-events: auto */
+    /* Only capture-frame parts and plate cards have pointer-events: auto */
     pointer-events: none;
 }
 
@@ -105,9 +105,9 @@ body {
     pointer-events: none;
 }
 
-/* Only the main area's frame shows by itself. The others wait for the
-   island's areas button, or for the pointer on the plate they belong to. */
-.capture-frames:not([data-all]) .capture-frame:not([data-main], [data-linked]) {
+/* The main area and the areas the user drew show by themselves. Found areas
+   wait for the island's areas button, or for the pointer on their plate. */
+.capture-frames:not([data-all]) .capture-frame:not([data-main], [data-linked], [data-origin="drawn"]) {
     opacity: 0;
     pointer-events: none;
     animation: none;
@@ -257,6 +257,22 @@ body {
 
 .subtitle-container {
     position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    /* The place a plate may use. Only the card on it takes the pointer, so
+       the rest of the area stays click-through. */
+    pointer-events: none;
+
+    transition: opacity 0.15s ease;
+
+    box-sizing: border-box;
+}
+
+.plate-card {
+    position: relative;
+    max-width: 100%;
     padding: 8px 20px 10px;
 
     background: var(--plate-dark);
@@ -265,17 +281,15 @@ body {
     box-shadow: inset 0 1px 0 var(--plate-sheen);
 
     pointer-events: auto;
-
-    transition: opacity 0.15s ease;
-
-    overflow: hidden;
     box-sizing: border-box;
 }
 
-/* A plate over its area fills it, with the lines in the middle. */
+.subtitle-container.hidden .plate-card {
+    pointer-events: none;
+}
+
+/* A plate over its area keeps its card in the middle of it. */
 .subtitle-container[data-covers] {
-    display: flex;
-    flex-direction: column;
     justify-content: center;
 }
 
@@ -287,11 +301,7 @@ body {
 }
 
 /* Where a dragged plate would join, and the plate about to join it. */
-.subtitle-container[data-drop] {
-    box-shadow: 0 0 0 2px #9db8ff, inset 0 1px 0 var(--plate-sheen);
-}
-
-.subtitle-container[data-merging] {
+.subtitle-container:is([data-drop], [data-merging]) .plate-card {
     box-shadow: 0 0 0 2px #9db8ff, inset 0 1px 0 var(--plate-sheen);
 }
 
@@ -302,6 +312,9 @@ body {
 #subtitle-plates.exiting .subtitle-container {
     opacity: 0;
     transform: translateY(6px);
+}
+
+#subtitle-plates.exiting .plate-card {
     pointer-events: none;
 }
 

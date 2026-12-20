@@ -42,7 +42,10 @@ export class MeowcalApp extends LitElement {
   @state() private settingsSection: SettingsSection = "general";
   @state() private retryingSettings = false;
   private editingFeedback = false;
-  private tourOffered = false;
+  /** The tour this run opened by itself, while it is open. */
+  private offeredTour: TourName | null = null;
+  /** Set once this run has offered every due tour, so Home does not offer them again. */
+  private toursOffered = false;
   private fault: {
     code: string;
     identity: string;
@@ -89,12 +92,21 @@ export class MeowcalApp extends LitElement {
 
   private offerTour(): void {
     // Another dialog already has the user. Try again after the next update.
-    // One tour a run: the next one waits for the next time the app opens.
-    const due = this.tourOffered ? null : dueTour(this.snapshot);
+    if (this.toursOffered || this.offeredTour) return;
+    const due = dueTour(this.snapshot);
     if (!due || this.querySelector("dialog[open]")) return;
-    this.tourOffered = true;
+    this.offeredTour = due;
     void this.tour?.open(due);
   }
+
+  // An offered tour hands over to the next unseen one, so an update that brings
+  // two features shows both. A tour opened from Help offers nothing after it.
+  private readonly tourClosed = (event: CustomEvent<TourName>) => {
+    if (event.detail !== this.offeredTour) return;
+    this.offeredTour = null;
+    if (dueTour(this.snapshot)) this.offerTour();
+    else this.toursOffered = true;
+  };
 
   private async openFindSetting(): Promise<void> {
     this.settingsSection = "translation";
@@ -369,6 +381,7 @@ export class MeowcalApp extends LitElement {
       ></meowcal-repair>
       <meowcal-feature-tour
         .finding=${this.snapshot.settings.findSubtitles}
+        @tour-closed=${this.tourClosed}
         .onEnable=${() => void this.controller.updatePreference("findSubtitles", true)}
       ></meowcal-feature-tour>
       <meowcal-feedback
