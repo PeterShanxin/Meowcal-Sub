@@ -197,6 +197,8 @@ Core 是底层运行环境，不是用户需要额外手动安装的应用。
 不要公开贴出捕获的字幕文字、私人截图或含有这些内容的原始日志。
 安全漏洞请按 [SECURITY.md](SECURITY.md) 私下报告。
 
+**防诈骗提醒：** 不要执行 Issue 评论或私信中的未经核实的脚本，也不要安装非官方修复工具。详见[安全政策](SECURITY.md)。
+
 开发请从 [CONTRIBUTING.md](CONTRIBUTING.md) 和
 [开发约定](docs/AGENT_GUIDE.md) 开始。准备好 Windows 开发环境后运行：
 
