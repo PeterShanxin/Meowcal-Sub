@@ -1,5 +1,5 @@
 use super::{download_client, download_part, finish_download, ArtifactKind, DownloadError};
-use crate::engine_artifact_io::file_matches;
+use crate::engine_artifact_io::file_matches_reporting_activity;
 use crate::engine_manifest::DownloadArtifact;
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -179,7 +179,7 @@ async fn verify_part(
     if matches!(artifact.kind, ArtifactKind::Model) {
         progress("Verifying the HY-MT model...".into());
     }
-    if file_matches(part, artifact.size_bytes, artifact.sha256)
+    if file_matches_reporting_activity(part, artifact.size_bytes, artifact.sha256, progress)
         .await
         .map_err(DownloadError::Stop)?
     {

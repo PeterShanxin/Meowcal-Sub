@@ -1,5 +1,5 @@
 mod verify_progress;
-pub(crate) use verify_progress::file_matches_with_progress;
+pub(crate) use verify_progress::{file_matches_reporting_activity, file_matches_with_progress};
 
 use crate::engine_manifest::{DownloadArtifact, InstalledExecutable};
 use crate::sha256::digest_file_hex;
@@ -54,6 +54,22 @@ pub async fn verify_download(
     verify_file(path, artifact.size_bytes, &artifact.sha256, label).await
 }
 
+/// `verify_download` for install steps whose consumer watches for activity.
+pub(crate) async fn verify_download_reporting_activity(
+    path: &Path,
+    artifact: &DownloadArtifact,
+    label: &str,
+    progress: &(dyn Fn(String) + Send + Sync),
+) -> Result<(), String> {
+    if file_matches_reporting_activity(path, artifact.size_bytes, &artifact.sha256, progress)
+        .await?
+    {
+        Ok(())
+    } else {
+        Err(integrity_mismatch(label))
+    }
+}
+
 pub async fn verify_executable(
     path: &Path,
     executable: &InstalledExecutable,
@@ -76,10 +92,12 @@ async fn verify_file(
     if file_matches(path, expected_size, expected_hash).await? {
         Ok(())
     } else {
-        Err(format!(
-            "ENGINE_{artifact}_INTEGRITY_MISMATCH: retry Install / Repair"
-        ))
+        Err(integrity_mismatch(artifact))
     }
+}
+
+fn integrity_mismatch(artifact: &str) -> String {
+    format!("ENGINE_{artifact}_INTEGRITY_MISMATCH: retry Install / Repair")
 }
 
 mod download;

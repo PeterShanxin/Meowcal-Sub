@@ -72,7 +72,24 @@ fn install_waiting_messages_do_not_renew_the_deadline() -> Result<(), String> {
     let error = process
         .request("install", json!({}), Duration::from_millis(400), None, None)
         .expect_err("waiting events cannot keep a stalled install alive");
-    assert!(matches!(error, Failure::Fatal(message) if message.starts_with("CORE_")));
+    assert!(
+        matches!(&error, Failure::Fatal(message) if message == "CORE_REQUEST_TIMEOUT: install"),
+        "a stalled install returned {error:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn core_exit_during_a_request_reports_its_exit_status() -> Result<(), String> {
+    let mut process = fixture("exit")?;
+    let error = process
+        .request("install", json!({}), Duration::from_secs(5), None, None)
+        .expect_err("the fixture exits before replying");
+    assert!(
+        matches!(&error, Failure::Fatal(message)
+            if message.starts_with("CORE_STDOUT_EOF: Core exited (") && message.contains('7')),
+        "an exited Core returned {error:?}"
+    );
     Ok(())
 }
 
@@ -154,6 +171,9 @@ fn pipe_fixture() {
     let mut input = BufReader::new(std::io::stdin().lock());
     let mut header = String::new();
     input.read_line(&mut header).unwrap();
+    if mode == "exit" {
+        std::process::exit(7);
+    }
     if mode == "malformed" {
         writeln!(output, "not-json").unwrap();
         output.flush().unwrap();
@@ -339,15 +359,9 @@ fn status_poll_response_deadline_is_an_error_and_reaps_the_process() -> Result<(
     let started = Instant::now();
     let error = poll_status(&slot, &kill_slot, Duration::from_millis(150))
         .expect_err("a request already sent must retain its transport deadline");
-    // The response reader and exact-process watchdog can observe the deadline
-    // in either order; neither outcome is a busy status snapshot.
-    assert!(
-        matches!(
-            error.as_str(),
-            "CORE_REQUEST_TIMEOUT: status" | "CORE_STDOUT_EOF" | "CORE_READER_STOPPED"
-        ),
-        "{error}"
-    );
+    // The watchdog may close Core's output before the request loop sees the
+    // deadline; either order reports the timeout, never a busy snapshot.
+    assert_eq!(error, "CORE_REQUEST_TIMEOUT: status");
     assert!(started.elapsed() >= Duration::from_millis(100));
     assert!(started.elapsed() < Duration::from_secs(2));
     assert!(slot.lock().unwrap().is_none());

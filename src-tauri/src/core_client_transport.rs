@@ -1,5 +1,7 @@
 #[path = "core_client_stderr.rs"]
 mod diagnostics;
+#[path = "core_client_exit.rs"]
+mod exit;
 
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
@@ -279,7 +281,7 @@ impl Transport {
                     }
                 }
                 Ok(ReaderEvent::Failed(error)) => return Err(Failure::Fatal(error)),
-                Ok(ReaderEvent::Eof) => return Err(Failure::Fatal("CORE_STDOUT_EOF".to_string())),
+                Ok(ReaderEvent::Eof) => return Err(self.closed(method, &deadline, cancelled)),
                 Err(mpsc::RecvTimeoutError::Timeout) => continue,
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
                     return Err(Failure::Fatal("CORE_READER_STOPPED".to_string()))
