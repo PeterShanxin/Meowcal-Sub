@@ -49,7 +49,8 @@ pub(crate) fn launch(
     } = config;
     crate::core_client::idle::capture_started();
     *lock_or_recover(&state.is_running) = true;
-    let recognition_mode = crate::ocr::RecognitionMode::from_config(&translation_config);
+    let recognition_mode =
+        crate::ocr::RecognitionMode::from_config(&translation_config).reading(&source_language);
     let strictness = translation_config.ocr.validation_strictness;
     let reading = Reading {
         eligibility: translation_config.eligibility(),

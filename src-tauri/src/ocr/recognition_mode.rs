@@ -7,12 +7,14 @@
 // reading as what it is - capture, recognise, filter, translate - and puts the
 // settings that choose a path next to each other where they can be compared.
 //
-// Subtitle mode reads white glyphs first (see `glyph_mask`) and falls back to
-// the configured path only when that finds nothing, so coloured subtitles still
-// read as before. Translate any text keeps the configured path: page text is
-// usually dark on light, which the white-glyph mask would erase.
+// With Windows OCR, subtitle mode reads white glyphs first (see `glyph_mask`)
+// and adds the configured path when no white line can be the subtitle (see
+// `white_text`), so coloured subtitles are read beside a white watermark.
+// Translate any text keeps the configured path: page text is usually dark on
+// light, which the white-glyph mask would erase.
 // =============================================================================
 
+use super::white_text::{with_other_lines, WhiteText};
 use super::{CoreOcr, OcrError, OcrResult, PreprocessingConfig};
 use crate::capture::CaptureResult;
 use crate::config::TranslationConfig;
@@ -32,11 +34,14 @@ pub struct RecognitionMode {
     pub grayscale: bool,
     pub contrast_enhancement: bool,
     pub binarize: bool,
+    /// The source language's writing system, when the catalog knows it.
+    pub script: Option<&'static str>,
 }
 
 impl RecognitionMode {
     pub fn from_config(config: &TranslationConfig) -> Self {
         Self {
+            script: None,
             white_glyphs_first: !config.translate_all_ocr_text,
             multi_pass: config.ocr.enable_multi_pass,
             multi_pass_count: config.ocr.multi_pass_count,
@@ -47,7 +52,15 @@ impl RecognitionMode {
         }
     }
 
-    /// Recognise one frame by whichever path the settings select.
+    /// The same mode for text in `source_language`.
+    pub fn reading(mut self, source_language: &str) -> Self {
+        self.script = crate::language_catalog::cached_language(source_language)
+            .map(|language| language.script.as_str());
+        self
+    }
+
+    /// Recognise one frame by whichever path the settings select. `white`
+    /// remembers the white lines the same area showed before.
     ///
     /// The caller decides what a failure means - the capture loop skips the
     /// frame and waits out its budget - so this only says which path failed.
@@ -57,6 +70,7 @@ impl RecognitionMode {
         frame: &[u8],
         width: u32,
         height: u32,
+        white: &mut WhiteText,
     ) -> Result<OcrResult, (OcrError, &'static str)> {
         // PP-OCRv6 was measured on raw frames; the passes below exist to
         // steady Windows OCR and only cost it time.
@@ -79,10 +93,26 @@ impl RecognitionMode {
                 .recognize_white_glyphs(frame, width, height)
                 .await
                 .map_err(|error| (error, "OCR failed"))?;
-            if result.significant_chars() > 0 {
+            if white.may_be_subtitle(&result, self.script, Instant::now()) {
                 return Ok(result);
             }
+            let whole = self.recognize_configured(ocr, frame, width, height).await?;
+            return Ok(if result.significant_chars() > 0 {
+                with_other_lines(result, whole)
+            } else {
+                whole
+            });
         }
+        self.recognize_configured(ocr, frame, width, height).await
+    }
+
+    async fn recognize_configured(
+        &self,
+        ocr: &CoreOcr,
+        frame: &[u8],
+        width: u32,
+        height: u32,
+    ) -> Result<OcrResult, (OcrError, &'static str)> {
         if self.multi_pass {
             return ocr
                 .recognize_multi_pass(frame, width, height, self.multi_pass_count)
@@ -146,6 +176,7 @@ fn without_small_lines(result: OcrResult) -> OcrResult {
 /// still see every observation, including empty frames and held subtitles.
 pub(crate) struct CaptureOcr {
     mode: RecognitionMode,
+    white: WhiteText,
     recent: Vec<Reading>,
 }
 
@@ -172,11 +203,13 @@ impl CaptureOcr {
     pub(crate) fn with_mode(mode: RecognitionMode) -> Self {
         Self {
             mode,
+            white: WhiteText::default(),
             recent: Vec::new(),
         }
     }
 
     pub(crate) fn reset(&mut self) {
+        self.white = WhiteText::default();
         self.recent.clear();
     }
 
@@ -252,9 +285,15 @@ impl CaptureOcr {
         }
         let result = self
             .mode
-            .recognize(client, &frame.data, frame.width, frame.height)
+            .recognize(
+                client,
+                &frame.data,
+                frame.width,
+                frame.height,
+                &mut self.white,
+            )
             .await
-            .inspect_err(|_| self.reset())?;
+            .inspect_err(|_| self.recent.clear())?;
         if let Some(worker) = worker.filter(|_| started.elapsed() < REFRESH_AFTER) {
             self.remember(worker, frame, started, &result);
         }
@@ -320,6 +359,7 @@ mod tests {
             grayscale: false,
             contrast_enhancement: false,
             binarize: false,
+            script: None,
         }
     }
 
