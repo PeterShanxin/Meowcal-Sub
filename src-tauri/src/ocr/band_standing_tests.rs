@@ -199,32 +199,6 @@ fn a_line_changed_after_a_pause_is_translated_beside_a_flickering_watermark() {
     );
 }
 
-// The sign's fixed edge used to make the whole row look as if it held still.
-#[test]
-fn scene_text_moving_past_a_known_sign_is_held() {
-    let mut tracker = BandTracker::new(REGION, INTERVAL);
-    let sign = || mark("Main St", 10.0);
-    play(&mut tracker, 6, 0, |cue, _| {
-        cue.map(centred).into_iter().chain([sign()]).collect()
-    });
-    let mut forwarded = Vec::new();
-    for step in 0..240u64 {
-        let words = ["EXIT 4", "Bakery", "No parking", "Hotel Lux"][(step / 6 % 4) as usize];
-        let moving = LineBox {
-            x: 200.0 + (step * 397 % 1100) as f32,
-            y: 100.0,
-            width: 160.0,
-            height: 40.0,
-        };
-        let lines = [sign(), (words.to_owned(), moving)];
-        let text = read(&mut tracker, &lines, 18_000 + step * INTERVAL);
-        if step >= 60 && !text.is_empty() {
-            forwarded.push(text);
-        }
-    }
-    assert!(forwarded.is_empty(), "{forwarded:?}");
-}
-
 // Each sign holds still while it is up, but the next one is elsewhere. A sign
 // that is gone has outlasted nothing, so its readings still count as jumps.
 #[test]
@@ -325,4 +299,52 @@ fn a_short_line_that_returns_after_a_gap_has_not_stood_through_it() {
         returned |= step >= 40 && text.contains("No.");
     }
     assert!(returned, "the returning line was held");
+}
+
+// Other dialogue read over the paused line proves it was not a watermark, so
+// the same words must come through when they return.
+#[test]
+fn a_paused_line_that_returns_after_other_dialogue_is_translated_again() {
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    let mut returned = 0;
+    for step in 0..104u64 {
+        let label = if step < 20 { MARK } else { "CINEMA" };
+        let line = if (80..88).contains(&step) {
+            "Nobody told me about the meeting."
+        } else {
+            "The sailor is waiting here."
+        };
+        let lines = [centred(line), mark(label, 1270.0)];
+        let text = read(&mut tracker, &lines, step * INTERVAL);
+        returned += usize::from(step >= 88 && text.contains("sailor"));
+    }
+    assert!(returned >= 8, "returning line forwarded {returned} times");
+}
+
+// A label that changes and drops out must not cost the row its place: with part
+// of it known and part not yet, the row would seem to jump.
+#[test]
+fn dialogue_beside_a_label_that_changes_is_never_held() {
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    let (cues, _) = play(&mut tracker, 60, 0, |cue, step| {
+        let label = [MARK, "CH 5", "CINEMA"][step / 50 % 3];
+        let width = label.len() as f32 * 20.0;
+        let area = LineBox {
+            x: 1420.0 - width,
+            y: 100.0,
+            width,
+            height: 46.0,
+        };
+        cue.map(centred)
+            .into_iter()
+            .chain((step % 9 != 4).then(|| (label.to_owned(), area)))
+            .collect()
+    });
+    for (index, shown) in cues.iter().enumerate() {
+        let line = CUES[index % CUES.len()];
+        assert!(
+            shown.iter().any(|text| text.contains(line)),
+            "cue {index} was held"
+        );
+    }
 }

@@ -999,16 +999,15 @@ watermark history. Scatter is judged over the last 15 seconds of a band, and
 over at least its last eight readings, while turnover keeps the 90-second
 window. Stray scene text read on the dialogue row stops muting it soon after
 the strays disappear, and scene text seen only now and then still scatters.
-`ocr/band_standing.rs` takes a watermark or sign out of its row before the row
-is judged. Text counts as standing once it is still in the same place after one
-spot beside it has held two different confirmed lines, and nothing was read over
-it. It must have been read together with those lines, unless it is small enough
-for the reader to leave out beside them, and it must have been alone on the row
-for four readings or have been read for six seconds. The row's position and words
-then come from the remaining lines, and the standing text is held as unchanging.
-It is forgotten 90 seconds after it was last read, and two identical changed
-readings in its place are judged as new text. Dialogue that repeats does not
-stand, because other lines are read where it was.
+`ocr/band_standing.rs` keeps a watermark or sign beside the dialogue out of the
+row's text. Such text stands when one spot beside it has held two different
+confirmed lines while it stayed. Text much smaller than the dialogue is left out
+by the reader while a line shows, so it need only be read alone between lines.
+Text the size of the dialogue has to be read for six seconds, and stops standing
+when three readings in a row lack it. Other words read twice in its place end it
+in either case. The row then holds its place if all of its text does or if the
+dialogue alone does, so standing text can no longer mute a line and never makes
+the scatter rule stricter.
 Confirmed dialogue is not rejected for changing rapidly or for changing a
 number. Two identical changed
 readings also release a static anchor after a pause; a single changed reading

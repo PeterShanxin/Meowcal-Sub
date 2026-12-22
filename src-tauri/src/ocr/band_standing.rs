@@ -19,6 +19,9 @@ use super::LineBox;
 /// is steady when the reading before it agrees, or when the text is alone on the
 /// row. Glyphs that flicker beside the dialogue are neither.
 const MIN_SIGHTINGS: usize = 4;
+/// Text the size of the dialogue has left once this many readings in a row lack
+/// it. Fewer can be the reader missing it.
+const LEFT_AFTER_MISSES: usize = 3;
 
 /// One recognised line: its normalised words and where they were.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,11 +35,17 @@ struct Place {
     id: u64,
     line: Line,
     last_ms: u64,
+    /// When it was last read, or left out beside a larger line.
+    there_ms: u64,
+    /// Readings in a row that should have had it and did not.
+    misses: usize,
     /// How long it was read without a break, added up.
     read_ms: u64,
     sightings: usize,
     /// Sightings with nothing else on the row.
     alone: usize,
+    /// Smaller than a line beside it, so the reader leaves it out meanwhile.
+    small: bool,
     /// Different lines confirmed beside this one, from the one just before it
     /// was first read.
     beside: Vec<Line>,
@@ -56,15 +65,14 @@ pub(super) struct Standing {
 }
 
 impl Standing {
-    /// Take one reading of the row. Returns the place each line was read in, and
-    /// whether this reading showed that some text stands.
+    /// Take one reading of the row. Returns the place each line was read in.
     pub(super) fn observe<'a>(
         &mut self,
         lines: impl Iterator<Item = (&'a str, LineBox)>,
         at_ms: u64,
-    ) -> (Vec<u64>, bool) {
+    ) -> Vec<u64> {
         self.places
-            .retain(|place| at_ms.saturating_sub(place.last_ms) <= WINDOW_MS);
+            .retain(|place| at_ms.saturating_sub(place.there_ms) <= WINDOW_MS);
         let lines: Vec<Line> = lines
             .map(|(text, area)| Line {
                 text: normalize(text),
@@ -77,14 +85,20 @@ impl Standing {
             .filter(|line| self.previous.iter().any(|before| line.repeats(before)))
             .collect();
         for place in &mut self.places {
-            let present = lines.iter().any(|line| line.varies(&place.line));
-            place.weigh(&confirmed, present);
+            place.weigh(&confirmed);
+            if lines.iter().any(|line| place.line.hidden_by(line)) {
+                place.there_ms = at_ms;
+            } else if !lines.iter().any(|line| line.varies(&place.line)) {
+                place.misses += 1;
+            }
         }
+        self.forget_departed();
         if !confirmed.is_empty() {
             self.last_confirmed = confirmed.iter().map(|line| (*line).clone()).collect();
         }
+        // Other words read over a place show that it was dialogue after all.
         self.places
-            .retain(|place| place.standing || !confirmed.iter().any(|l| l.replaces(&place.line)));
+            .retain(|place| !confirmed.iter().any(|line| line.replaces(&place.line)));
         let ids = lines
             .iter()
             .map(|line| {
@@ -92,14 +106,24 @@ impl Standing {
                 self.sight(line, alone, confirmed.contains(&line), at_ms)
             })
             .collect();
-        let found = self.settle(at_ms);
+        self.settle(at_ms);
         self.previous = lines;
-        (ids, found)
+        ids
     }
 
     /// The row was not read, so the next reading does not agree with the last.
     pub(super) fn missed(&mut self) {
         self.previous.clear();
+        for place in &mut self.places {
+            place.misses += 1;
+        }
+        self.forget_departed();
+    }
+
+    /// Small text is hard to read over a picture, so it is kept through misses.
+    fn forget_departed(&mut self) {
+        self.places
+            .retain(|place| place.small || place.misses < LEFT_AFTER_MISSES);
     }
 
     pub(super) fn is_standing(&self, id: u64) -> bool {
@@ -122,6 +146,8 @@ impl Standing {
                 place.read_ms += at_ms.saturating_sub(place.last_ms);
             }
             place.last_ms = at_ms;
+            place.there_ms = at_ms;
+            place.misses = 0;
             place.sightings += usize::from(alone || confirmed);
             place.alone += usize::from(alone);
             let id = place.id;
@@ -132,17 +158,21 @@ impl Standing {
             return id;
         }
         self.next_id += 1;
+        let beside: Vec<Line> = (self.last_confirmed.iter())
+            .filter(|other| line.hidden_by(other) && !overlap(&other.area, &line.area))
+            .cloned()
+            .collect();
         self.places.push(Place {
             id: self.next_id,
             line: line.clone(),
             last_ms: at_ms,
+            there_ms: at_ms,
+            misses: 0,
             read_ms: 0,
             sightings: usize::from(alone || confirmed),
             alone: usize::from(alone),
-            beside: (self.last_confirmed.iter())
-                .filter(|other| line.hidden_by(other) && !overlap(&other.area, &line.area))
-                .cloned()
-                .collect(),
+            small: !beside.is_empty(),
+            beside,
             outlasted: false,
             standing: false,
         });
@@ -150,13 +180,13 @@ impl Standing {
     }
 
     /// Mark what now stands, along with earlier misreads of the same text.
-    fn settle(&mut self, at_ms: u64) -> bool {
-        let mut found = false;
+    fn settle(&mut self, at_ms: u64) {
         for index in 0..self.places.len() {
             let place = &self.places[index];
-            // Text only ever read with a line could be the start of that line,
-            // so it has to outlast an unchanging cue as well.
-            let long_enough = place.alone >= MIN_SIGHTINGS || place.read_ms >= STATIC_MS;
+            // Text the size of the dialogue could be dialogue, so it has to
+            // outlast an unchanging cue as well.
+            let long_enough =
+                (place.small && place.alone >= MIN_SIGHTINGS) || place.read_ms >= STATIC_MS;
             // Read again now, after those lines went: it did outlast them.
             if place.last_ms != at_ms
                 || place.standing
@@ -168,9 +198,7 @@ impl Standing {
             }
             let line = place.line.clone();
             self.stand(&line);
-            found = true;
         }
-        found
     }
 
     fn stand(&mut self, line: &Line) {
@@ -181,18 +209,16 @@ impl Standing {
 }
 
 impl Place {
-    /// Take in the lines confirmed in this reading. `present` says whether this
-    /// text was read with them.
-    fn weigh(&mut self, confirmed: &[&Line], present: bool) {
+    /// Take in the lines confirmed in this reading.
+    fn weigh(&mut self, confirmed: &[&Line]) {
         if self.standing || self.outlasted {
             return;
         }
         for line in confirmed {
-            // Text that is gone has not outlasted anything.
-            let stayed = present || self.line.hidden_by(line);
-            if !stayed || overlap(&line.area, &self.line.area) || self.line.varies(line) {
+            if overlap(&line.area, &self.line.area) || self.line.varies(line) {
                 continue;
             }
+            self.small |= self.line.hidden_by(line);
             let turned_over = self
                 .beside
                 .iter()

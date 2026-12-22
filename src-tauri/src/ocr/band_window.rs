@@ -27,7 +27,7 @@ struct Observation {
     right: f32,
     cue: u64,
     elapsed_ms: u64,
-    /// The place, left and right of each line, so one can be taken back out.
+    /// The place, left and right of each line.
     parts: Vec<(u64, f32, f32)>,
 }
 
@@ -110,8 +110,8 @@ impl TrackedBand {
         self.cue.missing();
     }
 
-    /// Take one reading of the row and return the lines to judge it on, which
-    /// leaves out a watermark or sign standing beside the dialogue.
+    /// Take one reading of the row and return the lines that may be dialogue,
+    /// which leaves out a watermark or sign standing beside it.
     pub(super) fn read(
         &mut self,
         texts: &[String],
@@ -120,49 +120,38 @@ impl TrackedBand {
         at_ms: u64,
     ) -> Vec<usize> {
         let text_of = |index: usize| texts.get(index).map_or("", String::as_str);
-        let sighted = lines.iter().map(|index| (text_of(*index), boxes[*index]));
         if at_ms.saturating_sub(self.last_read_ms) > self.max_gap_ms {
             self.standing.missed();
         }
-        let (places, found) = self.standing.observe(sighted, at_ms);
-        if found {
-            self.forget_standing();
-        }
-        self.last_read_ms = at_ms;
-        let (kept, parts): (Vec<usize>, Vec<_>) = lines
-            .iter()
-            .zip(places)
-            .filter(|(_, place)| !self.standing.is_standing(*place))
+        let sighted = lines.iter().map(|index| (text_of(*index), boxes[*index]));
+        let places = self.standing.observe(sighted, at_ms);
+        let kept: Vec<usize> = (lines.iter().zip(&places))
+            .filter(|(_, place)| !self.standing.is_standing(**place))
+            .map(|(index, _)| *index)
+            .collect();
+        let parts = (lines.iter().zip(&places))
             .map(|(index, place)| {
-                let area = boxes[*index];
-                (*index, (place, area.x, area.x + area.width))
+                (
+                    *place,
+                    boxes[*index].x,
+                    boxes[*index].x + boxes[*index].width,
+                )
             })
-            .unzip();
+            .collect();
+        let (left, right, _) = super::band_geometry::union(boxes, lines);
         if kept.is_empty() {
+            self.last_read_ms = at_ms;
             self.without_dialogue();
+            self.keep(at_ms, left, right, 0, parts);
             return kept;
         }
         let text: Vec<&str> = kept.iter().map(|index| text_of(*index)).collect();
-        let (left, right, centre_y) = super::band_geometry::union(boxes, &kept);
+        let (_, _, centre_y) = super::band_geometry::union(boxes, &kept);
         self.record(centre_y, left, right, &text.join(" "), at_ms);
         if let Some(newest) = self.window.back_mut() {
             newest.parts = parts;
         }
         kept
-    }
-
-    /// Text read before it was known to stand must not keep counting as where
-    /// the dialogue was.
-    fn forget_standing(&mut self) {
-        let standing = &self.standing;
-        self.window.retain_mut(|reading| {
-            reading
-                .parts
-                .retain(|(place, _, _)| !standing.is_standing(*place));
-            reading.left = reading.parts.iter().map(|p| p.1).fold(f32::MAX, f32::min);
-            reading.right = reading.parts.iter().map(|p| p.2).fold(f32::MIN, f32::max);
-            !reading.parts.is_empty()
-        });
     }
 
     pub(super) fn record(&mut self, centre_y: f32, left: f32, right: f32, text: &str, at_ms: u64) {
@@ -180,13 +169,24 @@ impl TrackedBand {
         self.last_read_ms = at_ms;
         self.present = true;
         self.cue.observe(text, at_ms, self.max_gap_ms);
+        self.keep(at_ms, left, right, elapsed_ms, Vec::new());
+    }
+
+    fn keep(
+        &mut self,
+        at_ms: u64,
+        left: f32,
+        right: f32,
+        elapsed_ms: u64,
+        parts: Vec<(u64, f32, f32)>,
+    ) {
         self.window.push_back(Observation {
             at_ms,
             left,
             right,
             cue: self.cue.id,
             elapsed_ms,
-            parts: Vec::new(),
+            parts,
         });
         while self
             .window
@@ -199,18 +199,24 @@ impl TrackedBand {
 
     pub(super) fn stats(&self, frame_interval_ms: u64) -> BandStats {
         let observations: Vec<&Observation> = self.window.iter().collect();
-        let newest_ms = observations.last().map_or(0, |o| o.at_ms);
-        let within_span = observations
-            .iter()
-            .filter(|o| newest_ms.saturating_sub(o.at_ms) <= SCATTER_WINDOW_MS)
-            .count();
-        let take = within_span.max(SCATTER_MIN_READINGS);
-        let recent: Vec<&&Observation> = observations[observations.len().saturating_sub(take)..]
-            .iter()
+        let whole: Vec<Span> = (observations.iter())
+            .map(|o| (o.at_ms, o.left, o.right))
             .collect();
-        let lefts: Vec<f32> = recent.iter().map(|o| o.left).collect();
-        let centres: Vec<f32> = recent.iter().map(|o| (o.left + o.right) / 2.0).collect();
-        let rights: Vec<f32> = recent.iter().map(|o| o.right).collect();
+        // The row holds its place if all of its text does, or if the dialogue
+        // does once the text standing beside it is left out.
+        let dialogue: Vec<Span> = (observations.iter())
+            .filter_map(|o| {
+                let spans = (o.parts.iter()).filter(|part| !self.standing.is_standing(part.0));
+                spans.fold(None, |span: Option<Span>, (_, left, right)| {
+                    let (_, l, r) = span.unwrap_or((o.at_ms, *left, *right));
+                    Some((o.at_ms, l.min(*left), r.max(*right)))
+                })
+            })
+            .collect();
+        let mut centre_scatter = wander(&whole);
+        if !dialogue.is_empty() {
+            centre_scatter = centre_scatter.min(wander(&dialogue));
+        }
         let cues = usize::from(observations.first().is_some_and(|o| o.cue > 0))
             + observations
                 .windows(2)
@@ -218,12 +224,31 @@ impl TrackedBand {
                 .count();
         BandStats {
             observations: observations.len(),
-            centre_scatter: scatter(&lefts).min(scatter(&centres)).min(scatter(&rights)),
+            centre_scatter,
             cues,
             on_screen_ms: observations.iter().map(|o| o.elapsed_ms).sum::<u64>()
                 + frame_interval_ms,
         }
     }
+}
+
+/// When a reading was taken, and its left and right.
+type Span = (u64, f32, f32);
+
+/// How far the recent readings moved, judged on whichever of the left edge, the
+/// centre and the right edge held best.
+fn wander(spans: &[Span]) -> f32 {
+    let newest_ms = spans.last().map_or(0, |span| span.0);
+    let within_span = spans
+        .iter()
+        .filter(|span| newest_ms.saturating_sub(span.0) <= SCATTER_WINDOW_MS)
+        .count();
+    let take = within_span.max(SCATTER_MIN_READINGS);
+    let recent = &spans[spans.len().saturating_sub(take)..];
+    let lefts: Vec<f32> = recent.iter().map(|span| span.1).collect();
+    let centres: Vec<f32> = recent.iter().map(|span| (span.1 + span.2) / 2.0).collect();
+    let rights: Vec<f32> = recent.iter().map(|span| span.2).collect();
+    scatter(&lefts).min(scatter(&centres)).min(scatter(&rights))
 }
 
 fn scatter(values: &[f32]) -> f32 {
