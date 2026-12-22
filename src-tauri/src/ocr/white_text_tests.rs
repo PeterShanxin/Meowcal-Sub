@@ -151,6 +151,21 @@ fn a_coloured_line_joins_the_white_ones_and_white_text_is_kept_once() {
 }
 
 #[test]
+fn pieces_of_a_white_line_beside_it_are_not_other_text() {
+    let white = read(&[("SkyView", line(1200.0, 20.0, 110.0, 30.0))]);
+    let whole = read(&[
+        ("S", line(1180.0, 22.0, 14.0, 26.0)),
+        ("TV", line(1320.0, 21.0, 60.0, 28.0)),
+        ("We have to leave.", line(500.0, 18.0, 640.0, 48.0)),
+        ("Before dark.", line(1100.0, 60.0, 300.0, 48.0)),
+    ]);
+    let both = with_other_lines(white, whole);
+    let mut lines = both.lines;
+    lines.sort();
+    assert_eq!(lines, ["Before dark.", "SkyView", "We have to leave."]);
+}
+
+#[test]
 fn a_coloured_line_above_white_text_reads_first() {
     let sign = line(300.0, 180.0, 400.0, 40.0);
     let both = with_other_lines(

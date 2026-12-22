@@ -18,9 +18,11 @@ const MAX_GAP: Duration = Duration::from_secs(2);
 /// How long an unseen line is remembered, so that a watermark lost over a
 /// bright scene still counts as standing when it is read again.
 const FORGET_AFTER: Duration = Duration::from_millis(super::band_window::WINDOW_MS);
-/// Share of the smaller of two boxes that must overlap for both to hold the
-/// same text.
-const SAME_TEXT_OVERLAP: f32 = 0.3;
+/// Share of the lower of two lines that must overlap for both to be in one row.
+const SAME_ROW: f32 = 0.3;
+/// How far beside a white line, in line heights, another read of it may start.
+/// The whole-frame read splits a line over a busy scene, or finds its end late.
+const BESIDE: f32 = 0.5;
 
 struct Seen {
     text: String,
@@ -71,10 +73,10 @@ impl WhiteText {
         previous: Option<Instant>,
         now: Instant,
     ) -> Duration {
-        let known = self
-            .seen
-            .iter_mut()
-            .find(|line| shared(&line.area, area) > 0.0 && same_text(&line.text, text));
+        let known = self.seen.iter_mut().find(|line| {
+            let (across, down) = overlap(&line.area, area);
+            across > 0.0 && down > 0.0 && same_text(&line.text, text)
+        });
         let Some(line) = known else {
             self.seen.push(Seen {
                 text: text.to_owned(),
@@ -106,12 +108,7 @@ pub(super) fn with_other_lines(white: OcrResult, whole: OcrResult) -> OcrResult 
         .lines
         .into_iter()
         .zip(whole.boxes)
-        .filter(|(_, area)| {
-            white
-                .boxes
-                .iter()
-                .all(|line| shared(line, area) < SAME_TEXT_OVERLAP)
-        });
+        .filter(|(_, area)| white.boxes.iter().all(|line| !another_read(line, area)));
     let mut lines: Vec<(String, LineBox)> = others.collect();
     lines.extend(white.lines.into_iter().zip(white.boxes));
     lines.sort_by(|a, b| a.1.middle_y().total_cmp(&b.1.middle_y()));
@@ -119,15 +116,18 @@ pub(super) fn with_other_lines(white: OcrResult, whole: OcrResult) -> OcrResult 
     OcrResult::with_boxes(lines, boxes, white.frame_width)
 }
 
-/// The share of the smaller box that the other one covers.
-fn shared(a: &LineBox, b: &LineBox) -> f32 {
-    let across = (a.x + a.width).min(b.x + b.width) - a.x.max(b.x);
-    let down = (a.y + a.height).min(b.y + b.height) - a.y.max(b.y);
-    let smaller = (a.width * a.height).min(b.width * b.height);
-    if across <= 0.0 || down <= 0.0 || smaller <= 0.0 {
-        return 0.0;
-    }
-    across * down / smaller
+/// Whether `area` can hold another read of the white line at `line`.
+fn another_read(line: &LineBox, area: &LineBox) -> bool {
+    let (across, down) = overlap(line, area);
+    down >= SAME_ROW * line.height.min(area.height) && across > -BESIDE * line.height
+}
+
+/// How far two boxes overlap sideways and up and down. Negative is a gap.
+fn overlap(a: &LineBox, b: &LineBox) -> (f32, f32) {
+    (
+        (a.x + a.width).min(b.x + b.width) - a.x.max(b.x),
+        (a.y + a.height).min(b.y + b.height) - a.y.max(b.y),
+    )
 }
 
 #[cfg(test)]
