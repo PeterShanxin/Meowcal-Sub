@@ -165,6 +165,10 @@ If Start cannot open a reader, Home says why. Install the Windows recognition la
 **Unreleased — selector keyboard focus.** Press <kbd>Tab</kbd> to move through
 the selector’s buttons. An outline marks the button with keyboard focus.
 
+**Unreleased — selector buttons.** The buttons move with the selection when you
+drag or resize it. At a screen edge they stay fully visible. If there is no room
+below the selection, they move above it when you release the mouse.
+
 The first start takes longer while the model warms up. Translations appear in a
 floating overlay near each subtitle area. The overlay has two controls; when
 they have faded, point at the overlay or switch to it with

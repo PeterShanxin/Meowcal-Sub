@@ -14,6 +14,7 @@
     "src/scripts/overlay-diagnostics.js",
     "src/scripts/overlay-geometry.js",
     "src/scripts/subtitle-pin.ts",
+    "src/scripts/selector-action-bar.ts",
     "src/scripts/selector-subtitle-space.ts",
     "src/scripts/overlay-hit-bounds.js",
     "src/scripts/overlay-liveness.js",
@@ -90,6 +91,6 @@
     "src-tauri/src/llm/local_engine.rs": 1400,
     "src-tauri/src/llm/manager.rs": 661,
     "src/scripts/overlay.js": 571,
-    "src/scripts/selector.js": 596
+    "src/scripts/selector.js": 592
   }
 }
