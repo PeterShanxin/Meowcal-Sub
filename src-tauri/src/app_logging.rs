@@ -1,18 +1,13 @@
 //! Application log setup.
 //!
-//! Owns where session logs go, which filter selects them, and how old log
-//! files are retired. `init` is called once at startup; the filter and
-//! directory decisions are split from their environment lookups so they can be
-//! tested without mutating the process environment out from under parallel
-//! tests.
+//! Owns where session logs go and which filter selects them. `init` is called
+//! once at startup; the filter and directory decisions are split from their
+//! environment lookups so they can be tested without mutating the process
+//! environment out from under parallel tests.
 
 use crate::app_profile::AppProfile;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
 use tracing_subscriber::{layer::SubscriberExt, EnvFilter, Layer};
-
-/// How long a session log file is kept before cleanup.
-const LOG_RETENTION_DAYS: u64 = 7;
 
 /// The filter used when no environment override parses.
 const DEFAULT_LOG_FILTER: &str = "meowcal_sub=debug,translation_io=info,tauri=info,axum=info,tower_http=info,hyper=warn,hyper_util=warn,reqwest=warn";
@@ -20,10 +15,9 @@ const DEFAULT_LOG_FILTER: &str = "meowcal_sub=debug,translation_io=info,tauri=in
 /// Install the tracing subscriber for this process.
 ///
 /// HTTP-only mode writes to the console; normal mode writes one session log
-/// file under the resolved log directory, retiring files older than
-/// `LOG_RETENTION_DAYS` first. The non-blocking writer guard is leaked
-/// deliberately: `main` runs for the whole app lifetime and dropping the
-/// guard would stop log flushing mid-session.
+/// file under the resolved log directory. Both start `log_retention`. The
+/// non-blocking writer guard is leaked deliberately: `main` runs for the whole
+/// app lifetime and dropping the guard would stop log flushing mid-session.
 pub fn init(http_only_mode: bool, identifier: &str) {
     let _ = PROFILE_LABEL.set(label_for_identifier(identifier));
     if http_only_mode {
@@ -40,6 +34,7 @@ pub fn init(http_only_mode: bool, identifier: &str) {
         );
         tracing::subscriber::set_global_default(subscriber)
             .expect("setting default subscriber failed");
+        crate::log_retention::start(resolve_log_dir(), None);
         return;
     }
 
@@ -47,9 +42,6 @@ pub fn init(http_only_mode: bool, identifier: &str) {
     // Create logs directory if it doesn't exist
     let logs_dir = resolve_log_dir();
     std::fs::create_dir_all(&logs_dir).ok();
-
-    // Clean up old log files (older than LOG_RETENTION_DAYS days)
-    cleanup_old_logs(&logs_dir, LOG_RETENTION_DAYS);
 
     // Generate session-unique log filename with full timestamp
     let now = chrono::Local::now();
@@ -62,11 +54,7 @@ pub fn init(http_only_mode: bool, identifier: &str) {
     let log_path = logs_dir.join(&log_filename);
 
     // Create a file appender for this specific session
-    let file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&log_path)
-        .expect("Failed to open log file");
+    let file = open_session_log(&log_path).expect("Failed to open log file");
 
     crate::feedback::session_log::register(&log_path);
     let (non_blocking, guard) = tracing_appender::non_blocking(file);
@@ -88,6 +76,22 @@ pub fn init(http_only_mode: bool, identifier: &str) {
     // INFO: We must keep the guard alive!
     // We'll leak it since main() runs for the whole app duration
     Box::leak(Box::new(guard));
+    crate::log_retention::start(logs_dir, Some(log_path));
+}
+
+/// Windows refuses to delete the file while it is open here, so cleanup in
+/// another running copy of the app cannot remove a log in use.
+fn open_session_log(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).append(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        const FILE_SHARE_WRITE: u32 = 2;
+        options.share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE);
+    }
+    options.open(path)
 }
 
 /// The log filter in effect: the first environment override that parses wins,
@@ -166,47 +170,6 @@ fn choose_log_dir(custom: Option<&str>, appdata: Option<&str>, profile: AppProfi
     }
 
     PathBuf::from("logs")
-}
-
-/// Delete session logs and Runtime Diagnostics records under `logs_dir` whose
-/// last modification predates `max_age_days`.
-fn cleanup_old_logs(logs_dir: &std::path::Path, max_age_days: u64) {
-    let max_age = Duration::from_secs(max_age_days * 24 * 60 * 60);
-    let now = SystemTime::now();
-
-    let entries = match std::fs::read_dir(logs_dir) {
-        Ok(entries) => entries,
-        Err(_) => return, // Directory doesn't exist or can't be read
-    };
-
-    for entry in entries.flatten() {
-        let path = entry.path();
-
-        // Only session logs and the records saved beside them.
-        let session_file = path.extension().is_some_and(|ext| ext == "log")
-            || crate::runtime_diagnostics::is_record_file(&path);
-        if !session_file {
-            continue;
-        }
-
-        // Check file modification time
-        let metadata = match std::fs::metadata(&path) {
-            Ok(m) => m,
-            Err(_) => continue,
-        };
-
-        let modified = match metadata.modified() {
-            Ok(t) => t,
-            Err(_) => continue,
-        };
-
-        // Delete if older than max_age
-        if let Ok(age) = now.duration_since(modified) {
-            if age > max_age {
-                let _ = std::fs::remove_file(&path);
-            }
-        }
-    }
 }
 
 static PROFILE_LABEL: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();

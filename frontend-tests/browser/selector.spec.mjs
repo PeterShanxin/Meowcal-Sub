@@ -277,6 +277,140 @@ test("selector actions fit a narrow screen", async ({ page }) => {
   }
 });
 
+async function barAndBox(page) {
+  const bar = await page.locator("#action-buttons").boundingBox();
+  const box = await page.locator("#selection-box").boundingBox();
+  return { bar, box };
+}
+
+// 1280x720 is also a 1920x1080 display at 150% scaling.
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 1280, height: 720 },
+]) {
+  test(`the buttons follow the selection in every direction at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize(viewport);
+    await openSelector(page, 1, true, "en", { x: 400, y: 300, width: 300, height: 60 });
+    const attached = async () => {
+      const { bar, box } = await barAndBox(page);
+      expect(bar.x).toBeCloseTo(box.x, 0);
+      expect(bar.y).toBeCloseTo(box.y + box.height + 12, 0);
+      return box;
+    };
+    await attached();
+
+    await page.mouse.move(550, 330);
+    await page.mouse.down();
+    for (const [x, y] of [
+      [750, 330],
+      [750, 430],
+      [250, 430],
+      [250, 230],
+    ]) {
+      await page.mouse.move(x, y);
+      const box = await attached();
+      expect(box.x).toBeCloseTo(x - 150, 0);
+      expect(box.y).toBeCloseTo(y - 30, 0);
+    }
+    await page.mouse.up();
+    await attached();
+
+    const west = await page.locator('.resize-handle[data-position="w"]').boundingBox();
+    await page.mouse.move(west.x + 12, west.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(west.x + 92, west.y + 12);
+    const narrowed = await attached();
+    expect(narrowed.width).toBeCloseTo(220, 0);
+    await page.mouse.up();
+  });
+
+  test(`the buttons stay on screen beside a small box in each corner at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize(viewport);
+    await openSelector(page, 1, true, "en", { x: 400, y: 300, width: 40, height: 40 });
+    let from = [420, 320];
+    for (const [x, y] of [
+      [0, 0],
+      [viewport.width, 0],
+      [viewport.width, viewport.height],
+      [0, viewport.height],
+    ]) {
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move(x, y, { steps: 4 });
+      await page.mouse.up();
+      const { bar, box } = await barAndBox(page);
+      expect(bar.x).toBeGreaterThanOrEqual(0);
+      expect(bar.y).toBeGreaterThanOrEqual(0);
+      expect(bar.x + bar.width).toBeLessThanOrEqual(viewport.width);
+      expect(bar.y + bar.height).toBeLessThanOrEqual(viewport.height);
+      const gap = y === 0 ? bar.y - (box.y + box.height) : box.y - (bar.y + bar.height);
+      expect(gap).toBeCloseTo(12, 0);
+      from = [box.x + box.width / 2, box.y + box.height / 2];
+    }
+  });
+}
+
+test("a drag to the bottom edge moves the buttons above only on release and clicks none", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSelector(page, 1, true, "en", { x: 400, y: 300, width: 300, height: 60 });
+  await page.mouse.move(420, 330);
+  await page.mouse.down();
+  const tops = [];
+  for (const y of [560, 620, 680, 700]) {
+    await page.mouse.move(420, y);
+    tops.push((await barAndBox(page)).bar.y);
+  }
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  const { bar } = await barAndBox(page);
+  expect(bar.y + bar.height).toBeCloseTo(708, 0);
+  const pointer = [bar.x + 20, bar.y + bar.height / 2];
+  await page.mouse.move(...pointer);
+  await expect(page.locator("#action-buttons")).toHaveCSS("pointer-events", "none");
+  expect(await page.locator("#action-buttons button:hover").count()).toBe(0);
+  await page.mouse.up();
+
+  const released = await barAndBox(page);
+  expect(released.bar.y + released.bar.height).toBeCloseTo(released.box.y - 12, 0);
+  await expect(page.locator("#action-buttons")).toHaveCSS("pointer-events", "auto");
+  expect(
+    await page.evaluate(() =>
+      window.selectorTest.calls.filter((c) => c.command === "complete_area_selection"),
+    ),
+  ).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Confirm and start" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.selectorTest.calls.find((c) => c.command === "complete_area_selection")?.args,
+      ),
+    )
+    .toMatchObject({ region: released.box, startTranslation: true });
+});
+
+test("wider button labels after a language change stay on screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSelector(page, 1, true, "zh-CN", { x: 1200, y: 300, width: 60, height: 60 });
+  await expect(page.getByRole("button", { name: "确认并开始" })).toBeVisible();
+  await page.evaluate(() => window.selectorTest.emit("ui-language-changed", "en"));
+  await expect(page.getByRole("button", { name: "Confirm and start" })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const { bar } = await barAndBox(page);
+      return Math.round(bar.x + bar.width);
+    })
+    .toBe(1268);
+});
+
 test("Chinese selector switches copy immediately without changing the selected area", async ({
   page,
 }) => {

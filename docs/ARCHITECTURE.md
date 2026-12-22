@@ -223,7 +223,7 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Update metadata check                                                                     | 8 s per source, 18 s overall                                                                                                                                                                                                                                                                                                                                                                                                                                                            | GitHub, then the mirror; the check fails when both do. Download and installation have no such deadline.                                                                                                                                                                                                                                                                                                                                                |
 | Update package download (`update_download.rs`)                                            | 20 s to connect, 30 s without data; no overall deadline. Gives up after 3 requests in a row that add no bytes, or 12 in all                                                                                                                                                                                                                                                                                                                                                             | A dropped or quiet connection resumes from the last byte with `Range` and `If-Range`; a server that answers with the whole file restarts the count. When GitHub gives up, the bridge downloads the same version from the mirror. The release signature is verified before the package is kept.                                                                                                                                                         |
 | Core model download (unreleased)                                                          | 8 s to connect; 20 s without data; no wall-clock limit while bytes arrive; up to 3 attempts                                                                                                                                                                                                                                                                                                                                                                                             | Probe pinned Hugging Face and ModelScope sources concurrently (up to 512 KiB and 8 s each). Prefer the mirror if the primary is unavailable or the mirror predicts a finish at least 20% sooner, factoring in each source’s resumable bytes. Write one source at a time. Do not combine partials. Verify size and SHA-256 before promoting the candidate.                                                                                              |
-| App install transport (unreleased)                                                        | 5 min without transfer for Core advertising install activity; old Core retains its existing 30 min limit                                                                                                                                                                                                                                                                                                                                                                                | Renew only on actual bytes written. Downloader retries, setup verification, the sample translation, and optional acceleration keep separate bounds.                                                                                                                                                                                                                                                                                                    |
+| App install transport (unreleased)                                                        | 5 min without transfer for Core advertising install activity; old Core retains its existing 30 min limit                                                                                                                                                                                                                                                                                                                                                                                | Renew only on bytes Core writes or verifies, including optional acceleration. Downloader retries, engine start and the sample translation keep separate bounds. A close of Core output after the app stopped Core reports the timeout or cancellation, not `CORE_STDOUT_EOF`.                                                                                                                                                                                                                                                                                                    |
 | Core runtime provisioning                                                                 | Packaged Core (unreleased) uses its verified base runtime in the package; source builds without it use 20 s to connect, 45 s without data, up to 3 attempts                                                                                                                                                                                                                                                                                                                             | Setup verifies the runtime archive before extraction. Only the source-build download path needs GitHub; optional accelerator downloads are unchanged.                                                                                                                                                                                                                                                                                                  |
 | Healthy empty recognition                                                                 | 15 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The overlay shows **Waiting for subtitles…** until text returns.                                                                                                                                                                                                                                                                                                                                                                                       |
 | Whole-screen scan (`capture_scan.rs`)                                                     | Every 700 ms during an uninterrupted search without an area, 1.5 s after 30 s; finding off or any area ends that search; with areas, one of five bands at a time, a pass over the screen taking 2 s for the first 20 s of the session, then 5 s Once no further area can be found and every found area is at least 60 s old and showed a new line in the last 20 s, a pass takes 12 s; with no room and only the user's areas, no scan runs (`capture_lane/settle.rs::watch`).                                                              | Runs only while the set's `autoFind` is on. A scan reads a downscaled monitor frame (1024–1600 px wide; 1024 px once an area exists) beside the session, and only the parts of a band that changed (`capture_scan_bands.rs`). Time an area waits behind a band is kept out of the pacer.                                                                                                                                                               |
@@ -258,7 +258,27 @@ debug Store builds. An identifier ending in `.dev` selects Core's `development`
 profile; any other selects `production`. The log identifier comes from
 `app_profile.rs` and follows the Rust build profile instead: a release-profile
 build writes logs under `com.meowcal.sub` even with the development config.
-At startup the app deletes `.log` files and Runtime Diagnostics records in that folder older than seven days.
+
+`log_retention.rs` limits everything the app saves under that folder: session
+logs, Runtime Diagnostics records and `logs/verbose`. A background thread sweeps
+once at startup and then every 10 minutes, whatever the logging level. After a
+long sweep it waits at least 20 times as long as the sweep took. Each sweep
+removes items last written more than seven days ago, then the oldest remaining
+items until all three kinds fit in 1 GiB together. An evidence record counts as
+one item, and an image that later records repeat has the age of its newest
+repeat. Between sweeps, the evidence writer fills only what the session files
+left of the limit at the last sweep.
+
+A sweep removes only regular files named `meowcal-sub_*.log` or
+`meowcal-sub_*.runtime.json` directly in the folder, and evidence records that
+hold nothing but the app's own files. It never follows a link. It skips this
+process's session log. Windows refuses to delete a session log that another
+running copy has open, because each copy opens its log without delete sharing.
+Evidence is removed one record at a time under the writer lock. The sweep keeps
+the lock between records for up to half a second, then lets a waiting evidence
+write go first. If another writer holds the lock for two seconds, or a file is
+locked, the item stays for the next sweep. Removal clears the lock's signature,
+so every process reads the evidence folder again before it writes.
 
 `runtime_diagnostics.rs` owns the Runtime Diagnostics record of
 [ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md). Its schema is
@@ -297,9 +317,9 @@ and OCR records share session/capture identifiers; translation records include
 those identifiers plus cue ID. It saves original capture PNGs, actual OCR input
 PNGs with raw OCR output, and final translation text. It never serializes engine
 request headers, credentials, or prompts. Artifacts can contain private screen
-content. Feedback can include individual, previewed samples. `logs/verbose` has a 1 GiB total payload budget,
-pruned oldest-first before every write, not only startup. The budget includes
-repeat markers; a repeat that cannot fit with its original is not written. When a capture or OCR
+content. Feedback can include individual, previewed samples. The writer prunes `logs/verbose` oldest-first
+before every write to stay in its part of the shared limit, repeat markers included. A repeat that cannot
+fit with its original is not written. When a capture or OCR
 frame has the same pixels and size as the last saved image of that kind, the
 record skips the PNG and sets `imageUnchanged: true` with `imageRecord` naming
 the record folder that holds the image. Deciding this and writing the record
@@ -316,9 +336,10 @@ finishes. If both slots are occupied, the app skips the new evidence record.
 Only owned
 record directories containing known regular files are pruned. Unexpected files
 are preserved and stop the write. Oversized records are skipped. Disabling
-Verbose does not delete existing evidence.
+Verbose does not delete existing evidence; it expires like the other files.
 
-Ordinary `.log` files have no size-based rotation.
+The app does not rotate the session log in use, so that one file can exceed the
+limit until the app closes.
 
 The desktop feedback form previews a local snapshot. The main webview may
 submit the snapshot ID and selected material IDs. Rust resolves these IDs
@@ -373,6 +394,18 @@ The sender holds a separate per-profile delivery lock while checking the
 reservation before and during a request. Opt-out releases the ledger lock
 before waiting for the delivery lock so another instance can observe the
 revocation and drop the request. Counts already received cannot be recalled.
+
+A session completed while logging is Off is enrolled without a file
+(`usage/unsaved.rs`). Its record waits in this process's memory for up to seven
+days and joins the next summary with the saved ones, under the same consent
+period, encoder and 24-hour limit. The ledger then stores the summary's random ID and
+the keys of its saved records, but no digest and nothing about the unsaved ones.
+A retry in the same process repeats the exact bytes. After a restart that
+summary cannot be rebuilt, so the app retires it with its saved records if it was
+attempted. Opting out clears the memory, and another running copy drops its own when
+it next sees the changed consent period. A session that ends with logging Off, or still
+waits for the writer when logging turns Off, is marked for memory only. It is never
+written, even if logging is on again when the worker runs.
 
 The receiver also owns the opt-in usage statistics wire format
 ([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). `POST /v2/usage` validates a

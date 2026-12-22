@@ -1,5 +1,6 @@
 use crate::engine_artifact_io::{
-    download_verified_model, extract_zip, file_matches, verify_download, verify_executable,
+    download_verified_model, extract_zip, file_matches, verify_download_reporting_activity,
+    verify_executable,
 };
 use crate::engine_install_transaction::{
     promote_assets, record_active, recover_active, recover_pending_asset, reset_candidate,
@@ -210,7 +211,13 @@ async fn install_candidate(
         // The unchanged model was verified before the sample under the same
         // exclusive lease. Only newly promoted model bytes need this check.
         if !model_verified {
-            verify_download(&paths.model, &manifest.model.artifact, "MODEL").await?;
+            verify_download_reporting_activity(
+                &paths.model,
+                &manifest.model.artifact,
+                "MODEL",
+                progress,
+            )
+            .await?;
         }
         let record = InstalledEngine::from_install(paths, manifest, runtime)?;
         record_active(&paths.root, record).await

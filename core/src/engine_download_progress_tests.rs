@@ -105,11 +105,10 @@ async fn interrupted_download_resumes_without_fetching_completed_bytes() {
             .unwrap();
         server.join().unwrap();
         let progress = progress.into_inner().unwrap();
-        if !matches!(kind, ArtifactKind::Acceleration { .. }) {
-            assert!(progress
-                .iter()
-                .any(|line| crate::protocol::has_install_transfer(line)));
-        }
+        // Optional acceleration downloads inside the same install request.
+        assert!(progress
+            .iter()
+            .any(|line| crate::protocol::has_install_transfer(line)));
         assert_eq!(
             progress
                 .into_iter()

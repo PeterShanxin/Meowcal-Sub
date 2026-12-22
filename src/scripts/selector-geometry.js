@@ -120,12 +120,25 @@
     };
   }
 
-  // Below the box when the buttons fit under it, otherwise above it, and never
-  // past the top edge. Subtitle boxes sit low on screen, so "above" is common.
-  function actionBarTop(box, viewportHeight, barHeight, gap) {
-    const below = box.top + box.height + gap;
-    if (below + barHeight <= viewportHeight) return below;
-    return Math.max(gap, box.top - gap - barHeight);
+  // Space between the buttons and the box, and between the buttons and the screen edge.
+  const ACTION_BAR_GAP = 12;
+
+  // Subtitle boxes sit low on screen, so "above" is common.
+  function actionBarSide(box, viewport, bar) {
+    const bottom = box.y + box.height + ACTION_BAR_GAP + bar.height;
+    return bottom + ACTION_BAR_GAP <= viewport.height ? "below" : "above";
+  }
+
+  // Beside the box and level with its left edge, as far as the screen allows.
+  function actionBarPosition(box, viewport, bar, side) {
+    const onScreen = (start, size, limit) =>
+      Math.max(ACTION_BAR_GAP, Math.min(start, limit - size - ACTION_BAR_GAP));
+    const top =
+      side === "below" ? box.y + box.height + ACTION_BAR_GAP : box.y - ACTION_BAR_GAP - bar.height;
+    return {
+      left: onScreen(box.x, bar.width, viewport.width),
+      top: onScreen(top, bar.height, viewport.height),
+    };
   }
 
   // Keep the box visible on the selector's screen.
@@ -141,7 +154,8 @@
   }
 
   return {
-    actionBarTop,
+    actionBarPosition,
+    actionBarSide,
     buildCaptureRegionPayload,
     buildDimOverlaySegments,
     clampSelectionHole,

@@ -1,12 +1,12 @@
 //! Session records kept beside the session logs.
 use super::record::Record;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 const SUFFIX: &str = ".runtime.json";
 
-/// Records expire with the session logs. See `app_logging::cleanup_old_logs`.
-pub(crate) const RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+/// Records expire with the session logs.
+pub(crate) use crate::log_retention::RETENTION;
 
 pub(crate) fn is_record_file(path: &Path) -> bool {
     path.file_name()
@@ -23,11 +23,7 @@ pub(super) fn file_in(dir: &Path, build: &str, session_id: u64) -> PathBuf {
     ))
 }
 
-/// Write the record unless logging is Off, when it stays in memory only.
-pub(super) fn persist(path: &Path, record: &Record, logging_off: bool) -> std::io::Result<()> {
-    if logging_off {
-        return Ok(());
-    }
+pub(super) fn persist(path: &Path, record: &Record) -> std::io::Result<()> {
     record
         .validate()
         .map_err(|code| std::io::Error::new(std::io::ErrorKind::InvalidData, code))?;

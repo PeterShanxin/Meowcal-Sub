@@ -45,16 +45,16 @@ overlay. No subtitle file, cloud account, or API key is needed for normal use.
 - **GitHub installer: newest updates first.** Choose the x64 or ARM64 installer below.
 - **Portable ZIP: no installation.** Extract the ZIP and run the app.
 
-**Public beta · v0.18.0** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.18.0).
+**Public beta · v0.18.2** — [release notes and all files](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.18.2).
 
 | Your PC | Installer |
 | --- | --- |
-| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.0/Meowcal.Sub_0.18.0_x64-setup.exe)** |
-| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.0/Meowcal.Sub_0.18.0_arm64-setup.exe)** |
+| Intel or AMD Windows PC | **[Download x64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.2/Meowcal.Sub_0.18.2_x64-setup.exe)** |
+| Snapdragon or other Windows on ARM PC | **[Download ARM64 (.exe)](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.2/Meowcal.Sub_0.18.2_arm64-setup.exe)** |
 
-Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.0/Meowcal.Sub_0.18.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.0/Meowcal.Sub_0.18.0_arm64-portable.zip).
+Portable ZIP (extract and run): [x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.2/Meowcal.Sub_0.18.2_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.2/Meowcal.Sub_0.18.2_arm64-portable.zip).
 
-Mainland China mirror: installer [x64](https://dl.shanxin.dev/meowcal-sub/v0.18.0/Meowcal.Sub_0.18.0_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.18.0/Meowcal.Sub_0.18.0_arm64-setup.exe), portable [x64](https://dl.shanxin.dev/meowcal-sub/v0.18.0/Meowcal.Sub_0.18.0_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.18.0/Meowcal.Sub_0.18.0_arm64-portable.zip), [`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.18.0/SHA256SUMS.txt). Same signed files as GitHub; use them when GitHub is slow or unreachable.
+Mainland China mirror: installer [x64](https://dl.shanxin.dev/meowcal-sub/v0.18.2/Meowcal.Sub_0.18.2_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.18.2/Meowcal.Sub_0.18.2_arm64-setup.exe), portable [x64](https://dl.shanxin.dev/meowcal-sub/v0.18.2/Meowcal.Sub_0.18.2_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.18.2/Meowcal.Sub_0.18.2_arm64-portable.zip), [`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.18.2/SHA256SUMS.txt). Same signed files as GitHub; use them when GitHub is slow or unreachable.
 
 MSI installers and `SHA256SUMS.txt` are on the release page. For newer versions,
 use [the latest application release](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest).
@@ -149,7 +149,7 @@ Capture, recognition, and translation run locally. The feedback form previews wh
 
 **Usage statistics are off by default.** From v0.16.1, the installer and portable versions can share statistics, but only if you opt in. The Microsoft Store version does not share them yet. In **Settings → Privacy**, choose **Usage details** to see the fields and preview any pending summary. The counts help us decide which languages, readers and reliability issues to work on first.
 
-- **What counts.** Only completed translation sessions started after your latest opt-in and saved on this PC count. With logging **Off**, the app saves no new session records for statistics. At startup it removes records older than seven days.
+- **What counts.** Only completed translation sessions started after your latest opt-in count. In v0.18.2 and earlier, sessions with logging **Off** do not count. In the next release they count too, but only from memory: the app saves no session record, and closing the app discards counts it has not sent. At startup the app removes records older than seven days.
 - **What leaves your PC.** At most once every 24 hours, the app sends counts by app version, processor architecture, language pair, recognition profile and how it was chosen, reader used, translation hardware, first reason for switching readers and delay range. For each of [six types of problems](docs/USAGE.md#usage-statistics), a session counts at most once. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.
 - **What the service keeps.** Each summary includes a format version and a random ID. The service uses your IP address to limit requests, discards the summary body and saves no IP address. It keeps the ID for eight days to avoid counting retries twice and daily totals for 13 months.
 - **How to stop.** Turn off sharing in **Settings → Privacy** to cancel pending sends. This leaves local records available for feedback until they expire. It cannot withdraw counts already received. Turning sharing back on skips older sessions.

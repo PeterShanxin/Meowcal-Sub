@@ -323,7 +323,10 @@ async fn download_attempt(
         })?;
         let now = Instant::now();
         if !chunk.is_empty()
-            && matches!(kind, ArtifactKind::Model | ArtifactKind::Runtime)
+            && matches!(
+                kind,
+                ArtifactKind::Model | ArtifactKind::Runtime | ArtifactKind::Acceleration { .. }
+            )
             && last_activity.is_none_or(|at| now.duration_since(at) >= Duration::from_secs(2))
         {
             progress(crate::protocol::install_transferred(chunk.len()));

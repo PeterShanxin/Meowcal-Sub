@@ -68,7 +68,7 @@
 @keyframes bar-sink {
   to {
     opacity: 0;
-    transform: translate(-50%, 10px);
+    transform: translateY(10px);
   }
 }
 
@@ -103,7 +103,7 @@
 @keyframes bar-rise {
   from {
     opacity: 0;
-    transform: translate(-50%, 12px);
+    transform: translateY(12px);
   }
 }
 
