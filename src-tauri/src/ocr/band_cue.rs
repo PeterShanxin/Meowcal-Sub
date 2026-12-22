@@ -114,7 +114,7 @@ impl Cue {
     }
 }
 
-fn normalize(text: &str) -> String {
+pub(super) fn normalize(text: &str) -> String {
     let chars: Vec<char> = text.chars().flat_map(char::to_lowercase).collect();
     chars
         .iter()

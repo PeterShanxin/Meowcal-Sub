@@ -13,6 +13,7 @@ mod band_cue;
 mod band_filter;
 mod band_geometry;
 mod band_log;
+mod band_standing;
 mod band_tracker;
 mod band_verdict;
 mod band_window;

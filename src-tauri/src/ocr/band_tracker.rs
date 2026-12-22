@@ -9,11 +9,7 @@
 // How a frame's rectangles become one band's position is in `band_geometry`.
 // =============================================================================
 
-use super::band_verdict::classify;
-// Only `verdicts` and the tests name the verdict type; the pipeline acts on
-// what `observe` hands back.
-#[cfg(test)]
-use super::band_verdict::Verdict;
+use super::band_verdict::{classify, Verdict};
 use super::band_window::{TrackedBand, WINDOW_MS};
 use super::banding::{BandDecision, BandGroup, Banding, DroppedBand};
 use super::LineBox;
@@ -79,15 +75,29 @@ impl BandTracker {
             }
         }
         for (band, lines) in per_band {
-            let text = lines
-                .iter()
-                .filter_map(|index| texts.get(*index))
-                .map(String::as_str)
-                .collect::<Vec<_>>()
-                .join(" ");
-            self.record(band, &text, boxes, &lines, at_ms);
             let (interval, width) = (self.frame_interval_ms, self.region_width);
             let tracked = &mut self.bands[band];
+            let read = lines.len();
+            let lines = tracked.read(texts, boxes, &lines, at_ms);
+            if lines.len() < read {
+                banding.dropped.push(DroppedBand {
+                    centre_y: tracked.centre_y(),
+                    lines: read - lines.len(),
+                    verdict: Verdict::Static,
+                });
+            }
+            if lines.is_empty() {
+                banding.decisions.push(BandDecision {
+                    band_id: tracked.id,
+                    cue_id: tracked.cue.id,
+                    raw: Verdict::Static,
+                    settled: Verdict::Static,
+                    cue_changed: false,
+                    recovered: false,
+                    changed: false,
+                });
+                continue;
+            }
             let raw = classify(&tracked.stats(interval), width);
             let previous = tracked.settled;
             let previous_raw = tracked.last_raw;
@@ -172,11 +182,6 @@ impl BandTracker {
         }
     }
 
-    fn record(&mut self, band: usize, text: &str, boxes: &[LineBox], lines: &[usize], at_ms: u64) {
-        let (left, right, centre_y) = super::band_geometry::union(boxes, lines);
-        self.bands[band].record(centre_y, left, right, text, at_ms);
-    }
-
     fn retire(&mut self, at_ms: u64) {
         self.bands.retain(|band| !band.is_stale(at_ms, RETIRE_MS));
     }
@@ -189,3 +194,7 @@ mod tests;
 #[cfg(test)]
 #[path = "band_cue_tests.rs"]
 mod cue_tests;
+
+#[cfg(test)]
+#[path = "band_standing_tests.rs"]
+mod standing_tests;
