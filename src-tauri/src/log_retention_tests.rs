@@ -268,11 +268,14 @@ fn a_locked_image_keeps_its_record_whole_and_the_rest_still_goes() -> Result<()>
 
 /// `link` leads to the folder `target`. A junction needs no privilege.
 fn link_folder(target: &Path, link: &Path) {
+    // mklink reads a forward slash as an option.
+    #[cfg(windows)]
+    let native = |path: &Path| path.components().collect::<PathBuf>();
     #[cfg(windows)]
     assert!(std::process::Command::new("cmd")
         .args(["/c", "mklink", "/J"])
-        .arg(link)
-        .arg(target)
+        .arg(native(link))
+        .arg(native(target))
         .status()
         .unwrap()
         .success());
