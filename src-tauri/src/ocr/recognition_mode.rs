@@ -98,7 +98,7 @@ impl RecognitionMode {
             }
             let whole = self.recognize_configured(ocr, frame, width, height).await?;
             return Ok(if result.significant_chars() > 0 {
-                without_small_lines(with_other_lines(result, whole))
+                with_other_lines(result, whole)
             } else {
                 whole
             });
