@@ -102,7 +102,7 @@ impl WhiteText {
 }
 
 /// The white lines, and the lines of a whole-frame read that are not those
-/// same lines read again, top to bottom.
+/// same lines read again, in reading order.
 pub(super) fn with_other_lines(white: OcrResult, whole: OcrResult) -> OcrResult {
     if white.boxes.len() != white.lines.len() || whole.boxes.len() != whole.lines.len() {
         return white;
@@ -118,6 +118,9 @@ pub(super) fn with_other_lines(white: OcrResult, whole: OcrResult) -> OcrResult 
     let mut lines: Vec<(String, LineBox)> = others.collect();
     lines.extend(white.lines.into_iter().zip(white.boxes));
     lines.sort_by(|a, b| a.1.middle_y().total_cmp(&b.1.middle_y()));
+    for row in lines.chunk_by_mut(|(_, above), (_, below)| same_row(above, below)) {
+        row.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
+    }
     let (lines, boxes) = lines.into_iter().unzip();
     OcrResult::with_boxes(lines, boxes, white.frame_width)
 }
@@ -125,9 +128,12 @@ pub(super) fn with_other_lines(white: OcrResult, whole: OcrResult) -> OcrResult 
 /// Whether `area` can hold another read of the white line at `line`.
 fn another_read(line: &LineBox, area: &LineBox) -> bool {
     let (across, down) = overlap(line, area);
-    let same_row = down >= SAME_ROW * line.height.min(area.height);
-    (same_row && across > -BESIDE * line.height)
+    (same_row(line, area) && across > -BESIDE * line.height)
         || (down > 0.0 && across >= SAME_COLUMNS * area.width)
+}
+
+fn same_row(a: &LineBox, b: &LineBox) -> bool {
+    overlap(a, b).1 >= SAME_ROW * a.height.min(b.height)
 }
 
 /// How far two boxes overlap sideways and up and down. Negative is a gap.

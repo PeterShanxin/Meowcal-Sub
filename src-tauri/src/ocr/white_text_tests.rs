@@ -196,3 +196,15 @@ fn a_coloured_line_above_white_text_reads_first() {
     );
     assert_eq!(both.text, "We have to leave. Central Station");
 }
+
+#[test]
+fn lines_in_one_row_read_left_to_right() {
+    let both = with_other_lines(
+        read(&[("SkyView TV", line(1200.0, 100.0, 130.0, 24.0))]),
+        read(&[
+            ("We have", line(400.0, 98.0, 240.0, 48.0)),
+            ("to leave.", line(660.0, 92.0, 260.0, 48.0)),
+        ]),
+    );
+    assert_eq!(both.text, "We have to leave. SkyView TV");
+}
