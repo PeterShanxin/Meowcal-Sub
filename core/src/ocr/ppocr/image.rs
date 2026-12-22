@@ -81,6 +81,35 @@ impl Bgr {
         }
     }
 
+    /// When the detector only rounds the height, each destination pixel
+    /// lies exactly on a source column. Keep the same byte rounding before
+    /// normalization without building an intermediate BGR image.
+    pub fn write_detector_input(&self, out: &mut [f32], width: usize, height: usize) {
+        if width != self.width {
+            self.resize(width, height).write_normalized(out, width);
+            return;
+        }
+        if height == self.height {
+            self.write_normalized(out, width);
+            return;
+        }
+
+        let stride = 3 * width;
+        let row = |y: usize| &self.data[y * stride..(y + 1) * stride];
+        let plane = width * height;
+        for (y, (top, bottom, weight)) in axis(self.height, height).into_iter().enumerate() {
+            let above = row(top).as_chunks::<3>().0;
+            let below = row(bottom).as_chunks::<3>().0;
+            for (x, (a, b)) in above.iter().zip(below).enumerate() {
+                for channel in 0..3 {
+                    let value =
+                        f32::from(a[channel]) * (1.0 - weight) + f32::from(b[channel]) * weight;
+                    out[channel * plane + y * width + x] = value.round() / 127.5 - 1.0;
+                }
+            }
+        }
+    }
+
     /// Write the image as planar BGR scaled to -1..=1 into `out`, a
     /// `[3, out_height, out_width]` tensor slice. Columns beyond the image
     /// stay as they are, which callers use for zero padding.
@@ -132,6 +161,27 @@ mod tests {
     fn resize_to_the_same_size_is_identity() {
         let image = gradient(7, 5);
         assert_eq!(image.resize(7, 5), image);
+    }
+
+    #[test]
+    fn detector_input_matches_byte_resize_then_normalization() {
+        for (w, h, width, height) in [
+            (1024, 150, 1024, 160),
+            (1440, 210, 1440, 224),
+            (128, 111, 128, 96),
+            (64, 32, 64, 32),
+            (111, 30, 96, 32),
+            (32, 64, 32, 32),
+        ] {
+            let image = gradient(w, h);
+            let mut expected = vec![0.0; width * height * 3];
+            let mut actual = vec![f32::NAN; expected.len()];
+            image
+                .resize(width, height)
+                .write_normalized(&mut expected, width);
+            image.write_detector_input(&mut actual, width, height);
+            assert!(actual == expected, "{w}x{h} to {width}x{height}");
+        }
     }
 
     #[test]
