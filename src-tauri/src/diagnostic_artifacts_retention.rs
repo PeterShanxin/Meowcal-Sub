@@ -5,9 +5,10 @@ use super::{
 };
 use crate::log_retention::Saved;
 use std::collections::HashMap;
+use std::fs::File;
 use std::io;
 use std::path::Path;
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 /// Every removable record under `root`. A record that holds an unexpected
 /// file, or is a link, is left out and so preserved whole.
@@ -53,17 +54,45 @@ pub(crate) fn evidence(root: &Path) -> Vec<Saved> {
     found
 }
 
-/// Remove one record under the writer lock, after looking at it again. An
-/// image stays while its newest repeat is on disk.
-pub(crate) fn remove_evidence(root: &Path, record: &Path) -> io::Result<()> {
-    let lock = writer_lock(root)?;
-    record_size(record)?;
-    if newest_repeat(root, record)?.is_some() {
-        return Err(io::Error::other("Diagnostics image is still in use"));
+/// How long removals keep evidence writes waiting before one gets its turn.
+const TURN: Duration = Duration::from_millis(500);
+
+/// Removes evidence records under the writer lock and keeps the lock between
+/// them. After each release the next evidence write reads the whole folder
+/// again, so a lock per record would leave a sweep waiting behind playback.
+pub(crate) struct Removal<'a> {
+    root: &'a Path,
+    lock: Option<(File, Instant)>,
+}
+
+impl<'a> Removal<'a> {
+    pub(crate) fn new(root: &'a Path) -> Self {
+        Self { root, lock: None }
     }
-    // Without a signature no process trusts the listing it remembers.
-    lock.set_len(0)?;
-    remove_record(record)
+
+    /// Remove one record after looking at it again. An image stays while its
+    /// newest repeat is on disk.
+    pub(crate) fn remove(&mut self, record: &Path) -> io::Result<()> {
+        if self
+            .lock
+            .take_if(|(_, since)| since.elapsed() >= TURN)
+            .is_some()
+        {
+            // Longer than a waiting writer takes to look at the lock again.
+            std::thread::sleep(TURN / 10);
+        }
+        if self.lock.is_none() {
+            let lock = writer_lock(self.root)?;
+            // Without a signature no process trusts the listing it remembers.
+            lock.set_len(0)?;
+            self.lock = Some((lock, Instant::now()));
+        }
+        record_size(record)?;
+        if newest_repeat(self.root, record)?.is_some() {
+            return Err(io::Error::other("Diagnostics image is still in use"));
+        }
+        remove_record(record)
+    }
 }
 
 pub(super) fn remove_record(directory: &Path) -> io::Result<()> {

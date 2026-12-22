@@ -228,6 +228,29 @@ fn evidence_waits_for_the_next_sweep_while_another_writer_holds_the_lock() -> Re
 }
 
 #[test]
+fn a_writer_waiting_for_the_lock_does_not_stop_the_sweep_halfway() {
+    let folder = Folder::new();
+    let records: Vec<_> = (1..=20)
+        .map(|id| folder.record(id, 5, 5, days(8)))
+        .collect();
+    let (swept, sweeping) = std::sync::mpsc::channel::<()>();
+    std::thread::scope(|scope| {
+        let (first, lock) = (&records[0], folder.0.join("verbose/.writer.lock"));
+        scope.spawn(move || {
+            while first.exists() {
+                std::thread::yield_now();
+            }
+            let lock = fs::OpenOptions::new().write(true).open(lock).unwrap();
+            lock.lock().unwrap();
+            let _ = sweeping.recv();
+        });
+        folder.sweep(ROOMY);
+        drop(swept);
+    });
+    assert!(records.iter().all(|path| !path.exists()));
+}
+
+#[test]
 fn removing_evidence_invalidates_every_remembered_listing() -> Result<()> {
     let folder = Folder::new();
     folder.record(1, 5, 5, days(8));

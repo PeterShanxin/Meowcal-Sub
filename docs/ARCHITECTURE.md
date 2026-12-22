@@ -274,10 +274,11 @@ A sweep removes only regular files named `meowcal-sub_*.log` or
 hold nothing but the app's own files. It never follows a link. It skips this
 process's session log. Windows refuses to delete a session log that another
 running copy has open, because each copy opens its log without delete sharing.
-Evidence is removed one record at a time under the writer lock. If another writer
-holds the lock for two seconds, or a file is locked, the item stays for the next
-sweep. Removal clears the lock's signature, so every process reads the evidence
-folder again before it writes.
+Evidence is removed one record at a time under the writer lock. The sweep keeps
+the lock between records for up to half a second, then lets a waiting evidence
+write go first. If another writer holds the lock for two seconds, or a file is
+locked, the item stays for the next sweep. Removal clears the lock's signature,
+so every process reads the evidence folder again before it writes.
 
 `runtime_diagnostics.rs` owns the Runtime Diagnostics record of
 [ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md). Its schema is

@@ -2,7 +2,7 @@
 //! its log folder: session logs, Runtime Diagnostics records and verbose
 //! evidence. A background thread applies both at startup and during long runs,
 //! whatever the logging level.
-use crate::diagnostic_artifacts::{evidence, remove_evidence};
+use crate::diagnostic_artifacts::{evidence, Removal};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -68,6 +68,7 @@ fn sweep(logs: &Path, active: Option<&Path>, now: SystemTime, limit: u64) -> u64
         .filter(|(is_evidence, _)| !is_evidence)
         .map(|(_, item)| item.size)
         .sum();
+    let mut removal = Removal::new(&verbose);
     let mut writer_busy = false;
     for (is_evidence, item) in &items {
         let expired = now
@@ -80,7 +81,7 @@ fn sweep(logs: &Path, active: Option<&Path>, now: SystemTime, limit: u64) -> u64
             continue;
         }
         let removed = if *is_evidence {
-            remove_evidence(&verbose, &item.path)
+            removal.remove(&item.path)
         } else {
             std::fs::remove_file(&item.path)
         };

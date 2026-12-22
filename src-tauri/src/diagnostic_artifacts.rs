@@ -6,7 +6,7 @@ use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-pub(crate) use store::retention::{evidence, remove_evidence};
+pub(crate) use store::retention::{evidence, Removal};
 use store::{original_gone, write_record_keeping};
 use tokio::sync::Semaphore;
 
