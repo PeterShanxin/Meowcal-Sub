@@ -28,6 +28,7 @@ mod recognition_mode;
 pub mod scout;
 mod subtitle_confidence;
 mod text_cleanup;
+mod white_text;
 
 /// Operator-run comparison of preprocessing variants against a real captured
 /// frame. See the module header; it asserts nothing and is `#[ignore]`d.

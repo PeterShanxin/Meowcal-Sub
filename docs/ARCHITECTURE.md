@@ -14,6 +14,12 @@ In subtitle mode the App filters PP-OCRv6 lines with a low weighted confidence
 before subtitle tracking. Missing scores preserve the line. Windows OCR and
 **Translate any text** do not apply this filter.
 
+With Windows OCR, subtitle mode first reads only the white text in an area.
+The configured read of the whole area is added when none of that text can be
+the subtitle: it has stood unchanged for six seconds, as a watermark does, or it
+has no words in the source language's script. Lines the two reads share are kept
+once.
+
 In subtitle mode the app keeps up to two built-in PP-OCRv6 readings.
 Their pixels share a 2 MiB budget. Reuse requires identical dimensions and
 BGRA bytes, the same live reader and thread count, and less than one second
