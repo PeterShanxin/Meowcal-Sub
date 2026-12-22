@@ -597,6 +597,19 @@ the service already received.
 With logging enabled, the app writes one session log per launch and removes
 `.log` files older than seven days at startup.
 
+**In the next release, two limits cover everything saved here:** session logs,
+runtime records and Verbose evidence.
+
+- **Age:** files older than seven days are deleted.
+- **Size:** if all of them together exceed **1 GiB**, the oldest are deleted
+  first, even when they are newer than seven days.
+
+The app checks both limits at startup and about every 10 minutes while it runs,
+also with logging **Off**. It deletes only files it created. It keeps the log in
+use, and tries a locked file again at the next check. If you add a file of your
+own to an evidence record, the app keeps that whole record. To keep evidence
+longer, copy it to another folder.
+
 **Settings → Logs** offers three levels:
 
 - **Off** stops new diagnostic events and capture evidence after settings load.
@@ -611,16 +624,16 @@ With logging enabled, the app writes one session log per launch and removes
 Session files use `meowcal-sub_<dev|prod>_<date>_<time>_<pid>.log` and mark each
 entry `[dev]` or `[prod]`. The installed direct app uses
 `%APPDATA%\com.meowcal.sub\logs`; paste that path into File Explorer.
-The existing seven-day startup cleanup still applies to ordinary `.log` files.
-Verbose evidence lives in `logs\verbose`, separately capped at **1 GiB**, about
-half an hour of normal playback. When a frame is identical to the previous one,
+Verbose evidence lives in `logs\verbose`, capped at **1 GiB**, about half an
+hour of normal playback. When a frame is identical to the previous one,
 the app saves only the text record (marked `imageUnchanged`) instead of the same
 PNG again, so a still screen lasts much longer. Before each new evidence
 record, the app removes its oldest complete or partial records as needed. It does not delete unrelated files. A record larger than the
 cap, a writer lock held for more than two seconds, an unexpected file, or a write failure skips evidence without
-stopping translation. Verbose has no separate age expiry. Turning it off stops
-new evidence but does not erase existing records; remove the `verbose` folder
-when you no longer need its private contents. Review files before sharing them.
+stopping translation. In v0.18.2 and earlier, Verbose evidence has no age
+expiry. Turning Verbose off stops new evidence but does not erase existing
+records at once. Remove the `verbose` folder if you want its private contents
+gone sooner. Review files before sharing them.
 Saving PNGs can slow capture and uses up to about 1 GB of disk space; turn
 Verbose on while tracking down a problem or reporting a bug.
 
@@ -631,7 +644,7 @@ translations. Still read a log before you share it.
 **Unreleased · runtime record.** For each translation session, the app also
 saves one small file beside the logs, named
 `meowcal-sub_<dev|prod>_<date>_<time>_<pid>_s<session>.runtime.json`. The app
-deletes these files after seven days, together with old logs. The record holds
+deletes these files together with old logs. The record holds
 only codes and numbers:
 
 - the app and engine versions, how the app was installed, the processor type and

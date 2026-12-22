@@ -1,4 +1,4 @@
-//! Explicitly opted-in local OCR evidence, bounded independently from session logs.
+//! Explicitly opted-in local OCR evidence, within the limits in `log_retention`.
 use crate::logging_settings;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -6,14 +6,13 @@ use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+pub(crate) use store::retention::{evidence, remove_evidence};
 use store::{original_gone, write_record_keeping};
 use tokio::sync::Semaphore;
 
 #[path = "diagnostic_artifacts_store.rs"]
 mod store;
 
-// About half an hour of normal playback on a laptop that saves every frame.
-const MAX_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
 tokio::task_local! { static FRAME: (u64, u64); }
 
@@ -86,7 +85,7 @@ pub fn record(kind: &'static str, evidence: impl FnOnce() -> Evidence) {
                 kind,
                 record,
                 frame,
-                MAX_BYTES,
+                crate::log_retention::evidence_limit(),
                 logging_settings::verbose,
             )?;
             if let ("capture", Some((session_id, capture_id)), Some(image)) =

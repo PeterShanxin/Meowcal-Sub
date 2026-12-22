@@ -258,7 +258,26 @@ debug Store builds. An identifier ending in `.dev` selects Core's `development`
 profile; any other selects `production`. The log identifier comes from
 `app_profile.rs` and follows the Rust build profile instead: a release-profile
 build writes logs under `com.meowcal.sub` even with the development config.
-At startup the app deletes `.log` files and Runtime Diagnostics records in that folder older than seven days.
+
+`log_retention.rs` limits everything the app saves under that folder: session
+logs, Runtime Diagnostics records and `logs/verbose`. A background thread sweeps
+once at startup and then every 10 minutes, whatever the logging level. After a
+long sweep it waits at least 20 times as long as the sweep took. Each sweep
+removes items last written more than seven days ago, then the oldest remaining
+items until all three kinds fit in 1 GiB together. An evidence record counts as
+one item, and an image that later records repeat has the age of its newest
+repeat. Between sweeps, the evidence writer fills only what the session files
+left of the limit at the last sweep.
+
+A sweep removes only regular files named `meowcal-sub_*.log` or
+`meowcal-sub_*.runtime.json` directly in the folder, and evidence records that
+hold nothing but the app's own files. It never follows a link. It skips this
+process's session log. Windows refuses to delete a session log that another
+running copy has open, because each copy opens its log without delete sharing.
+Evidence is removed one record at a time under the writer lock. If another writer
+holds the lock for two seconds, or a file is locked, the item stays for the next
+sweep. Removal clears the lock's signature, so every process reads the evidence
+folder again before it writes.
 
 `runtime_diagnostics.rs` owns the Runtime Diagnostics record of
 [ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md). Its schema is
@@ -295,8 +314,8 @@ and OCR records share session/capture identifiers; translation records include
 those identifiers plus cue ID. It saves original capture PNGs, actual OCR input
 PNGs with raw OCR output, and final translation text. It never serializes engine
 request headers, credentials, or prompts. Artifacts can contain private screen
-content. Feedback can include individual, previewed samples. `logs/verbose` has a 1 GiB total payload budget,
-pruned oldest-first before every write, not only startup. When a capture or OCR
+content. Feedback can include individual, previewed samples. The writer prunes `logs/verbose` oldest-first
+before every write to stay in its part of the shared limit. When a capture or OCR
 frame has the same pixels and size as the last saved image of that kind, the
 record skips the PNG and sets `imageUnchanged: true` with `imageRecord` naming
 the record folder that holds the image. Deciding this and writing the record
@@ -313,9 +332,10 @@ finishes. If both slots are occupied, the app skips the new evidence record.
 Only owned
 record directories containing known regular files are pruned. Unexpected files
 are preserved and stop the write. Oversized records are skipped. Disabling
-Verbose does not delete existing evidence.
+Verbose does not delete existing evidence; it expires like the other files.
 
-Ordinary `.log` files have no size-based rotation.
+The app does not rotate the session log in use, so that one file can exceed the
+limit until the app closes.
 
 The desktop feedback form previews a local snapshot. The main webview may
 submit the snapshot ID and selected material IDs. Rust resolves these IDs
