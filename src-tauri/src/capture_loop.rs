@@ -199,7 +199,7 @@ pub(crate) fn launch(
             }
 
             let watching = watch(&lanes, snapshot.full, frame_started);
-            let scanning = snapshot.auto_find && scan.due(frame_started, watching);
+            let scanning = scan.due(frame_started, watching, snapshot.auto_find);
             let token = pipeline_clock.next_capture(session_id);
             let region_generation = pipeline_clock.translation_generation();
             // With areas open, their own reads meet the same failure and
