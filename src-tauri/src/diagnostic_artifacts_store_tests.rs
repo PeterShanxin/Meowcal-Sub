@@ -311,6 +311,8 @@ fn interrupted_writer_invalidates_a_cached_listing() -> io::Result<()> {
         .status()?;
     assert!(status.success());
     assert_eq!(records(&root)?[0].1, 18);
+    // Past the window in which an equal modified time is not trusted.
+    std::thread::sleep(std::time::Duration::from_millis(60));
     write_record(&root, b"third", None, 20, || true)?;
     assert_eq!(records(&root)?.iter().map(|(_, size)| size).sum::<u64>(), 5);
     std::fs::remove_dir_all(root)
