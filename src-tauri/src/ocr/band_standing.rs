@@ -1,0 +1,229 @@
+//! Text that stands on a subtitle's row without being part of it.
+//!
+//! A watermark or a sign beside the dialogue is read together with a line, or
+//! alone between two lines. Judged as part of the row it makes the row appear
+//! to jump from the dialogue to the watermark and back, and its words join the
+//! dialogue's. This finds such text so the row is judged on the rest.
+//!
+//! Standing still is not enough: a paused subtitle does that too. The evidence
+//! is that different lines came and went beside the text while it stayed, and
+//! none was ever read in its place. A line of dialogue fails that, because the
+//! next one is drawn over the same spot.
+
+use super::band_cue::{normalize, STATIC_MS};
+use super::band_window::WINDOW_MS;
+use super::LineBox;
+
+/// Fewest steady sightings in the same place that count as standing. A sighting
+/// is steady when the reading before it agrees, or when the text is alone on the
+/// row. Glyphs that flicker beside the dialogue are neither.
+const MIN_SIGHTINGS: usize = 4;
+
+/// One recognised line: its normalised words and where they were.
+#[derive(Debug, Clone, PartialEq)]
+struct Line {
+    text: String,
+    area: LineBox,
+}
+
+#[derive(Debug)]
+struct Place {
+    id: u64,
+    line: Line,
+    first_ms: u64,
+    last_ms: u64,
+    sightings: usize,
+    /// Sightings with nothing else on the row.
+    alone: usize,
+    /// Different lines confirmed beside this one, from the one just before it
+    /// was first read.
+    beside: Vec<Line>,
+    /// One spot beside this text has held two different lines.
+    outlasted: bool,
+    standing: bool,
+}
+
+/// Where the text on one row has been.
+#[derive(Debug, Default)]
+pub(super) struct Standing {
+    places: Vec<Place>,
+    previous: Vec<Line>,
+    /// What the row last showed for two readings in a row.
+    last_confirmed: Vec<Line>,
+    next_id: u64,
+}
+
+impl Standing {
+    /// Take one reading of the row. Returns the place each line was read in, and
+    /// whether this reading showed that some text stands.
+    pub(super) fn observe<'a>(
+        &mut self,
+        lines: impl Iterator<Item = (&'a str, LineBox)>,
+        at_ms: u64,
+    ) -> (Vec<u64>, bool) {
+        self.places
+            .retain(|place| at_ms.saturating_sub(place.last_ms) <= WINDOW_MS);
+        let lines: Vec<Line> = lines
+            .map(|(text, area)| Line {
+                text: normalize(text),
+                area,
+            })
+            .collect();
+        // Two agreeing readings, as for a cue: a single misread proves nothing.
+        let confirmed: Vec<&Line> = lines
+            .iter()
+            .filter(|line| self.previous.iter().any(|before| line.repeats(before)))
+            .collect();
+        for place in &mut self.places {
+            place.weigh(&confirmed);
+        }
+        if !confirmed.is_empty() {
+            self.last_confirmed = confirmed.iter().map(|line| (*line).clone()).collect();
+        }
+        self.places
+            .retain(|place| place.standing || !confirmed.iter().any(|l| l.replaces(&place.line)));
+        let ids = lines
+            .iter()
+            .map(|line| {
+                let alone = lines.len() == 1;
+                self.sight(line, alone, alone || confirmed.contains(&line), at_ms)
+            })
+            .collect();
+        let found = self.settle(at_ms);
+        self.previous = lines;
+        (ids, found)
+    }
+
+    pub(super) fn is_standing(&self, id: u64) -> bool {
+        self.places
+            .iter()
+            .any(|place| place.id == id && place.standing)
+    }
+
+    fn sight(&mut self, line: &Line, alone: bool, steady: bool, at_ms: u64) -> u64 {
+        // A misread of standing text is still that text.
+        if let Some(place) = self
+            .places
+            .iter_mut()
+            .find(|p| p.line.repeats(line) || (p.standing && p.line.varies(line)))
+        {
+            place.last_ms = at_ms;
+            place.sightings += usize::from(steady);
+            place.alone += usize::from(alone);
+            return place.id;
+        }
+        self.next_id += 1;
+        self.places.push(Place {
+            id: self.next_id,
+            line: line.clone(),
+            first_ms: at_ms,
+            last_ms: at_ms,
+            sightings: usize::from(steady),
+            alone: usize::from(alone),
+            beside: (self.last_confirmed.iter())
+                .filter(|other| !overlap(&other.area, &line.area))
+                .cloned()
+                .collect(),
+            outlasted: false,
+            standing: false,
+        });
+        self.next_id
+    }
+
+    /// Mark what now stands, along with earlier misreads of the same text.
+    fn settle(&mut self, at_ms: u64) -> bool {
+        let mut found = false;
+        for index in 0..self.places.len() {
+            let place = &self.places[index];
+            // Text only ever read with a line could be the start of that line,
+            // so it has to outlast an unchanging cue as well.
+            let long_enough = place.alone >= MIN_SIGHTINGS
+                || place.last_ms.saturating_sub(place.first_ms) >= STATIC_MS;
+            // Read again now, after those lines went: it did outlast them.
+            if place.last_ms != at_ms
+                || place.standing
+                || !place.outlasted
+                || place.sightings < MIN_SIGHTINGS
+                || !long_enough
+            {
+                continue;
+            }
+            let line = place.line.clone();
+            for other in &mut self.places {
+                other.standing |= other.line.varies(&line);
+            }
+            found = true;
+        }
+        found
+    }
+}
+
+impl Place {
+    fn weigh(&mut self, confirmed: &[&Line]) {
+        if self.standing || self.outlasted {
+            return;
+        }
+        for line in confirmed {
+            if overlap(&line.area, &self.line.area) || self.line.varies(line) {
+                continue;
+            }
+            let turned_over = self
+                .beside
+                .iter()
+                .any(|other| overlap(&other.area, &line.area) && !alike(&other.text, &line.text));
+            self.outlasted |= turned_over;
+            if !self.beside.iter().any(|other| other.repeats(line)) {
+                self.beside.push((*line).clone());
+            }
+        }
+    }
+}
+
+impl Line {
+    fn repeats(&self, other: &Line) -> bool {
+        self.text == other.text && same_place(&self.area, &other.area)
+    }
+
+    fn varies(&self, other: &Line) -> bool {
+        same_place(&self.area, &other.area) && alike(&self.text, &other.text)
+    }
+
+    /// Different words read where `other` was.
+    fn replaces(&self, other: &Line) -> bool {
+        overlap(&self.area, &other.area) && !alike(&self.text, &other.text)
+    }
+}
+
+/// Whether the boxes share more than touching edges.
+fn overlap(a: &LineBox, b: &LineBox) -> bool {
+    let across = (a.x + a.width).min(b.x + b.width) - a.x.max(b.x);
+    let down = (a.y + a.height).min(b.y + b.height) - a.y.max(b.y);
+    let smaller = (a.width * a.height).min(b.width * b.height);
+    across > 0.0 && down > 0.0 && across * down >= 0.25 * smaller
+}
+
+/// Both ends within a line height, which absorbs a glyph read or missed.
+fn same_place(a: &LineBox, b: &LineBox) -> bool {
+    let slack = a.height.max(b.height);
+    (a.x - b.x).abs() <= slack && (a.x + a.width - b.x - b.width).abs() <= slack
+}
+
+/// Whether at least half of the longer reading survives in the other.
+fn alike(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    // Shared characters in order (longest common subsequence).
+    let mut row = vec![0usize; b.len() + 1];
+    for x in &a {
+        let mut diagonal = 0;
+        for (j, y) in b.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = if x == y {
+                diagonal + 1
+            } else {
+                above.max(row[j])
+            };
+            diagonal = above;
+        }
+    }
+    2 * row[b.len()] >= a.len().max(b.len())
+}

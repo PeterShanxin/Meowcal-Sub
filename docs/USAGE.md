@@ -510,6 +510,9 @@ visible. Short gaps and successful retries do not show a notice.
 - **Credits and signs.** Text inside a subtitle area, including watermarks and
   names in the credits, can be translated. Remove an area that picks up other text
   with **×**, or narrow it.
+- **Unreleased · watermark beside the subtitles.** A watermark, sign or speaker
+  name that stays put on the same row while the lines beside it change is left out
+  after the first few lines, and those lines keep being translated.
 
 ## When something does not look right
 

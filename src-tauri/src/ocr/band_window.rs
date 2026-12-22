@@ -1,7 +1,9 @@
 //! Spatial history and admission for one band; text identity belongs to `Cue`.
 
 use super::band_cue::Cue;
+use super::band_standing::Standing;
 use super::band_verdict::{BandStats, Verdict};
+use super::LineBox;
 use std::collections::VecDeque;
 
 pub(super) const WINDOW_MS: u64 = 90_000;
@@ -25,6 +27,8 @@ struct Observation {
     right: f32,
     cue: u64,
     elapsed_ms: u64,
+    /// The place, left and right of each line, so one can be taken back out.
+    parts: Vec<(u64, f32, f32)>,
 }
 
 #[derive(Debug)]
@@ -32,9 +36,12 @@ pub(super) struct TrackedBand {
     pub(super) id: u64,
     centre_y: f32,
     last_seen_ms: u64,
+    /// Standing text keeps the band alive without counting as a reading.
+    last_read_ms: u64,
     present: bool,
     max_gap_ms: u64,
     window: VecDeque<Observation>,
+    standing: Standing,
     pub(super) cue: Cue,
     pub(super) settled: Option<Verdict>,
     pub(super) last_raw: Option<Verdict>,
@@ -48,9 +55,11 @@ impl TrackedBand {
             id: 0,
             centre_y,
             last_seen_ms: 0,
+            last_read_ms: 0,
             present: false,
             max_gap_ms: interval_ms.saturating_mul(2).max(2_000),
             window: VecDeque::new(),
+            standing: Standing::default(),
             cue: Cue::default(),
             settled: None,
             last_raw: None,
@@ -87,13 +96,65 @@ impl TrackedBand {
     }
 
     pub(super) fn is_stale(&self, at_ms: u64, retire_ms: u64) -> bool {
-        at_ms.saturating_sub(self.last_seen_ms) > retire_ms
+        at_ms.saturating_sub(self.last_read_ms) > retire_ms
     }
 
     pub(super) fn missing(&mut self) {
         self.scattered_since = None;
         self.present = false;
         self.cue.missing();
+    }
+
+    /// Take one reading of the row and return the lines to judge it on, which
+    /// leaves out a watermark or sign standing beside the dialogue.
+    pub(super) fn read(
+        &mut self,
+        texts: &[String],
+        boxes: &[LineBox],
+        lines: &[usize],
+        at_ms: u64,
+    ) -> Vec<usize> {
+        let text_of = |index: usize| texts.get(index).map_or("", String::as_str);
+        let sighted = lines.iter().map(|index| (text_of(*index), boxes[*index]));
+        let (places, found) = self.standing.observe(sighted, at_ms);
+        if found {
+            self.forget_standing();
+        }
+        self.last_read_ms = at_ms;
+        let (kept, parts): (Vec<usize>, Vec<_>) = lines
+            .iter()
+            .zip(places)
+            .filter(|(_, place)| !self.standing.is_standing(*place))
+            .map(|(index, place)| {
+                let area = boxes[*index];
+                (*index, (place, area.x, area.x + area.width))
+            })
+            .unzip();
+        if kept.is_empty() {
+            self.missing();
+            return kept;
+        }
+        let text: Vec<&str> = kept.iter().map(|index| text_of(*index)).collect();
+        let (left, right, centre_y) = super::band_geometry::union(boxes, &kept);
+        self.record(centre_y, left, right, &text.join(" "), at_ms);
+        if let Some(newest) = self.window.back_mut() {
+            newest.parts = parts;
+        }
+        kept
+    }
+
+    /// Text read before it was known to stand must not keep counting as where
+    /// the dialogue was.
+    fn forget_standing(&mut self) {
+        let standing = &self.standing;
+        self.window.retain_mut(|reading| {
+            reading
+                .parts
+                .retain(|(place, _, _)| !standing.is_standing(*place));
+            reading.left = reading.parts.iter().map(|p| p.1).fold(f32::MAX, f32::min);
+            reading.right = reading.parts.iter().map(|p| p.2).fold(f32::MIN, f32::max);
+            !reading.parts.is_empty()
+        });
     }
 
     pub(super) fn record(&mut self, centre_y: f32, left: f32, right: f32, text: &str, at_ms: u64) {
@@ -108,6 +169,7 @@ impl TrackedBand {
         };
         self.centre_y = self.centre_y * 0.9 + centre_y * 0.1;
         self.last_seen_ms = at_ms;
+        self.last_read_ms = at_ms;
         self.present = true;
         self.cue.observe(text, at_ms, self.max_gap_ms);
         self.window.push_back(Observation {
@@ -116,6 +178,7 @@ impl TrackedBand {
             right,
             cue: self.cue.id,
             elapsed_ms,
+            parts: Vec::new(),
         });
         while self
             .window
