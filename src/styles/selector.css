@@ -259,19 +259,21 @@ kbd {
 .resize-handle[data-position="se"] { top: 100%; left: 100%; cursor: nwse-resize; }
 
 /* --- Action Buttons --- */
-/* `top` is set beside the selection by selector.js. */
+/* `left` and `top` are set beside the selection by selector-action-bar.ts. */
 .action-buttons {
     position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
     display: none;
     gap: 0.6em;
     width: max-content;
     max-width: calc(100vw - 24px);
     flex-wrap: wrap;
-    justify-content: center;
     cursor: default;
     z-index: 200;
+}
+
+/* A drag can pass over the bar, which must not light up its buttons. */
+.action-buttons.held {
+    pointer-events: none;
 }
 
 .action-buttons.visible {

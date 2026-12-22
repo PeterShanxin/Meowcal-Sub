@@ -1,9 +1,9 @@
 import { t, subscribeLocale } from "../i18n/index";
+import { createActionBar } from "./selector-action-bar";
 import { createSubtitleSpaceNotice } from "./selector-subtitle-space";
 import { showScreenHint } from "./selector-screen-hint";
 
 const {
-    actionBarTop,
     buildCaptureRegionPayload,
     buildDimOverlaySegments,
     containRegion,
@@ -14,7 +14,6 @@ const {
 // Shared with the overlay, which enforces a larger minimum rectangle.
 const { moveRegion, resizeRegion } = window.RegionGeometry;
 const MIN_RESIZE_SIZE = 30;
-const ACTION_BAR_GAP = 12;
 
 // Shown in the hint bar instead of a native dialog or a silently dropped drag (#76).
 const TOO_SMALL_MESSAGE = 'selector.tooSmall';
@@ -37,6 +36,7 @@ const state = {
 let subtitleSpace = null;
 let selectionBox = null;
 let actionButtons = null;
+let actionBar = null;
 let confirmBtn = null;
 let retryBtn = null;
 let cancelBtn = null;
@@ -90,6 +90,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         confirmBtn?.focus({ preventScroll: true });
         updateSelectionBox();
     });
+    actionBar = createActionBar(actionButtons, subtitleSpace);
 
     // A desktop snapshot works around WebView2 transparency regressions.
     await setupSelectorSnapshotBackground();
@@ -354,17 +355,12 @@ function handleMouseMove(e) {
 
 // Single owner of the document mouseup, branching on the same three modes.
 function handleMouseUp(e) {
-    if (isDragging) {
+    if (isDragging || isResizing) {
         e.preventDefault();
-        isDragging = false;
-        dragRegionStart = null;
-        return;
-    }
-    if (isResizing) {
-        e.preventDefault();
-        isResizing = false;
-        resizeHandle = null;
-        dragRegionStart = null;
+        isDragging = isResizing = false;
+        resizeHandle = dragRegionStart = null;
+        actionBar.release();
+        updateSelectionBox();
         return;
     }
 
@@ -424,10 +420,7 @@ function updateSelectionBox() {
     dimOverlayWithHole(region.x, region.y, region.width, region.height);
 
     if (actionButtons.classList.contains('visible')) {
-        const viewport = selectorViewport();
-        const noticeShown = subtitleSpace.render(region, viewport, window.devicePixelRatio);
-        const top = actionBarTop({ top: region.y, height: region.height }, window.innerHeight, actionButtons.offsetHeight, ACTION_BAR_GAP);
-        actionButtons.style.top = `${noticeShown ? Math.max(76, top) : top}px`;
+        actionBar.place(region);
     }
 }
 
@@ -481,6 +474,7 @@ async function confirmSelection(startTranslation = Boolean(state.request?.startT
 function resetSelection() {
     isDragging = isResizing = false;
     resizeHandle = dragRegionStart = null;
+    actionBar.release();
     state.isSelecting = false;
     state.hasSelection = false;
     state.region = null;
@@ -551,6 +545,7 @@ function handleResizeStart(e) {
     dragStartX = point.x;
     dragStartY = point.y;
     dragRegionStart = { ...state.region };
+    actionBar.hold();
     setPhase('adjust');
 }
 
@@ -570,6 +565,7 @@ function handleDragStart(e) {
     dragStartX = point.x;
     dragStartY = point.y;
     dragRegionStart = { ...state.region };
+    actionBar.hold();
     setPhase('adjust');
 }
 

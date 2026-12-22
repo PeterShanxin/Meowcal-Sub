@@ -37,7 +37,6 @@ function fixture({
       };
       this.dataset = {};
       this.style = {};
-      this.offsetHeight = 36;
     }
     closest() {
       return null;
@@ -89,6 +88,7 @@ function fixture({
     selectionBox = box;
     desktopSnapshot = {};
     actionButtons = buttons;
+    actionBar = { place() {}, hold() {}, release() {} };
     subtitleSpace = { render: () => false, saving: () => false };
     [overlayTop, overlayLeft, overlayRight, overlayBottom] = dimSegments;
     errorText = {};

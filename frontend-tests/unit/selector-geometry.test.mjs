@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const {
-  actionBarTop,
+  actionBarPosition,
+  actionBarSide,
   buildCaptureRegionPayload,
   buildDimOverlaySegments,
   clampSelectionHole,
@@ -30,16 +31,35 @@ describe("selector keyboard geometry", () => {
 });
 
 describe("selector action bar placement", () => {
-  it("puts the buttons under the box when they fit", () => {
-    expect(actionBarTop({ top: 100, height: 60 }, 1080, 36, 12)).toBe(172);
+  const viewport = { width: 1920, height: 1080 };
+  const bar = { width: 400, height: 36 };
+  const place = (box, side = actionBarSide(box, viewport, bar)) =>
+    actionBarPosition(box, viewport, bar, side);
+
+  it("puts the buttons under the box, level with its left edge", () => {
+    expect(place({ x: 300, y: 100, width: 600, height: 60 })).toEqual({ left: 300, top: 172 });
+    expect(place({ x: 300, y: 100, width: 30, height: 60 })).toEqual({ left: 300, top: 172 });
   });
 
   it("puts them above a box near the bottom edge", () => {
-    expect(actionBarTop({ top: 980, height: 80 }, 1080, 36, 12)).toBe(932);
+    expect(place({ x: 300, y: 980, width: 600, height: 80 })).toEqual({ left: 300, top: 932 });
   });
 
-  it("never pushes them past the top edge", () => {
-    expect(actionBarTop({ top: 10, height: 1060 }, 1080, 36, 12)).toBe(12);
+  it("switches sides when the margin under the buttons would go", () => {
+    expect(actionBarSide({ x: 0, y: 960, width: 60, height: 60 }, viewport, bar)).toBe("below");
+    expect(actionBarSide({ x: 0, y: 961, width: 60, height: 60 }, viewport, bar)).toBe("above");
+  });
+
+  it("keeps the whole bar on screen at every edge", () => {
+    expect(place({ x: 0, y: 0, width: 30, height: 15 })).toEqual({ left: 12, top: 27 });
+    expect(place({ x: 1890, y: 0, width: 30, height: 15 })).toEqual({ left: 1508, top: 27 });
+    expect(place({ x: 1890, y: 1065, width: 30, height: 15 })).toEqual({ left: 1508, top: 1017 });
+    expect(place({ x: 0, y: 10, width: 1920, height: 1060 })).toEqual({ left: 12, top: 12 });
+  });
+
+  it("stops at the screen edge when the side is already chosen", () => {
+    expect(place({ x: 300, y: 1000, width: 600, height: 80 }, "below").top).toBe(1032);
+    expect(place({ x: 300, y: 0, width: 600, height: 80 }, "above").top).toBe(12);
   });
 });
 
