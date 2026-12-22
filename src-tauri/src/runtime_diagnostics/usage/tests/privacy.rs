@@ -68,7 +68,7 @@ fn opting_in_never_backfills_old_sessions_or_internal_qa_records() {
         .unwrap();
     // QA and development processes can save feedback but never enroll.
     let qa = store::file_in(&files.logs, "prod", 2);
-    store::persist(&qa, &record(), false).unwrap();
+    store::persist(&qa, &record()).unwrap();
     completed(Some(&qa), &record(), SystemTime::now());
     assert!(files.preview(SystemTime::now()).unwrap().is_none());
     save(&files, 3);

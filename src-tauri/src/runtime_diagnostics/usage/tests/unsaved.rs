@@ -7,7 +7,9 @@ fn complete(files: &Files, session: u64, logging_off: bool) {
     let file = store::file_in(&files.logs, "usage-test", session);
     let mut current = record();
     current.channel = files.channel;
-    store::persist(&file, &current, logging_off).unwrap();
+    if !logging_off {
+        store::persist(&file, &current).unwrap();
+    }
     files
         .enroll((!logging_off).then_some(&file), &current, started)
         .unwrap();

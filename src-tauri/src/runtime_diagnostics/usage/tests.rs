@@ -43,7 +43,7 @@ fn save(files: &Files, session: u64) -> PathBuf {
     let file = store::file_in(&files.logs, "usage-test", session);
     let mut current = record();
     current.channel = files.channel;
-    store::persist(&file, &current, false).unwrap();
+    store::persist(&file, &current).unwrap();
     files.enroll(Some(&file), &current, started).unwrap();
     file
 }
@@ -94,15 +94,15 @@ fn untrusted_fields_are_never_copied_from_a_local_file() {
     let file = save(&files, 1);
     let mut bad = record();
     bad.actual_reader = ReaderRef::parse("pack:private-user-name");
-    store::persist(&file, &bad, false).unwrap();
+    store::persist(&file, &bad).unwrap();
     assert!(files.preview(SystemTime::now()).unwrap().is_none());
     bad = record();
     bad.target_tag = "bogus-name".into();
-    store::persist(&file, &bad, false).unwrap();
+    store::persist(&file, &bad).unwrap();
     assert!(files.preview(SystemTime::now()).unwrap().is_none());
     bad = record();
     bad.app_version = "0.16.0-local".into();
-    store::persist(&file, &bad, false).unwrap();
+    store::persist(&file, &bad).unwrap();
     assert!(files.preview(SystemTime::now()).unwrap().is_none());
     fs::write(&file, b"invalid json").unwrap();
     save(&files, 2);
