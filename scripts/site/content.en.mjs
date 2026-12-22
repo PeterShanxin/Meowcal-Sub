@@ -160,7 +160,7 @@ export default {
               {
                 summary: "Session records (unreleased)",
                 details: [
-                  "The app deletes records older than seven days at startup. With logging off, it saves no new session records. Only completed sessions started after your latest opt-in and saved on this PC count toward usage statistics.",
+                  "The app deletes records older than seven days at startup. Only completed sessions started after your latest opt-in count toward usage statistics. In v0.18.2 and earlier, sessions with logging off do not count. In the next release they count from memory only: the app saves no session record and discards unsent counts when you close it.",
                 ],
               },
             ],

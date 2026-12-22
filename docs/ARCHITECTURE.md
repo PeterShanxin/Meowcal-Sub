@@ -392,6 +392,18 @@ reservation before and during a request. Opt-out releases the ledger lock
 before waiting for the delivery lock so another instance can observe the
 revocation and drop the request. Counts already received cannot be recalled.
 
+A session completed while logging is Off is enrolled without a file
+(`usage/unsaved.rs`). Its record waits in this process's memory for up to seven
+days and joins the next summary with the saved ones, under the same consent
+period, encoder and 24-hour limit. The ledger then stores the summary's random ID and
+the keys of its saved records, but no digest and nothing about the unsaved ones.
+A retry in the same process repeats the exact bytes. After a restart that
+summary cannot be rebuilt, so the app retires it with its saved records if it was
+attempted. Opting out clears the memory, and another running copy drops its own when
+it next sees the changed consent period. A session that ends with logging Off, or still
+waits for the writer when logging turns Off, is marked for memory only. It is never
+written, even if logging is on again when the worker runs.
+
 The receiver also owns the opt-in usage statistics wire format
 ([ADR-0013](adr/0013-runtime-diagnostics-and-opt-in-usage.md)). `POST /v2/usage` validates a
 versioned summary of counts, adds them to a separate Durable Object's daily counters keyed by the

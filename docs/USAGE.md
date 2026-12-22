@@ -570,9 +570,16 @@ and stay still when Reduce motion is on.
 
 The preview explains each field and shows your next summary when one is waiting.
 Sharing helps us decide which languages and readers to improve. At most once
-every 24 hours, the app sends counts of completed, locally saved translation
-sessions started after you opted in. We exclude internal tests and sessions
-that started before your choice, even if you turn sharing off and back on.
+every 24 hours, the app sends counts of completed translation sessions started
+after you opted in. We exclude internal tests and sessions that started before
+your choice, even if you turn sharing off and back on.
+
+Sharing and the log level are separate choices, and neither changes the other.
+In v0.18.2 and earlier, sessions completed with logging **Off** do not count. In
+the next release they count too, with the same fields as other sessions. The app
+keeps these counts in memory only and writes no session record. When you close the
+app, counts it has not sent yet are lost, so with logging **Off** the statistics
+miss some sessions.
 
 Counts are grouped by app version, processor type, language pair, recognition
 profile and how it was selected, reader used, translation processor and the
@@ -664,8 +671,8 @@ It never holds subtitle text, translations, screenshots, window titles, file
 paths, account names or machine identifiers. With logging **Off**, the app keeps
 the current session's record in memory and writes no file. Choosing **Off** also
 deletes the record files this run saved. The full record leaves your PC only if you send
-it in feedback. Optional [usage statistics](#usage-statistics) use counts from
-saved records.
+it in feedback. Optional [usage statistics](#usage-statistics) are counted from
+these records.
 
 Two diagnostics can expose screen content, so use them only for local
 investigation:

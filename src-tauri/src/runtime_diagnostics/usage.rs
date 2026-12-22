@@ -4,6 +4,7 @@ mod queue;
 mod summary;
 #[cfg(test)]
 mod tests;
+mod unsaved;
 
 use crate::app_profile::AppProfile;
 use queue::Files;
@@ -11,7 +12,7 @@ use reqwest::{Client, StatusCode, Url};
 use serde::Serialize;
 use std::future::Future;
 use std::io;
-use std::sync::{LazyLock, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Manager, WebviewWindow};
 use tokio::sync::watch;
@@ -56,7 +57,12 @@ fn isolated_run(present: impl Fn(&str) -> bool) -> bool {
 
 // Only an eligible native process can enroll its completed sessions. An
 // unmarked file never becomes eligible just because the next run is official.
-pub(super) fn completed(path: &std::path::Path, record: &super::Record, started: SystemTime) {
+// `path` is None when logging is Off and the record was not saved.
+pub(super) fn completed(
+    path: Option<&std::path::Path>,
+    record: &super::Record,
+    started: SystemTime,
+) {
     if let Some(files) = ACTIVE.get() {
         let _ = files.enroll(path, record, started);
     }
@@ -115,10 +121,12 @@ fn endpoint(app: &AppHandle) -> Option<Url> {
 }
 
 fn files(app: &AppHandle) -> Result<Files, String> {
+    static UNSAVED: LazyLock<Arc<Mutex<unsaved::Unsaved>>> = LazyLock::new(Arc::default);
     Ok(Files {
         state: app.path().app_data_dir().map_err(|_| ERROR)?,
         logs: crate::app_logging::resolve_log_dir(),
         channel: super::tracker::channel(),
+        unsaved: Arc::clone(&UNSAVED),
     })
 }
 
@@ -173,10 +181,7 @@ fn choose(files: &Files, cancel: &watch::Sender<()>, enabled: bool) -> io::Resul
         // Also stop a request which has already reserved the day's slot.
         cancel.send_replace(());
     }
-    files.update(|ledger| {
-        ledger.choose(enabled);
-        Ok(())
-    })?;
+    files.choose(enabled)?;
     if !enabled {
         // The opt-out is already durable. Only acknowledge it after any
         // sender in this profile has dropped its request future.
@@ -301,13 +306,7 @@ async fn send_reserved<F: Future<Output = Outcome>>(
     };
     drop(guard);
     if matches!(outcome, Outcome::Settled) {
-        blocking(move || {
-            files.update(|ledger| {
-                ledger.finish(id);
-                Ok(())
-            })
-        })
-        .await?;
+        blocking(move || files.finish(id)).await?;
     }
     Ok(())
 }

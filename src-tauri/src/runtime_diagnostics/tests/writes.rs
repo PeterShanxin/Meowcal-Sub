@@ -62,14 +62,30 @@ fn turning_logging_off_discards_saves_waiting_for_the_writer() {
 }
 
 #[test]
-fn logging_off_keeps_the_record_off_the_disk() {
+fn a_finished_session_waiting_for_the_writer_stays_in_memory_after_logging_turns_off() {
+    let _guard = WRITER_TEST.lock().unwrap();
     let folder = Folder::new();
-    let path = store::file_in(&folder.0, "dev", 7);
-    store::persist(&path, &record(), true).unwrap();
+    let mut finished = tracker();
+    finished.file = Some(store::file_in(&folder.0, "dev", 7));
+    finished.finish();
+    let mut running = Tracker::new(facts());
+    running.file = Some(store::file_in(&folder.0, "dev", 8));
+    runtime_diagnostics::save_later(&finished);
+    runtime_diagnostics::save_later(&running);
+    runtime_diagnostics::logging_off();
+    {
+        let mut writer = runtime_diagnostics::WRITER.lock().unwrap();
+        assert!(matches!(
+            writer.pending.make_contiguous(),
+            [
+                runtime_diagnostics::Write::Save(None, _, Some(_)),
+                runtime_diagnostics::Write::Clear
+            ]
+        ));
+    }
+    // Logging counts as on here again, as if it was turned back on meanwhile.
+    runtime_diagnostics::flush_pending();
     assert!(std::fs::read_dir(&folder.0).unwrap().next().is_none());
-    assert!(store::latest(&folder.0, SystemTime::now()).is_none());
-    store::persist(&path, &record(), false).unwrap();
-    assert!(store::latest(&folder.0, SystemTime::now()).is_some());
 }
 
 #[test]
@@ -78,7 +94,7 @@ fn an_invalid_record_is_never_saved() {
     let mut invalid = record();
     invalid.source_tag = "Moonrise at the observatory".into();
     let path = store::file_in(&folder.0, "dev", 7);
-    assert!(store::persist(&path, &invalid, false).is_err());
+    assert!(store::persist(&path, &invalid).is_err());
     assert!(!path.exists());
 }
 
@@ -88,8 +104,8 @@ fn saved_records_expire_and_a_damaged_one_is_skipped() {
     let old = folder.0.join("a.runtime.json");
     let fresh = folder.0.join("b.runtime.json");
     let damaged = folder.0.join("c.runtime.json");
-    store::persist(&old, &record(), false).unwrap();
-    store::persist(&fresh, &record(), false).unwrap();
+    store::persist(&old, &record()).unwrap();
+    store::persist(&fresh, &record()).unwrap();
     std::fs::write(&damaged, b"{\"subtitle\":\"Moonrise\"}").unwrap();
     let later = SystemTime::now() + store::RETENTION + Duration::from_secs(60);
     assert!(store::latest(&folder.0, later).is_none());
@@ -110,7 +126,7 @@ fn only_this_runs_records_are_removed_when_logging_turns_off() {
         .0
         .join(format!("meowcal-sub_dev_x_{}.log", std::process::id()));
     for path in [&own, &other] {
-        store::persist(path, &record(), false).unwrap();
+        store::persist(path, &record()).unwrap();
     }
     std::fs::write(&log, b"log").unwrap();
     store::remove_process_records(&folder.0);

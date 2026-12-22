@@ -1,27 +1,34 @@
 //! Persist consent, the rate limit and local deduplication keys together.
 //! The pending body is reconstructed from the diagnostics at each read. No
-//! copied session fields or paths survive a record's deletion.
+//! copied session fields or paths survive a record's deletion. Sessions
+//! completed while logging was Off join a summary from memory and leave
+//! nothing here (`unsaved.rs`).
 use super::super::{record::Channel, store, Record};
 use super::summary::Batch;
+use super::unsaved::Unsaved;
+use crate::sync_utils::lock_or_recover;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 use uuid::Uuid;
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const MAX_STATE: u64 = 8 * 1024 * 1024;
 const STATE: &str = "usage-v2.json";
-type Records = BTreeMap<String, Record>;
+pub(super) type Records = BTreeMap<String, Record>;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Pending {
     id: Uuid,
     keys: Vec<String>,
+    /// Empty when the summary has rows from memory. Those stay out of this
+    /// file, so a restart cannot rebuild the summary and drops it.
     digest: String,
     attempted: bool,
 }
@@ -38,7 +45,7 @@ pub(super) struct Ledger {
     eligible: BTreeMap<String, Duration>,
 }
 
-fn digest(value: &str) -> String {
+pub(super) fn digest(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
 }
 
@@ -78,16 +85,28 @@ impl Ledger {
         }
     }
 
-    fn prepare(&mut self, records: &Records, now: Duration) -> Option<Batch> {
+    fn prepare(
+        &mut self,
+        records: &Records,
+        unsaved: &mut Unsaved,
+        now: Duration,
+    ) -> Option<Batch> {
         self.eligible.retain(|_, until| *until > now);
+        let extra = unsaved.records();
         if let Some(saved) = &self.pending {
+            let (own, expected) = unsaved
+                .part_of(saved.id)
+                .unwrap_or((&[], saved.digest.as_str()));
             let candidates = saved
                 .keys
                 .iter()
                 .filter(|key| self.eligible.contains_key(*key))
-                .filter_map(|key| records.get_key_value(key));
+                .filter_map(|key| records.get_key_value(key))
+                .chain(own.iter().filter_map(|key| extra.get_key_value(key)));
             if let Some(batch) = Batch::build(saved.id, candidates) {
-                if batch.keys == saved.keys && digest(&batch.body) == saved.digest {
+                if batch.keys.iter().eq(saved.keys.iter().chain(own))
+                    && digest(&batch.body) == expected
+                {
                     return Some(batch);
                 }
             }
@@ -98,27 +117,51 @@ impl Ledger {
             }
             self.pending = None;
         }
+        unsaved.release();
+        let extra = unsaved.records();
         let candidates = records
             .iter()
-            .filter(|(key, _)| self.eligible.contains_key(*key));
+            .filter(|(key, _)| self.eligible.contains_key(*key))
+            .chain(&extra);
         let batch = Batch::build(Uuid::new_v4(), candidates)?;
+        let mixed = unsaved.hold(&batch);
         self.pending = Some(Pending {
             id: batch.id,
-            keys: batch.keys.clone(),
-            digest: digest(&batch.body),
+            keys: batch
+                .keys
+                .iter()
+                .filter(|key| !extra.contains_key(*key))
+                .cloned()
+                .collect(),
+            digest: if mixed {
+                String::new()
+            } else {
+                digest(&batch.body)
+            },
             attempted: false,
         });
         Some(batch)
     }
 
-    fn reserve(&mut self, records: &Records, now: Duration) -> Option<Batch> {
+    fn reserve(
+        &mut self,
+        records: &Records,
+        unsaved: &mut Unsaved,
+        now: Duration,
+    ) -> Option<Batch> {
         if !self.due(now) {
             return None;
         }
-        let batch = self.prepare(records, now)?;
+        let batch = self.prepare(records, unsaved, now)?;
         self.last_attempt = Some(now);
         self.pending.as_mut()?.attempted = true;
+        unsaved.attempt();
         Some(batch)
+    }
+
+    /// Whether a session started under the consent that still stands.
+    fn counts(&self, started: SystemTime) -> bool {
+        self.choice == Some(true) && self.enabled_since.is_some_and(|since| started >= since)
     }
 
     pub fn finish(&mut self, id: Uuid) {
@@ -133,6 +176,12 @@ pub(super) struct Files {
     pub state: PathBuf,
     pub logs: PathBuf,
     pub channel: Channel,
+    pub unsaved: Arc<Mutex<Unsaved>>,
+}
+
+fn since_epoch(time: SystemTime) -> io::Result<Duration> {
+    time.duration_since(SystemTime::UNIX_EPOCH)
+        .map_err(io::Error::other)
 }
 
 impl Files {
@@ -192,49 +241,89 @@ impl Files {
         Ok(result)
     }
 
-    pub fn enroll(&self, path: &Path, record: &Record, started: SystemTime) -> io::Result<()> {
-        if record.channel != self.channel || record.app_version != env!("CARGO_PKG_VERSION") {
-            return Ok(());
-        }
+    pub fn choose(&self, enabled: bool) -> io::Result<()> {
         self.update(|ledger| {
-            if ledger.choice == Some(true)
-                && ledger.enabled_since.is_some_and(|since| started >= since)
-            {
-                let now = SystemTime::now()
-                    .duration_since(SystemTime::UNIX_EPOCH)
-                    .map_err(io::Error::other)?;
-                ledger.eligible.retain(|_, until| *until > now);
-                ledger.eligible.insert(
-                    record_key(path, record)?,
-                    now.saturating_add(store::RETENTION),
-                );
+            ledger.choose(enabled);
+            if !enabled {
+                *lock_or_recover(&self.unsaved) = Unsaved::default();
             }
             Ok(())
         })
     }
 
+    pub fn finish(&self, id: Uuid) -> io::Result<()> {
+        self.update(|ledger| {
+            ledger.finish(id);
+            lock_or_recover(&self.unsaved).finish(id);
+            Ok(())
+        })
+    }
+
+    /// Count a completed session. Without a `path` it was not saved, and its
+    /// record stays in memory only.
+    pub fn enroll(
+        &self,
+        path: Option<&Path>,
+        record: &Record,
+        started: SystemTime,
+    ) -> io::Result<()> {
+        if record.channel != self.channel || record.app_version != env!("CARGO_PKG_VERSION") {
+            return Ok(());
+        }
+        self.update(|ledger| {
+            if !ledger.counts(started) {
+                return Ok(());
+            }
+            let now = since_epoch(SystemTime::now())?;
+            let until = now.saturating_add(store::RETENTION);
+            if let Some(path) = path {
+                ledger.eligible.retain(|_, until| *until > now);
+                ledger.eligible.insert(record_key(path, record)?, until);
+            } else {
+                let mut unsaved = lock_or_recover(&self.unsaved);
+                unsaved.keep_current(ledger.enabled_since, now);
+                unsaved.add(record.clone(), until);
+            }
+            Ok(())
+        })
+    }
+
+    /// Run `build` with every record that can count, if there is any.
+    fn with_records(
+        &self,
+        ledger: &mut Ledger,
+        now: SystemTime,
+        build: impl FnOnce(&mut Ledger, &Records, &mut Unsaved, Duration) -> Option<Batch>,
+    ) -> io::Result<Option<Batch>> {
+        let elapsed = since_epoch(now)?;
+        let mut unsaved = lock_or_recover(&self.unsaved);
+        unsaved.keep_current(ledger.enabled_since, elapsed);
+        let records = match (ledger.eligible.is_empty(), unsaved.is_empty()) {
+            (true, true) => return Ok(None),
+            (true, false) => Records::new(),
+            (false, _) => self.records(now)?,
+        };
+        Ok(build(ledger, &records, &mut unsaved, elapsed))
+    }
+
     pub fn preview(&self, now: SystemTime) -> io::Result<Option<String>> {
         self.update(|ledger| {
-            if ledger.choice != Some(true) || ledger.eligible.is_empty() {
+            if ledger.choice != Some(true) {
                 return Ok(None);
             }
-            let records = self.records(now)?;
-            let elapsed = now
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .map_err(io::Error::other)?;
-            Ok(ledger.prepare(&records, elapsed).map(|b| b.body))
+            Ok(self
+                .with_records(ledger, now, Ledger::prepare)?
+                .map(|batch| batch.body))
         })
     }
 
     pub fn reserve(&self, now: SystemTime) -> io::Result<Option<Batch>> {
-        let elapsed = now
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map_err(io::Error::other)?;
+        let elapsed = since_epoch(now)?;
         self.update(|ledger| {
-            if !ledger.due(elapsed) || ledger.eligible.is_empty() {
+            if !ledger.due(elapsed) {
                 return Ok(None);
             }
-            Ok(ledger.reserve(&self.records(now)?, elapsed))
+            self.with_records(ledger, now, Ledger::reserve)
         })
     }
 
