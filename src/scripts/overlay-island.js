@@ -367,7 +367,7 @@ export async function setupIsland({
     reposition: render,
     /** The session's areas changed: how many there are, and whether more are looked for. */
     areas(count, autoFind) {
-      model.areas(count, autoFind);
+      model.areas(count, autoFind, performance.now());
       render();
     },
     canAdjustRegion: () => model.canAdjustRegion(),

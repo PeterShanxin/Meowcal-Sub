@@ -88,10 +88,10 @@ export class TranslationIsland {
   }
 
   /** How many subtitle areas the session has, and whether Meowcal looks for more. */
-  areas(count: number, autoFind: boolean) {
+  areas(count: number, autoFind: boolean, now: number) {
     this.areaCount = count;
     this.autoFind = autoFind;
-    if (count > 0) this.emptySince = undefined;
+    this.emptySince = count === 0 && autoFind ? (this.emptySince ?? now) : undefined;
     if (this.suggestion?.value.kind === "quietArea" && count === 0) this.suggestion = undefined;
   }
 
@@ -221,7 +221,7 @@ export class TranslationIsland {
     this.latestSession = session.sessionId;
     this.session = session;
     this.startedAt = now;
-    this.emptySince = undefined;
+    this.emptySince = this.areaCount === 0 && this.autoFind ? now : undefined;
   }
 
   translation(line: Line) {
@@ -324,7 +324,7 @@ export class TranslationIsland {
     // With no area there is nothing to wait at, so say what is going on.
     if (this.areaCount === 0) {
       if (!this.autoFind) return { kind: "noAreas" } as const;
-      const left = (this.emptySince ??= now) + EAGER_MS - now;
+      const left = (this.emptySince ?? this.startedAt) + EAGER_MS - now;
       return { kind: "finding", eager: left > 0, nextTick: left > 0 ? left : undefined } as const;
     }
     if (faded && this.panelFaded) return { kind: "hidden" } as const;

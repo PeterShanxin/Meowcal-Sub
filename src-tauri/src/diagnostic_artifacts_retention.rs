@@ -1,7 +1,7 @@
 //! Lists and removes whole evidence records for `log_retention`.
 use super::{
-    inspect, is_link, newest_repeat, owned_name, plain_directory, record_size, writer_lock,
-    PENDING_MARKER, REPEAT_MARKER,
+    inspect, is_link, mark_dirty, newest_repeat, owned_name, plain_directory, record_size,
+    writer_lock, PENDING_MARKER, REPEAT_MARKER,
 };
 use crate::log_retention::Saved;
 use std::collections::HashMap;
@@ -84,7 +84,7 @@ impl<'a> Removal<'a> {
         if self.lock.is_none() {
             let lock = writer_lock(self.root)?;
             // Without a signature no process trusts the listing it remembers.
-            lock.set_len(0)?;
+            mark_dirty(&lock)?;
             self.lock = Some((lock, Instant::now()));
         }
         record_size(record)?;
