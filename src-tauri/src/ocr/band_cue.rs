@@ -1,7 +1,7 @@
 //! Content identity for one spatial band. Geometry never identifies a cue.
 
 /// A held reading may stop being admitted, without banning its screen position.
-const STATIC_MS: u64 = (60_000.0 / super::band_verdict::MIN_CUE_RATE_PER_MINUTE) as u64;
+pub(super) const STATIC_MS: u64 = (60_000.0 / super::band_verdict::MIN_CUE_RATE_PER_MINUTE) as u64;
 /// Preserve a long-established static identity across OCR dropouts without
 /// suppressing an ordinary subtitle that reappears after a blank.
 const PERSISTENT_STATIC_MS: u64 = 2 * STATIC_MS;

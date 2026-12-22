@@ -1,0 +1,122 @@
+//! Whether the white text in a frame can be the subtitle.
+//!
+//! The white-glyph mask sees nothing but white text, so a coloured subtitle
+//! beside a white watermark or sign reads as that watermark alone (#254).
+//! White text that cannot be the subtitle must therefore not keep the
+//! configured path from reading the rest of the frame.
+
+use super::scout::{same_text, written_in};
+use super::{LineBox, OcrResult};
+use std::time::{Duration, Instant};
+
+/// How long white text may stand unchanged and still be the subtitle. Band
+/// selection stops admitting a line at the same age.
+const STANDING_AFTER: Duration = Duration::from_millis(super::band_cue::STATIC_MS);
+/// A line missed for longer than this was off the screen, not misread.
+const MAX_GAP: Duration = Duration::from_secs(2);
+/// How long an unseen line is remembered, so that a watermark lost over a
+/// bright scene need not prove itself again.
+const FORGET_AFTER: Duration = Duration::from_millis(super::band_window::WINDOW_MS);
+/// Share of the smaller of two boxes that must overlap for both to hold the
+/// same text.
+const SAME_TEXT_OVERLAP: f32 = 0.3;
+
+struct Seen {
+    text: String,
+    area: LineBox,
+    last: Instant,
+    on_screen: Duration,
+}
+
+/// The white lines one capture area showed lately.
+#[derive(Default)]
+pub struct WhiteText {
+    seen: Vec<Seen>,
+}
+
+impl WhiteText {
+    /// Take one frame's white lines and say whether any can be the subtitle:
+    /// it has words in the source language's `script` and has not stood still
+    /// past a subtitle's time.
+    pub(super) fn may_be_subtitle(
+        &mut self,
+        result: &OcrResult,
+        script: Option<&str>,
+        now: Instant,
+    ) -> bool {
+        self.seen
+            .retain(|line| now.saturating_duration_since(line.last) <= FORGET_AFTER);
+        if result.boxes.len() != result.lines.len() {
+            return result.significant_chars() > 0;
+        }
+        let mut subtitle = false;
+        for (text, area) in result.lines.iter().zip(&result.boxes) {
+            let standing = self.on_screen(text, area, now) >= STANDING_AFTER;
+            subtitle |= !standing
+                && text.chars().any(char::is_alphabetic)
+                && script.is_none_or(|script| written_in(script, text));
+        }
+        subtitle
+    }
+
+    /// How long this line has been on the screen.
+    fn on_screen(&mut self, text: &str, area: &LineBox, now: Instant) -> Duration {
+        let known = self
+            .seen
+            .iter_mut()
+            .find(|line| shared(&line.area, area) > 0.0 && same_text(&line.text, text));
+        let Some(line) = known else {
+            self.seen.push(Seen {
+                text: text.to_owned(),
+                area: *area,
+                last: now,
+                on_screen: Duration::ZERO,
+            });
+            return Duration::ZERO;
+        };
+        let gap = now.saturating_duration_since(line.last);
+        if gap <= MAX_GAP {
+            line.on_screen += gap;
+        }
+        line.last = now;
+        line.on_screen
+    }
+}
+
+/// The white lines, and the lines of a whole-frame read that are not those
+/// same lines read again, top to bottom.
+pub(super) fn with_other_lines(white: OcrResult, whole: OcrResult) -> OcrResult {
+    if white.boxes.len() != white.lines.len() || whole.boxes.len() != whole.lines.len() {
+        return white;
+    }
+    let others = whole
+        .lines
+        .into_iter()
+        .zip(whole.boxes)
+        .filter(|(_, area)| {
+            white
+                .boxes
+                .iter()
+                .all(|line| shared(line, area) < SAME_TEXT_OVERLAP)
+        });
+    let mut lines: Vec<(String, LineBox)> = others.collect();
+    lines.extend(white.lines.into_iter().zip(white.boxes));
+    lines.sort_by(|a, b| a.1.middle_y().total_cmp(&b.1.middle_y()));
+    let (lines, boxes) = lines.into_iter().unzip();
+    OcrResult::with_boxes(lines, boxes, white.frame_width)
+}
+
+/// The share of the smaller box that the other one covers.
+fn shared(a: &LineBox, b: &LineBox) -> f32 {
+    let across = (a.x + a.width).min(b.x + b.width) - a.x.max(b.x);
+    let down = (a.y + a.height).min(b.y + b.height) - a.y.max(b.y);
+    let smaller = (a.width * a.height).min(b.width * b.height);
+    if across <= 0.0 || down <= 0.0 || smaller <= 0.0 {
+        return 0.0;
+    }
+    across * down / smaller
+}
+
+#[cfg(test)]
+#[path = "white_text_tests.rs"]
+mod tests;

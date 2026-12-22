@@ -78,7 +78,10 @@ impl Bands {
         // Read only what changed: text that is still there is remembered,
         // and reading it again is most of what a scan would cost.
         let masked = mask(band, width as usize, &dirty, columns);
-        let result = mode.recognize(ocr, &masked, width, bottom - top).await?;
+        // The scout judges what stands still; a scan sees each part too rarely.
+        let result = mode
+            .recognize(ocr, &masked, width, bottom - top, &mut Default::default())
+            .await?;
         if result.boxes.len() != result.lines.len() || result.frame_width <= 0.0 {
             return Ok(());
         }
