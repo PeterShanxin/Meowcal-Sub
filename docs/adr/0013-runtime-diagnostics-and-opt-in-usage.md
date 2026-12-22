@@ -78,6 +78,12 @@ Usage statistics are **off until the user turns them on**.
   internal QA, candidates, development and evaluation runs. Turning the switch
   off cancels pending sends and clears eligibility. Feedback records remain
   local for seven days. Enabling again never backfills older records.
+- **Amendment, 2026-12-22 (#567).** Logging and sharing are independent. A
+  session completed while logging is **Off** counts from the same measurements,
+  but its record stays in memory. No session record, summary or per-session key
+  reaches the disk; only the consent, the last attempt and the random ID of a
+  pending summary do. Closing the app discards unsent counts. The statistics
+  therefore undercount users who turn logging Off.
 - **Downloads.** An install command can use a cache, fetch several artifacts
   or retry. It cannot measure download attempts. A future schema would need
   a Core event for each actual uncached transfer started after consent, a

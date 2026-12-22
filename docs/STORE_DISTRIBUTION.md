@@ -25,7 +25,7 @@ not update Partner Center.
 - [ ] Publish matching English and Simplified Chinese privacy copy on the
   product site and in the Store listing. Verify the privacy link in Partner Center.
 - [ ] Update the Partner Center privacy disclosure for optional app usage and
-  performance and fixed session error counts, purpose, opt-in and withdrawal, seven-day local records,
+  performance and fixed session error counts, purpose, opt-in and withdrawal, seven-day local records, memory-only counts while logging is Off,
   eight-day summary deduplication, and 13-month daily totals. Document that the
   receiver discards the payload and stores no IP address. Verify the disclosure
   is live and record the confirmation with the release evidence.

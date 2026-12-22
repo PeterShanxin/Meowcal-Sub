@@ -64,12 +64,12 @@ fn opting_in_never_backfills_old_sessions_or_internal_qa_records() {
     choose(&files, &cancel, true).unwrap();
     // This one started before the choice, but its final write arrived later.
     files
-        .enroll(&old, &record(), SystemTime::UNIX_EPOCH)
+        .enroll(Some(&old), &record(), SystemTime::UNIX_EPOCH)
         .unwrap();
     // QA and development processes can save feedback but never enroll.
     let qa = store::file_in(&files.logs, "prod", 2);
     store::persist(&qa, &record(), false).unwrap();
-    completed(&qa, &record(), SystemTime::now());
+    completed(Some(&qa), &record(), SystemTime::now());
     assert!(files.preview(SystemTime::now()).unwrap().is_none());
     save(&files, 3);
     let preview = files.preview(SystemTime::now()).unwrap().unwrap();

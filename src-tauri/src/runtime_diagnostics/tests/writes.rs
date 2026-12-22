@@ -62,6 +62,23 @@ fn turning_logging_off_discards_saves_waiting_for_the_writer() {
 }
 
 #[test]
+fn a_finished_session_waiting_for_the_writer_still_counts_after_logging_turns_off() {
+    let _guard = WRITER_TEST.lock().unwrap();
+    let folder = Folder::new();
+    let mut finished = tracker();
+    finished.file = Some(store::file_in(&folder.0, "dev", 7));
+    finished.finish();
+    let mut running = Tracker::new(facts());
+    running.file = Some(store::file_in(&folder.0, "dev", 8));
+    runtime_diagnostics::save_later(&finished);
+    runtime_diagnostics::save_later(&running);
+    runtime_diagnostics::logging_off();
+    let waiting = runtime_diagnostics::WRITER.lock().unwrap().pending.len();
+    assert_eq!(waiting, 2, "the finished session and the clean-up");
+    runtime_diagnostics::flush_pending();
+}
+
+#[test]
 fn logging_off_keeps_the_record_off_the_disk() {
     let folder = Folder::new();
     let path = store::file_in(&folder.0, "dev", 7);

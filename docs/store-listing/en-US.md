@@ -28,7 +28,7 @@ Optional cloud AI name recognition (Beta) is off by default. If you enable it wi
 OPTIONAL USAGE STATISTICS
 Sharing is off by default in the upcoming version. Only approved stable releases can share statistics, and only if you opt in. Choose Usage details in Settings → Privacy to preview a pending summary. Sharing these counts helps us prioritize language support and fixes.
 
-Only completed translation sessions started after your latest opt-in and saved on this PC count. Turning logging off stops new records. The app removes records older than seven days at startup. Turn off sharing in Settings → Privacy to cancel pending sends. Counts already received cannot be withdrawn.
+Only completed translation sessions started after your latest opt-in count. With logging off, the app saves no session records. It counts those sessions in memory and discards unsent counts when you close it. The app removes records older than seven days at startup. Turn off sharing in Settings → Privacy to cancel pending sends. Counts already received cannot be withdrawn.
 
 At most once every 24 hours, the app sends session counts by app version, processor architecture, language pair, recognition profile and how it was chosen, reader used, translation hardware, first reason for switching readers and delay range. It counts sessions affected by capture failures, display changes, recognition failures, translation failures or timeouts and failed overlay updates. Summaries exclude subtitles, translations, screenshots, logs, personal details and device or installation IDs.
 

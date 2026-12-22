@@ -87,8 +87,11 @@ fn save_later(tracker: &Tracker) {
 fn queue(change: Write) {
     let mut writer = lock_or_recover(&WRITER);
     match &change {
-        Write::Clear => writer.pending.clear(),
-        Write::Save(..) if crate::logging_settings::is_off() => return,
+        // A finished session can still count for usage statistics from memory.
+        Write::Clear => writer
+            .pending
+            .retain(|write| matches!(write, Write::Save(.., Some(_)))),
+        Write::Save(.., None) if crate::logging_settings::is_off() => return,
         Write::Save(path, ..) => {
             // A slow disk needs only the newest pending snapshot per session.
             if matches!(writer.pending.back(), Some(Write::Save(last, ..)) if last == path) {
@@ -119,8 +122,8 @@ fn flush_pending() {
                 let off = crate::logging_settings::is_off();
                 if store::persist(&path, &record, off).is_err() {
                     tracing::warn!("Runtime Diagnostics could not be saved");
-                } else if let Some(started) = finished.filter(|_| !off) {
-                    usage::completed(&path, &record, started);
+                } else if let Some(started) = finished {
+                    usage::completed((!off).then_some(path.as_path()), &record, started);
                 }
             }
             Write::Clear => {

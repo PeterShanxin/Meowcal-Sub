@@ -1,6 +1,7 @@
 //! No native profiles, listeners or network requests. All state is scoped to
 //! a throwaway directory and every send goes through an injected fake.
 mod privacy;
+mod unsaved;
 
 use super::super::{
     fixture,
@@ -32,6 +33,7 @@ fn sandbox() -> impl std::ops::Deref<Target = Files> {
         logs: state.join("logs"),
         state,
         channel: Channel::Direct,
+        unsaved: Arc::default(),
     };
     scopeguard::guard(files, |files| fs::remove_dir_all(files.state).unwrap())
 }
@@ -42,7 +44,7 @@ fn save(files: &Files, session: u64) -> PathBuf {
     let mut current = record();
     current.channel = files.channel;
     store::persist(&file, &current, false).unwrap();
-    files.enroll(&file, &current, started).unwrap();
+    files.enroll(Some(&file), &current, started).unwrap();
     file
 }
 
