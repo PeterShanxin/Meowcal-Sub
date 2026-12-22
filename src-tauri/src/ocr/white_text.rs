@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 /// How long white text may stand unchanged and still be the subtitle. Band
 /// selection stops admitting a line at the same age.
 const STANDING_AFTER: Duration = Duration::from_millis(super::band_cue::STATIC_MS);
-/// A line missed for longer than this left the screen; it was not misread.
+/// A line missing from reads for longer than this left the screen; it was not
+/// misread.
 const MAX_GAP: Duration = Duration::from_secs(2);
 /// How long an unseen line is remembered, so that a watermark lost over a
 /// bright scene still counts as standing when it is read again.
@@ -32,6 +33,7 @@ struct Seen {
 #[derive(Default)]
 pub struct WhiteText {
     seen: Vec<Seen>,
+    last_read: Option<Instant>,
 }
 
 impl WhiteText {
@@ -46,12 +48,13 @@ impl WhiteText {
     ) -> bool {
         self.seen
             .retain(|line| now.saturating_duration_since(line.last) <= FORGET_AFTER);
+        let previous = self.last_read.replace(now);
         if result.boxes.len() != result.lines.len() {
             return result.significant_chars() > 0;
         }
         let mut subtitle = false;
         for (text, area) in result.lines.iter().zip(&result.boxes) {
-            let standing = self.on_screen(text, area, now) >= STANDING_AFTER;
+            let standing = self.on_screen(text, area, previous, now) >= STANDING_AFTER;
             subtitle |= !standing
                 && text.chars().any(char::is_alphabetic)
                 && script.is_none_or(|script| written_in(script, text));
@@ -59,8 +62,15 @@ impl WhiteText {
         subtitle
     }
 
-    /// How long this line has been on the screen.
-    fn on_screen(&mut self, text: &str, area: &LineBox, now: Instant) -> Duration {
+    /// How long this line has been on the screen. A line the `previous` read
+    /// also held stayed there in between, however far apart the reads are.
+    fn on_screen(
+        &mut self,
+        text: &str,
+        area: &LineBox,
+        previous: Option<Instant>,
+        now: Instant,
+    ) -> Duration {
         let known = self
             .seen
             .iter_mut()
@@ -75,7 +85,7 @@ impl WhiteText {
             return Duration::ZERO;
         };
         let gap = now.saturating_duration_since(line.last);
-        if gap <= MAX_GAP {
+        if gap <= MAX_GAP || Some(line.last) == previous {
             line.on_screen += gap;
         } else if line.on_screen < STANDING_AFTER {
             // A short line said again is a new showing of it.

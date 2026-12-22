@@ -58,6 +58,19 @@ fn a_standing_watermark_stops_counting_as_the_subtitle() {
 }
 
 #[test]
+fn a_watermark_is_recognised_however_far_apart_the_reads_are() {
+    let start = Instant::now();
+    let watermark = read(&[("SkyView TV", WATERMARK)]);
+    let mut white = WhiteText::default();
+    let mut at = |seconds| {
+        let now = start + Duration::from_secs(seconds);
+        white.may_be_subtitle(&watermark, Some("Latn"), now)
+    };
+    assert!(at(0) && at(3));
+    assert!(!at(6));
+}
+
+#[test]
 fn a_white_subtitle_beside_a_standing_watermark_is_still_the_subtitle() {
     let start = Instant::now();
     let mut white = WhiteText::default();
@@ -85,6 +98,8 @@ fn a_short_line_said_again_and_again_stays_the_subtitle() {
     for time in 0..6 {
         let from = start + Duration::from_secs(time * 5);
         assert!(show(&mut white, &cue, from, 2_000));
+        let blank = OcrResult::empty();
+        white.may_be_subtitle(&blank, Some("Latn"), from + Duration::from_millis(2_250));
     }
 }
 
