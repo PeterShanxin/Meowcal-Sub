@@ -299,3 +299,30 @@ fn a_line_repeated_after_others_were_shown_beside_its_place_is_dialogue() {
         assert!(shown, "line {index} was held");
     }
 }
+
+// Time off the screen is not time spent standing.
+#[test]
+fn a_short_line_that_returns_after_a_gap_has_not_stood_through_it() {
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    let mut returned = false;
+    for step in 0..60u64 {
+        let label = mark(if step < 20 { MARK } else { "CINEMA" }, 1270.0);
+        let label = (
+            label.0,
+            LineBox {
+                height: 46.0,
+                y: 100.0,
+                ..label.1
+            },
+        );
+        let shown = !(4..40).contains(&step);
+        let lines: Vec<_> = shown
+            .then(|| centred("No."))
+            .into_iter()
+            .chain([label])
+            .collect();
+        let text = read(&mut tracker, &lines, step * INTERVAL);
+        returned |= step >= 40 && text.contains("No.");
+    }
+    assert!(returned, "the returning line was held");
+}

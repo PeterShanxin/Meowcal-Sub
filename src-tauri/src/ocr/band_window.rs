@@ -100,6 +100,11 @@ impl TrackedBand {
     }
 
     pub(super) fn missing(&mut self) {
+        self.standing.missed();
+        self.without_dialogue();
+    }
+
+    fn without_dialogue(&mut self) {
         self.scattered_since = None;
         self.present = false;
         self.cue.missing();
@@ -116,6 +121,9 @@ impl TrackedBand {
     ) -> Vec<usize> {
         let text_of = |index: usize| texts.get(index).map_or("", String::as_str);
         let sighted = lines.iter().map(|index| (text_of(*index), boxes[*index]));
+        if at_ms.saturating_sub(self.last_read_ms) > self.max_gap_ms {
+            self.standing.missed();
+        }
         let (places, found) = self.standing.observe(sighted, at_ms);
         if found {
             self.forget_standing();
@@ -131,7 +139,7 @@ impl TrackedBand {
             })
             .unzip();
         if kept.is_empty() {
-            self.missing();
+            self.without_dialogue();
             return kept;
         }
         let text: Vec<&str> = kept.iter().map(|index| text_of(*index)).collect();

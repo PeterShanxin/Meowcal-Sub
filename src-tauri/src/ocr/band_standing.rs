@@ -31,8 +31,9 @@ struct Line {
 struct Place {
     id: u64,
     line: Line,
-    first_ms: u64,
     last_ms: u64,
+    /// How long it was read without a break, added up.
+    read_ms: u64,
     sightings: usize,
     /// Sightings with nothing else on the row.
     alone: usize,
@@ -96,6 +97,11 @@ impl Standing {
         (ids, found)
     }
 
+    /// The row was not read, so the next reading does not agree with the last.
+    pub(super) fn missed(&mut self) {
+        self.previous.clear();
+    }
+
     pub(super) fn is_standing(&self, id: u64) -> bool {
         self.places
             .iter()
@@ -112,6 +118,9 @@ impl Standing {
             })
         {
             let place = &mut self.places[index];
+            if confirmed {
+                place.read_ms += at_ms.saturating_sub(place.last_ms);
+            }
             place.last_ms = at_ms;
             place.sightings += usize::from(alone || confirmed);
             place.alone += usize::from(alone);
@@ -126,8 +135,8 @@ impl Standing {
         self.places.push(Place {
             id: self.next_id,
             line: line.clone(),
-            first_ms: at_ms,
             last_ms: at_ms,
+            read_ms: 0,
             sightings: usize::from(alone || confirmed),
             alone: usize::from(alone),
             beside: (self.last_confirmed.iter())
@@ -147,8 +156,7 @@ impl Standing {
             let place = &self.places[index];
             // Text only ever read with a line could be the start of that line,
             // so it has to outlast an unchanging cue as well.
-            let long_enough = place.alone >= MIN_SIGHTINGS
-                || place.last_ms.saturating_sub(place.first_ms) >= STATIC_MS;
+            let long_enough = place.alone >= MIN_SIGHTINGS || place.read_ms >= STATIC_MS;
             // Read again now, after those lines went: it did outlast them.
             if place.last_ms != at_ms
                 || place.standing
