@@ -12,10 +12,10 @@ use std::time::{Duration, Instant};
 /// How long white text may stand unchanged and still be the subtitle. Band
 /// selection stops admitting a line at the same age.
 const STANDING_AFTER: Duration = Duration::from_millis(super::band_cue::STATIC_MS);
-/// A line missed for longer than this was off the screen, not misread.
+/// A line missed for longer than this left the screen; it was not misread.
 const MAX_GAP: Duration = Duration::from_secs(2);
 /// How long an unseen line is remembered, so that a watermark lost over a
-/// bright scene need not prove itself again.
+/// bright scene still counts as standing when it is read again.
 const FORGET_AFTER: Duration = Duration::from_millis(super::band_window::WINDOW_MS);
 /// Share of the smaller of two boxes that must overlap for both to hold the
 /// same text.
@@ -77,6 +77,9 @@ impl WhiteText {
         let gap = now.saturating_duration_since(line.last);
         if gap <= MAX_GAP {
             line.on_screen += gap;
+        } else if line.on_screen < STANDING_AFTER {
+            // A short line said again is a new showing of it.
+            line.on_screen = Duration::ZERO;
         }
         line.last = now;
         line.on_screen

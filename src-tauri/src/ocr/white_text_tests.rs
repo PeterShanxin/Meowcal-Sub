@@ -78,6 +78,17 @@ fn a_white_subtitle_beside_a_standing_watermark_is_still_the_subtitle() {
 }
 
 #[test]
+fn a_short_line_said_again_and_again_stays_the_subtitle() {
+    let start = Instant::now();
+    let mut white = WhiteText::default();
+    let cue = read(&[("Wait here.", SUBTITLE)]);
+    for time in 0..6 {
+        let from = start + Duration::from_secs(time * 5);
+        assert!(show(&mut white, &cue, from, 2_000));
+    }
+}
+
+#[test]
 fn the_same_words_elsewhere_are_another_line() {
     let start = Instant::now();
     let mut white = WhiteText::default();
