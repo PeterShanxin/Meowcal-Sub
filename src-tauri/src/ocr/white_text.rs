@@ -23,6 +23,9 @@ const SAME_ROW: f32 = 0.3;
 /// How far beside a white line, in line heights, another read of it may start.
 /// The whole-frame read splits a line over a busy scene, or finds its end late.
 const BESIDE: f32 = 0.5;
+/// Share of a line's width that must lie over a white line it touches from
+/// above or below. Windows OCR can place the same line a little higher or lower.
+const SAME_COLUMNS: f32 = 0.5;
 
 struct Seen {
     text: String,
@@ -108,7 +111,10 @@ pub(super) fn with_other_lines(white: OcrResult, whole: OcrResult) -> OcrResult 
         .lines
         .into_iter()
         .zip(whole.boxes)
-        .filter(|(_, area)| white.boxes.iter().all(|line| !another_read(line, area)));
+        .filter(|(text, area)| {
+            let mut read = white.lines.iter().zip(&white.boxes);
+            !read.any(|(known, line)| same_text(known, text) || another_read(line, area))
+        });
     let mut lines: Vec<(String, LineBox)> = others.collect();
     lines.extend(white.lines.into_iter().zip(white.boxes));
     lines.sort_by(|a, b| a.1.middle_y().total_cmp(&b.1.middle_y()));
@@ -119,7 +125,9 @@ pub(super) fn with_other_lines(white: OcrResult, whole: OcrResult) -> OcrResult 
 /// Whether `area` can hold another read of the white line at `line`.
 fn another_read(line: &LineBox, area: &LineBox) -> bool {
     let (across, down) = overlap(line, area);
-    down >= SAME_ROW * line.height.min(area.height) && across > -BESIDE * line.height
+    let same_row = down >= SAME_ROW * line.height.min(area.height);
+    (same_row && across > -BESIDE * line.height)
+        || (down > 0.0 && across >= SAME_COLUMNS * area.width)
 }
 
 /// How far two boxes overlap sideways and up and down. Negative is a gap.

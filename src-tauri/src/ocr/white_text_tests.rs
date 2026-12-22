@@ -166,6 +166,28 @@ fn pieces_of_a_white_line_beside_it_are_not_other_text() {
 }
 
 #[test]
+fn a_white_line_read_again_at_another_height_is_not_other_text() {
+    let kept = |line, others: &[(&str, LineBox)]| with_other_lines(read(&[line]), read(others));
+    // Boxes Windows OCR gave one watermark over photographs.
+    let both = kept(
+        ("SkyView TV", line(1204.0, 3.0, 167.0, 33.0)),
+        &[("kyVi e", line(1228.0, 29.0, 76.0, 28.0))],
+    );
+    assert_eq!(both.lines, ["SkyView TV"]);
+    let both = kept(
+        ("SkyView TV", line(1207.0, 29.0, 167.0, 28.0)),
+        &[("SkyView TV", line(1211.0, 92.0, 167.0, 41.0))],
+    );
+    assert_eq!(both.lines, ["SkyView TV"]);
+    // A coloured line may touch a short white one above it.
+    let both = kept(
+        ("Mei", line(600.0, 90.0, 80.0, 34.0)),
+        &[("We have to leave.", line(400.0, 120.0, 640.0, 48.0))],
+    );
+    assert_eq!(both.lines, ["Mei", "We have to leave."]);
+}
+
+#[test]
 fn a_coloured_line_above_white_text_reads_first() {
     let sign = line(300.0, 180.0, 400.0, 40.0);
     let both = with_other_lines(
