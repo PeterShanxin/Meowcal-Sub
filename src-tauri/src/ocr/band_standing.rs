@@ -12,6 +12,7 @@
 
 use super::band_cue::{normalize, STATIC_MS};
 use super::band_window::WINDOW_MS;
+use super::recognition_mode::MIN_SUBTITLE_LINE_HEIGHT;
 use super::LineBox;
 
 /// Fewest steady sightings in the same place that count as standing. A sighting
@@ -75,7 +76,8 @@ impl Standing {
             .filter(|line| self.previous.iter().any(|before| line.repeats(before)))
             .collect();
         for place in &mut self.places {
-            place.weigh(&confirmed);
+            let present = lines.iter().any(|line| line.varies(&place.line));
+            place.weigh(&confirmed, present);
         }
         if !confirmed.is_empty() {
             self.last_confirmed = confirmed.iter().map(|line| (*line).clone()).collect();
@@ -86,7 +88,7 @@ impl Standing {
             .iter()
             .map(|line| {
                 let alone = lines.len() == 1;
-                self.sight(line, alone, alone || confirmed.contains(&line), at_ms)
+                self.sight(line, alone, confirmed.contains(&line), at_ms)
             })
             .collect();
         let found = self.settle(at_ms);
@@ -100,17 +102,25 @@ impl Standing {
             .any(|place| place.id == id && place.standing)
     }
 
-    fn sight(&mut self, line: &Line, alone: bool, steady: bool, at_ms: u64) -> u64 {
-        // A misread of standing text is still that text.
-        if let Some(place) = self
-            .places
-            .iter_mut()
-            .find(|p| p.line.repeats(line) || (p.standing && p.line.varies(line)))
+    fn sight(&mut self, line: &Line, alone: bool, confirmed: bool, at_ms: u64) -> u64 {
+        // One differing reading of standing text is a misread of it. Repeated,
+        // it may be a line that changed, so it is judged as new text.
+        if let Some(index) = (self.places.iter())
+            .position(|p| p.line.repeats(line))
+            .or_else(|| {
+                (self.places.iter()).position(|p| p.standing && !confirmed && p.line.varies(line))
+            })
         {
+            let place = &mut self.places[index];
             place.last_ms = at_ms;
-            place.sightings += usize::from(steady);
+            place.sightings += usize::from(alone || confirmed);
             place.alone += usize::from(alone);
-            return place.id;
+            let id = place.id;
+            if place.standing && place.line.repeats(line) {
+                // The text is back, so what was read in between was a misread.
+                self.stand(line);
+            }
+            return id;
         }
         self.next_id += 1;
         self.places.push(Place {
@@ -118,10 +128,10 @@ impl Standing {
             line: line.clone(),
             first_ms: at_ms,
             last_ms: at_ms,
-            sightings: usize::from(steady),
+            sightings: usize::from(alone || confirmed),
             alone: usize::from(alone),
             beside: (self.last_confirmed.iter())
-                .filter(|other| !overlap(&other.area, &line.area))
+                .filter(|other| line.hidden_by(other) && !overlap(&other.area, &line.area))
                 .cloned()
                 .collect(),
             outlasted: false,
@@ -149,22 +159,30 @@ impl Standing {
                 continue;
             }
             let line = place.line.clone();
-            for other in &mut self.places {
-                other.standing |= other.line.varies(&line);
-            }
+            self.stand(&line);
             found = true;
         }
         found
     }
+
+    fn stand(&mut self, line: &Line) {
+        for place in &mut self.places {
+            place.standing |= place.line.varies(line);
+        }
+    }
 }
 
 impl Place {
-    fn weigh(&mut self, confirmed: &[&Line]) {
+    /// Take in the lines confirmed in this reading. `present` says whether this
+    /// text was read with them.
+    fn weigh(&mut self, confirmed: &[&Line], present: bool) {
         if self.standing || self.outlasted {
             return;
         }
         for line in confirmed {
-            if overlap(&line.area, &self.line.area) || self.line.varies(line) {
+            // Text that is gone has not outlasted anything.
+            let stayed = present || self.line.hidden_by(line);
+            if !stayed || overlap(&line.area, &self.line.area) || self.line.varies(line) {
                 continue;
             }
             let turned_over = self
@@ -186,6 +204,12 @@ impl Line {
 
     fn varies(&self, other: &Line) -> bool {
         same_place(&self.area, &other.area) && alike(&self.text, &other.text)
+    }
+
+    /// Whether the reader leaves this out while `other` shows: it drops lines
+    /// much smaller than another on their row, so not reading one says nothing.
+    fn hidden_by(&self, other: &Line) -> bool {
+        self.area.height < MIN_SUBTITLE_LINE_HEIGHT * other.area.height
     }
 
     /// Different words read where `other` was.

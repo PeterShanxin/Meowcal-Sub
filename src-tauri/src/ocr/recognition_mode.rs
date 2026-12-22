@@ -107,7 +107,7 @@ impl RecognitionMode {
 }
 
 /// Below this share of the tallest line in its band, a line is not subtitle text.
-const MIN_SUBTITLE_LINE_HEIGHT: f32 = 0.6;
+pub(super) const MIN_SUBTITLE_LINE_HEIGHT: f32 = 0.6;
 
 /// Drop lines much shorter than another line in the same band. PP-OCRv6 reads
 /// the raw frame, so it also reads watermarks and channel logos; one beside a

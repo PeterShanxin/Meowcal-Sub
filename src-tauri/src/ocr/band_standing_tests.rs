@@ -247,3 +247,55 @@ fn signs_shown_one_after_another_across_the_row_still_scatter() {
     }
     assert!(forwarded.is_empty(), "{forwarded:?}");
 }
+
+// A side label that changes while one line is paused leaves that line standing.
+// Its next version still has to come through.
+#[test]
+fn a_paused_line_is_released_by_a_confirmed_change_when_the_side_label_changed() {
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    let frame = |line: &str, step: u64| {
+        let label = if step < 20 { MARK } else { "CINEMA" };
+        [centred(line), mark(label, 1270.0)]
+    };
+    for step in 0..80 {
+        let lines = frame("The sailor is waiting here.", step);
+        read(&mut tracker, &lines, step * INTERVAL);
+    }
+    let after: Vec<String> = (80..92)
+        .map(|step| {
+            let lines = frame("The tailor is waiting here.", step);
+            read(&mut tracker, &lines, step * INTERVAL)
+        })
+        .collect();
+    assert!(
+        after.iter().any(|text| text.contains("tailor")),
+        "{after:?}"
+    );
+}
+
+// Two speakers may have their own places on the row. A line that left before
+// the others came has outlasted nothing.
+#[test]
+fn a_line_repeated_after_others_were_shown_beside_its_place_is_dialogue() {
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    let at = |text: &str, x: f32| {
+        let mut line = centred(text);
+        line.1.x = x;
+        line
+    };
+    let script = [
+        ("No.", 400.0),
+        ("I never saw it.", 600.0),
+        ("Ask the captain.", 600.0),
+        ("No.", 400.0),
+        ("Then who did it?", 600.0),
+        ("No.", 400.0),
+    ];
+    for (index, (text, x)) in script.iter().enumerate() {
+        let shown = (0..8).any(|step| {
+            let at_ms = (index * 8 + step) as u64 * INTERVAL;
+            read(&mut tracker, &[at(text, *x)], at_ms) == *text
+        });
+        assert!(shown, "line {index} was held");
+    }
+}

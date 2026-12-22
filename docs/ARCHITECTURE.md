@@ -1002,10 +1002,12 @@ the strays disappear, and scene text seen only now and then still scatters.
 `ocr/band_standing.rs` takes a watermark or sign out of its row before the row
 is judged. Text counts as standing once it is still in the same place after one
 spot beside it has held two different confirmed lines, and nothing was read over
-it. It must also have been alone on the row for four readings or have stood for
-six seconds. The row's position and words then come from the remaining lines,
+it. It must have been read together with those lines, unless it is small enough
+for the reader to leave out beside them, and it must have been alone on the row
+for four readings or have stood for six seconds. The row's position and words then come from the remaining lines,
 and the standing text is held as unchanging. It is forgotten 90 seconds after it
-was last read. A line that only repeats or pauses is never standing, because the
+was last read, and two identical changed readings in its place are judged as new
+text. A line that only repeats or pauses is never standing, because the
 next line is drawn where it was.
 Confirmed dialogue is not rejected for changing rapidly or for changing a
 number. Two identical changed
