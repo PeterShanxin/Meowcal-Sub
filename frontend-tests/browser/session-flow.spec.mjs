@@ -568,6 +568,7 @@ test("logging is opt-in and shows the captured-content warning", async ({ page }
   await expect(page.locator("#logging-privacy")).toContainText("Saves captures, OCR images");
   await expect(page.locator("#logging-privacy")).toContainText("Content may be private");
   await expect(page.locator("#logging-privacy")).toContainText("up to about 1 GB of disk space");
+  await expect(page.locator("#logging-privacy")).toContainText("deleted after 7 days");
   await expect
     .poll(() =>
       page.evaluate(
@@ -579,7 +580,9 @@ test("logging is opt-in and shows the captured-content warning", async ({ page }
     .toBe("verbose");
   await level.selectOption("off");
   await expect(level).toHaveValue("off");
-  await expect(page.locator("#logging-privacy")).toContainText("No new logs or captures.");
+  await expect(page.locator("#logging-privacy")).toContainText(
+    "Saved ones are deleted after 7 days.",
+  );
   await expect
     .poll(() =>
       page.evaluate(

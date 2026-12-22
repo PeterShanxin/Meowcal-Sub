@@ -1,7 +1,5 @@
 use super::*;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::OnceLock;
+use std::path::PathBuf;
 
 const CUSTOM: &str = "meowcal_sub=warn";
 const OTHER: &str = "tauri=info";
@@ -144,58 +142,6 @@ fn development_without_appdata_keeps_logs_separate() {
     );
 }
 
-fn set_modified(path: &Path, age: Duration) -> std::io::Result<()> {
-    // Windows refuses to set times on a read-only handle, so open for write.
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(path)?;
-    let times = std::fs::FileTimes::new().set_modified(SystemTime::now() - age);
-    file.set_times(times)
-}
-
-fn log_temp_dir() -> std::io::Result<PathBuf> {
-    static COUNTER: OnceLock<AtomicU64> = OnceLock::new();
-    let dir = std::env::temp_dir().join(format!(
-        "meowcal-app-logging-{}-{}",
-        std::process::id(),
-        COUNTER
-            .get_or_init(|| AtomicU64::new(0))
-            .fetch_add(1, Ordering::Relaxed)
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir)?;
-    Ok(dir)
-}
-
-#[test]
-fn logs_older_than_retention_are_deleted() -> std::io::Result<()> {
-    let dir = log_temp_dir()?;
-    let old = dir.join("old.log");
-    let fresh = dir.join("fresh.log");
-    let not_a_log = dir.join("notes.txt");
-    std::fs::write(&old, "old")?;
-    std::fs::write(&fresh, "fresh")?;
-    std::fs::write(&not_a_log, "notes")?;
-
-    set_modified(&old, Duration::from_secs(8 * 24 * 60 * 60))?;
-    set_modified(&fresh, Duration::from_secs(60 * 60))?;
-
-    cleanup_old_logs(&dir, 7);
-
-    assert!(!old.exists(), "aged .log file must be deleted");
-    assert!(fresh.exists(), "recent .log file must be kept");
-    assert!(not_a_log.exists(), "non-.log files must never be deleted");
-
-    let _ = std::fs::remove_dir_all(&dir);
-    Ok(())
-}
-
-#[test]
-fn a_missing_log_dir_is_not_an_error() {
-    cleanup_old_logs(Path::new("C:\\definitely\\not\\a\\real\\meowcal\\dir"), 7);
-}
-
 #[test]
 fn marker_uses_runtime_identity_not_rust_build_profile() {
     assert_eq!(label_for_identifier("com.meowcal.sub.dev"), "dev");
@@ -203,24 +149,17 @@ fn marker_uses_runtime_identity_not_rust_build_profile() {
     assert_eq!(label_for_identifier("com.meowcal.sub"), "prod");
 }
 
+#[cfg(windows)]
 #[test]
-fn cleanup_also_retires_old_runtime_records() -> std::io::Result<()> {
-    let dir = std::env::temp_dir().join(format!("meowcal-records-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&dir)?;
-    let old = dir.join("meowcal-sub_dev_a_1_s1.runtime.json");
-    let fresh = dir.join("meowcal-sub_dev_b_2_s1.runtime.json");
-    let other = dir.join("settings.json");
-    for path in [&old, &fresh, &other] {
-        std::fs::write(path, "{}")?;
-    }
-    set_modified(&old, Duration::from_secs(8 * 24 * 60 * 60))?;
-    set_modified(&other, Duration::from_secs(8 * 24 * 60 * 60))?;
-
-    cleanup_old_logs(&dir, 7);
-
-    assert!(!old.exists(), "an expired record must be deleted");
-    assert!(fresh.exists(), "a recent record must be kept");
-    assert!(other.exists(), "unrelated files must never be deleted");
-    let _ = std::fs::remove_dir_all(&dir);
-    Ok(())
+fn a_session_log_in_use_can_be_read_but_not_deleted() -> std::io::Result<()> {
+    use std::io::Write;
+    let path = std::env::temp_dir().join(format!("meowcal-log-{}.log", uuid::Uuid::new_v4()));
+    let mut log = open_session_log(&path)?;
+    log.write_all(b"line")?;
+    assert_eq!(std::fs::read(&path)?, b"line");
+    assert!(std::fs::remove_file(&path).is_err());
+    log.write_all(b" two")?;
+    drop(log);
+    assert_eq!(std::fs::read(&path)?, b"line two");
+    std::fs::remove_file(path)
 }

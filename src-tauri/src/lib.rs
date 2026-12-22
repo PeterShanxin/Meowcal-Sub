@@ -18,11 +18,13 @@ pub mod area_selection;
 /// The identity and visible name for the current build profile
 pub mod app_profile;
 
-/// Where session logs go, and how old ones are retired
+/// Where session logs go
 pub mod app_logging;
 pub mod diagnostic_artifacts;
 pub mod feedback;
 pub mod feedback_send;
+/// The age and size limits of everything saved under the log folder
+mod log_retention;
 pub mod logging_settings;
 pub mod runtime_diagnostics;
 pub mod ui_language;

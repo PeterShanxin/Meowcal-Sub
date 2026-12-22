@@ -8,6 +8,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 const REPEAT_MARKER: &str = "newest-repeat";
 /// The next marker while it is written, so a failed write leaves the old one.
 const PENDING_MARKER: &str = "newest-repeat.pending";
+#[path = "diagnostic_artifacts_retention.rs"]
+pub(super) mod retention;
+use retention::remove_record;
 pub(super) static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// The record a repeat would name lost its image before the writer lock was
@@ -80,7 +83,13 @@ pub(super) fn records(root: &Path) -> io::Result<Vec<(PathBuf, u64)>> {
 }
 
 fn record_size(directory: &Path) -> io::Result<u64> {
+    inspect(directory).map(|(size, _)| size)
+}
+
+/// A record's size and when its evidence was saved.
+fn inspect(directory: &Path) -> io::Result<(u64, Option<std::time::SystemTime>)> {
     let mut size = 0;
+    let mut saved = None;
     for file in std::fs::read_dir(directory)? {
         let file = file?;
         let kind = file.metadata()?;
@@ -96,8 +105,11 @@ fn record_size(directory: &Path) -> io::Result<u64> {
             ));
         }
         size += kind.len();
+        if matches!(file.file_name().to_str(), Some("record.json" | "input.png")) {
+            saved = saved.max(kind.modified().ok());
+        }
     }
-    Ok(size)
+    Ok((size, saved))
 }
 
 /// The records a directory held when this process last finished a write
@@ -181,9 +193,25 @@ pub(super) fn lock_writer(file: &std::fs::File, wait: std::time::Duration) -> io
             Err(std::fs::TryLockError::WouldBlock) if start.elapsed() < wait => {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
-            Err(error) => return Err(io::Error::other(error)),
+            Err(error) => return Err(error.into()),
         }
     }
+}
+
+/// Lock `root` against other writers, waiting up to two seconds.
+fn writer_lock(root: &Path) -> io::Result<std::fs::File> {
+    let path = root.join(".writer.lock");
+    if std::fs::symlink_metadata(&path).is_ok_and(|meta| !meta.is_file() || is_link(&meta)) {
+        return Err(io::Error::other("Invalid diagnostics lock"));
+    }
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)?;
+    lock_writer(&lock, std::time::Duration::from_secs(2))?;
+    Ok(lock)
 }
 
 #[cfg(test)]
@@ -215,17 +243,7 @@ pub(super) fn write_record_keeping(
         return Err(io::Error::other("Diagnostics record exceeds storage limit"));
     }
     plain_directory(root)?;
-    let lock_path = root.join(".writer.lock");
-    if std::fs::symlink_metadata(&lock_path).is_ok_and(|meta| !meta.is_file() || is_link(&meta)) {
-        return Err(io::Error::other("Invalid diagnostics lock"));
-    }
-    let lock = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(lock_path)?;
-    lock_writer(&lock, std::time::Duration::from_secs(2))?;
+    let lock = writer_lock(root)?;
     if !allowed() {
         return Ok(None);
     }
@@ -363,18 +381,6 @@ fn newest_repeat(root: &Path, directory: &Path) -> io::Result<Option<String>> {
     Ok(std::fs::symlink_metadata(root.join(&name))
         .is_ok_and(|meta| meta.is_dir() && !is_link(&meta))
         .then_some(name))
-}
-
-fn remove_record(directory: &Path) -> io::Result<()> {
-    plain_directory(directory)?;
-    for name in ["record.json", "input.png", REPEAT_MARKER, PENDING_MARKER] {
-        match std::fs::remove_file(directory.join(name)) {
-            Ok(()) => (),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => (),
-            Err(error) => return Err(error),
-        }
-    }
-    std::fs::remove_dir(directory)
 }
 
 #[cfg(test)]

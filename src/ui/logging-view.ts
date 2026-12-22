@@ -3,10 +3,10 @@ import { html, type TemplateResult } from "lit";
 import type { LogLevel } from "./contracts";
 
 const descriptions: Record<LogLevel, string> = {
-  off: "No new logs or captures.",
+  off: "No new logs or captures. Saved ones are deleted after 7 days.",
   basic: "Operational diagnostics only.",
   verbose:
-    "Saves captures, OCR images and subtitles locally, including translations. Content may be private. Uses up to about 1 GB of disk space, so turn it on while tracking down a problem or reporting a bug.",
+    "Saves captures, OCR images and subtitles locally, including translations. Content may be private. Uses up to about 1 GB of disk space and is deleted after 7 days. Turn it on while tracking down a problem or reporting a bug.",
 };
 
 export function renderLogging(
