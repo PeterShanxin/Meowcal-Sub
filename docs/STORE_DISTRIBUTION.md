@@ -197,8 +197,8 @@ for 7 days. A passing job keeps no package. To get one from a branch, dispatch
 that `portable-validation.yml` keeps for 7 days.
 
 A new push to a pull request cancels its earlier Store and portable runs. Both
-Store jobs restore the debug dependencies that the matching test job in
-`test.yml` compiled on `main`. They write no cache entry, and they compile the
+Store jobs restore the debug build outputs that the matching test job in
+`test.yml` saved on `main`. They write no cache entry, and they compile the
 release package from source on every run.
 
 Hosted desktop checks do not replace real-device capture/OCR

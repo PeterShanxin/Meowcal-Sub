@@ -54,8 +54,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm ci --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      # Restores the debug dependencies that the test_x64 job in test.yml
-      # compiled on main. This workflow writes no entry, and the release build
+      # Restores the debug build outputs that the test_x64 job in test.yml
+      # saved on main. This workflow writes no entry, and the release build
       # below still compiles everything it ships.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -135,8 +135,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm ci --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      # Restores the debug dependencies that the test_arm64 job in test.yml
-      # compiled on main. This workflow writes no entry, and the release build
+      # Restores the debug build outputs that the test_arm64 job in test.yml
+      # saved on main. This workflow writes no entry, and the release build
       # below still compiles everything it ships.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:

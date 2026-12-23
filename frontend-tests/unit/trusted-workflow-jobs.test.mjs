@@ -264,8 +264,12 @@ describe("documentation-only pull requests skip heavy work", () => {
     for (const contents of [store, portable]) {
       expect(contents).toMatch(/^concurrency:\n {2}group: .+\n {2}cancel-in-progress: true$/m);
     }
-    // A dispatched run must not cancel, or be cancelled by, another run.
-    expect(portable).toContain("github.event.pull_request.number || github.run_id");
+    // Each group belongs to one pull request, or to one dispatched run. A shared
+    // group would let one pull request cancel another.
+    expect(store).toContain("  group: store-validation-${{ github.ref }}\n");
+    expect(portable).toContain(
+      "  group: portable-validation-${{ github.event.pull_request.number || github.run_id }}\n",
+    );
 
     for (const job of splitWorkflowJobs(store).slice(1)) {
       const uploads = jobText(job)
@@ -279,6 +283,32 @@ describe("documentation-only pull requests skip heavy work", () => {
       expect(packages, job.name).toContain("if: failure()");
       expect(packages, job.name).toContain("retention-days: 7");
       expect(packages, job.name).toContain("store-output/*.msix");
+    }
+  });
+
+  it("keeps every verification step of both Store jobs", () => {
+    const required = {
+      x64: [
+        "./scripts/tests/store-package.Tests.ps1",
+        "./scripts/build-store.ps1 -Architecture x64",
+        "scripts/tests/store-core-smoke.mjs",
+        "./scripts/tests/store-wack.ps1",
+      ],
+      "arm64-lifecycle": [
+        "./scripts/tests/store-package.Tests.ps1",
+        "./scripts/tests/store-desktop.Tests.ps1",
+        "./scripts/tests/store-fixture-image.Tests.ps1",
+        "./scripts/build-store.ps1 -Architecture arm64",
+        "./scripts/tests/prepare-store-lifecycle.ps1",
+        "./scripts/tests/store-lifecycle.ps1",
+      ],
+    };
+    for (const job of splitWorkflowJobs(readWorkflow("store-validation.yml")).slice(1)) {
+      const text = jobText(job);
+      for (const command of required[job.name]) {
+        expect(text, job.name).toContain(command);
+      }
+      expect(text, job.name).not.toContain("continue-on-error");
     }
   });
 
