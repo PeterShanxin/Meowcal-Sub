@@ -1,4 +1,5 @@
-// Check the built static site without JavaScript, including nested guide routes.
+// Check the built static site without JavaScript, including nested guide routes, and
+// then the holiday decoration that a script adds.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -81,6 +82,44 @@ async function checkTurningHeadline(page, where) {
   );
 }
 
+/** Each theme shows on its days without covering, widening, or breaking the page. */
+async function checkHolidays(viewport) {
+  const context = await browser.newContext({ viewport });
+  for (const [day, theme] of [
+    ["2026-12-24", "christmas"],
+    ["2027-01-01", "newyear"],
+    ["2027-02-06", "lunar"],
+    ["2027-06-01", null],
+  ]) {
+    for (const id of Object.keys(PAGE_PATHS)) {
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      const where = `${pagePath(id, "en") || "/"} on ${day} at ${viewport.width}px`;
+      await page.goto(`${origin}${pagePath(id, "en")}?holiday=${day}`);
+      if (theme) await page.waitForSelector(`[data-holiday="${theme}"]`, { state: "attached" });
+      const seen = await page.evaluate(() => {
+        const { document, innerWidth, innerHeight } = globalThis;
+        const inLayer = (element) => Boolean(element?.closest("[data-holiday]"));
+        let covered = 0;
+        for (let x = 5; x < innerWidth; x += 20) {
+          for (let y = 5; y < innerHeight; y += 20) {
+            if (inLayer(document.elementFromPoint(x, y))) covered += 1;
+          }
+        }
+        return {
+          theme: document.querySelector("[data-holiday]")?.dataset.holiday ?? null,
+          wide: document.documentElement.scrollWidth > innerWidth,
+          covered,
+        };
+      });
+      assert.deepEqual({ ...seen, errors }, { theme, wide: false, covered: 0, errors: [] }, where);
+      await page.close();
+    }
+  }
+  await context.close();
+}
+
 let browser;
 let checked = 0;
 try {
@@ -151,6 +190,7 @@ try {
       await checkTurningHeadline(motionPage, `${relative} at ${width}px`);
     }
     await moving.close();
+    await checkHolidays({ width, height: 960 });
   }
 } finally {
   await browser?.close();

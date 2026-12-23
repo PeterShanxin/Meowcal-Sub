@@ -10,7 +10,8 @@ and Meowcal Sub 2 in English and Simplified Chinese:
 | Translate visible subtitles | `/guides/translate-hardcoded-subtitles/` | `/zh-CN/guides/translate-hardcoded-subtitles/` |
 | Choose an app               | `/compare/meowcal-sub-vs-sub-2/`         | `/zh-CN/compare/meowcal-sub-vs-sub-2/`         |
 
-It is static HTML with no client-side JavaScript. Each page carries its own title,
+It is static HTML that is complete without JavaScript. The only script adds the
+[holiday themes](#holiday-themes). Each page carries its own title,
 description, canonical URL, and language alternates. Product pages use
 `SoftwareApplication` structured data; guides use `WebPage`. `sitemap.xml`
 lists all eight pages.
@@ -67,6 +68,25 @@ lists all eight pages.
 - [`assets/`](assets/) holds what comes from the Sub 2 repository: its icon, its
   social preview, and `sub2-studio.png`.
 
+## Holiday themes
+
+[`assets/holiday/`](assets/holiday/) dresses the pages for Christmas (12 to 26
+December), New Year (27 December to 3 January) and Lunar New Year (a week before
+it to the Lantern Festival). [`holiday.js`](assets/holiday/holiday.js) decides
+from the visitor's own date, so the themes come and go every year without a
+deployment; its table of Lunar New Year dates runs to 2100. Outside those days a
+visitor downloads that one small file and nothing changes on the page.
+
+- Add `?holiday=2026-12-24` to any page to see it as on that day, or a time such
+  as `?holiday=2026-12-31T23:59:50` to watch the year change.
+- [`site.js`](assets/holiday/site.js) says where the scene stands and what snow
+  settles on here. The scene appears only where it covers no text or control, so
+  a new layout needs a look at its `perches`.
+- The other files are shared with the maintainer's other sites. Keep them the
+  same in each: change them once and copy them.
+- The theme takes no clicks, stands still for reduced motion, and removes itself
+  if any part of it fails.
+
 ## Build and preview
 
 ```powershell
@@ -77,8 +97,8 @@ python -m http.server 4173 --bind 127.0.0.1 --directory .local/site
 The build fails when a page references a file or route that the site does not
 contain. `npm run test:frontend` checks page metadata, language pairs, links,
 and anchors. The Pages workflow also runs Chromium at 390px and 1440px with
-JavaScript disabled, checks layout, images, and language switching, and uploads
-`site-browser-screenshots`. Run that check locally with:
+JavaScript disabled, checks layout, images, and language switching, then the
+holiday themes on simulated dates, and uploads `site-browser-screenshots`. Run that check locally with:
 
 ```powershell
 node scripts/site/build.mjs --out _site
