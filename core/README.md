@@ -192,21 +192,25 @@ subtitle translations on each eligible installed backend, sequentially. Setup
 and the first uncached offline `ready` use the same GGUF and prompts. The Core
 limits the comparison to 45 seconds. Each candidate first translates one
 unscored warm-up cue. Candidates must then finish both scored translations
-with plausible meaning and a clean stop. Automatic v3 admits candidates whose slower
-scored cue took at most 400 ms. It ranks them by worker CPU time in 25 ms
-bands, then private commit in 64 MiB bands, then latency. Missing resource
+with plausible meaning and a clean stop. The NPU goes first, and the comparison
+ends there if its slower scored cue took at most 400 ms. Automatic v4 admits
+candidates whose slower scored cue took at most 400 ms. It ranks them by worker
+CPU time in 25 ms bands, then private commit in 64 MiB bands, then latency. Missing resource
 measurements rank last in their dimension. If every successful trial exceeds
 400 ms, the fastest wins, with CPU preferred on a tie. The budget only scores
 calibration probes and never interrupts a live translation. Core logs each
-trial, the budget and the reason for its choice. The policy revision
-invalidates earlier measurements once.
+worker's load time, each trial, the budget, the reason for its choice and the
+total calibration time. The policy revision invalidates earlier measurements
+once.
 Low system headroom defers measurement. Compatibility selects CPU directly.
 
 The partition's `automatic-profile.v1.json` holds only the authored probe
-measurements. The cache key covers the policy revision, artifact pins, Core
-version, architecture, CPU capacity, Windows build, display adapters and their
-drivers, and the signed NPU component. A change triggers calibration at the next
-cold readiness check. A partial comparison can be retried after one hour.
+measurements. The cache key covers the policy revision, artifact pins,
+the Adreno allowlist, architecture, CPU capacity, Windows build, display
+adapters and their drivers, and the signed NPU component. A change triggers calibration at the next
+cold readiness check. A Core update alone does not: the new partition copies the
+newest matching result from another version of the same app. A partial
+comparison can be retried after one hour.
 Normal cached readiness verifies the selected worker with a real translation.
 Runtime corruption checks, the CPU latch and the NPU cooldown also apply after
 calibration. RAM figures are worker private commit, not total device memory.

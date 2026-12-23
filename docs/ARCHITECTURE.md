@@ -597,7 +597,8 @@ Shared contracts have one owner before parallel decomposition begins:
   serializes subtitle translation.
 - Automatic compares CPU, eligible GPU and optional signed Hexagon on authored
   subtitle translations. It persists the choice by model, runtime and device
-  fingerprint. Ordinary starts use the cached choice and verify worker health.
+  fingerprint, which carries over Core updates. Ordinary starts use the cached
+  choice and verify worker health.
   During Start, the app forwards calibration progress to Home through
   `engine-ready-progress`. Core reports trial measurements and cache hits on
   stderr, which the app captures in the session log. Compatibility remains CPU-only. The full selection and fallback contract is

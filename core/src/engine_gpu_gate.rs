@@ -24,6 +24,12 @@ const VALIDATED_ADAPTER_TOKENS: &[&str] = &["Adreno", "X1-85"];
 #[cfg(target_os = "windows")]
 const VALIDATED_DRIVER_VERSION: [u16; 4] = [31, 0, 148, 0];
 
+/// The Adreno allowlist, for keys that must change with it.
+#[cfg(target_os = "windows")]
+pub(crate) fn validated_adreno() -> String {
+    format!("{VALIDATED_ADAPTER_TOKENS:?} {VALIDATED_DRIVER_VERSION:?}")
+}
+
 // A GPU load on the validated host drove available memory from about 3 GB to
 // under 1 GB with tens of thousands of hard page-ins per second, and the loaded
 // engine holds about 1.8 GB including its GPU buffers (#107). The same host
