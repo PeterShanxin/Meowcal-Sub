@@ -276,12 +276,6 @@ impl Core {
         self.follow(stop)
     }
 
-    /// Follows a setup that `install_until` left running.
-    #[cfg(windows)]
-    pub fn finish(&mut self) -> Outcome {
-        self.follow(|_| false)
-    }
-
     fn follow(&mut self, stop: impl Fn(&str) -> bool) -> Outcome {
         const LIMIT: Duration = Duration::from_secs(45);
         let started = Instant::now();
