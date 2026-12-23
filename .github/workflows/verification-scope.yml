@@ -5,6 +5,10 @@
 # `true` for any event other than `pull_request`, so pushes to main and manual
 # runs always verify fully.
 #
+# `package` is `false` only when every changed path is documentation or on the
+# short list of paths that never enter the app package. An unlisted path counts
+# as part of the package, so a new directory builds until somebody lists it.
+#
 # Fail closed: a failed API call, a truncated file list (the files API caps at
 # 3000 paths), or an unexpected count fails this job instead of reporting
 # `full=false`. Callers gate on `needs.scope.result == 'success'`, and required
@@ -20,6 +24,9 @@ on:
       full:
         description: "'true' when the change set needs full verification."
         value: ${{ jobs.classify.outputs.full }}
+      package:
+        description: "'false' when no changed path can enter the app package."
+        value: ${{ jobs.classify.outputs.package }}
 
 permissions:
   contents: read
@@ -31,6 +38,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       full: ${{ steps.scope.outputs.full }}
+      package: ${{ steps.scope.outputs.package }}
     steps:
       - name: Decide whether full verification is required
         id: scope
@@ -48,6 +56,7 @@ jobs:
           # full suite regardless of what the merged pull request changed.
           if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
             echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "package=true" >> "$GITHUB_OUTPUT"
             echo "Push event: full verification required."
             exit 0
           fi
@@ -55,6 +64,19 @@ jobs:
           is_docs_only() {
             case "$1" in
               *.md|docs/*|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE.md|.github/pull_request_template.md|LICENSE|LICENSE-*|COPYING|COPYING.*|NOTICE|NOTICE.*)
+                return 0
+                ;;
+              *)
+                return 1
+                ;;
+            esac
+          }
+
+          # trusted-workflow-jobs.test.mjs fails if the app or a Store script
+          # starts to read one of these paths.
+          is_outside_package() {
+            case "$1" in
+              site/*|scripts/site/*|scripts/user-flows/*|extension/*|frontend-tests/*|config/maintainability-baseline.json|.github/workflows/pages.yml|.github/workflows/user-flows.yml|.github/workflows/extension.yml)
                 return 0
                 ;;
               *)
@@ -98,6 +120,7 @@ jobs:
           fi
 
           full=false
+          package=false
           while IFS=$'\t' read -r filename previous || [[ -n "${filename:-}" ]]; do
             for file in "$filename" "$previous"; do
               [[ -z "$file" ]] && continue
@@ -106,9 +129,14 @@ jobs:
               else
                 echo "full verification required by: $file"
                 full=true
-                break 2
+                if ! is_outside_package "$file"; then
+                  echo "can enter the package: $file"
+                  package=true
+                  break 2
+                fi
               fi
             done
           done < "$changed_files"
 
           echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "package=$package" >> "$GITHUB_OUTPUT"

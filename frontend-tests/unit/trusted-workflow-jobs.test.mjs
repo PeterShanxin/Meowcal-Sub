@@ -1,4 +1,6 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -246,14 +248,14 @@ describe("documentation-only pull requests skip heavy work", () => {
     expect(contents).toContain("previous_filename");
   });
 
-  it("builds Store packages unless the classifier positively reports documentation", () => {
+  it("builds Store packages unless the classifier positively rules the package out", () => {
     const jobs = splitWorkflowJobs(readWorkflow("store-validation.yml"));
     expect(jobs.map((job) => job.name)).toEqual(["scope", "x64", "arm64-lifecycle"]);
     expect(jobText(jobs[0])).toContain("uses: ./.github/workflows/verification-scope.yml");
     for (const job of jobs.slice(1)) {
       const text = jobText(job).replace(/\s+/g, " ");
       expect(text, job.name).toContain("needs: scope");
-      expect(text, job.name).toContain("!cancelled() && needs.scope.outputs.full != 'false'");
+      expect(text, job.name).toContain("!cancelled() && needs.scope.outputs.package != 'false'");
       expect(text, job.name).toContain(TRUSTED_ACTOR_IF);
     }
   });
@@ -363,6 +365,152 @@ describe("documentation-only pull requests skip heavy work", () => {
     expect(text).toContain("if: ${{ !cancelled() }}");
     expect(text).toContain("STAGE: ${{ needs.scope.outputs.full == 'false' && 'docs' || 'all' }}");
     expect(text).toContain('bash scripts/verify-linux.sh "$STAGE"');
+  });
+});
+
+const classifier = readWorkflow("verification-scope.yml");
+
+// The classifier runs only on hosted Ubuntu, so its script is executed there.
+describe.skipIf(process.platform === "win32")("changed-path classifier", () => {
+  function classify(files, { event = "pull_request", count = files.length } = {}) {
+    const directory = mkdtempSync(path.join(tmpdir(), "meowcal-scope-"));
+    try {
+      const output = path.join(directory, "output");
+      const listing = path.join(directory, "files");
+      writeFileSync(output, "");
+      writeFileSync(
+        listing,
+        files
+          .map((file) => [file].flat().concat("").slice(0, 2))
+          .map((row) => `${row.join("\t")}\n`)
+          .join(""),
+      );
+      const script = classifier
+        .slice(classifier.indexOf("        run: |\n") + 15)
+        .replace(/^ {10}/gm, "");
+      const result = spawnSync("bash", ["-c", `gh() { cat "$LISTING"; }\n${script}`], {
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH,
+          LISTING: listing,
+          GITHUB_OUTPUT: output,
+          GITHUB_EVENT_NAME: event,
+          GITHUB_REPOSITORY: "owner/repository",
+          PR_NUMBER: "1",
+          CHANGED_FILES_COUNT: String(count),
+        },
+      });
+      return { status: result.status, output: readFileSync(output, "utf8").trim().split("\n") };
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+  const verdict = (full, packaged) => ({
+    status: 0,
+    output: [`full=${full}`, `package=${packaged}`],
+  });
+
+  it("skips the package only when every path is known to stay out of it", () => {
+    expect(classify(["README.md", "docs/USAGE.md"])).toEqual(verdict(false, false));
+    expect(
+      classify([
+        "docs/user-flows/first-run.md",
+        "scripts/user-flows/capture.mjs",
+        "scripts/site/build.mjs",
+        "site/home.css",
+        "extension/src/content.js",
+        "frontend-tests/unit/site.test.mjs",
+        "config/maintainability-baseline.json",
+        ".github/workflows/pages.yml",
+      ]),
+    ).toEqual(verdict(true, false));
+  });
+
+  it.each([
+    "src/entries/main.ts",
+    "src/site/index.ts",
+    "src-tauri/src/lib.rs",
+    "src-tauri/extension/lib.rs",
+    "core/tests/setup.rs",
+    "core/Cargo.lock",
+    "services/feedback/markdown-contract.mjs",
+    "evals/subtitle-eval-v1.json",
+    "licenses/tencent-hy/License.txt",
+    "config/meowcal-core.lock.json",
+    "package.json",
+    "package-lock.json",
+    "vite.config.mts",
+    "scripts/build-store.ps1",
+    "scripts/tests/store-lifecycle.ps1",
+    "scripts/site-build.mjs",
+    ".github/workflows/store-validation.yml",
+    ".github/workflows/verification-scope.yml",
+    "a-new-directory/file.txt",
+    "Site/home.css",
+  ])("builds the package for %s, wherever it appears in the list", (file) => {
+    expect(classify([file])).toEqual(verdict(true, true));
+    expect(classify(["site/home.css", "README.md", file])).toEqual(verdict(true, true));
+    expect(classify([file, "site/home.css"])).toEqual(verdict(true, true));
+  });
+
+  it("builds the package when app code moves to or from a listed path", () => {
+    expect(classify([["site/moved.ts", "src/ui/moved.ts"]])).toEqual(verdict(true, true));
+    expect(classify([["src/ui/moved.ts", "site/moved.ts"]])).toEqual(verdict(true, true));
+  });
+
+  it("verifies everything outside pull requests and fails on an incomplete list", () => {
+    expect(classify([], { event: "push" })).toEqual(verdict(true, true));
+    for (const incomplete of [classify([]), classify(["site/home.css"], { count: 2 })]) {
+      expect(incomplete.status).toBe(1);
+      expect(incomplete.output).toEqual([""]);
+    }
+  });
+});
+
+describe("paths that skip the Store build", () => {
+  it("are read by neither the app nor the Store scripts", () => {
+    const patterns = classifier
+      .slice(classifier.indexOf("is_outside_package()"))
+      .match(/^ +(site\/.*)\)$/m)[1]
+      .split("|")
+      .map((pattern) => pattern.replace(/\*$/, ""));
+    expect(patterns).toContain("extension/");
+    // `site/` counts only where a path starts, so `website/` does not match.
+    const reference = new RegExp(
+      `(?<![\\w-])(?:\\.{1,2}[\\\\/])*(?:${patterns
+        .map((pattern) => pattern.replaceAll(".", "\\.").replaceAll("/", "[\\\\/]"))
+        .join("|")})`,
+    );
+    expect("../../site/home.css").toMatch(reference);
+
+    const sources = ["src", "src-tauri", "core"].flatMap((directory) =>
+      readdirSync(path.join(repositoryRoot, directory), { recursive: true, withFileTypes: true })
+        .filter(
+          (entry) => entry.isFile() && /\.(?:rs|ts|js|mjs|css|html|json|toml)$/.test(entry.name),
+        )
+        .map((entry) => path.join(entry.parentPath, entry.name))
+        .filter((file) => !/[\\/](?:target|gen|node_modules)[\\/]/.test(file)),
+    );
+    const scripts = readdirSync(path.join(repositoryRoot, "scripts"), {
+      recursive: true,
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .filter((file) =>
+        /^(?:(?:prepare-|sign-|build-|inspect-|new-)?store[-.]|package-build|fetch-meowcal-core|core-runtime-bundle|check-version-sync|verify-release-assets)/.test(
+          path.basename(file),
+        ),
+      );
+    expect(sources.length).toBeGreaterThan(100);
+    expect(scripts.length).toBeGreaterThan(10);
+    for (const file of [...sources, ...scripts, path.join(repositoryRoot, "vite.config.mts")]) {
+      const lines = readFileSync(file, "utf8").split("\n");
+      expect(
+        lines.filter((line) => reference.test(line)),
+        path.relative(repositoryRoot, file),
+      ).toEqual([]);
+    }
   });
 });
 

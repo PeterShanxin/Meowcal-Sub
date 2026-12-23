@@ -17,8 +17,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
-# Documentation-only pull requests skip both builds. A failed classification
-# still builds, so an unknown change set is never treated as documentation.
+# Pull requests that cannot change the package skip both builds. A failed
+# classification still builds, so an unknown change set is never skipped.
 jobs:
   scope:
     name: Classify verification scope
@@ -27,7 +27,7 @@ jobs:
   x64:
     needs: scope
     if: >-
-      !cancelled() && needs.scope.outputs.full != 'false' &&
+      !cancelled() && needs.scope.outputs.package != 'false' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow')
     runs-on: windows-2025
@@ -108,7 +108,7 @@ jobs:
   arm64-lifecycle:
     needs: scope
     if: >-
-      !cancelled() && needs.scope.outputs.full != 'false' &&
+      !cancelled() && needs.scope.outputs.package != 'false' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       (github.actor == 'PeterShanxin' || github.actor == 'ianmeowmeow')
     runs-on: windows-11-arm
