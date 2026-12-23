@@ -7,6 +7,7 @@ import { overFilm, film, DESKTOP, DESKTOP_SCALE, LINE, REGION } from "../scene.m
 
 const WINDOW = { width: 680, height: 500 };
 const MODEL_BYTES = 1_133_080_512;
+const NPU_BYTES = 112_588_240;
 const SETUP_DONE = { "meowcal.setupAcknowledged": "true" };
 const TOURS_SEEN = {
   ...SETUP_DONE,
@@ -65,6 +66,8 @@ const MODEL_LINES = [
 const modelLine = (percent, seconds) =>
   `Model: ${percent}% (ETA: ${seconds}s) [bytes:${Math.round((MODEL_BYTES * percent) / 100)}]`;
 const VERIFIED_LINES = [...MODEL_LINES, modelLine(99, 1), "Verifying the HY-MT model..."];
+const SAMPLE_LINE = "Warming up and checking a sample translation...";
+const INSTALLED_LINES = [...VERIFIED_LINES, SAMPLE_LINE, "Local Translation Engine verified."];
 
 const setupScreen =
   (lines, options = {}) =>
@@ -74,12 +77,20 @@ const setupScreen =
     return app.picture();
   };
 
-/** An install that Core stopped with `error` after reporting `lines`. */
-const setupProblem = (lines, error) => async (c) => {
+/**
+ * An install that Core stopped with `error` after reporting `lines`. The native
+ * side puts `CORE_` and Core's code before Core's message, which starts with the
+ * same code.
+ */
+const setupProblem = (lines, error, options) => async (c) => {
   let stop;
   const stopped = new Promise((_, reject) => (stop = () => reject(error)));
   stopped.catch(() => {});
-  const app = await installing(c, { lines, answers: { wizard_install_engine: () => stopped } });
+  const app = await installing(c, {
+    ...options,
+    lines,
+    answers: { ...options?.answers, wizard_install_engine: () => stopped },
+  });
   stop();
   await app.page.locator(".error-box").waitFor();
   return app.picture();
@@ -267,7 +278,9 @@ export const screens = {
     return app.picture();
   },
   "settings-unavailable": async (c) => {
-    const app = await setup(c, { answers: { get_settings: fail("SETTINGS_UNAVAILABLE") } });
+    const app = await setup(c, {
+      answers: { get_settings: fail("Application startup timed out while loading settings") },
+    });
     await app.page.locator(".error-box").waitFor();
     return app.picture();
   },
@@ -293,7 +306,7 @@ export const screens = {
             runtimeBundled: true,
             runtimeBytes: null,
             verified: false,
-            accelerationBytes: 113_000_000,
+            accelerationBytes: NPU_BYTES,
           }),
         },
       })
@@ -303,9 +316,11 @@ export const screens = {
   engine: setupScreen(ENGINE_LINES),
   model: setupScreen([...MODEL_LINES, modelLine(42, 168)]),
   verify: setupScreen(VERIFIED_LINES),
-  "engine-check": setupScreen([
-    ...VERIFIED_LINES,
-    "Warming up and checking a sample translation...",
+  "engine-check": setupScreen([...VERIFIED_LINES, SAMPLE_LINE]),
+  "engine-measure": setupScreen([
+    ...INSTALLED_LINES,
+    "Checking Automatic translation performance...",
+    "Automatic trial: 1/2",
   ]),
   "all-done": async (c) => {
     const app = await installing(c, {
@@ -344,10 +359,9 @@ export const screens = {
   },
   "npu-skipped": setupScreen(
     [
-      ...VERIFIED_LINES,
+      ...INSTALLED_LINES,
       "Downloading the optional Snapdragon translation runtime...",
       "The existing translation runtime is ready; Snapdragon acceleration is unavailable.",
-      "Warming up and checking a sample translation...",
     ],
     {
       answers: {
@@ -356,34 +370,42 @@ export const screens = {
           runtimeBundled: true,
           runtimeBytes: null,
           verified: false,
-          accelerationBytes: 113_000_000,
+          accelerationBytes: NPU_BYTES,
         }),
       },
     },
   ),
   "pc-unsupported": setupProblem(
     ENGINE_LINES.slice(0, 1),
-    "CORE_INSTALL_FAILED: ENGINE_INCOMPATIBLE: at least 8 GB of memory is required",
+    "CORE_ENGINE_INCOMPATIBLE: ENGINE_INCOMPATIBLE: at least 8 GB RAM is required",
   ),
   "disk-full": setupProblem(
     ENGINE_LINES.slice(0, 1),
-    "CORE_INSTALL_FAILED: ENGINE_DISK_SPACE: at least 3.0 GB free is required",
+    "CORE_ENGINE_DISK_SPACE: ENGINE_DISK_SPACE: at least 3.0 GB free is required",
   ),
-  "core-missing": setupProblem([], "CORE_EXECUTABLE_MISSING: meowcal-core.exe was not found"),
+  // Without its file, Core is never registered, and every command that needs it fails.
+  "core-missing": setupProblem([], "CORE_NOT_REGISTERED", {
+    settings: {},
+    answers: {
+      get_subtitle_languages: fail("CORE_NOT_REGISTERED"),
+      get_ocr_languages: fail("CORE_NOT_REGISTERED"),
+      wizard_downloads: () => null,
+    },
+  }),
   "no-network": setupProblem(
     [...MODEL_LINES, "Model download trying another source."],
-    "CORE_INSTALL_FAILED: ENGINE_DOWNLOAD_REQUEST: Model from www.modelscope.cn: connection failed",
+    "CORE_ENGINE_DOWNLOAD_REQUEST: ENGINE_DOWNLOAD_REQUEST: Model from www.modelscope.cn: connection failed",
   ),
   damaged: setupProblem(
     VERIFIED_LINES,
-    "CORE_INSTALL_FAILED: ENGINE_MODEL_INTEGRITY_MISMATCH: the file does not match",
+    "CORE_ENGINE_MODEL_INTEGRITY_MISMATCH: ENGINE_MODEL_INTEGRITY_MISMATCH: retry Install / Repair",
   ),
   "pack-failed": async (c) => {
     const app = await installing(c, {
       ...wantsRussian(c),
       answers: installed(c, {
         install_recognition_pack: fail(
-          "ENGINE_DOWNLOAD_REQUEST: Recognition pack from www.modelscope.cn: connection failed",
+          "CORE_ENGINE_DOWNLOAD_REQUEST: ENGINE_DOWNLOAD_REQUEST: Recognition pack from www.modelscope.cn: connection failed",
         ),
       }),
     });
@@ -391,8 +413,13 @@ export const screens = {
     return app.picture();
   },
   "engine-failed": (c) =>
-    afterInstall(c, { refresh_engine_status: () => ({ phase: "error", serviceRunning: false }) }),
-  "sample-failed": (c) => afterInstall(c, { wizard_test_translation: () => ({}) }),
+    afterInstall(c, {
+      wizard_start_service: fail(
+        "CORE_ENGINE_ERROR: HY-MT runtime did not become ready within 90 seconds",
+      ),
+    }),
+  "sample-failed": (c) =>
+    afterInstall(c, { wizard_test_translation: fail("ENGINE_SAMPLE_TRANSLATION_FAILED") }),
 
   // Home for the first time
   "tour-areas-1": tour(AREAS_TOUR, 1),
@@ -414,8 +441,8 @@ export const screens = {
   "needs-repair": homeScreen({
     answers: {
       feedback_preview: () => PENDING,
-      get_engine_status: () => ({ phase: "damaged", supportCode: "CORE_ASSETS_UNVERIFIED" }),
-      refresh_engine_status: () => ({ phase: "damaged", supportCode: "CORE_ASSETS_UNVERIFIED" }),
+      get_engine_status: () => ({ phase: "notInstalled", serviceRunning: false }),
+      refresh_engine_status: () => ({ phase: "notInstalled", serviceRunning: false }),
     },
   }),
 
@@ -448,10 +475,10 @@ export const screens = {
       make_engine_ready: () => PENDING,
     });
     await app.listens("engine-ready-progress");
-    await app.emit("engine-ready-progress", "Automatic trial: 1/3");
+    await app.emit("engine-ready-progress", "Automatic trial: 1/2");
     await app.sees("Testing translation performance · option {part} of {total}", {
       part: 1,
-      total: 3,
+      total: 2,
     });
     return app.picture();
   },
@@ -461,7 +488,7 @@ export const screens = {
         offer: true,
         canDownload: true,
         canCalibrate: false,
-        downloadBytes: 113_000_000,
+        downloadBytes: NPU_BYTES,
         selected: null,
       }),
     });
@@ -472,7 +499,7 @@ export const screens = {
     const app = await overlay(c);
     await app.emit("overlay-preparation-failed", {
       requestId: "flow",
-      message: "Local translation engine is not ready",
+      message: "The local translation engine is not ready yet.",
     });
     await islandShows(app, "failed");
     return onFilm(c, app);
@@ -535,7 +562,7 @@ export const screens = {
     await app.emit("capture-status", {
       sessionId: 1,
       isError: true,
-      message: "Text recognition is not responding",
+      message: "Text recognition is not responding. Return to Home and restart translation.",
       faultCode: "OCR_FAILED",
     });
     await islandShows(app, "interrupted");

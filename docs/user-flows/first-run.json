@@ -384,6 +384,20 @@
       "code": ["src/ui/setup-progress.ts"]
     },
     {
+      "id": "engine-measure",
+      "stage": "install",
+      "title": {
+        "en": "Testing the speed",
+        "zh": "测速"
+      },
+      "note": {
+        "en": "Core tries the processor and the graphics card, keeps the faster one, and saves the result. It takes 45 seconds at most.",
+        "zh": "内核分别用处理器和显卡试一遍，留下更快的，并记住结果。最多 45 秒。"
+      },
+      "shot": "app",
+      "code": ["core/src/automatic_service.rs", "src/ui/setup-progress.ts"]
+    },
+    {
       "id": "all-done",
       "stage": "install",
       "title": {
@@ -461,8 +475,8 @@
         "zh": "NPU 加速装不上"
       },
       "note": {
-        "en": "Setup goes on without it.",
-        "zh": "跳过它，设置继续。"
+        "en": "The model is already installed. Setup goes on without the NPU files.",
+        "zh": "模型已经装好。跳过 NPU 组件，设置继续。"
       },
       "shot": "app",
       "code": ["src/ui/setup-plan.ts"]
@@ -517,11 +531,11 @@
         "zh": "内核被杀毒软件删了"
       },
       "note": {
-        "en": "Trying again cannot bring the file back.",
-        "zh": "重试找不回这个文件。"
+        "en": "Core also supplies the languages, so both pickers on the Languages page are already disabled. Trying again cannot bring the file back.",
+        "zh": "语言列表也由内核提供，所以前面「语言」那页的两个选择框已经是灰的。重试找不回这个文件。"
       },
       "shot": "app",
-      "code": ["src-tauri/src/core_client_config.rs", "src/ui/error-copy.ts"]
+      "code": ["src-tauri/src/core_client.rs", "src/ui/error-copy.ts"]
     },
     {
       "id": "no-network",
@@ -545,8 +559,8 @@
         "zh": "下载的文件不对"
       },
       "note": {
-        "en": "The checksum does not match on either site, for example when a login page replaced the file. The file is deleted, so the download starts again.",
-        "zh": "两个下载源的文件校验都对不上，比如被网络登录页顶替了。坏文件会删掉，得从头下载。"
+        "en": "The checksum does not match on either site. The file is deleted, so the download starts again.",
+        "zh": "两个下载源的文件校验都对不上。坏文件会删掉，得从头下载。"
       },
       "shot": "app",
       "code": ["src/ui/error-copy.ts"]
@@ -573,8 +587,8 @@
         "zh": "引擎启动不了"
       },
       "note": {
-        "en": "Every download is complete, but the engine is not ready.",
-        "zh": "东西都下完了，引擎却没有就绪。"
+        "en": "The engine answered during the installation, but does not start again. If it already fails during the installation, the page shows only the general sentence.",
+        "zh": "安装时引擎还有反应，再启动却起不来。要是安装时就起不来，页面只会写那句通用的「设置未能完成」。"
       },
       "shot": "app",
       "code": ["src/ui/meowcal-setup.ts"]
@@ -755,8 +769,8 @@
         "zh": "引擎需要修复"
       },
       "note": {
-        "en": "Engine files are missing or damaged at a later start.",
-        "zh": "之后再打开时，引擎文件缺失或损坏。"
+        "en": "Engine files are missing at a later start.",
+        "zh": "之后再打开时，引擎文件不见了。"
       },
       "shot": "app",
       "code": ["src/ui/home-state.ts"]
@@ -797,8 +811,8 @@
         "zh": "加载模型"
       },
       "note": {
-        "en": "The first start also measures which processor is fastest, so it takes longer.",
-        "zh": "第一次开始还要测哪种处理器最快，所以更久。"
+        "en": "Right after setup the engine is still running, so this passes quickly. It can take this long when the app was closed and opened again.",
+        "zh": "刚设置完时引擎还开着，这一步很快就过。关掉应用再打开，才可能等这么久。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay-island.js"]
@@ -891,12 +905,12 @@
       "id": "measuring",
       "stage": "watch",
       "title": {
-        "en": "Home during the first start",
-        "zh": "第一次开始时的首页"
+        "en": "Home during a speed test",
+        "zh": "正在测速时的首页"
       },
       "note": {
-        "en": "Home names the option being measured.",
-        "zh": "首页写着正在测第几个方案。"
+        "en": "Only when setup could not finish the speed test, or after a Core update. Home names the option being tested.",
+        "zh": "只有设置时没测完，或者内核更新过，才会在这里测。首页写着正在测第几个方案。"
       },
       "shot": "app",
       "code": ["src/ui/setup-progress.ts"]
@@ -937,8 +951,8 @@
         "zh": "自动找字幕"
       },
       "note": {
-        "en": "No area to draw. The spinner stops after 30 seconds without a find.",
-        "zh": "不用框。30 秒还没找到，转圈会停。"
+        "en": "No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find.",
+        "zh": "不用框。只找原字幕语言那种文字。30 秒还没找到，转圈会停。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay-island.js"]
@@ -993,8 +1007,8 @@
         "zh": "一直没有译文"
       },
       "note": {
-        "en": "Wrong original language, protected video or a badly placed box all look like this. Home gives no hint.",
-        "zh": "原字幕语言选错、视频受保护、框的位置不对，看到的都是这个画面，首页没有任何提示。"
+        "en": "Protected video, a badly placed box, or subtitles in a script that the chosen language’s reader cannot read all look like this. Home gives no hint.",
+        "zh": "视频受保护、框的位置不对，或者字幕的文字是当前识别器不认识的，看到的都是这个画面，首页没有任何提示。"
       },
       "shot": "app",
       "code": ["src/ui/home-state.ts", "src/scripts/overlay-island.js"]
@@ -1269,11 +1283,20 @@
     },
     {
       "from": "engine-check",
-      "to": "all-done",
+      "to": "engine-measure",
       "kind": "main",
       "when": {
         "en": "The engine answers",
         "zh": "引擎有反应了"
+      }
+    },
+    {
+      "from": "engine-measure",
+      "to": "all-done",
+      "kind": "main",
+      "when": {
+        "en": "The test ends",
+        "zh": "测完"
       }
     },
     {
@@ -1821,8 +1844,8 @@
       "to": "measuring",
       "kind": "option",
       "when": {
-        "en": "Looks at Home meanwhile",
-        "zh": "这时看一眼首页"
+        "en": "Setup saved no speed result",
+        "zh": "设置时没存下测速结果"
       }
     },
     {

@@ -37,6 +37,7 @@ flowchart TB
     model["Downloading the model"]
     verify["Checking the download"]
     engine_check["Trying the engine"]
+    engine_measure["Testing the speed"]
     all_done["All done, still working"]
     ready["Ready to watch"]
     waiting_data["The download stalls"]
@@ -77,7 +78,7 @@ flowchart TB
     select_enter["A suggested box"]
     select_screens["Two screens"]
     too_small["The box is too small"]
-    measuring["Home during the first start"]
+    measuring["Home during a speed test"]
     npu_offer["Snapdragon: use acceleration?"]
     start_failed["Translation cannot start"]
     finding["Looking for subtitles"]
@@ -115,7 +116,8 @@ flowchart TB
   engine ==>|"A few seconds later"| model
   model ==>|"The download reaches 100%"| verify
   verify ==>|"The file is correct"| engine_check
-  engine_check ==>|"The engine answers"| all_done
+  engine_check ==>|"The engine answers"| engine_measure
+  engine_measure ==>|"The test ends"| all_done
   all_done ==>|"The sample translation comes back"| ready
   ready ==>|"Clicks Open app"| tour_areas_1
   engine -.->|"Memory or Windows is below the minimum"| pc_unsupported
@@ -176,7 +178,7 @@ flowchart TB
   select_screens -->|"Presses Esc and moves the app window"| home
   select -.->|"Draws a tiny box"| too_small
   too_small -->|"Draws again"| selected
-  preparing -->|"Looks at Home meanwhile"| measuring
+  preparing -->|"Setup saved no speed result"| measuring
   preparing -->|"Snapdragon PC without the NPU files"| npu_offer
   npu_offer -->|"Downloads or skips"| preparing
   measuring -->|"The measurement ends"| started
@@ -219,20 +221,21 @@ flowchart TB
 | `model` | Downloading the model | 下载模型 | app | 1.13 GB. This is the longest wait of the first run. |
 | `verify` | Checking the download | 校验下载 | app | Core compares the whole file with its published checksum. |
 | `engine-check` | Trying the engine | 试运行引擎 | app | Core loads the model for the first time. |
+| `engine-measure` | Testing the speed | 测速 | app | Core tries the processor and the graphics card, keeps the faster one, and saves the result. It takes 45 seconds at most. |
 | `all-done` | All done, still working | 全部完成，但还没结束 | app | Every row says Done while the app starts the engine and runs a sample translation. Nothing on the page says so. |
 | `ready` | Ready to watch | 可以开始观看了 | app | Shows a sample translated on this PC, and asks to share usage statistics. |
 | `waiting-data` | The download stalls | 下载卡住 | app | No data has arrived for a while. The percentage goes away. |
 | `backup-source` | Switching to the backup source | 换备用下载源 | app | Hugging Face cannot be reached or is much slower, so Core uses ModelScope. |
 | `pack-download` | Downloading a subtitle pack | 下载字幕包 | app | Packs come after the model. |
-| `npu-skipped` | NPU acceleration unavailable | NPU 加速装不上 | app | Setup goes on without it. |
+| `npu-skipped` | NPU acceleration unavailable | NPU 加速装不上 | app | The model is already installed. Setup goes on without the NPU files. |
 | `stats-on` | Statistics sharing on | 同意分享统计 | app | The app asks once. The Store version does not ask yet. |
 | `pc-unsupported` | The PC does not meet the requirements | 电脑不满足要求 | app | Less than 8 GB of memory, or Windows older than 10 22H2. The page does not name the cause, and Try again cannot help. |
 | `disk-full` | Not enough disk space | 磁盘空间不够 | app | Core needs 3 GB free. The page shows the code but not the amount. |
-| `core-missing` | An antivirus removed Core | 内核被杀毒软件删了 | app | Trying again cannot bring the file back. |
+| `core-missing` | An antivirus removed Core | 内核被杀毒软件删了 | app | Core also supplies the languages, so both pickers on the Languages page are already disabled. Trying again cannot bring the file back. |
 | `no-network` | No network | 断网 | app | Both sites failed. The page names the last one. Try again continues from the downloaded part. |
-| `damaged` | The download is damaged | 下载的文件不对 | app | The checksum does not match on either site, for example when a login page replaced the file. The file is deleted, so the download starts again. |
+| `damaged` | The download is damaged | 下载的文件不对 | app | The checksum does not match on either site. The file is deleted, so the download starts again. |
 | `pack-failed` | A subtitle pack fails | 字幕包下载失败 | app | The model is already installed. The user can retry or skip this pack. |
-| `engine-failed` | The engine does not start | 引擎启动不了 | app | Every download is complete, but the engine is not ready. |
+| `engine-failed` | The engine does not start | 引擎启动不了 | app | The engine answered during the installation, but does not start again. If it already fails during the installation, the page shows only the general sentence. |
 | `sample-failed` | The sample translation fails | 示例翻译失败 | app | The engine runs but returns no usable translation. |
 | `tour-areas-1` | Tour 1, page 1: add an area | 介绍一，第 1 页：加区域 | app | Two tours open by themselves before the first translation, seven pages in total. |
 | `tour-areas-2` | Tour 1, page 2: keep translations together | 介绍一，第 2 页：合并译文 | app | Explains how to combine two translations. The user has not seen one yet. |
@@ -245,22 +248,22 @@ flowchart TB
 | `home-find` | Home with automatic finding on | 首页，已打开自动找字幕 | app | The main button becomes Start translation. |
 | `reader-offer` | The new language needs a pack | 换的语言需要字幕包 | app | Asked only when the user changes the original language on Home. |
 | `reader-missing` | Home without the pack | 没装字幕包的首页 | app | Languages with no other reader cannot start. |
-| `needs-repair` | The engine needs a repair | 引擎需要修复 | app | Engine files are missing or damaged at a later start. |
+| `needs-repair` | The engine needs a repair | 引擎需要修复 | app | Engine files are missing at a later start. |
 | `select` | Draw a box around the subtitles | 框住字幕 | app | The screen dims over a still picture of the video. |
 | `selected` | The box is ready | 框好了 | app | The box can still be moved or resized. |
-| `preparing` | Loading the model | 加载模型 | app | The first start also measures which processor is fastest, so it takes longer. |
+| `preparing` | Loading the model | 加载模型 | app | Right after setup the engine is still running, so this passes quickly. It can take this long when the app was closed and opened again. |
 | `started` | Translation starts | 翻译开始 | app | The island shows the language pair for about two seconds. |
 | `waiting` | Waiting for a subtitle | 等第一句字幕 | app | Stays until the next subtitle is read. |
 | `first-translation` | The first translated subtitle | 第一句译文 | app | The first run is complete. |
 | `select-enter` | A suggested box | 建议选框 | app | Enter places a box near the bottom of the screen. |
 | `select-screens` | Two screens | 有两块屏幕 | app | Only the screen that holds the app window is dimmed. |
 | `too-small` | The box is too small | 框太小 | app | The user draws again. |
-| `measuring` | Home during the first start | 第一次开始时的首页 | app | Home names the option being measured. |
+| `measuring` | Home during a speed test | 正在测速时的首页 | app | Only when setup could not finish the speed test, or after a Core update. Home names the option being tested. |
 | `npu-offer` | Snapdragon: use acceleration? | 骁龙电脑：要不要加速 | app | Asked at the first start when setup did not install the NPU files. |
 | `start-failed` | Translation cannot start | 开始不了 | app | The island stays on the video. Its only button leaves and opens the repair. |
-| `finding` | Looking for subtitles | 自动找字幕 | app | No area to draw. The spinner stops after 30 seconds without a find. |
+| `finding` | Looking for subtitles | 自动找字幕 | app | No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find. |
 | `found` | Found and translated | 找到并翻译 | app | The found line is translated at once. |
 | `yellow-border` | Windows 10: a yellow border | Windows 10：屏幕有黄框 | app | Home explains the border once. |
 | `slow` | Translation is slow | 翻译太慢 | app | Two slow lines out of five bring up this notice. |
-| `nothing-read` | Nothing is ever read | 一直没有译文 | app | Wrong original language, protected video or a badly placed box all look like this. Home gives no hint. |
+| `nothing-read` | Nothing is ever read | 一直没有译文 | app | Protected video, a badly placed box, or subtitles in a script that the chosen language’s reader cannot read all look like this. Home gives no hint. |
 | `reader-stopped` | Recognition stops | 识别中断 | app | The button leaves the session and opens the repair. |
