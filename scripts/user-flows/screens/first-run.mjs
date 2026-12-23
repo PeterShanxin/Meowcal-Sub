@@ -312,7 +312,8 @@ export const screens = {
   ready: async (c) => (await atReady(c)).picture(),
   "stats-on": async (c) => {
     const app = await atReady(c);
-    await app.page.locator("#usage-switch").check();
+    await app.page.locator("#usage-switch").click();
+    await app.page.locator("#usage-switch:checked:enabled").waitFor();
     return app.picture();
   },
   "waiting-data": setupScreen([
@@ -407,6 +408,7 @@ export const screens = {
   "reader-missing": homeScreen({ settings: { sourceLanguage: "ru" } }),
   "needs-repair": homeScreen({
     answers: {
+      feedback_preview: () => PENDING,
       get_engine_status: () => ({ phase: "damaged", supportCode: "CORE_ASSETS_UNVERIFIED" }),
       refresh_engine_status: () => ({ phase: "damaged", supportCode: "CORE_ASSETS_UNVERIFIED" }),
     },

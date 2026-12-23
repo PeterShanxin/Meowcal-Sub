@@ -124,6 +124,18 @@ function Wait-Page([string]$Before) {
     }
 }
 
+# A second run would skip the language page and offer to repair the first install.
+function Reset-Installation {
+    $entries = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+        Where-Object { $_.GetValue('DisplayName') -eq 'Meowcal Sub' }
+    foreach ($entry in $entries) {
+        $uninstaller = $entry.GetValue('UninstallString').Trim('"')
+        Start-Process $uninstaller '/S'
+        [void](Wait-Until -What 'the uninstaller' { -not (Test-Path $entry.PSPath) })
+    }
+    Remove-Item 'HKCU:\Software\PeterShanxin\Meowcal Sub' -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 function Save-Pages([string]$Language, [string]$Choice) {
     $folder = (New-Item -ItemType Directory -Force (Join-Path $Out $Language)).FullName
     $process = Start-Process $Setup -PassThru
@@ -152,5 +164,6 @@ function Save-Pages([string]$Language, [string]$Choice) {
 }
 
 Save-Pages 'en' 'English'
+Reset-Installation
 Save-Pages 'zh' 'Chinese|中文'
 Write-Host "Saved the installer pages to $Out."

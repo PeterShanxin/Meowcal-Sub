@@ -96,3 +96,15 @@ jobs:
             .local/user-flows/look/
           retention-days: 7
           if-no-files-found: ignore
+
+      # TEMPORARY, removed before review: the author's sandbox reads job logs only.
+      - name: Print the pictures
+        if: ${{ !cancelled() }}
+        run: |
+          cd .local/user-flows
+          node -e '
+            const sharp = require("sharp"); const fs = require("fs");
+            (async () => { for (const f of fs.readdirSync("look")) if (f.endsWith(".png"))
+              { await sharp("look/" + f).webp({ quality: 80 }).toFile("look/" + f.replace(".png", ".webp")); fs.rmSync("look/" + f); } })()'
+          tar -cf pictures.tar --exclude='*.small.webp' canvas/images look shots/manifest.json
+          echo "BEGIN-PICTURES"; base64 -w 8000 pictures.tar; echo "END-PICTURES"
