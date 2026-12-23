@@ -200,10 +200,11 @@ fn waiting_status_timeout_does_not_interrupt_the_active_request() {
     let owner_slot = slot.clone();
     let owner_completed = active_completed.clone();
     let (locked, wait_until_locked) = std::sync::mpsc::channel();
+    let (finish, wait_until_finished) = std::sync::mpsc::channel::<()>();
     let owner = std::thread::spawn(move || {
         let _guard = owner_slot.lock().expect("active request owns its slot");
         locked.send(()).expect("signal acquired slot");
-        std::thread::sleep(Duration::from_millis(150));
+        let _ = wait_until_finished.recv();
         owner_completed.store(true, Ordering::SeqCst);
     });
     wait_until_locked
@@ -222,6 +223,7 @@ fn waiting_status_timeout_does_not_interrupt_the_active_request() {
 
     assert_eq!(error, "CORE_REQUEST_TIMEOUT: status");
     assert!(!active_completed.load(Ordering::SeqCst));
+    finish.send(()).expect("active request is still running");
     owner
         .join()
         .expect("active request should continue normally");
