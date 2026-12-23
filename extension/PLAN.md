@@ -2,7 +2,7 @@
 
 **Verdict: worth building.** The extension takes the picture, and the Core that
 is already on the computer reads and translates it. A prototype does this in
-Chromium with the real Core reader. The first version should come with the
+Chromium on Windows and Linux with the real Core reader. The first version should come with the
 desktop installer, not with an installer of its own.
 
 ## 1. Starting Core from the browser
@@ -35,7 +35,7 @@ in the x64 installer. Users of the desktop app only add the extension.
 
 | Way                                                                                                             | Permission warning                              | Measured in the cloud           | Limits                                                            |
 | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------- | ----------------------------------------------------------------- |
-| Draw the `<video>` on a canvas                                                                                  | None                                            | 34 ms from picture to program   | Not for a video that another address serves without permission    |
+| Draw the `<video>` on a canvas                                                                                  | None                                            | 27 ms from picture to program   | Not for a video that another address serves without permission    |
 | [`tabCapture`](https://developer.chrome.com/docs/extensions/reference/api/tabCapture)                           | "Read and change all your data on all websites" | 30 pictures a second, 59 ms old | Also sees our own translation, and only as sharp as on the screen |
 | [`captureVisibleTab`](https://developer.chrome.com/docs/extensions/reference/api/tabs#method-captureVisibleTab) | None with `activeTab`                           | 14 to 18 ms                     | Two pictures a second                                             |
 | `getDisplayMedia`                                                                                               | A window chooser each time                      | Not tried                       | The user has to choose the tab again for every session            |
@@ -117,19 +117,20 @@ appears over the video. The desktop app should link back from its Home page.
 
 ## 7. Speed
 
-1178 × 230 pixels, 35 subtitles over a moving scene, Linux with four cores of a
-Xeon at 2.1 GHz. The reader is Core 0.3.7 built from source. As in the desktop
-app, it gets four threads when a GPU translates and two when the CPU does.
+1178 × 230 pixels, 35 subtitles over a moving scene, on two rented computers with
+four cores each. Windows runs the released Core 0.3.7, Linux the same version
+built from source. The reader has two threads, as in the desktop app when the CPU
+translates.
 
-| Median / 95 % in ms                             | Four threads | Two threads |
-| ----------------------------------------------- | -----------: | ----------: |
-| Subtitle appears until its translation is shown |    417 / 550 |   467 / 733 |
-| of that, browser to program                     |      34 / 38 |     34 / 42 |
-| of that, Core reads the picture                 |    229 / 265 |   321 / 385 |
-| Core reads the same pictures without a browser  |    215 / 265 |   332 / 373 |
+| Median / 95 % in ms                             |   Windows |     Linux |
+| ----------------------------------------------- | --------: | --------: |
+| Subtitle appears until its translation is shown | 350 / 500 | 467 / 733 |
+| of that, browser to program                     |   27 / 30 |   34 / 42 |
+| of that, Core reads the picture                 | 190 / 234 | 321 / 385 |
+| Core reads the same pictures without a browser  | 190 / 248 | 332 / 373 |
 
 **The translation here is a stand-in that answers at once.** Core's translation
-runs on Windows only. On two real computers it needs a median of
+needs Windows and a model. On two real computers it needs a median of
 [55 to 61 ms on a GPU, 194 to 240 ms on a CPU](../docs/evidence/2026-12-18-nuc-core.md),
 and [about 220 ms on an NPU](../docs/evidence/2026-12-17-core-readiness-and-memory.md).
 Those times come on top. The rest of the first row is waiting for the next

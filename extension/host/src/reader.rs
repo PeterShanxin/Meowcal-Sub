@@ -129,7 +129,7 @@ fn to_bgra(frame: &Frame) -> Option<Vec<u8>> {
     if pixels.is_empty() || pixels.len() as u64 != expected || !fits {
         return None;
     }
-    for pixel in pixels.chunks_exact_mut(4) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
     Some(pixels)

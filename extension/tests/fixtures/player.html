@@ -60,13 +60,12 @@
     const english = track("lines.en.vtt", "en", "English", true);
 
     // In `burned.webm` the subtitles are part of the picture. `foreign` is another origin.
-    const pages = {
-      "?bare": () => load("", "first"),
-      "?burned": () => load("", "first", "", "burned.webm"),
-      "?foreign": () => load("", "first", "", `http://localhost:${location.port}/burned.webm`),
-    };
-    if (pages[location.search]) pages[location.search]();
-    else load(english + track("lines.ja.vtt", "ja", "日本語"), "first");
+    const kind = location.search;
+    if (kind === "?bare") load("", "first");
+    else if (kind === "?burned") load("", "first", "", "burned.webm");
+    else if (kind === "?foreign") {
+      load("", "first", "", `http://localhost:${location.port}/burned.webm`);
+    } else load(english + track("lines.ja.vtt", "ja", "日本語"), "first");
     document.getElementById("fullscreen").onclick = () => player.requestFullscreen();
     document.getElementById("swap").onclick = () =>
       load(track("other.en.vtt", "en", "English"), "second", "autoplay");
