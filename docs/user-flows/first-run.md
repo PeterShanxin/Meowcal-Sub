@@ -206,7 +206,7 @@ flowchart TB
 | `store` | Microsoft Store | 微软商店 | mockup | The Store version has no SmartScreen warning and no installer pages. New versions arrive after certification. |
 | `portable` | Portable ZIP | 便携版 ZIP | mockup | The user extracts the ZIP and opens Meowcal Sub.exe. SmartScreen can stop it too. |
 | `welcome` | Welcome | 欢迎 | app | Setup says what it will do. Home stays hidden until setup is complete. |
-| `languages` | Languages, as first shown | 语言，刚打开时 | app | The original language starts as Simplified Chinese. The translation language follows Windows, except when Windows is also in Chinese: then it is English. |
+| `languages` | Languages, as first shown | 语言，刚打开时 | app | The original language starts as English. The translation language follows Windows, except when Windows is also in English: then it is Simplified Chinese. |
 | `language-list` | Picking the original language | 选原字幕语言 | app | 22 languages. Search also matches Chinese names. |
 | `downloads` | What will be downloaded | 要下载什么 | app | Install stays disabled until the user agrees to the model terms. |
 | `settings-unavailable` | Settings cannot be read | 读不到设置 | app | The only way on is Try again. Cancel closes the app. |
