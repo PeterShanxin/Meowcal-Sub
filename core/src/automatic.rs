@@ -61,10 +61,9 @@ pub(crate) struct ResultSet {
 
 pub(crate) fn fingerprint(paths: &HyMtInstallPaths) -> String {
     let mut hash = Sha256::new();
-    // Increment with changes to the probes or scoring. Artifact and launch policy pins
-    // are already part of the embedded manifests.
-    hash.update(b"automatic-v3");
-    hash.update(crate::protocol::CORE_VERSION);
+    // A result outlives Core updates, so increment this with any change to the probes,
+    // scoring or launch arguments in code. The manifests cover artifacts and their pins.
+    hash.update(b"automatic-v4");
     hash.update(include_bytes!("../config/engine-manifest.v1.json"));
     hash.update(include_bytes!("../config/snapdragon-htp.v1.json"));
     hash.update(std::env::consts::ARCH);
@@ -103,6 +102,17 @@ pub(crate) fn read(root: &Path, key: &str) -> Option<ResultSet> {
         && data.retry_after.is_none_or(|time| unix_seconds() < time)
         && data.trials.iter().any(|t| t.backend == data.selected))
     .then_some(data)
+}
+
+/// The usable result for this device: this partition's own, or else the newest one
+/// an earlier Core version of the same app measured with identical inputs.
+pub(crate) fn saved(root: &Path, key: &str) -> Option<ResultSet> {
+    read(root, key).or_else(|| {
+        crate::storage_partitions::sibling_partitions(root)
+            .own
+            .iter()
+            .find_map(|sibling| read(sibling, key))
+    })
 }
 
 pub(crate) fn write(root: &Path, data: &ResultSet) -> std::io::Result<()> {
@@ -156,6 +166,15 @@ pub(crate) fn claim(path: &Path) -> bool {
 
 // Score the slower of two warm probes. This is not a request timeout.
 const WARM_CUE_BUDGET_MS: u64 = 400;
+
+/// An NPU within budget ends the comparison. The CPU lane always uses more worker CPU
+/// time. The Adreno GPU uses less, but on the chips this NPU component supports it has
+/// only been measured over budget, and loading it is most of the wait.
+pub(crate) fn settled(trials: &[Trial]) -> bool {
+    trials
+        .iter()
+        .any(|t| t.backend == Backend::Npu && t.latency_ms <= WARM_CUE_BUDGET_MS)
+}
 
 pub(crate) fn select(trials: &[Trial]) -> Option<Backend> {
     let lightest = trials
@@ -275,6 +294,39 @@ mod tests {
         assert!(read(&dir, "driver-a").is_none());
         fs::remove_file(dir.join("automatic-profile.v1.json")).unwrap();
         fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn a_core_update_keeps_the_result_until_a_measured_input_changes() {
+        let base = std::env::temp_dir().join(format!("meowcal-carry-{}", std::process::id()));
+        let partition = |version: &str| base.join("sub1/production").join(version).join("aarch64");
+        for version in ["0.3.7", "0.3.8", "0.3.9"] {
+            fs::create_dir_all(partition(version)).unwrap();
+        }
+        let measured = |selected: Backend| ResultSet {
+            fingerprint: "driver-a".into(),
+            selected,
+            retry_after: None,
+            trials: vec![trial(selected, 300, 148, 531)],
+        };
+        let updated = partition("0.3.9");
+        write(&partition("0.3.7"), &measured(Backend::Cpu)).unwrap();
+        write(&partition("0.3.8"), &measured(Backend::Npu)).unwrap();
+        let selected = |key: &str| saved(&updated, key).map(|r| r.selected);
+        assert_eq!(selected("driver-a"), Some(Backend::Npu));
+        assert_eq!(selected("driver-b"), None);
+        write(&updated, &measured(Backend::Gpu)).unwrap();
+        assert_eq!(selected("driver-a"), Some(Backend::Gpu));
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn only_an_npu_within_budget_ends_the_comparison_early() {
+        let mut npu = trial(Backend::Npu, 400, 148, 531);
+        assert!(settled(std::slice::from_ref(&npu)));
+        npu.latency_ms = 401;
+        assert!(!settled(&[npu, trial(Backend::Cpu, 100, 1519, 3000)]));
+        assert!(!settled(&[]));
     }
 
     fn trial(backend: Backend, latency_ms: u64, private_mib: u64, cpu_ms: u64) -> Trial {

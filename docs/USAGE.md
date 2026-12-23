@@ -777,12 +777,14 @@ appeared, and which backend calibration chose.
 
 **Unreleased — progress at Start.** When Automatic needs to compare translation
 options, Home shows which option it is testing. With the upcoming Core update,
-the log lists each trial's latency and resource use or says when Automatic
-used a saved choice.
+the log lists each trial's load time, latency and resource use, and the total
+calibration time, or says when Automatic used a saved choice.
 
 **Unreleased — Automatic calibration.** After the Core update, Automatic
-repeats calibration once. It prefers options that translate both test lines
-within 400 ms each. Among those it favors lower CPU use, then lower memory
+repeats calibration once. Later Core updates keep the result unless they change
+what was measured. If the NPU meets the limit below, Automatic picks it without
+testing the other options. Otherwise it prefers options that translate both
+test lines within 400 ms each. Among those it favors lower CPU use, then lower memory
 use. If none qualify, it picks the fastest option. Live subtitles can take
 longer than 400 ms and still appear.
 
