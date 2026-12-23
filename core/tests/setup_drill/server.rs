@@ -21,9 +21,22 @@ pub enum Reply {
     Damaged,
     /// The whole file with 200, whatever range was requested.
     IgnoreRange,
+    /// 206 for a range that starts one byte later than requested.
+    WrongOffset,
+    /// 416 for any range; the whole file without one.
+    RefuseRange,
     /// An accepted connection and no answer at all.
     Silent,
     Status(u16),
+    /// 200 with a sign-in page. `sized` controls whether it declares a length.
+    SignInPage {
+        sized: bool,
+    },
+    /// 200 with bytes that are not the file, no declared length, and a
+    /// chunked body that breaks off.
+    UnsizedJunk,
+    /// The start of the file in the same way, as from a proxy.
+    UnsizedCut(usize),
     Redirect(String),
 }
 
@@ -123,13 +136,13 @@ fn respond(
                 .map_or(body.len(), |end| (end + 1).min(body.len())),
         ),
     };
-    let headers = || {
+    let headers = |shift: usize| {
         let length = end - start;
         if range.is_some() && !matches!(reply, Reply::IgnoreRange) {
             format!(
                 "206 Partial Content\r\ncontent-length: {length}\r\ncontent-range: bytes {}-{}/{}",
-                start,
-                end - 1,
+                start + shift,
+                end - 1 + shift,
                 body.len()
             )
         } else {
@@ -145,15 +158,15 @@ fn respond(
     let content = &body[start..end];
     match reply {
         Reply::File | Reply::IgnoreRange => {
-            head(headers())?;
+            head(headers(0))?;
             stream.write_all(content)?;
         }
         Reply::CutAfter(bytes) => {
-            head(headers())?;
+            head(headers(0))?;
             stream.write_all(&content[..bytes.min(content.len())])?;
         }
         Reply::Trickle(bytes) => {
-            head(headers())?;
+            head(headers(0))?;
             stream.set_nodelay(true)?;
             for chunk in content.chunks(bytes) {
                 stream.write_all(chunk)?;
@@ -161,17 +174,54 @@ fn respond(
             }
         }
         Reply::StallAfter(bytes) => {
-            head(headers())?;
+            head(headers(0))?;
             stream.write_all(&content[..bytes.min(content.len())])?;
             stream.flush()?;
             std::thread::sleep(Duration::from_secs(20));
         }
         Reply::Damaged => {
-            head(headers())?;
+            head(headers(0))?;
             stream.write_all(&vec![b'!'; content.len()])?;
+        }
+        Reply::WrongOffset => {
+            head(headers(1))?;
+            stream.write_all(content)?;
+        }
+        Reply::RefuseRange => {
+            if range.is_some() {
+                head("416 Range Not Satisfiable\r\ncontent-length: 0".into())?;
+            } else {
+                head(headers(0))?;
+                stream.write_all(content)?;
+            }
         }
         Reply::Silent => std::thread::sleep(Duration::from_secs(20)),
         Reply::Status(code) => head(format!("{code} Scripted\r\ncontent-length: 0"))?,
+        Reply::SignInPage { sized } => {
+            let page = "<!doctype html><title>Sign in to this network</title>";
+            let length = if sized {
+                format!("\r\ncontent-length: {}", page.len())
+            } else {
+                String::new()
+            };
+            head(format!(
+                "200 OK\r\ncontent-type: text/html; charset=utf-8{length}"
+            ))?;
+            stream.write_all(page.as_bytes())?;
+        }
+        Reply::UnsizedJunk | Reply::UnsizedCut(_) => {
+            head(
+                "200 OK\r\ncontent-type: application/octet-stream\r\ntransfer-encoding: chunked"
+                    .into(),
+            )?;
+            let sent = match reply {
+                Reply::UnsizedCut(bytes) => &content[..bytes],
+                _ => &[b'!'; 40_000],
+            };
+            write!(stream, "{:x}\r\n", sent.len())?;
+            stream.write_all(sent)?;
+            write!(stream, "\r\nffff\r\n")?;
+        }
         Reply::Redirect(location) => head(format!(
             "302 Found\r\nlocation: {location}\r\ncontent-length: 0"
         ))?,

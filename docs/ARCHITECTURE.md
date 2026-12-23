@@ -567,7 +567,8 @@ Shared contracts have one owner before parallel decomposition begins:
   between modules. `get_system_info` is deliberately snake_case there; the rest
   of the surface is camelCase.
 - Engine artifact transfer: `core/src/engine_artifact_io/download.rs` owns
-  HTTP retry, resume, and API 1 download progress. The artifact kind selects
+  HTTP retry, resume, and API 1 download progress. Its `answer.rs` decides whether
+  a response is the requested file before any byte reaches the partial. The artifact kind selects
   transfer timeouts and retry notices. The parent module owns artifact verification and archive
   extraction.
 - Engine install state: `core/src/engine_install_transaction.rs` owns the versioned
