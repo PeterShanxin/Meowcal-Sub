@@ -6,6 +6,7 @@ mod server;
 mod bad_answers;
 mod files;
 mod kept_model;
+mod named_failures;
 mod process;
 mod slow_source;
 mod sources;
