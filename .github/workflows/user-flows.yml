@@ -64,16 +64,18 @@ jobs:
           -Out .local/user-flows/installer
 
       - name: Capture the app
+        if: ${{ !cancelled() }}
         run: npm run flows:capture -- --pictures .local/user-flows/installer
 
       - name: Capture the app before this change
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           git worktree add .local/base HEAD^1
           # A screen that is new in this change has no earlier version to capture.
           npm run flows:capture -- --app .local/base --out .local/user-flows/before || true
 
       - name: Build the canvas
+        if: ${{ !cancelled() }}
         run: |
           before=()
           if [ -f .local/user-flows/before/manifest.json ]; then
@@ -82,6 +84,7 @@ jobs:
           npm run flows:build -- "${before[@]}"
 
       - name: Look at the canvas
+        if: ${{ !cancelled() }}
         run: node scripts/user-flows/look.mjs .local/user-flows/canvas .local/user-flows/look
 
       - uses: actions/upload-artifact@v7

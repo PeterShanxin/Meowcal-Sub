@@ -24,6 +24,7 @@ public static class Native {
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int size);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
     [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
@@ -36,12 +37,14 @@ public static class Native {
 
     static string Text(IntPtr window) { var text = new StringBuilder(512); GetWindowText(window, text, 512); return text.ToString(); }
 
-    public static List<IntPtr> Dialogs() {
+    public static List<IntPtr> Dialogs(int owner) {
         var found = new List<IntPtr>();
         EnumWindows((window, state) => {
             var name = new StringBuilder(64);
             GetClassName(window, name, 64);
-            if (IsWindowVisible(window) && name.ToString() == "#32770" && Text(window).Contains("Meowcal")) found.Add(window);
+            uint process;
+            GetWindowThreadProcessId(window, out process);
+            if (IsWindowVisible(window) && process == owner && name.ToString() == "#32770") found.Add(window);
             return true;
         }, IntPtr.Zero);
         return found;
@@ -108,11 +111,11 @@ function Save-Window([IntPtr]$Window, [string]$Path) {
     $bitmap.Dispose()
 }
 
-function Get-Dialog { [Native]::Dialogs() | Select-Object -First 1 }
+function Get-Dialog { [Native]::Dialogs($process.Id) | Select-Object -First 1 }
 
 # Waits for the page after $Before whose main button can be pressed.
 function Wait-Page([string]$Before) {
-    Wait-Until -What 'the next installer page' {
+    Wait-Until -What "the page after: $Before" {
         $window = Get-Dialog
         if (-not $window) { return }
         $words = [Native]::Words($window)
