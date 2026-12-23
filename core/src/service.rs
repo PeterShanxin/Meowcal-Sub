@@ -183,6 +183,12 @@ impl Service {
             .runtime_for_current_arch()
             .map_err(|error| Error::from(error.to_string()))?;
         let paths = HyMtInstallPaths::from_cache_root(root, &manifest, runtime);
+        #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+        self.ocr.select_detector(
+            &hello.client,
+            hello.force_cpu,
+            std::env::var_os("MEOWCAL_OCR_DIRECTX").as_deref(),
+        );
         if hello.force_cpu {
             hy_mt_runtime::lock_cpu();
         }

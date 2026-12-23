@@ -130,6 +130,11 @@ its capture and preprocessing pipeline, including Sub 1's frame budgets and
 line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
+The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
+is an opt-in inside the Sub 1 x64 OCR process. The App protocol is unchanged.
+RTen handles the first frame, changed sizes, preparation and failures. A
+worker timeout discards the binding. A late map cannot enter another frame.
+
 For a recognizer pack with script `Arab`, Core joins detections on each
 horizontal row and returns the rows in logical Unicode order. The pack
 manifest supplies the script. The language registry owns source admission.

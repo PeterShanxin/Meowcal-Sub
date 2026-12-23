@@ -450,3 +450,33 @@ See [ADR-0004](../docs/adr/0004-versioned-meowcal-core.md) for ownership and
 distribution decisions and [ADR-0005](../docs/adr/0005-client-partitioned-core-storage.md)
 for the storage layout. Native OCR, model inference, coexistence, migration,
 and rollback require real Windows verification in addition to contract tests.
+
+## Experimental DirectX subtitle detection
+
+The Sub 1 development App can opt its own Core process into an experimental
+detector. Start that App with `MEOWCAL_OCR_DIRECTX=1` in its process environment.
+Omit the variable to use RTen. No preference is written. CPU-only settings and
+GPU recovery take precedence. Core reads this switch from its inherited
+process environment. The handshake is unchanged, so older versions keep
+using RTen. No provider or extra model is downloaded.
+
+This experiment covers Windows x64 with the inbox Windows ML runtime and an
+RTX 5060 Laptop GPU selected by DirectX. It requires more than 8 GiB of
+physical RAM, at least 4 GiB available in both memory and commit, at least
+4 GiB of dedicated video memory and the embedded four-thread reader. Only
+1024 × 150 physical pixels qualify. Do not resize a capture to qualify.
+Other sizes and recognizer packs keep using RTen. The reader uses its normal
+preprocessing, box extraction and recognition. The worker verifies the
+embedded graph hash before changing the ONNX IR declaration in memory for
+inbox compatibility.
+
+The first eligible read runs on the CPU. A second consecutive eligible read
+can start preparation on a background thread while RTen handles that frame.
+One worker per Core process reuses a binding. Each request waits up to 60 ms
+for its own inference. An error or timeout retires the worker and retries
+that frame on RTen. A size change returns to CPU immediately. Clearing the
+reader drops the channel and lets the worker release its resources after
+any in-flight call. There is no cross-process resource reservation.
+
+This path is for isolated validation. Check App-level cue coverage and
+translation latency before using detector timings to judge playback.

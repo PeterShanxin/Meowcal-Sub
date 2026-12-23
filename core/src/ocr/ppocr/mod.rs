@@ -16,6 +16,8 @@
 
 mod arabic;
 mod detect;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) mod directx;
 mod image;
 mod pack;
 mod recognize;
@@ -110,6 +112,16 @@ impl PpOcr {
         width: u32,
         height: u32,
     ) -> Result<NativeResult, OcrError> {
+        self.read_with(bytes, width, height, |image| self.detect(image))
+    }
+
+    fn read_with(
+        &self,
+        bytes: &[u8],
+        width: u32,
+        height: u32,
+        detect: impl FnOnce(&Bgr) -> Result<Vec<TextBox>, OcrError>,
+    ) -> Result<NativeResult, OcrError> {
         let expected = frame_bytes(width, height, width.saturating_mul(4))?;
         if bytes.len() != expected {
             return Err(OcrError::Frame(
@@ -117,7 +129,7 @@ impl PpOcr {
             ));
         }
         let bounded = within_bounds(Bgr::from_bgra(bytes, width as usize, height as usize));
-        let found = self.detect(&bounded)?;
+        let found = detect(&bounded)?;
         let crops: Vec<Bgr> = found.iter().map(|text| crop(&bounded, text)).collect();
         let read = self.recognize(&crops)?;
 
@@ -157,11 +169,28 @@ impl PpOcr {
     }
 
     fn detect(&self, image: &Bgr) -> Result<Vec<TextBox>, OcrError> {
+        self.detect_with(image, |_, _| None)
+    }
+
+    fn detect_with(
+        &self,
+        image: &Bgr,
+        accelerated: impl FnOnce((usize, usize), &[f32]) -> Option<Vec<f32>>,
+    ) -> Result<Vec<TextBox>, OcrError> {
         let Some((width, height)) = detect::input_size(image.width, image.height) else {
             return Ok(Vec::new());
         };
         let mut data = vec![0.0; 3 * width * height];
         image.write_detector_input(&mut data, width, height);
+        if let Some(map) = accelerated((width, height), &data) {
+            return Ok(detect::boxes(
+                &map,
+                width,
+                height,
+                image.width,
+                image.height,
+            ));
+        }
         let output = self.run(
             &self.detector,
             Tensor::from_data(&[1, 3, height, width], data),
