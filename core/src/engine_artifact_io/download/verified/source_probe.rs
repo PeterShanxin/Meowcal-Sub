@@ -1,12 +1,18 @@
+use super::{partial_size, Source};
 use reqwest::{header, Client, StatusCode};
+use std::path::Path;
 use std::time::Duration;
 use tokio::time::{timeout_at, Instant};
 
 const WINDOW: Duration = crate::setup_drill::limit(Duration::from_secs(8));
 const SAMPLE_LIMIT: u64 = 512 * 1024;
 const MIN_SAMPLE: u64 = 64 * 1024;
+const PACE_WINDOW: Duration = crate::setup_drill::limit(Duration::from_secs(20));
+/// Below this rate the model needs more than two hours.
+const SLOW_BYTES_PER_SECOND: u64 = 128 * 1024;
 
-struct Sample {
+#[derive(Clone, Copy)]
+pub(super) struct Sample {
     bytes: u64,
     elapsed: Duration,
     ranged: bool,
@@ -28,6 +34,64 @@ pub(super) async fn prefer_mirror(
     faster_mirror(primary, mirror, size, primary_partial, mirror_partial)
 }
 
+/// Returns the pace of the running download once it is slow and the other source
+/// would finish the file sooner, counting what each has already saved.
+pub(super) async fn outpaced(client: &Client, part: &Path, other: Source<'_>, size: u64) -> Sample {
+    if size < SAMPLE_LIMIT * 2 {
+        return std::future::pending().await;
+    }
+    let mut window = PACE_WINDOW;
+    loop {
+        let Some(slow) = slow_pace(part, window).await else {
+            window = PACE_WINDOW;
+            continue;
+        };
+        let sample = probe(client, other.url, size)
+            .await
+            .map(|sample| other.pace.map_or(sample, |pace| slower(sample, pace)));
+        let other_saved = partial_size(other.part).await;
+        let loses = |pace, saved| faster_mirror(Some(pace), sample, size, saved, other_saved);
+        if loses(slow, partial_size(part).await) {
+            // An outage makes every source look slow, but the sample came after
+            // it. Compare again with what this source delivers now.
+            if let Some(now) = slow_pace(part, PACE_WINDOW / 4).await {
+                if loses(now, partial_size(part).await) {
+                    return now;
+                }
+            }
+        }
+        // On a slow connection, repeated samples would only take from the download.
+        window = (window * 2).min(PACE_WINDOW * 8);
+    }
+}
+
+/// What the running download delivered in `window`, or `None` unless it is slow.
+async fn slow_pace(part: &Path, window: Duration) -> Option<Sample> {
+    let before = partial_size(part).await;
+    let started = Instant::now();
+    tokio::time::sleep(window).await;
+    let elapsed = started.elapsed();
+    // A smaller file means that the source started over, and a late timer that
+    // the PC slept. Neither says how fast the source is.
+    let bytes = partial_size(part).await.checked_sub(before)?;
+    let slow = bytes < SLOW_BYTES_PER_SECOND * elapsed.as_millis() as u64 / 1000;
+    (slow && elapsed <= window * 2).then_some(Sample {
+        bytes: bytes.max(1),
+        elapsed,
+        ranged: true,
+    })
+}
+
+/// A sample shows how a source starts. One that was slow for longer than that
+/// is not faster now.
+fn slower(sample: Sample, pace: Sample) -> Sample {
+    let seconds = pace.elapsed.as_secs_f64() * sample.bytes as f64 / pace.bytes as f64;
+    Sample {
+        elapsed: sample.elapsed.max(Duration::from_secs_f64(seconds)),
+        ..sample
+    }
+}
+
 fn faster_mirror(
     primary: Option<Sample>,
     mirror: Option<Sample>,
@@ -38,8 +102,8 @@ fn faster_mirror(
     let Some(mirror) = mirror else { return false };
     let Some(primary) = primary else { return true };
     // Count only the independent partial the chosen server can actually resume.
-    // Prefer the primary on close or undersampled measurements.
-    if mirror.bytes < MIN_SAMPLE || primary.bytes < MIN_SAMPLE {
+    // Prefer the primary on close measurements or an undersampled mirror.
+    if mirror.bytes < MIN_SAMPLE {
         return false;
     }
     estimated_seconds(&mirror, size, mirror_partial) * 1.25
@@ -159,6 +223,24 @@ mod tests {
     fn unavailable_primary_selects_working_mirror() {
         assert!(faster_mirror(None, sample(500, true), 100_000_000, 0, 0));
         assert!(!faster_mirror(sample(500, true), None, 100_000_000, 0, 0));
+    }
+
+    #[test]
+    fn a_trickling_primary_loses_to_a_measured_mirror_only() {
+        let trickle = || {
+            Some(Sample {
+                bytes: 1_000,
+                ..sample(8_000, true).unwrap()
+            })
+        };
+        assert!(faster_mirror(
+            trickle(),
+            sample(500, true),
+            100_000_000,
+            0,
+            0
+        ));
+        assert!(!faster_mirror(trickle(), trickle(), 100_000_000, 0, 0));
     }
 
     #[test]

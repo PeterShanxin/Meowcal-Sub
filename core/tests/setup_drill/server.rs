@@ -15,12 +15,19 @@ pub enum Reply {
     CutAfter(usize),
     /// The file at this many bytes every 100 ms.
     Trickle(usize),
+    /// The file at full speed for the first number of bytes, then the second
+    /// number every 100 ms.
+    SlowsAfter(usize, usize),
+    /// The file at 400 KiB/s with a silence from 2.2 to 3.9 seconds.
+    Outage,
     /// The headers and this many bytes, then silence on an open connection.
     StallAfter(usize),
     /// The right size with the wrong content.
     Damaged,
     /// The whole file with 200, whatever range was requested.
     IgnoreRange,
+    /// Like `IgnoreRange`, but the connection closes after this many bytes.
+    CutWithoutRange(usize),
     /// 206 for a range that starts one byte later than requested.
     WrongOffset,
     /// 416 for any range; the whole file without one.
@@ -106,12 +113,19 @@ impl Server {
                 range = Some(value.trim().to_owned());
             }
         }
+        // A speed sample sees the next step but does not use it up.
+        let sample = range.as_deref() == Some("0-524287");
+        if sample {
+            // Loopback answers so fast that a busy PC decides which source wins.
+            std::thread::sleep(Duration::from_millis(200));
+        }
         let (body, reply) = {
             let mut routes = self.routes.lock().unwrap();
             let route = routes.get_mut(&path).expect("a routed path");
-            // A speed sample sees the next step but does not use it up.
-            let sample = range.as_deref() == Some("0-524287");
-            let reply = route.steps[route.played.min(route.steps.len() - 1)].clone();
+            let mut reply = route.steps[route.played.min(route.steps.len() - 1)].clone();
+            if sample && matches!(reply, Reply::Outage) {
+                reply = Reply::File;
+            }
             if !sample {
                 route.played += 1;
                 route.ranges.push(range.clone());
@@ -122,6 +136,15 @@ impl Server {
     }
 }
 
+fn trickle(stream: &mut TcpStream, content: &[u8], bytes: usize) -> std::io::Result<()> {
+    stream.set_nodelay(true)?;
+    for chunk in content.chunks(bytes) {
+        stream.write_all(chunk)?;
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
+}
+
 fn respond(
     mut stream: TcpStream,
     body: &[u8],
@@ -129,7 +152,7 @@ fn respond(
     reply: Reply,
 ) -> std::io::Result<()> {
     let (start, end) = match (&reply, range.and_then(|range| range.split_once('-'))) {
-        (Reply::IgnoreRange, _) | (_, None) => (0, body.len()),
+        (Reply::IgnoreRange | Reply::CutWithoutRange(_), _) | (_, None) => (0, body.len()),
         (_, Some((start, end))) => (
             start.parse().unwrap(),
             end.parse::<usize>()
@@ -138,7 +161,7 @@ fn respond(
     };
     let headers = |shift: usize| {
         let length = end - start;
-        if range.is_some() && !matches!(reply, Reply::IgnoreRange) {
+        if range.is_some() && !matches!(reply, Reply::IgnoreRange | Reply::CutWithoutRange(_)) {
             format!(
                 "206 Partial Content\r\ncontent-length: {length}\r\ncontent-range: bytes {}-{}/{}",
                 start + shift,
@@ -161,17 +184,26 @@ fn respond(
             head(headers(0))?;
             stream.write_all(content)?;
         }
-        Reply::CutAfter(bytes) => {
+        Reply::CutAfter(bytes) | Reply::CutWithoutRange(bytes) => {
             head(headers(0))?;
             stream.write_all(&content[..bytes.min(content.len())])?;
         }
         Reply::Trickle(bytes) => {
             head(headers(0))?;
-            stream.set_nodelay(true)?;
-            for chunk in content.chunks(bytes) {
-                stream.write_all(chunk)?;
-                std::thread::sleep(Duration::from_millis(100));
-            }
+            trickle(&mut stream, content, bytes)?;
+        }
+        Reply::SlowsAfter(bytes, pace) => {
+            head(headers(0))?;
+            let (fast, slow) = content.split_at(bytes.min(content.len()));
+            stream.write_all(fast)?;
+            trickle(&mut stream, slow, pace)?;
+        }
+        Reply::Outage => {
+            head(headers(0))?;
+            let (before, after) = content.split_at((22 * 40 * 1024).min(content.len()));
+            trickle(&mut stream, before, 40 * 1024)?;
+            std::thread::sleep(Duration::from_millis(1700));
+            trickle(&mut stream, after, 40 * 1024)?;
         }
         Reply::StallAfter(bytes) => {
             head(headers(0))?;
