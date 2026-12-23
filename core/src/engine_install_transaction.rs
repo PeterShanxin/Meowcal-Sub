@@ -1,3 +1,4 @@
+use crate::busy_file;
 use crate::engine_manifest::{EngineManifest, RuntimeSpec};
 use crate::hy_mt_runtime::HyMtInstallPaths;
 use crate::sha256::digest_file_hex;
@@ -97,16 +98,17 @@ pub async fn promote_assets(assets: &[(PathBuf, PathBuf)]) -> Result<Promotion, 
         let backup = backup_path(final_path);
         let had_previous = final_path.exists();
         if had_previous {
-            fs::rename(final_path, &backup)
-                .await
-                .map_err(|error| format!("ENGINE_PROMOTE_BACKUP: {error}"))?;
+            if let Err(error) = busy_file::rename(final_path, &backup).await {
+                rollback_assets(&promoted).await;
+                return Err(busy_file::failure("ENGINE_PROMOTE_BACKUP", &error));
+            }
         }
-        if let Err(error) = fs::rename(candidate, final_path).await {
+        if let Err(error) = busy_file::rename(candidate, final_path).await {
             if had_previous {
-                let _ = fs::rename(&backup, final_path).await;
+                let _ = busy_file::rename(&backup, final_path).await;
             }
             rollback_assets(&promoted).await;
-            return Err(format!("ENGINE_PROMOTE_CANDIDATE: {error}"));
+            return Err(busy_file::failure("ENGINE_PROMOTE_CANDIDATE", &error));
         }
         promoted.push(PromotedAsset {
             candidate: candidate.clone(),
@@ -196,22 +198,22 @@ async fn recover_interrupted_promotion(final_path: &Path) -> Result<(), String> 
     if final_path.exists() {
         remove_path_if_present(final_path).await?;
     }
-    fs::rename(&backup, final_path)
+    busy_file::rename(&backup, final_path)
         .await
-        .map_err(|error| format!("ENGINE_ROLLBACK_RESTORE: {error}"))
+        .map_err(|error| busy_file::failure("ENGINE_ROLLBACK_RESTORE", &error))
 }
 
 /// Moves each asset back to its candidate, so a retry can reuse a verified download.
 async fn rollback_assets(assets: &[PromotedAsset]) {
     for asset in assets.iter().rev() {
-        if fs::rename(&asset.final_path, &asset.candidate)
+        if busy_file::rename(&asset.final_path, &asset.candidate)
             .await
             .is_err()
         {
             let _ = remove_path_if_present(&asset.final_path).await;
         }
         if asset.had_previous {
-            let _ = fs::rename(&asset.backup_path, &asset.final_path).await;
+            let _ = busy_file::rename(&asset.backup_path, &asset.final_path).await;
         }
     }
 }
@@ -221,13 +223,13 @@ async fn remove_path_if_present(path: &Path) -> Result<(), String> {
         return Ok(());
     };
     if metadata.is_dir() {
-        fs::remove_dir_all(path)
+        busy_file::remove_dir_all(path)
             .await
-            .map_err(|error| format!("ENGINE_REMOVE_STALE_DIR: {error}"))
+            .map_err(|error| busy_file::failure("ENGINE_REMOVE_STALE_DIR", &error))
     } else {
-        fs::remove_file(path)
+        busy_file::remove_file(path)
             .await
-            .map_err(|error| format!("ENGINE_REMOVE_STALE_FILE: {error}"))
+            .map_err(|error| busy_file::failure("ENGINE_REMOVE_STALE_FILE", &error))
     }
 }
 
@@ -262,15 +264,15 @@ async fn write_state(root: &Path, state: &InstallState) -> Result<(), String> {
     recover_interrupted_promotion(&target).await?;
     let had_previous = target.exists();
     if had_previous {
-        fs::rename(&target, &backup)
+        busy_file::rename(&target, &backup)
             .await
-            .map_err(|error| format!("ENGINE_STATE_BACKUP: {error}"))?;
+            .map_err(|error| busy_file::failure("ENGINE_STATE_BACKUP", &error))?;
     }
-    if let Err(error) = fs::rename(&part, &target).await {
+    if let Err(error) = busy_file::rename(&part, &target).await {
         if had_previous {
-            let _ = fs::rename(&backup, &target).await;
+            let _ = busy_file::rename(&backup, &target).await;
         }
-        return Err(format!("ENGINE_STATE_FINALIZE: {error}"));
+        return Err(busy_file::failure("ENGINE_STATE_FINALIZE", &error));
     }
     remove_path_if_present(&backup).await
 }

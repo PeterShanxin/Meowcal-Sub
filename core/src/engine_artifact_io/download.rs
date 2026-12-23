@@ -3,6 +3,7 @@ mod estimate;
 mod failure;
 mod range;
 
+use crate::busy_file;
 use crate::setup_drill::limit;
 use estimate::DownloadEstimate;
 use failure::{Artifact, DownloadError};
@@ -177,13 +178,13 @@ async fn partial_size(part: &Path) -> u64 {
 async fn finish_download(part: &Path, target: &Path, kind: ArtifactKind) -> Result<(), String> {
     let label = kind.label();
     if target.exists() {
-        fs::remove_file(target)
-            .await
-            .map_err(|error| format!("ENGINE_REPLACE_TARGET: {label}: {error}"))?;
+        busy_file::remove_file(target).await.map_err(|error| {
+            busy_file::failure(&format!("ENGINE_REPLACE_TARGET: {label}"), &error)
+        })?;
     }
-    fs::rename(part, target)
+    busy_file::rename(part, target)
         .await
-        .map_err(|error| format!("ENGINE_DOWNLOAD_FINALIZE: {label}: {error}"))
+        .map_err(|error| busy_file::failure(&format!("ENGINE_DOWNLOAD_FINALIZE: {label}"), &error))
 }
 
 async fn download_attempt(
@@ -207,9 +208,9 @@ async fn download_attempt(
         return Ok(());
     }
     if expected_size.is_some_and(|size| existing > size) {
-        fs::remove_file(part)
-            .await
-            .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_RESET: {error}")))?;
+        busy_file::remove_file(part).await.map_err(|error| {
+            DownloadError::Stop(busy_file::failure("ENGINE_PARTIAL_RESET", &error))
+        })?;
         existing = 0;
     }
 
@@ -237,14 +238,15 @@ async fn download_attempt(
         existing = 0;
         *last_bucket = None;
     }
-    let mut file = fs::OpenOptions::new()
+    let mut options = fs::OpenOptions::new();
+    options
         .create(true)
         .write(true)
         .append(resumed)
-        .truncate(!resumed)
-        .open(part)
+        .truncate(!resumed);
+    let mut file = busy_file::open(&options, part)
         .await
-        .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_OPEN: {error}")))?;
+        .map_err(|error| DownloadError::Stop(busy_file::failure("ENGINE_PARTIAL_OPEN", &error)))?;
     let flush_failed = |error| DownloadError::file("ENGINE_DOWNLOAD_FLUSH", label, error);
     let mut written = existing;
     let with_estimate = kind.reports_estimate();

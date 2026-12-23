@@ -1,3 +1,4 @@
+use crate::busy_file;
 use crate::engine_artifact_io::{download_file, file_matches, verify_download, ArtifactKind};
 use crate::engine_manifest::DownloadArtifact;
 use std::path::Path;
@@ -30,15 +31,15 @@ pub(super) async fn prepare(
             return Err(error);
         }
         // This is the download cache, never the active runtime directory.
-        match fs::remove_file(target).await {
+        match busy_file::remove_file(target).await {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                return Err(format!("ENGINE_REPLACE_TARGET: Runtime: {error}"));
+                return Err(busy_file::failure("ENGINE_REPLACE_TARGET: Runtime", &error));
             }
             _ => {}
         }
-        return fs::rename(&part, target)
+        return busy_file::rename(&part, target)
             .await
-            .map_err(|error| format!("ENGINE_DOWNLOAD_FINALIZE: Runtime: {error}"));
+            .map_err(|error| busy_file::failure("ENGINE_DOWNLOAD_FINALIZE: Runtime", &error));
     }
     if !allow_download {
         return Err(

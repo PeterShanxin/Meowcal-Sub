@@ -51,6 +51,7 @@ pub(super) async fn reuse_candidate(
     if !candidate.is_file() {
         return Ok(false);
     }
+    crate::busy_file::readable(candidate).await?;
     progress("Verifying the HY-MT model...".into());
     let verified =
         file_matches_reporting_activity(candidate, artifact.size_bytes, &artifact.sha256, progress)
