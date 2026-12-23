@@ -242,7 +242,10 @@ impl Core {
         };
         core.send(
             "hello",
+            // `forceCpu`: the drill must not depend on this machine's GPU, nor
+            // download the real Snapdragon files.
             json!({"client": "sub1", "profile": "production", "storageRoot": storage,
+                "forceCpu": true,
                 "expectedVersion": env!("CARGO_PKG_VERSION")}),
         );
         let hello = core.read().expect("Core should answer hello");

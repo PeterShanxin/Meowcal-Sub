@@ -211,6 +211,11 @@ if ($Stage -in @("All", "Lint", "Test")) {
                 "--target", $coreTarget, "--target-dir", $coreTargetDirectory,
                 "--all-targets", "--", "-D", "warnings"
             )
+            Invoke-CargoStep "Core first-setup fault drill clippy" @(
+                "clippy", "--manifest-path", "Cargo.toml", "--locked",
+                "--target", $coreTarget, "--target-dir", $coreTargetDirectory,
+                "--features", "setup-drill", "--all-targets", "--", "-D", "warnings"
+            )
         }
         if ($Stage -in @("All", "Test")) {
             Invoke-CargoStep "Core Rust tests" @(

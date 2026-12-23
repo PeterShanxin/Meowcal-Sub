@@ -6,6 +6,9 @@
 //! feature, so a released Core cannot be pointed at another manifest.
 use std::time::Duration;
 
+#[cfg(all(feature = "setup-drill", not(debug_assertions)))]
+compile_error!("setup-drill replaces the shipped manifest and limits; never release it");
+
 /// A network or start limit; a tenth of it in the drill.
 pub(crate) const fn limit(shipped: Duration) -> Duration {
     if cfg!(feature = "setup-drill") {
@@ -15,8 +18,7 @@ pub(crate) const fn limit(shipped: Duration) -> Duration {
     }
 }
 
-/// The drill's manifest, or `None` when the variable is absent, so the unit
-/// tests still read the shipped manifest with the feature enabled. Its loopback
+/// The drill's manifest, or `None` when the variable is absent. Its loopback
 /// URLs would fail the shipped manifest's HTTPS rule, so it is not validated.
 #[cfg(feature = "setup-drill")]
 pub(crate) fn manifest() -> Option<crate::engine_manifest::EngineManifest> {
