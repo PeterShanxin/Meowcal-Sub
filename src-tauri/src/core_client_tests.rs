@@ -9,7 +9,7 @@ mod core_version;
 /// Serialize readiness assertions with recovery, which updates process-global state.
 static READINESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-pub(super) fn hold_readiness() -> std::sync::MutexGuard<'static, ()> {
+pub(crate) fn hold_readiness() -> std::sync::MutexGuard<'static, ()> {
     READINESS
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())

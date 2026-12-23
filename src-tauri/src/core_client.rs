@@ -397,4 +397,4 @@ mod readiness_tests;
 
 #[cfg(test)]
 #[path = "core_client_tests.rs"]
-mod tests;
+pub(crate) mod tests;
