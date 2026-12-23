@@ -76,8 +76,9 @@ screenshot without opening the technical details.
 1. **Welcome** says what setup will do.
 2. **Choose your languages** picks the subtitle language and the language to
    translate into. On a first install the second one starts as the Windows
-   display language when the app can translate into it. You can change both
-   later on Home.
+   display language when the app can translate into it. The first one is empty:
+   choose the language of the subtitles to continue. You can change both later
+   on Home.
 3. **Review the downloads** lists each item with its size before anything
    downloads, and asks for agreement to the model terms:
    - the **translation engine**, included with the app, so nothing downloads;

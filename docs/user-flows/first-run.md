@@ -101,14 +101,13 @@ flowchart TB
   store -->|"Clicks Open"| welcome
   portable -->|"Opens Meowcal Sub.exe"| welcome
   welcome ==>|"Clicks Continue"| languages
-  languages ==>|"The default pair is wrong for this user"| language_list
+  languages ==>|"Clicks Original subtitles"| language_list
   language_list ==>|"Picks a language and clicks Continue"| downloads
   downloads ==>|"Agrees to the terms and clicks Install"| engine
   welcome -->|"Clicks Cancel or ×"| closed
   welcome -.->|"The app cannot read its settings"| settings_unavailable
   settings_unavailable -->|"Clicks Try again"| welcome
   closed -->|"Opens the app again"| welcome
-  languages -->|"Keeps the default pair"| downloads
   downloads -->|"Opens the terms"| terms
   downloads -->|"Opens the pack list"| packs
   downloads -->|"The original language is Russian"| pack_needed
@@ -208,7 +207,7 @@ flowchart TB
 | `store` | Microsoft Store | 微软商店 | mockup | The Store version has no SmartScreen warning and no installer pages. New versions arrive after certification. |
 | `portable` | Portable ZIP | 便携版 ZIP | mockup | The user extracts the ZIP and opens Meowcal Sub.exe. SmartScreen can stop it too. |
 | `welcome` | Welcome | 欢迎 | app | Setup says what it will do. Home stays hidden until setup is complete. |
-| `languages` | Languages, as first shown | 语言，刚打开时 | app | The original language starts as English. The translation language follows Windows, except when Windows is also in English: then it is Simplified Chinese. |
+| `languages` | Languages, as first shown | 语言，刚打开时 | app | The translation language starts as the Windows language. The original language is empty, and Continue waits until the user picks it. |
 | `language-list` | Picking the original language | 选原字幕语言 | app | 22 languages. Search also matches Chinese names. |
 | `downloads` | What will be downloaded | 要下载什么 | app | Install stays disabled until the user agrees to the model terms. |
 | `settings-unavailable` | Settings cannot be read | 读不到设置 | app | The only way on is Try again. Cancel closes the app. |
