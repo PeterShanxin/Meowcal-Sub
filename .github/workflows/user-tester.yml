@@ -1,0 +1,78 @@
+# Records the real frontend for the user testers, for a session without a browser.
+# Nothing starts it but a person or an agent; no pull request waits for it.
+#
+# See docs/user-testing/README.md.
+
+name: User tester
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: 'JSON list of { "name", "scenario", "plant", "budget", "requests" }'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.jobs.outputs.jobs }}
+    steps:
+      - id: jobs
+        env:
+          JOBS: ${{ inputs.jobs }}
+        run: echo "jobs=$(jq -c . <<< "$JOBS")" >> "$GITHUB_OUTPUT"
+
+  record:
+    name: Record ${{ matrix.job.name }}
+    needs: plan
+    # Windows has the fonts and the Edge engine that the app uses.
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Record
+        env:
+          JOB: ${{ toJSON(matrix.job) }}
+        run: |
+          mkdir -p .local/user-tester
+          args=(--name "$(jq -r .name <<< "$JOB")" --scenario "$(jq -r .scenario <<< "$JOB")")
+          for option in plant budget; do
+            value="$(jq -r ".$option // empty" <<< "$JOB")"
+            if [ -n "$value" ]; then args+=("--$option" "$value"); fi
+          done
+          if jq -e .requests <<< "$JOB" > /dev/null; then
+            jq -c .requests <<< "$JOB" > .local/user-tester/requests.json
+            args+=(--requests .local/user-tester/requests.json)
+          fi
+          node scripts/user-tester/record.mjs "${args[@]}"
+
+      # The log carries the recording, so no artifact takes up storage and a
+      # session that cannot reach the artifact host can still read it.
+      - name: Print the recording
+        run: |
+          echo "BEGIN RECORDING"
+          tar -C .local/user-tester/recordings -czf - . | base64 -w 4000
+          echo "END RECORDING"

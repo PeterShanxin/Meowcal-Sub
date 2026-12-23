@@ -385,10 +385,10 @@ DPI/window behavior.
 - Superseded pull request runs cancel; `main` runs do not, because a cancelled
   post-merge run leaves `main` unverified.
 - `.github/workflows/pages.yml` builds the [product site](../site/README.md) for
-  pull requests that touch it, checks desktop/mobile layouts without JavaScript,
-  and publishes it to GitHub Pages from `main`, and to the Cloudflare Worker
-  behind `meowcal.shanxin.dev` once its account variable and token exist. The
-  build uploads browser screenshots. Only its deploy job holds `pages: write`.
+  pull requests that touch it, checks desktop/mobile layouts without JavaScript
+  and the holiday themes with it, and publishes it to GitHub Pages from `main`,
+  and to the Cloudflare Worker behind `meowcal.shanxin.dev` once its account variable
+  and token exist. The build uploads browser screenshots. Only its deploy job holds `pages: write`.
   It is not a required check.
 - `.github/workflows/mirror-release.yml` copies published stable releases to
   the R2 download mirror; the [maintainer release guide](releases/MAINTAINER_GUIDE.md)
@@ -460,6 +460,7 @@ required manual gate remains outstanding.
   release of either app must update.
 - `docs/user-flows/`: each screen on the way to one goal, as data, a chart, and
   a canvas of pictures.
+- `docs/user-testing/`: simulated users who play the first run, and what they found.
 - `docs/MAINTAINABILITY_BASELINE.md`: enforced ceilings and ratchet procedure.
 - `docs/RELEASE_PACKAGING.md`: the hosted runner policy, native per-architecture
   packaging, the release and preflight asset contract, and who may run a
