@@ -4,6 +4,7 @@ mod drill;
 mod server;
 
 mod bad_answers;
+mod engine;
 mod files;
 mod kept_model;
 mod named_failures;
