@@ -89,7 +89,14 @@
     "scripts/site/guides.zh-CN.mjs",
     "scripts/site/worker.js",
     "scripts/user-flows/flow.mjs",
-    "scripts/user-flows/layout.mjs"
+    "scripts/user-flows/layout.mjs",
+    "scripts/user-tester/findings.mjs",
+    "scripts/user-tester/native-side.mjs",
+    "scripts/user-tester/plants.mjs",
+    "scripts/user-tester/recording.mjs",
+    "scripts/user-tester/scenarios.mjs",
+    "scripts/user-tester/starting-state.mjs",
+    "scripts/user-tester/visit.mjs"
   ],
   "legacyFileMaxLines": {
     "src-tauri/src/llm/local_engine.rs": 1400,
