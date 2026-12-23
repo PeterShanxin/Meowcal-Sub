@@ -81,13 +81,21 @@ async function openDownloads(page, { sourceLanguage = "en", size = { width: 680,
     await page.getByRole("button", { name: "Continue", exact: true }).click();
 }
 
-async function startInstall(page) {
+async function startInstall(page, locale = "en") {
   await page.getByRole("checkbox", { name: /I agree/ }).check();
-  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await page.evaluate(
+    (locale) => window.TauriBridge.event.emit("ui-language-changed", locale),
+    locale,
+  );
+  const install = locale === "en" ? "Install" : "安装";
+  await page.getByRole("button", { name: install, exact: true }).click();
 }
 
 /** `downloads` is what Core reports for this PC; browser mode has none. */
-async function failSetup(page, { lines, error, downloads = null, allReaders = false, size }) {
+async function failSetup(
+  page,
+  { lines, error, downloads = null, allReaders = false, size, locale },
+) {
   await openDownloads(page, { size });
   await page.evaluate(
     ({ lines, error, downloads }) => {
@@ -103,19 +111,14 @@ async function failSetup(page, { lines, error, downloads = null, allReaders = fa
     { lines, error, downloads },
   );
   if (allReaders) await page.getByRole("checkbox", { name: "Select all" }).check();
-  await startInstall(page);
+  await startInstall(page, locale);
 }
 
 for (const failure of failures) {
-  test(`Setup explains a failure: ${failure.name}`, async ({ page }, testInfo) => {
-    await failSetup(page, failure);
-    const box = page.locator(".error-box");
-    for (const locale of ["en", "zh-CN"]) {
-      await page.evaluate(
-        (locale) => window.TauriBridge.event.emit("ui-language-changed", locale),
-        locale,
-      );
-      await page.setViewportSize({ width: 680, height: 500 });
+  for (const locale of ["en", "zh-CN"]) {
+    test(`Setup explains a failure: ${failure.name} in ${locale}`, async ({ page }, testInfo) => {
+      await failSetup(page, { ...failure, locale });
+      const box = page.locator(".error-box");
       await expect(
         box.getByRole("button", { name: locale === "en" ? "Try again" : "重试" }),
       ).toBeVisible();
@@ -124,7 +127,7 @@ for (const failure of failures) {
           path: testInfo.outputPath(`${pictures}-${locale}-${failure.name}.png`),
           animations: "disabled",
         });
-      if (pictures === "before") continue;
+      if (pictures === "before") return;
 
       await expect(box.locator(".support-message-text")).toHaveText(
         locale === "en" ? failure.en : failure.zh,
@@ -144,11 +147,11 @@ for (const failure of failures) {
               .filter((part) => part instanceof HTMLElement)
               .every((part) => part.scrollWidth <= part.clientWidth + 1 || !part.clientWidth),
           ),
-          `${locale} fits ${width} px`,
+          `fits ${width} px`,
         ).toBe(true);
       }
-    }
-  });
+    });
+  }
 }
 
 const longest = {
