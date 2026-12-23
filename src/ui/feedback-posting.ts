@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { deliver, failure, type DeliveryProgress, type Receipt } from "./feedback-delivery";
-import { feedbackError, needsChange } from "./feedback-errors";
+import { canRetry, feedbackError } from "./feedback-errors";
 
 export interface Attempt {
   requestId: string;
@@ -33,7 +33,7 @@ export interface Report {
   send(): Promise<Receipt>;
 }
 
-/** Where a reviewed post stands. `refused` needs a change to the draft before another try. */
+/** Where a reviewed post stands. After `refused`, the same report would fail again. */
 export type PostState =
   "ready" | "sending" | DeliveryProgress | "unconfirmed" | "failed" | "refused";
 
@@ -100,7 +100,9 @@ export class FeedbackPosting implements ReactiveController {
   async post() {
     const source = this.source;
     if (!source || !this.confirming || this.sending || this.receipt) return;
+    if (this.state === "refused") return;
     const { attempt, send } = source.report();
+    if (attempt.receipt) return this.posted(attempt.receipt);
     const stopper = (this.stopper = new AbortController());
     const waiting = () => this.confirming && this.stopper === stopper;
     this.show(attempt.unconfirmed ? "checking" : "sending");
@@ -112,7 +114,7 @@ export class FeedbackPosting implements ReactiveController {
           if (!Number.isSafeInteger(receipt.issueNumber) || receipt.issueNumber < 1)
             throw Error("FEEDBACK_PENDING");
           attempt.receipt = receipt;
-          if (!this.receipt && this.showing(source, attempt)) {
+          if (!this.receipt && this.showing(attempt)) {
             // This receipt can come from an earlier try while a later one still waits.
             if (this.stopper !== stopper) this.stopper.abort();
             await this.posted(receipt);
@@ -131,16 +133,15 @@ export class FeedbackPosting implements ReactiveController {
       if (code === "FEEDBACK_DRAFT_CHANGED" || code === "FEEDBACK_DRAFT_EXPIRED")
         source.refuse(attempt);
       if (!waiting()) return;
-      const state = needsChange(code) ? "refused" : "failed";
+      const state = canRetry(code) ? "failed" : "refused";
       this.show(attempt.unconfirmed ? "unconfirmed" : state, code);
       await this.focusAfterUpdate("answer");
     }
   }
 
-  private showing(source: Source, attempt: Attempt) {
-    if (this.source !== source) return false;
+  private showing(attempt: Attempt) {
     try {
-      return source.report().attempt === attempt;
+      return this.source?.report().attempt === attempt;
     } catch {
       return false;
     }

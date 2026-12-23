@@ -793,8 +793,11 @@ for (const [filename, stem, encodedStem, labelStem] of [
 }
 
 for (const [code, message] of [
-  ["FEEDBACK_DRAFT_CHANGED", "This draft changed. Try again to send it."],
-  ["FEEDBACK_DRAFT_EXPIRED", "The uploaded files for this draft expired. Try again to send it."],
+  [
+    "FEEDBACK_DRAFT_CHANGED",
+    "This report does not match its earlier upload. Try again to post it as a new one.",
+  ],
+  ["FEEDBACK_DRAFT_EXPIRED", "The earlier upload expired and was not posted. Try again."],
 ]) {
   test(`receiver ${code} uses a fresh request ID on the next try`, async ({ page }) => {
     await start(page, [code]);

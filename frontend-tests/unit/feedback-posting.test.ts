@@ -116,10 +116,30 @@ describe("feedback posting", () => {
   });
 
   it("asks for a change instead of another try when the same report would fail again", async () => {
-    const { posting, post } = open(["FEEDBACK_BODY_TOO_LONG"]);
+    const { sent, posting, post } = open(["FEEDBACK_BODY_TOO_LONG"]);
     await post();
     expect(posting.state).toBe("refused");
     expect(posting.message).toMatch(/Shorten the body/);
+    await posting.post();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("shows a late receipt after the content was reviewed again", async () => {
+    const { reply, answer } = held();
+    const { sent, posting, source } = open([reply, busy]);
+    posting.review(source);
+    const first = posting.post();
+    await vi.advanceTimersByTimeAsync(10);
+    posting.cancel();
+    await first;
+    posting.review({ ...source });
+    const second = posting.post();
+    await vi.advanceTimersByTimeAsync(10);
+    answer(484);
+    await vi.runAllTimersAsync();
+    await second;
+    expect(posting.receipt).toEqual(receipt(484));
+    expect(sent).toHaveLength(2);
   });
 
   it.each(["stop", "back", "edit", "invalid", "close"])(

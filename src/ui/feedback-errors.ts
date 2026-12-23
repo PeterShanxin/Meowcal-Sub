@@ -8,8 +8,9 @@ const feedbackErrors: Record<string, string> = {
   FEEDBACK_BODY_TOO_LONG:
     "The GitHub issue would exceed 65,536 characters. Shorten the body or remove public files.",
   FEEDBACK_PAYLOAD_TOO_LARGE: "The feedback upload is too large. Remove a file and send again.",
-  FEEDBACK_DRAFT_CHANGED: "This draft changed. Try again to send it.",
-  FEEDBACK_DRAFT_EXPIRED: "The uploaded files for this draft expired. Try again to send it.",
+  FEEDBACK_DRAFT_CHANGED:
+    "This report does not match its earlier upload. Try again to post it as a new one.",
+  FEEDBACK_DRAFT_EXPIRED: "The earlier upload expired and was not posted. Try again.",
   FEEDBACK_PENDING:
     "Could not confirm whether your feedback was posted. Trying again will not post it twice.",
   FEEDBACK_FILE_NAME: "Use a filename of up to 120 characters without path or control characters.",
@@ -25,7 +26,8 @@ const feedbackErrors: Record<string, string> = {
 
 export function feedbackError(error: unknown) {
   return (
-    feedbackErrors[failure(error).code] ?? "Feedback could not be sent. Your draft is still here."
+    feedbackErrors[failure(error).code] ??
+    "Your feedback could not be posted. Your draft is still here."
   );
 }
 
@@ -37,7 +39,7 @@ const retryable = new Set([
   "FEEDBACK_DRAFT_EXPIRED",
 ]);
 
-/** The message names something to change first. Sending the same report again would fail again. */
-export function needsChange(code: string) {
-  return code in feedbackErrors && !retryable.has(code);
+/** Whether the same report can succeed later. */
+export function canRetry(code: string) {
+  return retryable.has(code);
 }

@@ -18,12 +18,10 @@ interface Delivery {
 // that it may have created only after 30 seconds, and it sends that time with a 503.
 const retryDelays = [2, 6, 15];
 const longestWait = 60;
-const retryWindow = 180;
 
 const temporary = new Set(["FEEDBACK_OFFLINE", "FEEDBACK_PENDING", "FEEDBACK_RATE_LIMITED"]);
-/** The receiver decided about this exact report and did not post it. */
+/** The receiver has this report and did not post it. A 409 says nothing about an earlier post. */
 const refusals = new Set([
-  "FEEDBACK_DRAFT_CHANGED",
   "FEEDBACK_DRAFT_EXPIRED",
   "FEEDBACK_BODY_TOO_LONG",
   "FEEDBACK_PAYLOAD_TOO_LARGE",
@@ -38,7 +36,6 @@ export function failure(error: unknown): { code: string; retryAfter?: number } {
 
 /** Send one confirmed report and retry temporary failures. Rejects with the final code. */
 export async function deliver({ send, unconfirmed, progress, stop }: Delivery): Promise<Receipt> {
-  const started = Date.now();
   const stopped = new Promise<never>((_, reject) =>
     stop.addEventListener("abort", () => reject(Error("FEEDBACK_STOPPED")), { once: true }),
   );
@@ -61,8 +58,7 @@ export async function deliver({ send, unconfirmed, progress, stop }: Delivery): 
     if (
       !temporary.has(code) ||
       (code === "FEEDBACK_RATE_LIMITED" && retryAfter === undefined) ||
-      wait > longestWait ||
-      (Date.now() - started) / 1000 + wait > retryWindow
+      wait > longestWait
     )
       throw result(code);
     progress(unconfirmed ? "checking" : "retrying");

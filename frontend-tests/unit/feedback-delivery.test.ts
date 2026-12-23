@@ -70,6 +70,7 @@ describe("feedback delivery", () => {
     { code: "FEEDBACK_RATE_LIMITED" },
     { code: "FEEDBACK_REJECTED" },
     { code: "FEEDBACK_ENCRYPTION" },
+    { code: "FEEDBACK_DRAFT_CHANGED" },
     { code: "ipc failure" },
   ])("stays unconfirmed when $code follows an uncertain try", async (last) => {
     const run = start([pending, last, last, last]);
@@ -114,11 +115,11 @@ describe("feedback delivery", () => {
     expect([untimed.tries, long.tries]).toEqual([[0], [0]]);
   });
 
-  it("does not start another try after three minutes", async () => {
-    const run = start([100, 75, receipt]);
+  it("retries a slow upload as often as a fast one", async () => {
+    const run = start([600, 75, receipt]);
     await vi.runAllTimersAsync();
-    expect(await run.outcome).toBe("FEEDBACK_PENDING");
-    expect(run.tries).toEqual([0, 102]);
+    expect(await run.outcome).toBe(receipt);
+    expect(run.tries).toEqual([0, 602, 683]);
   });
 
   it("stops during a wait and keeps what is known", async () => {

@@ -68,7 +68,9 @@ export function renderConfirm(v: Confirm) {
     ? t("Checking whether your feedback was posted…")
     : state === "retrying"
       ? t("Not posted yet. Trying again…")
-      : "";
+      : state === "sending"
+        ? html`<span class="sr-only">${t("Posting…")}</span>`
+        : "";
   return html`<dialog
     class="feedback-confirm"
     aria-labelledby="feedback-confirm-title"
@@ -97,7 +99,14 @@ export function renderConfirm(v: Confirm) {
       ${v.message ? html`<p role="alert" class="feedback-confirm-status ${state === "unconfirmed" ? "" : "failed"}">${t(v.message)}</p>` : nothing}
     </div>
     <footer>
-      <button autofocus class="secondary-button compact" @click=${leave}>
+      <button
+        autofocus
+        class="secondary-button compact"
+        @click=${(e: MouseEvent) => {
+          // The second click of a double-click on Stop would leave before the outcome is read.
+          if (e.detail < 2) leave();
+        }}
+      >
         ${t(sending ? "Stop" : answered ? "Back" : "Cancel")}
       </button>
       ${
