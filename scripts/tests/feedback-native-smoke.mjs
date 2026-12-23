@@ -125,6 +125,21 @@ async function describeWebView(page) {
   }
 }
 
+/** Answer sends inside the page, so that nothing leaves the runner. */
+async function replyInPage(page, code) {
+  await page.evaluate((code) => {
+    const bridge = globalThis.TauriBridge;
+    globalThis.__feedbackSmokeInvoke ??= bridge.invoke;
+    const native = globalThis.__feedbackSmokeInvoke;
+    bridge.invoke = code
+      ? (command, args) => {
+          if (command === "feedback_send") return Promise.reject(code);
+          return native(command, args);
+        }
+      : native;
+  }, code);
+}
+
 async function captureViews(page, configFile) {
   const version = await page.evaluate(async () => {
     const bridge = globalThis.TauriBridge;
@@ -164,6 +179,11 @@ async function captureViews(page, configFile) {
   await dialog.getByRole("button", { name: "发布到 GitHub" }).click();
   const confirm = page.getByRole("dialog", { name: "发布这条反馈？" });
   await expect(confirm.getByRole("button", { name: "发布", exact: true })).toBeEnabled();
+  await replyInPage(page, "FEEDBACK_PENDING");
+  await confirm.getByRole("button", { name: "发布", exact: true }).click();
+  await expect(confirm.getByRole("alert")).toBeVisible({ timeout: 40000 });
+  await screenshot("06-unconfirmed.png");
+  await replyInPage(page, null);
   await confirm.getByRole("button", { name: "取消" }).click();
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
 
