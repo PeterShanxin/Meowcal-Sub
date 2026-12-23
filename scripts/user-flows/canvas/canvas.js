@@ -84,7 +84,7 @@
         (error) => console.warn(error),
       );
     else
-      made.src = `images/${before ? "before/" : ""}${language}/${id}${small ? ".small" : ""}.webp`;
+      made.src = `images/${before ? "before/" : ""}${language}/${encodeURIComponent(id)}${small ? ".small" : ""}.webp`;
     return made;
   }
 
