@@ -181,7 +181,7 @@ flowchart TB
   npu_offer -->|"Downloads or skips"| preparing
   measuring -->|"The measurement ends"| started
   preparing -.->|"The engine does not answer"| start_failed
-  start_failed -->|"Clicks Exit to Home"| home
+  start_failed -->|"Clicks Exit and repair"| home
   home_find -->|"Clicks Start translation"| finding
   finding -->|"A subtitle appears"| found
   found -->|"Keeps watching"| first_translation
@@ -225,12 +225,12 @@ flowchart TB
 | `backup-source` | Switching to the backup source | 换备用下载源 | app | Hugging Face cannot be reached or is much slower, so Core uses ModelScope. |
 | `pack-download` | Downloading a subtitle pack | 下载字幕包 | app | Packs come after the model. |
 | `npu-skipped` | NPU acceleration unavailable | NPU 加速装不上 | app | Setup goes on without it. |
-| `stats-on` | Statistics sharing on | 同意分享统计 | app | The Store version does not ask yet. |
+| `stats-on` | Statistics sharing on | 同意分享统计 | app | The app asks once. The Store version does not ask yet. |
 | `pc-unsupported` | The PC does not meet the requirements | 电脑不满足要求 | app | Less than 8 GB of memory, or Windows older than 10 22H2. The page does not name the cause, and Try again cannot help. |
 | `disk-full` | Not enough disk space | 磁盘空间不够 | app | Core needs 3 GB free. The page shows the code but not the amount. |
 | `core-missing` | An antivirus removed Core | 内核被杀毒软件删了 | app | Trying again cannot bring the file back. |
-| `no-network` | No network | 断网 | app | The page names the site it could not reach. Try again continues from the downloaded part. |
-| `damaged` | The download is damaged | 下载的文件不对 | app | The checksum does not match, for example when a login page replaced the file. |
+| `no-network` | No network | 断网 | app | Both sites failed. The page names the last one. Try again continues from the downloaded part. |
+| `damaged` | The download is damaged | 下载的文件不对 | app | The checksum does not match on either site, for example when a login page replaced the file. The file is deleted, so the download starts again. |
 | `pack-failed` | A subtitle pack fails | 字幕包下载失败 | app | The model is already installed. The user can retry or skip this pack. |
 | `engine-failed` | The engine does not start | 引擎启动不了 | app | Every download is complete, but the engine is not ready. |
 | `sample-failed` | The sample translation fails | 示例翻译失败 | app | The engine runs but returns no usable translation. |
@@ -257,7 +257,7 @@ flowchart TB
 | `too-small` | The box is too small | 框太小 | app | The user draws again. |
 | `measuring` | Home during the first start | 第一次开始时的首页 | app | Home names the option being measured. |
 | `npu-offer` | Snapdragon: use acceleration? | 骁龙电脑：要不要加速 | app | Asked at the first start when setup did not install the NPU files. |
-| `start-failed` | Translation cannot start | 开始不了 | app | The island stays on the video until the user leaves. |
+| `start-failed` | Translation cannot start | 开始不了 | app | The island stays on the video. Its only button leaves and opens the repair. |
 | `finding` | Looking for subtitles | 自动找字幕 | app | No area to draw. The spinner stops after 30 seconds without a find. |
 | `found` | Found and translated | 找到并翻译 | app | The found line is translated at once. |
 | `yellow-border` | Windows 10: a yellow border | Windows 10：屏幕有黄框 | app | Home explains the border once. |

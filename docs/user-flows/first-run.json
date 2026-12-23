@@ -475,8 +475,8 @@
         "zh": "同意分享统计"
       },
       "note": {
-        "en": "The Store version does not ask yet.",
-        "zh": "商店版暂时不会问。"
+        "en": "The app asks once. The Store version does not ask yet.",
+        "zh": "只会问这一次。商店版暂时不会问。"
       },
       "shot": "app",
       "code": ["src/ui/usage-statistics.ts"]
@@ -531,8 +531,8 @@
         "zh": "断网"
       },
       "note": {
-        "en": "The page names the site it could not reach. Try again continues from the downloaded part.",
-        "zh": "页面写明连不上哪个网站。重试会接着已下载的部分继续。"
+        "en": "Both sites failed. The page names the last one. Try again continues from the downloaded part.",
+        "zh": "两个下载源都失败了，页面只写出最后试的那个网站。重试会接着已下载的部分继续。"
       },
       "shot": "app",
       "code": ["src/ui/error-copy.ts"]
@@ -545,8 +545,8 @@
         "zh": "下载的文件不对"
       },
       "note": {
-        "en": "The checksum does not match, for example when a login page replaced the file.",
-        "zh": "校验值对不上，比如被网络登录页顶替了。"
+        "en": "The checksum does not match on either site, for example when a login page replaced the file. The file is deleted, so the download starts again.",
+        "zh": "两个下载源的文件校验都对不上，比如被网络登录页顶替了。坏文件会删掉，得从头下载。"
       },
       "shot": "app",
       "code": ["src/ui/error-copy.ts"]
@@ -923,8 +923,8 @@
         "zh": "开始不了"
       },
       "note": {
-        "en": "The island stays on the video until the user leaves.",
-        "zh": "翻译岛停在视频上，等用户退出。"
+        "en": "The island stays on the video. Its only button leaves and opens the repair.",
+        "zh": "翻译岛停在视频上，唯一的按钮会退出并打开修复。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay-island.js", "src/ui/error-copy.ts"]
@@ -1866,8 +1866,8 @@
       "to": "home",
       "kind": "link",
       "when": {
-        "en": "Clicks Exit to Home",
-        "zh": "点「退出并返回首页」"
+        "en": "Clicks Exit and repair",
+        "zh": "点「退出并修复」"
       }
     },
     {

@@ -119,6 +119,11 @@ const home = (c, options = {}) =>
     size: WINDOW,
     storage: TOURS_SEEN,
     ...options,
+    answers: {
+      // Setup already asked. The app asks once, whatever the answer was.
+      usage_status: () => ({ available: true, enabled: false, ask: false }),
+      ...options.answers,
+    },
     settings: {
       ...chosen(c),
       autoCheckUpdates: false,
@@ -367,7 +372,7 @@ export const screens = {
   "core-missing": setupProblem([], "CORE_EXECUTABLE_MISSING: meowcal-core.exe was not found"),
   "no-network": setupProblem(
     [...MODEL_LINES, "Model download trying another source."],
-    "CORE_INSTALL_FAILED: ENGINE_DOWNLOAD_REQUEST: Model from huggingface.co: connection failed",
+    "CORE_INSTALL_FAILED: ENGINE_DOWNLOAD_REQUEST: Model from www.modelscope.cn: connection failed",
   ),
   damaged: setupProblem(
     VERIFIED_LINES,
@@ -378,7 +383,7 @@ export const screens = {
       ...wantsRussian(c),
       answers: installed(c, {
         install_recognition_pack: fail(
-          "ENGINE_DOWNLOAD_REQUEST: Recognition pack from huggingface.co: connection failed",
+          "ENGINE_DOWNLOAD_REQUEST: Recognition pack from www.modelscope.cn: connection failed",
         ),
       }),
     });
