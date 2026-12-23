@@ -14,7 +14,7 @@ export const CARD = {
   link: 30,
 };
 const GAP = { main: 190, column: 56, row: 34, indent: 44, lane: 150 };
-const LANE = { title: 120, padding: 56 };
+const LANE = { title: 150, padding: 56 };
 const MAX_ROWS = 2;
 const NO_PICTURE = 150;
 
@@ -132,7 +132,7 @@ function drawRoutes(tree, cards, lanes, byId) {
       // Leave between the lanes, then come down the left margin.
       const gap = lane(edge.to).y - GAP.lane / 2;
       const margin = edge.kind === "main" ? 30 : 14;
-      const start = edge.kind === "main" ? right + 40 : from.x + 22;
+      const start = edge.kind === "main" ? lane(edge.from).width - 28 : from.x + 20;
       const leave =
         edge.kind === "main"
           ? `M${right + 5} ${from.y + 100}H${start}`
@@ -156,8 +156,8 @@ function drawRoutes(tree, cards, lanes, byId) {
           : above,
       };
     // Below: down from the parent, along the top of the branches, into the card.
-    const trunk = from.x + 22;
-    const branches = Math.max(from.y + from.height, 0) + GAP.row / 2;
+    const trunk = from.x + 20;
+    const branches = from.y + from.height + GAP.row / 2;
     return {
       edge,
       tip,

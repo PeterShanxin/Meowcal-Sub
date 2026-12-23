@@ -81,7 +81,9 @@ jobs:
           if [ -f .local/user-flows/before/manifest.json ]; then
             before=(--before .local/user-flows/before)
           fi
-          npm run flows:build -- "${before[@]}"
+          # TEMPORARY sample, to look at the panel.
+          node -e 'const t=(s)=>({zh:s,en:s});console.log(JSON.stringify([["high",["nothing-read","waiting"]],["high",["languages"]],["medium",["site","smartscreen"]],["low",["welcome"]]].map(([impact,nodes],i)=>({impact,nodes,title:t("示例标题，长一点看看换行效果如何 "+i),detail:t("示例说明，写两三句话，看看这一段在面板里的行距和宽度是否舒服。再来一句。")}))))' > .local/sample.json
+          npm run flows:build -- "${before[@]}" --findings .local/sample.json
 
       - name: Look at the canvas
         if: ${{ !cancelled() }}
