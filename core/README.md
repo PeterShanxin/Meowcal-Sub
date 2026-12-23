@@ -127,7 +127,11 @@ Since Core 0.3.5, engine and model transfers use an inactivity timeout instead o
 per-transfer deadline. Core retains partial files and retries temporary failures
 up to twice. It checks the returned byte range before appending and verifies the
 finished artifact against the shipped size and SHA-256 before installation.
-Unreleased: a downloaded model that waits for the engine check stays in place when
+Unreleased: a source that cannot continue at the saved byte sends the whole file
+again. An HTTP refusal, a failed redirect or an answer that is not the file moves the
+model to the other source. `ENGINE_DOWNLOAD_PAGE` means that the network answered with
+a web page, usually its sign-in page; the saved part stays unchanged.
+A downloaded model that waits for the engine check stays in place when
 setup stops there. The next `install` verifies its hash and reuses it. The free-space
 check asks only for the space that the saved model bytes do not already take.
 

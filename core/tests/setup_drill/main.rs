@@ -3,6 +3,7 @@
 mod drill;
 mod server;
 
+mod bad_answers;
 mod files;
 mod kept_model;
 mod process;
