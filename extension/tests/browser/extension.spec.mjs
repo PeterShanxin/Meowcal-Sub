@@ -9,12 +9,11 @@ test.describe("standard HTML5 subtitles", () => {
   test("translates the subtitle on screen and hides the original", async ({ page, openPopup }) => {
     await seek(page, 2);
     const popup = await openPopup(page);
-    await expect(popup.getByRole("combobox", { name: "Subtitle" })).toHaveValue("English");
-    await expect(popup.getByRole("combobox", { name: "From" })).toHaveValue("en");
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await expect(popup.getByRole("combobox", { name: "Read from" })).toHaveValue("0");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
 
-    await expect(line(page)).toHaveText("[zh] The last train leaves at nine.");
+    await expect(line(page)).toHaveText("末班车九点开。");
     const modes = await page.evaluate(() =>
       [...document.querySelector("video").textTracks].map(({ mode }) => mode),
     );
@@ -24,21 +23,19 @@ test.describe("standard HTML5 subtitles", () => {
   test("joins a wrapped line and keeps two speakers apart", async ({ page, openPopup }) => {
     await seek(page, 7);
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
-    await expect(line(page)).toHaveText("[zh] Did you bring the letter from your sister?");
+    await expect(line(page)).toHaveText("你把你姐姐的信带来了吗？");
     await seek(page, 12);
-    await expect(line(page)).toHaveText(
-      "- [zh] I left it on the kitchen table. - [zh] Then we have to go back.",
-    );
+    await expect(line(page)).toHaveText("- 我落在厨房桌上了。 - 那我们得回去拿。");
   });
 
   test("translates while the video plays, before each line is due", async ({ page, openPopup }) => {
     await seek(page, 4);
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
-    await expect(line(page)).toHaveText("[zh] The last train leaves at nine.");
+    await expect(line(page)).toHaveText("末班车九点开。");
     const emptyPlates = await page.evaluate(async () => {
       const video = document.querySelector("video");
       const root = document.querySelector("[data-meowcal-sub]").shadowRoot;
@@ -48,7 +45,7 @@ test.describe("standard HTML5 subtitles", () => {
           const active = video.textTracks[0].activeCues.length;
           const text = root.querySelector(".line").textContent;
           if (active && video.currentTime > 6 && !text) count += 1;
-          if (text.includes("letter")) resolve();
+          if (text.includes("信")) resolve();
           else requestAnimationFrame(watch);
         };
         watch();
@@ -61,7 +58,7 @@ test.describe("standard HTML5 subtitles", () => {
     expect(emptyPlates).toBeLessThanOrEqual(1);
     await page.evaluate(() => document.querySelector("video").pause());
     await page.waitForTimeout(500);
-    await expect(line(page)).toHaveText("[zh] Did you bring the letter from your sister?");
+    await expect(line(page)).toHaveText("你把你姐姐的信带来了吗？");
   });
 
   test("keeps the line while paused and clears it between subtitles", async ({
@@ -70,9 +67,9 @@ test.describe("standard HTML5 subtitles", () => {
   }) => {
     await seek(page, 2);
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
-    await expect(line(page)).toHaveText("[zh] The last train leaves at nine.");
+    await expect(line(page)).toHaveText("末班车九点开。");
     await page.waitForTimeout(700);
     await expect(plate(page)).toBeVisible();
     await seek(page, 5.5);
@@ -85,9 +82,9 @@ test.describe("standard HTML5 subtitles", () => {
   }) => {
     await seek(page, 2);
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
-    await expect(line(page)).toHaveText("[zh] The last train leaves at nine.");
+    await expect(line(page)).toHaveText("末班车九点开。");
     const wrong = await page.evaluate(async () => {
       const video = document.querySelector("video");
       const shown = () => {
@@ -98,11 +95,11 @@ test.describe("standard HTML5 subtitles", () => {
       };
       const failures = [];
       for (const [time, words] of [
-        [17, "still time"],
-        [22, "doors"],
-        [2, "last train"],
-        [27, "next station"],
-        [12, "kitchen"],
+        [17, "来得及"],
+        [22, "车门"],
+        [2, "末班车"],
+        [27, "下一站"],
+        [12, "厨房"],
       ]) {
         video.currentTime = time;
         await new Promise((resolve) => video.addEventListener("seeking", resolve, { once: true }));
@@ -119,7 +116,7 @@ test.describe("standard HTML5 subtitles", () => {
   test("stays above a full-screen player", async ({ page, openPopup }) => {
     await seek(page, 2);
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
     await expect(plate(page)).toBeVisible();
     await page.bringToFront();
@@ -138,12 +135,12 @@ test.describe("standard HTML5 subtitles", () => {
   test("follows the next video and says when it has no subtitles", async ({ page, openPopup }) => {
     await seek(page, 2);
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
     await expect(plate(page)).toBeVisible();
 
     await page.getByRole("button", { name: "Next video", exact: true }).click();
-    await expect(line(page)).toHaveText("[zh] This is a different film.");
+    await expect(line(page)).toHaveText("[译] This is a different film.");
     await expect(page.locator("[data-meowcal-sub]")).toHaveCount(1);
 
     await page.getByRole("button", { name: "Next video without subtitles" }).click();
@@ -154,7 +151,7 @@ test.describe("standard HTML5 subtitles", () => {
 
     // An advertisement without subtitles must not end the session.
     await page.getByRole("button", { name: "Next video", exact: true }).click();
-    await expect(line(page)).toHaveText("[zh] This is a different film.");
+    await expect(line(page)).toHaveText("[译] This is a different film.");
   });
 
   test("changes the look in place, stops, and gives the page its subtitles back", async ({
@@ -163,10 +160,10 @@ test.describe("standard HTML5 subtitles", () => {
   }) => {
     await seek(page, 2);
     let popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
     popup = await openPopup(page);
-    await expect(popup.getByRole("combobox", { name: "To" })).toBeDisabled();
+    await expect(popup.getByRole("combobox", { name: "Language" })).toBeDisabled();
     await popup.getByText("Bilingual").click();
     await expect(page.locator("[data-meowcal-sub] .source")).toHaveText(
       "The last train leaves at nine.",
@@ -180,7 +177,7 @@ test.describe("standard HTML5 subtitles", () => {
   test("gives back a subtitle that the page added later", async ({ page, openPopup }) => {
     await seek(page, 2);
     let popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
     await expect(plate(page)).toBeVisible();
     await page.evaluate(() => {
@@ -202,7 +199,7 @@ test.describe("standard HTML5 subtitles", () => {
       track.addCue(cue);
     });
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
     await expect(line(page)).toContainText("<img src=x");
     await expect(line(page).locator("img")).toHaveCount(0);
@@ -218,7 +215,7 @@ test.describe("standard HTML5 subtitles", () => {
       });
     await seek(page, 2);
     let popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
     await expect(plate(page)).toBeVisible();
     await encrypt();
@@ -226,55 +223,11 @@ test.describe("standard HTML5 subtitles", () => {
     popup = await openPopup(page);
     await expect(popup.getByRole("heading", { name: "This video is protected" })).toBeVisible();
   });
-
-  test("shows an error of the browser and can try again", async ({ page, openPopup }) => {
-    const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "From" }).selectOption("ko");
-    await popup.getByRole("combobox", { name: "To" }).selectOption("en");
-    await popup.getByRole("button", { name: "Translate" }).click();
-    await expect(popup.getByRole("alert")).toHaveText("Translation didn't start. Try again.");
-    await expect(popup.getByRole("button", { name: "Translate" })).toBeEnabled();
-  });
-
-  test("asks for the language of a subtitle it does not know", async ({ page, openPopup }) => {
-    await page.evaluate(() => {
-      const video = document.querySelector("video");
-      for (const element of video.querySelectorAll("track")) element.remove();
-      video.addTextTrack("subtitles", "Français", "fr").mode = "showing";
-    });
-    const popup = await openPopup(page);
-    await expect(popup.getByRole("combobox", { name: "From" })).toHaveValue("");
-    await expect(popup.getByRole("button", { name: "Translate" })).toBeDisabled();
-  });
-
-  test("says which languages the browser cannot translate", async ({ page, openPopup }) => {
-    const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "From" }).selectOption("ko");
-    await popup.getByRole("combobox", { name: "To" }).selectOption("ja");
-    await popup.getByRole("button", { name: "Translate" }).click();
-    await expect(popup.getByRole("alert")).toContainText("can't translate between these languages");
-  });
-});
-
-test("explains a video without subtitles and names the desktop app", async ({
-  page,
-  extension,
-  openPopup,
-}) => {
-  await page.goto(`${extension.origin}/player.html?bare`);
-  const popup = await openPopup(page);
-  await expect(popup.getByRole("heading", { name: "No subtitles to read" })).toBeVisible();
-  await expect(popup.getByRole("link", { name: "Get the desktop app" })).toBeVisible();
 });
 
 test.describe("a player that draws its own subtitles", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("https://www.youtube.com/watch?v=fixture");
-  });
-
-  test("asks for subtitles to be turned on first", async ({ page, openPopup }) => {
-    const popup = await openPopup(page);
-    await expect(popup.getByRole("heading", { name: "Subtitles are off" })).toBeVisible();
   });
 
   test("translates new captions, drops late ones, and clears after the last", async ({
@@ -284,18 +237,18 @@ test.describe("a player that draws its own subtitles", () => {
     await page.getByRole("button", { name: "CC" }).click();
     await page.evaluate(() => caption("The harbour is quiet", "tonight."));
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
-    await expect(line(page)).toHaveText("[zh] The harbour is quiet tonight.");
+    await expect(line(page)).toHaveText("[译] The harbour is quiet tonight.");
     await expect(page.locator(".caption-window")).toHaveCSS("visibility", "hidden");
 
     await page.evaluate(() => caption("SLOW answer"));
     await expect(plate(page)).toBeHidden();
     await page.waitForTimeout(400);
     await page.evaluate(() => caption("Bring the lamp."));
-    await expect(line(page)).toHaveText("[zh] Bring the lamp.");
+    await expect(line(page)).toHaveText("[译] Bring the lamp.");
     await page.waitForTimeout(1000);
-    await expect(line(page)).toHaveText("[zh] Bring the lamp.");
+    await expect(line(page)).toHaveText("[译] Bring the lamp.");
 
     await page.evaluate(() => caption());
     await expect(plate(page)).toBeHidden();
@@ -308,13 +261,13 @@ test.describe("a player that draws its own subtitles", () => {
     await page.getByRole("button", { name: "CC" }).click();
     await page.evaluate(() => caption("We should"));
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
-    await expect(line(page)).toHaveText("[zh] We should");
+    await expect(line(page)).toHaveText("[译] We should");
     await page.evaluate(() => caption("We should leave"));
     await page.waitForTimeout(170);
     await expect(plate(page)).toBeVisible();
-    await expect(line(page)).toHaveText("[zh] We should leave");
+    await expect(line(page)).toHaveText("[译] We should leave");
   });
 
   test("clears an old caption at once while new text keeps changing", async ({
@@ -324,24 +277,35 @@ test.describe("a player that draws its own subtitles", () => {
     await page.getByRole("button", { name: "CC" }).click();
     await page.evaluate(() => caption("First line."));
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
-    await expect(line(page)).toHaveText("[zh] First line.");
+    await expect(line(page)).toHaveText("[译] First line.");
     await page.evaluate(() => {
       let words = "Then";
       setInterval(() => caption((words += " more")), 100);
     });
     await page.waitForTimeout(60);
-    await expect(line(page)).not.toHaveText("[zh] First line.");
-    await expect(line(page)).toContainText("[zh] Then more", { timeout: 2000 });
+    await expect(line(page)).not.toHaveText("[译] First line.");
+    await expect(line(page)).toContainText("[译] Then more", { timeout: 2000 });
   });
 
-  test("stops with a reason when translation fails", async ({ page, openPopup }) => {
+  test("shows the original for a failed line, and stops after three", async ({
+    page,
+    openPopup,
+  }) => {
     await page.getByRole("button", { name: "CC" }).click();
-    await page.evaluate(() => caption("BROKEN"));
+    await page.evaluate(() => caption("BROKEN once"));
     const popup = await openPopup(page);
-    await popup.getByRole("combobox", { name: "To" }).selectOption("zh");
+    await popup.getByRole("combobox", { name: "Language" }).selectOption("zh-Hans");
     await translate(popup);
+    await expect(line(page)).toHaveText("BROKEN once");
+    await page.evaluate(() => caption("Bring the lamp."));
+    await expect(line(page)).toHaveText("[译] Bring the lamp.");
+    for (const text of ["BROKEN again", "BROKEN twice"]) {
+      await page.evaluate((words) => caption(words), text);
+      await expect(line(page)).toHaveText(text);
+    }
+    await page.evaluate(() => caption("BROKEN for good"));
     await expect(line(page)).toContainText("Translation stopped");
     await expect(page.locator(".caption-window")).toHaveCSS("visibility", "visible");
   });

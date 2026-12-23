@@ -21,10 +21,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Extension tests
+  # The names of the two jobs say which Core reads the pictures.
+  linux:
+    name: Extension with Core from source, Linux
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,21 +34,68 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            extension/package-lock.json
       - name: Install dependencies
         run: |
           npm ci --ignore-scripts
-          npm ci --ignore-scripts --prefix extension
           npm exec -- playwright install --with-deps chromium
       - name: Lint
         run: |
           npm exec -- prettier --check extension --ignore-path extension/.prettierignore
           npm exec -- eslint --config extension/eslint.config.mjs extension --max-warnings 0
+          cargo fmt --manifest-path extension/host/Cargo.toml --check
+          cargo clippy --manifest-path extension/host/Cargo.toml --locked --all-targets -- -D warnings
       - name: Unit tests
-        run: npm test --prefix extension
-      - name: Tests in Chromium
         run: |
-          npm run build --prefix extension
+          npm test --prefix extension
+          cargo test --manifest-path extension/host/Cargo.toml --locked
+      - name: Build the native program and Core
+        run: |
+          cargo build --manifest-path extension/host/Cargo.toml --release --locked
+          cargo build --manifest-path core/Cargo.toml --release --locked
+      - name: Tests in Chromium
+        env:
+          MEOWCAL_CORE: ${{ github.workspace }}/core/target/release/meowcal-core
+        run: npm exec -- playwright test --config extension/playwright.config.mjs
+
+  windows:
+    name: Extension with released Core, Windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm exec -- playwright install chromium
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: ./.github/actions/prepare-reviewed-core
+      - name: Prepare the native program and Core
+        run: |
+          ./scripts/fetch-meowcal-core.ps1 -DestinationPath "$env:RUNNER_TEMP/core/meowcal-core.exe"
+          cargo test --manifest-path extension/host/Cargo.toml --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --manifest-path extension/host/Cargo.toml --release --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Tests in Chromium
+        env:
+          MEOWCAL_CORE: ${{ runner.temp }}/core/meowcal-core.exe
+        run: |
           npm exec -- playwright test --config extension/playwright.config.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Measure the time from subtitle to translation
+        env:
+          MEOWCAL_CORE: ${{ runner.temp }}/core/meowcal-core.exe
+          MEOWCAL_MEASURE: 1
+        run: |
+          npm exec -- playwright test --config extension/playwright.config.mjs latency
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

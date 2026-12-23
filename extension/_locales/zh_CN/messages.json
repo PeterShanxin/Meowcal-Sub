@@ -3,22 +3,34 @@
     "message": "Meowcal Sub · 妙影"
   },
   "description": {
-    "message": "翻译网页视频自带的字幕，在你的设备上完成。"
+    "message": "识别并翻译网页视频里的字幕，在你的电脑上完成。"
   },
-  "group_languages": {
-    "message": "语言"
-  },
-  "caption": {
+  "group_subtitle": {
     "message": "字幕"
   },
-  "source": {
-    "message": "原文"
+  "caption": {
+    "message": "读取"
   },
-  "target": {
+  "caption_page": {
+    "message": "网页自带的字幕"
+  },
+  "caption_picture": {
+    "message": "画面里的文字"
+  },
+  "area": {
+    "message": "位置"
+  },
+  "area_choose": {
+    "message": "框选"
+  },
+  "area_hint": {
+    "message": "拖动框住字幕，按 Esc 取消"
+  },
+  "group_translation": {
     "message": "译文"
   },
-  "group_look": {
-    "message": "样式"
+  "target": {
+    "message": "语言"
   },
   "look_plate": {
     "message": "字幕条"
@@ -29,12 +41,6 @@
   "look_outline": {
     "message": "描边"
   },
-  "group_engine": {
-    "message": "翻译方式"
-  },
-  "engine_builtin": {
-    "message": "浏览器自带"
-  },
   "start": {
     "message": "开始翻译"
   },
@@ -44,44 +50,41 @@
   "preparing": {
     "message": "正在准备…"
   },
-  "language_en": {
-    "message": "英语"
-  },
-  "language_zh": {
-    "message": "中文"
-  },
-  "language_ja": {
-    "message": "日语"
-  },
-  "language_ko": {
-    "message": "韩语"
-  },
   "desktop_link": {
-    "message": "了解桌面版"
+    "message": "浏览器外的字幕，用妙影桌面版"
+  },
+  "get_program": {
+    "message": "下载妙影"
+  },
+  "host_missing_title": {
+    "message": "这台电脑还没有装妙影"
+  },
+  "host_missing_detail": {
+    "message": "插件靠它识别和翻译。装好后再点一次插件。"
+  },
+  "core_missing_title": {
+    "message": "妙影缺少文件"
+  },
+  "core_missing_detail": {
+    "message": "请重新安装，再点一次插件。"
+  },
+  "model_missing_title": {
+    "message": "还没有下载 AI 模型"
+  },
+  "model_missing_detail": {
+    "message": "在这台电脑上打开妙影，完成首次设置，再点一次插件。"
   },
   "no_video_title": {
     "message": "这个页面没有视频"
   },
   "no_video_detail": {
-    "message": "打开有视频的网页再试。桌面版可以识别屏幕上的任何文字。"
+    "message": "打开有视频的网页再试。"
   },
-  "no_captions_title": {
-    "message": "没有能读取的字幕"
+  "picture_blocked_title": {
+    "message": "这个网站不让插件读取画面"
   },
-  "no_captions_detail": {
-    "message": "这个视频没有单独的字幕。如果字幕印在画面里，桌面版可以从屏幕上识别。"
-  },
-  "captions_off_title": {
-    "message": "字幕没有打开"
-  },
-  "captions_off_detail": {
-    "message": "先在播放器里打开字幕，再点一次插件。"
-  },
-  "captions_off_bilibili_title": {
-    "message": "字幕没有打开"
-  },
-  "captions_off_bilibili_detail": {
-    "message": "先在播放器里打开字幕，再点一次插件。B 站可能要登录后才显示字幕。"
+  "picture_blocked_detail": {
+    "message": "插件读不了这个视频，桌面版可以从屏幕上识别。"
   },
   "protected_title": {
     "message": "这个视频有版权保护"
@@ -95,68 +98,55 @@
   "no_access_detail": {
     "message": "浏览器不允许插件读取这个页面。"
   },
-  "pair_unavailable": {
-    "message": "浏览器不支持这两种语言互译，请改用下载的 AI 模型。"
+  "engine_failed_title": {
+    "message": "妙影没有响应"
   },
-  "download_not_allowed": {
-    "message": "没有这项权限就不能下载 AI 模型。"
-  },
-  "model_download_failed": {
-    "message": "AI 模型没有下载完。请检查网络后重试。"
-  },
-  "model_integrity_failed": {
-    "message": "下载的 AI 模型已损坏，请重试。"
-  },
-  "model_storage_failed": {
-    "message": "空间不够，存不下 AI 模型。"
+  "engine_failed_detail": {
+    "message": "关掉浏览器再试一次。"
   },
   "engine_failed": {
-    "message": "翻译停了，点插件重新开始。"
-  },
-  "engine_destroyed": {
     "message": "翻译停了，点插件重新开始。"
   },
   "engine_stopped": {
     "message": "翻译停了，点插件重新开始。"
   },
+  "invalid_message": {
+    "message": "翻译停了，点插件重新开始。"
+  },
   "engine_slow": {
-    "message": "翻译太慢，已停止。可以点插件换另一种翻译方式。"
+    "message": "这台电脑翻译太慢，已停止。"
+  },
+  "host_missing": {
+    "message": "这台电脑还没有装妙影，点插件查看怎么装。"
+  },
+  "core_missing": {
+    "message": "妙影缺少文件，请重新安装。"
+  },
+  "core_version": {
+    "message": "妙影和插件的版本对不上，请都更新。"
+  },
+  "model_missing": {
+    "message": "还没有下载 AI 模型，请在妙影里完成首次设置。"
+  },
+  "platform_unsupported": {
+    "message": "翻译只支持 Windows。"
+  },
+  "language_unknown": {
+    "message": "妙影不支持翻译成这种语言。"
+  },
+  "moved": {
+    "message": "翻译已转到另一个标签页。"
   },
   "captions_gone": {
     "message": "这个视频没有能读取的字幕，有字幕时会接着翻译。"
   },
-  "engine_local_size": {
-    "message": "下载 AI 模型（$MB$ MB）",
-    "placeholders": {
-      "mb": {
-        "content": "$1"
-      }
-    }
-  },
-  "engine_local": {
-    "message": "下载 AI 模型"
-  },
-  "language_choose": {
-    "message": "请选择"
-  },
-  "same_language": {
-    "message": "原文和译文是同一种语言。"
-  },
-  "keep_open": {
-    "message": "正在准备，先别关这里…"
-  },
   "page_changed": {
     "message": "页面变了，请再点一次插件。"
   },
-  "start_failed": {
-    "message": "翻译没有启动，请重试。"
+  "core_version_title": {
+    "message": "妙影和插件的版本对不上"
   },
-  "downloading": {
-    "message": "正在下载 AI 模型：$PERCENT$%",
-    "placeholders": {
-      "percent": {
-        "content": "$1"
-      }
-    }
+  "core_version_detail": {
+    "message": "两边都更新后，再点一次插件。"
   }
 }

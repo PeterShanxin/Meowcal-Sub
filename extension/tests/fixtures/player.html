@@ -55,11 +55,17 @@
     const player = document.getElementById("player");
     const track = (src, srclang, label, on) =>
       `<track kind="subtitles" src="${src}" srclang="${srclang}" label="${label}"${on ? " default" : ""} />`;
-    const load = (tracks, name, attributes = "") =>
-      (player.innerHTML = `<video src="scene.webm?${name}" muted controls ${attributes}>${tracks}</video>`);
+    const load = (tracks, name, attributes = "", file = "scene.webm") =>
+      (player.innerHTML = `<video src="${file}?${name}" muted controls ${attributes}>${tracks}</video>`);
     const english = track("lines.en.vtt", "en", "English", true);
 
-    if (location.search === "?bare") load("", "first");
+    // In `burned.webm` the subtitles are part of the picture. `foreign` is another origin.
+    const pages = {
+      "?bare": () => load("", "first"),
+      "?burned": () => load("", "first", "", "burned.webm"),
+      "?foreign": () => load("", "first", "", `http://localhost:${location.port}/burned.webm`),
+    };
+    if (pages[location.search]) pages[location.search]();
     else load(english + track("lines.ja.vtt", "ja", "日本語"), "first");
     document.getElementById("fullscreen").onclick = () => player.requestFullscreen();
     document.getElementById("swap").onclick = () =>

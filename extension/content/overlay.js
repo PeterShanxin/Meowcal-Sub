@@ -2,6 +2,9 @@
 (() => {
   if (globalThis.meowcalOverlay) return;
 
+  const TOP_PART = 0.3;
+  const GAP = 8;
+
   const STYLE = `
     :host {
       all: initial;
@@ -79,12 +82,23 @@
     root.append(place);
 
     let look = "plate";
+    let read = null;
 
     function align() {
       const { left, top, width, height } = video.getBoundingClientRect();
       const box = { left, top, width, height };
       for (const [name, value] of Object.entries(box)) host.style[name] = `${value}px`;
       host.style.setProperty("--size", `${Math.min(40, Math.max(16, width * 0.026))}px`);
+      if (read) avoid(read, { top, height });
+    }
+
+    /** Keeps the plate off the text it translates: above it, or below text near the top. */
+    function avoid(box, element) {
+      const picture = globalThis.meowcalPicture.pictureRect(video);
+      const y = (share) => picture.top + picture.height * share - element.top;
+      const below = box.top < TOP_PART;
+      place.style.top = below ? `${y(box.bottom) + GAP}px` : "auto";
+      place.style.bottom = below ? "auto" : `${element.height - y(box.top) + GAP}px`;
     }
 
     // A player that goes full screen is added to the top layer last and would cover the plate.
@@ -116,6 +130,11 @@
 
     return {
       setLook: (value) => (look = value),
+      /** `box` is where the original text is in the picture. */
+      avoid(box) {
+        read = box;
+        align();
+      },
       /** `translation` is empty while the line is still being translated. */
       show: (original, translation) =>
         draw(look, look === "bilingual" ? original : "", translation),

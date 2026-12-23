@@ -5,8 +5,9 @@ export default defineConfig({
   outputDir: "../test-results/extension",
   forbidOnly: Boolean(process.env.CI),
   fullyParallel: true,
-  workers: process.env.CI ? 2 : undefined,
+  // Windows keeps one registration of the native program for all browsers of the user.
+  workers: process.platform === "win32" ? 1 : process.env.CI ? 2 : undefined,
   retries: 0,
-  timeout: 20_000,
+  timeout: 30_000,
   use: { actionTimeout: 5000 },
 });

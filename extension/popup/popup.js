@@ -1,16 +1,18 @@
-import { downloadBytes, planLocal } from "../engine/local-models.js";
-import { LANGUAGES, guessLanguage, preferredFrame, toLanguage } from "./choices.js";
+import { HOST, errorCode } from "../native.js";
+import { blockedReason, matchLanguage, preferredFrame } from "./choices.js";
 
 const $ = (id) => document.getElementById(id);
-const text = (key, ...values) => chrome.i18n.getMessage(key.replaceAll("-", "_"), values);
-const CONTENT_FILES = ["content/captions.js", "content/overlay.js", "content/session.js"];
-const MODEL_HOST = { origins: ["https://storage.googleapis.com/*"] };
-const hasBuiltin = "Translator" in globalThis;
+const text = (key) => chrome.i18n.getMessage(key.replaceAll("-", "_"));
+const CONTENT_FILES = ["captions", "picture", "overlay", "area", "session"].map(
+  (name) => `content/${name}.js`,
+);
+const PICTURE = "picture";
 
 let tabId;
 let frame;
+let areas;
 
-const field = (name) => $("settings").elements[name];
+const look = () => $("settings").elements.look;
 
 async function inFrame(func, ...args) {
   const target = { tabId, frameIds: [frame.frameId] };
@@ -18,147 +20,117 @@ async function inFrame(func, ...args) {
   return result;
 }
 
+/** Asks the program on this computer what is installed. */
+async function checkHost() {
+  try {
+    return await chrome.runtime.sendNativeMessage(HOST, { check: {} });
+  } catch (error) {
+    return { error: errorCode(error.message) };
+  }
+}
+
+async function scanTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  tabId = tab.id;
+  const nothing = { captions: [], reason: "no-access" };
+  try {
+    // A page that is still loading can already be playing.
+    const common = { target: { tabId, allFrames: true }, injectImmediately: true };
+    await chrome.scripting.executeScript({ ...common, files: CONTENT_FILES });
+    const scans = await chrome.scripting.executeScript({
+      ...common,
+      func: () => globalThis.meowcalSession?.scan(),
+    });
+    return preferredFrame(scans) ?? nothing;
+  } catch {
+    return nothing;
+  }
+}
+
 function showBlocked(reason) {
-  $("blocked-title").textContent = text(`${reason}_title`);
-  $("blocked-detail").textContent = text(`${reason}_detail`);
-  $("desktop").hidden = ["protected", "no-access"].includes(reason);
+  const missing = ["host-missing", "core-missing", "core-version"].includes(reason);
+  $("blocked-title").textContent = text(`${reason}-title`) || text("engine-failed-title");
+  $("blocked-detail").textContent = text(`${reason}-detail`) || text("engine-failed-detail");
+  $("get-program").hidden = !missing;
+  document.querySelector("footer").hidden = missing;
   $("blocked").hidden = false;
 }
 
-function fillLanguages(select, chosen) {
-  const options = LANGUAGES.map((code) => new Option(text(`language_${code}`), code));
-  if (!chosen) options.unshift(new Option(text("language_choose"), ""));
-  select.replaceChildren(...options);
-  select.value = chosen ?? "";
+function refresh() {
+  $("area-row").hidden = $("caption").value !== PICTURE;
+  $("toggle").textContent = text(frame.active ? "stop" : "start");
 }
 
-function choice() {
+function options() {
+  const caption = frame.captions[$("caption").value];
   return {
-    engine: field("engine").value,
-    source: $("source").value,
     target: $("target").value,
+    look: look().value,
+    caption: caption ? { label: caption.label, language: caption.language } : null,
+    area: areas[frame.site],
   };
 }
 
-function refresh() {
-  const { source, target } = choice();
-  const plan = planLocal(source, target);
-  $("local-label").textContent = plan
-    ? text("engine_local_size", String(Math.round(downloadBytes(plan) / 1e6)))
-    : text("engine_local");
-  $("toggle").textContent = text(frame.active ? "stop" : "start");
-  $("toggle").disabled = !frame.active && !plan;
-  showProblem(source && source === target ? "same-language" : "");
-}
-
-function showProblem(code) {
-  $("problem").textContent = code && text(code);
-  $("problem").hidden = !code;
-}
-
-class StartError extends Error {
-  constructor(code) {
-    super(code);
-    this.code = code;
-  }
-}
-
-async function ensureEngine() {
-  if (await chrome.offscreen.hasDocument()) return;
-  await chrome.offscreen.createDocument({
-    url: "offscreen/offscreen.html",
-    reasons: ["WORKERS"],
-    justification: "Translates subtitles on this device",
-  });
-}
-
-/** The browser only downloads its language pack after a click, so the popup has to ask for it. */
-async function downloadBuiltin({ source, target }) {
-  const languages = { sourceLanguage: source, targetLanguage: target };
-  if ((await Translator.availability(languages)) === "unavailable") {
-    throw new StartError("pair-unavailable");
-  }
-  const translator = await Translator.create({
-    ...languages,
-    monitor: (progress) =>
-      progress.addEventListener("downloadprogress", ({ loaded }) => {
-        $("progress").hidden = false;
-        $("progress").value = loaded;
-      }),
-  });
-  translator.destroy();
-}
-
-async function start() {
-  const chosen = choice();
-  if (chosen.engine === "builtin") {
-    await downloadBuiltin(chosen);
-  } else if (!(await chrome.permissions.request(MODEL_HOST))) {
-    throw new StartError("download-not-allowed");
-  }
-  await ensureEngine();
-  const { label, language } = frame.captions[$("caption").selectedIndex];
-  const options = { ...chosen, look: field("look").value, caption: { label, language } };
-  if (!(await inFrame((value) => globalThis.meowcalSession?.start(value), options))) {
-    throw new StartError("page-changed");
-  }
-}
-
-async function save() {
-  const { engine, target } = choice();
-  await chrome.storage.local.set({ engine, target, look: field("look").value });
-}
+const save = () => chrome.storage.local.set({ target: $("target").value, look: look().value });
 
 async function toggle(event) {
   event.preventDefault();
   if (frame.active) {
     await inFrame(() => globalThis.meowcalSession.stop());
-    window.close();
-    return;
+  } else {
+    save();
+    const started = await inFrame((value) => globalThis.meowcalSession?.start(value), options());
+    if (!started) {
+      $("problem").textContent = text("page-changed");
+      $("problem").hidden = false;
+      return;
+    }
   }
-  showProblem("");
-  $("toggle").disabled = true;
-  $("toggle").textContent = text("keep-open");
+  window.close();
+}
+
+async function chooseArea() {
   save();
-  try {
-    await start();
-    window.close();
-  } catch (error) {
-    $("progress").hidden = true;
-    refresh();
-    showProblem(error instanceof StartError ? error.code : "start-failed");
-  }
-}
-
-async function suggestSource(caption) {
-  if (caption.language) return toLanguage(caption.language);
-  return guessLanguage(caption.sample, await chrome.i18n.detectLanguage(caption.sample));
-}
-
-async function openSettings() {
-  const saved = await chrome.storage.local.get(["engine", "target", "look"]);
-  const { active } = frame;
-  const captions = active ? [active.caption] : frame.captions;
-  $("caption").replaceChildren(...captions.map(({ label }) => new Option(label)));
-  $("caption-row").hidden = captions.length === 1;
-  const showing = captions.findIndex((caption) => caption.showing);
-  $("caption").selectedIndex = Math.max(0, showing);
-
-  const source = active?.source ?? (await suggestSource(captions[$("caption").selectedIndex]));
-  const wanted = active?.target ?? saved.target ?? toLanguage(chrome.i18n.getUILanguage()) ?? "zh";
-  fillLanguages($("source"), source);
-  fillLanguages(
-    $("target"),
-    wanted === source ? LANGUAGES.find((code) => code !== source) : wanted,
+  await inFrame(
+    // Not returned, because the popup has to close before the user can draw.
+    (value) => void globalThis.meowcalSession.chooseArea(value),
+    options(),
   );
-  field("look").value = active?.look ?? saved.look ?? "plate";
-  field("engine").value = active?.engine ?? (hasBuiltin ? (saved.engine ?? "builtin") : "local");
-  $("settings").querySelector('[value="builtin"]').disabled = !hasBuiltin;
+  window.close();
+}
 
-  // Languages and engine belong to a running session; only the look can change in place.
-  for (const control of [$("caption"), $("source"), $("target"), ...field("engine")]) {
-    control.disabled ||= Boolean(active);
-  }
+function fillCaptions() {
+  const choices = frame.captions.map(
+    ({ label }, index) => new Option(label || text("caption-page"), String(index)),
+  );
+  if (frame.picture) choices.push(new Option(text("caption-picture"), PICTURE));
+  $("caption").replaceChildren(...choices);
+  const { active, captions } = frame;
+  const showing = captions.findIndex((caption) =>
+    active?.caption ? caption.label === active.caption.label : caption.showing,
+  );
+  const picture = active ? !active.caption : showing < 0;
+  $("caption").value = picture && frame.picture ? PICTURE : String(Math.max(0, showing));
+}
+
+function fillLanguages(tags, wanted) {
+  const names = new Intl.DisplayNames(chrome.i18n.getUILanguage(), { type: "language" });
+  $("target").replaceChildren(...tags.map((tag) => new Option(names.of(tag), tag)));
+  $("target").value = tags.includes(wanted)
+    ? wanted
+    : matchLanguage(tags, chrome.i18n.getUILanguage());
+}
+
+async function openSettings(host) {
+  const saved = await chrome.storage.local.get({ target: "", look: "plate", areas: {} });
+  areas = saved.areas;
+  const { active } = frame;
+  const languages = host.checked?.languages.map(({ tag }) => tag) ?? [active.target];
+  fillCaptions();
+  fillLanguages(languages, active?.target ?? saved.target);
+  look().value = active?.look ?? saved.look;
+  // Only the look and the area can change while a translation runs.
+  for (const select of [$("caption"), $("target")]) select.disabled = Boolean(active);
   $("settings").hidden = false;
   refresh();
 }
@@ -168,35 +140,20 @@ async function main() {
     element.textContent = text(element.dataset.text);
   }
   document.documentElement.lang = chrome.i18n.getUILanguage();
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  tabId = tab.id;
-  let scans;
-  try {
-    // A page that is still loading can already be playing.
-    const common = { target: { tabId, allFrames: true }, injectImmediately: true };
-    await chrome.scripting.executeScript({ ...common, files: CONTENT_FILES });
-    scans = await chrome.scripting.executeScript({
-      ...common,
-      func: () => globalThis.meowcalSession?.scan(),
-    });
-  } catch {
-    showBlocked("no-access");
-    return;
-  }
-  frame = preferredFrame(scans) ?? { captions: [], reason: "no-access" };
-  if (!frame.captions.length && !frame.active) showBlocked(frame.reason);
-  else await openSettings();
+  const [scanned, host] = await Promise.all([scanTab(), checkHost()]);
+  frame = scanned;
+  const reason = blockedReason(frame, host);
+  if (reason) showBlocked(reason);
+  else await openSettings(host);
 }
 
 $("settings").addEventListener("submit", toggle);
+$("area").addEventListener("click", chooseArea);
 $("settings").addEventListener("change", async ({ target }) => {
-  if (target === $("caption")) {
-    fillLanguages($("source"), await suggestSource(frame.captions[$("caption").selectedIndex]));
-  }
   refresh();
   if (target.name === "look" && frame.active) {
     save();
-    await inFrame((look) => globalThis.meowcalSession.setLook(look), target.value);
+    await inFrame((value) => globalThis.meowcalSession.setLook(value), target.value);
   }
 });
 

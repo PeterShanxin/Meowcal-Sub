@@ -1,29 +1,7 @@
-export const LANGUAGES = ["en", "zh", "ja", "ko"];
-
-export function toLanguage(tag) {
-  try {
-    // Also turns three-letter codes such as `jpn` into `ja`.
-    const { language } = new Intl.Locale(tag);
-    return LANGUAGES.includes(language) ? language : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-const SCRIPTS = [
-  ["ja", /[\u3040-\u30ff]/],
-  ["ko", /[\uac00-\ud7af]/],
-  ["zh", /[\u3400-\u9fff]/],
-];
-
-/**
- * The language of an unlabelled subtitle. `detected` is the answer of `chrome.i18n.detectLanguage`,
- * which is unsure about one short line, so only a sure answer rules out English.
- */
-export function guessLanguage(sample, { isReliable, languages }) {
-  const script = SCRIPTS.find(([, letters]) => letters.test(sample));
-  if (script) return script[0];
-  return isReliable ? toLanguage(languages[0].language) : "en";
+/** The language tag from `tags` for a reader of `locale`, such as `zh-Hant` for `zh-TW`. */
+export function matchLanguage(tags, locale) {
+  const { language, script } = new Intl.Locale(locale).maximize();
+  return [`${language}-${script}`, language].find((tag) => tags.includes(tag)) ?? tags[0];
 }
 
 /** A running session first, then readable captions, then the largest video. */
@@ -33,4 +11,13 @@ export function preferredFrame(scans) {
     .filter(({ result }) => result)
     .map(({ frameId, result }) => ({ frameId, ...result }))
     .sort((a, b) => rank(b) - rank(a) || b.area - a.area)[0];
+}
+
+/** Why nothing can be translated, or an empty string. The most basic cause comes first. */
+export function blockedReason(frame, host) {
+  if (frame.active) return "";
+  if (["no-access", "no-video", "protected"].includes(frame.reason)) return frame.reason;
+  if (host.error) return host.error;
+  if (!host.checked.modelInstalled) return "model-missing";
+  return frame.captions.length || frame.picture ? "" : "picture-blocked";
 }

@@ -1,25 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { guessLanguage, preferredFrame, toLanguage } from "../../popup/choices.js";
+import { blockedReason, matchLanguage, preferredFrame } from "../../popup/choices.js";
 
-test("maps language tags to the supported languages", () => {
-  assert.equal(toLanguage("en-GB"), "en");
-  assert.equal(toLanguage("zh-Hant"), "zh");
-  assert.equal(toLanguage("fr"), undefined);
-  assert.equal(toLanguage(""), undefined);
-  assert.equal(toLanguage("jpn"), "ja");
-  assert.equal(toLanguage("not a tag"), undefined);
-});
-
-test("guesses the language of an unlabelled subtitle", () => {
-  const unsure = { isReliable: false, languages: [] };
-  assert.equal(guessLanguage("台所のテーブル", unsure), "ja");
-  assert.equal(guessLanguage("最后一班车", unsure), "zh");
-  assert.equal(guessLanguage("어디야?", unsure), "ko");
-  assert.equal(guessLanguage("We should", unsure), "en");
-  const french = { isReliable: true, languages: [{ language: "fr" }] };
-  assert.equal(guessLanguage("Le dernier train part à neuf heures.", french), undefined);
+test("picks the reader's own language", () => {
+  const tags = ["zh-Hans", "zh-Hant", "en", "ja"];
+  assert.equal(matchLanguage(tags, "zh-TW"), "zh-Hant");
+  assert.equal(matchLanguage(tags, "zh-CN"), "zh-Hans");
+  assert.equal(matchLanguage(tags, "en-GB"), "en");
+  assert.equal(matchLanguage(tags, "eo"), "zh-Hans");
 });
 
 test("prefers a running session, then readable captions, then the larger video", () => {
@@ -32,6 +21,20 @@ test("prefers a running session, then readable captions, then the larger video",
   assert.equal(preferredFrame([scan(0, 900), scan(1, 100, captions)]).frameId, 1);
   assert.equal(preferredFrame([scan(0, 900, captions), scan(1, 100, [], {})]).frameId, 1);
   assert.equal(preferredFrame([{ frameId: 0, result: null }, scan(3, 5)]).frameId, 3);
+});
+
+test("names the most basic thing that is missing", () => {
+  const video = { captions: [], picture: true };
+  const ready = { checked: { modelInstalled: true } };
+  const noModel = { checked: { modelInstalled: false } };
+  const noHost = { error: "host-missing" };
+  assert.equal(blockedReason({ captions: [], reason: "no-video" }, noHost), "no-video");
+  assert.equal(blockedReason(video, noHost), "host-missing");
+  assert.equal(blockedReason(video, noModel), "model-missing");
+  assert.equal(blockedReason({ captions: [], picture: false }, ready), "picture-blocked");
+  assert.equal(blockedReason(video, ready), "");
+  assert.equal(blockedReason({ captions: [{}], picture: false }, ready), "");
+  assert.equal(blockedReason({ ...video, active: {} }, noHost), "");
 });
 
 test("has the same messages in both languages", async () => {

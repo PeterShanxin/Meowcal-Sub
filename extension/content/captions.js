@@ -23,7 +23,6 @@
       on(player) {
         return Boolean(player.querySelector(this.lines));
       },
-      offReason: "captions-off-bilibili",
     },
   ];
 
@@ -34,7 +33,6 @@
   const AFTER_SEEK_MS = 500;
   const PAGE_FIGHT_MS = 250;
   const UPCOMING_CUES = 4;
-  const SAMPLE_CUES = 10;
   const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
 
   /** False for a removed video and for one that moved to a picture-in-picture window. */
@@ -92,7 +90,7 @@
     return player && site.available(player) ? { site, player } : null;
   }
 
-  /** What the popup can offer for this frame. `reason` says why `captions` is empty. */
+  /** What the popup can offer for this frame. `reason` says why it is nothing at all. */
   function scan() {
     const video = findVideo();
     if (!video) return { area: 0, captions: [], reason: "no-video" };
@@ -106,18 +104,13 @@
         label: track.label || track.language,
         language: track.language,
         showing: track.mode === "showing",
-        sample: linesOf(track.cues).slice(0, SAMPLE_CUES).join(" "),
       }));
       return { area, captions };
     }
 
     const page = pagePlayer(video);
-    if (!page) return { area, captions: [], reason: "no-captions" };
-    if (!page.site.on(page.player)) {
-      return { area, captions: [], reason: page.site.offReason ?? "captions-off" };
-    }
-    const sample = readRows(page);
-    return { area, captions: [{ label: "", language: "", showing: true, sample }] };
+    if (!page?.site.on(page.player)) return { area, captions: [] };
+    return { area, captions: [{ label: "", language: "", showing: true }] };
   }
 
   /** Opens the caption the user chose, or its closest match after the video changed. */
@@ -163,7 +156,7 @@
     };
 
     return {
-      grows: false,
+      continues: () => false,
       read,
       isLive: () => onThisPage(video) && readableTracks(video).includes(track),
       start(callback) {
@@ -213,7 +206,8 @@
     const observer = new MutationObserver(check);
 
     return {
-      grows: true,
+      /** Automatic captions add words to the line on screen. */
+      continues: (before, after) => after.startsWith(before),
       read() {
         clearTimeout(timer);
         timer = setTimeout(settle, AFTER_SEEK_MS);
