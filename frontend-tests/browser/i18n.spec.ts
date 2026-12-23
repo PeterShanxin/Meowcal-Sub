@@ -157,7 +157,7 @@ for (const locale of ["en", "zh-CN"]) {
   });
 }
 
-test("Setup shows the failed mirror and file in either language", async ({ page }) => {
+test("Setup shows the failed mirror in either language", async ({ page }) => {
   await settingsBackend(page, "zh-CN");
   await page.goto("/wizard.html");
   await expect(page.getByRole("heading", { name: "欢迎使用 Meowcal Sub · 妙影" })).toBeVisible();
@@ -172,10 +172,8 @@ test("Setup shows the failed mirror and file in either language", async ({ page 
     );
   });
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("www.modelscope.cn 没能提供翻译模型（HTTP 404）");
+  await expect(alert).toContainText("modelscope.cn 没能提供文件");
   await expect(alert).toContainText("ENGINE_DOWNLOAD_HTTP");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "en"));
-  await expect(alert).toContainText(
-    "www.modelscope.cn couldn’t provide the translation model (HTTP 404)",
-  );
+  await expect(alert).toContainText("modelscope.cn sent no file.");
 });

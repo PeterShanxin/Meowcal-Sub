@@ -73,18 +73,24 @@ function heading(title: string, lead?: string): TemplateResult {
 }
 
 /** The raw message behind a code stays out of the text; an install keeps it in the copied details. */
-function renderSetupError({ error, supportCode: code, stage }: SetupView): TemplateResult {
+function setupErrorText({ error, supportCode: code, stage }: SetupView): string {
   const message = error ?? "";
-  const text = code ? setupFailureText(code, message, stage) : describeError(message).text;
-  return html`<span class="support-message">
-    <span class="support-message-text">${text}</span>
-    ${code ? html`<code class="support-code support-code-badge">${code}</code>` : nothing}
-  </span>`;
+  return code ? setupFailureText(code, message, stage) : describeError(message).text;
+}
+
+function supportBadge({ supportCode: code }: SetupView): TemplateResult | typeof nothing {
+  return code ? html`<code class="support-code support-code-badge">${code}</code>` : nothing;
 }
 
 function errorNote(view: SetupView): TemplateResult | typeof nothing {
   return view.error
-    ? html`<div class="error-box" role="alert">${icon("alert")}${renderSetupError(view)}</div>`
+    ? html`<div class="error-box" role="alert">
+        ${icon("alert")}
+        <span class="support-message">
+          <span class="support-message-text">${setupErrorText(view)}</span>
+          ${supportBadge(view)}
+        </span>
+      </div>`
     : nothing;
 }
 
@@ -200,7 +206,8 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
         !failed
           ? nothing
           : html`<div class="error-box" role="alert">
-              ${icon("alert")}${renderSetupError(view)}
+              ${icon("alert")}
+              <span class="support-message-text">${setupErrorText(view)}</span>
               <div class="error-actions">
                 ${
                   // The reader's row carries Retry and Skip; the engine is already installed.
@@ -217,6 +224,7 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
                 <button class="secondary-button" type="button" @click=${actions.copyDetails}>
                   ${icon(view.copyState === "copied" ? "check" : "copy")}${t(copyLabels[view.copyState])}
                 </button>
+                ${supportBadge(view)}
               </div>
             </div>`
       }

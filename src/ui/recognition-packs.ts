@@ -184,7 +184,7 @@ const failures: ReadonlyArray<[RegExp, string]> = [
   [/ENGINE_DISK_SPACE/, "The installation drive is full. Free up some space, then try again."],
   [
     /ENGINE_FILE_IN_USE/,
-    "Another program, usually security software, is using a reader file. Wait a minute, then try again.",
+    "Security software may be using a reader file. Wait a minute, then try again.",
   ],
   [
     /OCR_PACK_STORAGE|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_(?:PARTIAL|REPLACE)/,

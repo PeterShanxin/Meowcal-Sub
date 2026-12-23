@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { subtitleCatalog } from "../subtitle-catalog.ts";
 import { defaultSettings } from "../../src/ui/settings-defaults.ts";
+import { setupFailures } from "../setup-failures.ts";
 
 // Run this spec on two commits, first with "before", for comparable pictures.
 const pictures = process.env.MEOWCAL_SUPPORT_SCREENSHOTS;
@@ -19,8 +20,8 @@ const failures = [
       "CORE_ENGINE_DOWNLOAD_REQUEST: ENGINE_DOWNLOAD_REQUEST: Model from www.modelscope.cn: private cause; ENGINE_DOWNLOAD_REQUEST: Model from huggingface.co (redirected to cas-bridge.xethub.hf.co): private cause",
     code: "ENGINE_DOWNLOAD_REQUEST",
     failedRow: "model",
-    en: /translation model from www\.modelscope\.cn and huggingface\.co\. Check your connection/,
-    zh: /www\.modelscope\.cn 和 huggingface\.co 下载翻译模型.*网络连接/,
+    en: /from modelscope\.cn and huggingface\.co\. Check your network/,
+    zh: /从 modelscope\.cn 和 huggingface\.co 下载，请检查网络/,
   },
   {
     name: "sign-in-page",
@@ -29,8 +30,8 @@ const failures = [
       "CORE_ENGINE_DOWNLOAD_PAGE: ENGINE_DOWNLOAD_PAGE: Model from huggingface.co: private cause",
     code: "ENGINE_DOWNLOAD_PAGE",
     failedRow: "model",
-    en: /huggingface\.co.*sign in/,
-    zh: /huggingface\.co.*先登录/,
+    en: /need you to sign in/,
+    zh: /要先登录/,
   },
   {
     name: "disk-full",
@@ -47,7 +48,7 @@ const failures = [
     error: "CORE_ENGINE_START_FAILED: ENGINE_START_FAILED: C:\\private\\llama-server.exe",
     code: "ENGINE_START_FAILED",
     failedRow: "runtime",
-    en: /engine could not start\. Try again/,
+    en: /engine didn’t start\. Try again/,
     zh: /翻译引擎未能启动.*重试/,
   },
 ];
@@ -132,7 +133,7 @@ for (const failure of failures) {
       await expect(box.locator(".support-message-text")).toHaveText(
         locale === "en" ? failure.en : failure.zh,
       );
-      await expect(box.locator(".support-code")).toHaveText(failure.code);
+      await expect(box.locator(".error-actions .support-code")).toHaveText(failure.code);
       await expect(box).not.toContainText(/private|xethub/);
       await expect(page.locator('.setup-item[data-state="failed"]')).toHaveCount(1);
       await expect(page.locator('.setup-item[data-state="failed"]')).toHaveAttribute(
@@ -154,6 +155,28 @@ for (const failure of failures) {
   }
 }
 
+for (const locale of ["en", "zh-CN"]) {
+  test(`Setup says each failure on one line in ${locale}`, async ({ page }) => {
+    await openDownloads(page, {});
+    await page.evaluate(async (locale) => {
+      await window.TauriBridge.event.emit("ui-language-changed", locale);
+      document.querySelector("meowcal-setup").step = "install";
+    }, locale);
+    const text = page.locator(".error-box .support-message-text");
+    const wrapped = [];
+    for (const [, error, , en, zh] of setupFailures) {
+      await page.evaluate((error) => document.querySelector("meowcal-setup").fail(error), error);
+      const expected = locale === "en" ? en : zh;
+      await expect(text).toHaveText(expected);
+      const oneLine = await text.evaluate(
+        (element) => element.offsetHeight < 2 * parseFloat(getComputedStyle(element).fontSize),
+      );
+      if (!oneLine) wrapped.push(expected);
+    }
+    expect(wrapped).toEqual([]);
+  });
+}
+
 const longest = {
   lines: downloading,
   error:
@@ -171,7 +194,7 @@ for (const size of [
     }) => {
       await failSetup(page, { ...longest, downloads: threeItems, allReaders, size });
       const box = page.locator(".error-box");
-      await expect(box).toContainText("sign in, then try again");
+      await expect(box).toContainText("need you to sign in");
       await expect(page.locator(".setup-item")).toHaveCount(allReaders ? 8 : 3);
       await expect(box.getByRole("button", { name: "Try again" })).toBeInViewport({ ratio: 1 });
       await expect(box.getByRole("button", { name: "Copy details" })).toBeInViewport({ ratio: 1 });
@@ -252,6 +275,6 @@ test("Setup says to reinstall the app when its Core cannot run", async ({ page }
     };
   }, defaultSettings);
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(alert).toContainText("Reinstall the app, then open Setup again.");
+  await expect(alert).toContainText("Reinstall Meowcal Sub.");
   await expect(alert.locator(".support-code")).toHaveText("CORE_NOT_REGISTERED");
 });

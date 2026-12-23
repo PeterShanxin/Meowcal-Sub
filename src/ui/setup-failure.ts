@@ -1,19 +1,17 @@
 import { t } from "../i18n";
-import { downloadFailure, failedDownload, visibleSupportCode } from "./error-copy";
+import { failedDownload, visibleSupportCode } from "./error-copy";
 import { failureText } from "./recognition-packs";
 
+// Each text fits one line of the default Setup window. The buttons under it
+// already offer another try and the details.
 const copyDetails = "Setup couldn’t finish. Try again or copy the details for help.";
 const driveFull = "The installation drive is full. Free up some space, then try again.";
-const fileInUse =
-  "Another program, usually security software, is using a file that Setup needs. Wait a minute, then try again.";
-const cannotWrite =
-  "Setup couldn’t save files on this PC. Check your Windows account’s permissions and whether security software is blocking Meowcal Sub, then try again.";
-const engineStart =
-  "The translation engine could not start. Try again. If it still fails, restart this PC or copy the details for help.";
+const fileInUse = "Security software may be using a Setup file. Wait a minute, then try again.";
+const cannotWrite = "Couldn’t save files. Check your account permissions and security software.";
+const engineStart = "The translation engine didn’t start. Try again, or restart this PC.";
 
 const engineDamaged = "The translation engine’s files are damaged. Try again to replace them.";
-const reinstall =
-  "Some Meowcal Sub files are missing or changed. Reinstall the app, then open Setup again.";
+const reinstall = "App files are missing or changed. Reinstall Meowcal Sub.";
 
 /** Codes whose cause and next step need nothing else from the message. */
 const reasons: ReadonlyArray<[RegExp, string]> = [
@@ -24,19 +22,16 @@ const reasons: ReadonlyArray<[RegExp, string]> = [
   ],
   [
     /^ENGINE_MODEL_INTEGRITY_MISMATCH$/,
-    "The downloaded translation model is damaged. Try again, or switch to another network.",
+    "The downloaded model is damaged. Try again, or switch to another network.",
   ],
   [
     /^(?:ENGINE_RUNTIME_(?:EXECUTABLE_)?INTEGRITY_MISMATCH|ENGINE_RUNTIME_INVALID|ENGINE_EXTRACT_FAILED|CORE_(?:ASSETS|RUNTIME_TREE)_UNVERIFIED)$/,
     engineDamaged,
   ],
-  [
-    /^CORE_ASSETS_BUSY$/,
-    "Another Meowcal app is using the translation engine’s files. Close it, then try again. If that doesn’t help, restart this PC.",
-  ],
+  [/^CORE_ASSETS_BUSY$/, "Another Meowcal app is using the engine. Close it or restart this PC."],
   [
     /^(?:CORE_INSTALL_BUSY|ENGINE_RUNTIME_BUSY)$/,
-    "The translation engine is busy with another task. Wait a minute, then try again.",
+    "The translation engine is busy. Wait a minute, then try again.",
   ],
   [
     // Core reports a start failure that has no code of its own as ENGINE_ERROR.
@@ -49,12 +44,9 @@ const reasons: ReadonlyArray<[RegExp, string]> = [
   ],
   [
     /^CORE_(?:STDOUT_EOF|STDOUT_READ|STDIN_WRITE|READER_STOPPED)$/,
-    "Setup’s background program stopped. Try again to continue where it left off, or copy the details for help.",
+    "Setup’s background program stopped. Try again to continue.",
   ],
-  [
-    /^CORE_REQUEST_TIMEOUT$/,
-    "Setup stopped responding. Try again to continue where it left off, or copy the details for help.",
-  ],
+  [/^CORE_REQUEST_TIMEOUT$/, "Setup stopped responding. Try again to continue."],
   // The app logs why it could not use the installed Core; Setup sees only NOT_REGISTERED.
   [/^CORE_(?:NOT_REGISTERED|VERSION_MISMATCH|API_MISMATCH|INCOMPATIBLE|HELLO_INVALID)$/, reinstall],
 ];
@@ -103,36 +95,25 @@ export function loadFailure(message: string): { error: string; supportCode: stri
       };
 }
 
+/** Setup's list marks the item that failed, so the text names only the sources. */
 function downloadText(code: string, message: string): string | undefined {
   if (!/^ENGINE_DOWNLOAD_(?:REQUEST|HTTP|STREAM|RANGE|INCOMPLETE|PAGE)$/.test(code)) return;
+  if (code === "ENGINE_DOWNLOAD_PAGE")
+    return t("This network may need you to sign in. Do that in a browser, then try again.");
   const failed = failedDownload(message);
   if (!failed) return t("Download failed. Check your connection.");
-  const { causes, host, item } = failed;
-  if (item && code === "ENGINE_DOWNLOAD_PAGE")
-    return t(
-      "Couldn’t download {item} from {host}. This network may need you to sign in. Open any website in your browser, sign in, then try again.",
-      { item, host },
-    );
-  const statuses = causes.map((cause) =>
-    cause.code === "ENGINE_DOWNLOAD_HTTP" ? /^\d{3}\b/.exec(cause.detail)?.[0] : undefined,
-  );
-  if (item && statuses.every(Boolean))
-    return t(
-      "{host} couldn’t provide {item} (HTTP {status}). Try again later, or switch to another network.",
-      { host, item, status: [...new Set(statuses)].join("/") },
-    );
-  return downloadFailure(message);
+  const host = failed.host.replaceAll("www.", "");
+  return failed.causes.every((cause) => cause.code === "ENGINE_DOWNLOAD_HTTP")
+    ? t("{host} sent no file. Try later, or on another network.", { host })
+    : t("Can’t download from {host}. Check your network.", { host });
 }
 
 function diskText(message: string): string {
   const size = /at least (\d+(?:\.\d+)?) GB/.exec(message)?.[1];
   if (size)
-    return t(
-      "Setup needs at least {size} GB of free disk space. Free up some space, then try again.",
-      {
-        size: Number(size),
-      },
-    );
+    return t("Setup needs at least {size} GB of free space. Free some up, then try again.", {
+      size: Number(size),
+    });
   // Windows can also fail to report the free space; that is not a full drive.
   return t(/drive is full/.test(message) ? driveFull : copyDetails);
 }
@@ -140,23 +121,15 @@ function diskText(message: string): string {
 function requirementText(message: string): string {
   const build = /Windows build (\d+) or newer/.exec(message)?.[1];
   if (build)
-    return t(
-      "The translation engine needs Windows build {build} or later. Update Windows, then try again.",
-      { build },
-    );
+    return t("The engine needs Windows build {build} or later. Update Windows first.", { build });
   const memory = /at least (\d+) GB RAM/.exec(message)?.[1];
   if (memory)
-    return t(
-      "This PC doesn’t have enough memory. Use Meowcal Sub on a PC with at least {size} GB.",
-      { size: memory },
-    );
+    return t("This PC doesn’t have enough memory. Meowcal Sub needs at least {size} GB.", {
+      size: memory,
+    });
   return /network storage/.test(message)
-    ? t(
-        "The translation engine can’t be installed on a network drive. Use a Windows account that keeps its files on this PC.",
-      )
-    : t(
-        "Setup couldn’t confirm that this PC can run the translation engine. Copy the details for help.",
-      );
+    ? t("Can’t install on a network drive. Use a Windows account stored on this PC.")
+    : t("Couldn’t confirm that this PC can run the engine. Copy the details for help.");
 }
 
 /** The cause Windows gave for a file operation that failed. */

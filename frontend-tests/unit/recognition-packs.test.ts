@@ -97,7 +97,7 @@ it.each([
   ],
   [
     "CORE_ENGINE_FILE_IN_USE: ENGINE_FILE_IN_USE: ENGINE_DOWNLOAD_FINALIZE: Recognition pack: in use (os error 32)",
-    "Another program, usually security software, is using a reader file. Wait a minute, then try again.",
+    "Security software may be using a reader file. Wait a minute, then try again.",
   ],
 ])("explains a reader failure by the code that starts it: %s", (error, text) => {
   expect(failureText(error)).toBe(text);
