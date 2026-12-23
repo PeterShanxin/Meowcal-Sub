@@ -258,6 +258,61 @@ describe("documentation-only pull requests skip heavy work", () => {
     }
   });
 
+  it("builds each push once and keeps packages only from failed Store runs", () => {
+    const store = readWorkflow("store-validation.yml");
+    const portable = readWorkflow("portable-validation.yml");
+    for (const contents of [store, portable]) {
+      expect(contents).toMatch(/^concurrency:\n {2}group: .+\n {2}cancel-in-progress: true$/m);
+    }
+    // A dispatched run must not cancel, or be cancelled by, another run.
+    expect(portable).toContain("github.event.pull_request.number || github.run_id");
+
+    for (const job of splitWorkflowJobs(store).slice(1)) {
+      const uploads = jobText(job)
+        .split(/\n {6}- /)
+        .filter((step) => step.includes("actions/upload-artifact@"));
+      expect(uploads, job.name).toHaveLength(2);
+      const [evidence, packages] = uploads;
+      expect(evidence, job.name).toContain("if: always()");
+      expect(evidence, job.name).toContain("retention-days: 14");
+      expect(evidence, job.name).not.toContain(".msix");
+      expect(packages, job.name).toContain("if: failure()");
+      expect(packages, job.name).toContain("retention-days: 7");
+      expect(packages, job.name).toContain("store-output/*.msix");
+    }
+  });
+
+  it("restores the merge gate's dependency cache in Store jobs without writing to it", () => {
+    // rust-cache finds an entry only when the job key, the cached directories
+    // and the CARGO_* environment all match the job that saved it.
+    const store = readWorkflow("store-validation.yml");
+    const gate = readFileSync(
+      path.join(repositoryRoot, ".github/actions/windows-rust-gate/action.yml"),
+      "utf8",
+    );
+    const cacheStep = (text) =>
+      text.split(/\n *- /).find((step) => step.includes("uses: Swatinem/rust-cache@"));
+    const pin = (step) => step.match(/Swatinem\/rust-cache@([0-9a-f]{40})/)[1];
+    const directories = (step) => step.match(/\S+ -> \S+/g);
+    const color = "\nenv:\n  CARGO_TERM_COLOR: always\n";
+    expect(store).toContain(color);
+    expect(readWorkflow("test.yml")).toContain(color);
+
+    const testJobs = splitWorkflowJobs(readWorkflow("test.yml")).map((job) => job.name);
+    const expected = { x64: "test_x64", "arm64-lifecycle": "test_arm64" };
+    for (const job of splitWorkflowJobs(store).slice(1)) {
+      const text = jobText(job);
+      const step = cacheStep(text);
+      expect(testJobs).toContain(expected[job.name]);
+      expect(step, job.name).toContain(`shared-key: ${expected[job.name]}`);
+      expect(step, job.name).toContain("save-if: false");
+      expect(pin(step), job.name).toBe(pin(cacheStep(gate)));
+      expect(directories(step), job.name).toEqual(directories(cacheStep(gate)));
+      expect(text, job.name).toContain('-CargoTargetDir "$env:GITHUB_WORKSPACE/src-tauri/target"');
+      expect(text.slice(0, text.indexOf(step)), job.name).not.toContain("CARGO_");
+    }
+  });
+
   it("analyzes code on every push to main, on schedule, and on non-documentation pull requests", () => {
     const contents = readWorkflow("codeql.yml");
     expect(contents).toMatch(/^ {2}push:\n {4}branches: \[main\]$/m);

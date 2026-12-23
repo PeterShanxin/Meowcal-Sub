@@ -191,7 +191,17 @@ Test signing and certificate trust are restricted to disposable hosted
 runners; the workflow does not use production signing secrets.
 
 Artifacts retain per-step results, package hashes, runtime module paths and
-Defender status. Hosted desktop checks do not replace real-device capture/OCR
+Defender status for 14 days. A failed job also keeps the MSIX packages it tested
+for 7 days. A passing job keeps no package. To get one from a branch, dispatch
+`store-package.yml`. For a hands-on check of a pull request, use the portable ZIP
+that `portable-validation.yml` keeps for 7 days.
+
+A new push to a pull request cancels its earlier Store and portable runs. Both
+Store jobs restore the debug dependencies that the matching test job in
+`test.yml` compiled on `main`. They write no cache entry, and they compile the
+release package from source on every run.
+
+Hosted desktop checks do not replace real-device capture/OCR
 or Store certification; a disabled protection status does not count
 as protection-enabled acceptance.
 
