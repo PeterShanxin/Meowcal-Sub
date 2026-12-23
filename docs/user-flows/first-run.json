@@ -1,0 +1,1978 @@
+{
+  "id": "first-run",
+  "title": {
+    "en": "First run",
+    "zh": "首次体验"
+  },
+  "description": {
+    "en": "From opening the installer to the first translated subtitle.",
+    "zh": "从打开安装包，到看见第一句译文。"
+  },
+  "start": "site",
+  "goal": "first-translation",
+  "stages": [
+    {
+      "id": "get",
+      "title": {
+        "en": "Get the app",
+        "zh": "下载安装"
+      }
+    },
+    {
+      "id": "choose",
+      "title": {
+        "en": "Set up",
+        "zh": "首次设置"
+      }
+    },
+    {
+      "id": "install",
+      "title": {
+        "en": "Install the engine",
+        "zh": "安装引擎"
+      }
+    },
+    {
+      "id": "home",
+      "title": {
+        "en": "Home for the first time",
+        "zh": "第一次进首页"
+      }
+    },
+    {
+      "id": "watch",
+      "title": {
+        "en": "Translate the first line",
+        "zh": "翻出第一句"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "site",
+      "stage": "get",
+      "title": {
+        "en": "The product site",
+        "zh": "官网"
+      },
+      "note": {
+        "en": "The user picks an installer here. Three routes: installer, Microsoft Store, portable ZIP.",
+        "zh": "用户在这里选安装包。一共三条路：安装包、微软商店、便携版 ZIP。"
+      },
+      "shot": "site",
+      "code": ["scripts/site/content.zh-CN.mjs"]
+    },
+    {
+      "id": "smartscreen",
+      "stage": "get",
+      "title": {
+        "en": "Windows does not know the publisher",
+        "zh": "Windows 说不认识发布者"
+      },
+      "note": {
+        "en": "The installer has no Authenticode signature, so SmartScreen stops it. The only visible button is Don’t run.",
+        "zh": "安装包没有 Authenticode 签名，SmartScreen 会拦下来。画面上只有一个「不运行」按钮。"
+      },
+      "shot": "mockup",
+      "code": ["docs/USAGE.md"]
+    },
+    {
+      "id": "smartscreen-more",
+      "stage": "get",
+      "title": {
+        "en": "Run anyway appears",
+        "zh": "「仍要运行」出现了"
+      },
+      "note": {
+        "en": "Run anyway shows only after More info.",
+        "zh": "点过「更多信息」，才会出现「仍要运行」。"
+      },
+      "shot": "mockup",
+      "code": ["docs/USAGE.md"]
+    },
+    {
+      "id": "installer-language",
+      "stage": "get",
+      "title": {
+        "en": "Installer language",
+        "zh": "选安装语言"
+      },
+      "note": {
+        "en": "The installer starts with the Windows language selected.",
+        "zh": "默认选中 Windows 的语言。"
+      },
+      "shot": "installer",
+      "code": ["src-tauri/tauri.conf.json"]
+    },
+    {
+      "id": "installer-welcome",
+      "stage": "get",
+      "title": {
+        "en": "Installer welcome",
+        "zh": "安装向导欢迎页"
+      },
+      "note": {
+        "en": "One of three pages before anything is installed.",
+        "zh": "真正开始安装前有三页，这是第一页。"
+      },
+      "shot": "installer",
+      "code": ["src-tauri/tauri.conf.json"]
+    },
+    {
+      "id": "installer-folder",
+      "stage": "get",
+      "title": {
+        "en": "Install folder",
+        "zh": "选安装位置"
+      },
+      "note": {
+        "en": "This folder holds the app only. The 1.1 GB model goes to the user’s local app data folder. Next starts the installation.",
+        "zh": "这里只放应用本体，1.1 GB 的模型会放进用户的本地数据文件夹。点「下一步」就直接开始安装了。"
+      },
+      "shot": "installer",
+      "code": ["src-tauri/tauri.conf.json"]
+    },
+    {
+      "id": "installer-copied",
+      "stage": "get",
+      "title": {
+        "en": "Files copied",
+        "zh": "文件复制完成"
+      },
+      "note": {
+        "en": "The files are copied in a few seconds. The page then waits for one more Next.",
+        "zh": "几秒就复制完，然后停在这里，等用户再点一次「下一步」。"
+      },
+      "shot": "installer",
+      "code": ["src-tauri/tauri.conf.json"]
+    },
+    {
+      "id": "installer-finish",
+      "stage": "get",
+      "title": {
+        "en": "App installed",
+        "zh": "应用装好了"
+      },
+      "note": {
+        "en": "Run Meowcal Sub and the desktop shortcut are already ticked.",
+        "zh": "「运行 Meowcal Sub」和「创建桌面快捷方式」默认已勾选。"
+      },
+      "shot": "installer",
+      "code": ["src-tauri/tauri.conf.json"]
+    },
+    {
+      "id": "store",
+      "stage": "get",
+      "title": {
+        "en": "Microsoft Store",
+        "zh": "微软商店"
+      },
+      "note": {
+        "en": "The Store version has no SmartScreen warning and no installer pages. New versions arrive after certification.",
+        "zh": "商店版没有 SmartScreen 提示，也没有安装向导。新版要等审核。"
+      },
+      "shot": "mockup",
+      "code": ["docs/STORE_DISTRIBUTION.md"]
+    },
+    {
+      "id": "portable",
+      "stage": "get",
+      "title": {
+        "en": "Portable ZIP",
+        "zh": "便携版 ZIP"
+      },
+      "note": {
+        "en": "The user extracts the ZIP and opens Meowcal Sub.exe. SmartScreen can stop it too.",
+        "zh": "解压后打开 Meowcal Sub.exe。这里同样可能被 SmartScreen 拦。"
+      },
+      "shot": "mockup",
+      "code": ["scripts/build-portable.ps1"]
+    },
+    {
+      "id": "welcome",
+      "stage": "choose",
+      "title": {
+        "en": "Welcome",
+        "zh": "欢迎"
+      },
+      "note": {
+        "en": "Setup says what it will do. Home stays hidden until setup is complete.",
+        "zh": "说明接下来做什么。设置没做完之前，首页不会出现。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-steps.ts", "src/ui/initial-setup.ts"]
+    },
+    {
+      "id": "languages",
+      "stage": "choose",
+      "title": {
+        "en": "Languages, as first shown",
+        "zh": "语言，刚打开时"
+      },
+      "note": {
+        "en": "The original language starts as English. The translation language follows Windows, except when Windows is also in English: then it is Simplified Chinese.",
+        "zh": "原字幕默认是英语，译文跟随 Windows 语言。但 Windows 本身是英文时，译文会变成简体中文。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-steps.ts", "src/ui/setup-plan.ts"]
+    },
+    {
+      "id": "language-list",
+      "stage": "choose",
+      "title": {
+        "en": "Picking the original language",
+        "zh": "选原字幕语言"
+      },
+      "note": {
+        "en": "22 languages. Search also matches Chinese names.",
+        "zh": "一共 22 种，可以搜索，也认中文名称。"
+      },
+      "shot": "app",
+      "code": ["src/ui/language-picker.ts"]
+    },
+    {
+      "id": "downloads",
+      "stage": "choose",
+      "title": {
+        "en": "What will be downloaded",
+        "zh": "要下载什么"
+      },
+      "note": {
+        "en": "Install stays disabled until the user agrees to the model terms.",
+        "zh": "没勾选同意条款时，「安装」是灰的。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-steps.ts", "src/ui/setup-items-view.ts"]
+    },
+    {
+      "id": "settings-unavailable",
+      "stage": "choose",
+      "title": {
+        "en": "Settings cannot be read",
+        "zh": "读不到设置"
+      },
+      "note": {
+        "en": "The only way on is Try again. Cancel closes the app.",
+        "zh": "只能重试。点「取消」会退出应用。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-steps.ts"]
+    },
+    {
+      "id": "closed",
+      "stage": "choose",
+      "title": {
+        "en": "The app closes",
+        "zh": "应用直接退出"
+      },
+      "note": {
+        "en": "Cancel, Cancel setup and the window’s × all close the app during first setup. Downloaded data stays. The next start opens Welcome again.",
+        "zh": "首次设置期间，点「取消」「取消设置」或窗口的 × 都会退出整个应用。已下载的内容会保留，下次打开从欢迎页重新开始。"
+      },
+      "code": ["src/ui/initial-setup.ts"]
+    },
+    {
+      "id": "terms",
+      "stage": "choose",
+      "title": {
+        "en": "Model terms opened",
+        "zh": "展开模型条款"
+      },
+      "note": {
+        "en": "The license text is in English and scrolls inside the page.",
+        "zh": "许可全文是英文，在页面里滚动阅读。"
+      },
+      "shot": "app",
+      "code": ["src/ui/model-license.ts"]
+    },
+    {
+      "id": "packs",
+      "stage": "choose",
+      "title": {
+        "en": "Extra subtitle packs opened",
+        "zh": "展开额外字幕包"
+      },
+      "note": {
+        "en": "Packs for languages that the built-in reader cannot read.",
+        "zh": "内置识别器读不了的语言，要另外装字幕包。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-items-view.ts"]
+    },
+    {
+      "id": "pack-needed",
+      "stage": "choose",
+      "title": {
+        "en": "The chosen language needs a pack",
+        "zh": "选的语言需要字幕包"
+      },
+      "note": {
+        "en": "For Russian, Thai, Korean and some others, the pack is ticked in advance.",
+        "zh": "选俄语、泰语、韩语等语言时，对应的包已经提前勾好。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-items-view.ts"]
+    },
+    {
+      "id": "snapdragon",
+      "stage": "choose",
+      "title": {
+        "en": "Snapdragon PC",
+        "zh": "骁龙电脑"
+      },
+      "note": {
+        "en": "An NPU download is added to the list. Translation works without it.",
+        "zh": "列表里多一项 NPU 加速。没有它也能翻译。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-plan.ts"]
+    },
+    {
+      "id": "engine",
+      "stage": "install",
+      "title": {
+        "en": "Unpacking the engine",
+        "zh": "解压引擎"
+      },
+      "note": {
+        "en": "The engine ships with the app, so nothing is downloaded yet.",
+        "zh": "引擎随应用附带，这一步还没有下载。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-items-view.ts"]
+    },
+    {
+      "id": "model",
+      "stage": "install",
+      "title": {
+        "en": "Downloading the model",
+        "zh": "下载模型"
+      },
+      "note": {
+        "en": "1.13 GB. This is the longest wait of the first run.",
+        "zh": "1.13 GB，整个首次体验里等得最久的一步。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-progress.ts"]
+    },
+    {
+      "id": "verify",
+      "stage": "install",
+      "title": {
+        "en": "Checking the download",
+        "zh": "校验下载"
+      },
+      "note": {
+        "en": "Core compares the whole file with its published checksum.",
+        "zh": "内核把整个文件和官方校验值比对。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-progress.ts"]
+    },
+    {
+      "id": "engine-check",
+      "stage": "install",
+      "title": {
+        "en": "Trying the engine",
+        "zh": "试运行引擎"
+      },
+      "note": {
+        "en": "Core loads the model for the first time.",
+        "zh": "内核第一次加载模型。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-progress.ts"]
+    },
+    {
+      "id": "engine-measure",
+      "stage": "install",
+      "title": {
+        "en": "Testing the speed",
+        "zh": "测速"
+      },
+      "note": {
+        "en": "Core tries the processor and the graphics card, keeps the faster one, and saves the result. It takes 45 seconds at most.",
+        "zh": "内核分别用处理器和显卡试一遍，留下更快的，并记住结果。最多 45 秒。"
+      },
+      "shot": "app",
+      "code": ["core/src/automatic_service.rs", "src/ui/setup-progress.ts"]
+    },
+    {
+      "id": "all-done",
+      "stage": "install",
+      "title": {
+        "en": "All done, still working",
+        "zh": "全部完成，但还没结束"
+      },
+      "note": {
+        "en": "Every row says Done while the app starts the engine and runs a sample translation. Nothing on the page says so.",
+        "zh": "每一行都写着「完成」，其实应用还在启动引擎、跑示例翻译，页面上没有说明。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-setup.ts"]
+    },
+    {
+      "id": "ready",
+      "stage": "install",
+      "title": {
+        "en": "Ready to watch",
+        "zh": "可以开始观看了"
+      },
+      "note": {
+        "en": "Shows a sample translated on this PC, and asks to share usage statistics.",
+        "zh": "给出一句在本机翻好的示例，同时询问要不要分享使用统计。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-steps.ts", "src/ui/usage-statistics.ts"]
+    },
+    {
+      "id": "waiting-data",
+      "stage": "install",
+      "title": {
+        "en": "The download stalls",
+        "zh": "下载卡住"
+      },
+      "note": {
+        "en": "No data has arrived for a while. The percentage goes away.",
+        "zh": "一阵子没收到数据。百分比会消失。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-progress.ts"]
+    },
+    {
+      "id": "backup-source",
+      "stage": "install",
+      "title": {
+        "en": "Switching to the backup source",
+        "zh": "换备用下载源"
+      },
+      "note": {
+        "en": "Hugging Face cannot be reached or is much slower, so Core uses ModelScope.",
+        "zh": "连不上 Hugging Face，或者它明显更慢，就改用 ModelScope。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-progress.ts"]
+    },
+    {
+      "id": "pack-download",
+      "stage": "install",
+      "title": {
+        "en": "Downloading a subtitle pack",
+        "zh": "下载字幕包"
+      },
+      "note": {
+        "en": "Packs come after the model.",
+        "zh": "字幕包排在模型之后。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-items-view.ts"]
+    },
+    {
+      "id": "npu-skipped",
+      "stage": "install",
+      "title": {
+        "en": "NPU acceleration unavailable",
+        "zh": "NPU 加速装不上"
+      },
+      "note": {
+        "en": "The model is already installed. Setup goes on without the NPU files.",
+        "zh": "模型已经装好。跳过 NPU 组件，设置继续。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-plan.ts"]
+    },
+    {
+      "id": "stats-on",
+      "stage": "install",
+      "title": {
+        "en": "Statistics sharing on",
+        "zh": "同意分享统计"
+      },
+      "note": {
+        "en": "The app asks once. The Store version does not ask yet.",
+        "zh": "只会问这一次。商店版暂时不会问。"
+      },
+      "shot": "app",
+      "code": ["src/ui/usage-statistics.ts"]
+    },
+    {
+      "id": "pc-unsupported",
+      "stage": "install",
+      "title": {
+        "en": "The PC does not meet the requirements",
+        "zh": "电脑不满足要求"
+      },
+      "note": {
+        "en": "Less than 8 GB of memory, or Windows older than 10 22H2. The page does not name the cause, and Try again cannot help.",
+        "zh": "内存不足 8 GB，或系统早于 Windows 10 22H2。页面没说原因，重试也没用。"
+      },
+      "shot": "app",
+      "code": ["core/src/engine_preflight.rs", "src/ui/error-copy.ts"]
+    },
+    {
+      "id": "disk-full",
+      "stage": "install",
+      "title": {
+        "en": "Not enough disk space",
+        "zh": "磁盘空间不够"
+      },
+      "note": {
+        "en": "Core needs 3 GB free. The page shows the code but not the amount.",
+        "zh": "内核要求 3 GB 空闲空间。页面只给出代码，没说要腾多少。"
+      },
+      "shot": "app",
+      "code": ["core/src/engine_preflight.rs", "src/ui/error-copy.ts"]
+    },
+    {
+      "id": "core-missing",
+      "stage": "install",
+      "title": {
+        "en": "An antivirus removed Core",
+        "zh": "内核被杀毒软件删了"
+      },
+      "note": {
+        "en": "Core also supplies the languages, so both pickers on the Languages page are already disabled. Trying again cannot bring the file back.",
+        "zh": "语言列表也由内核提供，所以前面「语言」那页的两个选择框已经是灰的。重试找不回这个文件。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/core_client.rs", "src/ui/error-copy.ts"]
+    },
+    {
+      "id": "no-network",
+      "stage": "install",
+      "title": {
+        "en": "No network",
+        "zh": "断网"
+      },
+      "note": {
+        "en": "Both sites failed. The page names the last one. Try again continues from the downloaded part.",
+        "zh": "两个下载源都失败了，页面只写出最后试的那个网站。重试会接着已下载的部分继续。"
+      },
+      "shot": "app",
+      "code": ["src/ui/error-copy.ts"]
+    },
+    {
+      "id": "damaged",
+      "stage": "install",
+      "title": {
+        "en": "The download is damaged",
+        "zh": "下载的文件不对"
+      },
+      "note": {
+        "en": "The checksum does not match on either site. The file is deleted, so the download starts again.",
+        "zh": "两个下载源的文件校验都对不上。坏文件会删掉，得从头下载。"
+      },
+      "shot": "app",
+      "code": ["src/ui/error-copy.ts"]
+    },
+    {
+      "id": "pack-failed",
+      "stage": "install",
+      "title": {
+        "en": "A subtitle pack fails",
+        "zh": "字幕包下载失败"
+      },
+      "note": {
+        "en": "The model is already installed. The user can retry or skip this pack.",
+        "zh": "模型已经装好。可以重试，也可以跳过这个包。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-items-view.ts"]
+    },
+    {
+      "id": "engine-failed",
+      "stage": "install",
+      "title": {
+        "en": "The engine does not start",
+        "zh": "引擎启动不了"
+      },
+      "note": {
+        "en": "The engine answered during the installation, but does not start again. If it already fails during the installation, the page shows only the general sentence.",
+        "zh": "安装时引擎还有反应，再启动却起不来。要是安装时就起不来，页面只会写那句通用的「设置未能完成」。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-setup.ts"]
+    },
+    {
+      "id": "sample-failed",
+      "stage": "install",
+      "title": {
+        "en": "The sample translation fails",
+        "zh": "示例翻译失败"
+      },
+      "note": {
+        "en": "The engine runs but returns no usable translation.",
+        "zh": "引擎在跑，但没给出可用的译文。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-setup.ts"]
+    },
+    {
+      "id": "tour-areas-1",
+      "stage": "home",
+      "title": {
+        "en": "Tour 1, page 1: add an area",
+        "zh": "介绍一，第 1 页：加区域"
+      },
+      "note": {
+        "en": "Two tours open by themselves before the first translation, seven pages in total.",
+        "zh": "还没翻译过一句，就自动弹出两个介绍，一共七页。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "tour-areas-2",
+      "stage": "home",
+      "title": {
+        "en": "Tour 1, page 2: keep translations together",
+        "zh": "介绍一，第 2 页：合并译文"
+      },
+      "note": {
+        "en": "Explains how to combine two translations. The user has not seen one yet.",
+        "zh": "讲怎么合并两条译文，而用户一条都还没见过。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "tour-areas-3",
+      "stage": "home",
+      "title": {
+        "en": "Tour 1, page 3: adjust areas",
+        "zh": "介绍一，第 3 页：调整区域"
+      },
+      "note": {
+        "en": "Closing this tour opens the next one.",
+        "zh": "关掉这个介绍，会接着弹出下一个。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "tour-find-1",
+      "stage": "home",
+      "title": {
+        "en": "Tour 2, page 1: automatic finding",
+        "zh": "介绍二，第 1 页：自动找字幕"
+      },
+      "note": {
+        "en": "Introduces a Beta feature that is off by default.",
+        "zh": "介绍一个默认关闭的测试版功能。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "tour-find-2",
+      "stage": "home",
+      "title": {
+        "en": "Tour 2, page 2: wrong guesses",
+        "zh": "介绍二，第 2 页：认错了会自己走"
+      },
+      "note": {
+        "en": "Explains found areas that go away.",
+        "zh": "讲找错的区域会自己消失。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "tour-find-3",
+      "stage": "home",
+      "title": {
+        "en": "Tour 2, page 3: your own areas",
+        "zh": "介绍二，第 3 页：动过就归你"
+      },
+      "note": {
+        "en": "Explains areas the user has changed.",
+        "zh": "讲用户动过的区域不会再被改。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "tour-find-4",
+      "stage": "home",
+      "title": {
+        "en": "Tour 2, page 4: turn it on?",
+        "zh": "介绍二，第 4 页：要不要打开"
+      },
+      "note": {
+        "en": "The only choice in the seven pages.",
+        "zh": "七页里唯一要做选择的一页。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "home",
+      "stage": "home",
+      "title": {
+        "en": "Home",
+        "zh": "首页"
+      },
+      "note": {
+        "en": "The main button is Select subtitle area while automatic finding is off.",
+        "zh": "自动找字幕没打开时，主按钮是「选择字幕区域」。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts", "src/ui/home-state.ts"]
+    },
+    {
+      "id": "home-find",
+      "stage": "home",
+      "title": {
+        "en": "Home with automatic finding on",
+        "zh": "首页，已打开自动找字幕"
+      },
+      "note": {
+        "en": "The main button becomes Start translation.",
+        "zh": "主按钮变成「开始翻译」。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts"]
+    },
+    {
+      "id": "reader-offer",
+      "stage": "home",
+      "title": {
+        "en": "The new language needs a pack",
+        "zh": "换的语言需要字幕包"
+      },
+      "note": {
+        "en": "Asked only when the user changes the original language on Home.",
+        "zh": "只在首页更换原字幕语言时才会问。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts"]
+    },
+    {
+      "id": "reader-missing",
+      "stage": "home",
+      "title": {
+        "en": "Home without the pack",
+        "zh": "没装字幕包的首页"
+      },
+      "note": {
+        "en": "Languages with no other reader cannot start.",
+        "zh": "没有别的识别器可用时，就开始不了。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts"]
+    },
+    {
+      "id": "needs-repair",
+      "stage": "home",
+      "title": {
+        "en": "The engine needs a repair",
+        "zh": "引擎需要修复"
+      },
+      "note": {
+        "en": "Engine files are missing at a later start.",
+        "zh": "之后再打开时，引擎文件不见了。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts"]
+    },
+    {
+      "id": "select",
+      "stage": "watch",
+      "title": {
+        "en": "Draw a box around the subtitles",
+        "zh": "框住字幕"
+      },
+      "note": {
+        "en": "The screen dims over a still picture of the video.",
+        "zh": "屏幕变暗，底下是视频的定格画面。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js", "src/selector.html"]
+    },
+    {
+      "id": "selected",
+      "stage": "watch",
+      "title": {
+        "en": "The box is ready",
+        "zh": "框好了"
+      },
+      "note": {
+        "en": "The box can still be moved or resized.",
+        "zh": "还可以移动或拉伸选框。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js"]
+    },
+    {
+      "id": "preparing",
+      "stage": "watch",
+      "title": {
+        "en": "Loading the model",
+        "zh": "加载模型"
+      },
+      "note": {
+        "en": "Right after setup the engine is still running, so this passes quickly. It can take this long when the app was closed and opened again.",
+        "zh": "刚设置完时引擎还开着，这一步很快就过。关掉应用再打开，才可能等这么久。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "started",
+      "stage": "watch",
+      "title": {
+        "en": "Translation starts",
+        "zh": "翻译开始"
+      },
+      "note": {
+        "en": "The island shows the language pair for about two seconds.",
+        "zh": "翻译岛显示两秒左右的语言对。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "waiting",
+      "stage": "watch",
+      "title": {
+        "en": "Waiting for a subtitle",
+        "zh": "等第一句字幕"
+      },
+      "note": {
+        "en": "Stays until the next subtitle is read.",
+        "zh": "读到下一句字幕之前一直是这样。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "first-translation",
+      "stage": "watch",
+      "title": {
+        "en": "The first translated subtitle",
+        "zh": "第一句译文"
+      },
+      "note": {
+        "en": "The first run is complete.",
+        "zh": "首次体验到这里完成。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/subtitle-plate.ts"]
+    },
+    {
+      "id": "select-enter",
+      "stage": "watch",
+      "title": {
+        "en": "A suggested box",
+        "zh": "建议选框"
+      },
+      "note": {
+        "en": "Enter places a box near the bottom of the screen.",
+        "zh": "按 Enter 会在屏幕下方放一个框。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js"]
+    },
+    {
+      "id": "select-screens",
+      "stage": "watch",
+      "title": {
+        "en": "Two screens",
+        "zh": "有两块屏幕"
+      },
+      "note": {
+        "en": "Only the screen that holds the app window is dimmed.",
+        "zh": "只有妙影窗口所在的屏幕会变暗。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector-screen-hint.ts"]
+    },
+    {
+      "id": "too-small",
+      "stage": "watch",
+      "title": {
+        "en": "The box is too small",
+        "zh": "框太小"
+      },
+      "note": {
+        "en": "The user draws again.",
+        "zh": "需要重新框。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js"]
+    },
+    {
+      "id": "measuring",
+      "stage": "watch",
+      "title": {
+        "en": "Home during a speed test",
+        "zh": "正在测速时的首页"
+      },
+      "note": {
+        "en": "Only when setup could not finish the speed test, or after a Core update. Home names the option being tested.",
+        "zh": "只有设置时没测完，或者内核更新过，才会在这里测。首页写着正在测第几个方案。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-progress.ts"]
+    },
+    {
+      "id": "npu-offer",
+      "stage": "watch",
+      "title": {
+        "en": "Snapdragon: use acceleration?",
+        "zh": "骁龙电脑：要不要加速"
+      },
+      "note": {
+        "en": "Asked at the first start when setup did not install the NPU files.",
+        "zh": "设置时没装上 NPU 组件，第一次开始时会再问。"
+      },
+      "shot": "app",
+      "code": ["src/ui/acceleration-offer.ts"]
+    },
+    {
+      "id": "start-failed",
+      "stage": "watch",
+      "title": {
+        "en": "Translation cannot start",
+        "zh": "开始不了"
+      },
+      "note": {
+        "en": "The island stays on the video. Its only button leaves and opens the repair.",
+        "zh": "翻译岛停在视频上，唯一的按钮会退出并打开修复。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src/ui/error-copy.ts"]
+    },
+    {
+      "id": "finding",
+      "stage": "watch",
+      "title": {
+        "en": "Looking for subtitles",
+        "zh": "自动找字幕"
+      },
+      "note": {
+        "en": "No area to draw. Only text in the script of the original language counts. The spinner stops after 30 seconds without a find.",
+        "zh": "不用框。只找原字幕语言那种文字。30 秒还没找到，转圈会停。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "found",
+      "stage": "watch",
+      "title": {
+        "en": "Found and translated",
+        "zh": "找到并翻译"
+      },
+      "note": {
+        "en": "The found line is translated at once.",
+        "zh": "找到的那一句马上翻译。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/capture-frames.ts"]
+    },
+    {
+      "id": "yellow-border",
+      "stage": "watch",
+      "title": {
+        "en": "Windows 10: a yellow border",
+        "zh": "Windows 10：屏幕有黄框"
+      },
+      "note": {
+        "en": "Home explains the border once.",
+        "zh": "首页会解释一次。"
+      },
+      "shot": "app",
+      "code": ["src/ui/capture-border-hint.ts"]
+    },
+    {
+      "id": "slow",
+      "stage": "watch",
+      "title": {
+        "en": "Translation is slow",
+        "zh": "翻译太慢"
+      },
+      "note": {
+        "en": "Two slow lines out of five bring up this notice.",
+        "zh": "五句里有两句慢，就会出现这条提示。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "nothing-read",
+      "stage": "watch",
+      "title": {
+        "en": "Nothing is ever read",
+        "zh": "一直没有译文"
+      },
+      "note": {
+        "en": "Protected video, a badly placed box, or subtitles in a script that the chosen language’s reader cannot read all look like this. Home gives no hint.",
+        "zh": "视频受保护、框的位置不对，或者字幕的文字是当前识别器不认识的，看到的都是这个画面，首页没有任何提示。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "reader-stopped",
+      "stage": "watch",
+      "title": {
+        "en": "Recognition stops",
+        "zh": "识别中断"
+      },
+      "note": {
+        "en": "The button leaves the session and opens the repair.",
+        "zh": "按钮会退出翻译并打开修复。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js"]
+    }
+  ],
+  "edges": [
+    {
+      "from": "site",
+      "to": "smartscreen",
+      "kind": "main",
+      "when": {
+        "en": "Downloads the installer and opens it",
+        "zh": "下载安装包并打开"
+      }
+    },
+    {
+      "from": "smartscreen",
+      "to": "smartscreen-more",
+      "kind": "main",
+      "when": {
+        "en": "Clicks More info",
+        "zh": "点「更多信息」"
+      }
+    },
+    {
+      "from": "smartscreen-more",
+      "to": "installer-language",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Run anyway",
+        "zh": "点「仍要运行」"
+      }
+    },
+    {
+      "from": "installer-language",
+      "to": "installer-welcome",
+      "kind": "main",
+      "when": {
+        "en": "Clicks OK",
+        "zh": "点 OK"
+      }
+    },
+    {
+      "from": "installer-welcome",
+      "to": "installer-folder",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "installer-folder",
+      "to": "installer-copied",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Next and waits a few seconds",
+        "zh": "点「下一步」，等几秒"
+      }
+    },
+    {
+      "from": "installer-copied",
+      "to": "installer-finish",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "installer-finish",
+      "to": "welcome",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Finish",
+        "zh": "点「完成」"
+      }
+    },
+    {
+      "from": "site",
+      "to": "store",
+      "kind": "option",
+      "when": {
+        "en": "Picks the Microsoft Store",
+        "zh": "选微软商店"
+      }
+    },
+    {
+      "from": "site",
+      "to": "portable",
+      "kind": "option",
+      "when": {
+        "en": "Picks the portable ZIP",
+        "zh": "选便携版"
+      }
+    },
+    {
+      "from": "store",
+      "to": "welcome",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Open",
+        "zh": "点「打开」"
+      }
+    },
+    {
+      "from": "portable",
+      "to": "welcome",
+      "kind": "link",
+      "when": {
+        "en": "Opens Meowcal Sub.exe",
+        "zh": "打开 Meowcal Sub.exe"
+      }
+    },
+    {
+      "from": "welcome",
+      "to": "languages",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Continue",
+        "zh": "点「继续」"
+      }
+    },
+    {
+      "from": "languages",
+      "to": "language-list",
+      "kind": "main",
+      "when": {
+        "en": "The default pair is wrong for this user",
+        "zh": "默认的语言不是想要的"
+      }
+    },
+    {
+      "from": "language-list",
+      "to": "downloads",
+      "kind": "main",
+      "when": {
+        "en": "Picks a language and clicks Continue",
+        "zh": "选好语言，点「继续」"
+      }
+    },
+    {
+      "from": "downloads",
+      "to": "engine",
+      "kind": "main",
+      "when": {
+        "en": "Agrees to the terms and clicks Install",
+        "zh": "勾选同意，点「安装」"
+      }
+    },
+    {
+      "from": "welcome",
+      "to": "closed",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Cancel or ×",
+        "zh": "点「取消」或 ×"
+      }
+    },
+    {
+      "from": "welcome",
+      "to": "settings-unavailable",
+      "kind": "problem",
+      "when": {
+        "en": "The app cannot read its settings",
+        "zh": "应用读不到设置"
+      }
+    },
+    {
+      "from": "settings-unavailable",
+      "to": "welcome",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "closed",
+      "to": "welcome",
+      "kind": "link",
+      "when": {
+        "en": "Opens the app again",
+        "zh": "再次打开应用"
+      }
+    },
+    {
+      "from": "languages",
+      "to": "downloads",
+      "kind": "link",
+      "when": {
+        "en": "Keeps the default pair",
+        "zh": "直接用默认语言"
+      }
+    },
+    {
+      "from": "downloads",
+      "to": "terms",
+      "kind": "option",
+      "when": {
+        "en": "Opens the terms",
+        "zh": "点开条款"
+      }
+    },
+    {
+      "from": "downloads",
+      "to": "packs",
+      "kind": "option",
+      "when": {
+        "en": "Opens the pack list",
+        "zh": "点开字幕包列表"
+      }
+    },
+    {
+      "from": "downloads",
+      "to": "pack-needed",
+      "kind": "option",
+      "when": {
+        "en": "The original language is Russian",
+        "zh": "原字幕选了俄语"
+      }
+    },
+    {
+      "from": "downloads",
+      "to": "snapdragon",
+      "kind": "option",
+      "when": {
+        "en": "The PC has a Snapdragon processor",
+        "zh": "电脑是骁龙处理器"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "model",
+      "kind": "main",
+      "when": {
+        "en": "A few seconds later",
+        "zh": "几秒后"
+      }
+    },
+    {
+      "from": "model",
+      "to": "verify",
+      "kind": "main",
+      "when": {
+        "en": "The download reaches 100%",
+        "zh": "下载到 100%"
+      }
+    },
+    {
+      "from": "verify",
+      "to": "engine-check",
+      "kind": "main",
+      "when": {
+        "en": "The file is correct",
+        "zh": "文件没问题"
+      }
+    },
+    {
+      "from": "engine-check",
+      "to": "engine-measure",
+      "kind": "main",
+      "when": {
+        "en": "The engine answers",
+        "zh": "引擎有反应了"
+      }
+    },
+    {
+      "from": "engine-measure",
+      "to": "all-done",
+      "kind": "main",
+      "when": {
+        "en": "The test ends",
+        "zh": "测完"
+      }
+    },
+    {
+      "from": "all-done",
+      "to": "ready",
+      "kind": "main",
+      "when": {
+        "en": "The sample translation comes back",
+        "zh": "示例翻译完成"
+      }
+    },
+    {
+      "from": "ready",
+      "to": "tour-areas-1",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Open app",
+        "zh": "点「打开应用」"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "pc-unsupported",
+      "kind": "problem",
+      "when": {
+        "en": "Memory or Windows is below the minimum",
+        "zh": "内存或系统版本不够"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "disk-full",
+      "kind": "problem",
+      "when": {
+        "en": "Less than 3 GB free",
+        "zh": "空闲空间不到 3 GB"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "core-missing",
+      "kind": "problem",
+      "when": {
+        "en": "Core’s file is gone",
+        "zh": "内核文件不见了"
+      }
+    },
+    {
+      "from": "model",
+      "to": "waiting-data",
+      "kind": "option",
+      "when": {
+        "en": "No data arrives",
+        "zh": "收不到数据"
+      }
+    },
+    {
+      "from": "model",
+      "to": "backup-source",
+      "kind": "option",
+      "when": {
+        "en": "The main source fails or is slow",
+        "zh": "主下载源连不上或太慢"
+      }
+    },
+    {
+      "from": "model",
+      "to": "pack-download",
+      "kind": "option",
+      "when": {
+        "en": "A subtitle pack was ticked",
+        "zh": "勾选了字幕包"
+      }
+    },
+    {
+      "from": "model",
+      "to": "npu-skipped",
+      "kind": "option",
+      "when": {
+        "en": "The NPU files cannot be installed",
+        "zh": "NPU 组件装不上"
+      }
+    },
+    {
+      "from": "model",
+      "to": "no-network",
+      "kind": "problem",
+      "when": {
+        "en": "Both sources fail",
+        "zh": "两个下载源都连不上"
+      }
+    },
+    {
+      "from": "model",
+      "to": "damaged",
+      "kind": "problem",
+      "when": {
+        "en": "The checksum does not match",
+        "zh": "校验值对不上"
+      }
+    },
+    {
+      "from": "model",
+      "to": "pack-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The pack cannot be downloaded",
+        "zh": "字幕包下载不了"
+      }
+    },
+    {
+      "from": "all-done",
+      "to": "engine-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The engine is not ready in time",
+        "zh": "引擎没能及时就绪"
+      }
+    },
+    {
+      "from": "all-done",
+      "to": "sample-failed",
+      "kind": "problem",
+      "when": {
+        "en": "No translation comes back",
+        "zh": "没有译文返回"
+      }
+    },
+    {
+      "from": "ready",
+      "to": "stats-on",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Share",
+        "zh": "点「分享」"
+      }
+    },
+    {
+      "from": "waiting-data",
+      "to": "model",
+      "kind": "link",
+      "when": {
+        "en": "Data arrives again",
+        "zh": "数据恢复"
+      }
+    },
+    {
+      "from": "backup-source",
+      "to": "model",
+      "kind": "link",
+      "when": {
+        "en": "The backup source answers",
+        "zh": "备用源连上了"
+      }
+    },
+    {
+      "from": "pack-download",
+      "to": "all-done",
+      "kind": "link",
+      "when": {
+        "en": "The pack is installed",
+        "zh": "字幕包装好"
+      }
+    },
+    {
+      "from": "npu-skipped",
+      "to": "all-done",
+      "kind": "link",
+      "when": {
+        "en": "Setup goes on",
+        "zh": "设置继续"
+      }
+    },
+    {
+      "from": "no-network",
+      "to": "model",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "no-network",
+      "to": "closed",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Cancel setup",
+        "zh": "点「取消设置」"
+      }
+    },
+    {
+      "from": "damaged",
+      "to": "model",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "pack-failed",
+      "to": "all-done",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Retry or Skip",
+        "zh": "点「重试」或「跳过」"
+      }
+    },
+    {
+      "from": "pc-unsupported",
+      "to": "engine",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "pc-unsupported",
+      "to": "closed",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Cancel setup",
+        "zh": "点「取消设置」"
+      }
+    },
+    {
+      "from": "disk-full",
+      "to": "engine",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "disk-full",
+      "to": "closed",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Cancel setup",
+        "zh": "点「取消设置」"
+      }
+    },
+    {
+      "from": "core-missing",
+      "to": "engine",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "core-missing",
+      "to": "closed",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Cancel setup",
+        "zh": "点「取消设置」"
+      }
+    },
+    {
+      "from": "engine-failed",
+      "to": "all-done",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "sample-failed",
+      "to": "all-done",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "stats-on",
+      "to": "tour-areas-1",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Open app",
+        "zh": "点「打开应用」"
+      }
+    },
+    {
+      "from": "tour-areas-1",
+      "to": "tour-areas-2",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "tour-areas-2",
+      "to": "tour-areas-3",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "tour-areas-3",
+      "to": "tour-find-1",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Done",
+        "zh": "点「完成」"
+      }
+    },
+    {
+      "from": "tour-find-1",
+      "to": "tour-find-2",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "tour-find-2",
+      "to": "tour-find-3",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "tour-find-3",
+      "to": "tour-find-4",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "tour-find-4",
+      "to": "home",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Maybe later",
+        "zh": "点「以后再说」"
+      }
+    },
+    {
+      "from": "home",
+      "to": "select",
+      "kind": "main",
+      "when": {
+        "en": "Plays the video and clicks Select subtitle area",
+        "zh": "放好视频，点「选择字幕区域」"
+      }
+    },
+    {
+      "from": "tour-areas-1",
+      "to": "tour-find-1",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Skip",
+        "zh": "点「跳过」"
+      }
+    },
+    {
+      "from": "tour-find-1",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Skip",
+        "zh": "点「跳过」"
+      }
+    },
+    {
+      "from": "tour-find-4",
+      "to": "home-find",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Turn it on",
+        "zh": "点「现在打开」"
+      }
+    },
+    {
+      "from": "home",
+      "to": "reader-offer",
+      "kind": "option",
+      "when": {
+        "en": "Changes the original language to Russian",
+        "zh": "把原字幕改成俄语"
+      }
+    },
+    {
+      "from": "reader-offer",
+      "to": "reader-missing",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Not now",
+        "zh": "点「暂不安装」"
+      }
+    },
+    {
+      "from": "reader-offer",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Installs the pack",
+        "zh": "装好字幕包"
+      }
+    },
+    {
+      "from": "reader-missing",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Installs the pack",
+        "zh": "装好字幕包"
+      }
+    },
+    {
+      "from": "home",
+      "to": "needs-repair",
+      "kind": "problem",
+      "when": {
+        "en": "Engine files are gone at a later start",
+        "zh": "再次打开时引擎文件不见了"
+      }
+    },
+    {
+      "from": "select",
+      "to": "selected",
+      "kind": "main",
+      "when": {
+        "en": "Drags across one line of subtitles",
+        "zh": "拖动框住一行字幕"
+      }
+    },
+    {
+      "from": "selected",
+      "to": "preparing",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Confirm and start",
+        "zh": "点「确认并开始」"
+      }
+    },
+    {
+      "from": "preparing",
+      "to": "started",
+      "kind": "main",
+      "when": {
+        "en": "The model is loaded",
+        "zh": "模型加载完"
+      }
+    },
+    {
+      "from": "started",
+      "to": "waiting",
+      "kind": "main",
+      "when": {
+        "en": "Two seconds later",
+        "zh": "两秒后"
+      }
+    },
+    {
+      "from": "waiting",
+      "to": "first-translation",
+      "kind": "main",
+      "when": {
+        "en": "The next subtitle appears",
+        "zh": "下一句字幕出现"
+      }
+    },
+    {
+      "from": "select",
+      "to": "select-enter",
+      "kind": "option",
+      "when": {
+        "en": "Presses Enter",
+        "zh": "按 Enter"
+      }
+    },
+    {
+      "from": "select",
+      "to": "select-screens",
+      "kind": "option",
+      "when": {
+        "en": "The PC has a second screen",
+        "zh": "电脑接了两块屏幕"
+      }
+    },
+    {
+      "from": "select",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc",
+        "zh": "按 Esc"
+      }
+    },
+    {
+      "from": "select-enter",
+      "to": "selected",
+      "kind": "link",
+      "when": {
+        "en": "Moves the box over the subtitles",
+        "zh": "把框移到字幕上"
+      }
+    },
+    {
+      "from": "select-screens",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc and moves the app window",
+        "zh": "按 Esc，把妙影窗口移过去"
+      }
+    },
+    {
+      "from": "select",
+      "to": "too-small",
+      "kind": "problem",
+      "when": {
+        "en": "Draws a tiny box",
+        "zh": "框得太小"
+      }
+    },
+    {
+      "from": "too-small",
+      "to": "selected",
+      "kind": "link",
+      "when": {
+        "en": "Draws again",
+        "zh": "重新框"
+      }
+    },
+    {
+      "from": "preparing",
+      "to": "measuring",
+      "kind": "option",
+      "when": {
+        "en": "Setup saved no speed result",
+        "zh": "设置时没存下测速结果"
+      }
+    },
+    {
+      "from": "preparing",
+      "to": "npu-offer",
+      "kind": "option",
+      "when": {
+        "en": "Snapdragon PC without the NPU files",
+        "zh": "骁龙电脑，还没装 NPU 组件"
+      }
+    },
+    {
+      "from": "npu-offer",
+      "to": "preparing",
+      "kind": "link",
+      "when": {
+        "en": "Downloads or skips",
+        "zh": "下载或跳过"
+      }
+    },
+    {
+      "from": "measuring",
+      "to": "started",
+      "kind": "link",
+      "when": {
+        "en": "The measurement ends",
+        "zh": "测完"
+      }
+    },
+    {
+      "from": "preparing",
+      "to": "start-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The engine does not answer",
+        "zh": "引擎没有反应"
+      }
+    },
+    {
+      "from": "start-failed",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Exit and repair",
+        "zh": "点「退出并修复」"
+      }
+    },
+    {
+      "from": "home-find",
+      "to": "finding",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Start translation",
+        "zh": "点「开始翻译」"
+      }
+    },
+    {
+      "from": "finding",
+      "to": "found",
+      "kind": "option",
+      "when": {
+        "en": "A subtitle appears",
+        "zh": "出现字幕"
+      }
+    },
+    {
+      "from": "found",
+      "to": "first-translation",
+      "kind": "link",
+      "when": {
+        "en": "Keeps watching",
+        "zh": "继续看"
+      }
+    },
+    {
+      "from": "first-translation",
+      "to": "yellow-border",
+      "kind": "option",
+      "when": {
+        "en": "The PC runs Windows 10",
+        "zh": "系统是 Windows 10"
+      }
+    },
+    {
+      "from": "waiting",
+      "to": "nothing-read",
+      "kind": "problem",
+      "when": {
+        "en": "Nothing can be read",
+        "zh": "什么都读不到"
+      }
+    },
+    {
+      "from": "nothing-read",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Stops and tries something else",
+        "zh": "停止，再试别的"
+      }
+    },
+    {
+      "from": "first-translation",
+      "to": "slow",
+      "kind": "problem",
+      "when": {
+        "en": "The PC cannot keep up",
+        "zh": "电脑跟不上"
+      }
+    },
+    {
+      "from": "first-translation",
+      "to": "reader-stopped",
+      "kind": "problem",
+      "when": {
+        "en": "The reader stops answering",
+        "zh": "识别器没有反应"
+      }
+    },
+    {
+      "from": "reader-stopped",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Exit and repair",
+        "zh": "点「退出并修复」"
+      }
+    }
+  ]
+}

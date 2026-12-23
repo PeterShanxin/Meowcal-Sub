@@ -139,6 +139,7 @@ makes it inaccurate. A later documentation pull request is not a substitute.
 | Defaults, configuration, storage locations, interfaces, events, states, timeouts, cancellation, retries, or recovery | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md); [`core/README.md`](../core/README.md) for the Core API or Core storage |
 | Evaluation methods, datasets, metrics, budgets, or acceptance criteria | [`evals/README.md`](../evals/README.md), the affected benchmark README, [`docs/CORE_PERFORMANCE.md`](CORE_PERFORMANCE.md), or [`docs/evidence/README.md`](evidence/README.md) |
 | Release, update, Store, migration, or rollback procedures | the relevant part of the [maintainer release guide](releases/MAINTAINER_GUIDE.md) and its linked contracts; update the version's notes when a release ships |
+| A screen or step in a [user flow](user-flows/README.md) | the flow's data file and its generated chart, and the recipe of a screen that is reached differently |
 | Contributor commands, gates, build profiles, or workflow | [`CONTRIBUTING.md`](../CONTRIBUTING.md) and this guide |
 
 Every pull request answers the **Documentation** section of the template: it
@@ -457,6 +458,8 @@ required manual gate remains outstanding.
 - `docs/releases/`: per-release notes and the [maintainer release guide](releases/MAINTAINER_GUIDE.md), read only for release work; `docs/STORE_DISTRIBUTION.md`: the Store channel.
 - `site/README.md`: the product site for Sub 1 and Sub 2, its build, and what a
   release of either app must update.
+- `docs/user-flows/`: each screen on the way to one goal, as data, a chart, and
+  a canvas of pictures.
 - `docs/MAINTAINABILITY_BASELINE.md`: enforced ceilings and ratchet procedure.
 - `docs/RELEASE_PACKAGING.md`: the hosted runner policy, native per-architecture
   packaging, the release and preflight asset contract, and who may run a

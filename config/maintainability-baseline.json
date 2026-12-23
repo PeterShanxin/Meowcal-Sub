@@ -86,7 +86,9 @@
     "scripts/site/content.zh-CN.mjs",
     "scripts/site/guides.en.mjs",
     "scripts/site/guides.zh-CN.mjs",
-    "scripts/site/worker.js"
+    "scripts/site/worker.js",
+    "scripts/user-flows/flow.mjs",
+    "scripts/user-flows/layout.mjs"
   ],
   "legacyFileMaxLines": {
     "src-tauri/src/llm/local_engine.rs": 1400,

@@ -26,12 +26,15 @@
     "test:frontend": "vitest run --coverage && node --test evals/band-gate/report.test.mjs services/feedback/worker.test.mjs scripts/adoption-dashboard/dashboard.test.mjs",
     "test:browser": "playwright test",
     "test:browser:linux": "playwright test --config playwright.linux.config.mjs",
-    "frontend:check": "npm run version:check && npm run runners:check && npm run docs:check && npm run i18n:check && npm run format:check && npm run lint && npm run typecheck && npm run build:web && npm run test:frontend && npm run test:browser",
+    "frontend:check": "npm run version:check && npm run runners:check && npm run docs:check && npm run flows:check && npm run i18n:check && npm run format:check && npm run lint && npm run typecheck && npm run build:web && npm run test:frontend && npm run test:browser",
     "tauri": "tauri",
     "tauri:dev": "tauri dev --features core-source-candidate --config src-tauri/tauri.dev.conf.json",
     "tauri:build": "tauri build",
     "dev:ui-audit": "vite --config frontend-tests/ui-audit/vite.config.mjs",
-    "i18n:check": "node scripts/check-i18n.mjs"
+    "i18n:check": "node scripts/check-i18n.mjs",
+    "flows:check": "node scripts/user-flows/check.mjs",
+    "flows:capture": "node scripts/user-flows/capture.mjs",
+    "flows:build": "node scripts/user-flows/build-canvas.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
