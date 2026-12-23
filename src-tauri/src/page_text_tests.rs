@@ -260,3 +260,63 @@ fn numbers_that_come_and_go_count_once_they_stay() {
     assert_eq!(translated.len(), 2);
     assert!(translated[1].contains("12"));
 }
+
+#[test]
+fn a_number_that_takes_another_place_is_translated_again() {
+    let page = |ms| {
+        let words = if ms < 8_000 {
+            "I have 2 cats and dogs"
+        } else {
+            "I have cats and 2 dogs"
+        };
+        format!("{words} {}", clock(ms))
+    };
+    let translated = replay(250, 80, page);
+    assert_eq!(translated.len(), 2);
+    assert!(translated[1].contains("2 dogs"));
+}
+
+#[test]
+fn a_number_that_ends_the_prompt_is_kept_up_to_date() {
+    let page = |ms| {
+        let total = if ms < 8_000 { 500 } else { 620 };
+        format!("{} Total {total} dollars due", "a".repeat(290))
+    };
+    let translated = replay(250, 60, page);
+    assert_eq!(translated.len(), 2);
+    assert!(translated[1].contains("620"));
+    let page = |ms| format!("{} Time {} left", "a".repeat(285), clock(ms));
+    assert_eq!(replay(250, 240, page).len(), 1);
+}
+
+#[test]
+fn a_number_that_comes_or_goes_beside_a_running_clock_counts_once_it_stays() {
+    // Now and then the clock itself is read as three numbers.
+    let time = |ms| match ms % 2_000 {
+        750 => clock(ms).replace(':', " : "),
+        _ => clock(ms),
+    };
+    let comes = |ms| {
+        format!(
+            "Unread messages {} {}",
+            if ms < 8_000 { "" } else { "12" },
+            time(ms)
+        )
+    };
+    let goes = |ms| {
+        format!(
+            "Unread messages {} {}",
+            if ms < 8_000 { "12" } else { "" },
+            time(ms)
+        )
+    };
+    for page in [&comes as &dyn Fn(u64) -> String, &goes] {
+        assert_eq!(replay(250, 50, page).len(), 2, "within five seconds");
+        let translated = replay(250, 240, page);
+        assert_eq!(translated.len(), 2);
+        assert_eq!(
+            translated[1].contains("12 "),
+            !translated[0].contains("12 ")
+        );
+    }
+}

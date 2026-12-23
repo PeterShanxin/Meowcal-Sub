@@ -27,12 +27,22 @@ struct Page {
     /// Its words, up to where the prompt was cut.
     words: String,
     cut: bool,
+    /// How many numbers the prompt carried after the last of those words.
+    trailing: usize,
     numbers: Vec<Number>,
-    /// Another set of numbers with the same words, and since when.
-    recount: Option<(Vec<String>, Instant)>,
+    moved: Option<Moved>,
+}
+
+/// Numbers that came, went or took another place among the same words.
+struct Moved {
+    /// Their places in the last reading.
+    places: Vec<usize>,
+    since: Instant,
 }
 
 struct Number {
+    /// How much of the words comes before it.
+    place: usize,
     shown: String,
     read: String,
     changed: Instant,
@@ -70,14 +80,17 @@ impl PageText {
 
 impl Page {
     fn new(text: String, reading: Reading, sent: &str, at: Instant) -> Self {
-        let carried = Reading::of(sent).words.len();
-        let words = reading.words.get(..carried).unwrap_or(&reading.words);
+        let carried = Reading::of(sent);
+        let end = carried.words.len();
+        let words = reading.words.get(..end).unwrap_or(&reading.words);
+        let trailing = carried.numbers.iter().filter(|(place, _)| *place == end);
         let mut page = Self {
             text,
             words: words.to_string(),
             cut: words.len() < reading.words.len(),
+            trailing: trailing.count(),
             numbers: Vec::new(),
-            recount: None,
+            moved: None,
         };
         page.numbers = started(page.numbers_of(reading), at);
         page
@@ -87,34 +100,38 @@ impl Page {
         reading.words == self.words || (self.cut && reading.words.starts_with(&self.words))
     }
 
-    /// The numbers of `reading` that come before the cut.
-    fn numbers_of(&self, reading: Reading) -> Vec<String> {
-        let numbers = reading.numbers.into_iter();
+    /// The numbers of `reading` that a prompt carries.
+    fn numbers_of(&self, reading: Reading) -> Vec<(usize, String)> {
+        let mut numbers = reading.numbers;
+        if self.cut {
+            let end = self.words.len();
+            let before = numbers.partition_point(|(place, _)| *place < end);
+            let at_end = numbers.partition_point(|(place, _)| *place <= end) - before;
+            numbers.truncate(before + at_end.min(self.trailing));
+        }
         numbers
-            .filter(|(at, _)| !self.cut || *at < self.words.len())
-            .map(|(_, number)| number)
-            .collect()
     }
 
     fn read(&mut self, text: String, reading: Reading, at: Instant) -> String {
         let numbers = self.numbers_of(reading);
         let stopped = |since: Instant| at.saturating_duration_since(since) >= STOPPED_AFTER;
-        if numbers.len() != self.numbers.len() {
-            match &self.recount {
-                Some((seen, since)) if *seen == numbers => {
-                    if stopped(*since) {
-                        self.text = text;
-                        self.numbers = started(numbers, at);
-                        self.recount = None;
-                    }
-                }
-                _ => self.recount = Some((numbers, at)),
+        let places = || numbers.iter().map(|(place, _)| *place);
+        if !places().eq(self.numbers.iter().map(|number| number.place)) {
+            // Only the places count: a clock among them never stands still.
+            let last = self.moved.take();
+            let since = last.as_ref().map_or(at, |moved| moved.since);
+            if stopped(since) && last.is_some_and(|moved| places().eq(moved.places)) {
+                self.text = text;
+                self.numbers = started(numbers, at);
+            } else {
+                let places = places().collect();
+                self.moved = Some(Moved { places, since });
             }
             return self.text.clone();
         }
-        self.recount = None;
+        self.moved = None;
         let mut settled = false;
-        for (number, read) in self.numbers.iter_mut().zip(numbers) {
+        for (number, (_, read)) in self.numbers.iter_mut().zip(numbers) {
             if read != number.read {
                 let stood = at.saturating_duration_since(number.changed);
                 number.was_steady = stood >= STEADY_AFTER;
@@ -134,8 +151,9 @@ impl Page {
     }
 }
 
-fn started(numbers: Vec<String>, at: Instant) -> Vec<Number> {
-    let start = |shown: String| Number {
+fn started(numbers: Vec<(usize, String)>, at: Instant) -> Vec<Number> {
+    let start = |(place, shown): (usize, String)| Number {
+        place,
         read: shown.clone(),
         shown,
         changed: at,

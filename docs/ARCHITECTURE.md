@@ -1055,7 +1055,9 @@ are the same; case, spacing and sentence punctuation do not count. Each number
 on the page is followed by itself. A number that had stood for five seconds
 before it changed makes a new text at the second reading, so a score or a price
 beside a clock stays current. One that changes more often, such as the clock,
-does so only once it has stood for three seconds. Changed words reach the queue
+does so only once it has stood for three seconds. A number that comes, goes or
+takes another place among the words also counts after three seconds, whatever a
+clock beside it does. Changed words reach the queue
 at once, and an area without text starts the comparison afresh.
 
 ### Cue identity and FIFO lifecycle
