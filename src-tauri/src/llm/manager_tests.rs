@@ -136,7 +136,8 @@ async fn test_fallback_ordering() {
     );
 }
 
-#[tokio::test]
+// On a real clock, a stall past both delays lets the slow backend win.
+#[tokio::test(start_paused = true)]
 async fn test_backend_timeout_fallback() {
     let mut config = base_config();
     config.local_engine.timeout_ms = 10;

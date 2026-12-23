@@ -52,6 +52,7 @@ fn managed_snapshot_uses_core_as_the_status_authority() {
 
 #[test]
 fn a_cpu_start_explains_whether_the_setting_or_a_gpu_failure_caused_it() {
+    let _readiness = crate::core_client::tests::hold_readiness();
     let locked = CoreStatus {
         cpu_locked: true,
         ..core_status(true, true)
