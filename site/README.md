@@ -3,12 +3,12 @@
 The site at <https://meowcal.shanxin.dev/> introduces Meowcal Sub
 and Meowcal Sub 2 in English and Simplified Chinese:
 
-| Page | English | 简体中文 |
-| --- | --- | --- |
-| Meowcal Sub | `/` | `/zh-CN/` |
-| Meowcal Sub 2 | `/sub-2/` | `/zh-CN/sub-2/` |
+| Page                        | English                                  | 简体中文                                       |
+| --------------------------- | ---------------------------------------- | ---------------------------------------------- |
+| Meowcal Sub                 | `/`                                      | `/zh-CN/`                                      |
+| Meowcal Sub 2               | `/sub-2/`                                | `/zh-CN/sub-2/`                                |
 | Translate visible subtitles | `/guides/translate-hardcoded-subtitles/` | `/zh-CN/guides/translate-hardcoded-subtitles/` |
-| Choose an app | `/compare/meowcal-sub-vs-sub-2/` | `/zh-CN/compare/meowcal-sub-vs-sub-2/` |
+| Choose an app               | `/compare/meowcal-sub-vs-sub-2/`         | `/zh-CN/compare/meowcal-sub-vs-sub-2/`         |
 
 It is static HTML with no client-side JavaScript. Each page carries its own title,
 description, canonical URL, and language alternates. Product pages use
@@ -32,6 +32,12 @@ lists all eight pages.
   text and image entrances, and a brief highlight on buttons. Reduced-motion
   preferences disable these effects and smooth scrolling. Browsers without
   view-timeline support show the content normally; no script is required.
+- The Sub 1 headline reads `rest` + `fixed` (“多语言翻译神器”). With motion on,
+  its first line shows each of the six `words` once, for about 12 seconds in
+  all, and rests on `rest` again. The words come from attributes, so search
+  engines and screen readers get only the plain headline. Keep six words in each
+  language: the stylesheet counts them. Every word must name something whose
+  subtitles are already on the screen.
 - The cinematic hero uses `assets/cinema-light.webp`, an original generated
   decorative background. Product screenshots remain separate, unaltered images.
   The shared layout puts the product preview before the installer choices and
@@ -47,8 +53,11 @@ lists all eight pages.
   cards first and folds the panels under `foldLabel`, as Sub 1 privacy does. A
   panel item can fold its fine print into a `<details>` element: give it
   `{ summary, details: [...] }` instead of a string. Each FAQ answer folds
-  under its question, with the first one open. Related products use open text
-  columns. The mobile header keeps one row: the source link moves to the
+  under its question, with the first one open. On the Sub 1 page that is the
+  answer about the Windows warning, which the line at the installer buttons
+  links to. [`sketch.mjs`](../scripts/site/sketch.mjs) draws its picture of
+  Windows' two steps in HTML and labels it as a sketch. Related products use
+  open text columns. The mobile header keeps one row: the source link moves to the
   footer and the language switch shortens.
   The footer contains repository and support links. Sub 1 downloads link to
   the separately downloaded translation model terms.

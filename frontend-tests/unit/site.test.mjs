@@ -239,6 +239,34 @@ describe("release-specific content", () => {
     });
   });
 
+  it("explains the Windows warning at the installers and in an open answer", () => {
+    for (const locale of LOCALES) {
+      const html = renderPage("sub1", locale, release);
+      const { warning } = CONTENT[locale].sub1.actions;
+      expect(warning).toMatch(/\*\*.+\*\*.+\*\*.+\*\*/);
+      const line = html.indexOf('<p class="warning">');
+      expect(line).toBeGreaterThan(html.indexOf(downloadUrl("arm64")));
+      expect(line).toBeLessThan(html.indexOf('class="noted"'));
+      expect(html).toMatch(/<p class="warning">.*<a href="#windows-warning">/);
+      expect(html).toMatch(/<details open><summary>.*<\/summary><div id="windows-warning">/);
+      expect(html).toContain("Meowcal.Sub_1.2.3_x64-setup.exe");
+      expect(renderPage("sub2", locale, release)).not.toContain("windows-warning");
+    }
+  });
+
+  it("reads as one plain headline while the drawn words change", () => {
+    const styles = readFileSync(new URL("../../site/styles.css", import.meta.url), "utf8");
+    const counted = Number(/--first-turn\) \+ (\d+) \* var\(--turn-time\)/.exec(styles)[1]);
+    for (const locale of LOCALES) {
+      const { name, tagline } = CONTENT[locale].sub1;
+      const heading = /<h1>.*<\/h1>/.exec(renderPage("sub1", locale, release))[0];
+      expect(heading.split(/<[^>]*>/).join("")).toBe(name + tagline.rest + tagline.fixed);
+      expect(heading).toContain('<span class="words" aria-hidden="true">');
+      expect(attributes(heading, /data-word="([^"]+)"/g)).toEqual(tagline.words);
+      expect(tagline.words).toHaveLength(counted);
+    }
+  });
+
   it("does not put the Sub 1 release on the Sub 2 page", () => {
     expect(renderPage("sub2", "en", release)).not.toContain("1.2.3");
   });

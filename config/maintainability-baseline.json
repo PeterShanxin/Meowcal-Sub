@@ -82,6 +82,7 @@
     "scripts/i18n-coverage.mjs",
     "scripts/site/build.mjs",
     "scripts/site/render.mjs",
+    "scripts/site/sketch.mjs",
     "scripts/site/content.en.mjs",
     "scripts/site/content.zh-CN.mjs",
     "scripts/site/guides.en.mjs",

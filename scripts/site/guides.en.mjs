@@ -113,7 +113,7 @@ export default {
           },
           {
             name: "Compare Sub and Sub 2",
-            body: "Your everyday translator, or existing subtitles synced to the film.",
+            body: "Translate whatever you watch, or sync existing subtitles to the film.",
             href: "@compare",
           },
           {
@@ -128,9 +128,9 @@ export default {
   compare: {
     title: "Meowcal Sub vs Sub 2: which subtitle tool should you use?",
     description:
-      "Meowcal Sub is your go-to for on-screen subtitle translation. Sub 2 automatically syncs existing translations made for your film or series. Compare both Windows apps.",
+      "Meowcal Sub translates the subtitles already on your screen. Sub 2 automatically syncs existing translations made for your film or series. Compare both Windows apps.",
     name: "Meowcal Sub or Sub 2: which should you use?",
-    lead: "Meowcal Sub is the versatile, easy choice for everyday watching: select the subtitles on screen and read the translation. When a film or series already has a good subtitle translation, Sub 2 automatically aligns it to playback so you can enjoy the work its creator put into it.",
+    lead: "For everyday watching, use Meowcal Sub: select the subtitles on screen and read the translation. When a film or series already has a good subtitle translation, Sub 2 automatically aligns it to playback so you can enjoy the work its creator put into it.",
     sections: [
       {
         type: "pairs",
@@ -140,7 +140,7 @@ export default {
         detailLabel: "Start here",
         items: [
           {
-            term: "An easy subtitle translator for everyday watching",
+            term: "Understand foreign subtitles in any video",
             detail:
               "[Meowcal Sub](@sub1). A versatile starting point: select the words on screen and read the translation. No subtitle file, account, or API key needed.",
           },
