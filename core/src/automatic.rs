@@ -62,10 +62,13 @@ pub(crate) struct ResultSet {
 pub(crate) fn fingerprint(paths: &HyMtInstallPaths) -> String {
     let mut hash = Sha256::new();
     // A result outlives Core updates, so increment this with any change to the probes,
-    // scoring or launch arguments in code. The manifests cover artifacts and their pins.
+    // scoring, launch arguments or backend eligibility in code. The manifests cover
+    // artifacts and their pins, and the gate covers the Adreno allowlist.
     hash.update(b"automatic-v4");
     hash.update(include_bytes!("../config/engine-manifest.v1.json"));
     hash.update(include_bytes!("../config/snapdragon-htp.v1.json"));
+    #[cfg(windows)]
+    hash.update(engine_gpu_gate::validated_adreno());
     hash.update(std::env::consts::ARCH);
     hash.update(std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default());
     hash.update(crate::engine_launch::available_cores().to_le_bytes());
@@ -92,27 +95,37 @@ pub(crate) fn component_present(paths: &HyMtInstallPaths) -> bool {
         .is_file()
 }
 
-pub(crate) fn read(root: &Path, key: &str) -> Option<ResultSet> {
+/// A result for this key, even one whose retry is due.
+fn stored(root: &Path, key: &str) -> Option<ResultSet> {
     let path = root.join("automatic-profile.v1.json");
     if fs::metadata(&path).ok()?.len() > 16384 {
         return None;
     }
     let data: ResultSet = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
-    (data.fingerprint == key
-        && data.retry_after.is_none_or(|time| unix_seconds() < time)
-        && data.trials.iter().any(|t| t.backend == data.selected))
-    .then_some(data)
+    (data.fingerprint == key && data.trials.iter().any(|t| t.backend == data.selected))
+        .then_some(data)
+}
+
+fn current(result: &ResultSet) -> bool {
+    result.retry_after.is_none_or(|time| unix_seconds() < time)
+}
+
+pub(crate) fn read(root: &Path, key: &str) -> Option<ResultSet> {
+    stored(root, key).filter(current)
 }
 
 /// The usable result for this device: this partition's own, or else the newest one
-/// an earlier Core version of the same app measured with identical inputs.
+/// another Core version of the same app measured with identical inputs. A partial
+/// result due for a retry hides older ones, so the retry happens.
 pub(crate) fn saved(root: &Path, key: &str) -> Option<ResultSet> {
-    read(root, key).or_else(|| {
-        crate::storage_partitions::sibling_partitions(root)
-            .own
-            .iter()
-            .find_map(|sibling| read(sibling, key))
-    })
+    stored(root, key)
+        .or_else(|| {
+            crate::storage_partitions::sibling_partitions(root)
+                .own
+                .iter()
+                .find_map(|sibling| stored(sibling, key))
+        })
+        .filter(current)
 }
 
 pub(crate) fn write(root: &Path, data: &ResultSet) -> std::io::Result<()> {
@@ -168,8 +181,8 @@ pub(crate) fn claim(path: &Path) -> bool {
 const WARM_CUE_BUDGET_MS: u64 = 400;
 
 /// An NPU within budget ends the comparison. The CPU lane always uses more worker CPU
-/// time. The Adreno GPU uses less, but on the chips this NPU component supports it has
-/// only been measured over budget, and loading it is most of the wait.
+/// time. The Adreno GPU uses less, but on the Snapdragon X Elite it has only been
+/// measured over budget, and loading it is most of the wait.
 pub(crate) fn settled(trials: &[Trial]) -> bool {
     trials
         .iter()
@@ -317,6 +330,10 @@ mod tests {
         assert_eq!(selected("driver-b"), None);
         write(&updated, &measured(Backend::Gpu)).unwrap();
         assert_eq!(selected("driver-a"), Some(Backend::Gpu));
+        let mut partial = measured(Backend::Cpu);
+        partial.retry_after = Some(unix_seconds() - 1);
+        write(&updated, &partial).unwrap();
+        assert_eq!(selected("driver-a"), None);
         fs::remove_dir_all(base).unwrap();
     }
 

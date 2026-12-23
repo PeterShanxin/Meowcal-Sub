@@ -200,16 +200,16 @@ measurements rank last in their dimension. If every successful trial exceeds
 400 ms, the fastest wins, with CPU preferred on a tie. The budget only scores
 calibration probes and never interrupts a live translation. Core logs each
 worker's load time, each trial, the budget, the reason for its choice and the
-total calibration time. The policy revision
-invalidates earlier measurements once.
+total calibration time. The policy revision invalidates earlier measurements
+once.
 Low system headroom defers measurement. Compatibility selects CPU directly.
 
 The partition's `automatic-profile.v1.json` holds only the authored probe
 measurements. The cache key covers the policy revision, artifact pins,
-architecture, CPU capacity, Windows build, display adapters and their
-drivers, and the signed NPU component. A change triggers calibration at the next
+the Adreno allowlist, architecture, CPU capacity, Windows build, display
+adapters and their drivers, and the signed NPU component. A change triggers calibration at the next
 cold readiness check. A Core update alone does not: the new partition copies the
-newest matching result from an earlier version of the same app. A partial
+newest matching result from another version of the same app. A partial
 comparison can be retried after one hour.
 Normal cached readiness verifies the selected worker with a real translation.
 Runtime corruption checks, the CPU latch and the NPU cooldown also apply after
