@@ -350,9 +350,7 @@ test("retry and skip apply only to the failed pack before continuing the queue",
   await page.getByRole("button", { name: "Install", exact: true }).click();
   const row = page.locator('.setup-item[data-state="failed"]');
   await expect(row).toHaveCount(1);
-  await expect(page.getByRole("alert")).toContainText(
-    "Couldn’t download the reader from example.org",
-  );
+  await expect(page.getByRole("alert")).toContainText("example.org sent no file.");
   await expect(page.locator('.setup-item[data-item="model"]')).toHaveAttribute(
     "data-state",
     "done",

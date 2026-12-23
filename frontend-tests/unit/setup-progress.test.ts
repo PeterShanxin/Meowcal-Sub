@@ -14,6 +14,13 @@ describe("setup progress", () => {
     ["Downloading Tencent HY-MT (about 1.1 GB)...", "Downloading model…"],
     ["Model: 80%", "Downloading model: 80%"],
     ["Model: 0% [bytes:745000]", "Downloading model: 0.7 MB (0%)"],
+    ["Model: 0% [bytes:0]", "Downloading model: 0.0 MB (0%)"],
+    // Core reports at most 24 hours; a slower line carries no estimate at all.
+    [
+      "Model: 0% (ETA: 86400s) [bytes:1200000]",
+      "Downloading model: 1.2 MB (0%) · About 24 hr left",
+    ],
+    ["Acceleration 1/2: 0%", "Acceleration file 1/2: 0%"],
     ["Model: 42% (ETA: 168s)", "Downloading model: 42% · About 3 min left"],
     ["Model: 98% (ETA: 8s)", "Downloading model: 98% · About 8 sec left"],
     ["Model: 10% (ETA: 3600s)", "Downloading model: 10% · About 1 hr left"],

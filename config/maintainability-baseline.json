@@ -40,6 +40,7 @@
     "src/ui/settings-defaults.ts",
     "src/ui/settings-feedback.ts",
     "src/ui/sample-translations.ts",
+    "src/ui/setup-failure.ts",
     "src/ui/setup-progress.ts",
     "src/ui/setup-plan.ts",
     "src/ui/update-controller.ts",

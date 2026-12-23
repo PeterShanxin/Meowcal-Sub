@@ -75,6 +75,12 @@ completion is recorded when the user opens the app; cancelling it exits the app.
 wizard displays recognized Core progress events without treating the install's
 interleaved download and verification operations as a linear checklist.
 The wizard keeps the latest 200 output lines for copying setup diagnostics.
+When setup stops, the wizard shows the reason code that starts the Core or app
+error, and text from `src/ui/setup-failure.ts`. The rest of the error appears
+only in the copied diagnostics. A failed engine check marks the translation
+engine, and the downloaded model stays done. If that check finds damaged engine
+files, **Try again** installs them again. When Core cannot run from the app's
+own files, setup says to reinstall the app and shows the code.
 Setup groups missing readers from the source catalog by pack ID. It initially
 selects only the pack needed by the chosen subtitle language. Explicit choices
 override this default. Install freezes the list and downloads one pack at a

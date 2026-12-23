@@ -92,10 +92,10 @@ test("setup failures and in-flight progress relocalize, while sample text stays 
     setup.step = "install";
     setup.fail("ENGINE_DOWNLOAD_STREAM");
   });
-  await expect(page.getByRole("alert")).toContainText("设置未能完成");
+  await expect(page.getByRole("alert")).toContainText("下载失败，请检查网络连接。");
   await expect(page.getByRole("alert")).toContainText("ENGINE_DOWNLOAD_STREAM");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "en"));
-  await expect(page.getByRole("alert")).toContainText("Setup couldn’t finish");
+  await expect(page.getByRole("alert")).toContainText("Download failed. Check your connection.");
   await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
       working: boolean;
@@ -157,7 +157,7 @@ for (const locale of ["en", "zh-CN"]) {
   });
 }
 
-test("Setup shows the failed mirror and file in either language", async ({ page }) => {
+test("Setup shows the failed mirror in either language", async ({ page }) => {
   await settingsBackend(page, "zh-CN");
   await page.goto("/wizard.html");
   await expect(page.getByRole("heading", { name: "欢迎使用 Meowcal Sub · 妙影" })).toBeVisible();
@@ -172,8 +172,8 @@ test("Setup shows the failed mirror and file in either language", async ({ page 
     );
   });
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("无法从 www.modelscope.cn 下载翻译模型");
+  await expect(alert).toContainText("modelscope.cn 没能提供文件");
   await expect(alert).toContainText("ENGINE_DOWNLOAD_HTTP");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "en"));
-  await expect(alert).toContainText("translation model from www.modelscope.cn");
+  await expect(alert).toContainText("modelscope.cn sent no file.");
 });

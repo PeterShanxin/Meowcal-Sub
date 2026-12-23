@@ -38,6 +38,8 @@ const heldBackTargets = new Set([
 const byTag = new Map<string, SubtitleLanguage>();
 export let languages: ReadonlyArray<{ value: string }> = [];
 export let sourceLanguages: typeof languages = [];
+/** Why the last read of the catalog failed; cleared by a successful one. */
+export let catalogError: unknown;
 let revision = 0;
 let loading: Promise<boolean> | undefined;
 
@@ -69,10 +71,13 @@ export function loadLanguageCatalog(
         .filter((entry) => entry.translation && !heldBackTargets.has(entry.tag))
         .map(choice);
       sourceLanguages = ordered.filter((entry) => entry.canRead).map(choice);
+      catalogError = undefined;
       return true;
     })
-    .catch(() => {
-      if (reading === revision) loading = undefined;
+    .catch((error: unknown) => {
+      if (reading !== revision) return false;
+      loading = undefined;
+      catalogError = error;
       return false;
     }));
 }
