@@ -1,9 +1,11 @@
 mod answer;
 mod estimate;
+mod failure;
 mod range;
 
 use crate::setup_drill::limit;
 use estimate::DownloadEstimate;
+use failure::{Artifact, DownloadError};
 use reqwest::Client;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -66,12 +68,6 @@ impl ArtifactKind {
     }
 }
 
-enum DownloadError {
-    Retry(String),
-    Unavailable(String),
-    Stop(String),
-}
-
 pub(crate) async fn download_file(
     progress: &(dyn Fn(String) + Send + Sync),
     url: &str,
@@ -115,14 +111,6 @@ pub(super) async fn download_with_client(
     .await
     .map_err(DownloadError::message)?;
     finish_download(&part, target, kind).await
-}
-
-impl DownloadError {
-    fn message(self) -> String {
-        match self {
-            Self::Retry(message) | Self::Unavailable(message) | Self::Stop(message) => message,
-        }
-    }
 }
 
 mod verified;
@@ -225,29 +213,19 @@ async fn download_attempt(
         existing = 0;
     }
 
-    // Only the configured source host is safe to show. Redirects can contain signed URLs.
-    let source = reqwest::Url::parse(url).ok();
-    let host = source
-        .as_ref()
-        .and_then(|u| u.host_str())
-        .unwrap_or("unknown");
-    let artifact = format!("{label} from {host}");
-    let (mut response, body) = loop {
+    let source = Artifact::new(label, url);
+    let (mut response, artifact, body) = loop {
         let mut request = client.get(url);
         if existing > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={existing}-"));
         }
-        let response = request.send().await.map_err(|error| {
-            let error = error.without_url();
-            let message = format!("ENGINE_DOWNLOAD_REQUEST: {artifact}: {error}");
-            if error.is_builder() || error.is_redirect() {
-                DownloadError::Unavailable(message)
-            } else {
-                DownloadError::Retry(message)
-            }
-        })?;
+        let response = request
+            .send()
+            .await
+            .map_err(|error| DownloadError::request(&source, error))?;
+        let artifact = source.answered_by(Some(response.url()));
         match answer::inspect(&response, &artifact, existing, expected_size) {
-            Ok(body) => break (response, body),
+            Ok(body) => break (response, artifact, body),
             // Ask for the whole file. The saved part stays until it starts to arrive.
             Err(answer::Refusal::CannotResume) => existing = 0,
             Err(answer::Refusal::Failed(error)) => return Err(error),
@@ -267,6 +245,7 @@ async fn download_attempt(
         .open(part)
         .await
         .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_OPEN: {error}")))?;
+    let flush_failed = |error| DownloadError::file("ENGINE_DOWNLOAD_FLUSH", label, error);
     let mut written = existing;
     let with_estimate = kind.reports_estimate();
     let mut estimate = DownloadEstimate::new(written, Instant::now());
@@ -295,13 +274,8 @@ async fn download_attempt(
             Ok(Some(chunk)) => chunk,
             Ok(None) => break,
             Err(error) => {
-                file.flush().await.map_err(|error| {
-                    DownloadError::Stop(format!("ENGINE_DOWNLOAD_FLUSH: {label}: {error}"))
-                })?;
-                return Err(DownloadError::Retry(format!(
-                    "ENGINE_DOWNLOAD_STREAM: {artifact}: {}",
-                    error.without_url()
-                )));
+                file.flush().await.map_err(flush_failed)?;
+                return Err(DownloadError::stream(&artifact, error));
             }
         };
         written = written.saturating_add(chunk.len() as u64);
@@ -310,9 +284,9 @@ async fn download_attempt(
                 "ENGINE_DOWNLOAD_INCOMPLETE: {artifact}: received more than the expected size"
             )));
         }
-        file.write_all(&chunk).await.map_err(|error| {
-            DownloadError::Stop(format!("ENGINE_DOWNLOAD_WRITE: {label}: {error}"))
-        })?;
+        file.write_all(&chunk)
+            .await
+            .map_err(|error| DownloadError::file("ENGINE_DOWNLOAD_WRITE", label, error))?;
         let now = Instant::now();
         if !chunk.is_empty()
             && matches!(
@@ -343,9 +317,7 @@ async fn download_attempt(
             report_progress(kind, progress, total, written, None, last_bucket, false);
         }
     }
-    file.flush()
-        .await
-        .map_err(|error| DownloadError::Stop(format!("ENGINE_DOWNLOAD_FLUSH: {label}: {error}")))?;
+    file.flush().await.map_err(flush_failed)?;
     if let Some(total) = total.filter(|&total| written != total) {
         return Err(DownloadError::Retry(format!(
             "ENGINE_DOWNLOAD_INCOMPLETE: {artifact}: expected {total} bytes, received {written}"

@@ -1,5 +1,6 @@
 use super::{
-    download_client, download_part, finish_download, partial_size, ArtifactKind, DownloadError,
+    download_client, download_part, finish_download, partial_size, Artifact, ArtifactKind,
+    DownloadError,
 };
 use crate::engine_artifact_io::file_matches_reporting_activity;
 use crate::engine_manifest::DownloadArtifact;
@@ -110,10 +111,10 @@ pub(crate) async fn download_verified(
         }
     }
     let mut slow_moves = SLOW_MOVES;
-    let mut other_failed = false;
+    let mut other_failure = None;
     loop {
         // A source that has not failed yet is a way out.
-        let way_out = other.filter(|_| !other_failed);
+        let way_out = other.filter(|_| other_failure.is_none());
         let attempts = match (way_out, other) {
             (Some(_), _) => 1,
             (None, Some(_)) => 2,
@@ -132,16 +133,19 @@ pub(crate) async fn download_verified(
             ) => Ok(result),
             pace = outpaced => Err(pace),
         };
+        let result = match result {
+            Ok(Ok(())) => Ok(verify_part(progress, source, artifact).await),
+            other => other,
+        };
         match result {
-            Ok(Ok(())) => match verify_part(progress, source.part, artifact).await {
-                Ok(()) => break,
-                Err(DownloadError::Stop(message)) => return Err(message),
-                Err(error) if way_out.is_none() => return Err(error.message()),
-                Err(_) => other_failed = true,
-            },
+            Ok(Ok(())) => break,
             Ok(Err(DownloadError::Stop(message))) => return Err(message),
-            Ok(Err(error)) if way_out.is_none() => return Err(error.message()),
-            Ok(Err(_)) => other_failed = true,
+            Ok(Err(error)) if way_out.is_none() => {
+                // The app names both sources, so the user knows what was tried.
+                let earlier = other_failure.map_or(String::new(), |earlier| format!("; {earlier}"));
+                return Err(error.message() + &earlier);
+            }
+            Ok(Err(error)) => other_failure = Some(error.message()),
             Err(pace) => {
                 source.pace = Some(pace);
                 slow_moves -= 1;
@@ -172,27 +176,28 @@ async fn remove_abandoned_partial(part: &Path) {
 
 async fn verify_part(
     progress: &(dyn Fn(String) + Send + Sync),
-    part: &Path,
+    source: Source<'_>,
     artifact: &VerifiedFile<'_>,
 ) -> Result<(), DownloadError> {
     if matches!(artifact.kind, ArtifactKind::Model) {
         progress("Verifying the HY-MT model...".into());
     }
-    if file_matches_reporting_activity(part, artifact.size_bytes, artifact.sha256, progress)
+    if file_matches_reporting_activity(source.part, artifact.size_bytes, artifact.sha256, progress)
         .await
         .map_err(DownloadError::Stop)?
     {
         return Ok(());
     }
-    fs::remove_file(part)
+    fs::remove_file(source.part)
         .await
         .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_RESET: {error}")))?;
-    let reason = match artifact.kind {
+    let code = match artifact.kind {
         #[cfg(feature = "ppocr")]
-        ArtifactKind::RecognitionPack => {
-            "OCR_PACK_DAMAGED: downloaded recognition model digest mismatch"
-        }
-        _ => "ENGINE_MODEL_INTEGRITY_MISMATCH: retry Install / Repair",
+        ArtifactKind::RecognitionPack => "OCR_PACK_DAMAGED",
+        _ => "ENGINE_MODEL_INTEGRITY_MISMATCH",
     };
-    Err(DownloadError::Unavailable(reason.into()))
+    Err(DownloadError::Unavailable(format!(
+        "{code}: {}: the downloaded file is damaged",
+        Artifact::new(artifact.kind.label(), source.url).answered_by(None)
+    )))
 }

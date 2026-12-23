@@ -135,6 +135,10 @@ A connection that keeps dropping does not use up the retries while each attempt 
 1/1000 of the file. When a source falls below 128 KiB/s, Core measures the other one and moves
 to it only if that finishes the file sooner; it returns when the new source fails or is worse.
 A source without a working backup is kept however slow it is.
+When both sources fail, the message holds the last failure first and the earlier one after
+`; `, each as `CODE: Model from <host>: <cause>`. A redirect adds ` (redirected to <host>)`.
+Messages never hold the redirect's address. `ENGINE_DISK_SPACE` also reports a drive that
+fills up during the download.
 A downloaded model that waits for the engine check stays in place when
 setup stops there. The next `install` verifies its hash and reuses it. The free-space
 check asks only for the space that the saved model bytes do not already take.
