@@ -301,6 +301,19 @@ dialog.feedback-confirm {
   color: var(--text-3);
   font-size: 12px;
 }
+.feedback-confirm-body .feedback-confirm-status {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.feedback-confirm-body .feedback-confirm-status:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.feedback-confirm-body .feedback-confirm-status.failed {
+  color: var(--danger);
+}
 .feedback-confirm footer {
   display: flex;
   justify-content: flex-end;

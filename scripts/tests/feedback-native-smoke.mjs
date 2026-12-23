@@ -126,18 +126,19 @@ async function describeWebView(page) {
 }
 
 /** Answer sends inside the page, so that nothing leaves the runner. */
-async function replyInPage(page, code) {
-  await page.evaluate((code) => {
+async function replyInPage(page, reply) {
+  await page.evaluate((reply) => {
     const bridge = globalThis.TauriBridge;
     globalThis.__feedbackSmokeInvoke ??= bridge.invoke;
     const native = globalThis.__feedbackSmokeInvoke;
-    bridge.invoke = code
-      ? (command, args) => {
-          if (command === "feedback_send") return Promise.reject(code);
-          return native(command, args);
+    bridge.invoke = reply
+      ? async (command, args) => {
+          if (command !== "feedback_send") return native(command, args);
+          if (reply.code) throw reply;
+          return reply;
         }
       : native;
-  }, code);
+  }, reply);
 }
 
 async function captureViews(page, configFile) {
@@ -179,12 +180,18 @@ async function captureViews(page, configFile) {
   await dialog.getByRole("button", { name: "发布到 GitHub" }).click();
   const confirm = page.getByRole("dialog", { name: "发布这条反馈？" });
   await expect(confirm.getByRole("button", { name: "发布", exact: true })).toBeEnabled();
-  await replyInPage(page, "FEEDBACK_PENDING");
+  await replyInPage(page, { code: "FEEDBACK_PENDING" });
   await confirm.getByRole("button", { name: "发布", exact: true }).click();
-  await expect(confirm.getByRole("alert")).toBeVisible({ timeout: 40000 });
-  await screenshot("06-unconfirmed.png");
+  await expect(confirm.getByRole("status")).toHaveText("正在检查反馈是否已发布…");
+  await screenshot("06-checking.png");
+  await confirm.getByRole("button", { name: "停止", exact: true }).click();
+  await expect(confirm.getByRole("alert")).toHaveText(/^没能确认/);
+  await screenshot("07-unconfirmed.png");
+  await replyInPage(page, { issueNumber: 482, savedToHistory: true });
+  await confirm.getByRole("button", { name: "重试", exact: true }).click();
+  await expect(dialog.getByText("已发布为工单 #482")).toBeVisible();
+  await screenshot("08-receipt.png");
   await replyInPage(page, null);
-  await confirm.getByRole("button", { name: "取消" }).click();
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
 
   await page
