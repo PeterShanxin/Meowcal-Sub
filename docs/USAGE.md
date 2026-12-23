@@ -308,6 +308,8 @@ Translation → Show overlay in recordings and streams** option changes this the
 time you start translation. When the overlay is visible there, **Over the subtitle
 area** falls back to below the area, so the original text can still be read and the app
 does not read its own output; subtitles also stay outside the subtitle areas.
+When a translation is too tall for that side, it moves to the other side and stays
+there, so short and long lines do not make it jump back and forth.
 
 **Unreleased — large selections.** If the selection leaves no room for subtitles
 and **Show overlay in recordings and streams** is on, the selector shows that

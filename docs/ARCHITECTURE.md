@@ -888,7 +888,9 @@ Shared contracts have one owner before parallel decomposition begins:
   (with a line above the plate saying what release does) and buttons into `merge`, `split`, `pin` and `unpin` edits. `area-layout.ts`
   owns plate groups, the initial placement and the drop target for a merge;
   `plate-placement.ts` places each plate: a pinned plate where the user put it,
-  otherwise per `plateInitialPosition`. `cover` applies only when the overlay is
+  otherwise per `plateInitialPosition`. A shown plate stays on its side of the
+  area until it no longer fits there, another plate or area is in the way, the
+  area moves off its old place, or the subtitle style changes. `cover` applies only when the overlay is
   excluded from capture; otherwise it uses `below`, and an unexcluded overlay
   keeps plates out of every area's crop.
 

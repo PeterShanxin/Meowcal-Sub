@@ -419,3 +419,38 @@ for (const captureExcluded of [true, false]) {
     expect(bounds.y + bounds.height).toBeLessThan(region.y + region.height);
   });
 }
+
+test("a plate near the bottom of the screen changes sides once, not with every line", async ({
+  page,
+}) => {
+  const { width, height } = page.viewportSize();
+  const area = { x: 60, y: height - 150, width: Math.min(420, width - 120), height: 60 };
+  await openOverlay(page, area);
+  const plate = page.locator(".subtitle-container");
+  const long = "Two rows of translated text ".repeat(4).trim();
+  const edges = [];
+  for (const [index, text] of ["One row", long, "One row", long, "One row"].entries()) {
+    await page.evaluate(
+      ([id, line]) => window.overlayTest.line(id, 400, undefined, 1, line),
+      [index + 1, text],
+    );
+    await expect(plate.locator(".subtitle-text")).toHaveText(text);
+    const box = await plate.boundingBox();
+    edges.push(box.y > area.y ? "below" : Math.round(box.y + box.height));
+  }
+  const above = area.y - 10;
+  expect(edges).toEqual(["below", above, above, above, above]);
+});
+
+test("moving an area up a little keeps its plate below it", async ({ page }) => {
+  await openOverlay(page);
+  await showLine(page);
+  const plate = page.locator(".subtitle-container");
+  await expect(plate).toHaveCSS("top", "290px");
+  await page.mouse.move(125, 181);
+  await page.mouse.down();
+  await page.mouse.move(125, 141, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator(".capture-frame")).toHaveCSS("top", "140px");
+  await expect(plate).toHaveCSS("top", "250px");
+});

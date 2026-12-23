@@ -2,6 +2,7 @@
 // it on another plate to merge, and the reset, split and merge buttons.
 import type { CaptureRegion } from "../ui/contracts";
 import { dropTarget, nearestPlate, type Area } from "./area-layout";
+import type { Settled } from "./plate-placement";
 import type { Options } from "./subtitle-plate";
 import { KEY_STEPS, type PlateView } from "./subtitle-plate-view";
 import type { Point } from "./subtitle-pin";
@@ -17,6 +18,7 @@ export type Plate = PlateView & {
   gesture: { id: number; start: Point; origin: Point; moved: boolean } | null;
   draft: Point | null;
   placed: CaptureRegion | null;
+  settled?: Settled;
   resetFrom: CaptureRegion | null;
   glideTimer: number;
   grace: number;
