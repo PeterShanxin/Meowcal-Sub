@@ -11,7 +11,7 @@ struct SystemSnapshot {
 pub async fn run(
     install_root: &Path,
     requirements: &SystemRequirements,
-    disk_space_needed: bool,
+    free_disk_needed: u64,
 ) -> Result<(), String> {
     if !install_root.is_absolute() {
         return Err("ENGINE_INCOMPATIBLE: install path must be absolute".to_string());
@@ -28,13 +28,13 @@ pub async fn run(
     let snapshot = tokio::task::spawn_blocking(move || snapshot(&install_root))
         .await
         .map_err(|error| format!("ENGINE_PREFLIGHT_TASK: {error}"))??;
-    validate(snapshot, requirements, disk_space_needed)
+    validate(snapshot, requirements, free_disk_needed)
 }
 
 fn validate(
     snapshot: SystemSnapshot,
     requirements: &SystemRequirements,
-    disk_space_needed: bool,
+    free_disk_needed: u64,
 ) -> Result<(), String> {
     if snapshot.windows_build < requirements.minimum_windows_build {
         return Err(format!(
@@ -48,10 +48,10 @@ fn validate(
             requirements.minimum_ram_bytes / 1024 / 1024 / 1024
         ));
     }
-    if disk_space_needed && snapshot.free_disk_bytes < requirements.minimum_free_disk_bytes {
+    if snapshot.free_disk_bytes < free_disk_needed {
         return Err(format!(
             "ENGINE_DISK_SPACE: at least {:.1} GB free is required",
-            requirements.minimum_free_disk_bytes as f64 / 1024.0 / 1024.0 / 1024.0
+            free_disk_needed as f64 / 1024.0 / 1024.0 / 1024.0
         ));
     }
     Ok(())
@@ -161,7 +161,7 @@ mod tests {
                 ..base
             },
             &requirements,
-            true
+            requirements.minimum_free_disk_bytes
         )
         .unwrap_err()
         .starts_with("ENGINE_INCOMPATIBLE"));
@@ -171,7 +171,7 @@ mod tests {
                 ..base
             },
             &requirements,
-            true
+            requirements.minimum_free_disk_bytes
         )
         .is_err());
         assert!(validate(
@@ -180,7 +180,7 @@ mod tests {
                 ..base
             },
             &requirements,
-            true
+            requirements.minimum_free_disk_bytes
         )
         .unwrap_err()
         .starts_with("ENGINE_DISK_SPACE"));
@@ -199,7 +199,7 @@ mod tests {
                 free_disk_bytes: requirements.minimum_free_disk_bytes,
             },
             &requirements,
-            true,
+            requirements.minimum_free_disk_bytes,
         )
         .is_ok());
     }
@@ -218,7 +218,7 @@ mod tests {
                     free_disk_bytes: requirements.minimum_free_disk_bytes,
                 },
                 &requirements,
-                true,
+                requirements.minimum_free_disk_bytes,
             )
             .unwrap_err()
             .starts_with("ENGINE_INCOMPATIBLE: at least 8 GB RAM"));
@@ -250,7 +250,7 @@ mod tests {
                 free_disk_bytes: 0,
             },
             &requirements,
-            false
+            0
         )
         .is_ok());
     }

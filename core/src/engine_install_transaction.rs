@@ -38,6 +38,7 @@ pub struct Promotion {
 }
 
 struct PromotedAsset {
+    candidate: PathBuf,
     final_path: PathBuf,
     backup_path: PathBuf,
     had_previous: bool,
@@ -108,6 +109,7 @@ pub async fn promote_assets(assets: &[(PathBuf, PathBuf)]) -> Result<Promotion, 
             return Err(format!("ENGINE_PROMOTE_CANDIDATE: {error}"));
         }
         promoted.push(PromotedAsset {
+            candidate: candidate.clone(),
             final_path: final_path.clone(),
             backup_path: backup,
             had_previous,
@@ -199,9 +201,15 @@ async fn recover_interrupted_promotion(final_path: &Path) -> Result<(), String> 
         .map_err(|error| format!("ENGINE_ROLLBACK_RESTORE: {error}"))
 }
 
+/// Moves each asset back to its candidate, so a retry can reuse a verified download.
 async fn rollback_assets(assets: &[PromotedAsset]) {
     for asset in assets.iter().rev() {
-        let _ = remove_path_if_present(&asset.final_path).await;
+        if fs::rename(&asset.final_path, &asset.candidate)
+            .await
+            .is_err()
+        {
+            let _ = remove_path_if_present(&asset.final_path).await;
+        }
         if asset.had_previous {
             let _ = fs::rename(&asset.backup_path, &asset.final_path).await;
         }

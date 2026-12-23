@@ -13,6 +13,7 @@ use std::time::Duration;
 use tokio::fs;
 
 mod runtime_archive;
+mod saved_model;
 
 const ENGINE_START_LIMIT: Duration = crate::setup_drill::limit(Duration::from_secs(90));
 
@@ -127,7 +128,11 @@ async fn install_candidate(
     crate::engine_preflight::run(
         &paths.root,
         &manifest.requirements,
-        !executable_verified || !model_verified,
+        match (executable_verified, model_verified) {
+            (true, true) => 0,
+            (_, true) => manifest.requirements.minimum_free_disk_bytes,
+            _ => saved_model::free_disk_needed(manifest, paths),
+        },
     )
     .await?;
 
@@ -171,17 +176,22 @@ async fn install_candidate(
     };
 
     let candidate_model = candidate_path(&paths.model);
+    let artifact = &manifest.model.artifact;
     let model = if !model_verified {
-        if !allow_download {
+        if saved_model::reuse_candidate(progress, artifact, &candidate_model).await? {
+            emit_progress(progress, "HY-MT model already downloaded.");
+        } else if !allow_download {
             return Err(
                 "CORE_ASSETS_UNVERIFIED: model is unavailable; install or repair is required"
                     .into(),
             );
+        } else {
+            emit_progress(progress, "Downloading Tencent HY-MT (about 1.1 GB)...");
+            download_verified_model(progress, artifact, &candidate_model).await?;
         }
-        emit_progress(progress, "Downloading Tencent HY-MT (about 1.1 GB)...");
-        download_verified_model(progress, &manifest.model.artifact, &candidate_model).await?;
         candidate_model.clone()
     } else {
+        reset_candidate(&candidate_model).await?;
         emit_progress(progress, "HY-MT model already downloaded.");
         paths.model.clone()
     };

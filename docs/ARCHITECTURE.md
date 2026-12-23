@@ -572,7 +572,8 @@ Shared contracts have one owner before parallel decomposition begins:
   extraction.
 - Engine install state: `core/src/engine_install_transaction.rs` owns the versioned
   active/last-known-good record, candidate promotion, interrupted-install
-  recovery, and rollback. `core/src/engine_preflight.rs` owns Windows, RAM, and storage
+  recovery, and rollback. `core/src/installer/saved_model.rs` owns what an
+  unfinished setup leaves for the next one. `core/src/engine_preflight.rs` owns Windows, RAM, and storage
   compatibility checks. UI modules never infer readiness from process names,
   ports, or model IDs.
 - Engine execution policy: the embedded manifest selects acceleration per
