@@ -1,4 +1,5 @@
 import { describeError } from "./error-copy";
+import { setupFailureText, unsupportedPc } from "./setup-failure";
 import { t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { AppSettings } from "./contracts";
@@ -33,6 +34,7 @@ export interface SetupView {
   working: boolean;
   error: string | null;
   supportCode: string;
+  stage: string;
   sample: SampleResult | null;
   sampleSource: string;
   copyState: CopyState;
@@ -70,18 +72,19 @@ function heading(title: string, lead?: string): TemplateResult {
     ${lead ? html`<p class="wizard-lead">${lead}</p>` : nothing}`;
 }
 
-function renderSetupError(error: string, code: string): TemplateResult {
+/** Only an install failure has a code; its raw message stays in the copied details. */
+function renderSetupError({ error, supportCode: code, stage }: SetupView): TemplateResult {
+  const message = error ?? "";
+  const text = code ? setupFailureText(code, message, stage) : describeError(message).text;
   return html`<span class="support-message">
-    <span class="support-message-text">${describeError(error).text}</span>
+    <span class="support-message-text">${text}</span>
     ${code ? html`<code class="support-code support-code-badge">${code}</code>` : nothing}
   </span>`;
 }
 
 function errorNote(view: SetupView): TemplateResult | typeof nothing {
   return view.error
-    ? html`<div class="error-box" role="alert">
-        ${icon("alert")}${renderSetupError(view.error, view.supportCode)}
-      </div>`
+    ? html`<div class="error-box" role="alert">${icon("alert")}${renderSetupError(view)}</div>`
     : nothing;
 }
 
@@ -182,7 +185,9 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
     ${heading(
       failed ? t("Setup couldn’t finish") : t("Installing"),
       failed
-        ? t("Finished items stay installed. Try again to continue where it stopped.")
+        ? unsupportedPc(view.supportCode)
+          ? undefined
+          : t("Finished items stay installed. Try again to continue where it stopped.")
         : t("You can keep using this PC while Setup works."),
     )}
     <div class="wizard-body">
@@ -198,7 +203,7 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
             ? // The reader's row carries Retry and Skip; the engine is already installed.
               errorNote(view)
             : html`<div class="error-box" role="alert">
-                ${icon("alert")}${renderSetupError(view.error ?? "", view.supportCode)}
+                ${icon("alert")}${renderSetupError(view)}
                 <div class="error-actions">
                   <button class="primary-button compact" type="button" @click=${actions.retry}>
                     ${icon("redo")}${t("Try again")}

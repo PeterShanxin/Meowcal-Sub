@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyLine,
   applyPackLine,
+  failRows,
   formatBytes,
   itemProgress,
   preferDisplayLanguage,
@@ -209,6 +210,33 @@ describe("setup item progress", () => {
     expect(progressText(rows.acceleration)).toBe(
       "Unavailable on this PC. Translation still works.",
     );
+  });
+
+  it("fails the row that was active when a download stops", () => {
+    const rows = applyLine(waiting(), order, "Model: 34%")!;
+    const failed = failRows(rows, false);
+    expect(failed.model).toMatchObject({ state: "failed", percent: 34 });
+    expect(failed.runtime.state).toBe("done");
+  });
+
+  it("fails the engine, not the downloaded model, when the engine check stops", () => {
+    let rows = applyLine(waiting(), order, "HY-MT model already downloaded.")!;
+    rows = applyLine(rows, order, "Warming up and checking a sample translation...")!;
+    const failed = failRows(rows, false);
+    expect(failed.runtime.state).toBe("failed");
+    expect(failed.model.state).toBe("done");
+    expect(failed.acceleration.state).toBe("waiting");
+  });
+
+  it("fails the model when Core stops while it verifies the download", () => {
+    const rows = applyLine(waiting(), order, "Verifying the HY-MT model...")!;
+    expect(failRows(rows, false).model.state).toBe("failed");
+  });
+
+  it("fails the engine when a finished install cannot start it", () => {
+    const failed = failRows({ runtime: { state: "done" }, model: { state: "done" } }, true);
+    expect(failed.runtime.state).toBe("failed");
+    expect(failed.model.state).toBe("done");
   });
 
   it("ignores a line for an item that is not in this install", () => {

@@ -174,7 +174,7 @@ export function stallText(transfer: PackTransfer) {
 
 const failures: ReadonlyArray<[RegExp, string]> = [
   [
-    /ENGINE_DOWNLOAD_(?:HTTP|REQUEST|STREAM|INCOMPLETE|CLIENT)|CORE_REQUEST_TIMEOUT/,
+    /ENGINE_DOWNLOAD_(?:HTTP|PAGE|REQUEST|STREAM|INCOMPLETE|CLIENT)|CORE_REQUEST_TIMEOUT/,
     "Download failed. Check your connection.",
   ],
   [
@@ -182,7 +182,7 @@ const failures: ReadonlyArray<[RegExp, string]> = [
     "The reader files failed verification. Try again to download them.",
   ],
   [
-    /OCR_PACK_STORAGE|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_(?:PARTIAL|REPLACE)/,
+    /OCR_PACK_STORAGE|ENGINE_DISK_SPACE|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_(?:PARTIAL|REPLACE)/,
     "Couldn’t write the reader files. Check free disk space and try again.",
   ],
   [/OCR_PACK_IN_USE|TRANSLATION_ACTIVE/, "Stop translation first, then try again."],

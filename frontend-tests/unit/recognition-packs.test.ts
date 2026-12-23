@@ -76,6 +76,8 @@ it("tracks download progress and lets failed downloads retry independently", () 
   state = applyPackEvent(state, { id, state: "failed", error: "OCR_PACK_DAMAGED" });
   expect(state.get(id)).toMatchObject({ kind: "failed", retry: "install" });
   expect(failureText("OCR_PACK_DAMAGED")).toContain("verification");
+  expect(failureText("ENGINE_DOWNLOAD_PAGE")).toContain("connection");
+  expect(failureText("ENGINE_DISK_SPACE: the drive is full")).toContain("disk space");
   expect(failureText("OTHER")).toContain("Try again");
   expect(applyPackEvent(state, { id, state: "cancelled" }).size).toBe(0);
   expect(applyPackEvent(state, { id, state: "finished" }).size).toBe(0);

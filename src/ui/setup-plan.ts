@@ -138,6 +138,8 @@ export function totalBytes(items: readonly SetupItem[]): number {
   return items.filter(included).reduce((sum, item) => sum + item.bytes, 0);
 }
 
+const ENGINE_CHECK_LINE = "Warming up and checking";
+
 const itemLines: Array<[ItemId, RegExp]> = [
   ["model", /^(?:Model(?: download)?\b|Downloading Tencent HY-MT|Verifying the HY-MT model)/],
   [
@@ -156,10 +158,7 @@ export function itemProgress(
   if (line === "Translation runtime verified.") return { id: "runtime", percent: 100 };
   if (line === "HY-MT model already downloaded.") return { id: "model", percent: 100 };
   // The sample check runs on the downloaded model, so it stays on that row.
-  if (
-    line.startsWith("Warming up and checking") ||
-    line.startsWith("Local Translation Engine verified")
-  )
+  if (line.startsWith(ENGINE_CHECK_LINE) || line.startsWith("Local Translation Engine verified"))
     return { id: "model" };
   const id = itemLines.find(([, pattern]) => pattern.test(line))?.[0];
   if (!id) return null;
@@ -213,6 +212,26 @@ export function applyLine(
   };
   for (const id of order.slice(0, order.indexOf(update.id))) {
     if (!id.startsWith("reader:")) next[id] = { state: "done" };
+  }
+  return next;
+}
+
+/**
+ * Marks the item an install failure belongs to. Core checks the engine on the
+ * model's row; a failure there leaves the downloaded model done. `installed`
+ * says that every file is in place and only the engine check is left.
+ */
+export function failRows(
+  rows: Readonly<Record<string, ItemProgress>>,
+  installed: boolean,
+): Record<string, ItemProgress> {
+  const next = { ...rows };
+  const active = Object.keys(rows).find((id) => rows[id].state === "active");
+  if (active && !rows[active].line?.startsWith(ENGINE_CHECK_LINE)) {
+    next[active] = { ...rows[active], state: "failed" };
+  } else if (active || installed) {
+    if (active) next[active] = { state: "done" };
+    next.runtime = { state: "failed" };
   }
   return next;
 }

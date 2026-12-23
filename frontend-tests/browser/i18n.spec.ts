@@ -92,10 +92,10 @@ test("setup failures and in-flight progress relocalize, while sample text stays 
     setup.step = "install";
     setup.fail("ENGINE_DOWNLOAD_STREAM");
   });
-  await expect(page.getByRole("alert")).toContainText("设置未能完成");
+  await expect(page.getByRole("alert")).toContainText("下载失败，请检查网络连接。");
   await expect(page.getByRole("alert")).toContainText("ENGINE_DOWNLOAD_STREAM");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "en"));
-  await expect(page.getByRole("alert")).toContainText("Setup couldn’t finish");
+  await expect(page.getByRole("alert")).toContainText("Download failed. Check your connection.");
   await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
       working: boolean;

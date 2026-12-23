@@ -20,3 +20,13 @@ it("keeps old and unrelated failures on the existing support path", () => {
   expect(downloadFailure("ENGINE_DOWNLOAD_REQUEST: Model: timeout")).toBeUndefined();
   expect(downloadFailure("ENGINE_DOWNLOAD_WRITE: Model: disk full")).toBeUndefined();
 });
+
+it("names every configured source once and hides the redirect host", () => {
+  expect(
+    downloadFailure(
+      "ENGINE_DOWNLOAD_REQUEST: Recognition pack from www.modelscope.cn: timeout; ENGINE_DOWNLOAD_HTTP: Recognition pack from huggingface.co (redirected to cas-bridge.xethub.hf.co): 403 Forbidden",
+    ),
+  ).toBe(
+    "Couldn’t download the reader from www.modelscope.cn and huggingface.co. Check your connection and try again.",
+  );
+});
