@@ -127,15 +127,21 @@ subtitles automatically**. The main button on Home then reads **Start
 translation**; with it off, the button reads **Select subtitle area**. A light line
 under the button says how the session will start: **Finding subtitles
 automatically · Change** or **Drawing the subtitle area yourself · Try automatic
-finding (Beta)**. The link opens that setting. **Stop finding at this
+finding (Beta)**. The first press on **Try automatic finding (Beta)** opens a short
+introduction, a few steps with a small moving picture each: how areas are found, how
+wrong guesses leave or are removed with **×**, and that areas you add or change are
+yours. It ends with **Turn it on** or **Maybe later**; **Skip** goes to the setting.
+After that, the link opens the setting. **Stop finding at this
 many areas** stops Meowcal Sub adding areas once the session has that many,
-counting the ones you drew: 1 to 6 or **No limit**, 2 by default. Two short introductions, a few steps each with a small moving picture, open
-once on an idle Home, the second right after the first is closed. The first is about several
+counting the ones you drew: 1 to 6 or **No limit**, 2 by default.
+
+After the first session that translated a line, Home opens an introduction about several
 subtitle areas: adding one, showing translations together, and moving, resizing or
-removing an area. The second is about finding subtitles automatically: how areas
-are found, how wrong guesses leave or are removed with **×**, and that areas you add
-or change are yours. It offers **Turn it on** or **Maybe later**. Both can be
-watched again at any time under **Settings** → **Help**.
+removing an area. When you close it, the introduction about finding subtitles
+automatically follows. If you closed Meowcal Sub before you returned to Home, they open
+at the next start. Each opens by itself only once, and one that you have already seen
+does not open again. Watch either introduction again at any time under
+**Settings** → **Help**.
 
 When areas from your previous session exist for this display, a quieter button,
 **Use last areas**, appears beside the main button. It brings back those areas,

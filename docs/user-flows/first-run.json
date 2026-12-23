@@ -608,57 +608,29 @@
       "code": ["src/ui/meowcal-setup.ts"]
     },
     {
-      "id": "tour-areas-1",
+      "id": "home",
       "stage": "home",
       "title": {
-        "en": "Tour 1, page 1: add an area",
-        "zh": "介绍一，第 1 页：加区域"
+        "en": "Home",
+        "zh": "首页"
       },
       "note": {
-        "en": "Two tours open by themselves before the first translation, seven pages in total.",
-        "zh": "还没翻译过一句，就自动弹出两个介绍，一共七页。"
+        "en": "The first screen after setup. It offers both ways to start: draw an area, or try automatic finding.",
+        "zh": "设置完第一眼看到的就是这里。两种开始方式都在：自己框，或试试自动找字幕。"
       },
       "shot": "app",
-      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
-    },
-    {
-      "id": "tour-areas-2",
-      "stage": "home",
-      "title": {
-        "en": "Tour 1, page 2: keep translations together",
-        "zh": "介绍一，第 2 页：合并译文"
-      },
-      "note": {
-        "en": "Explains how to combine two translations. The user has not seen one yet.",
-        "zh": "讲怎么合并两条译文，而用户一条都还没见过。"
-      },
-      "shot": "app",
-      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
-    },
-    {
-      "id": "tour-areas-3",
-      "stage": "home",
-      "title": {
-        "en": "Tour 1, page 3: adjust areas",
-        "zh": "介绍一，第 3 页：调整区域"
-      },
-      "note": {
-        "en": "Closing this tour opens the next one.",
-        "zh": "关掉这个介绍，会接着弹出下一个。"
-      },
-      "shot": "app",
-      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+      "code": ["src/ui/home-view.ts", "src/ui/home-state.ts", "src/ui/feature-tour-state.ts"]
     },
     {
       "id": "tour-find-1",
       "stage": "home",
       "title": {
-        "en": "Tour 2, page 1: automatic finding",
-        "zh": "介绍二，第 1 页：自动找字幕"
+        "en": "Finding tour, page 1: automatic finding",
+        "zh": "自动找字幕介绍，第 1 页"
       },
       "note": {
-        "en": "Introduces a Beta feature that is off by default.",
-        "zh": "介绍一个默认关闭的测试版功能。"
+        "en": "Opens the first time the user asks for automatic finding, or by itself after the areas tour, once. Later the link goes straight to the setting.",
+        "zh": "第一次点「试试自动找字幕」时打开，或者跟在区域介绍后面自动弹一次。以后再点会直接进设置。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -667,8 +639,8 @@
       "id": "tour-find-2",
       "stage": "home",
       "title": {
-        "en": "Tour 2, page 2: wrong guesses",
-        "zh": "介绍二，第 2 页：认错了会自己走"
+        "en": "Finding tour, page 2: wrong guesses",
+        "zh": "自动找字幕介绍，第 2 页：认错了会自己走"
       },
       "note": {
         "en": "Explains found areas that go away.",
@@ -681,8 +653,8 @@
       "id": "tour-find-3",
       "stage": "home",
       "title": {
-        "en": "Tour 2, page 3: your own areas",
-        "zh": "介绍二，第 3 页：动过就归你"
+        "en": "Finding tour, page 3: your own areas",
+        "zh": "自动找字幕介绍，第 3 页：动过就归你"
       },
       "note": {
         "en": "Explains areas the user has changed.",
@@ -695,29 +667,29 @@
       "id": "tour-find-4",
       "stage": "home",
       "title": {
-        "en": "Tour 2, page 4: turn it on?",
-        "zh": "介绍二，第 4 页：要不要打开"
+        "en": "Finding tour, page 4: turn it on?",
+        "zh": "自动找字幕介绍，第 4 页：要不要打开"
       },
       "note": {
-        "en": "The only choice in the seven pages.",
-        "zh": "七页里唯一要做选择的一页。"
+        "en": "Turning it on returns to Home, ready to start.",
+        "zh": "点「现在打开」就回到首页，可以直接开始。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
     },
     {
-      "id": "home",
+      "id": "find-setting",
       "stage": "home",
       "title": {
-        "en": "Home",
-        "zh": "首页"
+        "en": "The automatic finding setting",
+        "zh": "自动找字幕的设置"
       },
       "note": {
-        "en": "The main button is Select subtitle area while automatic finding is off.",
-        "zh": "自动找字幕没打开时，主按钮是「选择字幕区域」。"
+        "en": "The switch has the focus. Home then shows the same choice.",
+        "zh": "焦点就在开关上，打开后首页会跟着变。"
       },
       "shot": "app",
-      "code": ["src/ui/home-view.ts", "src/ui/home-state.ts"]
+      "code": ["src/ui/find-subtitles-settings.ts"]
     },
     {
       "id": "home-find",
@@ -970,6 +942,48 @@
       },
       "shot": "app",
       "code": ["src/scripts/capture-frames.ts"]
+    },
+    {
+      "id": "tour-areas-1",
+      "stage": "watch",
+      "title": {
+        "en": "Areas tour, page 1: add an area",
+        "zh": "区域介绍，第 1 页：加一个区域"
+      },
+      "note": {
+        "en": "Opens once by itself on Home after the first translated line, or at the next start if the app was closed first.",
+        "zh": "第一次翻出译文、回到首页时，自动打开一次。没回首页就关掉应用，下次启动再打开。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "tour-areas-2",
+      "stage": "watch",
+      "title": {
+        "en": "Areas tour, page 2: keep translations together",
+        "zh": "区域介绍，第 2 页：合并译文"
+      },
+      "note": {
+        "en": "Explains how to combine two translations.",
+        "zh": "讲怎么把两条译文放在一起。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "tour-areas-3",
+      "stage": "watch",
+      "title": {
+        "en": "Areas tour, page 3: adjust areas",
+        "zh": "区域介绍，第 3 页：调整区域"
+      },
+      "note": {
+        "en": "Closing this tour opens the one about automatic finding, unless the user has seen it.",
+        "zh": "关掉这个介绍，会接着弹自动找字幕的介绍；看过的不再弹。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
     },
     {
       "id": "yellow-border",
@@ -1301,7 +1315,7 @@
     },
     {
       "from": "ready",
-      "to": "tour-areas-1",
+      "to": "home",
       "kind": "main",
       "when": {
         "en": "Clicks Open app",
@@ -1571,74 +1585,11 @@
     },
     {
       "from": "stats-on",
-      "to": "tour-areas-1",
+      "to": "home",
       "kind": "link",
       "when": {
         "en": "Clicks Open app",
         "zh": "点「打开应用」"
-      }
-    },
-    {
-      "from": "tour-areas-1",
-      "to": "tour-areas-2",
-      "kind": "main",
-      "when": {
-        "en": "Clicks Next",
-        "zh": "点「下一步」"
-      }
-    },
-    {
-      "from": "tour-areas-2",
-      "to": "tour-areas-3",
-      "kind": "main",
-      "when": {
-        "en": "Clicks Next",
-        "zh": "点「下一步」"
-      }
-    },
-    {
-      "from": "tour-areas-3",
-      "to": "tour-find-1",
-      "kind": "main",
-      "when": {
-        "en": "Clicks Done",
-        "zh": "点「完成」"
-      }
-    },
-    {
-      "from": "tour-find-1",
-      "to": "tour-find-2",
-      "kind": "main",
-      "when": {
-        "en": "Clicks Next",
-        "zh": "点「下一步」"
-      }
-    },
-    {
-      "from": "tour-find-2",
-      "to": "tour-find-3",
-      "kind": "main",
-      "when": {
-        "en": "Clicks Next",
-        "zh": "点「下一步」"
-      }
-    },
-    {
-      "from": "tour-find-3",
-      "to": "tour-find-4",
-      "kind": "main",
-      "when": {
-        "en": "Clicks Next",
-        "zh": "点「下一步」"
-      }
-    },
-    {
-      "from": "tour-find-4",
-      "to": "home",
-      "kind": "main",
-      "when": {
-        "en": "Clicks Maybe later",
-        "zh": "点「以后再说」"
       }
     },
     {
@@ -1651,21 +1602,39 @@
       }
     },
     {
-      "from": "tour-areas-1",
+      "from": "home",
       "to": "tour-find-1",
-      "kind": "link",
+      "kind": "option",
       "when": {
-        "en": "Clicks Skip",
-        "zh": "点「跳过」"
+        "en": "Clicks Try automatic finding",
+        "zh": "点「试试自动找字幕」"
       }
     },
     {
       "from": "tour-find-1",
-      "to": "home",
-      "kind": "link",
+      "to": "tour-find-2",
+      "kind": "option",
       "when": {
-        "en": "Clicks Skip",
-        "zh": "点「跳过」"
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "tour-find-2",
+      "to": "tour-find-3",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "tour-find-3",
+      "to": "tour-find-4",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
       }
     },
     {
@@ -1675,6 +1644,33 @@
       "when": {
         "en": "Clicks Turn it on",
         "zh": "点「现在打开」"
+      }
+    },
+    {
+      "from": "tour-find-4",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Maybe later",
+        "zh": "点「以后再说」"
+      }
+    },
+    {
+      "from": "tour-find-1",
+      "to": "find-setting",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Skip",
+        "zh": "点「跳过」"
+      }
+    },
+    {
+      "from": "find-setting",
+      "to": "home-find",
+      "kind": "link",
+      "when": {
+        "en": "Turns it on and returns to Home",
+        "zh": "打开开关，回到首页"
       }
     },
     {
@@ -1918,6 +1914,51 @@
       "when": {
         "en": "The PC runs Windows 10",
         "zh": "系统是 Windows 10"
+      }
+    },
+    {
+      "from": "first-translation",
+      "to": "tour-areas-1",
+      "kind": "option",
+      "when": {
+        "en": "Stops translating",
+        "zh": "停止翻译"
+      }
+    },
+    {
+      "from": "tour-areas-1",
+      "to": "tour-areas-2",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "tour-areas-2",
+      "to": "tour-areas-3",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Next",
+        "zh": "点「下一步」"
+      }
+    },
+    {
+      "from": "tour-areas-3",
+      "to": "tour-find-1",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Done",
+        "zh": "点「完成」"
+      }
+    },
+    {
+      "from": "tour-areas-1",
+      "to": "tour-find-1",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Skip",
+        "zh": "点「跳过」"
       }
     },
     {

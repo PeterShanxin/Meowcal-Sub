@@ -174,6 +174,29 @@ test("saved area can start directly while selecting remains available", async ({
   ).toBe(false);
 });
 
+test("the areas tour waits for a session that translated a line", async ({ page }) => {
+  await openMain(page);
+  await page.evaluate(() => localStorage.removeItem("meowcal.featureTour.subtitleAreas.v1"));
+  const tour = page.locator("dialog.feature-tour");
+  const stop = page.getByRole("button", { name: "Stop translation", exact: true });
+
+  await startConfirmed(page);
+  await stop.click();
+  await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeEnabled();
+  await expect(tour).toBeHidden();
+
+  await startConfirmed(page);
+  await page.evaluate(() =>
+    window.sessionTest.emit("translation-update", {
+      sessionId: window.sessionTest.sessionId,
+      displayState: "translated",
+    }),
+  );
+  await expect(tour).toBeHidden();
+  await stop.click();
+  await expect(tour.getByRole("heading")).toHaveText("Subtitles in two places? Add an area");
+});
+
 test("the first area selection fits the zoomed minimum window", async ({ page }) => {
   await page.setViewportSize({ width: 373, height: 287 });
   await openMain(page, null);

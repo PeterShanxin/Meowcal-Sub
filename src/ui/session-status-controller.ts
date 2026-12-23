@@ -1,6 +1,7 @@
 import type { LanguagePair } from "./languages";
 import type { ListenerGroup } from "./listener-group";
 import type { SessionRecognition, UiSnapshot } from "./contracts";
+import { recordTranslation } from "./feature-tour-state";
 
 type Publish = (patch: Partial<UiSnapshot>) => void;
 type ReaderEvent = LanguagePair & { sessionId: number; recognition?: SessionRecognition };
@@ -75,6 +76,10 @@ export class SessionStatusController {
       ),
       window.TauriBridge.event.listen("subtitle-activity", ({ payload }) => {
         this.activity(payload);
+      }),
+      window.TauriBridge.event.listen("translation-update", ({ payload }) => {
+        const line = payload as { displayState?: string } | null;
+        if (line?.displayState === "translated") recordTranslation();
       }),
       window.TauriBridge.event.listen("capture-status", ({ payload }) => {
         const status = payload as {
