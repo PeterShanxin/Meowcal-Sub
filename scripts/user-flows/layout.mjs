@@ -79,7 +79,7 @@ export function layoutFlow(flow, ratios = {}) {
     const nodes = flow.nodes.filter((node) => node.stage === stage.id);
     const row = nodes.filter((node) => main.has(node.id)).map((node) => node.id);
     const top = laneTop + LANE.title;
-    const rowHeight = Math.max(...row.map(size));
+    const rowHeight = Math.max(0, ...row.map(size));
     let x = LANE.padding;
     let bottom = top + rowHeight;
     for (const id of row) {
@@ -103,8 +103,8 @@ export function layoutFlow(flow, ratios = {}) {
       bottom = placed.bottom;
       x = Math.max(x, placed.right + GAP.main);
     }
-    const last = row.at(-1);
-    const width = Math.max(x, cards[last].x + CARD.width + LANE.padding);
+    const rowEnd = row.length ? cards[row.at(-1)].x + CARD.width + LANE.padding : 0;
+    const width = Math.max(x, rowEnd);
     lanes.push({ id: stage.id, x: 0, y: laneTop, width, height: bottom + LANE.padding - laneTop });
     worldWidth = Math.max(worldWidth, width);
     laneTop = bottom + LANE.padding + GAP.lane;

@@ -106,6 +106,19 @@ describe("the canvas layout", () => {
     expect(routes).toHaveLength(flow.edges.filter((edge) => edge.kind !== "link").length);
   });
 
+  it("places a stage that has no step on the main path", () => {
+    const flow = smallFlow((draft) => {
+      draft.stages.push({ id: "aside", title: text("Aside") });
+      draft.nodes.find((node) => node.id === "help").stage = "aside";
+    });
+    expect(flowProblems(flow)).toEqual([]);
+    const { cards, lanes, height } = layoutFlow(flow);
+    const lane = lanes.find((candidate) => candidate.id === "aside");
+    expect(cards.help.y).toBeGreaterThanOrEqual(lane.y);
+    expect(cards.help.y + cards.help.height).toBeLessThanOrEqual(lane.y + lane.height);
+    expect(Number.isFinite(height)).toBe(true);
+  });
+
   it("keeps triggers clear of the cards", () => {
     const { cards, routes } = layoutFlow(firstRun);
     for (const { edge, label } of routes)

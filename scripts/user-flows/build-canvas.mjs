@@ -72,7 +72,8 @@ async function differs(first, second) {
   return count > (a.data.length / 3) * CHANGED_SHARE;
 }
 
-const changed = [];
+// The languages that have an earlier picture, for each screen that changed.
+const changed = {};
 if (values.before) {
   const earlier = (await json(path.join(values.before, "manifest.json"))).shots;
   for (const id of Object.keys(shots)) {
@@ -82,7 +83,7 @@ if (values.before) {
       files.map((file) => differs(path.join(values.before, file), path.join(values.shots, file))),
     );
     if (!results.some(Boolean)) continue;
-    changed.push(id);
+    changed[id] = languages;
     for (const file of files) {
       const target = path.join(images, "before", file);
       await mkdir(path.dirname(target), { recursive: true });
@@ -112,7 +113,8 @@ if (values.pack) {
   await mkdir(packs, { recursive: true });
   for (const language of ["zh", "en"]) {
     await pack(path.join(images, language), language);
-    if (changed.length) await pack(path.join(images, "before", language), `before-${language}`);
+    if (Object.values(changed).some((languages) => languages.includes(language)))
+      await pack(path.join(images, "before", language), `before-${language}`);
   }
   await rm(images, { recursive: true });
 }
@@ -140,5 +142,5 @@ const page = template
   .replace("/*--script--*/", () => script);
 await writeFile(path.join(values.out, "index.html"), page);
 console.log(
-  `Built ${path.join(values.out, "index.html")}: ${Object.keys(shots).length} pictures, ${changed.length} changed.`,
+  `Built ${path.join(values.out, "index.html")}: ${Object.keys(shots).length} pictures, ${Object.keys(changed).length} changed.`,
 );

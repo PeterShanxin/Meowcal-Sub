@@ -1,9 +1,9 @@
 // Opens the real frontend in a browser page and answers for the native side, so
 // that a screen can be shown in any state. Nothing is captured or translated.
 
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { createServer } from "vite";
+import { createServer, normalizePath } from "vite";
 
 export const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -25,7 +25,8 @@ export async function startFrontend(root = repositoryRoot) {
     server: { host: "127.0.0.1", port: 0, fs: { allow: [root, repositoryRoot] } },
   });
   await server.listen();
-  const load = (file) => server.ssrLoadModule(pathToFileURL(path.join(root, file)).pathname);
+  const load = (file) =>
+    server.ssrLoadModule(path.posix.join("/@fs/", normalizePath(path.join(root, file))));
   const { messages } = await server.ssrLoadModule("/i18n/index.ts");
   const { defaultSettings } = await server.ssrLoadModule("/ui/settings-defaults.ts");
   const { sampleTranslations } = await server.ssrLoadModule("/ui/sample-translations.ts");

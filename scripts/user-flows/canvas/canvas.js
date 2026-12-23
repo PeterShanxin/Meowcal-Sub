@@ -153,7 +153,7 @@
     return element(
       "article",
       {
-        class: `card${onlyChanged && !changed.includes(node.id) ? " dimmed" : ""}`,
+        class: `card${onlyChanged && !changed[node.id] ? " dimmed" : ""}`,
         id: `node-${node.id}`,
         style: box(place),
       },
@@ -211,8 +211,9 @@
     viewport.ariaLabel = words().canvas;
     $("show-findings").hidden = !findings.length;
     $("show-findings").textContent = words().findings;
-    $("show-changes").hidden = !changed.length;
-    $("show-changes").textContent = words().changes(changed.length);
+    const changes = Object.keys(changed).length;
+    $("show-changes").hidden = !changes;
+    $("show-changes").textContent = words().changes(changes);
   }
 
   function drawFindings() {
@@ -454,7 +455,7 @@
       shot
         ? image(id, { before, alt: node.title[language] })
         : element("p", {}, node.shot ? words().missing : node.note[language]),
-      changed.includes(id)
+      changed[id]?.includes(language)
         ? element(
             "div",
             { class: "versions" },
