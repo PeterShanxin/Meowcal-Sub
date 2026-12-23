@@ -139,6 +139,8 @@ When both sources fail, the message holds the last failure first and the earlier
 `; `, each as `CODE: Model from <host>: <cause>`. A redirect adds ` (redirected to <host>)`.
 Messages never hold the redirect's address. `ENGINE_DISK_SPACE` also reports a drive that
 fills up during the download.
+An engine that closes before it is ready fails with `ENGINE_START_FAILED` and its exit
+status; one that is still not ready at the limit fails with `ENGINE_START_TIMEOUT`.
 A downloaded model that waits for the engine check stays in place when
 setup stops there. The next `install` verifies its hash and reuses it. The free-space
 check asks only for the space that the saved model bytes do not already take.

@@ -39,6 +39,16 @@ fn health_poll_interval(backend: Backend, elapsed: Duration) -> Duration {
     }
 }
 
+/// How the engine ended before it was ready, or `None` while it runs.
+fn owned_exit() -> Option<String> {
+    let mut owned = OWNED_RUNTIME.get()?.lock().ok()?;
+    match owned.as_mut().map(|active| active.child.try_wait()) {
+        Some(Ok(Some(status))) => Some(format!("closed before it was ready ({status})")),
+        Some(_) => None,
+        None => Some("closed before it was ready".into()),
+    }
+}
+
 /// GPU readiness failure retries on CPU within the remaining shared deadline.
 async fn ensure_ready_with_policy(
     runtime: &ManagedLocalRuntimeConfig,
@@ -49,7 +59,7 @@ async fn ensure_ready_with_policy(
 ) -> Result<String, String> {
     let timeout_error = || {
         format!(
-            "HY-MT runtime did not become ready within {} seconds",
+            "ENGINE_START_TIMEOUT: the translation engine was not ready within {} seconds",
             timeout.as_secs()
         )
     };
@@ -79,51 +89,58 @@ async fn ensure_ready_with_policy(
     let endpoint = start_with_policy(runtime, &manifest, &policy)?;
     let attempt_started = Instant::now();
     let attempt_deadline = readiness_deadline(deadline, attempt_started, policy.backend);
-    let healthy = timeout_at(attempt_deadline, async {
+    let started = timeout_at(attempt_deadline, async {
         loop {
             let interval = health_poll_interval(policy.backend, attempt_started.elapsed());
             sleep(interval).await;
+            // Waiting cannot help an engine that has already exited.
+            if let Some(ended) = owned_exit() {
+                return Err(ended);
+            }
             if owned_runtime_is_healthy(runtime, &endpoint).await {
-                return;
+                return Ok(());
             }
         }
     })
-    .await
-    .is_ok();
+    .await;
     if policy.backend != Backend::Gpu {
-        return if healthy {
-            Ok(endpoint)
-        } else {
-            Err(timeout_error())
+        return match started {
+            Ok(Ok(())) => Ok(endpoint),
+            Ok(Err(ended)) => Err(format!(
+                "ENGINE_START_FAILED: the translation engine {ended}"
+            )),
+            Err(_) => Err(timeout_error()),
         };
     }
     // A GPU engine can pass health checks while generating corrupt output
     // (#105), so a GPU start counts only once it translates the sample.
-    let failure = if healthy {
-        let sample_started = Instant::now();
-        let sample_deadline = gpu_sample_deadline(deadline, attempt_deadline, sample_started);
-        match timeout_at(
-            sample_deadline,
-            crate::completion::sample(&endpoint, &manifest.model.id),
-        )
-        .await
-        {
-            Ok(Ok(())) => return Ok(endpoint),
-            Ok(Err(error)) => format!("failed its sample translation ({error})"),
-            Err(_) => format!(
-                "did not finish its sample translation within {} seconds",
-                sample_deadline
-                    .saturating_duration_since(sample_started)
-                    .as_secs()
-            ),
+    let failure = match started {
+        Ok(Ok(())) => {
+            let sample_started = Instant::now();
+            let sample_deadline = gpu_sample_deadline(deadline, attempt_deadline, sample_started);
+            match timeout_at(
+                sample_deadline,
+                crate::completion::sample(&endpoint, &manifest.model.id),
+            )
+            .await
+            {
+                Ok(Ok(())) => return Ok(endpoint),
+                Ok(Err(error)) => format!("failed its sample translation ({error})"),
+                Err(_) => format!(
+                    "did not finish its sample translation within {} seconds",
+                    sample_deadline
+                        .saturating_duration_since(sample_started)
+                        .as_secs()
+                ),
+            }
         }
-    } else {
-        format!(
+        Ok(Err(ended)) => ended,
+        Err(_) => format!(
             "did not become ready within {} seconds",
             attempt_deadline
                 .saturating_duration_since(attempt_started)
                 .as_secs()
-        )
+        ),
     };
     let _ = writeln!(
         std::io::stderr().lock(),
