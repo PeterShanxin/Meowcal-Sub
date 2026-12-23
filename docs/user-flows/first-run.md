@@ -197,7 +197,7 @@ flowchart TB
 
 | Node | Screen | Screen in Chinese | Picture | What the user sees |
 | --- | --- | --- | --- | --- |
-| `site` | The product site | 官网 | site | The user picks an installer here. Three routes: installer, Microsoft Store, portable ZIP. |
+| `site` | The product site | 官网 | site | The user picks an installer here. Three routes: installer, Microsoft Store, portable ZIP. A line at the installer buttons says how to get past the Windows warning. |
 | `smartscreen` | Windows does not know the publisher | Windows 说不认识发布者 | mockup | The installer has no Authenticode signature, so SmartScreen stops it. The only visible button is Don’t run. |
 | `smartscreen-more` | Run anyway appears | 「仍要运行」出现了 | mockup | Run anyway shows only after More info. |
 | `installer-language` | Installer language | 选安装语言 | installer | The installer starts with the Windows language selected. |

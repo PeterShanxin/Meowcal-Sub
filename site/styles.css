@@ -231,6 +231,27 @@ h1 {
   text-wrap: balance;
 }
 
+/* The headline's first line. Every word shares one cell, which is as wide as the
+   longest, so the words pass without moving anything else. */
+.turning {
+  display: grid;
+  justify-items: center;
+  white-space: nowrap;
+}
+
+.turning > .rest,
+.words > i {
+  grid-area: 1 / 1;
+}
+
+.tagline > .fixed {
+  display: block;
+}
+
+.words {
+  display: none;
+}
+
 :lang(zh-CN) .tagline {
   max-width: 14em;
   line-height: 1.3;
@@ -439,6 +460,10 @@ figcaption {
     text-align: left;
   }
 
+  .turning {
+    justify-items: start;
+  }
+
   .hero-layout .tagline {
     max-width: none;
     margin-inline: 0;
@@ -506,6 +531,13 @@ figcaption {
 .download .actions .button,
 .download .actions .noted {
   flex: 1 1 12rem;
+}
+
+/* Two short presses, read right after the installer buttons. */
+.warning {
+  flex: 1 0 100%;
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
 }
 
 .section-callout {
@@ -753,6 +785,64 @@ main:not(.guide) .steps p,
   margin-top: 0.625rem;
 }
 
+/* A link to an answer stops where its question is still in view. */
+.faq [id] {
+  scroll-margin-top: 4rem;
+}
+
+.warning-sketch {
+  margin: 1.25rem 0;
+}
+
+.warning-sketch [role="img"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.warning-window {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-height: 17rem;
+  padding: 1.25rem;
+  background: #29486f;
+  color: #ffffff;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.warning-window strong {
+  color: inherit;
+  font-size: 1.125rem;
+}
+
+.warning-window b {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.warning-buttons {
+  display: flex;
+  gap: 1rem;
+  margin-top: auto;
+  align-self: flex-end;
+}
+
+.warning-buttons > * {
+  padding: 0.25rem 0.875rem;
+  border: 1px solid currentColor;
+  font-style: normal;
+}
+
+.warning-buttons > b {
+  text-decoration: none;
+}
+
 .products {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
@@ -797,6 +887,32 @@ main:not(.guide) .steps p,
 
   .hero-copy {
     animation: title-settle 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* The words pass once, then the line rests on the plain headline. */
+  .turning {
+    --turn-time: 1.7s;
+    --first-turn: 2s;
+  }
+
+  .words {
+    display: contents;
+  }
+
+  .words > i {
+    font-style: normal;
+    animation: word-turn calc(var(--turn-time) + 0.15s) ease-in-out
+      calc(var(--first-turn) + var(--turn) * var(--turn-time)) both;
+  }
+
+  .words > i::before {
+    content: attr(data-word);
+  }
+
+  .turning > .rest {
+    animation:
+      word-leave 0.35s ease-in calc(var(--first-turn) - 0.2s) both,
+      word-arrive 0.45s ease-out calc(var(--first-turn) + 6 * var(--turn-time)) forwards;
   }
 
   a {
@@ -872,6 +988,40 @@ main:not(.guide) .steps p,
     transform: translateY(12px);
   }
   to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes word-turn {
+  0% {
+    opacity: 0;
+    transform: translateY(0.3em);
+  }
+  20%,
+  80% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-0.3em);
+  }
+}
+
+@keyframes word-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-0.3em);
+  }
+}
+
+@keyframes word-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em);
+  }
+  to {
+    opacity: 1;
     transform: translateY(0);
   }
 }
@@ -1022,8 +1172,17 @@ main:not(.guide) .steps p,
   main:not(.guide) .steps,
   .cards,
   .columns,
-  .products {
+  .products,
+  .warning-sketch [role="img"] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .warning {
+    flex-basis: auto;
+  }
+
+  .warning-window {
+    min-height: 0;
   }
 
   /* A phone shows each step's screenshot as a thumbnail beside its text. */

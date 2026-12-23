@@ -111,7 +111,7 @@ export default {
           },
           {
             name: "Sub1、Sub2 怎么选",
-            body: "日常观看的省心之选，或让现成好字幕自动跟上视频。",
+            body: "看什么都能随看随译，或让现成好字幕自动跟上视频。",
             href: "@compare",
           },
           {
@@ -126,9 +126,9 @@ export default {
   compare: {
     title: "Meowcal Sub 和 Sub 2 有什么区别？字幕翻译工具怎么选",
     description:
-      "Meowcal Sub · 妙影是省心百搭的日常字幕翻译工具。电影、剧集已有喜欢的字幕译文时，用 Sub 2 自动对齐播放进度。看看哪款适合你。",
+      "Meowcal Sub · 妙影翻译屏幕上已有的字幕。电影、剧集已有喜欢的字幕译文时，用 Sub 2 自动对齐播放进度。看看哪款适合你。",
     name: "Meowcal Sub 和 Sub 2，怎么选？",
-    lead: "Meowcal Sub · 妙影是日常看视频的省心之选：圈出画面里的字幕，直接看译文，简单百搭。电影、剧集已经有字幕组等创作者做好的翻译时，Sub 2 帮你自动对齐播放进度，让你看上精心制作的字幕。",
+    lead: "平时看视频，用 Meowcal Sub · 妙影：圈出画面里的字幕，直接看译文。电影、剧集已经有字幕组等创作者做好的翻译时，Sub 2 帮你自动对齐播放进度，让你看上精心制作的字幕。",
     sections: [
       {
         type: "pairs",
@@ -138,7 +138,7 @@ export default {
         detailLabel: "推荐选择",
         items: [
           {
-            term: "想省心看懂各种视频里的外语字幕",
+            term: "想看懂各种视频里的外语字幕",
             detail:
               "选 [Meowcal Sub · 妙影](@sub1)。日常观看的百搭选择，圈出画面文字就能翻译，无需字幕文件、账号或 API key。",
           },

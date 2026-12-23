@@ -56,8 +56,8 @@
         "zh": "官网"
       },
       "note": {
-        "en": "The user picks an installer here. Three routes: installer, Microsoft Store, portable ZIP.",
-        "zh": "用户在这里选安装包。一共三条路：安装包、微软商店、便携版 ZIP。"
+        "en": "The user picks an installer here. Three routes: installer, Microsoft Store, portable ZIP. A line at the installer buttons says how to get past the Windows warning.",
+        "zh": "用户在这里选安装包。一共三条路：安装包、微软商店、便携版 ZIP。安装包按钮下面有一句话，说 Windows 弹警告时怎么点。"
       },
       "shot": "site",
       "code": ["scripts/site/content.zh-CN.mjs"]
