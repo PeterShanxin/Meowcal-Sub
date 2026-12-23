@@ -12,6 +12,11 @@ on:
       - 'src/ui/update-*.ts'
   workflow_dispatch:
 
+# A new push replaces the previous run. A dispatched run has a group of its own.
+concurrency:
+  group: portable-validation-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
