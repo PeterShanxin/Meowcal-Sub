@@ -73,6 +73,20 @@ describe("session status reports", () => {
     expect(app.publish).not.toHaveBeenCalled();
   });
 
+  it("reports the first translated line once, and nothing about other updates", async () => {
+    const app = harness();
+    await app.controller.listen();
+    app.emit("translation-update", null);
+    app.emit("translation-update", { sessionId: 1, displayState: "noSubtitleText" });
+    app.emit("translation-update", { sessionId: 1, displayState: "sourceOnly" });
+    expect(app.publish).not.toHaveBeenCalled();
+    app.emit("translation-update", { sessionId: 1, displayState: "translated" });
+    app.emit("translation-update", { sessionId: 1, displayState: "translated" });
+    expect(app.publish).toHaveBeenCalledTimes(1);
+    app.emit("translation-exited", { returnHome: true });
+    expect(app.current()).toMatchObject({ translated: true, running: false });
+  });
+
   it("rejects older sessions, repeated reports and older capture results", async () => {
     const app = harness();
     await app.controller.listen();

@@ -45,7 +45,7 @@ interface HomeActions {
   onSwap(): void;
   onPrimary(): void;
   onStartSaved(): void;
-  onFindSettings(): void;
+  onChooseFinding(event: Event): void;
   onReport(): void;
   onStopAndRepair(): void;
 }
@@ -217,7 +217,7 @@ export function renderHome(
             ? html`<p class="home-mode">
                 ${finds ? t("Finding subtitles automatically") : t("Drawing the subtitle area yourself")}
                 <span aria-hidden="true">·</span>
-                <button type="button" class="link-button" @click=${actions.onFindSettings}>
+                <button type="button" class="link-button" @click=${actions.onChooseFinding}>
                   ${finds ? t("Change") : t("Try automatic finding (Beta)")}
                 </button>
               </p>`

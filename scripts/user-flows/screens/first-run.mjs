@@ -9,11 +9,6 @@ const WINDOW = { width: 680, height: 500 };
 const MODEL_BYTES = 1_133_080_512;
 const NPU_BYTES = 112_588_240;
 const SETUP_DONE = { "meowcal.setupAcknowledged": "true" };
-const TOURS_SEEN = {
-  ...SETUP_DONE,
-  "meowcal.featureTour.subtitleAreas.v1": "1",
-  "meowcal.featureTour.findSubtitles.v1": "1",
-};
 const isChinese = (c) => c.locale === "zh-CN";
 /** What this user picks: Japanese subtitles, translated into their own language. */
 const chosen = (c) => ({
@@ -128,7 +123,7 @@ const home = (c, options = {}) =>
   c.open({
     url: "index.html",
     size: WINDOW,
-    storage: TOURS_SEEN,
+    storage: SETUP_DONE,
     ...options,
     answers: {
       // Setup already asked. The app asks once, whatever the answer was.
@@ -152,19 +147,28 @@ const homeScreen = (options) => async (c) => {
   return app.picture();
 };
 
-/** Page `step` of the tour that opens by itself. */
-const tour = (storage, step) => async (c) => {
-  const app = await home(c, { storage });
+const tourPage = (total, step, open) => async (c) => {
+  const app = await home(c);
+  await open(app);
   const dialog = app.page.locator("meowcal-feature-tour dialog[open]");
   await dialog.waitFor();
   for (let page = 1; page < step; page += 1)
     await dialog.getByRole("button", { name: app.say("Next"), exact: true }).click();
-  await dialog.getByText(app.say("Step {step} of {total}", tourPosition(storage, step))).waitFor();
+  await dialog.getByText(app.say("Step {step} of {total}", { step, total })).waitFor();
   return app.picture();
 };
-const AREAS_TOUR = SETUP_DONE;
-const FIND_TOUR = { ...SETUP_DONE, "meowcal.featureTour.subtitleAreas.v1": "1" };
-const tourPosition = (storage, step) => ({ step, total: storage === AREAS_TOUR ? 3 : 4 });
+
+/** Page `step` of the tour that opens after a session that translated a line. */
+const areasTour = (step) =>
+  tourPage(3, step, async (app) => {
+    await app.listens("translation-exited");
+    await app.emit("translation-update", { ...SESSION, displayState: "translated" });
+    await app.emit("translation-exited", { returnHome: true });
+  });
+
+const tryFinding = (app) => app.press("Try automatic finding (Beta)");
+/** Page `step` of the tour that the link on Home opens. */
+const findingTour = (step) => tourPage(4, step, tryFinding);
 
 async function pickSource(app, language) {
   await app.page.locator(".language-source").click();
@@ -422,14 +426,18 @@ export const screens = {
     afterInstall(c, { wizard_test_translation: fail("ENGINE_SAMPLE_TRANSLATION_FAILED") }),
 
   // Home for the first time
-  "tour-areas-1": tour(AREAS_TOUR, 1),
-  "tour-areas-2": tour(AREAS_TOUR, 2),
-  "tour-areas-3": tour(AREAS_TOUR, 3),
-  "tour-find-1": tour(FIND_TOUR, 1),
-  "tour-find-2": tour(FIND_TOUR, 2),
-  "tour-find-3": tour(FIND_TOUR, 3),
-  "tour-find-4": tour(FIND_TOUR, 4),
+  "tour-find-1": findingTour(1),
+  "tour-find-2": findingTour(2),
+  "tour-find-3": findingTour(3),
+  "tour-find-4": findingTour(4),
   home: homeScreen(),
+  "find-setting": async (c) => {
+    const app = await home(c);
+    await tryFinding(app);
+    await app.press("Skip");
+    await app.page.locator("[data-setting=find-subtitles] input.switch:focus").waitFor();
+    return app.picture();
+  },
   "home-find": homeScreen({ settings: { findSubtitles: true } }),
   "reader-offer": async (c) => {
     const app = await home(c);
@@ -527,6 +535,9 @@ export const screens = {
     await islandShows(app, "controls");
     return onFilm(c, app);
   },
+  "tour-areas-1": areasTour(1),
+  "tour-areas-2": areasTour(2),
+  "tour-areas-3": areasTour(3),
   "yellow-border": async (c) => {
     const app = await home(c, {
       answers: {

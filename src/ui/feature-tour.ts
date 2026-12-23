@@ -9,7 +9,8 @@ import { showModalFrom } from "./motion";
 import "../styles/feature-tour.css";
 
 /**
- * A short tour of one feature: offered once, and opened again from Settings.
+ * A short tour of one feature: opened once when it becomes useful, and again
+ * from Settings.
  */
 @customElement("meowcal-feature-tour")
 export class FeatureTour extends LitElement {
@@ -19,6 +20,7 @@ export class FeatureTour extends LitElement {
   @state() private tour: TourName = "find";
   @query("dialog") private dialog!: HTMLDialogElement;
   @state() private step = 0;
+  private onSkip?: () => void;
 
   constructor() {
     super();
@@ -29,12 +31,10 @@ export class FeatureTour extends LitElement {
     return this;
   }
 
-  get isOpen(): boolean {
-    return Boolean(this.dialog?.open);
-  }
-
-  async open(tour: TourName, origin: Element | null = null): Promise<void> {
+  /** `onSkip` takes a user who skips the explanation on to what it explains. */
+  async open(tour: TourName, origin: Element | null = null, onSkip?: () => void): Promise<void> {
     this.tour = tour;
+    this.onSkip = onSkip;
     this.step = 0;
     await this.updateComplete;
     if (!this.dialog.open) showModalFrom(this.dialog, origin);
@@ -56,6 +56,11 @@ export class FeatureTour extends LitElement {
     if (enable) this.onEnable();
   }
 
+  private skip() {
+    this.dialog.close();
+    this.onSkip?.();
+  }
+
   protected render() {
     const steps = tours[this.tour];
     const { title, tag, body, scene } = steps[this.step];
@@ -65,10 +70,7 @@ export class FeatureTour extends LitElement {
       class="feedback-confirm feature-tour"
       aria-labelledby="feature-tour-title"
       aria-describedby="feature-tour-body"
-      @close=${() => {
-        completeTour(this.tour);
-        this.dispatchEvent(new CustomEvent<TourName>("tour-closed", { detail: this.tour }));
-      }}
+      @close=${() => completeTour(this.tour)}
     >
       <header class="feedback-header">
         <h2 id="feature-tour-title">
@@ -86,7 +88,7 @@ export class FeatureTour extends LitElement {
         ${
           last
             ? nothing
-            : html`<button type="button" class="link-button" @click=${() => this.finish(false)}>
+            : html`<button type="button" class="link-button" @click=${this.skip}>
                 ${t("Skip")}
               </button>`
         }
