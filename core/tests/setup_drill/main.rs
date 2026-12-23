@@ -4,5 +4,6 @@ mod drill;
 mod server;
 
 mod files;
+mod kept_model;
 mod process;
 mod sources;

@@ -127,6 +127,9 @@ Since Core 0.3.5, engine and model transfers use an inactivity timeout instead o
 per-transfer deadline. Core retains partial files and retries temporary failures
 up to twice. It checks the returned byte range before appending and verifies the
 finished artifact against the shipped size and SHA-256 before installation.
+Unreleased: a downloaded model that waits for the engine check stays in place when
+setup stops there. The next `install` verifies its hash and reuses it. The free-space
+check asks only for the space that the saved model bytes do not already take.
 
 Optional acceleration transfers retry up to three times, with five seconds to connect and ten seconds without data per attempt. A user-requested, progressing optional download may run for one hour. First-time Setup keeps its 30-minute budget. Once its base model and worker have passed verification, an optional timeout leaves them available for translation.
 

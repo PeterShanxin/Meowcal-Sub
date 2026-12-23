@@ -16,7 +16,7 @@ async fn multi_asset_failure_can_restore_previous_install() {
 
     let promotion = promote_assets(&[
         (candidate_a, final_a.clone()),
-        (candidate_b, final_b.clone()),
+        (candidate_b.clone(), final_b.clone()),
     ])
     .await
     .unwrap();
@@ -24,6 +24,7 @@ async fn multi_asset_failure_can_restore_previous_install() {
 
     assert_eq!(fs::read(final_a).await.unwrap(), b"old-runtime");
     assert_eq!(fs::read(final_b).await.unwrap(), b"old-model");
+    assert_eq!(fs::read(candidate_b).await.unwrap(), b"new-model");
     fs::remove_dir_all(root).await.unwrap();
 }
 

@@ -203,7 +203,7 @@ pub async fn import_legacy(
 ) -> Result<(), String> {
     crate::engine_install_transaction::recover_pending_asset(&paths.runtime_dir).await?;
     crate::engine_install_transaction::recover_pending_asset(&paths.model).await?;
-    cleanup_staging(paths).await?;
+    cleanup_staging(paths, manifest).await?;
     let runtime = manifest
         .runtime_for_current_arch()
         .map_err(|error| error.to_string())?;
@@ -295,7 +295,12 @@ pub async fn import_legacy(
         }
         let linked = core_owned && link_candidate(&source, target).await;
         if !linked && !disk_checked {
-            crate::engine_preflight::run(&paths.root, &manifest.requirements, true).await?;
+            crate::engine_preflight::run(
+                &paths.root,
+                &manifest.requirements,
+                manifest.requirements.minimum_free_disk_bytes,
+            )
+            .await?;
             disk_checked = true;
         }
         promote_import(&source, target, size, hash, linked).await?;
@@ -303,7 +308,10 @@ pub async fn import_legacy(
     Ok(())
 }
 
-async fn cleanup_staging(paths: &HyMtInstallPaths) -> Result<(), String> {
+async fn cleanup_staging(
+    paths: &HyMtInstallPaths,
+    manifest: &EngineManifest,
+) -> Result<(), String> {
     let mut staging = vec![
         paths.runtime_archive.with_extension("import-part"),
         paths.model.with_extension("import-part"),
@@ -316,6 +324,16 @@ async fn cleanup_staging(paths: &HyMtInstallPaths) -> Result<(), String> {
     for path in staging {
         if path == paths.root || !path.starts_with(&paths.root) {
             return Err("CORE_STAGING_PATH_INVALID".into());
+        }
+        // A complete model candidate means setup stopped after the download.
+        // The installer verifies and reuses it.
+        if path.parent() == Some(&paths.model_dir)
+            && path.extension().is_some_and(|kind| kind == "candidate")
+            && path
+                .metadata()
+                .is_ok_and(|file| file.len() == manifest.model.artifact.size_bytes)
+        {
+            continue;
         }
         crate::engine_install_transaction::reset_candidate(&path).await?;
     }
