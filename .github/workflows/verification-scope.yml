@@ -6,8 +6,9 @@
 # runs always verify fully.
 #
 # `package` is `false` only when every changed path is documentation or on the
-# short list of paths that never enter the app package. An unlisted path counts
-# as part of the package, so a new directory builds until somebody lists it.
+# short list of paths that never enter the app package. Documentation that the
+# package ships or its tests read still counts as part of the package, and so
+# does every unlisted path.
 #
 # Fail closed: a failed API call, a truncated file list (the files API caps at
 # 3000 paths), or an unexpected count fails this job instead of reporting
@@ -72,8 +73,20 @@ jobs:
             esac
           }
 
-          # trusted-workflow-jobs.test.mjs fails if the app or a Store script
-          # starts to read one of these paths.
+          # Documentation paths that the package ships or its tests read.
+          is_packaged_doc() {
+            case "$1" in
+              LICENSE|LICENSE-*|licenses/*|docs/schemas/*|docs/plans/2026-12-11-ocr-language-pack-spike.md)
+                return 0
+                ;;
+              *)
+                return 1
+                ;;
+            esac
+          }
+
+          # trusted-workflow-jobs.test.mjs looks for references to these paths
+          # in the app and in the Store scripts.
           is_outside_package() {
             case "$1" in
               site/*|scripts/site/*|scripts/user-flows/*|extension/*|frontend-tests/*|config/maintainability-baseline.json|.github/workflows/pages.yml|.github/workflows/user-flows.yml|.github/workflows/extension.yml)
@@ -126,14 +139,20 @@ jobs:
               [[ -z "$file" ]] && continue
               if is_docs_only "$file"; then
                 echo "docs-only: $file"
+                if is_packaged_doc "$file"; then
+                  echo "can enter the package: $file"
+                  package=true
+                fi
               else
                 echo "full verification required by: $file"
                 full=true
                 if ! is_outside_package "$file"; then
                   echo "can enter the package: $file"
                   package=true
-                  break 2
                 fi
+              fi
+              if [[ "$full" == true && "$package" == true ]]; then
+                break 2
               fi
             done
           done < "$changed_files"

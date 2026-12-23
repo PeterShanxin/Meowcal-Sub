@@ -453,6 +453,18 @@ describe.skipIf(process.platform === "win32")("changed-path classifier", () => {
     expect(classify([file, "site/home.css"])).toEqual(verdict(true, true));
   });
 
+  it.each([
+    "LICENSE",
+    "LICENSE-NOTICE.md",
+    "licenses/tencent-hy/README.md",
+    "docs/schemas/runtime-diagnostics.v1.schema.json",
+    "docs/plans/2026-12-11-ocr-language-pack-spike.md",
+  ])("builds the package for %s without widening the documentation rule", (file) => {
+    expect(classify([file])).toEqual(verdict(false, true));
+    expect(classify([file, "site/home.css"])).toEqual(verdict(true, true));
+    expect(classify(["site/home.css", file])).toEqual(verdict(true, true));
+  });
+
   it("builds the package when app code moves to or from a listed path", () => {
     expect(classify([["site/moved.ts", "src/ui/moved.ts"]])).toEqual(verdict(true, true));
     expect(classify([["src/ui/moved.ts", "site/moved.ts"]])).toEqual(verdict(true, true));
@@ -475,21 +487,27 @@ describe("paths that skip the Store build", () => {
       .split("|")
       .map((pattern) => pattern.replace(/\*$/, ""));
     expect(patterns).toContain("extension/");
-    // `site/` counts only where a path starts, so `website/` does not match.
-    const reference = new RegExp(
-      `(?<![\\w-])(?:\\.{1,2}[\\\\/])*(?:${patterns
-        .map((pattern) => pattern.replaceAll(".", "\\.").replaceAll("/", "[\\\\/]"))
-        .join("|")})`,
+    // A path, or a quoted directory name. `website/` is neither.
+    const escaped = patterns.map((pattern) =>
+      pattern.replaceAll(".", "\\.").replaceAll("/", "[\\\\/]"),
     );
+    const names = patterns
+      .filter((pattern) => pattern.endsWith("/"))
+      .map((pattern) => pattern.slice(0, -1).replaceAll("/", "[\\\\/]"));
+    const reference = new RegExp(
+      `(?<![\\w-])(?:${escaped.join("|")})|["'](?:\\.{1,2}[\\\\/])*(?:${names.join("|")})["']`,
+    );
+    expect("Copy-Item -LiteralPath 'extension'").toMatch(reference);
+    expect("https://example.com/website/home").not.toMatch(reference);
     expect("../../site/home.css").toMatch(reference);
 
-    const sources = ["src", "src-tauri", "core"].flatMap((directory) =>
+    const sources = ["src", "src-tauri", "core", "services", "evals"].flatMap((directory) =>
       readdirSync(path.join(repositoryRoot, directory), { recursive: true, withFileTypes: true })
         .filter(
           (entry) => entry.isFile() && /\.(?:rs|ts|js|mjs|css|html|json|toml)$/.test(entry.name),
         )
         .map((entry) => path.join(entry.parentPath, entry.name))
-        .filter((file) => !/[\\/](?:target|gen|node_modules)[\\/]/.test(file)),
+        .filter((file) => !/[\\/](?:target|gen|node_modules)[\\/]|\.test\.\w+$/.test(file)),
     );
     const scripts = readdirSync(path.join(repositoryRoot, "scripts"), {
       recursive: true,
@@ -498,13 +516,22 @@ describe("paths that skip the Store build", () => {
       .filter((entry) => entry.isFile())
       .map((entry) => path.join(entry.parentPath, entry.name))
       .filter((file) =>
-        /^(?:(?:prepare-|sign-|build-|inspect-|new-)?store[-.]|package-build|fetch-meowcal-core|core-runtime-bundle|check-version-sync|verify-release-assets)/.test(
+        /^(?:(?:prepare-|sign-|build-|inspect-|new-)?store[-.]|package-build|fetch-meowcal-core|core-runtime-bundle|check-version-sync|verify-release-assets|verify-core-package|test-core-executable|benchmark-webview)/.test(
           path.basename(file),
         ),
       );
+    const manifest = JSON.parse(readFileSync(path.join(repositoryRoot, "package.json"), "utf8"));
+    expect(manifest.scripts["build:web"]).toBe("vite build");
+    expect(manifest).not.toHaveProperty("workspaces");
     expect(sources.length).toBeGreaterThan(100);
     expect(scripts.length).toBeGreaterThan(10);
-    for (const file of [...sources, ...scripts, path.join(repositoryRoot, "vite.config.mts")]) {
+    for (const file of [
+      ...sources,
+      ...scripts,
+      path.join(repositoryRoot, "vite.config.mts"),
+      path.join(workflowDirectory, "store-validation.yml"),
+      path.join(repositoryRoot, ".github/actions/prepare-reviewed-core/action.yml"),
+    ]) {
       const lines = readFileSync(file, "utf8").split("\n");
       expect(
         lines.filter((line) => reference.test(line)),

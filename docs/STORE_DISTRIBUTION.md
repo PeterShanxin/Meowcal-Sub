@@ -160,7 +160,8 @@ exclusions to make validation pass.
 `store-validation.yml` builds native x64 and ARM64 Release packages for every
 pull request except those that cannot change the package: documentation, the
 product site, user flow tools, the browser extension and frontend tests.
-`verification-scope.yml` lists the exact paths, and any other path builds. Its
+`verification-scope.yml` lists the exact paths. License files, the documents
+that Rust tests read, and any unlisted path still build. Its
 Windows 11 ARM job signs two test versions with a short-lived certificate,
 installs the initial package, downloads the engine into an empty cache,
 translates through the packaged application, upgrades with configuration
