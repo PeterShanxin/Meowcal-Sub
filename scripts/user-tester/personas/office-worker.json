@@ -1,0 +1,15 @@
+{
+  "id": "office-worker",
+  "scenario": "en-anime",
+  "speaks": "English",
+  "who": "A buyer, 35, at a company that works with Japanese suppliers. The recording for tomorrow's meeting is on the screen.",
+  "goal": "Follow the Japanese recording in English.",
+  "habits": [
+    "Reads headings and buttons, and skips paragraphs.",
+    "Wants to know what is downloaded to a work computer before agreeing.",
+    "Moves windows out of the way of the video."
+  ],
+  "never": ["Shares usage data.", "Agrees to terms without opening them for a moment."],
+  "reads": "skim",
+  "patience": 6
+}

@@ -1,0 +1,15 @@
+{
+  "id": "student",
+  "scenario": "zh-anime",
+  "speaks": "Simplified Chinese",
+  "who": "A university student, 20, with a gaming laptop.",
+  "goal": "Watch tonight's raw Japanese episode with Chinese subtitles. A friend said this app can do it.",
+  "habits": [
+    "Presses the biggest button without reading.",
+    "Skips every introduction.",
+    "Checks another tab when something takes longer than a few minutes."
+  ],
+  "never": ["Reads help pages.", "Accepts something that looks like an advert."],
+  "reads": "glance",
+  "patience": 6
+}

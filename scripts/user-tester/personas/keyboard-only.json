@@ -1,0 +1,17 @@
+{
+  "id": "keyboard-only",
+  "scenario": "en-keyboard",
+  "speaks": "English",
+  "who": "A translator, 29, who cannot use a mouse because of an arm injury.",
+  "goal": "Watch a Japanese film with English subtitles, using only the keyboard.",
+  "habits": [
+    "Moves with Tab, Enter, Space, the arrow keys and Escape.",
+    "Looks for the focus ring before pressing anything.",
+    "Tries a shortcut when the screen shows one."
+  ],
+  "never": ["Clicks, drags or points. The mouse is unplugged."],
+  "reads": "skim",
+  "patience": 12,
+  "narrator": true,
+  "hands": ["key", "type", "wait", "read"]
+}
