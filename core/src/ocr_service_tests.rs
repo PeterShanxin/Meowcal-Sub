@@ -146,7 +146,7 @@ async fn timed_out_worker_cannot_accept_another_operation_or_restore_cache() {
         #[cfg(windows)]
         _worker.windows(None)?;
         let _ = entered.send(());
-        let _ = blocked.recv_timeout(Duration::from_secs(1));
+        let _ = blocked.recv();
         Ok(serde_json::json!({}))
     });
     let waiter = async {
@@ -201,7 +201,9 @@ async fn native_ocr_is_explicitly_unsupported_without_poisoning_the_worker() {
     }
 }
 
-#[tokio::test]
+// The paused clock stands still while a blocking task runs, so a machine that is slow
+// to start the worker cannot turn its panic into a timeout.
+#[tokio::test(start_paused = true)]
 async fn worker_panic_permanently_invalidates_the_session() {
     let service = OcrService::default();
     let error = service
