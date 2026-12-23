@@ -152,7 +152,14 @@ function installNativeSide({ version, storage }) {
  */
 export async function openApp(browser, frontend, locale, options) {
   const { url, size, scale = 2, answers = {}, settings = {}, storage = {}, version } = options;
-  const saved = { ...structuredClone(frontend.defaultSettings), uiLanguage: "system", ...settings };
+  const saved = {
+    ...structuredClone(frontend.defaultSettings),
+    uiLanguage: "system",
+    // `config.rs` owns the first pair; the frontend's own default is another one.
+    sourceLanguage: "en-US",
+    targetLanguage: "zh-CN",
+    ...settings,
+  };
   const replies = { ...defaultAnswers(frontend, locale, saved), ...answers };
   const context = await browser.newContext({
     viewport: size,
