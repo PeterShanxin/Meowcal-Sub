@@ -38,6 +38,7 @@ for (
 const STATIC_FILES = [
   ["site/styles.css", "styles.css"],
   ["site/assets/cinema-light.webp", "assets/cinema-light.webp"],
+  ["site/assets/holiday", "assets/holiday"],
   // Proves ownership of the site to Google Search Console. Removing it ends the verification.
   ["site/google4bfbcf53cdd665f4.html", "google4bfbcf53cdd665f4.html"],
   ["site/assets/sub2-icon.svg", "assets/sub2-icon.svg"],
@@ -61,7 +62,7 @@ for (const document of documents) {
 }
 
 for (const [from, to] of STATIC_FILES) {
-  await cp(source(from), output(to));
+  await cp(source(from), output(to), { recursive: true });
 }
 
 for (const [id, { sources, crop }] of Object.entries(IMAGES)) {

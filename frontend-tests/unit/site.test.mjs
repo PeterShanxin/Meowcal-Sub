@@ -15,6 +15,7 @@ import {
   renderSite,
   renderSitemap,
 } from "../../scripts/site/render.mjs";
+import { holidayOn, lunarNewYear } from "../../site/assets/holiday/holiday.js";
 import worker, { downloadTarget } from "../../scripts/site/worker.js";
 
 const DOWNLOAD = "https://github.com/PeterShanxin/Meowcal-Sub/releases/download";
@@ -45,6 +46,35 @@ it("refuses to clean a directory outside the designated build outputs", () => {
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+describe("the holiday themes", () => {
+  const on = (text) => holidayOn(new Date(text));
+
+  it("start and end at the visitor's own midnight, every year", () => {
+    for (let year = 2026; year <= 2100; year += 1) {
+      expect(on(`${year}-12-11T23:59:59`)).toBe(null);
+      expect(on(`${year}-12-12T00:00:00`)).toBe("christmas");
+      expect(on(`${year}-12-26T23:59:59`)).toBe("christmas");
+      expect(on(`${year}-12-27T00:00:00`)).toBe("newyear");
+      expect(on(`${year + 1}-01-03T23:59:59`)).toBe("newyear");
+      expect(on(`${year + 1}-01-04T00:00:00`)).toBe(null);
+    }
+  });
+
+  it.each([
+    ["2027-02-06", "2027-01-30", "2027-02-20"],
+    ["2028-01-26", "2028-01-19", "2028-02-09"],
+    ["2029-02-13", "2029-02-06", "2029-02-27"],
+    ["2030-02-03", "2030-01-27", "2030-02-17"],
+    ["2034-02-19", "2034-02-12", "2034-03-05"],
+  ])("follow Lunar New Year on %s", (first, start, end) => {
+    expect(lunarNewYear(Number(first.slice(0, 4)))).toEqual(new Date(`${first}T00:00:00`));
+    expect(on(`${start}T00:00:00`)).toBe("lunar");
+    expect(on(new Date(new Date(`${start}T00:00:00`) - 1))).toBe(null);
+    expect(on(`${end}T23:59:59`)).toBe("lunar");
+    expect(on(new Date(new Date(`${end}T23:59:59`).getTime() + 1000))).toBe(null);
+  });
 });
 
 function attributes(html, pattern) {
@@ -129,8 +159,11 @@ describe.each(pages)("the $product page in $locale", ({ product, locale, html })
     );
   });
 
-  it("is complete without JavaScript", () => {
-    expect(attributes(html, /<script\b([^>]*)>/gi)).toEqual([' type="application/ld+json"']);
+  it("is complete without JavaScript, apart from the holiday decoration", () => {
+    expect(attributes(html, /<script\b([^>]*)>/gi)).toEqual([
+      ' type="application/ld+json"',
+      expect.stringMatching(/^ type="module" src="(\.\.\/)*assets\/holiday\/holiday\.js"$/),
+    ]);
     expect(html).not.toMatch(/\son[a-z]+="/i);
   });
 

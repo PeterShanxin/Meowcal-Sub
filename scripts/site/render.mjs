@@ -2,7 +2,8 @@
 // plus the sitemap. Pure functions over the copy in content.*.mjs, so the pages
 // can be checked without building images or touching the network.
 //
-// Every page is complete without JavaScript. Internal links are relative, so the
+// Every page is complete without JavaScript; the one script adds the holiday
+// decoration in assets/holiday/. Internal links are relative, so the
 // output works under any base path; only canonical, hreflang, Open Graph, and
 // sitemap URLs are absolute.
 
@@ -462,6 +463,7 @@ ${otherLocales}
 <script type="application/ld+json">
 ${structuredData(page, context, release)}
 </script>
+<script type="module" src="${context.asset("assets/holiday/holiday.js")}"></script>
 </head>`;
 }
 
