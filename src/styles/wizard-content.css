@@ -78,8 +78,8 @@
   stroke-width: 1.6;
 }
 
-/* Sized so a failed setup, with its error and actions, fits the minimum window
-   without scrolling. */
+/* Sized so a failed setup of the translation files, with its error and actions,
+   fits the minimum window. With readers in the list, Setup scrolls to the error. */
 @media (max-height: 470px) {
   .wizard-content {
     padding-top: 8px;
@@ -360,5 +360,24 @@
 
   .setup-stages {
     gap: 6px;
+  }
+}
+
+/* A failed setup needs room for its error and actions: one line per item. */
+@media (max-height: 520px) {
+  .wizard-content:has(.error-actions) .setup-item {
+    min-height: 36px;
+    padding-block: 5px;
+  }
+
+  .wizard-content:has(.error-actions) .setup-item-text {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .wizard-content:has(.error-actions) .setup-item-text small {
+    text-align: right;
   }
 }

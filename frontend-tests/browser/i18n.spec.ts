@@ -172,8 +172,10 @@ test("Setup shows the failed mirror and file in either language", async ({ page 
     );
   });
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("无法从 www.modelscope.cn 下载翻译模型");
+  await expect(alert).toContainText("www.modelscope.cn 没能提供翻译模型（HTTP 404）");
   await expect(alert).toContainText("ENGINE_DOWNLOAD_HTTP");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "en"));
-  await expect(alert).toContainText("translation model from www.modelscope.cn");
+  await expect(alert).toContainText(
+    "www.modelscope.cn couldn’t provide the translation model (HTTP 404)",
+  );
 });

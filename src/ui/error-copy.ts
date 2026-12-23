@@ -123,12 +123,13 @@ export interface FailedDownload {
 
 /**
  * Reads Core's "CODE: <Kind> from <host>: <cause>" entries, joined with "; "
- * when more than one source failed. A redirect host is not the user's source.
+ * when more than one source failed. A source that sent a damaged file failed too.
+ * A redirect host is not the user's source.
  */
 export function failedDownload(message: string): FailedDownload | undefined {
   const entries = [
     ...message.matchAll(
-      /\b(ENGINE_DOWNLOAD_(?:REQUEST|HTTP|STREAM|RANGE|INCOMPLETE|PAGE)): (Model|Runtime|Acceleration|Recognition pack) from ([a-z0-9.-]{1,253})(?: \(redirected to [^)]*\))?: ?([^;]*)/gi,
+      /\b(ENGINE_DOWNLOAD_(?:REQUEST|HTTP|STREAM|RANGE|INCOMPLETE|PAGE)|ENGINE_MODEL_INTEGRITY_MISMATCH|OCR_PACK_DAMAGED): (Model|Runtime|Acceleration|Recognition pack) from ([a-z0-9.-]{1,253})(?: \(redirected to [^)]*\))?: ?([^;]*)/g,
     ),
   ];
   if (!entries.length) return;

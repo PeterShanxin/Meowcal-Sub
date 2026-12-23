@@ -52,13 +52,21 @@ const failures = [
   },
 ];
 
-async function failSetup(page, { lines, error }) {
+const threeItems = {
+  modelBytes: 1_133_080_512,
+  runtimeBundled: true,
+  runtimeBytes: null,
+  verified: false,
+  accelerationBytes: 45_000_000,
+};
+
+async function openDownloads(page, { sourceLanguage = "en", size = { width: 680, height: 500 } }) {
   await page.route("**/api/settings", (route) =>
     route.fulfill({
       json: {
         ...defaultSettings,
         uiLanguage: "en",
-        sourceLanguage: "en",
+        sourceLanguage,
         targetLanguage: "zh-CN",
       },
     }),
@@ -67,12 +75,23 @@ async function failSetup(page, { lines, error }) {
     route.fulfill({ json: subtitleCatalog }),
   );
   await page.route("**/api/ocr/languages", (route) => route.fulfill({ json: ["en-US"] }));
-  await page.setViewportSize({ width: 680, height: 500 });
+  await page.setViewportSize(size);
   await page.goto("/wizard.html");
   for (let i = 0; i < 2; i++)
     await page.getByRole("button", { name: "Continue", exact: true }).click();
+}
+
+async function startInstall(page) {
+  await page.getByRole("checkbox", { name: /I agree/ }).check();
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+}
+
+/** `downloads` is what Core reports for this PC; browser mode has none. */
+async function failSetup(page, { lines, error, downloads = null, allReaders = false, size }) {
+  await openDownloads(page, { size });
   await page.evaluate(
-    ({ lines, error }) => {
+    ({ lines, error, downloads }) => {
+      document.querySelector("meowcal-setup").downloads = downloads;
       const bridge = window.TauriBridge;
       const invoke = bridge.invoke.bind(bridge);
       bridge.invoke = async (method, params) => {
@@ -81,10 +100,10 @@ async function failSetup(page, { lines, error }) {
         throw error;
       };
     },
-    { lines, error },
+    { lines, error, downloads },
   );
-  await page.getByRole("checkbox", { name: /I agree/ }).check();
-  await page.getByRole("button", { name: "Install", exact: true }).click();
+  if (allReaders) await page.getByRole("checkbox", { name: "Select all" }).check();
+  await startInstall(page);
 }
 
 for (const failure of failures) {
@@ -131,3 +150,105 @@ for (const failure of failures) {
     }
   });
 }
+
+const longest = {
+  lines: downloading,
+  error:
+    "CORE_ENGINE_DOWNLOAD_PAGE: ENGINE_DOWNLOAD_PAGE: Model from www.modelscope.cn: private cause; ENGINE_DOWNLOAD_PAGE: Model from huggingface.co: private cause",
+};
+
+for (const size of [
+  { width: 680, height: 500 },
+  { width: 560, height: 430 },
+]) {
+  for (const allReaders of [false, true]) {
+    const items = allReaders ? "every item" : "three items";
+    test(`Setup shows the failure and both buttons at ${size.width}x${size.height} with ${items}`, async ({
+      page,
+    }) => {
+      await failSetup(page, { ...longest, downloads: threeItems, allReaders, size });
+      const box = page.locator(".error-box");
+      await expect(box).toContainText("sign in, then try again");
+      await expect(page.locator(".setup-item")).toHaveCount(allReaders ? 8 : 3);
+      await expect(box.getByRole("button", { name: "Try again" })).toBeInViewport({ ratio: 1 });
+      await expect(box.getByRole("button", { name: "Copy details" })).toBeInViewport({ ratio: 1 });
+    });
+  }
+}
+
+test("a failed reader download offers its details and leaves retrying to the reader", async ({
+  page,
+}) => {
+  await openDownloads(page, { sourceLanguage: "ru" });
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.invoke = async (method, params) => {
+      if (method === "wizard_install_engine") return;
+      if (method === "install_recognition_pack")
+        throw "CORE_ENGINE_DISK_SPACE: ENGINE_DISK_SPACE: Recognition pack: the drive is full";
+      return invoke(method, params);
+    };
+  });
+  await startInstall(page);
+  const box = page.locator(".error-box");
+  await expect(box).toContainText("The installation drive is full. Free up some space");
+  await expect(box.locator(".support-code")).toHaveText("ENGINE_DISK_SPACE");
+  await expect(box.getByRole("button", { name: "Copy details" })).toBeInViewport({ ratio: 1 });
+  await expect(box.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(
+    page.locator('.setup-item[data-state="failed"]').getByRole("button", { name: "Retry" }),
+  ).toBeVisible();
+});
+
+test("trying again reinstalls engine files that are damaged after the install", async ({
+  page,
+}) => {
+  await openDownloads(page, {});
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    window.installs = 0;
+    bridge.invoke = async (method, params) => {
+      if (method === "wizard_install_engine") return void window.installs++;
+      if (method === "wizard_start_service") {
+        if (window.installs === 1)
+          throw "CORE_CORE_ASSETS_UNVERIFIED: CORE_ASSETS_UNVERIFIED: install or repair is required";
+        return;
+      }
+      if (method === "refresh_engine_status") return { phase: "ready", serviceRunning: true };
+      if (method === "wizard_test_translation") return { translatedText: "你好" };
+      return invoke(method, params);
+    };
+  });
+  await startInstall(page);
+  const box = page.locator(".error-box");
+  await expect(box).toContainText("files are damaged. Try again to replace them.");
+  await expect(box.locator(".support-code")).toHaveText("CORE_ASSETS_UNVERIFIED");
+  await box.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Ready to watch" })).toBeVisible();
+  expect(await page.evaluate(() => window.installs)).toBe(2);
+});
+
+test("Setup says to reinstall the app when its Core cannot run", async ({ page }) => {
+  await page.route("**/api/**", (route) => route.fulfill({ status: 503, json: {} }));
+  // A retry during the first catalog request would share its answer.
+  const catalogFailed = page.waitForResponse("**/api/subtitle-languages");
+  await page.goto("/wizard.html");
+  await catalogFailed;
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Couldn’t load settings");
+  await expect(alert.locator(".support-code")).toHaveCount(0);
+  await page.evaluate((settings) => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.invoke = async (method, params) => {
+      if (method === "get_settings") return settings;
+      if (method === "get_subtitle_languages") throw "CORE_NOT_REGISTERED";
+      return invoke(method, params);
+    };
+  }, defaultSettings);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(alert).toContainText("Reinstall the app, then open Setup again.");
+  await expect(alert.locator(".support-code")).toHaveText("CORE_NOT_REGISTERED");
+});

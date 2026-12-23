@@ -5,6 +5,7 @@ import { customElement, state } from "lit/decorators.js";
 import type { AppSettings, EngineStatus } from "./contracts";
 import {
   applyLanguageSelection,
+  catalogError,
   ensureDistinctLanguagePair,
   loadLanguageCatalog,
   reloadLanguageCatalog,
@@ -14,7 +15,7 @@ import type { LanguageSide } from "./language-search";
 import { forSettings } from "./recognition";
 import type { PackEvent } from "./recognition-packs";
 import { pickSampleTranslation } from "./sample-translations";
-import { setupFailureCode } from "./setup-failure";
+import { loadFailure, needsEngineInstall, needsReinstall, setupFailureCode } from "./setup-failure";
 import {
   applyLine,
   applyPackLine,
@@ -80,6 +81,8 @@ export class MeowcalSetup extends LitElement {
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("step")) this.querySelector<HTMLElement>("h1")?.focus();
+    if (changed.has("error"))
+      this.querySelector(".error-box")?.scrollIntoView({ block: "nearest" });
   }
 
   private async initialize(): Promise<void> {
@@ -101,18 +104,20 @@ export class MeowcalSetup extends LitElement {
     if (!this.loading && this.settings) return;
     this.loading = true;
     this.error = null;
+    this.supportCode = "";
     try {
       const [settings] = await Promise.all([
         window.TauriBridge.invoke<AppSettings>("get_settings"),
         loadLanguageCatalog(),
       ]);
+      if (needsReinstall(this.message(catalogError))) throw catalogError;
       const pair = ensureDistinctLanguagePair(settings);
       // Someone who finished Setup before already chose a pair; keep it on a repair run.
       const firstRun = !this.existingEngine && localStorage.getItem(SETUP_DONE_KEY) !== "true";
       this.settings = firstRun ? preferDisplayLanguage(pair, navigator.languages) : pair;
     } catch (error) {
       console.warn("[Meowcal] setup settings unavailable", error);
-      this.error = "Couldn’t load settings. Check the app connection and try again.";
+      ({ error: this.error, supportCode: this.supportCode } = loadFailure(this.message(error)));
     } finally {
       this.loading = false;
     }
@@ -285,6 +290,7 @@ export class MeowcalSetup extends LitElement {
   private fail(error: string): void {
     this.working = false;
     this.supportCode = setupFailureCode(error, this.stage);
+    if (needsEngineInstall(this.supportCode)) this.engineInstalled = false;
     this.rows = failRows(this.rows, this.stage !== "");
     this.error = error || this.supportCode;
     this.details.push(error);

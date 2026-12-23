@@ -174,15 +174,20 @@ export function stallText(transfer: PackTransfer) {
 
 const failures: ReadonlyArray<[RegExp, string]> = [
   [
-    /ENGINE_DOWNLOAD_(?:HTTP|PAGE|REQUEST|STREAM|INCOMPLETE|CLIENT)|CORE_REQUEST_TIMEOUT/,
+    /ENGINE_DOWNLOAD_(?:HTTP|PAGE|REQUEST|STREAM|RANGE|INCOMPLETE|CLIENT)|CORE_REQUEST_TIMEOUT/,
     "Download failed. Check your connection.",
   ],
   [
     /OCR_PACK_DAMAGED|OCR_PACK_CLASS_MISMATCH/,
     "The reader files failed verification. Try again to download them.",
   ],
+  [/ENGINE_DISK_SPACE/, "The installation drive is full. Free up some space, then try again."],
   [
-    /OCR_PACK_STORAGE|ENGINE_DISK_SPACE|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_(?:PARTIAL|REPLACE)/,
+    /ENGINE_FILE_IN_USE/,
+    "Another program, usually security software, is using a reader file. Wait a minute, then try again.",
+  ],
+  [
+    /OCR_PACK_STORAGE|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_(?:PARTIAL|REPLACE)/,
     "Couldn’t write the reader files. Check free disk space and try again.",
   ],
   [/OCR_PACK_IN_USE|TRANSLATION_ACTIVE/, "Stop translation first, then try again."],
@@ -191,8 +196,10 @@ const failures: ReadonlyArray<[RegExp, string]> = [
 
 /** A plain reason for a failed pack action; full diagnostics stay in the details. */
 export function failureText(error: string) {
+  // Later codes belong to an operation or an earlier source, not to this failure.
+  const code = /^\w*/.exec(error)![0];
   return t(
-    failures.find(([pattern]) => pattern.test(error))?.[1] ??
+    failures.find(([pattern]) => pattern.test(code))?.[1] ??
       "Couldn’t finish this action. Try again.",
   );
 }

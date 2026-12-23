@@ -30,3 +30,20 @@ it("names every configured source once and hides the redirect host", () => {
     "Couldn’t download the reader from www.modelscope.cn and huggingface.co. Check your connection and try again.",
   );
 });
+
+it.each([
+  ["ENGINE_MODEL_INTEGRITY_MISMATCH", "Model", "the translation model"],
+  ["OCR_PACK_DAMAGED", "Recognition pack", "the reader"],
+])("names a source that failed with %s", (code, kind, item) => {
+  expect(
+    downloadFailure(
+      `ENGINE_DOWNLOAD_REQUEST: ${kind} from huggingface.co: timeout; ${code}: ${kind} from www.modelscope.cn: private cause`,
+    ),
+  ).toBe(
+    `Couldn’t download ${item} from huggingface.co and www.modelscope.cn. Check your connection and try again.`,
+  );
+});
+
+it("reads only the exact names that Core writes", () => {
+  expect(downloadFailure("ENGINE_DOWNLOAD_REQUEST: model from huggingface.co: x")).toBeUndefined();
+});

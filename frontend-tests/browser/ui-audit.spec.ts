@@ -351,7 +351,7 @@ test("retry and skip apply only to the failed pack before continuing the queue",
   const row = page.locator('.setup-item[data-state="failed"]');
   await expect(row).toHaveCount(1);
   await expect(page.getByRole("alert")).toContainText(
-    "Couldn’t download the reader from example.org",
+    "example.org couldn’t provide the reader (HTTP 503)",
   );
   await expect(page.locator('.setup-item[data-item="model"]')).toHaveAttribute(
     "data-state",

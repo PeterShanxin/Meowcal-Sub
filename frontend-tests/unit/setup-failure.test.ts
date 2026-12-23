@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setUiLanguage } from "../../src/i18n/index";
-import { setupFailureCode, setupFailureText } from "../../src/ui/setup-failure";
+import {
+  loadFailure,
+  needsEngineInstall,
+  needsReinstall,
+  setupFailureCode,
+  setupFailureText,
+} from "../../src/ui/setup-failure";
 
 /** What the setup error box shows for a backend error. */
 function shown(error: string, stage = "") {
@@ -70,8 +76,15 @@ const cases: ReadonlyArray<[name: string, error: string, code: string, en: strin
     "HTTP refusal by both sources",
     "ENGINE_DOWNLOAD_HTTP: Model from www.modelscope.cn: 503 Service Unavailable; ENGINE_DOWNLOAD_HTTP: Model from huggingface.co (redirected to cas-bridge.xethub.hf.co): 403 Forbidden",
     "ENGINE_DOWNLOAD_HTTP",
-    "www.modelscope.cn and huggingface.co couldn’t provide the translation model (HTTP 503, 403). Try again later, or switch to another network.",
-    "www.modelscope.cn 和 huggingface.co 没能提供翻译模型（HTTP 503, 403）。请过一会儿再点“重试”，或者换个网络。",
+    "www.modelscope.cn and huggingface.co couldn’t provide the translation model (HTTP 503/403). Try again later, or switch to another network.",
+    "www.modelscope.cn 和 huggingface.co 没能提供翻译模型（HTTP 503/403）。请过一会儿再点“重试”，或者换个网络。",
+  ],
+  [
+    "damaged file, then a network failure",
+    "ENGINE_DOWNLOAD_STREAM: Model from huggingface.co: reset; ENGINE_MODEL_INTEGRITY_MISMATCH: Model from www.modelscope.cn: the downloaded file is damaged",
+    "ENGINE_DOWNLOAD_STREAM",
+    "Couldn’t download the translation model from huggingface.co and www.modelscope.cn. Check your connection and try again.",
+    "无法从 huggingface.co 和 www.modelscope.cn 下载翻译模型。请检查网络连接后重试。",
   ],
   [
     "disk space before the install",
@@ -99,14 +112,14 @@ const cases: ReadonlyArray<[name: string, error: string, code: string, en: strin
     "CORE_CORE_STORAGE_CREATE: CORE_STORAGE_CREATE: Access is denied. (os error 5)",
     "CORE_STORAGE_CREATE",
     "Setup couldn’t save files on this PC. Check your Windows account’s permissions and whether security software is blocking Meowcal Sub, then try again.",
-    "安装文件写不进这台电脑。请检查 Windows 账户权限，看看安全软件有没有拦截妙影，再点“重试”。",
+    "没法把文件保存到这台电脑。请检查 Windows 账户权限，看看安全软件有没有拦截妙影，再点“重试”。",
   ],
   [
     "file in use",
-    "CORE_ENGINE_FILE_IN_USE: ENGINE_FILE_IN_USE: Model: Access is denied. (os error 5)",
+    "CORE_ENGINE_FILE_IN_USE: ENGINE_FILE_IN_USE: ENGINE_PROMOTE_CANDIDATE: The process cannot access the file. (os error 32)",
     "ENGINE_FILE_IN_USE",
     "Another program, usually security software, is using a file that Setup needs. Wait a minute, then try again.",
-    "有个安装文件被其他程序占用了，多半是安全软件正在扫描。等一分钟再点“重试”。",
+    "安装要用的文件被其他程序占用了，多半是安全软件。等一分钟再点“重试”。",
   ],
   [
     "damaged model",
@@ -154,8 +167,22 @@ const cases: ReadonlyArray<[name: string, error: string, code: string, en: strin
     "another Core",
     "CORE_CORE_ASSETS_BUSY: CORE_ASSETS_BUSY: another Core process is using the installation",
     "CORE_ASSETS_BUSY",
-    "Another Meowcal app is using the translation engine’s files. Close it, then try again.",
-    "另一个妙影应用正在使用翻译引擎的文件。请先关掉它，再点“重试”。",
+    "Another Meowcal app is using the translation engine’s files. Close it, then try again. If that doesn’t help, restart this PC.",
+    "另一个妙影应用正在使用翻译引擎的文件。请先关掉它，再点“重试”；还是不行就重启电脑。",
+  ],
+  [
+    "busy engine",
+    "CORE_INSTALL_BUSY: Translation engine is being installed",
+    "CORE_INSTALL_BUSY",
+    "The translation engine is busy with another task. Wait a minute, then try again.",
+    "翻译引擎正忙着处理别的任务。等一分钟再点“重试”。",
+  ],
+  [
+    "engine files damaged after the install",
+    "CORE_CORE_ASSETS_UNVERIFIED: CORE_ASSETS_UNVERIFIED: install or repair is required",
+    "CORE_ASSETS_UNVERIFIED",
+    "The translation engine’s files are damaged. Try again to replace them.",
+    "翻译引擎的文件已损坏。点“重试”会重新安装这些文件。",
   ],
   [
     "engine that exits at once",
@@ -179,9 +206,16 @@ const cases: ReadonlyArray<[name: string, error: string, code: string, en: strin
     "安装用的后台程序停止了。点“重试”会从中断处继续；又停了的话，点“复制详情”寻求帮助。",
   ],
   [
+    "stalled install",
+    "CORE_REQUEST_TIMEOUT: install",
+    "CORE_REQUEST_TIMEOUT",
+    "Setup stopped responding. Try again to continue where it left off, or copy the details for help.",
+    "安装卡住了。点“重试”会从中断处继续；又卡住的话，点“复制详情”寻求帮助。",
+  ],
+  [
     "app files",
-    "CORE_EXECUTABLE_MISSING: C:\\Users\\小明\\meowcal-core.exe",
-    "CORE_EXECUTABLE_MISSING",
+    "CORE_NOT_REGISTERED",
+    "CORE_NOT_REGISTERED",
     "Some Meowcal Sub files are missing or changed. Reinstall the app, then open Setup again.",
     "妙影的部分文件缺失或被改动过。请重新安装应用，再打开设置向导。",
   ],
@@ -215,8 +249,13 @@ describe("setup failures", () => {
     ["ENGINE_START_TIMEOUT", /could not start/],
     ["CORE_READY_TIMEOUT", /could not start/],
     ["CORE_ENGINE_ERROR: HY-MT runtime did not become ready within 90 seconds", /could not start/],
-    ["CORE_REQUEST_TIMEOUT: install", /stopped/],
-    ["CORE_INSTALL_TIMEOUT: Installation exceeded 30 minutes", /stopped/],
+    ["CORE_CORE_IMPORT_COPY: CORE_IMPORT_COPY: Access is denied. (os error 5)", /save files/],
+    ["CORE_CORE_IMPORT_PROMOTE: CORE_IMPORT_PROMOTE: in use (os error 32)", /using a file/],
+    ["CORE_CORE_IMPORT_COPY: CORE_IMPORT_COPY: full (os error 112)", /drive is full/],
+    ["CORE_HASH_OPEN: HASH_OPEN: in use (os error 32)", /using a file/],
+    ["CORE_HASH_READ: HASH_READ: locked (os error 33)", /using a file/],
+    ["CORE_HASH_METADATA: HASH_METADATA: Access is denied. (os error 5)", /save files/],
+    ["CORE_HASH_READ: HASH_READ: data error (os error 23)", /couldn’t finish/],
     ["CORE_LOCK_OPEN: denied", /save files/],
     ["ENGINE_PARTIAL_OPEN: denied", /save files/],
     ["ENGINE_PREFLIGHT_PATH: denied", /save files/],
@@ -226,9 +265,23 @@ describe("setup failures", () => {
     ["ENGINE_EXTRACT_FAILED: could not write a.dll: denied (os error 5)", /save files/],
     ["ENGINE_RUNTIME_EXECUTABLE_INTEGRITY_MISMATCH: retry", /damaged/],
     ["ENGINE_UNSUPPORTED_ARCH: x86", /couldn’t confirm/],
-    ["CORE_RELEASE_RESOURCE_MISMATCH: digest", /Reinstall/],
-    ["CORE_INSTALL_BUSY: Translation engine is being installed", /another operation/],
+    ["CORE_CORE_RUNTIME_TREE_UNVERIFIED: CORE_RUNTIME_TREE_UNVERIFIED", /damaged/],
+    ["CORE_VERSION_MISMATCH: Core version does not match the consumer pin", /Reinstall/],
+    ["CORE_API_MISMATCH: Unsupported Core API version", /Reinstall/],
+    ["CORE_INCOMPATIBLE: expected version 0.3.7", /Reinstall/],
+    [
+      "CORE_ENGINE_RUNTIME_BUSY: ENGINE_RUNTIME_BUSY: another Core-owned engine",
+      /busy with another/,
+    ],
     ["OCR_PACK_DAMAGED: digest mismatch", /reader files failed verification/],
+    [
+      "CORE_OCR_PACK_DAMAGED: OCR_PACK_DAMAGED: Recognition pack from huggingface.co: damaged; ENGINE_DOWNLOAD_HTTP: Recognition pack from www.modelscope.cn: 503",
+      /reader files failed verification/,
+    ],
+    [
+      "CORE_ENGINE_DISK_SPACE: ENGINE_DISK_SPACE: Recognition pack: the drive is full",
+      /drive is full\. Free up some space/,
+    ],
     ["PACK_OPERATION_BUSY", /Another reader download/],
   ])("shares one sentence for the same next step: %s", (error, text) => {
     expect(shown(error).text).toMatch(text);
@@ -254,10 +307,30 @@ describe("setup failures", () => {
       code: "ENGINE_SAMPLE_TRANSLATION_FAILED",
       text: "The first translation test failed. Try again, or copy the details for help.",
     });
-    const notRegistered = shown("CORE_NOT_REGISTERED", "ENGINE_NOT_READY");
-    expect(notRegistered.code).toBe("CORE_NOT_REGISTERED");
-    expect(notRegistered.text).toContain("could not start");
+    expect(shown("CORE_NOT_REGISTERED", "ENGINE_NOT_READY").text).toContain("Reinstall the app");
     expect(shown("CORE_STDOUT_EOF: Core exited", "ENGINE_NOT_READY").text).toContain("stopped");
+  });
+
+  it("says to reinstall when the settings cannot load because the app's files are damaged", () => {
+    const mismatch = "CORE_VERSION_MISMATCH: Core version does not match the consumer pin";
+    expect(needsReinstall(mismatch)).toBe(true);
+    expect(loadFailure(mismatch)).toEqual({
+      error: mismatch,
+      supportCode: "CORE_VERSION_MISMATCH",
+    });
+    for (const message of ["HTTP 503: Service Unavailable", "CORE_REQUEST_TIMEOUT: languages"]) {
+      expect(needsReinstall(message)).toBe(false);
+      expect(loadFailure(message)).toEqual({
+        error: "Couldn’t load settings. Check the app connection and try again.",
+        supportCode: "",
+      });
+    }
+  });
+
+  it("installs the engine again only when its files are damaged", () => {
+    expect(needsEngineInstall("CORE_ASSETS_UNVERIFIED")).toBe(true);
+    expect(needsEngineInstall("CORE_RUNTIME_TREE_UNVERIFIED")).toBe(true);
+    expect(needsEngineInstall("ENGINE_START_FAILED")).toBe(false);
   });
 
   it("does not read a code from the middle of an error", () => {

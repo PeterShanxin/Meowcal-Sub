@@ -86,7 +86,7 @@ test("Setup shows the exact known code and keeps the unknown fallback", async ({
       if (method === "wizard_install_engine") {
         await bridge.event.emit("wizard-output", { line: "Model: 34%" });
         throw ++attempts === 1
-          ? "CORE_INSTALL_TIMEOUT: Installation exceeded 30 minutes"
+          ? "ENGINE_DOWNLOAD_STREAM"
           : "A path C:\\private\\profile could not be opened";
       }
       return invoke(method, params);
@@ -96,7 +96,7 @@ test("Setup shows the exact known code and keeps the unknown fallback", async ({
   await page.getByRole("button", { name: "Install", exact: true }).click();
   const banner = page.locator(".error-box");
   await expect(banner.locator(".support-code")).toHaveText(
-    baseline ? "ENGINE_SETUP_FAILED" : "CORE_INSTALL_TIMEOUT",
+    baseline ? "ENGINE_SETUP_FAILED" : "ENGINE_DOWNLOAD_STREAM",
   );
   await expect(page.getByRole("listitem").filter({ hasText: "Translation model" })).toContainText(
     "Failed",

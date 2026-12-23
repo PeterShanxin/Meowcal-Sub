@@ -11,11 +11,15 @@ const cannotWrite =
 const engineStart =
   "The translation engine could not start. Try again. If it still fails, restart this PC or copy the details for help.";
 
+const engineDamaged = "The translation engine’s files are damaged. Try again to replace them.";
+const reinstall =
+  "Some Meowcal Sub files are missing or changed. Reinstall the app, then open Setup again.";
+
 /** Codes whose cause and next step need nothing else from the message. */
 const reasons: ReadonlyArray<[RegExp, string]> = [
   [/^ENGINE_FILE_IN_USE$/, fileInUse],
   [
-    /^(?:CORE_STORAGE_CREATE|CORE_LOCK_OPEN|ENGINE_PREFLIGHT_PATH|ENGINE_CREATE_.+|ENGINE_PARTIAL_(?:OPEN|RESET)|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_REPLACE_TARGET|ENGINE_RUNTIME_BUNDLE_WRITE|ENGINE_PROMOTE_.+|ENGINE_REMOVE_STALE_.+|ENGINE_ROLLBACK_RESTORE|ENGINE_STATE_(?:DIR|WRITE|BACKUP|FINALIZE))$/,
+    /^(?:CORE_STORAGE_CREATE|CORE_LOCK_OPEN|CORE_IMPORT_(?:DIR|COPY|REPLACE|PROMOTE)|ENGINE_PREFLIGHT_PATH|ENGINE_CREATE_.+|ENGINE_PARTIAL_(?:OPEN|RESET)|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_REPLACE_TARGET|ENGINE_RUNTIME_BUNDLE_WRITE|ENGINE_PROMOTE_.+|ENGINE_REMOVE_STALE_.+|ENGINE_ROLLBACK_RESTORE|ENGINE_STATE_(?:DIR|WRITE|BACKUP|FINALIZE))$/,
     cannotWrite,
   ],
   [
@@ -23,16 +27,16 @@ const reasons: ReadonlyArray<[RegExp, string]> = [
     "The downloaded translation model is damaged. Try again, or switch to another network.",
   ],
   [
-    /^(?:ENGINE_RUNTIME_(?:EXECUTABLE_)?INTEGRITY_MISMATCH|ENGINE_RUNTIME_INVALID|ENGINE_EXTRACT_FAILED)$/,
-    "The translation engine’s files are damaged. Try again to replace them.",
+    /^(?:ENGINE_RUNTIME_(?:EXECUTABLE_)?INTEGRITY_MISMATCH|ENGINE_RUNTIME_INVALID|ENGINE_EXTRACT_FAILED|CORE_(?:ASSETS|RUNTIME_TREE)_UNVERIFIED)$/,
+    engineDamaged,
   ],
   [
     /^CORE_ASSETS_BUSY$/,
-    "Another Meowcal app is using the translation engine’s files. Close it, then try again.",
+    "Another Meowcal app is using the translation engine’s files. Close it, then try again. If that doesn’t help, restart this PC.",
   ],
   [
     /^(?:CORE_INSTALL_BUSY|ENGINE_RUNTIME_BUSY)$/,
-    "The engine is finishing another operation. Check again when it is ready.",
+    "The translation engine is busy with another task. Wait a minute, then try again.",
   ],
   [
     // Core reports a start failure that has no code of its own as ENGINE_ERROR.
@@ -44,13 +48,15 @@ const reasons: ReadonlyArray<[RegExp, string]> = [
     "The first translation test failed. Try again, or copy the details for help.",
   ],
   [
-    /^CORE_(?:STDOUT_EOF|STDOUT_READ|STDIN_WRITE|READER_STOPPED|REQUEST_TIMEOUT|INSTALL_TIMEOUT)$/,
+    /^CORE_(?:STDOUT_EOF|STDOUT_READ|STDIN_WRITE|READER_STOPPED)$/,
     "Setup’s background program stopped. Try again to continue where it left off, or copy the details for help.",
   ],
   [
-    /^CORE_(?:EXECUTABLE_MISSING|RELEASE_.+|INCOMPATIBLE|HELLO_INVALID)$/,
-    "Some Meowcal Sub files are missing or changed. Reinstall the app, then open Setup again.",
+    /^CORE_REQUEST_TIMEOUT$/,
+    "Setup stopped responding. Try again to continue where it left off, or copy the details for help.",
   ],
+  // The app logs why it could not use the installed Core; Setup sees only NOT_REGISTERED.
+  [/^CORE_(?:NOT_REGISTERED|VERSION_MISMATCH|API_MISMATCH|INCOMPATIBLE|HELLO_INVALID)$/, reinstall],
 ];
 
 /** The PC itself must change before trying again can help. */
@@ -77,6 +83,26 @@ function reasonFor(code: string): string | undefined {
   return reasons.find(([pattern]) => pattern.test(code))?.[1];
 }
 
+/** The app's own files are damaged, so trying again cannot help. */
+export function needsReinstall(message: string): boolean {
+  return reasonFor(setupFailureCode(message)) === reinstall;
+}
+
+/** Installed engine files are damaged; only another install replaces them. */
+export function needsEngineInstall(code: string): boolean {
+  return reasonFor(code) === engineDamaged;
+}
+
+/** What Setup shows when it cannot load the settings or the language list. */
+export function loadFailure(message: string): { error: string; supportCode: string } {
+  return needsReinstall(message)
+    ? { error: message, supportCode: setupFailureCode(message) }
+    : {
+        error: "Couldn’t load settings. Check the app connection and try again.",
+        supportCode: "",
+      };
+}
+
 function downloadText(code: string, message: string): string | undefined {
   if (!/^ENGINE_DOWNLOAD_(?:REQUEST|HTTP|STREAM|RANGE|INCOMPLETE|PAGE)$/.test(code)) return;
   const failed = failedDownload(message);
@@ -93,7 +119,7 @@ function downloadText(code: string, message: string): string | undefined {
   if (item && statuses.every(Boolean))
     return t(
       "{host} couldn’t provide {item} (HTTP {status}). Try again later, or switch to another network.",
-      { host, item, status: [...new Set(statuses)].join(", ") },
+      { host, item, status: [...new Set(statuses)].join("/") },
     );
   return downloadFailure(message);
 }
@@ -108,7 +134,7 @@ function diskText(message: string): string {
       },
     );
   // Windows can also fail to report the free space; that is not a full drive.
-  return t(/drive is full|^\w+$/.test(message) ? driveFull : copyDetails);
+  return t(/drive is full/.test(message) ? driveFull : copyDetails);
 }
 
 function requirementText(message: string): string {
@@ -135,8 +161,8 @@ function requirementText(message: string): string {
 
 /** The cause Windows gave for a file operation that failed. */
 function fileText(code: string, message: string): string | undefined {
-  const text = reasonFor(code);
-  if (text !== cannotWrite && code !== "ENGINE_EXTRACT_FAILED") return;
+  const reads = /^(?:ENGINE_EXTRACT_FAILED|HASH_(?:OPEN|READ|METADATA))$/.test(code);
+  if (!reads && reasonFor(code) !== cannotWrite) return;
   const error = /\(os error (\d+)\)/.exec(message)?.[1];
   if (error === "112" || error === "39") return t(driveFull);
   if (error === "32" || error === "33") return t(fileInUse);

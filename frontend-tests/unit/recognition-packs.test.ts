@@ -77,8 +77,28 @@ it("tracks download progress and lets failed downloads retry independently", () 
   expect(state.get(id)).toMatchObject({ kind: "failed", retry: "install" });
   expect(failureText("OCR_PACK_DAMAGED")).toContain("verification");
   expect(failureText("ENGINE_DOWNLOAD_PAGE")).toContain("connection");
-  expect(failureText("ENGINE_DISK_SPACE: the drive is full")).toContain("disk space");
   expect(failureText("OTHER")).toContain("Try again");
   expect(applyPackEvent(state, { id, state: "cancelled" }).size).toBe(0);
   expect(applyPackEvent(state, { id, state: "finished" }).size).toBe(0);
+});
+
+it.each([
+  [
+    "CORE_OCR_PACK_DAMAGED: OCR_PACK_DAMAGED: Recognition pack from a.test: damaged; ENGINE_DOWNLOAD_HTTP: Recognition pack from b.test: 503",
+    "The reader files failed verification. Try again to download them.",
+  ],
+  [
+    "CORE_ENGINE_DOWNLOAD_RANGE: ENGINE_DOWNLOAD_RANGE: Recognition pack from a.test: range; OCR_PACK_DAMAGED: Recognition pack from b.test: damaged",
+    "Download failed. Check your connection.",
+  ],
+  [
+    "CORE_ENGINE_DISK_SPACE: ENGINE_DISK_SPACE: Recognition pack: the drive is full",
+    "The installation drive is full. Free up some space, then try again.",
+  ],
+  [
+    "CORE_ENGINE_FILE_IN_USE: ENGINE_FILE_IN_USE: ENGINE_DOWNLOAD_FINALIZE: Recognition pack: in use (os error 32)",
+    "Another program, usually security software, is using a reader file. Wait a minute, then try again.",
+  ],
+])("explains a reader failure by the code that starts it: %s", (error, text) => {
+  expect(failureText(error)).toBe(text);
 });

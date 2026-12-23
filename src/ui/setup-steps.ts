@@ -72,7 +72,7 @@ function heading(title: string, lead?: string): TemplateResult {
     ${lead ? html`<p class="wizard-lead">${lead}</p>` : nothing}`;
 }
 
-/** Only an install failure has a code; its raw message stays in the copied details. */
+/** The raw message behind a code stays out of the text; an install keeps it in the copied details. */
 function renderSetupError({ error, supportCode: code, stage }: SetupView): TemplateResult {
   const message = error ?? "";
   const text = code ? setupFailureText(code, message, stage) : describeError(message).text;
@@ -199,20 +199,26 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
       ${
         !failed
           ? nothing
-          : readerFailed
-            ? // The reader's row carries Retry and Skip; the engine is already installed.
-              errorNote(view)
-            : html`<div class="error-box" role="alert">
-                ${icon("alert")}${renderSetupError(view)}
-                <div class="error-actions">
-                  <button class="primary-button compact" type="button" @click=${actions.retry}>
-                    ${icon("redo")}${t("Try again")}
-                  </button>
-                  <button class="secondary-button" type="button" @click=${actions.copyDetails}>
-                    ${icon(view.copyState === "copied" ? "check" : "copy")}${t(copyLabels[view.copyState])}
-                  </button>
-                </div>
-              </div>`
+          : html`<div class="error-box" role="alert">
+              ${icon("alert")}${renderSetupError(view)}
+              <div class="error-actions">
+                ${
+                  // The reader's row carries Retry and Skip; the engine is already installed.
+                  readerFailed
+                    ? nothing
+                    : html`<button
+                        class="primary-button compact"
+                        type="button"
+                        @click=${actions.retry}
+                      >
+                        ${icon("redo")}${t("Try again")}
+                      </button>`
+                }
+                <button class="secondary-button" type="button" @click=${actions.copyDetails}>
+                  ${icon(view.copyState === "copied" ? "check" : "copy")}${t(copyLabels[view.copyState])}
+                </button>
+              </div>
+            </div>`
       }
     </div>
   </section>`;
