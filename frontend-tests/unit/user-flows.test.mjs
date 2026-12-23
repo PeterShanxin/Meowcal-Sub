@@ -63,6 +63,14 @@ describe("flow checks", () => {
     ["a repeated node", (flow) => flow.nodes.push(flow.nodes[1]), /help is listed twice/],
     ["an edge to nowhere", (flow) => (flow.edges[1].to = "nowhere"), /missing node/],
     ["an unreachable node", (flow) => flow.edges.splice(1, 1), /help cannot be reached/],
+    [
+      "a loop that nothing leads to",
+      (flow) => {
+        flow.edges[1].from = "broken";
+        flow.edges[2].from = "help";
+      },
+      /help cannot be reached/,
+    ],
     ["an unknown edge kind", (flow) => (flow.edges[3].kind = "maybe"), /unknown kind: maybe/],
     ["an edge without a trigger", (flow) => (flow.edges[1].when = {}), /needs a trigger/],
     ["a repeated edge", (flow) => flow.edges.push(flow.edges[3]), /open is listed twice/],
