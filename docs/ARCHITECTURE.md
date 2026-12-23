@@ -168,7 +168,9 @@ own lane (`capture_lane.rs`: band filter, translator state, notices;
 `capture_lane/settle.rs`: when an area is shown and when it goes). `capture_loop.rs` coordinates capture and recognition across the lanes,
 and `capture_scan.rs` adds the periodic whole-screen scan that finds areas. `subtitle_queue.rs` and its
 observation module own stable cue identity, pending work, the active source and
-display lifetime. `pipeline_translation.rs` runs one inference worker while
+display lifetime. For cue identity, a missing space between an initial
+English subject pronoun and `can't` does not break confirmation. The translation
+worker receives the original confirming text. `pipeline_translation.rs` runs one inference worker while
 `pipeline_translation/presentation.rs` presents completed cues in FIFO order.
 `TranslationManager`
 owns backend selection, fallback, the session name table, and diagnostics;

@@ -500,6 +500,9 @@ visible. Short gaps and successful retries do not show a notice.
 - **Order.** Each subtitle is translated once and shown in the order it
   appeared. A new subtitle needs two matching readings before it is accepted,
   so one misread frame does not create a line.
+  **Unreleased.** If recognition drops the space between a leading English
+  pronoun and `can't`, the two readings still match. `I can` and `I can't`
+  remain distinct.
 - **Fast dialogue.** New subtitles start translating while the previous one is
   still displayed. Each translation stays visible long enough to read, but no
   longer than its original subtitle was on screen (at most four seconds), so

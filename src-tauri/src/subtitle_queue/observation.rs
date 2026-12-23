@@ -204,12 +204,23 @@ pub(super) fn identity(text: &str) -> String {
         }
         words.push(word);
     }
-    words
+    let mut key = words
         .join(" ")
         .trim_end_matches(['.', ',', '!', '?', ';', ':', '。', '，', '！', '？', '…'])
         .replace(['’', '‘'], "'")
         // PP-OCR alternates these equivalent forms on an unchanged Chinese
         // glyph. Keep other CJK character changes significant.
         .replace(['凈', '淨'], "净")
-        .to_lowercase()
+        .to_lowercase();
+    // PP-OCR can alternate between "Ican't" and "I can't". Keep the
+    // original text for translation and all other word boundaries intact.
+    if let Some(pronoun) = key
+        .split(' ')
+        .next()
+        .and_then(|word| word.strip_suffix("can't"))
+        .filter(|word| matches!(*word, "i" | "you" | "he" | "she" | "it" | "we" | "they"))
+    {
+        key.insert(pronoun.len(), ' ');
+    }
+    key
 }
