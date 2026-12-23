@@ -503,7 +503,7 @@ identifiers and storage locations remain independent of the display name.
 | App/window lifecycle         | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                                                       | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                                             |
 | Persisted configuration      | `src-tauri/src/config.rs`, `capture_region.rs`, `settings_service.rs`                                                                                                                                                                          | One versioned config service owns defaults, validation, migration, and writes                                                                                                                                    |
 | Capture and OCR              | `capture/`, `capture_areas.rs` and `capture_areas/` (`AreaSet`), `capture_lane.rs`, `capture_scan.rs`, `capture_area_commands.rs`, `ocr/` (product policy), `core/src/ocr/` (native recognition), `ocr_language_packs.rs` (Windows pack setup) | Separate capture/OCR services; pipeline orchestrator owns sequencing                                                                                                                                             |
-| Subtitle lifecycle           | `subtitle_queue.rs`, `subtitle_queue/observation.rs`, `subtitle_timing.rs`                                                                                                                                                                     | One owner for cue identity, FIFO work and readable presentation                                                                                                                                                  |
+| Subtitle lifecycle           | `subtitle_queue.rs`, `subtitle_queue/{observation,reread}.rs`, `subtitle_timing.rs`                                                                                                                                                            | One owner for cue identity, FIFO work and readable presentation                                                                                                                                                  |
 | Translation eligibility      | `translation_eligibility.rs`                                                                                                                                                                                                                   | One owner for whether the pipeline judges subtitle shape; `ocr::BandFilter` and `ocr_gate` read it, neither decides it                                                                                           |
 | Translation                  | `llm/manager.rs` (selection/fallback/name table), `llm/translation_planner.rs` (context-tier progression), `llm/translation_attempt.rs` (attempt/retry state machine)                                                                          | Pipeline service owns attempts and typed outcomes; validators do not own transport                                                                                                                               |
 | Translation transport        | `core_client` and `llm/core_translation.rs` (managed HY-MT); `llm/transport_http.rs` (compatibility endpoints)                                                                                                                                 | Namespace discovery, endpoint URL assembly, and GET/POST dispatch with 404 fallback; no retry/context/validation policy                                                                                          |
@@ -1050,13 +1050,23 @@ retaining stable cue confirmation and FIFO ordering.
 
 ### Cue identity and FIFO lifecycle
 
-`subtitle_queue.rs` and `subtitle_queue/observation.rs` own one identity per
-subtitle from stable OCR through translation and display.
+`subtitle_queue.rs` and its `observation` and `reread` modules own one identity
+per subtitle from stable OCR through translation and display.
 
 - **Identity key.** Whitespace is collapsed, case is ignored, trailing sentence
   punctuation is removed, curly apostrophes become `'`, and 净/凈/淨 count as one
   character. Digits, word boundaries and every other CJK character change
-  remain significant. There is no fuzzy matching.
+  remain significant.
+- **Rereading.** `subtitle_queue/reread.rs` decides whether a reading with
+  another key is still the active cue. It is when only spacing or sentence
+  punctuation differs. A gap between digits, a point, comma or colon right
+  before a digit, and a mark that ends a clause of up to five characters
+  (`No, more`) still make another line. A reading whose only new words are
+  garbled ones that resemble the words they stand for, with at least 75% of the
+  whole line in common, replaces the active cue only after such readings have
+  gone on for one second. Any other difference, including a shorter
+  reading, is a new line. The confirmation of a new cue still needs two equal
+  keys.
 - **Enqueue.** A new key becomes a cue only after two readings with that key,
   the second captured later and at most two seconds after the first, both
   eligible. The cue is enqueued with its first reading's capture time and text
@@ -1086,8 +1096,8 @@ subtitle from stable OCR through translation and display.
   clears the display; other states keep the current line.
 - **Held-cue retry.** When the active cue's result was engine warming, engine
   slow, or a recoverable engine or transport failure, the cue is enqueued again
-  once 2.5 seconds have passed, provided its source is still on screen and the
-  cue is not already queued. Deterministic output rejection is not retried.
+  with its accepted text once 2.5 seconds have passed, provided its source is
+  still on screen and the cue is not already queued. Deterministic output rejection is not retried.
 - **Invalidation.** A region change resets the queue and advances its
   generation, so late results from older work are dropped. Stop and display
   loss end the session and discard all queued work.

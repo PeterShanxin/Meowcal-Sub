@@ -1,3 +1,4 @@
+use super::reread::{compare, Reread, SETTLES_AFTER};
 use super::*;
 
 impl<R> SubtitleQueue<R> {
@@ -10,7 +11,8 @@ impl<R> SubtitleQueue<R> {
     }
 
     /// Ineligible observations can keep a paused cue alive, but cannot create
-    /// work. Two consecutive readings confirm new text, without fuzzy dedupe.
+    /// work. Two consecutive readings confirm new text. A line is only ever
+    /// taken for the one on screen by `reread`'s rules.
     pub fn observe(&mut self, frame: Frame, eligible: bool, now: Instant) -> Option<u64> {
         let observed_at = frame.started;
         let key = identity(&frame.text);
@@ -23,8 +25,19 @@ impl<R> SubtitleQueue<R> {
             return None;
         }
         self.quiet_since = None;
+        let reread = match &self.active {
+            Some(active) if active.key == key => Reread::Same,
+            Some(active) => compare(&active.text, &frame.text),
+            None => Reread::New,
+        };
+        let mut settling = false;
         if let Some(active) = &mut self.active {
-            if active.key == key {
+            if reread == Reread::Garbled {
+                let since = *active.garbled_since.get_or_insert(observed_at);
+                settling = observed_at.saturating_duration_since(since) < SETTLES_AFTER;
+            }
+            if reread == Reread::Same {
+                active.garbled_since = None;
                 active.last_seen = frame.started;
                 self.candidate = None;
                 if active.retry_at.is_some_and(|at| now >= at)
@@ -35,6 +48,8 @@ impl<R> SubtitleQueue<R> {
                 {
                     let id = active.id;
                     active.retry_at = None;
+                    let mut frame = frame;
+                    frame.text.clone_from(&active.text);
                     self.enqueue(id, frame, now, None);
                     return Some(id);
                 }
@@ -46,6 +61,9 @@ impl<R> SubtitleQueue<R> {
                 && frame.started > first.started
                 && frame.started.saturating_duration_since(first.started) <= Duration::from_secs(2)
         });
+        if confirmed && settling {
+            return None;
+        }
         if confirmed && eligible {
             let (_, mut first) = self.candidate.take()?;
             first.text = frame.text;
@@ -66,9 +84,11 @@ impl<R> SubtitleQueue<R> {
             self.active = Some(Active {
                 id,
                 key,
+                text: first.text.clone(),
                 started: first.started,
                 last_seen: frame.started,
                 retry_at: None,
+                garbled_since: None,
             });
             self.enqueue(id, first, now, completes);
             return Some(id);
@@ -164,7 +184,7 @@ fn in_word(c: char) -> bool {
 
 /// Keep word boundaries, digits, apostrophes and decimal punctuation. OCR's
 /// whitespace/case and trailing sentence punctuation do not create new cues.
-fn identity(text: &str) -> String {
+pub(super) fn identity(text: &str) -> String {
     let mut tokens = text.split_whitespace().peekable();
     let mut words: Vec<&str> = Vec::new();
     while let Some(word) = tokens.next() {
