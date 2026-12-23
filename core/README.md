@@ -141,6 +141,9 @@ Messages never hold the redirect's address. `ENGINE_DISK_SPACE` also reports a d
 fills up during the download.
 An engine that closes before it is ready fails with `ENGINE_START_FAILED` and its exit
 status; one that is still not ready at the limit fails with `ENGINE_START_TIMEOUT`.
+When another program holds an engine or model file that Core must open, move or remove, Core
+waits up to five seconds. Then it fails with `ENGINE_FILE_IN_USE`. When Windows reports "access denied"
+instead, as for a folder with a held file, the error keeps the code of the operation.
 A downloaded model that waits for the engine check stays in place when
 setup stops there. The next `install` verifies its hash and reuses it. The free-space
 check asks only for the space that the saved model bytes do not already take.

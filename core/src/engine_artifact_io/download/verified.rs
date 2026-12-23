@@ -2,13 +2,13 @@ use super::{
     download_client, download_part, finish_download, partial_size, Artifact, ArtifactKind,
     DownloadError,
 };
+use crate::busy_file;
 use crate::engine_artifact_io::file_matches_reporting_activity;
 use crate::engine_manifest::DownloadArtifact;
 use crate::setup_drill::limit;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::time::Duration;
-use tokio::fs;
 
 mod source_probe;
 
@@ -167,7 +167,7 @@ pub(crate) async fn download_verified(
 }
 
 async fn remove_abandoned_partial(part: &Path) {
-    if let Err(error) = fs::remove_file(part).await {
+    if let Err(error) = busy_file::remove_file(part).await {
         if error.kind() != std::io::ErrorKind::NotFound {
             tracing::warn!("Could not remove abandoned download partial: {error}");
         }
@@ -182,15 +182,18 @@ async fn verify_part(
     if matches!(artifact.kind, ArtifactKind::Model) {
         progress("Verifying the HY-MT model...".into());
     }
+    busy_file::readable(source.part)
+        .await
+        .map_err(DownloadError::Stop)?;
     if file_matches_reporting_activity(source.part, artifact.size_bytes, artifact.sha256, progress)
         .await
         .map_err(DownloadError::Stop)?
     {
         return Ok(());
     }
-    fs::remove_file(source.part)
+    busy_file::remove_file(source.part)
         .await
-        .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_RESET: {error}")))?;
+        .map_err(|error| DownloadError::Stop(busy_file::failure("ENGINE_PARTIAL_RESET", &error)))?;
     let code = match artifact.kind {
         #[cfg(feature = "ppocr")]
         ArtifactKind::RecognitionPack => "OCR_PACK_DAMAGED",
