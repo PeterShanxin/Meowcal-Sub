@@ -1,4 +1,4 @@
-/* global document, window, location, history, matchMedia, requestAnimationFrame */
+/* global console, document, window, location, history, matchMedia, requestAnimationFrame */
 // The canvas page of a user flow. Everything it shows is in #flow-data, so the
 // page also works when it is opened from a folder.
 (() => {
@@ -56,8 +56,37 @@
   let language = "zh";
   let onlyChanged = false;
   const words = () => WORDS[language];
-  const image = (id, small, before) =>
-    `images/${before ? "before/" : ""}${language}/${id}${small ? ".small" : ""}.webp`;
+
+  // A packed page keeps its pictures in a few scripts instead of many files.
+  const packs = new Map();
+  window.addPictures = (name, pictures) => packs.get(name).resolve(pictures);
+  function openPack(name) {
+    if (!packs.has(name)) {
+      const pack = {};
+      pack.pictures = new Promise((resolve, reject) => Object.assign(pack, { resolve, reject }));
+      packs.set(name, pack);
+      const script = document.createElement("script");
+      script.src = `pictures/${name}.js`;
+      script.onerror = () => {
+        packs.delete(name);
+        pack.reject(new Error(`Could not load ${script.src}`));
+      };
+      document.head.append(script);
+    }
+    return packs.get(name).pictures;
+  }
+  function image(id, { small = false, before = false, ...properties }) {
+    const made = element("img", properties);
+    const group = `${before ? "before-" : ""}${language}${small ? "-small" : ""}`;
+    if (data.packed)
+      openPack(group).then(
+        (pictures) => (made.src = pictures[id]),
+        (error) => console.warn(error),
+      );
+    else
+      made.src = `images/${before ? "before/" : ""}${language}/${id}${small ? ".small" : ""}.webp`;
+    return made;
+  }
 
   const element = (tag, properties = {}, ...children) => {
     const made = document.createElement(tag);
@@ -107,9 +136,9 @@
     );
     const shot = shots[node.id]?.[language];
     const picture = shot
-      ? element("img", {
+      ? image(node.id, {
+          small: true,
           class: "shot",
-          src: image(node.id, true),
           alt: "",
           loading: "lazy",
           draggable: false,
@@ -239,7 +268,7 @@
   let gliding = 0;
   const top = () => $("bar").getBoundingClientRect().bottom;
   const fitZoom = () =>
-    Math.min(innerWidth / (layout.width + 80), (innerHeight - top()) / (layout.height + 80));
+    Math.min((innerWidth - 32) / layout.width, (innerHeight - top() - 48) / layout.height);
   const clampZoom = (z) => Math.min(MAX_ZOOM, Math.max(fitZoom() * 0.8, z));
 
   function paint() {
@@ -423,7 +452,7 @@
       "div",
       { class: "picture" },
       shot
-        ? element("img", { src: image(id, false, before), alt: node.title[language] })
+        ? image(id, { before, alt: node.title[language] })
         : element("p", {}, node.shot ? words().missing : node.note[language]),
       changed.includes(id)
         ? element(

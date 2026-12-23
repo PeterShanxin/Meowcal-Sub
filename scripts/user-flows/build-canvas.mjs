@@ -2,14 +2,17 @@
 //
 //   node scripts/user-flows/build-canvas.mjs [--flow first-run]
 //     [--shots .local/user-flows/shots] [--out .local/user-flows/canvas]
-//     [--before <shots>] [--findings <file.json>]
+//     [--before <shots>] [--findings <file.json>] [--pack]
 //
 // --before    an earlier capture. Screens that differ get a before and after view.
 // --findings  improvements to show: [{ impact, nodes, title, detail }], best first.
 //
+// --pack      puts the pictures in a few scripts, for a host that limits the
+//             number of files.
+//
 // Open index.html in the output folder. The page needs no server.
 
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -24,6 +27,7 @@ const { values } = parseArgs({
     out: { type: "string", default: ".local/user-flows/canvas" },
     before: { type: "string" },
     findings: { type: "string" },
+    pack: { type: "boolean", default: false },
   },
 });
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -87,6 +91,32 @@ if (values.before) {
   }
 }
 
+const packs = path.join(values.out, "pictures");
+await rm(packs, { recursive: true, force: true });
+
+/** Moves the pictures of one folder into two scripts: the small and the full ones. */
+async function pack(folder, name) {
+  const groups = { [`${name}-small`]: {}, [name]: {} };
+  for (const file of await readdir(folder)) {
+    const picture = `data:image/webp;base64,${await readFile(path.join(folder, file), "base64")}`;
+    const small = file.endsWith(".small.webp");
+    groups[small ? `${name}-small` : name][file.split(".")[0]] = picture;
+  }
+  for (const [group, pictures] of Object.entries(groups))
+    await writeFile(
+      path.join(packs, `${group}.js`),
+      `window.addPictures(${JSON.stringify(group)}, ${JSON.stringify(pictures)});\n`,
+    );
+}
+if (values.pack) {
+  await mkdir(packs, { recursive: true });
+  for (const language of ["zh", "en"]) {
+    await pack(path.join(images, language), language);
+    if (changed.length) await pack(path.join(images, "before", language), `before-${language}`);
+  }
+  await rm(images, { recursive: true });
+}
+
 const ratios = Object.fromEntries(
   Object.entries(shots).map(([id, { zh, en }]) => [id, (zh ?? en).width / (zh ?? en).height]),
 );
@@ -97,6 +127,7 @@ const data = {
   shots,
   findings,
   changed,
+  packed: values.pack,
 };
 const [template, styles, script] = await Promise.all(
   ["index.html", "canvas.css", "canvas.js"].map(text),

@@ -207,7 +207,7 @@ button {
 .marks {
   position: absolute;
   top: -12px;
-  right: -12px;
+  left: -12px;
   display: flex;
   gap: 4px;
 }
@@ -253,7 +253,7 @@ button {
 }
 .far .marks {
   scale: 1.7;
-  transform-origin: 100% 0;
+  transform-origin: 0 0;
 }
 
 #bar,
