@@ -460,6 +460,7 @@ required manual gate remains outstanding.
   release of either app must update.
 - `docs/user-flows/`: each screen on the way to one goal, as data, a chart, and
   a canvas of pictures.
+- `docs/user-testing/`: simulated users who play the first run, and what they found.
 - `docs/MAINTAINABILITY_BASELINE.md`: enforced ceilings and ratchet procedure.
 - `docs/RELEASE_PACKAGING.md`: the hosted runner policy, native per-architecture
   packaging, the release and preflight asset contract, and who may run a
