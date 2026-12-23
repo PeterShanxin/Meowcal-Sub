@@ -7,6 +7,8 @@ pub mod http_port;
 pub mod names;
 #[path = "../src-tauri/src/ocr_corruption.rs"]
 pub mod ocr_corruption;
+#[path = "../src-tauri/src/page_text.rs"]
+pub mod page_text;
 #[path = "../src-tauri/src/pipeline_pacing.rs"]
 pub mod pipeline_pacing;
 #[path = "../src-tauri/src/pipeline_session.rs"]

@@ -1048,7 +1048,15 @@ Rapid names in credit sequences are translated too. The raw turnover
 categories remain diagnostics only.
 Single Chinese characters pass the text gate. `Translate any text` remains an
 Advanced option for menus and pages; it bypasses subtitle-shape rules while
-retaining stable cue confirmation and FIFO ordering.
+retaining stable cue confirmation and FIFO ordering. `page_text.rs` sits between
+the lane and the cue queue in this mode only. It compares the part of the page
+that a prompt carries, and hands the queue its earlier reading while the words
+are the same; case, spacing and sentence punctuation do not count. Each number
+on the page is followed by itself. A number that had stood for five seconds
+before it changed makes a new text at the second reading, so a score or a price
+beside a clock stays current. One that changes more often, such as the clock,
+does so only once it has stood for three seconds. Changed words reach the queue
+at once, and an area without text starts the comparison afresh.
 
 ### Cue identity and FIFO lifecycle
 

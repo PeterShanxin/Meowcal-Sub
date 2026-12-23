@@ -163,10 +163,8 @@ impl TranslationPlanner {
             .as_ref()
             .map(|history| (history, lock_or_recover(history).generation()));
 
-        let sent = super::prompt_router::truncate_chars(
-            &super::prompt_router::clean_source_text(plan.text),
-            self.policy.prompt_max_source_chars,
-        );
+        let sent =
+            super::prompt_router::prompt_source(plan.text, self.policy.prompt_max_source_chars);
 
         let mut tier = plan.initial_tier;
         let mut last_error: Option<LlmError> = None;

@@ -60,6 +60,7 @@ pub mod ocr_gate;
 /// Enumerating and installing the Windows OCR language packs
 pub mod ocr_language_packs;
 
+pub mod page_text;
 /// Subtitle retirement and deduplicated frame diagnostics
 pub mod pipeline_notices;
 mod pipeline_status;

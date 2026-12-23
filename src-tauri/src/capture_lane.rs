@@ -6,9 +6,10 @@
 
 use crate::capture_areas::{Area, AreaId, AreaOrigin, AreasSnapshot};
 use crate::capture_target::CaptureSelection;
-use crate::config::CaptureRegion;
-use crate::llm::TranslationManager;
+use crate::config::{CaptureRegion, TranslationConfig};
+use crate::llm::{prompt_source, TranslationManager};
 use crate::ocr::{BandFilter, OcrResult};
+use crate::page_text::PageText;
 use crate::pipeline_notices::Notices;
 use crate::pipeline_session::PipelineToken;
 use crate::pipeline_translation::{Frame, TranslationWorkers, Translator, TranslatorSession};
@@ -27,6 +28,24 @@ pub(crate) struct Reading {
     pub min_chars: usize,
     pub interval_ms: u64,
     pub mode: crate::ocr::RecognitionMode,
+    /// How much of a reading a translation prompt carries.
+    prompt_chars: usize,
+}
+
+impl Reading {
+    pub(crate) fn new(
+        config: &TranslationConfig,
+        interval_ms: u64,
+        mode: crate::ocr::RecognitionMode,
+    ) -> Self {
+        Self {
+            eligibility: config.eligibility(),
+            min_chars: config.ocr.validation_strictness.min_significant_chars(),
+            interval_ms,
+            mode,
+            prompt_chars: config.prompt_max_source_chars,
+        }
+    }
 }
 
 /// The capture one tick's lines came from.
@@ -49,6 +68,7 @@ pub(crate) struct Lane {
     script: Option<String>,
     band_filter: BandFilter,
     readings: crate::ocr::CaptureOcr,
+    page: PageText,
     translator: Translator,
     workers: Option<TranslationWorkers>,
     notices: Notices,
@@ -89,6 +109,7 @@ impl Lane {
                 .map(|language| language.script.clone()),
             band_filter: BandFilter::new(reading.interval_ms),
             readings: crate::ocr::CaptureOcr::with_mode(reading.mode),
+            page: PageText::default(),
             translator,
             workers: Some(workers),
             notices: Notices::new(),
@@ -135,6 +156,7 @@ impl Lane {
             "Subtitle area changed, clearing recent lines"
         );
         self.notices = Notices::new();
+        self.page.clear();
         self.translator.reset();
         manager.forget_recent_lines();
         self.since = now;
@@ -206,6 +228,12 @@ impl Lane {
                     text = line;
                 }
             }
+        }
+        if observed_text.is_empty() {
+            self.page.clear();
+        } else if !told && !reading.eligibility.requires_subtitle_shape() {
+            let sent = prompt_source(&text, reading.prompt_chars);
+            text = self.page.read(text, &sent, tick.started);
         }
         let rejection = crate::ocr_gate::classify(&text, reading.min_chars, reading.eligibility);
         // An empty picture sometimes reads as a stray character of another
