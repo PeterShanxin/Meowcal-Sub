@@ -15,7 +15,7 @@ flowchart TB
     installer_language["Installer language"]
     installer_welcome["Installer welcome"]
     installer_folder["Install folder"]
-    installer_menu["Start menu folder"]
+    installer_copied["Files copied"]
     installer_finish["App installed"]
     store["Microsoft Store"]
     portable["Portable ZIP"]
@@ -92,8 +92,8 @@ flowchart TB
   smartscreen_more ==>|"Clicks Run anyway"| installer_language
   installer_language ==>|"Clicks OK"| installer_welcome
   installer_welcome ==>|"Clicks Next"| installer_folder
-  installer_folder ==>|"Clicks Next"| installer_menu
-  installer_menu ==>|"Clicks Install and waits a few seconds"| installer_finish
+  installer_folder ==>|"Clicks Next and waits a few seconds"| installer_copied
+  installer_copied ==>|"Clicks Next"| installer_finish
   installer_finish ==>|"Clicks Finish"| welcome
   site -->|"Picks the Microsoft Store"| store
   site -->|"Picks the portable ZIP"| portable
@@ -200,9 +200,9 @@ flowchart TB
 | `smartscreen-more` | Run anyway appears | 「仍要运行」出现了 | mockup | Run anyway shows only after More info. |
 | `installer-language` | Installer language | 选安装语言 | installer | The installer starts with the Windows language selected. |
 | `installer-welcome` | Installer welcome | 安装向导欢迎页 | installer | One of three pages before anything is installed. |
-| `installer-folder` | Install folder | 选安装位置 | installer | This folder holds the app only. The 1.1 GB model goes to the user’s local app data folder. |
-| `installer-menu` | Start menu folder | 开始菜单文件夹 | installer | Most users keep the default. |
-| `installer-finish` | App installed | 应用装好了 | installer | Run Meowcal Sub is already ticked. |
+| `installer-folder` | Install folder | 选安装位置 | installer | This folder holds the app only. The 1.1 GB model goes to the user’s local app data folder. Next starts the installation. |
+| `installer-copied` | Files copied | 文件复制完成 | installer | The files are copied in a few seconds. The page then waits for one more Next. |
+| `installer-finish` | App installed | 应用装好了 | installer | Run Meowcal Sub and the desktop shortcut are already ticked. |
 | `store` | Microsoft Store | 微软商店 | mockup | The Store version has no SmartScreen warning and no installer pages. New versions arrive after certification. |
 | `portable` | Portable ZIP | 便携版 ZIP | mockup | The user extracts the ZIP and opens Meowcal Sub.exe. SmartScreen can stop it too. |
 | `welcome` | Welcome | 欢迎 | app | Setup says what it will do. Home stays hidden until setup is complete. |

@@ -93,7 +93,8 @@ function Save-Window([IntPtr]$Window, [string]$Path) {
     Start-Sleep -Milliseconds 700
     $outer = [Native+Rect]::new()
     [void][Native]::GetWindowRect($Window, [ref]$outer)
-    # The window rectangle includes an invisible resize border. Crop to what is drawn.
+    # The window rectangle includes an invisible resize border and a thin frame.
+    # Crop to what is inside them.
     $seen = [Native+Rect]::new()
     $size = [Runtime.InteropServices.Marshal]::SizeOf($seen)
     if ([Native]::DwmGetWindowAttribute($Window, 9, [ref]$seen, $size) -ne 0) { $seen = $outer }
@@ -103,8 +104,9 @@ function Save-Window([IntPtr]$Window, [string]$Path) {
     $context = $graphics.GetHdc()
     try { [void][Native]::PrintWindow($Window, $context, 2) }
     finally { $graphics.ReleaseHdc($context); $graphics.Dispose() }
-    $crop = [Drawing.Rectangle]::new($seen.Left - $outer.Left, $seen.Top - $outer.Top,
-        $seen.Right - $seen.Left, $seen.Bottom - $seen.Top)
+    $frame = 2
+    $crop = [Drawing.Rectangle]::new($seen.Left - $outer.Left + $frame, $seen.Top - $outer.Top + $frame,
+        $seen.Right - $seen.Left - 2 * $frame, $seen.Bottom - $seen.Top - 2 * $frame)
     $picture = $bitmap.Clone($crop, $bitmap.PixelFormat)
     $picture.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
     $picture.Dispose()
@@ -145,7 +147,7 @@ function Save-Pages([string]$Language, [string]$Choice) {
         if (-not [Native]::Choose($list, $Choice)) { throw "The installer does not offer $Choice." }
         Save-Window $window (Join-Path $folder 'installer-language.png')
 
-        foreach ($page in 'welcome', 'folder', 'menu', 'finish') {
+        foreach ($page in 'welcome', 'folder', 'copied', 'finish') {
             $before = [Native]::Words($window)
             [void][Native]::PostMessage([Native]::GetDlgItem($window, $nextButton), $click, 0, 0)
             $window = Wait-Page $before

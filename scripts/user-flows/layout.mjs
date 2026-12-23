@@ -15,7 +15,7 @@ export const CARD = {
 };
 const GAP = { main: 190, column: 56, row: 34, indent: 44, lane: 150 };
 const LANE = { title: 120, padding: 56 };
-const MAX_ROWS = 3;
+const MAX_ROWS = 2;
 const NO_PICTURE = 150;
 
 /** The card's height, given its picture's width divided by its height. */

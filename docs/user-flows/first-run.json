@@ -126,22 +126,22 @@
         "zh": "选安装位置"
       },
       "note": {
-        "en": "This folder holds the app only. The 1.1 GB model goes to the user’s local app data folder.",
-        "zh": "这里只放应用本体。1.1 GB 的模型会放进用户的本地数据文件夹，不在这个位置。"
+        "en": "This folder holds the app only. The 1.1 GB model goes to the user’s local app data folder. Next starts the installation.",
+        "zh": "这里只放应用本体，1.1 GB 的模型会放进用户的本地数据文件夹。点「下一步」就直接开始安装了。"
       },
       "shot": "installer",
       "code": ["src-tauri/tauri.conf.json"]
     },
     {
-      "id": "installer-menu",
+      "id": "installer-copied",
       "stage": "get",
       "title": {
-        "en": "Start menu folder",
-        "zh": "开始菜单文件夹"
+        "en": "Files copied",
+        "zh": "文件复制完成"
       },
       "note": {
-        "en": "Most users keep the default.",
-        "zh": "多数人直接用默认值。"
+        "en": "The files are copied in a few seconds. The page then waits for one more Next.",
+        "zh": "几秒就复制完，然后停在这里，等用户再点一次「下一步」。"
       },
       "shot": "installer",
       "code": ["src-tauri/tauri.conf.json"]
@@ -154,8 +154,8 @@
         "zh": "应用装好了"
       },
       "note": {
-        "en": "Run Meowcal Sub is already ticked.",
-        "zh": "「运行 Meowcal Sub」默认已勾选。"
+        "en": "Run Meowcal Sub and the desktop shortcut are already ticked.",
+        "zh": "「运行 Meowcal Sub」和「创建桌面快捷方式」默认已勾选。"
       },
       "shot": "installer",
       "code": ["src-tauri/tauri.conf.json"]
@@ -1062,20 +1062,20 @@
     },
     {
       "from": "installer-folder",
-      "to": "installer-menu",
+      "to": "installer-copied",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Next and waits a few seconds",
+        "zh": "点「下一步」，等几秒"
+      }
+    },
+    {
+      "from": "installer-copied",
+      "to": "installer-finish",
       "kind": "main",
       "when": {
         "en": "Clicks Next",
         "zh": "点「下一步」"
-      }
-    },
-    {
-      "from": "installer-menu",
-      "to": "installer-finish",
-      "kind": "main",
-      "when": {
-        "en": "Clicks Install and waits a few seconds",
-        "zh": "点「安装」，等几秒"
       }
     },
     {

@@ -82,13 +82,16 @@
   // Drawing
 
   function drawNodes() {
-    const parts = layout.lanes.map((lane, index) =>
-      element(
-        "section",
-        { class: "lane", style: box(lane) },
-        element("h2", {}, `${index + 1}  ${flow.stages[index].title[language]}`),
+    $("lanes").replaceChildren(
+      ...layout.lanes.map((lane, index) =>
+        element(
+          "section",
+          { class: "lane", style: box(lane) },
+          element("h2", {}, `${index + 1}  ${flow.stages[index].title[language]}`),
+        ),
       ),
     );
+    const parts = [];
     for (const { edge, label } of layout.routes)
       parts.push(
         element("div", { class: `trigger ${edge.kind}`, style: box(label) }, edge.when[language]),
@@ -243,6 +246,7 @@
     world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`;
     world.style.setProperty("--z", view.z);
     world.classList.toggle("far", view.z < 0.36);
+    world.classList.toggle("tiny", view.z < 0.15);
     $("zoom-level").textContent = `${Math.round(view.z * 100)}%`;
     const middle = (innerHeight / 2 - view.y) / view.z;
     const current = layout.lanes.findLastIndex((lane) => lane.y - 80 <= middle);
