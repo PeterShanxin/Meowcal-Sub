@@ -113,11 +113,15 @@ impl Server {
                 range = Some(value.trim().to_owned());
             }
         }
+        // A speed sample sees the next step but does not use it up.
+        let sample = range.as_deref() == Some("0-524287");
+        if sample {
+            // Loopback answers so fast that a busy PC decides which source wins.
+            std::thread::sleep(Duration::from_millis(200));
+        }
         let (body, reply) = {
             let mut routes = self.routes.lock().unwrap();
             let route = routes.get_mut(&path).expect("a routed path");
-            // A speed sample sees the next step but does not use it up.
-            let sample = range.as_deref() == Some("0-524287");
             let mut reply = route.steps[route.played.min(route.steps.len() - 1)].clone();
             if sample && matches!(reply, Reply::Outage) {
                 reply = Reply::File;
