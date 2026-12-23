@@ -394,3 +394,6 @@ fn slow_recognition_of_one_empty_frame_does_not_end_a_paused_cue() {
     .is_none());
     assert_eq!(queue.stats(start).enqueued, 1);
 }
+
+#[path = "subtitle_queue/negation_tests.rs"]
+mod negation;
