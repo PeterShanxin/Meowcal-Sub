@@ -838,12 +838,13 @@ Shared contracts have one owner before parallel decomposition begins:
   (`auto_area_limit`, default 2) stops finding once that many areas exist, drawn
   ones included. Two introductions
   (`feature-tour*.ts`) open when they become useful, never by themselves before
-  the first translated line. The one about finding opens from the first press of
-  **Try automatic finding (Beta)** on Home; later presses go to the setting. The
-  one about several areas opens once on an idle Home after a session showed a
-  translation: `SessionStatusController` sets `translated` in the snapshot on the
-  first `translation-update` whose `displayState` is `translated`. Both are
-  remembered in WebView local storage under
+  the first translated line. `SessionStatusController` records that line, a
+  `translation-update` whose `displayState` is `translated`, in WebView local
+  storage under `meowcal.translatedOnce.v1`. An idle Home then offers the tour of
+  several areas and, straight after it closes, the one about finding, in the same
+  run or at the next start. The first press of **Try automatic finding (Beta)** on
+  Home opens the one about finding earlier; later presses go to the setting. Each
+  opens once and is remembered in WebView local storage under
   `meowcal.featureTour.findSubtitles.v1` and
   `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists
   them and opens either again through a `show-tour` event. Their pictures are

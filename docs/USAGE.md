@@ -133,9 +133,12 @@ After that, the link opens the setting. **Stop finding at this
 many areas** stops Meowcal Sub adding areas once the session has that many,
 counting the ones you drew: 1 to 6 or **No limit**, 2 by default.
 
-After the first session that translated a line, Home opens a second introduction once.
-It is about several subtitle areas: adding one, showing translations together, and
-moving, resizing or removing an area. Watch either introduction again at any time under
+After the first session that translated a line, Home opens an introduction about several
+subtitle areas: adding one, showing translations together, and moving, resizing or
+removing an area. When you close it, the introduction about finding subtitles
+automatically follows. If you closed Meowcal Sub before you returned to Home, they open
+at the next start. Each opens by itself only once, and one that you have already seen
+does not open again. Watch either introduction again at any time under
 **Settings** → **Help**.
 
 When areas from your previous session exist for this display, a quieter button,

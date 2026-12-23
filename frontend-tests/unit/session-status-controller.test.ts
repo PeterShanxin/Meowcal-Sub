@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionStatusController } from "../../src/ui/session-status-controller";
 import { ListenerGroup } from "../../src/ui/listener-group";
 import type { UiSnapshot } from "../../src/ui/contracts";
+import { TRANSLATED_KEY } from "../../src/ui/feature-tour-state";
 
 function harness() {
   const listeners = new Map<string, (event: { payload: unknown }) => void>();
@@ -73,18 +74,21 @@ describe("session status reports", () => {
     expect(app.publish).not.toHaveBeenCalled();
   });
 
-  it("reports the first translated line once, and nothing about other updates", async () => {
+  it("remembers a translated line, and nothing about other updates", async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    });
     const app = harness();
     await app.controller.listen();
     app.emit("translation-update", null);
     app.emit("translation-update", { sessionId: 1, displayState: "noSubtitleText" });
     app.emit("translation-update", { sessionId: 1, displayState: "sourceOnly" });
+    expect(stored.has(TRANSLATED_KEY)).toBe(false);
+    app.emit("translation-update", { sessionId: 1, displayState: "translated" });
+    expect(stored.get(TRANSLATED_KEY)).toBe("1");
     expect(app.publish).not.toHaveBeenCalled();
-    app.emit("translation-update", { sessionId: 1, displayState: "translated" });
-    app.emit("translation-update", { sessionId: 1, displayState: "translated" });
-    expect(app.publish).toHaveBeenCalledTimes(1);
-    app.emit("translation-exited", { returnHome: true });
-    expect(app.current()).toMatchObject({ translated: true, running: false });
   });
 
   it("rejects older sessions, repeated reports and older capture results", async () => {

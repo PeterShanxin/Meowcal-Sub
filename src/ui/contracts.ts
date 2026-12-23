@@ -176,8 +176,6 @@ export interface UiSnapshot {
   ocrLanguages: ReadonlySet<string>;
   damagedPacks?: ReadonlySet<string>;
   running: boolean;
-  /** A session has shown a translated line since the app started. */
-  translated?: boolean;
   error: string | null;
   captureFault?: { message: string; code: string; token?: string };
   notice: string | null;

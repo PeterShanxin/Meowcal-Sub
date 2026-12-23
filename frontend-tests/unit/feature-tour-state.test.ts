@@ -1,12 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { UiSnapshot } from "../../src/ui/contracts";
-import { TOUR_KEYS, areasTourDue, completeTour, tourSeen } from "../../src/ui/feature-tour-state";
+import {
+  TOUR_KEYS,
+  TRANSLATED_KEY,
+  completeTour,
+  dueTour,
+  recordTranslation,
+  tourSeen,
+} from "../../src/ui/feature-tour-state";
 import { SETUP_DONE_KEY } from "../../src/ui/setup-plan";
 
 let stored: Map<string, string>;
 
 beforeEach(() => {
-  stored = new Map([[SETUP_DONE_KEY, "true"]]);
+  stored = new Map([
+    [SETUP_DONE_KEY, "true"],
+    [TRANSLATED_KEY, "1"],
+  ]);
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => void stored.set(key, value),
@@ -22,20 +32,29 @@ const snapshot = (patch: Partial<UiSnapshot> = {}) =>
     running: false,
     busy: "idle",
     error: null,
-    translated: true,
     ...patch,
   }) as UiSnapshot;
 
 it("offers nothing until a line has been translated", () => {
-  expect(areasTourDue(snapshot({ translated: undefined }))).toBe(false);
-  expect(areasTourDue(snapshot())).toBe(true);
+  stored.delete(TRANSLATED_KEY);
+  expect(dueTour(snapshot())).toBeNull();
+  recordTranslation();
+  expect(dueTour(snapshot())).toBe("areas");
 });
 
-it("offers the areas tour once and never the finding tour", () => {
+it("offers each tour once, areas first", () => {
   completeTour("areas");
   expect(stored.get(TOUR_KEYS.areas)).toBe("1");
-  expect(tourSeen("find")).toBe(false);
-  expect(areasTourDue(snapshot())).toBe(false);
+  expect(dueTour(snapshot())).toBe("find");
+  completeTour("find");
+  expect(dueTour(snapshot())).toBeNull();
+});
+
+it("leaves out the finding tour that the user already opened from Home", () => {
+  completeTour("find");
+  expect(dueTour(snapshot())).toBe("areas");
+  completeTour("areas");
+  expect(dueTour(snapshot())).toBeNull();
 });
 
 it.each([
@@ -45,12 +64,12 @@ it.each([
   { settingsRead: "loading" },
   { error: "Translation stopped unexpectedly. Select the subtitle area to start again." },
 ] satisfies Partial<UiSnapshot>[])("waits while something else has the user: %j", (patch) => {
-  expect(areasTourDue(snapshot(patch))).toBe(false);
+  expect(dueTour(snapshot(patch))).toBeNull();
 });
 
 it("waits for setup", () => {
-  stored.clear();
-  expect(areasTourDue(snapshot())).toBe(false);
+  stored.delete(SETUP_DONE_KEY);
+  expect(dueTour(snapshot())).toBeNull();
 });
 
 it("knows a tour that an earlier version recorded", () => {
@@ -58,4 +77,5 @@ it("knows a tour that an earlier version recorded", () => {
   stored.set("meowcal.featureTour.findSubtitles.v1", "1");
   expect(tourSeen("areas")).toBe(true);
   expect(tourSeen("find")).toBe(true);
+  expect(dueTour(snapshot())).toBeNull();
 });

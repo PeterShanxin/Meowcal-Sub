@@ -51,13 +51,19 @@ export class FeatureTour extends LitElement {
     this.querySelector<HTMLElement>(".primary-button")?.focus();
   }
 
-  private finish(enable: boolean) {
+  /** Seen before it closes: Home may update before the dialog reports the close. */
+  private close() {
+    completeTour(this.tour);
     this.dialog.close();
+  }
+
+  private finish(enable: boolean) {
+    this.close();
     if (enable) this.onEnable();
   }
 
   private skip() {
-    this.dialog.close();
+    this.close();
     this.onSkip?.();
   }
 
@@ -70,7 +76,10 @@ export class FeatureTour extends LitElement {
       class="feedback-confirm feature-tour"
       aria-labelledby="feature-tour-title"
       aria-describedby="feature-tour-body"
-      @close=${() => completeTour(this.tour)}
+      @close=${() => {
+        completeTour(this.tour);
+        this.dispatchEvent(new Event("tour-closed"));
+      }}
     >
       <header class="feedback-header">
         <h2 id="feature-tour-title">

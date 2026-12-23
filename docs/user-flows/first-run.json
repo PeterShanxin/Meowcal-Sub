@@ -629,8 +629,8 @@
         "zh": "自动找字幕介绍，第 1 页"
       },
       "note": {
-        "en": "Opens the first time the user asks for automatic finding. Later the link goes straight to the setting.",
-        "zh": "第一次点「试试自动找字幕」才打开，以后再点会直接进设置。"
+        "en": "Opens the first time the user asks for automatic finding, or by itself after the areas tour, once. Later the link goes straight to the setting.",
+        "zh": "第一次点「试试自动找字幕」时打开，或者跟在区域介绍后面自动弹一次。以后再点会直接进设置。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -951,8 +951,8 @@
         "zh": "区域介绍，第 1 页：加一个区域"
       },
       "note": {
-        "en": "Opens once by itself, after a session that translated a line.",
-        "zh": "翻出过译文，停止翻译以后，才自动打开一次。"
+        "en": "Opens once by itself on Home after the first translated line, or at the next start if the app was closed first.",
+        "zh": "第一次翻出译文、回到首页时，自动打开一次。没回首页就关掉应用，下次启动再打开。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -979,8 +979,8 @@
         "zh": "区域介绍，第 3 页：调整区域"
       },
       "note": {
-        "en": "Settings, Help shows the tour again.",
-        "zh": "之后可以在「设置」的「帮助」里再看。"
+        "en": "Closing this tour opens the one about automatic finding, unless the user has seen it.",
+        "zh": "关掉这个介绍，会接着弹自动找字幕的介绍；看过的不再弹。"
       },
       "shot": "app",
       "code": ["src/ui/feature-tour-steps.ts", "src/ui/feature-tour.ts"]
@@ -1954,7 +1954,7 @@
     },
     {
       "from": "tour-areas-3",
-      "to": "home",
+      "to": "tour-find-1",
       "kind": "link",
       "when": {
         "en": "Clicks Done",
@@ -1963,7 +1963,7 @@
     },
     {
       "from": "tour-areas-1",
-      "to": "home",
+      "to": "tour-find-1",
       "kind": "link",
       "when": {
         "en": "Clicks Skip",

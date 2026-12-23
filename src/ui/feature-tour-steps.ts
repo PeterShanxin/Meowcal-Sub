@@ -11,7 +11,8 @@ export interface TourStep {
 }
 
 /**
- * Each tour teaches one thing and can be opened again from Settings.
+ * Each tour teaches one thing and can be opened again from Settings. They are
+ * offered in this order: areas come first, because finding builds on them.
  */
 export const tours: Record<TourName, readonly TourStep[]> = {
   areas: [

@@ -15,7 +15,7 @@ import { settingsActions } from "./settings-actions";
 import { renderAccelerationOffer } from "./acceleration-offer";
 import "./feature-tour";
 import type { FeatureTour } from "./feature-tour";
-import { areasTourDue, tourSeen, type TourName } from "./feature-tour-state";
+import { dueTour, tourSeen, type TourName } from "./feature-tour-state";
 import { renderSettings } from "./settings-view";
 import { isUpdateAvailable } from "./update-state";
 import type { SettingsSection } from "./settings-sections";
@@ -42,7 +42,6 @@ export class MeowcalApp extends LitElement {
   @state() private settingsSection: SettingsSection = "general";
   @state() private retryingSettings = false;
   private editingFeedback = false;
-  private areasTourOffered = false;
   private fault: {
     code: string;
     identity: string;
@@ -87,12 +86,10 @@ export class MeowcalApp extends LitElement {
     return this.querySelector<FeatureTour>("meowcal-feature-tour");
   }
 
-  private offerAreasTour(): void {
-    if (this.areasTourOffered || !areasTourDue(this.snapshot)) return;
-    // Another dialog already has the user. Try again after the next update.
-    if (this.querySelector("dialog[open]")) return;
-    this.areasTourOffered = true;
-    void this.tour?.open("areas");
+  /** Runs after every update and when a tour closes, so a second due tour follows the first. */
+  private offerTour(): void {
+    const due = dueTour(this.snapshot);
+    if (due && !this.querySelector("dialog[open]")) void this.tour?.open(due);
   }
 
   /** The first press explains finding and offers it; later ones open its setting. */
@@ -116,7 +113,7 @@ export class MeowcalApp extends LitElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
-    this.offerAreasTour();
+    this.offerTour();
     const offer = this.querySelector<HTMLDialogElement>("#acceleration-offer");
     if (offer && this.snapshot.accelerationOffer !== undefined && !offer.open) offer.showModal();
     else if (offer?.open && this.snapshot.accelerationOffer === undefined) offer.close();
@@ -379,6 +376,7 @@ export class MeowcalApp extends LitElement {
       ></meowcal-repair>
       <meowcal-feature-tour
         .finding=${this.snapshot.settings.findSubtitles}
+        @tour-closed=${() => this.offerTour()}
         .onEnable=${() => void this.controller.updatePreference("findSubtitles", true)}
       ></meowcal-feature-tour>
       <meowcal-feedback
