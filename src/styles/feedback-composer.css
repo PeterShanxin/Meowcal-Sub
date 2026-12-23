@@ -262,6 +262,29 @@
   color: var(--text-2);
   font-size: 12px;
 }
+.feedback-draft-notice {
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  outline-offset: -2px;
+}
+.feedback-draft-notice p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 18px;
+}
+.feedback-draft-notice p + p {
+  padding-top: 0;
+}
+.feedback-draft-notice .failed {
+  color: var(--danger);
+}
+.feedback-draft-notice button {
+  margin-left: auto;
+  flex: none;
+}
 .feedback-confirm-status .sr-only {
   position: absolute;
   width: 1px;

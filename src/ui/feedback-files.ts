@@ -1,6 +1,8 @@
 import { t } from "../i18n";
+import { sha256 } from "./feedback-digest";
 
 const mib = 1024 * 1024;
+
 export interface DraftFile {
   id: number;
   /** SHA-256 of the original, so that the same file added again is the same content. */
@@ -26,10 +28,9 @@ export async function freeze(file: File) {
   } catch {
     throw Error("FEEDBACK_FILE_READ");
   }
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return {
     original: new File([bytes], file.name, { type: file.type }),
-    digest: Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join(""),
+    digest: await sha256(bytes),
   };
 }
 
@@ -114,11 +115,9 @@ export function limits(files: DraftFile[], referenced: Set<number>, diagnostics:
 export async function packReport(
   request: Record<string, unknown>,
   description: string,
-  publicFiles: DraftFile[],
-  privateFiles: DraftFile[],
+  publicFiles: File[],
+  privateFiles: File[],
 ) {
-  const publicBytes = publicFiles.map((f) => f.publicFile!);
-  const privateBytes = privateFiles.map((f) => f.original);
   const meta = (f: File) => ({
     name: f.name,
     type: f.type || "application/octet-stream",
@@ -128,13 +127,13 @@ export async function packReport(
     JSON.stringify({
       ...request,
       description,
-      files: publicBytes.map(meta),
-      privateFiles: privateBytes.map(meta),
+      files: publicFiles.map(meta),
+      privateFiles: privateFiles.map(meta),
     }),
   );
   const length = new ArrayBuffer(4);
   new DataView(length).setUint32(0, header.length);
-  return new Blob([length, header, ...publicBytes, ...privateBytes]).arrayBuffer();
+  return new Blob([length, header, ...publicFiles, ...privateFiles]).arrayBuffer();
 }
 
 export function screenshotAlt(n: number) {

@@ -26,6 +26,30 @@ struct FeedbackRequest {
     public_report: PublicReport,
     files: Vec<payload::FileMeta>,
     private_files: Vec<payload::FileMeta>,
+    #[serde(default)]
+    resend: Option<Resend>,
+}
+
+/// An unconfirmed report from before the app closed. Its public part is sent unchanged,
+/// so that the receiver recognizes it. Its diagnostics were never saved.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Resend {
+    /// The app version that sent it first.
+    version: String,
+    /// The encrypted items that its public part counts.
+    encrypted: usize,
+}
+
+impl Resend {
+    fn valid(&self, request: &FeedbackRequest) -> bool {
+        let number =
+            |part: &str| (1..=4).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit());
+        self.version.split('.').count() == 3
+            && self.version.split('.').all(number)
+            && request.material_ids.is_empty()
+            && self.encrypted >= request.private_files.len()
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -36,6 +60,11 @@ struct PublicReport {
 }
 
 impl FeedbackRequest {
+    fn version(&self) -> &str {
+        let resend = self.resend.as_ref();
+        resend.map_or(env!("CARGO_PKG_VERSION"), |resend| &resend.version)
+    }
+
     fn validate(&self) -> Result<(), String> {
         if !valid_category(&self.category)
             || self.request_id.get_version() != Some(uuid::Version::Random)
@@ -45,6 +74,7 @@ impl FeedbackRequest {
             || self.material_ids.len() > 32
             || self.snapshot_id.len() > 100
             || self.material_ids.iter().any(|s| s.len() > 128)
+            || self.resend.as_ref().is_some_and(|r| !r.valid(self))
         {
             return Err(INVALID.into());
         }
@@ -107,20 +137,16 @@ async fn deliver(window: &tauri::WebviewWindow, bytes: Vec<u8>) -> Result<Receip
         receiver_origin(),
         option_env!("MEOWCAL_FEEDBACK_RECIPIENT").unwrap_or_default(),
     )?;
-    let (id, category, title, payload) = tokio::task::spawn_blocking(move || {
+    let (req, payload) = tokio::task::spawn_blocking(move || {
         let (req, data) = payload::decode(&bytes)?;
         let payload = payload::build(&req, data, &destination.recipient)?;
-        Ok::<_, String>((
-            req.request_id,
-            req.category,
-            req.public_report.title,
-            payload,
-        ))
+        Ok::<_, String>((req, payload))
     })
     .await
     .map_err(|_| "FEEDBACK_ENCRYPTION")??;
     let timeout = upload_timeout(payload.len());
-    let mut receipt = upload(destination.endpoint, id, &category, payload, timeout).await?;
+    let mut receipt = upload(destination.endpoint, &req, payload, timeout).await?;
+    let (title, category) = (req.public_report.title, req.category);
     receipt.saved_to_history = history::record(window, receipt.issue_number, title, category)
         .await
         .is_ok();

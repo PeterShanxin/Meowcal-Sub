@@ -4,14 +4,15 @@ import {
   screenshotAlt,
   validateName,
   freeze,
-  packReport,
   type DraftFile,
 } from "./feedback-files";
 import { checkedDescription } from "./feedback-issue-length";
 import { parseBody } from "./feedback-markdown";
 import type { FeedbackPreview, FeedbackType } from "./feedback-model";
-import type { Receipt } from "./feedback-delivery";
-import { Attempts, type Attempt, type Report } from "./feedback-posting";
+import { Attempts } from "./feedback-posting";
+import { removeImageReference } from "./feedback-references";
+import { Report } from "./feedback-report";
+import type { DraftSnapshot, RestoredDraft } from "./feedback-draft-store";
 
 export class FeedbackDraft {
   type: FeedbackType | "";
@@ -20,9 +21,12 @@ export class FeedbackDraft {
   basic = true;
   files: DraftFile[] = [];
   selected = new Set<string>();
-  private attempts = new Attempts();
+  /** The runtime record is selected until the reporter clears it. */
+  private runtime = true;
   private nextId = 0;
   private screenshots = 0;
+  private attempts = new Attempts<Report>();
+  private restored: Report[] = [];
   private disposed = false;
   private parsedBody = parseBody("");
   private parsedText = "";
@@ -41,14 +45,26 @@ export class FeedbackDraft {
   get encrypted() {
     return this.selected.size + this.files.filter((f) => f.encrypted).length;
   }
-  get publicCounts() {
-    const active = this.files.filter(
-      (f) => !f.encrypted && (!f.inline || this.parsed.referenced.has(f.id)),
-    );
-    const images = active.filter(
-      (f) => f.publicFile?.type.startsWith("image/") && this.parsed.embedded.has(f.id),
-    ).length;
-    return { images, files: active.length - images };
+  /** The files that a post includes, and those that the reporter can still toggle or remove. */
+  get kept() {
+    return this.files.filter((f) => !f.inline || this.parsed.referenced.has(f.id));
+  }
+  get empty() {
+    return !(this.title.trim() || this.body.trim() || this.kept.length || this.unsettled.length);
+  }
+  /** The reports whose outcome is not known, oldest first. */
+  get unsettled() {
+    const reports = this.reports.filter((r) => r.unsettled);
+    // The one on its way is the newest.
+    return [...reports.filter((r) => !r.sending), ...reports.filter((r) => r.sending)];
+  }
+  private get reports() {
+    return [...this.restored, ...this.attempts.all];
+  }
+  /** The report to tell the reporter about beside the draft. */
+  get notable() {
+    const { unsettled, reports } = this;
+    return unsettled.filter((r) => r.unconfirmed).at(-1) ?? reports.filter((r) => r.receipt).at(-1);
   }
   dispose() {
     this.disposed = true;
@@ -63,6 +79,7 @@ export class FeedbackDraft {
     const next = new Set(this.selected);
     if (on) next.add(id);
     else next.delete(id);
+    if (id === "runtime") this.runtime = on;
     limits(this.files, this.parsed.referenced, next.size);
     this.selected = next;
   }
@@ -116,36 +133,118 @@ export class FeedbackDraft {
       description: checkedDescription(this, plan.publicFiles, preview),
     };
   }
-  /** The current content, frozen for sending. */
-  report(preview: FeedbackPreview): Report {
+  /** Select the default diagnostics. */
+  begin(preview: FeedbackPreview) {
+    const runtime = preview.materials.filter((item) => item.kind === "runtime" && this.runtime);
+    this.selected = new Set(runtime.map((item) => item.id));
+  }
+  private get diagnostics() {
+    return [...this.selected].sort();
+  }
+  private content(preview: FeedbackPreview) {
     const { publicFiles, privateFiles, description } = this.check(preview);
     const identity = (f: DraftFile) => [f.digest, f.original.name];
-    const attempt = this.attempts.of([
-      this.type,
-      this.title.trim(),
-      description,
-      this.basic,
-      publicFiles.map(identity),
-      privateFiles.map(identity),
-      [...this.selected].sort(),
-    ]);
-    const request = {
-      requestId: attempt.requestId,
-      snapshotId: preview.snapshotId,
-      type: this.type,
-      publicReport: { title: this.title.trim(), basic: this.basic },
-      materialIds: [...this.selected],
-    };
-    let packed: Promise<ArrayBuffer> | undefined;
+    const { type, basic } = this;
+    const title = this.title.trim();
+    const files = [publicFiles.map(identity), privateFiles.map(identity)];
     return {
-      attempt,
-      send: async () => {
-        packed ??= packReport(request, description, publicFiles, privateFiles);
-        return window.TauriBridge.invoke<Receipt>("feedback_send", await packed);
-      },
+      draft: JSON.stringify([type, title, description, basic, ...files]),
+      type,
+      title,
+      description,
+      basic,
+      publicFiles: publicFiles.map((f) => f.publicFile!),
+      privateFiles: privateFiles.map((f) => f.original),
     };
   }
-  refuse(attempt: Attempt) {
-    this.attempts.refuse(attempt);
+  /** Its diagnostics were not saved, so a report from before a restart matches by the rest. */
+  private fromBefore(draft: string) {
+    return this.restored.filter((r) => r.identity.draft === draft).at(-1);
+  }
+  /** The report of the current content, frozen for sending. */
+  report(preview: FeedbackPreview): Report {
+    const { draft, ...content } = this.content(preview);
+    const restored = this.fromBefore(draft);
+    if (restored) {
+      restored.complete(content);
+      return restored;
+    }
+    const { version, snapshotId } = preview;
+    return this.attempts.of([draft, this.diagnostics], () => {
+      const identity = {
+        requestId: crypto.randomUUID(),
+        draft,
+        version,
+        encrypted: this.encrypted,
+      };
+      return new Report(identity, content, { snapshotId, materialIds: [...this.selected] });
+    });
+  }
+  /** Whether the draft still has the content of this report. */
+  matches(report: Report, preview: FeedbackPreview) {
+    try {
+      const { draft } = this.content(preview);
+      return (this.fromBefore(draft) ?? this.attempts.find([draft, this.diagnostics])) === report;
+    } catch {
+      return false;
+    }
+  }
+  /** Whether the content as it is now is posted. */
+  settled(preview: FeedbackPreview) {
+    return this.reports.some((r) => r.receipt && this.matches(r, preview));
+  }
+  refuse(report: Report) {
+    this.restored = this.restored.filter((r) => r !== report);
+    this.attempts.refuse(report);
+  }
+  /** The draft as it is now, for saving. */
+  snapshot(): DraftSnapshot {
+    const { type, title, body, basic, runtime, nextId, screenshots } = this;
+    const diagnostics = this.diagnostics.some((id) => id !== "runtime");
+    return {
+      fields: { type, title, body, basic, runtime, diagnostics, nextId, screenshots },
+      files: this.kept,
+      reports: [...this.reports.filter((r) => r.receipt), ...this.unsettled].map((r) => r.record),
+    };
+  }
+  /** Take over a saved draft. Returns the names of files that could not be read. */
+  async restore({ fields, files, reports }: RestoredDraft) {
+    const missing: string[] = [];
+    const restored: DraftFile[] = [];
+    let { body } = fields;
+    for (const { original, name, ...file } of files) {
+      const { inline, encrypted } = file;
+      try {
+        if (!original) throw Error("FEEDBACK_FILE_READ");
+        const publicFile = inline ? original : encrypted ? undefined : await publicCopy(original);
+        restored.push({ ...file, original, publicFile });
+      } catch {
+        missing.push(name);
+        for (let next = ""; inline && next !== body;) {
+          next = body;
+          body = removeImageReference(body, file.id, 0);
+        }
+      }
+    }
+    if (this.disposed) return missing;
+    for (const f of restored)
+      if (f.publicFile?.type.startsWith("image/")) f.url = URL.createObjectURL(f.publicFile);
+    this.type = (fields.type as FeedbackType | "") || this.type;
+    this.title = fields.title;
+    this.body = body;
+    this.basic = fields.basic;
+    this.runtime = fields.runtime;
+    this.nextId = fields.nextId;
+    this.screenshots = fields.screenshots;
+    // The same screenshot added again gets the same name, so the draft matches its report.
+    while (missing.includes(`screenshot-${this.screenshots}.png`)) this.screenshots--;
+    this.files = restored;
+    this.restored = reports.map(({ identity, content, receipt }) => {
+      const report = new Report(identity, content);
+      report.unconfirmed = true;
+      report.receipt = receipt;
+      return report;
+    });
+    return missing;
   }
 }

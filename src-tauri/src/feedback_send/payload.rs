@@ -9,6 +9,8 @@ const PUBLIC_LIMIT: usize = 20 << 20;
 const FILE_LIMIT: usize = 10 << 20;
 const IPC_HEADER_LIMIT: usize = 128 << 10;
 pub(super) const IPC_LIMIT: usize = 4 + IPC_HEADER_LIMIT + ARCHIVE_LIMIT + PUBLIC_LIMIT;
+const NOT_SAVED: &str = "This report was sent again after the app had closed. \
+    Some encrypted items were not saved with the draft and are missing here.\n";
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -147,7 +149,8 @@ pub(super) fn build(
     data: &[u8],
     recipient: &Recipient,
 ) -> Result<Vec<u8>, String> {
-    let encrypted = req.material_ids.len() + req.private_files.len();
+    let kept = req.material_ids.len() + req.private_files.len();
+    let encrypted = req.resend.as_ref().map_or(kept, |resend| resend.encrypted);
     if encrypted > 64 {
         return Err("FEEDBACK_PRIVATE_COUNT".into());
     }
@@ -174,7 +177,10 @@ pub(super) fn build(
         return Err(LARGE.into());
     }
     let ciphertext = if encrypted > 0 {
-        let selected = if req.material_ids.is_empty() {
+        let selected = if encrypted > kept {
+            // The receiver uses this archive only if the first one never arrived.
+            vec![("items-not-saved.txt".into(), NOT_SAVED.into())]
+        } else if req.material_ids.is_empty() {
             vec![]
         } else {
             crate::feedback::selected_files(&req.snapshot_id, &req.material_ids)?

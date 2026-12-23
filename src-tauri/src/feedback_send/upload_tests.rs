@@ -1,7 +1,8 @@
 use super::*;
-use crate::feedback_send::tests::{serve, TIMEOUT};
+use crate::feedback_send::tests::{report, serve, TIMEOUT};
 use axum::{routing::post, Router};
 use serde_json::json;
+use uuid::Uuid;
 
 #[test]
 fn upload_budget_allows_a_full_report_on_a_512_kibibit_uplink() {
@@ -11,7 +12,7 @@ fn upload_budget_allows_a_full_report_on_a_512_kibibit_uplink() {
 }
 
 async fn send(url: Url) -> Result<Receipt, SendError> {
-    upload(url, Uuid::new_v4(), "other", vec![1], TIMEOUT).await
+    upload(url, &report(Uuid::new_v4()), vec![1], TIMEOUT).await
 }
 
 async fn upload_error(
@@ -109,7 +110,7 @@ async fn a_timeout_after_connecting_is_unconfirmed() {
     let app = Router::new().route("/v3/reports", post(std::future::pending::<()>));
     let (url, server) = serve(app).await;
     let limit = Duration::from_millis(200);
-    let result = upload(url, Uuid::new_v4(), "other", vec![1], limit).await;
+    let result = upload(url, &report(Uuid::new_v4()), vec![1], limit).await;
     assert_eq!(result.err(), Some(PENDING.into()));
     server.abort();
 }

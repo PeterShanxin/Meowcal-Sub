@@ -29,6 +29,8 @@
     "src/ui/engine-status-controller.ts",
     "src/ui/error-copy.ts",
     "src/ui/feedback-delivery.ts",
+    "src/ui/feedback-digest.ts",
+    "src/ui/feedback-draft-store.ts",
     "src/ui/feedback-errors.ts",
     "src/ui/feedback-posting.ts",
     "src/ui/feedback-wire-markdown.ts",

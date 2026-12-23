@@ -12,40 +12,41 @@ afterEach(() => vi.useRealTimers());
 /** A draft whose sends take the replies in order. */
 function open(replies: unknown[]) {
   const draft = { body: "Fictional body", invalid: false };
-  const attempts = new Attempts();
+  const attempts = new Attempts<Attempt & { id: string }>();
   const sent: Array<{ id: string; body: string }> = [];
   const source = {
     report: () => {
       if (draft.invalid) throw Error("FEEDBACK_REFERENCE");
       const { body } = draft;
-      const attempt = attempts.of([body]);
-      return {
-        attempt,
-        send: async () => {
-          sent.push({ id: attempt.requestId, body });
+      return attempts.of([body], () => {
+        const id = crypto.randomUUID();
+        const send = async () => {
+          sent.push({ id, body });
           const reply = await replies[sent.length - 1];
           if (typeof reply === "number") return receipt(reply);
           throw reply;
-        },
-      };
+        };
+        return { id, sending: false, unconfirmed: false, send };
+      });
     },
     refuse: (attempt: Attempt) => attempts.refuse(attempt),
   };
   const focus = vi.fn();
+  const hooks = { focus, save: vi.fn(() => Promise.resolve()), posted: vi.fn(), received: vi.fn() };
   const host = {
     addController: vi.fn(),
     removeController: vi.fn(),
     requestUpdate: vi.fn(),
     updateComplete: Promise.resolve(true),
   };
-  const posting = new FeedbackPosting(host, focus);
+  const posting = new FeedbackPosting<Attempt & { id: string }>(host, hooks);
   const post = async () => {
     posting.review(source);
     const done = posting.post();
     await vi.runAllTimersAsync();
     await done;
   };
-  return { draft, sent, posting, post, source, focus };
+  return { draft, sent, posting, post, source, focus, hooks };
 }
 
 /** A send that is answered later. */
@@ -207,5 +208,82 @@ describe("feedback posting", () => {
     await post();
     expect(posting.receipt).toBeNull();
     expect(posting.state).toBe("unconfirmed");
+  });
+
+  it("saves that a try is on its way before anything is sent", async () => {
+    const { sent, posting, source, hooks } = open([{ code: "FEEDBACK_NOT_CONFIGURED" }]);
+    const saved: unknown[] = [];
+    hooks.save.mockImplementation(async () => {
+      const { sending, unconfirmed } = source.report();
+      saved.push({ sending, unconfirmed, sent: sent.length });
+    });
+    posting.review(source);
+    await posting.post();
+    expect(saved).toEqual([
+      { sending: true, unconfirmed: false, sent: 0 },
+      { sending: false, unconfirmed: false, sent: 1 },
+    ]);
+    expect(hooks.posted).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when the wait ends before the draft is saved", async () => {
+    const { sent, posting, source, hooks } = open([482]);
+    let finish!: () => void;
+    hooks.save.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    posting.review(source);
+    const done = posting.post();
+    posting.stop();
+    await done;
+    finish();
+    await vi.runAllTimersAsync();
+    expect(sent).toHaveLength(0);
+    expect(posting.state).toBe("ready");
+    expect(source.report().sending).toBe(false);
+  });
+
+  it("leaves the focus alone when an earlier version answers while the reporter writes", async () => {
+    const { reply, answer } = held();
+    const { posting, source, focus } = open([reply]);
+    const earlier = source.report();
+    posting.review({ ...source, report: () => earlier, earlier: true });
+    const done = posting.post();
+    await vi.advanceTimersByTimeAsync(10);
+    posting.cancel();
+    await done;
+    focus.mockClear();
+    answer(482);
+    await vi.runAllTimersAsync();
+    expect(earlier.receipt).toEqual(receipt(482));
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it("keeps the draft when an earlier version turns out to be posted", async () => {
+    const { draft, posting, post, source, hooks, focus } = open([...lost(4), 482]);
+    await post();
+    posting.cancel();
+    const earlier = source.report();
+    draft.body = "A revised body";
+    posting.review({ ...source, report: () => earlier, earlier: true });
+    expect(posting.state).toBe("unconfirmed");
+    await posting.post();
+    expect(posting.receipt).toBeNull();
+    expect(posting.confirming).toBe(false);
+    expect(earlier.receipt).toEqual(receipt(482));
+    expect(hooks.posted).not.toHaveBeenCalled();
+    expect(focus).toHaveBeenLastCalledWith("earlier");
+  });
+
+  it("ends the check of an earlier version that was not posted", async () => {
+    const { draft, posting, post, source } = open([...lost(4), { code: "FEEDBACK_DRAFT_EXPIRED" }]);
+    await post();
+    posting.cancel();
+    const earlier = source.report();
+    draft.body = "A revised body";
+    posting.review({ ...source, report: () => earlier, earlier: true });
+    await posting.post();
+    expect(posting.state).toBe("refused");
+    expect(posting.message).toBe("The earlier version was not posted.");
+    draft.body = "Fictional body";
+    expect(source.report()).not.toBe(earlier);
   });
 });

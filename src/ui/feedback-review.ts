@@ -5,6 +5,7 @@ import type { FeedbackDraft } from "./feedback-draft";
 import { renderMarkdown, publicText } from "./feedback-markdown";
 import { feedbackTypes } from "./feedback-model";
 import type { PostState } from "./feedback-posting";
+import type { Report } from "./feedback-report";
 import { icon } from "./icons";
 
 const publicHeading = "Public · how it will look on GitHub";
@@ -48,9 +49,8 @@ export function renderPreview(
 }
 
 interface Confirm {
-  images: number;
-  files: number;
-  encrypted: number;
+  report: Report;
+  earlier: boolean;
   state: PostState;
   message: string;
   cancel(): void;
@@ -59,7 +59,9 @@ interface Confirm {
 }
 
 export function renderConfirm(v: Confirm) {
-  const { images, files, encrypted, state } = v;
+  const { report, state } = v;
+  const { images, files } = report.publicCounts;
+  const { encrypted } = report.identity;
   const checking = state === "checking";
   const sending = state === "sending" || state === "retrying" || checking;
   const answered = ["unconfirmed", "failed", "refused"].includes(state);
@@ -82,10 +84,20 @@ export function renderConfirm(v: Confirm) {
   >
     <header class="feedback-header">
       <span class="feedback-header-icon">${icon("feedback")}</span>
-      <h2 id="feedback-confirm-title">${t("Post this feedback?")}</h2>
+      <h2 id="feedback-confirm-title">
+        ${t(v.earlier ? "Try the earlier version again?" : "Post this feedback?")}
+      </h2>
     </header>
     <div class="feedback-confirm-body">
-      <p>${t("Your title and body will be public on GitHub.")}</p>
+      <p>
+        ${
+          v.earlier
+            ? t("If “{title}” did not arrive, it is posted now with its earlier text.", {
+                title: publicText(report.content.title),
+              })
+            : t("Your title and body will be public on GitHub.")
+        }
+      </p>
       ${
         images || files
           ? html`<ul class="feedback-confirm-chips">

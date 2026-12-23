@@ -177,6 +177,13 @@ async function captureViews(page, configFile) {
   await expect(dialog.getByRole("heading", { name: "公开 · GitHub 上的显示效果" })).toBeVisible();
   await expect(dialog.getByText(new RegExp(version.replaceAll(".", "\\.")))).toBeVisible();
   await screenshot("03-feedback.png");
+  // The draft comes back from its protected file.
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await entry.click();
+  await expect(dialog.getByText("已恢复上次没发布的草稿。")).toBeVisible();
+  await expect(dialog.getByLabel("问题标题")).toHaveValue("调整字幕停留时间");
+  await screenshot("11-restored-draft.png");
   await dialog.getByRole("button", { name: "发布到 GitHub" }).click();
   const confirm = page.getByRole("dialog", { name: "发布这条反馈？" });
   await expect(confirm.getByRole("button", { name: "发布", exact: true })).toBeEnabled();
@@ -187,6 +194,10 @@ async function captureViews(page, configFile) {
   await confirm.getByRole("button", { name: "停止", exact: true }).click();
   await expect(confirm.getByRole("alert")).toHaveText(/^没能确认/);
   await screenshot("07-unconfirmed.png");
+  await confirm.getByRole("button", { name: "返回", exact: true }).click();
+  await expect(dialog.getByText("没能确认这条反馈是否已发布。")).toBeVisible();
+  await screenshot("12-unconfirmed-draft.png");
+  await dialog.getByRole("button", { name: "发布到 GitHub" }).click();
   await replyInPage(page, { issueNumber: 482, savedToHistory: true });
   await confirm.getByRole("button", { name: "重试", exact: true }).click();
   await expect(dialog.getByText("已发布为工单 #482")).toBeVisible();

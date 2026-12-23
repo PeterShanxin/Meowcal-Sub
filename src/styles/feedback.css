@@ -244,10 +244,14 @@
 .feedback-footer-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
-.feedback-footer-row .feedback-send {
+.feedback-footer-row .feedback-basic {
+  margin-right: auto;
+}
+.feedback-footer-row button {
   flex: none;
 }
 .feedback-error-text {

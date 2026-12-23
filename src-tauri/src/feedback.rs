@@ -1,6 +1,8 @@
 //! Immutable, locally previewed feedback snapshots. Only the main webview can request them.
 pub mod attachment;
+pub mod draft;
 pub mod history;
+mod protect;
 pub(crate) mod runtime;
 pub(crate) mod session_log;
 pub(crate) mod trace;

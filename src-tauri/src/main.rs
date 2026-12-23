@@ -76,6 +76,9 @@ fn main() {
             meowcal_sub::runtime_diagnostics::usage::usage_choose,
             meowcal_sub::runtime_diagnostics::usage::usage_preview,
             meowcal_sub::feedback::attachment::feedback_pick_attachment,
+            meowcal_sub::feedback::draft::feedback_draft_load,
+            meowcal_sub::feedback::draft::feedback_draft_save,
+            meowcal_sub::feedback::draft::feedback_draft_discard,
             meowcal_sub::feedback::history::feedback_history_list,
             meowcal_sub::feedback::history::feedback_history_remove,
             meowcal_sub::automatic_profile::automatic_profile,
@@ -207,6 +210,7 @@ fn main() {
             );
             app.state::<AppState>().startup_gate.mark_ready();
             meowcal_sub::runtime_diagnostics::usage::start(app.handle());
+            meowcal_sub::feedback::draft::start(app.handle());
 
             // Overlay liveness listeners: the frontend announces readiness and
             // heartbeats; the timestamps drive bounded recovery in

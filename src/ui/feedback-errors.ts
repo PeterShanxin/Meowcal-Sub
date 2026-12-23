@@ -13,6 +13,7 @@ const feedbackErrors: Record<string, string> = {
   FEEDBACK_DRAFT_EXPIRED: "The earlier upload expired and was not posted. Try again.",
   FEEDBACK_PENDING:
     "Could not confirm whether your feedback was posted. Trying again will not post it twice.",
+  FEEDBACK_EARLIER_NOT_POSTED: "The earlier version was not posted.",
   FEEDBACK_FILE_NAME: "Use a filename of up to 120 characters without path or control characters.",
   FEEDBACK_FILE_TYPE: "Could not prepare this image for public posting.",
   FEEDBACK_FILE_READ: "Could not read the attachment.",

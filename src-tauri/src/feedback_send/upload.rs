@@ -1,10 +1,9 @@
 //! One delivery attempt: what the receiver answered, and whether it may have the report.
-use super::INVALID;
+use super::{FeedbackRequest, INVALID};
 use crate::feedback::valid_issue_number;
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
-use uuid::Uuid;
 
 const OFFLINE: &str = "FEEDBACK_OFFLINE";
 const PENDING: &str = "FEEDBACK_PENDING";
@@ -64,8 +63,7 @@ pub(super) fn upload_timeout(bytes: usize) -> Duration {
 
 pub(super) async fn upload(
     endpoint: Url,
-    req_id: Uuid,
-    category: &str,
+    report: &FeedbackRequest,
     payload: Vec<u8>,
     timeout: Duration,
 ) -> Result<Receipt, SendError> {
@@ -78,10 +76,10 @@ pub(super) async fn upload(
     let res = client
         .post(endpoint)
         .header("content-type", "application/octet-stream")
-        .header("x-report-id", req_id.to_string())
-        .header("x-app-version", env!("CARGO_PKG_VERSION"))
+        .header("x-report-id", report.request_id.to_string())
+        .header("x-app-version", report.version())
         .header("x-app-windows", crate::feedback::windows_label())
-        .header("x-report-type", category)
+        .header("x-report-type", &report.category)
         .body(payload)
         .send()
         .await

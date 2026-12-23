@@ -5,13 +5,15 @@ import { LocaleController } from "../i18n/lit-controller";
 import { feedbackIssueUrl, type FeedbackPreview, type PreviewResult } from "./feedback-model";
 import { icon } from "./icons";
 import { showModalFrom } from "./motion";
-import { FeedbackDraft } from "./feedback-draft";
+import { DraftKeeper } from "./feedback-draft-keeper";
+import { renderDraftNotice, renderFooter } from "./feedback-draft-view";
 import { removeImageReference } from "./feedback-references";
-import { renderEditor } from "./feedback-editor";
+import { invalidField, renderEditor, reportInvalid } from "./feedback-editor";
 import { renderAttachments } from "./feedback-attachments";
 import { feedbackError } from "./feedback-errors";
 import { isFeedbackImage, pickAttachment } from "./feedback-files";
 import { FeedbackPosting } from "./feedback-posting";
+import type { Report } from "./feedback-report";
 import { renderConfirm, renderPaneSwitch, renderPreview, renderReceipt } from "./feedback-review";
 import "./feedback-history";
 import type { FeedbackHistory } from "./feedback-history";
@@ -19,18 +21,30 @@ import type { FeedbackHistory } from "./feedback-history";
 @customElement("meowcal-feedback")
 export class FeedbackDialog extends LitElement {
   @property({ attribute: false }) logLevel = "basic";
-  @state() private draft = new FeedbackDraft(null);
   @state() private preview: FeedbackPreview | null = null;
   @state() private loading = false;
   @state() private busy = false;
   @state() private copied = false;
   @state() private message = "";
   @state() private pane = "write";
-  private posting = new FeedbackPosting(this, (target) => {
-    const buttons = [...(this.confirmDialog?.querySelectorAll<HTMLElement>("footer button") ?? [])];
-    if (target === "receipt") this.querySelector<HTMLElement>(".feedback-receipt")?.focus();
-    else buttons.at(target === "stop" ? 0 : -1)?.focus();
+  private keeper = new DraftKeeper(this);
+  private posting = new FeedbackPosting<Report>(this, {
+    focus: (target) => {
+      const strips = { receipt: ".feedback-receipt", earlier: ".feedback-draft-notice" };
+      if (target === "receipt" || target === "earlier")
+        this.querySelector<HTMLElement>(strips[target])?.focus();
+      else {
+        const buttons = this.confirmDialog?.querySelectorAll<HTMLElement>("footer button") ?? [];
+        [...buttons].at(target === "stop" ? 0 : -1)?.focus();
+      }
+    },
+    save: () => this.keeper.save(),
+    posted: () => void this.keeper.posted(),
+    received: () => this.received(),
   });
+  private code: string | null = null;
+  private opened: PreviewResult = Promise.resolve(null);
+  private revision = 0;
   private pending = 0;
   private fileQueue = Promise.resolve();
 
@@ -45,20 +59,25 @@ export class FeedbackDialog extends LitElement {
     // Closing returns the focus, which removing an open dialog does not.
     if (!this.posting.confirming) this.confirmDialog?.close();
   }
+  private get draft() {
+    return this.keeper.draft;
+  }
   private get dialog() {
     return this.querySelector<HTMLDialogElement>(".feedback-dialog")!;
   }
   private get confirmDialog() {
     return this.querySelector<HTMLDialogElement>(".feedback-confirm");
   }
-  private get issueUrl() {
-    return feedbackIssueUrl(this.posting.receipt?.issueNumber ?? 0);
-  }
 
   async open(code: string | null, preview: PreviewResult) {
     const origin = document.activeElement;
-    this.draft.dispose();
-    const draft = (this.draft = new FeedbackDraft(code));
+    const revision = ++this.revision;
+    // A file that was added just before the form closed is still being read.
+    if (this.pending) await this.fileQueue.then(() => void this.keeper.flush());
+    if (revision !== this.revision) return;
+    this.code = code;
+    this.opened = preview;
+    const restored = this.keeper.open(code);
     this.message = "";
     this.pane = "write";
     this.copied = this.busy = false;
@@ -68,37 +87,53 @@ export class FeedbackDialog extends LitElement {
     this.preview = null;
     this.loading = true;
     await this.updateComplete;
-    if (draft !== this.draft) return;
+    if (revision !== this.revision) return;
     if (!this.dialog.open) showModalFrom(this.dialog, origin);
-    const result = await preview;
-    if (draft === this.draft) {
-      this.preview = result;
-      // The record is kept until the reporter clears it.
-      draft.selected = new Set(
-        result?.materials.filter((item) => item.kind === "runtime").map((item) => item.id),
-      );
-      this.loading = false;
-    }
+    const [result] = await Promise.all([preview, restored]);
+    if (revision !== this.revision) return;
+    this.preview = result;
+    this.loading = false;
+    if (!result) return;
+    this.draft.begin(result);
+    if (this.draft.notable?.receipt) this.received();
+  }
+  /** A receipt can arrive after the form closed or opened again. It may be for this very draft. */
+  private received() {
+    const { draft, preview, posting } = this;
+    this.keeper.edited();
+    if (!preview || posting.confirming || posting.receipt) return;
+    if (draft.settled(preview)) posting.review(this.source());
   }
   /** The draft stays rendered until the close transition ends so the fading panel keeps its layout. */
   private async clearAfterClose() {
-    const draft = this.draft;
-    const dialog = this.dialog;
+    const { revision, dialog } = this;
+    // A file that is still being read belongs to the draft too.
+    const files = this.fileQueue.then(() => this.keeper.flush());
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished));
-    if (draft === this.draft && !dialog.open) this.clear();
+    await files;
+    if (revision === this.revision && !dialog.open) this.clear();
   }
   private clear() {
     this.querySelector<FeedbackHistory>("meowcal-feedback-history")?.dismiss();
-    this.draft.dispose();
-    this.draft = new FeedbackDraft(null);
+    this.keeper.close();
     this.preview = null;
     this.posting.reset();
     this.dispatchEvent(new Event("feedback-closed"));
   }
   private edited() {
     this.message = "";
+    this.keeper.edited();
     this.requestUpdate();
+  }
+  private async discard() {
+    this.message = "";
+    this.pane = "write";
+    this.posting.reset();
+    void this.keeper.discard(this.code);
+    if (this.preview) this.draft.begin(this.preview);
+    await this.updateComplete;
+    this.querySelector<HTMLElement>(".feedback-fields select")?.focus();
   }
   private error(e: unknown) {
     this.message = feedbackError(e);
@@ -148,55 +183,56 @@ export class FeedbackDialog extends LitElement {
   private async review() {
     if (!this.preview || this.busy || this.locked || this.posting.confirming) return;
     const d = this.draft;
-    const invalid = !d.type
-      ? "select"
-      : !d.title.trim() || [...d.title.trim()].length > 120 || /\p{Cc}/u.test(d.title)
-        ? 'input[name="issue-title"]'
-        : !d.body.trim() || [...d.body.trim()].length > 10000
-          ? "textarea"
-          : "";
+    const invalid = invalidField(d);
     if (invalid) {
       this.pane = "write";
       await this.updateComplete;
-      const field = this.querySelector<HTMLInputElement>(invalid)!;
-      field.setCustomValidity(
-        invalid === "textarea"
-          ? t(
-              d.body.trim()
-                ? "Use at most 10,000 characters in the body."
-                : "Describe what happened before sending.",
-            )
-          : invalid === "select"
-            ? t("Choose a type")
-            : t("Enter a title of 1–120 characters without control characters."),
-      );
-      field.reportValidity();
+      reportInvalid(this, invalid);
       return;
     }
-    const preview = this.preview;
     try {
-      this.posting.review({
-        report: () => d.report(preview),
-        refuse: (attempt) => d.refuse(attempt),
-      });
+      this.posting.review(this.source());
     } catch (e) {
       this.error(e);
       return;
     }
     this.message = "";
+    await this.confirm(".feedback-send");
+  }
+  /** The current content of the draft. */
+  private source() {
+    const { draft, preview } = this;
+    return {
+      report: () => draft.report(preview!),
+      refuse: (report: Report) => draft.refuse(report),
+    };
+  }
+  private async confirm(origin: string) {
     await this.updateComplete;
-    if (this.confirmDialog) showModalFrom(this.confirmDialog, this.querySelector(".feedback-send"));
+    if (this.confirmDialog) showModalFrom(this.confirmDialog, this.querySelector(origin));
+  }
+  private async leaveConfirm() {
+    this.posting.cancel();
+    await this.updateComplete;
+    // The button that opened the confirmation can be gone.
+    if (document.activeElement === document.body)
+      this.querySelector<HTMLElement>(".feedback-draft-notice")?.focus();
+  }
+  /** Look again for a report whose outcome is not known. */
+  private async retry(report: Report, current: boolean) {
+    const source = this.source();
+    this.posting.review(current ? source : { ...source, report: () => report, earlier: true });
+    await this.confirm(".feedback-draft-notice button");
+    // The earlier text may no longer be what the reporter wants to publish, so that waits for a yes.
+    if (current) void this.posting.post();
   }
   private async openUrl(url: string) {
-    try {
-      await window.TauriBridge.invoke("plugin:opener|open_url", { url });
-    } catch {
-      this.message = "Could not open the link.";
-    }
+    const opened = window.TauriBridge.invoke("plugin:opener|open_url", { url });
+    await opened.catch(() => (this.message = "Could not open the link."));
   }
-  private async copy() {
+  private async copy(url: string) {
     try {
-      await navigator.clipboard.writeText(this.issueUrl);
+      await navigator.clipboard.writeText(url);
       this.copied = true;
     } catch {
       this.message = "Could not copy the link.";
@@ -214,7 +250,11 @@ export class FeedbackDialog extends LitElement {
     const d = this.draft,
       p = this.preview,
       { receipt, sending, confirming } = this.posting,
-      locked = this.locked || this.busy;
+      report = d.notable,
+      // Until the preview arrives, the content cannot be compared.
+      current = !!report && (!p || d.matches(report, p)),
+      { blocked } = this.keeper,
+      locked = this.locked || this.busy || this.keeper.opening || blocked;
     return html`<dialog
       class="feedback-dialog"
       aria-labelledby="feedback-heading"
@@ -254,10 +294,19 @@ export class FeedbackDialog extends LitElement {
           ? renderReceipt(
               receipt,
               this.copied,
-              () => void this.openUrl(this.issueUrl),
-              () => void this.copy(),
+              () => void this.openUrl(feedbackIssueUrl(receipt.issueNumber)),
+              () => void this.copy(feedbackIssueUrl(receipt.issueNumber)),
             )
-          : nothing
+          : renderDraftNotice({
+              keeper: this.keeper,
+              report,
+              current,
+              ready: !!p,
+              busy: locked || !p,
+              retry: () => void this.retry(report!, current),
+              read: () => void this.open(this.code, this.opened),
+              open: (issue) => void this.openUrl(feedbackIssueUrl(issue)),
+            })
       }
       ${renderPaneSwitch(this.pane, (pane) => {
         this.pane = pane;
@@ -320,38 +369,25 @@ export class FeedbackDialog extends LitElement {
           locked,
         )}
       </div>
-      <footer class="feedback-footer">
-        ${this.message ? html`<p role="alert" class="feedback-error-text">${t(this.message)}</p>` : nothing}
-        <div class="feedback-footer-row">
-          <label class="feedback-basic"
-            ><input
-              type="checkbox"
-              .checked=${d.basic}
-              ?disabled=${locked}
-              @change=${(e: Event) => {
-                d.basic = (e.target as HTMLInputElement).checked;
-                this.edited();
-              }}
-            />${t("Include app and Windows version")}</label
-          >
-          <button
-            type="button"
-            class="primary-button compact feedback-send"
-            ?disabled=${locked || !p}
-            @click=${this.review}
-          >
-            ${t("Post to GitHub")}
-          </button>
-        </div>
-      </footer>
+      ${renderFooter({
+        draft: d,
+        message: this.message,
+        locked,
+        ready: !!p,
+        discardable: !receipt && (!d.empty || blocked || this.keeper.failed === "discard"),
+        blocked,
+        edited: () => this.edited(),
+        discard: () => void this.discard(),
+        post: () => void this.review(),
+      })}
       ${
         confirming
           ? renderConfirm({
-              ...d.publicCounts,
-              encrypted: d.encrypted,
+              report: this.posting.attempt!,
               state: this.posting.state,
               message: this.posting.message,
-              cancel: () => this.posting.cancel(),
+              earlier: this.posting.earlier,
+              cancel: () => void this.leaveConfirm(),
               stop: () => this.posting.stop(),
               post: () => void this.posting.post(),
             })

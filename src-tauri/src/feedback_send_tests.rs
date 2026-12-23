@@ -38,6 +38,13 @@ fn file(name: &str, mime: &str, size: usize) -> Value {
     json!({"name":name,"type":mime,"size":size})
 }
 
+/// The report of the fixture draft with `id`.
+pub(super) fn report(id: Uuid) -> FeedbackRequest {
+    let mut request = draft();
+    request["requestId"] = json!(id);
+    serde_json::from_value(request).unwrap()
+}
+
 fn encode(draft: &Value, data: &[u8], recipient: &Recipient) -> Result<Vec<u8>, String> {
     let json = serde_json::to_vec(draft).unwrap();
     let mut raw = (json.len() as u32).to_be_bytes().to_vec();
@@ -116,7 +123,7 @@ async fn upload_delivers_public_bytes_and_a_separate_encrypted_zip() {
     );
     let (url, server) = serve(app).await;
     assert_eq!(
-        upload(url, id, "translation", payload, TIMEOUT)
+        upload(url, &report(id), payload, TIMEOUT)
             .await
             .unwrap()
             .issue_number,
@@ -311,7 +318,7 @@ async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
     let (url, server) = serve(app).await;
     let first = encode(&request, b"12abc!", &key).unwrap();
     assert_eq!(
-        upload(url.clone(), id, "translation", first, TIMEOUT)
+        upload(url.clone(), &report(id), first, TIMEOUT)
             .await
             .err()
             .unwrap(),
@@ -319,7 +326,7 @@ async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
     );
     let retry = encode(&request, b"12abc!", &key).unwrap();
     assert_eq!(
-        upload(url, id, "translation", retry, TIMEOUT)
+        upload(url, &report(id), retry, TIMEOUT)
             .await
             .unwrap()
             .issue_number,
@@ -329,6 +336,42 @@ async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
     let attempts = attempts.lock().unwrap();
     assert_eq!(attempts.len(), 2);
     assert_eq!(attempts[0], attempts[1]);
+}
+
+#[test]
+fn a_report_from_before_a_restart_keeps_its_public_part_and_version() {
+    let team = age::x25519::Identity::generate();
+    let open = |body: &[u8]| {
+        let end = 4 + u32::from_be_bytes(body[..4].try_into().unwrap()) as usize;
+        let zip = Cursor::new(age::decrypt(&team, &body[end..]).unwrap());
+        let zip = zip::ZipArchive::new(zip).unwrap();
+        let mut names: Vec<_> = zip
+            .file_names()
+            .map(|name| name.unwrap().into_owned())
+            .collect();
+        names.sort();
+        (body[..end].to_vec(), names)
+    };
+    let mut req = draft();
+    req["privateFiles"] = json!([file("night.txt", "application/octet-stream", 1)]);
+    req["materialIds"] = json!(["translation"]);
+    req["snapshotId"] = json!(crate::feedback::preview_with_translation());
+    let (public, _) = open(&encode(&req, b"x", &team.to_public()).unwrap());
+
+    req["snapshotId"] = json!("");
+    req["materialIds"] = json!([]);
+    req["resend"] = json!({"version": "0.18.1", "encrypted": 2});
+    let (again, names) = open(&encode(&req, b"x", &team.to_public()).unwrap());
+    assert_eq!(again, public);
+    assert_eq!(names, ["attachments/1/night.txt", "items-not-saved.txt"]);
+    let resent: FeedbackRequest = serde_json::from_value(req.clone()).unwrap();
+    assert_eq!(resent.version(), "0.18.1");
+
+    for (version, encrypted) in [("0.18", 2), ("0.18.1\n", 2), ("0.18.+1", 2), ("0.18.1", 0)] {
+        req["resend"] = json!({"version": version, "encrypted": encrypted});
+        let result = encode(&req, b"x", &team.to_public());
+        assert_eq!(result.unwrap_err(), INVALID, "{version}, {encrypted}");
+    }
 }
 
 #[test]
