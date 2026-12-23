@@ -158,6 +158,8 @@ export const overlayMessages = {
   "selector.place": { en: "Place a box", "zh-CN": "放置选框" },
   "selector.use": { en: "Use this area", "zh-CN": "使用此区域" },
   "selector.start": { en: "Confirm and start", "zh-CN": "确认并开始" },
+  "selector.move": { en: "Move", "zh-CN": "移动" },
+  "selector.resize": { en: "Resize", "zh-CN": "调整大小" },
   "selector.cancel": { en: "Cancel", "zh-CN": "取消" },
   "selector.cancelHint": { en: "Cancel (Esc)", "zh-CN": "取消（Esc）" },
   "selector.otherScreen": {

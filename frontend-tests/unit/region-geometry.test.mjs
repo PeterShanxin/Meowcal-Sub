@@ -2,7 +2,11 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { moveRegion, resizeRegion } = require("../../src/scripts/region-geometry.js");
+const {
+  adjustWithArrow,
+  moveRegion,
+  resizeRegion,
+} = require("../../src/scripts/region-geometry.js");
 
 describe("region geometry", () => {
   it("moves a region without clamping its screen coordinates", () => {
@@ -65,5 +69,41 @@ describe("region geometry", () => {
     resizeRegion(region, "se", 5, 5, 30);
 
     expect(region).toEqual({ x: 10, y: 20, width: 30, height: 40 });
+  });
+
+  describe("arrow keys", () => {
+    const viewport = { width: 1280, height: 720 };
+    const box = { x: 256, y: 540, width: 768, height: 72 };
+    const press = (region, key, resize = false) =>
+      adjustWithArrow(region, key, resize, viewport, 30);
+
+    it.each([
+      ["ArrowLeft", { ...box, x: 248 }, { ...box, width: 760 }],
+      ["ArrowRight", { ...box, x: 264 }, { ...box, width: 776 }],
+      ["ArrowUp", { ...box, y: 532 }, { ...box, height: 64 }],
+      ["ArrowDown", { ...box, y: 548 }, { ...box, height: 80 }],
+    ])("%s moves the box, or resizes it from its top-left corner", (key, moved, resized) => {
+      expect(press(box, key)).toEqual(moved);
+      expect(press(box, key, true)).toEqual(resized);
+    });
+
+    it("stops at each screen edge without sliding or squeezing the box", () => {
+      const first = { x: 3, y: 5, width: 300, height: 60 };
+      expect(press(first, "ArrowLeft")).toEqual({ ...first, x: 0 });
+      expect(press(first, "ArrowUp")).toEqual({ ...first, y: 0 });
+      const last = { x: 977, y: 656, width: 300, height: 60 };
+      expect(press(last, "ArrowRight")).toEqual({ ...last, x: 980 });
+      expect(press(last, "ArrowDown")).toEqual({ ...last, y: 660 });
+      expect(press(last, "ArrowRight", true)).toEqual({ ...last, width: 303 });
+      expect(press(last, "ArrowDown", true)).toEqual({ ...last, height: 64 });
+    });
+
+    it("keeps the smallest box usable and leaves other keys alone", () => {
+      const small = { x: 0, y: 0, width: 34, height: 30 };
+      expect(press(small, "ArrowLeft", true)).toEqual({ ...small, width: 30 });
+      expect(press(small, "ArrowUp", true)).toEqual(small);
+      expect(press(box, "Home")).toBeNull();
+      expect(press(box, "toString")).toBeNull();
+    });
   });
 });

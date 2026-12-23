@@ -57,7 +57,26 @@
     return { x, y, width, height };
   }
 
-  const api = { moveRegion, resizeRegion };
+  const ARROWS = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  };
+  const ARROW_STEP = 8;
+
+  // The region after one arrow press, or null for any other key. Moving and
+  // growing stop at the screen edge; resizing keeps the top-left corner.
+  function adjustWithArrow(region, key, resize, viewport, minSize) {
+    if (!Object.hasOwn(ARROWS, key)) return null;
+    const [x, y] = ARROWS[key];
+    const deltaX = Math.min(x * ARROW_STEP, viewport.width - region.x - region.width);
+    const deltaY = Math.min(y * ARROW_STEP, viewport.height - region.y - region.height);
+    if (resize) return resizeRegion(region, "se", deltaX, deltaY, minSize);
+    return moveRegion(region, Math.max(deltaX, -region.x), Math.max(deltaY, -region.y));
+  }
+
+  const api = { adjustWithArrow, moveRegion, resizeRegion };
   if (typeof module === "object" && module.exports) {
     module.exports = api;
   }

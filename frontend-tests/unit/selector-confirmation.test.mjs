@@ -248,6 +248,22 @@ describe("selector confirmation adapter", () => {
     expect(labels.every((label) => label.textContent === "Use this area")).toBe(true);
   });
 
+  it("ignores arrows before there is a box, during a drag and while saving", async () => {
+    const { actions, invoke, key, mouse, box } = fixture();
+    actions.resetSelection();
+    key("ArrowDown");
+    expect(actions.state.region).toBeNull();
+    await actions.restoreExistingSelection();
+    actions.handleDragStart(mouse(50, 820, box));
+    key("ArrowDown");
+    expect(actions.state.region).toEqual(region);
+    actions.handleMouseUp(mouse(50, 820));
+    invoke.mockReturnValue(new Promise(() => {}));
+    void actions.confirmSelection();
+    key("ArrowDown");
+    expect(actions.state.region).toEqual(region);
+  });
+
   it.each(["drag", "resize"])(
     "clears an unfinished %s before restoring the next selection",
     async (mode) => {
@@ -297,7 +313,7 @@ for (const display of [
       });
     });
 
-    it("draws, moves and resizes a crop using only client coordinates", async () => {
+    it("draws, moves and resizes a crop by mouse and keyboard using only client coordinates", async () => {
       const { actions, invoke, mouse, key, box, TestElement } = fixture({
         ...display,
         width: 1280,
@@ -317,10 +333,11 @@ for (const display of [
       actions.handleMouseMove(mouse(640, 540));
       actions.handleMouseUp(mouse(640, 540));
       key("ArrowLeft", { ctrlKey: true });
+      key("ArrowRight");
       key("ArrowDown", { shiftKey: true });
-      const selected = { x: 120, y: 470, width: 520, height: 70 };
+      const selected = { x: 128, y: 470, width: 520, height: 78 };
       expect(actions.state.region).toEqual(selected);
-      expect(box.style.left).toBe("120px");
+      expect(box.style.left).toBe("128px");
       expect(box.style.top).toBe("470px");
       await actions.confirmSelection();
       expect(invoke).toHaveBeenCalledExactlyOnceWith("complete_area_selection", {
@@ -338,17 +355,18 @@ for (const display of [
       key("Enter");
       expect(actions.state.region).toEqual({ x: 256, y: 540, width: 768, height: 72 });
       key("ArrowLeft", { ctrlKey: true });
+      key("ArrowDown");
       await actions.confirmSelection();
       expect(invoke).toHaveBeenCalledExactlyOnceWith("complete_area_selection", {
         requestId: "current",
-        region: { x: 256, y: 540, width: 768, height: 72 },
+        region: { x: 256, y: 548, width: 768, height: 72 },
         scaleFactor: display.scale,
         selectionId: 17,
         startTranslation: true,
       });
     });
 
-    it("contains restored crops and mouse adjustments within the current viewport", async () => {
+    it("contains restored crops and mouse and keyboard adjustments within the current viewport", async () => {
       const { actions, mouse, key, box } = fixture({
         ...display,
         width: 1280,
@@ -358,7 +376,7 @@ for (const display of [
       await actions.restoreExistingSelection();
       const edge = { x: 80, y: 600, width: 1200, height: 120 };
       expect(actions.state.region).toEqual(edge);
-      key("ArrowRight", { ctrlKey: true });
+      key("ArrowRight");
       key("ArrowDown", { shiftKey: true });
       expect(actions.state.region).toEqual(edge);
       actions.handleDragStart(mouse(100, 620, box));

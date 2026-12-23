@@ -320,7 +320,7 @@ Home shows readiness through the primary button: preparation disables it and
 shows a spinner. The button reads **Start translation** with automatic finding on and
 **Select subtitle area** with it off; the selector offers **Confirm and start**,
 **Redraw**, **Save and exit**, and **Exit**. The mouse can move or resize a
-selection; arrow-key movement and resizing are not available. Home shows
+selection (unreleased: so can the arrow keys, with Shift to resize). Home shows
 **Let’s watch** when ready (unreleased: a short greeting that changes each time
 the window opens). Repair instructions
 and other actionable messages remain visible when needed.
