@@ -58,6 +58,7 @@ test("full Linux gate runs backend and frontend checks from outside the checkout
   assert.equal(result.status, 0, result.stderr);
   for (const command of [
     "cargo test --manifest-path core/Cargo.toml --locked --all-targets",
+    "cargo test --manifest-path core/Cargo.toml --locked --features setup-drill --test setup_drill",
     "rustc --edition 2021 --test",
     "npm ci --ignore-scripts",
     "npm run i18n:check",

@@ -24,6 +24,18 @@ On a local ARM64 host, set `CARGO_BUILD_JOBS=1` before a cold direct Cargo build
 The build script applies that default. Core builds without application assets or
 Node dependencies. Release packaging builds x64 and ARM64 separately.
 
+The first-setup fault drill runs the real Core process against a local download
+server that fails on script, on Windows and Linux:
+
+```powershell
+cargo test --manifest-path core/Cargo.toml --locked --features setup-drill --test setup_drill
+```
+
+The `setup-drill` feature lets the drill replace the engine manifest with small
+files and shortens the network and engine start limits to a tenth. Never enable
+it in a package. Add a scenario under `core/tests/setup_drill/` for each new way
+that first setup can fail.
+
 Unreleased: release packages embed only their architecture’s pinned base
 llama.cpp archive. Packaging checks its size and SHA-256 before building, then
 compares the executable’s reported embedded hash to the manifest. Setup verifies

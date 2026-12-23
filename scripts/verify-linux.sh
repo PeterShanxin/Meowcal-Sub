@@ -49,6 +49,8 @@ if [[ "$stage" == all || "$stage" == backend ]]; then
   run rustfmt --edition 2021 --check --config skip_children=true scripts/linux-app-tests.rs
   run cargo clippy --manifest-path core/Cargo.toml --locked --all-targets -- -D warnings
   run cargo test --manifest-path core/Cargo.toml --locked --all-targets
+  run cargo clippy --manifest-path core/Cargo.toml --locked --all-targets --features setup-drill -- -D warnings
+  run cargo test --manifest-path core/Cargo.toml --locked --features setup-drill --test setup_drill
 
   app_test_dir="$(mktemp -d)"
   trap 'rm -rf -- "$app_test_dir"' EXIT

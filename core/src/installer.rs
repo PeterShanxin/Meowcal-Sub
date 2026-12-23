@@ -14,6 +14,8 @@ use tokio::fs;
 
 mod runtime_archive;
 
+const ENGINE_START_LIMIT: Duration = crate::setup_drill::limit(Duration::from_secs(90));
+
 pub fn bundled_runtime_sha256() -> Result<Option<String>, String> {
     runtime_archive::BUNDLED
         .map(|mut bytes| {
@@ -241,7 +243,7 @@ async fn verify_sample(
     let runtime = paths.managed_config(manifest);
     let result = async {
         let endpoint =
-            crate::hy_mt_runtime::ensure_ready(&runtime, Duration::from_secs(90), progress).await?;
+            crate::hy_mt_runtime::ensure_ready(&runtime, ENGINE_START_LIMIT, progress).await?;
         crate::completion::sample(&endpoint, &manifest.model.id).await
     }
     .await;

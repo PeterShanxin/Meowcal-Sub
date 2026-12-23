@@ -172,7 +172,7 @@ fn start_owned_backend(
     policy: &LaunchPolicy,
     npu_executable: Option<&std::path::Path>,
 ) -> Result<String, String> {
-    if !cfg!(windows) {
+    if !crate::setup_drill::engine_supported() {
         return Err("ENGINE_UNSUPPORTED_PLATFORM: managed translation requires Windows".into());
     }
     if runtime.kind != "hy-mt" {

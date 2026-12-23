@@ -1,6 +1,7 @@
 use super::{download_client, download_part, finish_download, ArtifactKind, DownloadError};
 use crate::engine_artifact_io::file_matches_reporting_activity;
 use crate::engine_manifest::DownloadArtifact;
+use crate::setup_drill::limit;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::time::Duration;
@@ -49,7 +50,10 @@ pub(crate) async fn download_verified(
 ) -> Result<(), String> {
     let kind = artifact.kind;
     let (connect, idle) = if artifact.fallback_url.is_some() {
-        (Duration::from_secs(8), Duration::from_secs(20))
+        (
+            limit(Duration::from_secs(8)),
+            limit(Duration::from_secs(20)),
+        )
     } else {
         kind.timeouts()
     };

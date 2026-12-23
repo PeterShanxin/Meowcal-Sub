@@ -12,8 +12,22 @@ path = "src/lib.rs"
 name = "meowcal-core"
 path = "src/main.rs"
 
+[[bin]]
+name = "setup-drill-engine"
+path = "tests/setup_drill/fake_engine.rs"
+required-features = ["setup-drill"]
+test = false
+
+[[test]]
+name = "setup_drill"
+path = "tests/setup_drill/main.rs"
+required-features = ["setup-drill"]
+
 [features]
 default = ["ppocr"]
+# Test only: lets the first-setup fault drill replace the engine manifest and
+# shorten the limits. Never enable it in a package.
+setup-drill = []
 # PP-OCRv6 recognition. Consumers that link only Core's protocol types turn it
 # off to skip compiling the inference runtime and embedding the models.
 ppocr = ["dep:icu_normalizer", "dep:icu_properties", "dep:rten", "dep:rten-tensor"]
