@@ -311,7 +311,7 @@ function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
     return html`<button
       class="primary-button compact"
       type="button"
-      ?disabled=${!view.settings}
+      ?disabled=${!view.settings?.sourceLanguage}
       @click=${actions.next}
     >
       ${t("Continue")} ${icon("arrow-right")}

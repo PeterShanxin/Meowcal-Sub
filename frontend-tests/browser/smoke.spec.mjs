@@ -1,4 +1,5 @@
 import { backendOrigin, expect, test } from "./fixtures.mjs";
+import { subtitleCatalog } from "../subtitle-catalog.ts";
 
 test("title bar distinguishes development builds in both distribution channels", async ({
   page,
@@ -205,6 +206,9 @@ test("guided engine setup has one install action and no infrastructure choices",
   page,
 }) => {
   await page.setViewportSize({ width: 680, height: 500 });
+  await page.route("**/api/subtitle-languages", (route) =>
+    route.fulfill({ json: subtitleCatalog }),
+  );
   await page.goto("/wizard.html");
 
   await expect(page.getByRole("heading", { name: "Welcome to Meowcal Sub" })).toBeVisible();
@@ -223,6 +227,8 @@ test("guided engine setup has one install action and no infrastructure choices",
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Welcome to Meowcal Sub" })).toBeFocused();
   await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: /^Original subtitles/ }).click();
+  await page.getByRole("option", { name: "Japanese", exact: true }).click();
   await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByRole("heading", { name: "Review the downloads" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Downloads" })).toContainText("Translation model");

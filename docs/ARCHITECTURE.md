@@ -87,6 +87,11 @@ override this default. Install freezes the list and downloads one pack at a
 time, routing progress by ID. Retry and Skip resume the list without repeating
 finished downloads.
 
+While the stored pair is still the one from `AppConfig::default()`, first-time
+setup shows an empty subtitle language and the Windows display language as the
+translation (`preferDisplayLanguage`). Setup saves the pair when the install
+starts, so an empty language never reaches the saved settings.
+
 Area selection returns both the saved region and the user's start intent. A
 save-only confirmation persists the region without starting a session; exiting
 without saving leaves the previous region intact. The request ID and native

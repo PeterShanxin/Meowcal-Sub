@@ -210,8 +210,8 @@
         "zh": "语言，刚打开时"
       },
       "note": {
-        "en": "The original language starts as English. The translation language follows Windows, except when Windows is also in English: then it is Simplified Chinese.",
-        "zh": "原字幕默认是英语，译文跟随 Windows 语言。但 Windows 本身是英文时，译文会变成简体中文。"
+        "en": "The translation language starts as the Windows language. The original language is empty, and Continue waits until the user picks it.",
+        "zh": "译文默认就是 Windows 的语言。原字幕空着等用户选，选好才能点「继续」。"
       },
       "shot": "app",
       "code": ["src/ui/setup-steps.ts", "src/ui/setup-plan.ts"]
@@ -1151,8 +1151,8 @@
       "to": "language-list",
       "kind": "main",
       "when": {
-        "en": "The default pair is wrong for this user",
-        "zh": "默认的语言不是想要的"
+        "en": "Clicks Original subtitles",
+        "zh": "点「原字幕」"
       }
     },
     {
@@ -1207,15 +1207,6 @@
       "when": {
         "en": "Opens the app again",
         "zh": "再次打开应用"
-      }
-    },
-    {
-      "from": "languages",
-      "to": "downloads",
-      "kind": "link",
-      "when": {
-        "en": "Keeps the default pair",
-        "zh": "直接用默认语言"
       }
     },
     {

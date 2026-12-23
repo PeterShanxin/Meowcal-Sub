@@ -256,14 +256,30 @@ export function progressText(item: ItemProgress, bytes = 0): string {
   return (item.line && lineText(item.line)) || t("Preparing…");
 }
 
+/** The pair `config.rs` starts with. Nobody chose it, so Setup does not offer it. */
+const UNCHOSEN: LanguagePair = { sourceLanguage: "en-US", targetLanguage: "zh-CN" };
+
 /**
- * A first install translates into the Windows display language when the app
- * can translate into it and it is not the source. The Languages step shows it.
+ * The pair that first-time Setup shows. A stored pair that someone chose stays.
+ * Otherwise the translation starts as the Windows display language when the app
+ * can translate into it. The subtitle language is empty until it is picked;
+ * `pickedSource` is the last one, when Setup was closed after it.
  */
 export function preferDisplayLanguage<T extends LanguagePair>(
-  settings: T,
+  stored: T,
   displayLanguages: readonly string[],
+  pickedSource = "",
 ): T {
+  // Without a catalog the pickers are off, so nothing could fill an empty side.
+  if (
+    !languages.length ||
+    stored.sourceLanguage !== UNCHOSEN.sourceLanguage ||
+    stored.targetLanguage !== UNCHOSEN.targetLanguage
+  )
+    return stored;
+  const settings = sameLanguage(pickedSource, stored.sourceLanguage)
+    ? stored
+    : { ...stored, sourceLanguage: "" };
   for (const tag of displayLanguages) {
     const entry = resolveLanguage(tag) ?? resolveLanguage(tag.split("-")[0]);
     // Only a target the pickers offer: some registry targets are held back.

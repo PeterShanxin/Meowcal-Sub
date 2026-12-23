@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyLine,
@@ -17,6 +18,7 @@ import {
   type ItemProgress,
 } from "../../src/ui/setup-plan";
 import { confirmUiLanguage } from "../../src/i18n";
+import { applyLanguageSelection } from "../../src/ui/languages";
 
 const shipped: CoreDownloads = {
   modelBytes: 1_133_080_512,
@@ -262,25 +264,53 @@ describe("setup item progress", () => {
 describe("first-run language pair", () => {
   const pair = { sourceLanguage: "en-US", targetLanguage: "zh-CN" };
 
-  it("translates into the first display language the app can translate into", () => {
-    expect(preferDisplayLanguage(pair, ["xx-YY", "ja-JP", "fr-FR"])).toMatchObject({
-      sourceLanguage: "en-US",
-      targetLanguage: "ja-JP",
-    });
+  it.each([
+    [["zh-CN", "en-US"], "zh-CN"],
+    [["en-GB", "ja-JP"], "en-US"],
+    [["ko-KR"], "ko-KR"],
+    [["xx-YY", "ja-JP", "fr-FR"], "ja-JP"],
+  ])("translates into %j and leaves the subtitle language open", (display, targetLanguage) => {
+    expect(preferDisplayLanguage(pair, display)).toEqual({ sourceLanguage: "", targetLanguage });
   });
 
-  it("keeps the pair when the display language is the subtitle language", () => {
-    expect(preferDisplayLanguage(pair, ["en-GB", "ja-JP"])).toBe(pair);
+  it("starts from the pair the backend ships", () => {
+    const config = readFileSync("src-tauri/src/config.rs", "utf8");
+    expect(config).toContain(`source_language: "${pair.sourceLanguage}".to_string()`);
+    expect(config).toContain(`target_language: "${pair.targetLanguage}".to_string()`);
+  });
+
+  it("keeps a stored pair that someone chose", () => {
+    const chosen = { sourceLanguage: "ja-JP", targetLanguage: "fr-FR" };
+    expect(preferDisplayLanguage(chosen, ["zh-CN"])).toBe(chosen);
+  });
+
+  it("keeps the shipped subtitle language only for the person who picked it", () => {
+    expect(preferDisplayLanguage(pair, ["zh-CN"], "en")).toEqual(pair);
+    expect(preferDisplayLanguage(pair, ["en-GB"], "en")).toBe(pair);
+    expect(preferDisplayLanguage(pair, ["zh-CN"], "ja").sourceLanguage).toBe("");
+  });
+
+  it("fills the open side without moving the other, unless both would match", () => {
+    const open = preferDisplayLanguage(pair, ["zh-CN"]);
+    expect(applyLanguageSelection(open, "source", "ja-JP")).toEqual({
+      sourceLanguage: "ja-JP",
+      targetLanguage: "zh-CN",
+    });
+    expect(applyLanguageSelection(open, "target", "fr-FR")).toEqual({
+      sourceLanguage: "",
+      targetLanguage: "fr-FR",
+    });
+    expect(applyLanguageSelection(open, "source", "zh-CN").targetLanguage).toBe("en-US");
   });
 
   it("skips display languages held back from the target pickers", () => {
     expect(preferDisplayLanguage(pair, ["kk-KZ", "mn-MN", "ja-JP"])).toMatchObject({
       targetLanguage: "ja-JP",
     });
-    expect(preferDisplayLanguage(pair, ["kk-KZ"])).toBe(pair);
+    expect(preferDisplayLanguage(pair, ["kk-KZ"]).targetLanguage).toBe("zh-CN");
   });
 
-  it("keeps the pair when no display language is offered", () => {
-    expect(preferDisplayLanguage(pair, ["xx-YY"])).toBe(pair);
+  it("keeps the translation language when no display language is offered", () => {
+    expect(preferDisplayLanguage(pair, ["xx-YY"]).targetLanguage).toBe("zh-CN");
   });
 });

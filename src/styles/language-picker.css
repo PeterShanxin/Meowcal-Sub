@@ -45,6 +45,12 @@ meowcal-language-picker {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+.language-unset {
+  border-color: var(--text-1);
+}
+.language-unset .language-name {
+  color: var(--text-2);
+}
 .language-card .icon,
 .language-panel .icon {
   width: 16px;

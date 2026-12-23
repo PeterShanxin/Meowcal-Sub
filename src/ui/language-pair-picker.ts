@@ -40,9 +40,11 @@ export class LanguagePairPicker extends LitElement {
     const canSwap =
       sourceIsTarget && this.sources.some(({ value }) => sameLanguage(value, this.target));
     const swap = this.island ? t("overlay.swap") : t("Swap languages");
-    const reason = sourceIsTarget
-      ? t("This target language has no available subtitle reader.")
-      : t("This source language is unavailable as a translation target.");
+    const reason = !this.source
+      ? t("Choose the original subtitle language first.")
+      : sourceIsTarget
+        ? t("This target language has no available subtitle reader.")
+        : t("This source language is unavailable as a translation target.");
     return html`<div class="language-card">
       <meowcal-language-picker
         side="source"

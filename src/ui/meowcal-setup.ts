@@ -11,7 +11,7 @@ import {
   reloadLanguageCatalog,
   samePair,
 } from "./languages";
-import type { LanguageSide } from "./language-search";
+import { recentLanguages, type LanguageSide } from "./language-search";
 import { forSettings } from "./recognition";
 import type { PackEvent } from "./recognition-packs";
 import { pickSampleTranslation } from "./sample-translations";
@@ -114,7 +114,9 @@ export class MeowcalSetup extends LitElement {
       const pair = ensureDistinctLanguagePair(settings);
       // Someone who finished Setup before already chose a pair; keep it on a repair run.
       const firstRun = !this.existingEngine && localStorage.getItem(SETUP_DONE_KEY) !== "true";
-      this.settings = firstRun ? preferDisplayLanguage(pair, navigator.languages) : pair;
+      this.settings = firstRun
+        ? preferDisplayLanguage(pair, navigator.languages, recentLanguages("source")[0])
+        : pair;
     } catch (error) {
       console.warn("[Meowcal] setup settings unavailable", error);
       ({ error: this.error, supportCode: this.supportCode } = loadFailure(this.message(error)));

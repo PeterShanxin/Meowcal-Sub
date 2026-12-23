@@ -559,6 +559,8 @@
   "No matching languages": "未找到匹配的语言",
   "This target language has no available subtitle reader.": "没有可用于此目标语言的字幕识别器。",
   "Swap languages": "互换语言",
+  "Choose a language": "请选择",
+  "Choose the original subtitle language first.": "请先选原字幕语言。",
   "Testing…": "正在测试…",
   "Posting…": "正在发布…",
   "Label: {type}": "标签：{type}",
