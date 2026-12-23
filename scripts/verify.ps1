@@ -218,6 +218,11 @@ if ($Stage -in @("All", "Lint", "Test")) {
                 "--target", $coreTarget, "--target-dir", $coreTargetDirectory,
                 "--all-targets"
             )
+            Invoke-CargoStep "Core first-setup fault drill" @(
+                "test", "--manifest-path", "Cargo.toml", "--locked",
+                "--target", $coreTarget, "--target-dir", $coreTargetDirectory,
+                "--features", "setup-drill", "--test", "setup_drill"
+            )
         }
         Invoke-CargoStep "Core release executable" @(
             "build", "--manifest-path", "Cargo.toml", "--locked",

@@ -196,6 +196,9 @@ fn extract_zip_blocking(archive: &Path, destination: &Path) -> Result<(), String
         })?;
         std::io::copy(&mut entry, &mut output)
             .map_err(|error| failure(format!("could not write {}: {error}", relative.display())))?;
+        #[cfg(all(unix, feature = "setup-drill"))]
+        crate::setup_drill::make_executable(&output_path)
+            .map_err(|error| failure(error.to_string()))?;
     }
     Ok(())
 }

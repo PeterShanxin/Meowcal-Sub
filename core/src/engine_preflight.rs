@@ -122,7 +122,17 @@ fn snapshot(path: &Path) -> Result<SystemSnapshot, String> {
     })
 }
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), feature = "setup-drill"))]
+fn snapshot(path: &Path) -> Result<SystemSnapshot, String> {
+    Ok(SystemSnapshot {
+        windows_build: u32::MAX,
+        capacity_ram_bytes: u64::MAX,
+        free_disk_bytes: fs2::available_space(path)
+            .map_err(|error| format!("ENGINE_DISK_SPACE: {error}"))?,
+    })
+}
+
+#[cfg(all(not(windows), not(feature = "setup-drill")))]
 fn snapshot(_path: &Path) -> Result<SystemSnapshot, String> {
     Err("ENGINE_INCOMPATIBLE: Windows is required".to_string())
 }

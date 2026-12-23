@@ -2,7 +2,7 @@ use reqwest::{header, Client, StatusCode};
 use std::time::Duration;
 use tokio::time::{timeout_at, Instant};
 
-const WINDOW: Duration = Duration::from_secs(8);
+const WINDOW: Duration = crate::setup_drill::limit(Duration::from_secs(8));
 const SAMPLE_LIMIT: u64 = 512 * 1024;
 const MIN_SAMPLE: u64 = 64 * 1024;
 

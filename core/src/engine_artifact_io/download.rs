@@ -2,6 +2,7 @@ mod range;
 use range::resumed_size;
 mod estimate;
 
+use crate::setup_drill::limit;
 use estimate::DownloadEstimate;
 use reqwest::Client;
 use std::path::Path;
@@ -9,10 +10,10 @@ use std::time::{Duration, Instant};
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
-const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
-const DOWNLOAD_IDLE_TIMEOUT: Duration = Duration::from_secs(45);
+const DOWNLOAD_CONNECT_TIMEOUT: Duration = limit(Duration::from_secs(20));
+const DOWNLOAD_IDLE_TIMEOUT: Duration = limit(Duration::from_secs(45));
 const DOWNLOAD_ATTEMPTS: usize = 3;
-const MODEL_STALL_NOTICE: Duration = Duration::from_secs(5);
+const MODEL_STALL_NOTICE: Duration = limit(Duration::from_secs(5));
 
 #[derive(Clone, Copy)]
 pub(crate) enum ArtifactKind {
