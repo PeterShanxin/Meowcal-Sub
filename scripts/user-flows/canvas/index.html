@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title><!--title--></title>
+    <meta name="claude:search" content="<!--search-->" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      /*--style--*/
+    </style>
+  </head>
+  <body>
+    <div id="viewport" tabindex="0">
+      <div id="world">
+        <svg id="edges" aria-hidden="true"></svg>
+        <div id="nodes"></div>
+      </div>
+    </div>
+    <header id="bar">
+      <h1 id="flow-title"></h1>
+      <nav id="stages"></nav>
+      <div id="tools">
+        <button id="show-changes" type="button" aria-pressed="false" hidden></button>
+        <button id="show-findings" type="button" aria-expanded="false" hidden></button>
+        <button id="language" type="button"></button>
+      </div>
+    </header>
+    <div id="zoom" role="group">
+      <button id="zoom-out" type="button">−</button>
+      <output id="zoom-level"></output>
+      <button id="zoom-in" type="button">+</button>
+      <button id="zoom-fit" type="button"></button>
+    </div>
+    <aside id="findings" hidden></aside>
+    <dialog id="detail" aria-labelledby="detail-title"></dialog>
+    <script id="flow-data" type="application/json">
+      /*--data--*/
+    </script>
+    <script>
+      /*--script--*/
+    </script>
+  </body>
+</html>
