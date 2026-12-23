@@ -54,6 +54,9 @@ try {
       await page.locator("#show-findings").click();
       await shot("findings");
       await page.locator("#show-findings").click();
+      await page.locator(".mark").first().click();
+      await shot("improvement");
+      await page.locator("#show-findings").click();
     }
     await page.locator("#language").click();
     await shot("english");

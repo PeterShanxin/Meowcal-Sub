@@ -22,6 +22,7 @@
       to: "接下来",
       code: "相关代码",
       improve: "可以改进",
+      mark: (numbers) => `改进 ${numbers.join("、")}`,
       mockup: "这张是示意图：画面属于 Windows 或微软商店，脚本截不到。",
       missing: "这张还没有截图。",
       now: "现在",
@@ -43,6 +44,8 @@
       to: "What comes next",
       code: "Code",
       improve: "Can be better",
+      mark: (numbers) =>
+        `${numbers.length > 1 ? "Improvements" : "Improvement"} ${numbers.join(", ")}`,
       mockup: "This is a sketch. The screen belongs to Windows or the Microsoft Store.",
       missing: "There is no picture yet.",
       now: "Now",
@@ -162,10 +165,14 @@
         { class: "open", type: "button", onclick: () => openDetail(node.id) },
         picture,
         element("span", { class: "name" }, node.title[language]),
-        numbers.length
-          ? element("span", { class: "marks" }, ...numbers.map((n) => element("span", {}, `${n}`)))
-          : null,
       ),
+      numbers.length
+        ? element(
+            "button",
+            { class: "mark", type: "button", onclick: () => showFindings(numbers) },
+            words().mark(numbers),
+          )
+        : null,
       ...links.map((edge) =>
         element(
           "button",
@@ -226,7 +233,7 @@
         parts.push(
           element(
             "article",
-            { class: "finding" },
+            { class: "finding", id: `finding-${findings.indexOf(finding) + 1}` },
             element("b", {}, `${findings.indexOf(finding) + 1}`),
             element(
               "div",
@@ -249,6 +256,19 @@
         );
     }
     $("findings").replaceChildren(...parts);
+  }
+
+  function toggleFindings(open) {
+    $("findings").hidden = !open;
+    $("show-findings").setAttribute("aria-expanded", String(open));
+  }
+
+  /** Opens the list at the improvements that a card names. */
+  function showFindings(numbers) {
+    toggleFindings(true);
+    for (const item of $("findings").querySelectorAll(".finding"))
+      item.classList.toggle("picked", numbers.includes(Number(item.id.slice("finding-".length))));
+    $(`finding-${numbers[0]}`).scrollIntoView({ block: "center" });
   }
 
   function draw() {
@@ -560,11 +580,7 @@
     language = language === "zh" ? "en" : "zh";
     draw();
   };
-  $("show-findings").onclick = () => {
-    const open = $("findings").hidden;
-    $("findings").hidden = !open;
-    $("show-findings").setAttribute("aria-expanded", String(open));
-  };
+  $("show-findings").onclick = () => toggleFindings($("findings").hidden);
   $("show-changes").onclick = () => {
     onlyChanged = !onlyChanged;
     $("show-changes").setAttribute("aria-pressed", String(onlyChanged));
