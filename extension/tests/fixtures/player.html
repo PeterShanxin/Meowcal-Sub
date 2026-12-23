@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Captioned player</title>
+  <style>
+    body {
+      margin: 0;
+      background: #16181d;
+      color: #e6e8ee;
+      font:
+        15px/1.5 "Segoe UI",
+        sans-serif;
+    }
+    main {
+      width: 960px;
+      margin: 24px auto;
+    }
+    #player {
+      position: relative;
+      background: #000;
+    }
+    video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    nav {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      padding: 6px 14px;
+      border: 1px solid #555b69;
+      border-radius: 8px;
+      background: none;
+      color: inherit;
+      font: inherit;
+    }
+    h1 {
+      margin: 16px 0 0;
+      font-size: 20px;
+    }
+  </style>
+  <main>
+    <div id="player"></div>
+    <h1>The last train</h1>
+    <nav>
+      <button id="fullscreen">Full screen</button>
+      <button id="swap">Next video</button>
+      <button id="bare">Next video without subtitles</button>
+    </nav>
+  </main>
+  <script>
+    const player = document.getElementById("player");
+    const track = (src, srclang, label, on) =>
+      `<track kind="subtitles" src="${src}" srclang="${srclang}" label="${label}"${on ? " default" : ""} />`;
+    const load = (tracks, name, attributes = "") =>
+      (player.innerHTML = `<video src="scene.webm?${name}" muted controls ${attributes}>${tracks}</video>`);
+    const english = track("lines.en.vtt", "en", "English", true);
+
+    if (location.search === "?bare") load("", "first");
+    else load(english + track("lines.ja.vtt", "ja", "日本語"), "first");
+    document.getElementById("fullscreen").onclick = () => player.requestFullscreen();
+    document.getElementById("swap").onclick = () =>
+      load(track("other.en.vtt", "en", "English"), "second", "autoplay");
+    document.getElementById("bare").onclick = () => load("", "third", "autoplay");
+  </script>
+</html>

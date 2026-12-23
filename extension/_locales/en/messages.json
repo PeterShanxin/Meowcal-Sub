@@ -1,0 +1,162 @@
+{
+  "name": {
+    "message": "Meowcal Sub"
+  },
+  "description": {
+    "message": "Translates the subtitles a web video already has, on your device."
+  },
+  "group_languages": {
+    "message": "Languages"
+  },
+  "caption": {
+    "message": "Subtitle"
+  },
+  "source": {
+    "message": "From"
+  },
+  "target": {
+    "message": "To"
+  },
+  "group_look": {
+    "message": "Look"
+  },
+  "look_plate": {
+    "message": "Bar"
+  },
+  "look_bilingual": {
+    "message": "Bilingual"
+  },
+  "look_outline": {
+    "message": "Outline"
+  },
+  "group_engine": {
+    "message": "Translation"
+  },
+  "engine_builtin": {
+    "message": "Built into the browser"
+  },
+  "start": {
+    "message": "Translate"
+  },
+  "stop": {
+    "message": "Stop"
+  },
+  "preparing": {
+    "message": "Preparing…"
+  },
+  "language_en": {
+    "message": "English"
+  },
+  "language_zh": {
+    "message": "Chinese"
+  },
+  "language_ja": {
+    "message": "Japanese"
+  },
+  "language_ko": {
+    "message": "Korean"
+  },
+  "desktop_link": {
+    "message": "Get the desktop app"
+  },
+  "no_video_title": {
+    "message": "No video on this page"
+  },
+  "no_video_detail": {
+    "message": "Open a page with a video and try again. The desktop app can read any text on the screen."
+  },
+  "no_captions_title": {
+    "message": "No subtitles to read"
+  },
+  "no_captions_detail": {
+    "message": "This video has no separate subtitles. If they are part of the picture, the desktop app can read them from the screen."
+  },
+  "captions_off_title": {
+    "message": "Subtitles are off"
+  },
+  "captions_off_detail": {
+    "message": "Turn on subtitles in the player, then open this again."
+  },
+  "captions_off_bilibili_title": {
+    "message": "Subtitles are off"
+  },
+  "captions_off_bilibili_detail": {
+    "message": "Turn on subtitles in the player, then open this again. Bilibili may ask you to sign in first."
+  },
+  "protected_title": {
+    "message": "This video is protected"
+  },
+  "protected_detail": {
+    "message": "Meowcal Sub does not work on encrypted videos."
+  },
+  "no_access_title": {
+    "message": "This page can't be read"
+  },
+  "no_access_detail": {
+    "message": "The browser does not let extensions read this page."
+  },
+  "pair_unavailable": {
+    "message": "The browser can't translate between these languages. Choose the downloaded AI model."
+  },
+  "download_not_allowed": {
+    "message": "The AI model can't be downloaded without this permission."
+  },
+  "model_download_failed": {
+    "message": "The AI model didn't download. Check the connection and try again."
+  },
+  "model_integrity_failed": {
+    "message": "The downloaded AI model is damaged. Try again."
+  },
+  "model_storage_failed": {
+    "message": "There isn't enough space to save the AI model."
+  },
+  "engine_failed": {
+    "message": "Translation stopped. Open Meowcal Sub to start again."
+  },
+  "engine_destroyed": {
+    "message": "Translation stopped. Open Meowcal Sub to start again."
+  },
+  "engine_stopped": {
+    "message": "Translation stopped. Open Meowcal Sub to start again."
+  },
+  "engine_slow": {
+    "message": "This device is too slow for this translation. Open Meowcal Sub to try the other method."
+  },
+  "captions_gone": {
+    "message": "This video has no subtitles to read. Translation goes on when one does."
+  },
+  "engine_local_size": {
+    "message": "Downloaded AI model ($MB$ MB)",
+    "placeholders": {
+      "mb": {
+        "content": "$1"
+      }
+    }
+  },
+  "engine_local": {
+    "message": "Downloaded AI model"
+  },
+  "language_choose": {
+    "message": "Choose…"
+  },
+  "same_language": {
+    "message": "Both languages are the same."
+  },
+  "keep_open": {
+    "message": "Preparing. Keep this open…"
+  },
+  "page_changed": {
+    "message": "The page changed. Open Meowcal Sub again."
+  },
+  "start_failed": {
+    "message": "Translation didn't start. Try again."
+  },
+  "downloading": {
+    "message": "Downloading the AI model: $PERCENT$%",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  }
+}

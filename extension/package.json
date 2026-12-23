@@ -1,0 +1,13 @@
+{
+  "name": "meowcal-sub-browser-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"tests/unit/*.test.mjs\""
+  },
+  "dependencies": {
+    "@browsermt/bergamot-translator": "0.4.9"
+  }
+}

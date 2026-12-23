@@ -1,0 +1,77 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Meowcal Sub</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../icons/48.png" alt="" width="24" height="24" />
+      <h1 data-text="name"></h1>
+    </header>
+
+    <main id="blocked" hidden>
+      <h2 id="blocked-title"></h2>
+      <p id="blocked-detail"></p>
+      <a
+        id="desktop"
+        href="https://meowcal.shanxin.dev/"
+        target="_blank"
+        data-text="desktop_link"
+      ></a>
+    </main>
+
+    <form id="settings" hidden>
+      <fieldset>
+        <legend data-text="group_languages"></legend>
+        <label id="caption-row">
+          <span data-text="caption"></span>
+          <select id="caption"></select>
+        </label>
+        <label>
+          <span data-text="source"></span>
+          <select id="source"></select>
+        </label>
+        <label>
+          <span data-text="target"></span>
+          <select id="target"></select>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend data-text="group_look"></legend>
+        <div class="segments">
+          <label
+            ><input type="radio" name="look" value="plate" /><span data-text="look_plate"></span
+          ></label>
+          <label
+            ><input type="radio" name="look" value="bilingual" /><span
+              data-text="look_bilingual"
+            ></span
+          ></label>
+          <label
+            ><input type="radio" name="look" value="outline" /><span data-text="look_outline"></span
+          ></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend data-text="group_engine"></legend>
+        <label class="choice">
+          <input type="radio" name="engine" value="builtin" />
+          <span data-text="engine_builtin"></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="engine" value="local" />
+          <span id="local-label"></span>
+        </label>
+      </fieldset>
+
+      <p id="problem" role="alert" hidden></p>
+      <progress id="progress" max="1" hidden></progress>
+      <button id="toggle"></button>
+    </form>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,195 @@
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ecebe6, #0b0d12);
+  --card: light-dark(#f7f6f2, #12151c);
+  --line: light-dark(rgb(30 32 38 / 10%), rgb(255 255 255 / 8%));
+  --control: light-dark(rgb(20 22 28 / 42%), rgb(255 255 255 / 36%));
+  --text: light-dark(#262931, #f3f5fa);
+  --muted: light-dark(#525764, #b3bccd);
+  --fill: light-dark(#4a5263, #b9c6dd);
+  --fill-ink: light-dark(#fff, #0b0d12);
+  --danger: light-dark(#c8283f, #ff7b8e);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 320px;
+  margin: 0;
+  padding: 16px;
+  background: var(--ground);
+  color: var(--text);
+  font:
+    14px/1.45 "Segoe UI Variable Text",
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#blocked {
+  display: grid;
+  gap: 8px;
+}
+
+#blocked p {
+  color: var(--muted);
+}
+
+#blocked a {
+  justify-self: start;
+  color: inherit;
+}
+
+form {
+  display: grid;
+  gap: 12px;
+}
+
+fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+legend {
+  float: left;
+  padding: 0;
+  font-weight: 600;
+}
+
+fieldset > :not(legend) {
+  clear: both;
+}
+
+fieldset > label:not(.choice) {
+  display: grid;
+  grid-template-columns: 1fr 156px;
+  align-items: center;
+  color: var(--muted);
+}
+
+select,
+button {
+  height: 34px;
+  border-radius: 8px;
+  font: inherit;
+}
+
+select {
+  width: 100%;
+  padding: 0 8px;
+  border: 1px solid var(--control);
+  background: var(--card);
+  color: var(--text);
+}
+
+.segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.segments label + label {
+  border-left: 1px solid var(--control);
+}
+
+.segments input {
+  position: absolute;
+  opacity: 0;
+}
+
+.segments span {
+  display: block;
+  padding: 6px 4px;
+  text-align: center;
+}
+
+.segments input:checked + span {
+  background: var(--fill);
+  color: var(--fill-ink);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.choice input {
+  margin: 0;
+  accent-color: var(--fill);
+}
+
+.choice:has(:disabled) {
+  color: var(--muted);
+}
+
+#problem {
+  color: var(--danger);
+}
+
+progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--fill);
+}
+
+button {
+  height: 40px;
+  border: 0;
+  background: var(--fill);
+  color: var(--fill-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:focus-visible,
+.segments input:focus-visible + span {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.segments input:focus-visible + span {
+  outline-offset: -4px;
+}
