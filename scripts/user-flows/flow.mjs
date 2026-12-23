@@ -28,7 +28,7 @@ export function flowProblems(flow) {
       problems.push(`Node ${node.id} has an unknown picture source: ${node.shot}.`);
   }
 
-  const reached = new Set([flow.start]);
+  const placed = new Set([flow.start]);
   const pairs = new Set();
   for (const edge of flow.edges) {
     const name = `${edge.from} to ${edge.to}`;
@@ -40,11 +40,16 @@ export function flowProblems(flow) {
     if (pairs.has(name)) problems.push(`Edge ${name} is listed twice.`);
     pairs.add(name);
     if (edge.kind !== "link") {
-      if (reached.has(edge.to))
+      if (placed.has(edge.to))
         problems.push(`Node ${edge.to} has two parents. Make one of the edges a link.`);
-      reached.add(edge.to);
+      placed.add(edge.to);
     }
   }
+  // A Set also visits what is added while it is read.
+  const reached = new Set([flow.start]);
+  for (const id of reached)
+    for (const edge of flow.edges)
+      if (edge.from === id && edge.kind !== "link") reached.add(edge.to);
   for (const id of nodes.keys())
     if (!reached.has(id)) problems.push(`Node ${id} cannot be reached.`);
 
