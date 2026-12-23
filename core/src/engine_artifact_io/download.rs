@@ -13,6 +13,9 @@ use tokio::io::AsyncWriteExt;
 const DOWNLOAD_CONNECT_TIMEOUT: Duration = limit(Duration::from_secs(20));
 const DOWNLOAD_IDLE_TIMEOUT: Duration = limit(Duration::from_secs(45));
 const DOWNLOAD_ATTEMPTS: usize = 3;
+/// A dropped connection that added more than 1/1000 of the file made progress.
+/// It does not use up an attempt, so a flaky network still finishes.
+const USEFUL_SHARE: u64 = 1000;
 const MODEL_STALL_NOTICE: Duration = limit(Duration::from_secs(5));
 
 #[derive(Clone, Copy)]
@@ -139,6 +142,9 @@ async fn download_part(
     let label = kind.label();
     let mut last_bucket = None;
     let mut attempt = 1;
+    // The most this source has saved: one that starts over makes no progress
+    // until it is past that point.
+    let mut best = partial_size(part).await;
     loop {
         match download_attempt(
             client,
@@ -151,16 +157,33 @@ async fn download_part(
         )
         .await
         {
-            Err(DownloadError::Retry(_)) if attempt < attempts => {
+            Err(DownloadError::Retry(message)) => {
+                let saved = partial_size(part).await;
+                let progressed = !matches!(kind, ArtifactKind::Acceleration { .. })
+                    && expected_size.is_some_and(|size| saved > best + size / USEFUL_SHARE);
+                if progressed {
+                    best = saved;
+                    // A source that has just delivered also gets one more attempt.
+                    attempt = 0;
+                } else if attempt < attempts {
+                    attempt += 1;
+                } else {
+                    return Err(DownloadError::Retry(message));
+                }
                 if kind.reports_estimate() {
                     progress(format!("{label} download reconnecting."));
                 }
-                tokio::time::sleep(Duration::from_millis(500 * attempt as u64)).await;
-                attempt += 1;
+                tokio::time::sleep(Duration::from_millis(500 * attempt.max(1) as u64)).await;
             }
             result => return result,
         }
     }
+}
+
+async fn partial_size(part: &Path) -> u64 {
+    fs::metadata(part)
+        .await
+        .map_or(0, |metadata| metadata.len())
 }
 
 async fn finish_download(part: &Path, target: &Path, kind: ArtifactKind) -> Result<(), String> {

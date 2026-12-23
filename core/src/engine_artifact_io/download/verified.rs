@@ -1,4 +1,6 @@
-use super::{download_client, download_part, finish_download, ArtifactKind, DownloadError};
+use super::{
+    download_client, download_part, finish_download, partial_size, ArtifactKind, DownloadError,
+};
 use crate::engine_artifact_io::file_matches_reporting_activity;
 use crate::engine_manifest::DownloadArtifact;
 use crate::setup_drill::limit;
@@ -8,6 +10,9 @@ use std::time::Duration;
 use tokio::fs;
 
 mod source_probe;
+
+/// How often one download may leave a slow source for the other.
+const SLOW_MOVES: usize = 4;
 
 pub(crate) async fn download_verified_model(
     progress: &(dyn Fn(String) + Send + Sync),
@@ -43,6 +48,15 @@ impl VerifiedFile<'_> {
     }
 }
 
+/// One address of the file and the partial file that only it may continue.
+#[derive(Clone, Copy)]
+struct Source<'a> {
+    url: &'a str,
+    part: &'a Path,
+    /// How slow it was when Setup left it.
+    pace: Option<source_probe::Sample>,
+}
+
 pub(crate) async fn download_verified(
     progress: &(dyn Fn(String) + Send + Sync),
     artifact: &VerifiedFile<'_>,
@@ -60,105 +74,92 @@ pub(crate) async fn download_verified(
     let client = download_client(connect, idle)?;
     let primary = target.with_extension("download.part");
     let mirror = artifact.mirror_part(target);
-    let backup = artifact.fallback_url.zip(mirror.as_deref());
-    let mut first = (artifact.url, primary.as_path());
-    let mut second = backup;
-    if let Some((url, part)) = backup {
+    let mut source = Source {
+        url: artifact.url,
+        part: &primary,
+        pace: None,
+    };
+    let mut other = artifact
+        .fallback_url
+        .zip(mirror.as_deref())
+        .map(|(url, part)| Source {
+            url,
+            part,
+            pace: None,
+        });
+    let size = artifact.size_bytes;
+    let switching = || progress(format!("{} download trying another source.", kind.label()));
+    if let Some(backup) = other.as_mut() {
         let (primary_bytes, mirror_bytes) =
-            tokio::join!(partial_size(&primary), partial_size(part));
+            tokio::join!(partial_size(source.part), partial_size(backup.part));
         if matches!(kind, ArtifactKind::Model)
-            && primary_bytes != artifact.size_bytes
-            && (mirror_bytes == artifact.size_bytes
+            && primary_bytes != size
+            && (mirror_bytes == size
                 || source_probe::prefer_mirror(
                     &client,
-                    artifact.url,
-                    url,
-                    artifact.size_bytes,
+                    source.url,
+                    backup.url,
+                    size,
                     primary_bytes,
                     mirror_bytes,
                 )
                 .await)
         {
-            first = (url, part);
-            second = Some((artifact.url, primary.as_path()));
-            progress(format!("{} download trying another source.", kind.label()));
+            std::mem::swap(&mut source, backup);
+            switching();
         }
     }
-    let with_backup = second.is_some();
-    let (first_url, first_part) = first;
-    let expected_size = Some(artifact.size_bytes);
-    let initial_size = if with_backup {
-        partial_size(first_part).await
-    } else {
-        0
-    };
-    let mut result = download_part(
-        &client,
-        progress,
-        first_url,
-        first_part,
-        expected_size,
-        kind,
-        if with_backup {
-            1
-        } else {
-            super::DOWNLOAD_ATTEMPTS
-        },
-    )
-    .await;
-    let resume_first = with_backup
-        && matches!(result, Err(DownloadError::Retry(_)))
-        && partial_size(first_part).await > initial_size;
-    if resume_first {
-        progress(format!("{} download reconnecting.", kind.label()));
-        result = download_part(
-            &client,
-            progress,
-            first_url,
-            first_part,
-            expected_size,
-            kind,
-            1,
-        )
-        .await;
-    }
-    let result = match result {
-        Ok(()) => verify_part(progress, first_part, artifact).await,
-        Err(error) => Err(error),
-    };
-    match result {
-        Ok(()) => {
-            finish_download(first_part, target, kind).await?;
-            if let Some((_, other_part)) = second {
-                remove_abandoned_partial(other_part).await;
+    let mut slow_moves = SLOW_MOVES;
+    let mut other_failed = false;
+    loop {
+        // A source that has not failed yet is a way out.
+        let way_out = other.filter(|_| !other_failed);
+        let attempts = match (way_out, other) {
+            (Some(_), _) => 1,
+            (None, Some(_)) => 2,
+            (None, None) => super::DOWNLOAD_ATTEMPTS,
+        };
+        let outpaced = async {
+            match way_out.filter(|_| slow_moves > 0) {
+                Some(other) => source_probe::outpaced(&client, source.part, other, size).await,
+                None => std::future::pending().await,
             }
-            Ok(())
+        };
+        let result = tokio::select! {
+            biased;
+            result = download_part(
+                &client, progress, source.url, source.part, Some(size), kind, attempts,
+            ) => Ok(result),
+            pace = outpaced => Err(pace),
+        };
+        match result {
+            Ok(Ok(())) => match verify_part(progress, source.part, artifact).await {
+                Ok(()) => break,
+                Err(DownloadError::Stop(message)) => return Err(message),
+                Err(error) if way_out.is_none() => return Err(error.message()),
+                Err(_) => other_failed = true,
+            },
+            Ok(Err(DownloadError::Stop(message))) => return Err(message),
+            Ok(Err(error)) if way_out.is_none() => return Err(error.message()),
+            Ok(Err(_)) => other_failed = true,
+            Err(pace) => {
+                source.pace = Some(pace);
+                slow_moves -= 1;
+                // The last write of the source that was left can still be on its
+                // way to the disk, and Setup may come back to that file.
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
         }
-        Err(DownloadError::Stop(message)) => Err(message),
-        Err(error) => {
-            let Some((url, part)) = second else {
-                return Err(error.message());
-            };
-            progress(format!("{} download trying another source.", kind.label()));
-            download_part(
-                &client,
-                progress,
-                url,
-                part,
-                expected_size,
-                kind,
-                if resume_first { 1 } else { 2 },
-            )
-            .await
-            .map_err(DownloadError::message)?;
-            verify_part(progress, part, artifact)
-                .await
-                .map_err(DownloadError::message)?;
-            finish_download(part, target, kind).await?;
-            remove_abandoned_partial(first_part).await;
-            Ok(())
+        if let Some(next) = other.as_mut() {
+            std::mem::swap(&mut source, next);
         }
+        switching();
     }
+    finish_download(source.part, target, kind).await?;
+    if let Some(other) = other {
+        remove_abandoned_partial(other.part).await;
+    }
+    Ok(())
 }
 
 async fn remove_abandoned_partial(part: &Path) {
@@ -167,12 +168,6 @@ async fn remove_abandoned_partial(part: &Path) {
             tracing::warn!("Could not remove abandoned download partial: {error}");
         }
     }
-}
-
-async fn partial_size(part: &Path) -> u64 {
-    fs::metadata(part)
-        .await
-        .map_or(0, |metadata| metadata.len())
 }
 
 async fn verify_part(

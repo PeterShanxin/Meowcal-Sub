@@ -14,7 +14,7 @@ pub const MIRROR: &str = "/mirror/model.gguf";
 /// Below twice Core's speed sample, so Core starts with the primary source.
 pub const MODEL_BYTES: usize = 256 * 1024;
 /// Large enough for Core to sample both sources and choose one.
-pub const SAMPLED_MODEL_BYTES: usize = 2 * 1024 * 1024;
+pub const SAMPLED_MODEL_BYTES: usize = 4 * 1024 * 1024;
 const RUNTIME: &str = "/runtime.zip";
 const MODEL_FILE: &str = "drill-model.gguf";
 
@@ -54,7 +54,7 @@ impl Drill {
         Self::with_model(label, SAMPLED_MODEL_BYTES, primary, mirror)
     }
 
-    fn with_model(label: &str, bytes: usize, primary: &[Reply], mirror: &[Reply]) -> Self {
+    pub fn with_model(label: &str, bytes: usize, primary: &[Reply], mirror: &[Reply]) -> Self {
         let folder = std::env::temp_dir().join(format!(
             "meowcal-drill-{label}-{}-{}",
             std::process::id(),

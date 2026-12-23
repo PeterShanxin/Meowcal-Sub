@@ -131,6 +131,10 @@ Unreleased: a source that cannot continue at the saved byte sends the whole file
 again. An HTTP refusal, a failed redirect or an answer that is not the file moves the
 model to the other source. `ENGINE_DOWNLOAD_PAGE` means that the network answered with
 a web page, usually its sign-in page; the saved part stays unchanged.
+A connection that keeps dropping does not use up the retries while each attempt adds at least
+1/1000 of the file. When a source falls below 128 KiB/s, Core measures the other one and moves
+to it only if that finishes the file sooner; it returns when the new source fails or is worse.
+A source without a working backup is kept however slow it is.
 A downloaded model that waits for the engine check stays in place when
 setup stops there. The next `install` verifies its hash and reuses it. The free-space
 check asks only for the space that the saved model bytes do not already take.
@@ -304,7 +308,7 @@ for both the model and its ordered dictionary. Core publishes `model.onnx` and
 partition. Interrupted downloads stay in staging until a later install. Core
 embeds a verified copy of each dictionary for offline install and repair.
 Korean, East Slavic, Cyrillic, Thai and Tamil models have a second source on
-PaddlePaddle's ModelScope account. After an unavailable primary or a digest
+PaddlePaddle's ModelScope account. After an unavailable or slow primary or a digest
 mismatch, Core reports `Recognition pack download trying another source.`
 Both hosts have independent partial downloads and the same pinned size and
 SHA-256. A storage failure stops the operation.
