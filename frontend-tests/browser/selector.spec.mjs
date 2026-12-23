@@ -261,8 +261,8 @@ test("Exit cancels without an area", async ({ page }) => {
 });
 
 for (const [language, hint] of [
-  ["en", ["Move", "Resize"]],
-  ["zh-CN", ["移动", "调整大小"]],
+  ["en", ["Arrow keys", "Move", "Shift + arrow keys", "Resize"]],
+  ["zh-CN", ["方向键", "移动", "Shift + 方向键", "调整大小"]],
 ]) {
   test(`arrow keys fit the box to the subtitles and the ${language} hint says so`, async ({
     page,
