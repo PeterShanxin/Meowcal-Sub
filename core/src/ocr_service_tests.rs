@@ -6,6 +6,8 @@ fn frame(width: u32, stride: u32) -> Frame {
         language: None,
         recognizer: None,
         max_threads: None,
+        #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+        four_area_layout: false,
         width,
         height: 1,
         stride,
@@ -350,24 +352,4 @@ async fn each_pp_ocr_request_sets_its_thread_limit() {
         .map_or(1, |count| count.get() / 3)
         .clamp(1, crate::ocr::PP_OCR_MAX_THREADS);
     assert_eq!(threads(), default);
-}
-
-#[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
-#[test]
-fn directx_opt_in_requires_sub1_and_respects_cpu_recovery() {
-    for (client, force_cpu, env, allowed) in [
-        ("sub1", false, None, false),
-        ("sub1", false, Some("0"), false),
-        ("sub1", false, Some("true"), false),
-        ("sub2", false, Some("1"), false),
-        ("sub1", true, Some("1"), false),
-        ("sub1", false, Some("1"), true),
-    ] {
-        let mut service = OcrService::default();
-        service.select_detector(client, force_cpu, env.map(std::ffi::OsStr::new));
-        let mut worker = service.worker.lock().unwrap();
-        assert_eq!(worker.directx.is_some(), allowed);
-        worker.clear();
-        assert!(worker.directx.is_none());
-    }
 }

@@ -19,6 +19,12 @@ fn pp_ocr_threads() -> u8 {
     }
 }
 
+#[derive(Clone, Copy)]
+enum FrameKind {
+    General,
+    Subtitle { four_area_layout: bool },
+}
+
 /// A recognizer in Core's OCR process: Windows OCR for one language, or the
 /// language-independent PP-OCRv6.
 #[derive(Clone)]
@@ -106,7 +112,7 @@ impl CoreOcr {
         width: u32,
         height: u32,
     ) -> Result<OcrResult, OcrError> {
-        self.recognize_unprocessed(image_data, width, height, false)
+        self.recognize_unprocessed(image_data, width, height, FrameKind::General)
             .await
     }
 
@@ -115,9 +121,15 @@ impl CoreOcr {
         image_data: &[u8],
         width: u32,
         height: u32,
+        four_area_layout: bool,
     ) -> Result<OcrResult, OcrError> {
-        self.recognize_unprocessed(image_data, width, height, true)
-            .await
+        self.recognize_unprocessed(
+            image_data,
+            width,
+            height,
+            FrameKind::Subtitle { four_area_layout },
+        )
+        .await
     }
 
     async fn recognize_unprocessed(
@@ -125,12 +137,12 @@ impl CoreOcr {
         image_data: &[u8],
         width: u32,
         height: u32,
-        subtitle_frame: bool,
+        kind: FrameKind,
     ) -> Result<OcrResult, OcrError> {
         validate_frame(image_data, width, height)?;
         let (image_data, width, height) =
             super::frame_budget::fit_frame(image_data, width, height, self.capture_scale);
-        self.recognize_raw(image_data.into_owned(), width, height, subtitle_frame)
+        self.recognize_raw(image_data.into_owned(), width, height, kind)
             .await
     }
 
@@ -145,7 +157,8 @@ impl CoreOcr {
         let (image_data, width, height) =
             super::frame_budget::fit_frame(image_data, width, height, self.capture_scale);
         let processed = preprocess_image(&image_data, width, height, preprocessing);
-        self.recognize_raw(processed, width, height, false).await
+        self.recognize_raw(processed, width, height, FrameKind::General)
+            .await
     }
 
     /// Recognise only the frame's white glyphs; see `glyph_mask`.
@@ -165,7 +178,7 @@ impl CoreOcr {
             margin,
         } = super::glyph_mask::mask_white_glyphs(&image_data, width, height);
         let result = self
-            .recognize_raw(bgra, padded_width, padded_height, false)
+            .recognize_raw(bgra, padded_width, padded_height, FrameKind::General)
             .await?;
         Ok(super::glyph_mask::remove_margin(result, width, margin))
     }
@@ -175,7 +188,7 @@ impl CoreOcr {
         image_data: Vec<u8>,
         width: u32,
         height: u32,
-        subtitle_frame: bool,
+        kind: FrameKind,
     ) -> Result<OcrResult, OcrError> {
         let evidence = crate::logging_settings::verbose().then(|| image_data.clone());
         let result = core_client::ocr_recognize(
@@ -190,6 +203,12 @@ impl CoreOcr {
                 timeout_ms: 30_000,
             },
             image_data,
+            matches!(
+                kind,
+                FrameKind::Subtitle {
+                    four_area_layout: true
+                }
+            ),
         )
         .await;
         if let Some(frame) = evidence {
@@ -210,7 +229,8 @@ impl CoreOcr {
             });
         }
         let result = result.map_err(OcrError::RecognitionError)?;
-        let scores = if subtitle_frame && self.engine == Engine::PpOcrV6 {
+        let scores = if matches!(kind, FrameKind::Subtitle { .. }) && self.engine == Engine::PpOcrV6
+        {
             result.line_confidence.as_deref()
         } else {
             None

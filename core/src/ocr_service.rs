@@ -86,9 +86,12 @@ impl Worker {
         let reader = self.pp_ocr.as_ref().ok_or_else(unusable_error)?;
         #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
         if let Some(detector) = self.directx.as_mut() {
-            return detector
-                .read(reader, bytes, frame.width, frame.height)
-                .map_err(map_error);
+            if frame.allows_directx() {
+                return detector
+                    .read(reader, bytes, frame.width, frame.height)
+                    .map_err(map_error);
+            }
+            detector.reset();
         }
         reader
             .recognize_bgra(bytes, frame.width, frame.height)
@@ -120,6 +123,9 @@ struct Frame {
     language: Option<String>,
     recognizer: Option<String>,
     max_threads: Option<u8>,
+    #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+    #[serde(default)]
+    four_area_layout: bool,
     width: u32,
     height: u32,
     stride: u32,
@@ -172,6 +178,15 @@ fn validate_options(
 }
 
 impl Frame {
+    #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+    fn allows_directx(&self) -> bool {
+        self.four_area_layout
+            && self.engine == Engine::PpOcrV6
+            && self.recognizer.is_none()
+            && self.max_threads == Some(4)
+            && (self.width, self.height) == crate::protocol::FOUR_AREA_FRAME
+    }
+
     /// How long the worker may hold this frame. Windows OCR enforces
     /// `timeout_ms` itself, so its watchdog allows a grace second. PP-OCRv6
     /// cannot be interrupted, so the watchdog is its deadline.
@@ -219,13 +234,16 @@ impl OcrService {
         client: &str,
         force_cpu: bool,
         opt_in: Option<&std::ffi::OsStr>,
-    ) {
+    ) -> Vec<&'static str> {
+        let mut capabilities = crate::protocol::capabilities();
         if force_cpu || client != "sub1" || opt_in != Some(std::ffi::OsStr::new("1")) {
-            return;
+            return capabilities;
         }
         if let Some(worker) = Arc::get_mut(&mut self.worker).and_then(|m| m.get_mut().ok()) {
             worker.directx = Some(crate::ocr::Detector::default());
+            capabilities.push(crate::protocol::FOUR_AREA_DETECTOR);
         }
+        capabilities
     }
 
     pub async fn dispatch(
@@ -374,3 +392,7 @@ fn map_error(error: OcrError) -> Error {
 #[cfg(test)]
 #[path = "ocr_service_tests.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "ppocr", windows, target_arch = "x86_64"))]
+#[path = "ocr_service_directx_tests.rs"]
+mod directx_tests;

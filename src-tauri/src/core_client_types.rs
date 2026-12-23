@@ -13,6 +13,15 @@ pub(super) struct OcrLanguagesResult {
     pub languages: Vec<String>,
 }
 
+impl HelloResult {
+    pub(super) fn configure(&self, process: &mut super::Transport) {
+        let supports = |name: &str| self.capabilities.iter().any(|c| c == name);
+        process.four_area_detector = supports(meowcal_core::protocol::FOUR_AREA_DETECTOR);
+        process.automatic_profile = supports("automaticProfile");
+        process.install_activity = supports(meowcal_core::protocol::INSTALL_ACTIVITY_CAPABILITY);
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct OcrInitializeResult {
@@ -83,6 +92,8 @@ pub(super) struct Request {
     pub params: serde_json::Value,
     pub payload: Vec<u8>,
     pub cue_deadline: Option<CueDeadline>,
+    // Keep this local until the receiving Core has completed hello.
+    pub four_area_layout: bool,
 }
 
 /// A completion's cue deadline and the timeout it was configured with, kept
@@ -99,6 +110,7 @@ impl From<serde_json::Value> for Request {
             params,
             payload: Vec::new(),
             cue_deadline: None,
+            four_area_layout: false,
         }
     }
 }
@@ -144,6 +156,7 @@ impl Request {
             params: serde_json::json!(params),
             payload,
             cue_deadline: None,
+            four_area_layout: false,
         })
     }
 }

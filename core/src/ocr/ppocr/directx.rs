@@ -18,7 +18,7 @@ use windows::{
     },
 };
 
-const SOURCE: (u32, u32) = (1024, 150);
+use crate::protocol::FOUR_AREA_FRAME as SOURCE;
 const SIZE: (usize, usize) = (1024, 160);
 const N: usize = SIZE.0 * SIZE.1;
 

@@ -35,6 +35,7 @@ fn deadline_unblocks_a_writer_when_core_does_not_read() -> Result<(), String> {
                 params: json!({}),
                 payload: vec![0; 2 * 1024 * 1024],
                 cue_deadline: None,
+                four_area_layout: false,
             },
             Duration::from_millis(150),
             None,
@@ -171,6 +172,17 @@ fn pipe_fixture() {
     let mut input = BufReader::new(std::io::stdin().lock());
     let mut header = String::new();
     input.read_line(&mut header).unwrap();
+    if mode == "layout" {
+        let request: Value = serde_json::from_str(&header).unwrap();
+        assert_eq!(request["method"], "ocrRecognizeBgra");
+        let mut pixels = vec![0; 1024 * 150 * 4];
+        assert_eq!(request["payloadBytes"], pixels.len());
+        input.read_exact(&mut pixels).unwrap();
+        assert!(pixels.iter().all(|b| *b == 7));
+        writeln!(output, "{}", json!({"id":1,"result":request["params"]})).unwrap();
+        output.flush().unwrap();
+        std::process::exit(0);
+    }
     if mode == "exit" {
         std::process::exit(7);
     }

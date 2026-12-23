@@ -456,9 +456,20 @@ and rollback require real Windows verification in addition to contract tests.
 The Sub 1 development App can opt its own Core process into an experimental
 detector. Start that App with `MEOWCAL_OCR_DIRECTX=1` in its process environment.
 Omit the variable to use RTen. No preference is written. CPU-only settings and
-GPU recovery take precedence. Core reads this switch from its inherited
-process environment. The handshake is unchanged, so older versions keep
-using RTen. No provider or extra model is downloaded.
+GPU recovery take precedence. No provider or extra model is downloaded.
+
+An opted-in Windows x64 Core advertises `ocrFourAreaDirectX` in the API 1
+`hello` response to Sub 1 unless CPU is forced. Only after that response
+may the App include `fourAreaLayout: true` in `ocrRecognizeBgra`. Older Core
+versions reject unknown fields. Missing or false means RTen and releases any
+binding on the next read. An older App sends no hint.
+
+The App checks the actual physical crops after each area edit. It sends
+the hint only for subtitle reads when all four active areas are 1024 × 150
+and translation is ready on the GPU. A scan, a single area, a mixed layout
+and a changed size use RTen. Cached reads do not count as layout changes.
+Automatic finding has a default limit of two. Few layouts qualify, and this
+experiment does not establish a benefit for ordinary single-area playback.
 
 This experiment covers Windows x64 with the inbox Windows ML runtime and an
 RTX 5060 Laptop GPU selected by DirectX. It requires more than 8 GiB of
