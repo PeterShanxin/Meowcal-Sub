@@ -57,13 +57,13 @@ async function save(id, language, png) {
   (shots[id] ??= {})[language] = { width, height };
 }
 
-/** The product site, built from this checkout. */
+/** The product site, built from the captured checkout. */
 async function startSite() {
   execFileSync(process.execPath, ["scripts/site/build.mjs"], {
-    cwd: repositoryRoot,
+    cwd: appRoot,
     stdio: "ignore",
   });
-  const root = path.join(repositoryRoot, ".local/site");
+  const root = path.join(appRoot, ".local/site");
   const types = { ".html": "text/html", ".css": "text/css", ".svg": "image/svg+xml" };
   const server = createServer(async (request, response) => {
     let file = path.join(root, decodeURIComponent(new URL(request.url, "http://site").pathname));
