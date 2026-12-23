@@ -49,7 +49,12 @@ new agent with the same instructions:
 
 ```bash
 node scripts/user-tester/requests.mjs .local/user-tester/runs/* > .local/user-tester/jobs.json
+jq '.[0].requests' .local/user-tester/jobs.json > .local/user-tester/requests.json
+node scripts/user-tester/record.mjs --scenario zh-anime \
+  --requests .local/user-tester/requests.json --budget 30
 ```
+
+This adds to the recording. Do it once for each job in the file.
 
 Then group and write:
 

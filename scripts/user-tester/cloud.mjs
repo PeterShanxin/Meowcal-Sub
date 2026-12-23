@@ -82,12 +82,10 @@ async function unpack(log, name) {
       if (!entry.isDirectory()) continue;
       const target = path.join(into, entry.name);
       const recording = await Recording.load(path.join(scratch, entry.name));
-      const known = await Recording.load(target).catch(() => null);
       await cp(path.join(scratch, entry.name, "pictures"), path.join(target, "pictures"), {
         recursive: true,
       });
-      if (known) known.merge(recording);
-      await (known ?? recording).save(target);
+      await recording.saveInto(target);
     }
   } finally {
     await rm(scratch, { recursive: true, force: true });

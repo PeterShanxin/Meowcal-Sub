@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { stat } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
@@ -28,6 +29,7 @@ import {
   focusSpeech,
   hiddenTexts,
   minutes,
+  onScreen,
   weight,
 } from "../../scripts/user-tester/visit.mjs";
 
@@ -125,6 +127,16 @@ describe("a recording", () => {
     expect(first.pathTo("d")).toHaveLength(3);
     expect(() => first.merge(new Recording({ start: "z" }))).toThrow(/different screens/);
   });
+  it("adds to the recording that other testers still use", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "user-tester-"));
+    await record().saveInto(directory);
+    const answer = new Recording({ start: "a" });
+    answer.add(screen("d"));
+    answer.connect("c", "wait", "d");
+    await answer.saveInto(directory);
+    expect((await Recording.load(directory)).pathTo("d")).toHaveLength(3);
+    await rm(directory, { recursive: true });
+  });
   it("turns a click into the control under it", () => {
     const small = target("Small", { box: { x: 30, y: 45, width: 10, height: 10 } });
     const page = screen("a", {
@@ -201,7 +213,8 @@ describe("a visit", () => {
     screen("a", {
       texts: [
         { text: "Welcome", heading: true },
-        { text: long },
+        { text: long, box: { x: 100, y: 100, width: 300, height: 40 } },
+        { text: `${long} Out of sight.`, box: { x: 1290, y: 100, width: 300, height: 40 } },
         { text: long, control: true },
         { text: "Short" },
       ],
@@ -218,6 +231,11 @@ describe("a visit", () => {
     visit.read.push(long);
     expect(hiddenTexts(visit, recording.screens.a)).toEqual([]);
     expect(weight("字幕")).toBe(4);
+  });
+  it("covers only the part of a text that is on the screen", () => {
+    const wide = { x: 1200, y: 700, width: 300, height: 40 };
+    expect(onScreen(wide)).toEqual({ left: 1198, top: 698, width: 82, height: 22 });
+    expect(onScreen({ ...wide, x: -400 })).toBeNull();
   });
   it("loses patience on a screen that stays the same, and regains it on a new one", () => {
     const visit = begin(persona, recording, "");

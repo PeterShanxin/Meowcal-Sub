@@ -15,7 +15,16 @@ import { parseArgs } from "node:util";
 import sharp from "sharp";
 import { Recording, toAction } from "./recording.mjs";
 import { scenarios } from "./scenarios.mjs";
-import { ACTIONS, act, begin, focusSpeech, hiddenTexts, minutes, settleStep } from "./visit.mjs";
+import {
+  ACTIONS,
+  act,
+  begin,
+  focusSpeech,
+  hiddenTexts,
+  minutes,
+  onScreen,
+  settleStep,
+} from "./visit.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -76,12 +85,7 @@ async function show(run, visit, recording) {
   const picture = await readFile(path.join(visit.recording, "pictures", `${screen.id}.webp`));
   const covers = await Promise.all(
     hidden.map(async ({ box, number: label }) => {
-      const area = {
-        left: Math.max(0, box.x - 2),
-        top: Math.max(0, box.y - 2),
-        width: Math.min(1280 - Math.max(0, box.x - 2), box.width + 4),
-        height: Math.min(720 - Math.max(0, box.y - 2), box.height + 4),
-      };
+      const area = onScreen(box);
       const mark = Buffer.from(
         `<svg xmlns="http://www.w3.org/2000/svg" width="${area.width}" height="${area.height}"><rect width="24" height="16" fill="#333a"/><text x="4" y="12" font-size="11" font-family="sans-serif" fill="#fff">${label}</text></svg>`,
       );

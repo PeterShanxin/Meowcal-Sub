@@ -1,5 +1,7 @@
 // One user's visit: what they did, what they read, and how much patience is left.
 
+import { SCREEN } from "./scenarios.mjs";
+
 export const ACTIONS = {
   click: "`click <x> <y>`: click that point of the picture (1280 × 720).",
   point: "`point <x> <y>`: move the mouse there without clicking.",
@@ -38,11 +40,23 @@ export function begin(persona, recording, directory) {
 export const minutes = (visit) =>
   Math.round(visit.steps.reduce((sum, { verb }) => sum + SECONDS[verb], 0) / 6) / 10;
 
-/** The long texts of a screen that this person has not stopped to read. */
+/** The part of a box, with a small margin, that is on the screen. Null when none is. */
+export function onScreen({ x, y, width, height }, margin = 2) {
+  const left = Math.max(0, Math.round(x - margin));
+  const top = Math.max(0, Math.round(y - margin));
+  const right = Math.min(SCREEN.width, Math.round(x + width + margin));
+  const bottom = Math.min(SCREEN.height, Math.round(y + height + margin));
+  return right > left && bottom > top
+    ? { left, top, width: right - left, height: bottom - top }
+    : null;
+}
+
+/** The long texts on the screen that this person has not stopped to read. */
 export function hiddenTexts(visit, screen) {
   const limit = AT_A_GLANCE[visit.persona.reads];
   return screen.texts
     .filter(({ heading, control, text }) => !heading && !control && weight(text) > limit)
+    .filter(({ box }) => onScreen(box))
     .map((text, index) => ({ ...text, number: index + 1 }))
     .filter(({ text }) => !visit.read.includes(text));
 }

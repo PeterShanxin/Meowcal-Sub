@@ -2,9 +2,12 @@
 // action led to. A tester walks through it without a browser. The id of a screen
 // comes from what is on it, so recordings of the same app can be merged.
 
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DRAWN } from "./scenarios.mjs";
+
+const FILE = "recording.json";
 
 /** How an action names a control: its window, role, name and place in the order. */
 export const targetKey = ({ window, role, name, nth }) => `${window}|${role}|${name}|${nth}`;
@@ -17,12 +20,19 @@ export class Recording {
   }
 
   static async load(directory) {
-    const file = path.join(directory, "recording.json");
+    const file = path.join(directory, FILE);
     return new Recording(JSON.parse(await readFile(file, "utf8")));
   }
   async save(directory) {
     await mkdir(directory, { recursive: true });
-    await writeFile(path.join(directory, "recording.json"), JSON.stringify(this));
+    await writeFile(path.join(directory, FILE), JSON.stringify(this));
+  }
+
+  /** Saves into a directory and keeps what an earlier recording there holds. */
+  async saveInto(directory) {
+    const known = existsSync(path.join(directory, FILE)) && (await Recording.load(directory));
+    if (known) known.merge(this);
+    await (known || this).save(directory);
   }
 
   add(screen) {

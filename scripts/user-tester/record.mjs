@@ -247,7 +247,9 @@ try {
   await frontend.close();
   await app.remove();
 }
-await recording.save(directory);
+// An answer to a tester adds to the recording that the other runs still use.
+if (values.requests) await recording.saveInto(directory);
+else await recording.save(directory);
 if (!Object.keys(recording.screens).length) await rm(directory, { recursive: true });
 const broken = Object.values(recording.screens).filter((screen) => screen.broken);
 console.log(
