@@ -1,15 +1,14 @@
 //! One reusable binding on the system DirectX provider. All WinRT calls stay
 //! on a single worker. The caller can retire the worker without a blocking join.
 use super::{NativeResult, OcrError, PpOcr, DETECTOR};
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    mpsc::{sync_channel, Receiver, SyncSender, TryRecvError},
-};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
 use std::time::{Duration, Instant};
 use windows::{
     core::{Interface, HSTRING},
     Security::Cryptography::CryptographicBuffer,
     Storage::Streams::{InMemoryRandomAccessStream, RandomAccessStreamReference},
+    Win32::Foundation::{CloseHandle, HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0},
+    Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject},
     Win32::System::WinRT::{
         RoInitialize, RoUninitialize, ML::ITensorNative, RO_INIT_MULTITHREADED,
     },
@@ -30,8 +29,11 @@ fn enough_memory() -> bool {
         ..Default::default()
     };
     unsafe { GlobalMemoryStatusEx(&mut m) }.is_ok()
-        && m.ullTotalPhys > 8 << 30
-        && crate::engine_gpu_gate::headroom_allows_gpu(m.ullAvailPhys, m.ullAvailPageFile)
+        && has_room(m.ullTotalPhys, m.ullAvailPhys, m.ullAvailPageFile)
+}
+
+fn has_room(total: u64, free: u64, commit: u64) -> bool {
+    total > 8 << 30 && crate::engine_gpu_gate::headroom_allows_gpu(free, commit)
 }
 
 fn qualified(id: windows::Graphics::DisplayAdapterId) -> Option<()> {
@@ -157,13 +159,34 @@ impl Binding {
     }
 }
 
-static OCCUPIED: AtomicBool = AtomicBool::new(false);
-struct Lease;
-impl Drop for Lease {
-    fn drop(&mut self) {
-        OCCUPIED.store(false, Ordering::Release)
+// Every App instance launches its own Core. The worker holds this
+// session-local mutex until it has released the DirectX objects.
+struct Lease(HANDLE);
+
+impl Lease {
+    fn acquire(name: &HSTRING) -> Option<Self> {
+        // Default security descriptor. A second reader never waits for a slot.
+        let handle = unsafe { CreateMutexW(None, false, name) }.ok()?;
+        match unsafe { WaitForSingleObject(handle, 0) } {
+            WAIT_OBJECT_0 | WAIT_ABANDONED => Some(Self(handle)),
+            _ => {
+                let _ = unsafe { CloseHandle(handle) };
+                None
+            }
+        }
     }
 }
+
+impl Drop for Lease {
+    fn drop(&mut self) {
+        // Only the worker that acquired this mutex can release it.
+        unsafe {
+            let _ = ReleaseMutex(self.0);
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
 struct Apartment;
 impl Drop for Apartment {
     fn drop(&mut self) {
@@ -178,16 +201,12 @@ struct Lane {
 }
 impl Lane {
     fn start() -> Option<Self> {
-        OCCUPIED
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .ok()?;
-        let lease = Lease;
         let (tx, requests) = sync_channel::<Vec<f32>>(1);
         let (responses, rx) = sync_channel(1);
         std::thread::Builder::new()
             .name("ocr-directx".into())
             .spawn(move || -> Option<()> {
-                let _lease = lease;
+                let _lease = Lease::acquire(&HSTRING::from(r"Local\MeowcalSub.DirectX.Ocr.v1"))?;
                 unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.ok()?;
                 let _apt = Apartment;
                 let mut binding = Binding::open()?;
@@ -301,54 +320,5 @@ impl Detector {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_disconnected_binding_falls_back_and_cannot_replay_a_map() {
-        let (tx, requests) = sync_channel(1);
-        let (responses, rx) = sync_channel(1);
-        drop((requests, responses));
-        let mut detector = Detector {
-            lane: Some(Lane {
-                tx,
-                rx,
-                pending: None,
-            }),
-            previous: true,
-            ..Default::default()
-        };
-        let mut reader = PpOcr::new().unwrap();
-        reader.limit_threads(Some(4));
-        let frame = vec![255; 1024 * 150 * 4];
-        let result = detector.read(&reader, &frame, 1024, 150).unwrap();
-        assert!(result.lines.is_empty());
-        assert!(detector.failed && detector.lane.is_none());
-        detector.reset();
-        assert!(detector
-            .read(&reader, &frame, 1024, 150)
-            .unwrap()
-            .lines
-            .is_empty());
-        assert!(detector.failed && detector.lane.is_none());
-    }
-
-    #[test]
-    fn a_new_size_or_a_smaller_thread_budget_does_not_start_a_binding() {
-        let mut reader = PpOcr::new().unwrap();
-        reader.limit_threads(Some(4));
-        let mut detector = Detector::default();
-        for (w, h) in [(1024, 150), (960, 96), (1024, 150)] {
-            let frame = vec![0; (w * h * 4) as usize];
-            assert!(detector
-                .read(&reader, &frame, w, h)
-                .unwrap()
-                .text
-                .is_empty());
-            assert!(detector.lane.is_none());
-        }
-        reader.limit_threads(Some(2));
-        assert!(detector.read(&reader, &[], 1024, 150).is_err());
-        assert!(!detector.previous && detector.lane.is_none());
-    }
-}
+#[path = "directx_tests.rs"]
+mod tests;

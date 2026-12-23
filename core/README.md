@@ -472,11 +472,12 @@ inbox compatibility.
 
 The first eligible read runs on the CPU. A second consecutive eligible read
 can start preparation on a background thread while RTen handles that frame.
-One worker per Core process reuses a binding. Each request waits up to 60 ms
+Only one worker per Windows session may hold a binding. A busy slot sends
+other readers to RTen without waiting. Each request waits up to 60 ms
 for its own inference. An error or timeout retires the worker and retries
 that frame on RTen. A size change returns to CPU immediately. Clearing the
 reader drops the channel and lets the worker release its resources after
-any in-flight call. There is no cross-process resource reservation.
+any in-flight call.
 
 This path is for isolated validation. Check App-level cue coverage and
 translation latency before using detector timings to judge playback.
