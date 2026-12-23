@@ -353,12 +353,13 @@ function start(theme, site, now, still) {
   const sizeOf = ({ small }) => sceneSize(theme, site, small);
   let perch = null;
   let opened = null;
-  function choosePerch() {
-    const next = site.perches.map(standOn).find(Boolean) ?? null;
-    const same =
-      next && perch && ["element", "cell", "x", "small"].every((key) => next[key] === perch[key]);
+  function choosePerch(afresh) {
+    // The scene stays where it is for as long as it can.
+    let next = afresh || !perch ? null : standOn(perch.spot);
+    for (const spot of site.perches) next ??= standOn(spot);
+    const same = next && next.spot === perch?.spot;
     if (!same) {
-      if (perch) closeRoom(perch.element);
+      if (perch && perch.element !== next?.element) closeRoom(perch.element);
       perch = next;
       scene.style.display = next ? "" : "none";
       if (!next) return;
@@ -387,7 +388,9 @@ function start(theme, site, now, still) {
       if (box.top < innerHeight) return null;
       element.dataset.holidayRoom = "1";
       element.style.marginTop = `${parseFloat(getComputedStyle(element).marginTop) + tall}px`;
-      return standOn(spot);
+      const stood = standOn(spot);
+      if (!stood) closeRoom(element);
+      return stood;
     }
     const left = box.left + (box.width - wide) * x;
     const space = {
@@ -407,7 +410,7 @@ function start(theme, site, now, still) {
       if (element.contains(word) || word.contains(element)) continue;
       if (covers(word.getBoundingClientRect()) && linesOf(word).some(covers)) return null;
     }
-    return { element, cell, x, small };
+    return { spot, element, cell, x, small };
   }
   function closeRoom(element) {
     if (!element.dataset.holidayRoom) return;
@@ -443,7 +446,7 @@ function start(theme, site, now, still) {
   }
 
   // ---------- the clock ----------
-  function look() {
+  function look(afresh) {
     const seen = pageTone();
     if (seen !== tone) {
       tone = seen;
@@ -451,7 +454,7 @@ function start(theme, site, now, still) {
     }
     findLedges();
     ledges.forEach(place);
-    choosePerch();
+    choosePerch(afresh);
     if (still) {
       for (const ledge of ledges) if (ledge.shown && ledge.stale) paint(ledge);
       show(0);
@@ -503,9 +506,12 @@ function start(theme, site, now, still) {
   }
   const resize = () => {
     fit();
-    look();
+    look(true);
   };
-  const timer = setInterval(safely(look), 1000);
+  const timer = setInterval(
+    safely(() => look()),
+    1000,
+  );
   on(
     window,
     "pointermove",
@@ -522,7 +528,11 @@ function start(theme, site, now, still) {
     safely(({ touches: [touch] }) => sweep(touch.clientX, touch.clientY)),
   );
   on(window, "resize", safely(resize));
-  on(window, "load", safely(look));
+  on(
+    window,
+    "load",
+    safely(() => look(true)),
+  );
   on(document, "visibilitychange", wake);
   safely(resize)();
   wake();
