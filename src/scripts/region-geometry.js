@@ -72,7 +72,11 @@
     const [x, y] = ARROWS[key];
     const deltaX = Math.min(x * ARROW_STEP, viewport.width - region.x - region.width);
     const deltaY = Math.min(y * ARROW_STEP, viewport.height - region.y - region.height);
-    if (resize) return resizeRegion(region, "se", deltaX, deltaY, minSize);
+    if (resize) {
+      // A drawn box can be lower than the minimum. It keeps that until it grows.
+      const side = (size, delta) => Math.max(size + delta, Math.min(size, minSize));
+      return { ...region, width: side(region.width, deltaX), height: side(region.height, deltaY) };
+    }
     return moveRegion(region, Math.max(deltaX, -region.x), Math.max(deltaY, -region.y));
   }
 

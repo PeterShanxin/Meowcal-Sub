@@ -98,6 +98,14 @@ describe("region geometry", () => {
       expect(press(last, "ArrowDown", true)).toEqual({ ...last, height: 64 });
     });
 
+    it("keeps the height of a low box while its width changes", () => {
+      const low = { x: 100, y: 700, width: 400, height: 20 };
+      expect(press(low, "ArrowRight", true)).toEqual({ ...low, width: 408 });
+      expect(press(low, "ArrowUp", true)).toEqual(low);
+      expect(press(low, "ArrowDown", true)).toEqual(low);
+      expect(press({ ...low, y: 600 }, "ArrowDown", true).height).toBe(28);
+    });
+
     it("keeps the smallest box usable and leaves other keys alone", () => {
       const small = { x: 0, y: 0, width: 34, height: 30 };
       expect(press(small, "ArrowLeft", true)).toEqual({ ...small, width: 30 });
