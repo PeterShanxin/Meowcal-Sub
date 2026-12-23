@@ -404,6 +404,7 @@ test("a draft that is changed back to its posted version is not posted again", a
   await title(page).fill("A revised title");
   await page.evaluate(() => window.feedbackAnswer!());
   await expect(notice(page)).toContainText("An earlier version was posted as issue #482.");
+  await expect.poll(() => savedDraft(page)).toContain('"issueNumber":482');
   await start(page);
   await openFeedback(page);
   await expect(notice(page)).toContainText("An earlier version was posted as issue #482.");
