@@ -64,7 +64,7 @@ flowchart TB
     update_zip_warning["Windows warns again"]
     portable_open_failed["The browser does not open"]
     portable_check_failed["The portable check fails"]
-    portable_two_copies["Two copies run at once"]
+    portable_old_window["The old window comes back"]
   end
   subgraph store_stage["Microsoft Store version"]
     store_available["A new Store version"]
@@ -156,8 +156,8 @@ flowchart TB
   portable_open_failed -->|"Clicks Try again"| portable_available
   checking -.->|"Portable version: GitHub does not answer"| portable_check_failed
   portable_check_failed -->|"Clicks Try again"| checking
-  update_tray -.->|"Portable version: opens the new copy while the old one is in the tray"| portable_two_copies
-  portable_two_copies -->|"Quits both copies and opens the new one"| new_home
+  update_tray -.->|"Portable version: opens the new copy while the old one is in the tray"| portable_old_window
+  portable_old_window -->|"Quits it from the tray and opens the new copy"| new_home
   old_home -->|"Store version: finds an update, and the user opens About"| store_available
   store_available -->|"Clicks Open Microsoft Store"| update_store_page
   update_store_page -->|"Clicks Update, then Open"| new_home
@@ -220,7 +220,7 @@ flowchart TB
 | `update-zip-warning` | Windows warns again | Windows 又弹警告 | mockup | The new Meowcal Sub.exe is unknown to SmartScreen too. Settings and the engine are not in the folder, so the new copy finds them and the old folder can go. |
 | `portable-open-failed` | The browser does not open | 浏览器打不开 | app | No browser took the address. The page calls this a failed check. |
 | `portable-check-failed` | The portable check fails | 便携版检查失败 | app | The portable version asks only GitHub, for up to 8 seconds. There is no mirror to fall back on. |
-| `portable-two-copies` | Two copies run at once | 新旧两个同时开着 | app | The old copy still holds the shortcuts, so they do not work in the new one. Only this page says so. Home just shows no shortcut on its buttons. |
+| `portable-old-window` | The old window comes back | 出来的还是旧版窗口 | app | The portable version runs once, so the new copy shows the window of the old one and closes. Nothing says why. The page with the download asks the user to quit the old copy first. |
 | `store-available` | A new Store version | 商店版有新版 | app | No version number and no release notes. The dots are the same as in the installer version. |
 | `update-store-page` | The Store page | 商店页面 | mockup | The Store downloads and installs the new version. The app has no part in it and shows no progress. Settings and the engine are kept. |
 | `store-open-failed` | The Store does not open | 商店打不开 | app | The page calls this a failed check. The update can still be installed from the Store itself. |
