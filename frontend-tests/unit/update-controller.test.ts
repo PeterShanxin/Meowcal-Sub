@@ -304,7 +304,7 @@ describe("automatic checking", () => {
     expect(patches.map((p) => p.update?.kind)).toEqual(["upToDate"]);
   });
 
-  it("fails quietly on network error without publishing error or clearing pending update", async () => {
+  it("does not recheck a pending update", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const update = pending();
     const check = vi
@@ -316,10 +316,11 @@ describe("automatic checking", () => {
     await controller.check("automatic");
     expect(patches.at(-1)?.update?.kind).toBe("available");
 
-    // Second check automatically fails quietly
+    // A second lookup would fail.
     await controller.check("automatic");
     expect(patches.some((p) => p.update?.kind === "error")).toBe(false);
-    expect(warnSpy).toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(check).toHaveBeenCalledOnce();
 
     // The pending update was kept intact and can still be installed
     await controller.install();

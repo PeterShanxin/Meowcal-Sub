@@ -26,6 +26,7 @@ import { applyLanguageSelection, type LanguageChange } from "./languages";
 import { backendUnavailablePhase } from "./home-state";
 import { ShortcutController, type ShortcutMonitor as Monitor } from "./shortcut-controller";
 import { defaultSettings, mergeSettings, recognitionPresets } from "./settings-defaults";
+import { scheduleUpdateChecks, recordCheckTime } from "./update-schedule";
 import { UpdateController } from "./update-controller";
 import { SettingsWriter, type HomeOverlayPatch } from "./settings-writer";
 import { refreshLanguageCatalog, settingsAfterRefresh } from "./settings-feedback";
@@ -72,7 +73,10 @@ export class AppController {
   private displays = new DisplayController(this.listeners, (patch) => this.publish(patch));
   readonly automatic = new AutomaticProfile(this);
   readonly shortcuts = new ShortcutController(this);
-  private updates = new UpdateController((patch) => this.publish(patch));
+  private updates = new UpdateController(
+    (patch) => this.publish(patch),
+    () => recordCheckTime(this, this.clock()),
+  );
   private settingsWriter = new SettingsWriter((save) => this.publish({ settingsSave: save }));
 
   constructor(
@@ -136,9 +140,11 @@ export class AppController {
         .catch(errorMessage);
       if (error) this.publish({ error });
     }
-    if (this.disposed) return;
-    this.updates.scheduleAutomatic(() => void this.checkForUpdatesAutomatically());
-    if (!browserMode) await this.engines.finishPreparation(engine);
+    if (this.disposed || browserMode) return;
+    await scheduleUpdateChecks(this.listeners, () =>
+      this.updates.checkAutomatic(this.snapshot.settings, this.clock),
+    );
+    if (!this.disposed) await this.engines.finishPreparation(engine);
   }
   private async safeInvoke<T>(command: string, fallback: T): Promise<T> {
     try {
@@ -366,19 +372,11 @@ export class AppController {
     await this.editSettings((settings) => (settings.overlay.showInScreenCapture = enabled));
   }
   async updatePreference<K extends PreferenceKey>(kind: K, value: AppSettings[K]) {
+    if (kind === "autoCheckUpdates" && !value) this.updates.cancelAutomatic();
     await this.editSettings((settings) => (settings[kind] = value));
   }
   async testTranslation(): Promise<void> {
     await runSampleTest(this, () => this.engines.ready());
-  }
-  async checkForUpdatesAutomatically(): Promise<void> {
-    const completedAt = await this.updates.checkAutomatic(this.snapshot.settings, this.clock);
-    if (completedAt === null) return;
-    const settings = structuredClone(this.snapshot.settings);
-    settings.lastUpdateCheckTimeMs = completedAt;
-    this.publish({ settings });
-    if (this.snapshot.settingsRead !== "ready") return;
-    await this.updates.saveAutomaticCheckTime(completedAt);
   }
   async checkForUpdates(): Promise<void> {
     await this.updates.check("manual");

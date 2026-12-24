@@ -115,20 +115,12 @@ describe("update check deadline", () => {
     ]);
   });
 
-  it("keeps an automatic timeout quiet and leaves a known update installable", async () => {
-    const known = update();
-    const check = vi
-      .fn()
-      .mockResolvedValueOnce(known)
-      .mockReturnValueOnce(new Promise(() => {}));
-    const { controller, patches } = harness(check);
-    await controller.check("automatic");
+  it("keeps an automatic timeout quiet", async () => {
+    const { controller, patches } = harness(vi.fn(() => new Promise(() => {})));
     const next = controller.check("automatic");
     await vi.advanceTimersByTimeAsync(UPDATE_CHECK_TIMEOUT_MS);
     await next;
-    expect(patches.map((patch) => patch.update?.kind)).toEqual(["available"]);
-    await controller.install();
-    expect(known.install).toHaveBeenCalledOnce();
+    expect(patches).toEqual([]);
   });
 
   it.each(["resolve", "reject"] as const)(
@@ -283,53 +275,71 @@ describe("update check deadline", () => {
     expect(found.close).toHaveBeenCalledOnce();
   });
 
-  it("installs an available update after cancelling a background recheck", async () => {
+  it("leaves a pending update alone until the user installs it", async () => {
     const found = update();
-    const background = deferred<PendingUpdate | null>();
-    const download = deferred<void>();
-    found.install = vi.fn(() => download.promise);
-    const { controller, patches, invoke } = harness(
-      vi.fn().mockResolvedValueOnce(found).mockReturnValueOnce(background.promise),
-    );
+    const check = vi.fn().mockResolvedValueOnce(found).mockResolvedValue(null);
+    const { controller } = harness(check);
     await controller.check();
-    const checking = controller.checkAutomatic({});
-    const installation = controller.install();
-    await controller.install();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(await checking).toBeNull();
-    expect(found.install).toHaveBeenCalledOnce();
+    expect(await controller.checkAutomatic({})).toBeNull();
+    expect(check).toHaveBeenCalledOnce();
     expect(found.close).not.toHaveBeenCalled();
-    expect(invoke).toHaveBeenCalledWith("record_update_check", {
-      event: expect.objectContaining({ source: "automatic", result: "cancelled" }),
-    });
-    const stale = update("9.0.0");
+    await controller.install();
+    expect(found.install).toHaveBeenCalledOnce();
+  });
+
+  it("discards a late result after automatic checks are turned off", async () => {
+    const background = deferred<PendingUpdate | null>();
+    const { controller, patches, invoke } = harness(vi.fn(() => background.promise));
+    const checking = controller.checkAutomatic({});
+    await vi.advanceTimersByTimeAsync(0);
+    controller.cancelAutomatic();
+    expect(await checking).toBeNull();
+    const stale = update();
     background.resolve(stale);
     await vi.advanceTimersByTimeAsync(0);
     expect(stale.close).toHaveBeenCalledOnce();
-    expect(patches.at(-1)?.update).toMatchObject({ kind: "downloading", version: found.version });
-    download.resolve();
-    await installation;
-    expect(found.close).toHaveBeenCalledOnce();
-    expect(invoke.mock.calls.filter(([command]) => command === "prepare_for_update")).toHaveLength(
-      1,
-    );
+    expect(patches).toEqual([]);
+    expect(invoke).toHaveBeenCalledWith("record_update_check", {
+      event: expect.objectContaining({ source: "automatic", result: "cancelled" }),
+    });
   });
 
-  it("does not begin a handoff if disposed while cancelling the background recheck", async () => {
-    const found = update();
-    const background = deferred<PendingUpdate | null>();
-    const { controller, invoke } = harness(
-      vi.fn().mockResolvedValueOnce(found).mockReturnValueOnce(background.promise),
-    );
+  it.each(["downloading", "installing", "interrupted", "restarting", "error"])(
+    "preserves %s on a due tick",
+    async (kind) => {
+      const found = update();
+      const transfer = deferred<void>();
+      found.install = vi.fn(async (progress) => {
+        if (kind === "installing") progress({ event: "Finished" });
+        if (kind === "interrupted") throw new Error("network");
+        if (kind === "error") throw new Error("UPDATE_UNVERIFIED");
+        if (kind !== "restarting") await transfer.promise;
+      });
+      const check = vi.fn().mockResolvedValueOnce(found).mockResolvedValue(null);
+      const { controller, patches } = harness(check);
+      await controller.check();
+      const installation = controller.install();
+      await vi.advanceTimersByTimeAsync(86_400_000);
+      expect(patches.at(-1)?.update?.kind).toBe(kind);
+      const closes = vi.mocked(found.close).mock.calls.length;
+      expect(await controller.checkAutomatic({})).toBeNull();
+      expect(check).toHaveBeenCalledOnce();
+      expect(found.close).toHaveBeenCalledTimes(closes);
+      expect(patches.at(-1)?.update?.kind).toBe(kind);
+      transfer.resolve();
+      await installation;
+    },
+  );
+
+  it("keeps a manual check failure until a manual retry", async () => {
+    const check = vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValue(null);
+    const { controller, patches } = harness(check);
     await controller.check();
-    const checking = controller.checkAutomatic({});
-    const installation = controller.install();
-    controller.dispose();
-    await installation;
-    expect(await checking).toBeNull();
-    expect(found.close).toHaveBeenCalledOnce();
-    expect(found.install).not.toHaveBeenCalled();
-    expect(invoke.mock.calls.some(([command]) => command === "prepare_for_update")).toBe(false);
+    await vi.advanceTimersByTimeAsync(86_400_000);
+    expect(await controller.checkAutomatic({})).toBeNull();
+    expect(patches.at(-1)?.update?.kind).toBe("error");
+    await controller.check();
+    expect(patches.at(-1)?.update?.kind).toBe("upToDate");
   });
 
   it("does not record cancelled automatic checks as completed", async () => {

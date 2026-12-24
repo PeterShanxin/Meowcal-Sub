@@ -1,5 +1,5 @@
 import type { UiSnapshot, UpdatesApi } from "./contracts";
-import { updateLookup } from "./update-lookup";
+import { recordCheck, updateLookup } from "./update-lookup";
 import {
   checkedStatus,
   checkErrorKind,
@@ -13,7 +13,6 @@ import {
   shouldCheckForUpdatesAutomatically,
   UPDATE_CHECK_TIMEOUT_MS,
   type AutoUpdateCheckSettings,
-  type UpdateCheckDiagnostic,
   type UpdateCheckIntent,
 } from "./update-state";
 
@@ -48,14 +47,17 @@ export class UpdateController {
   private inFlightCheck: ActiveCheck | null = null;
   private nextCheckId = 0;
   private disposed = false;
-  private automaticTimer: number | null = null;
+  private failed = false;
   private applying = false;
   private restartPending = false;
   private installAttempt = 0;
   /** How much of the pending update an interrupted download holds. */
   private heldPercent: number | null = null;
 
-  constructor(private readonly publish: (patch: Partial<UiSnapshot>) => void) {}
+  constructor(
+    private readonly publish: (patch: Partial<UiSnapshot>) => void,
+    private readonly completed?: () => void,
+  ) {}
 
   private static message(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
@@ -85,6 +87,7 @@ export class UpdateController {
   }
 
   async check(intent: UpdateCheckIntent = "manual"): Promise<void> {
+    if (intent === "automatic" && (this.pending || this.failed)) return;
     const lookup = updateLookup(this.storeManaged, this.portable);
     if (this.disposed || this.applying || !lookup || this.restartPending) return;
 
@@ -93,7 +96,7 @@ export class UpdateController {
         this.inFlightCheck.intent = "manual";
         this.replacePending(null);
         this.publish({ update: { kind: "checking" }, error: null, notice: null });
-        this.record(this.inFlightCheck, "manualTakeover");
+        recordCheck(this.inFlightCheck, "manualTakeover");
       }
       return this.inFlightCheck.promise;
     }
@@ -125,7 +128,7 @@ export class UpdateController {
       }, UPDATE_CHECK_TIMEOUT_MS);
     });
     this.inFlightCheck = attempt;
-    this.record(attempt, "started");
+    recordCheck(attempt, "started");
     attempt.promise = this.runCheck(attempt, lookup, deadline, timer);
     return attempt.promise;
   }
@@ -152,23 +155,25 @@ export class UpdateController {
         this.close(update);
         throw new UpdateCheckCancelled();
       }
+      this.failed = false;
       this.replacePending(update);
       this.publish({ update: checkedStatus(update) });
-      this.record(attempt, "finished", { result: update ? "available" : "upToDate" });
+      recordCheck(attempt, "finished", { result: update ? "available" : "upToDate" });
     } catch (error) {
       if (attempt.cancelled || error instanceof UpdateCheckCancelled) {
-        this.record(attempt, "finished", { result: "cancelled" });
+        recordCheck(attempt, "finished", { result: "cancelled" });
         return;
       }
       const errorKind =
         error instanceof UpdateCheckTimeout
           ? "timeout"
           : checkErrorKind(UpdateController.message(error));
-      this.record(attempt, "finished", {
+      recordCheck(attempt, "finished", {
         result: errorKind === "timeout" ? "timeout" : "failed",
         errorKind,
       });
       if (attempt.intent === "manual") {
+        this.failed = true;
         this.publish({ update: { kind: "error", step: "check", errorKind } });
       } else {
         console.warn("[Meowcal] automatic update check failed", { errorKind });
@@ -176,26 +181,8 @@ export class UpdateController {
     } finally {
       clearTimeout(timer);
       if (this.inFlightCheck === attempt) this.inFlightCheck = null;
+      if (!attempt.cancelled) this.completed?.();
     }
-  }
-
-  private record(
-    attempt: ActiveCheck,
-    phase: UpdateCheckDiagnostic["phase"],
-    outcome: Pick<UpdateCheckDiagnostic, "result" | "errorKind"> = {},
-  ): void {
-    const event: UpdateCheckDiagnostic = {
-      requestId: attempt.requestId,
-      source: attempt.source,
-      intent: attempt.intent,
-      phase,
-      startedAtMs: attempt.startedAtMs,
-      elapsedMs: Math.max(0, Math.round(performance.now() - attempt.startedAt)),
-      ...outcome,
-    };
-    void window.TauriBridge.invoke("record_update_check", { event }).catch(() => {
-      console.warn("[Meowcal] update diagnostics unavailable");
-    });
   }
 
   private close(update: CheckedUpdate | null): void {
@@ -209,24 +196,12 @@ export class UpdateController {
     this.heldPercent = null;
   }
 
-  async saveAutomaticCheckTime(completedAtMs: number): Promise<void> {
-    await window.TauriBridge.invoke("record_automatic_update_check", { completedAtMs }).catch(
-      () => {},
-    );
-  }
-
-  scheduleAutomatic(check: () => void): void {
-    if (this.disposed) return;
-    if (this.automaticTimer !== null) window.clearTimeout(this.automaticTimer);
-    this.automaticTimer = window.setTimeout(() => {
-      this.automaticTimer = null;
-      if (!this.disposed) check();
-    }, 2000);
+  cancelAutomatic(): void {
+    if (this.inFlightCheck?.intent === "automatic") this.inFlightCheck.cancel();
   }
 
   dispose(): void {
     this.disposed = true;
-    if (this.automaticTimer !== null) window.clearTimeout(this.automaticTimer);
     this.inFlightCheck?.cancel();
     this.replacePending(null);
   }
@@ -240,15 +215,20 @@ export class UpdateController {
       this.disposed ||
       this.applying ||
       this.restartPending ||
+      this.inFlightCheck ||
       window.TauriBridge.isBrowserMode() ||
       (!this.storeManaged && !this.portable && !updates)
     )
       return null;
     if (!shouldCheckForUpdatesAutomatically(settings, clock())) return null;
+    return this.runAutomatic(clock);
+  }
+
+  private async runAutomatic(clock: () => number) {
     const checking = this.check("automatic");
     const attempt = this.inFlightCheck;
     await checking;
-    return this.disposed || attempt?.cancelled ? null : clock();
+    return this.disposed || !attempt || attempt.cancelled ? null : clock();
   }
 
   /** The Store installs its own updates, and a portable copy downloads its ZIP in the browser. */
@@ -304,12 +284,11 @@ export class UpdateController {
       return;
     }
     const update = this.pending;
-    const checking = this.inFlightCheck;
     if (this.storeManaged || this.portable) return this.openElsewhere(update);
     if (
       this.disposed ||
       this.applying ||
-      (checking && checking.intent !== "automatic") ||
+      this.inFlightCheck ||
       !updates ||
       !update ||
       update === STORE_UPDATE ||
@@ -332,10 +311,6 @@ export class UpdateController {
       this.publish({ update: status });
     };
     try {
-      if (checking) {
-        checking.cancel();
-        await checking.promise;
-      }
       if (this.disposed) return;
       await window.TauriBridge.invoke("prepare_for_update");
       if (this.disposed) return;
@@ -371,6 +346,7 @@ export class UpdateController {
         this.pending = update;
         this.publish({ update: { kind: "error", step: "prepare" } });
       } else if (message === "UPDATE_UNVERIFIED") {
+        this.failed = true;
         this.heldPercent = null;
         this.publish({ update: { kind: "error", step: "verify" } });
       } else if (downloaded || message === "UPDATE_INSTALL_FAILED") {
