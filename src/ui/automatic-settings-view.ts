@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import { t } from "../i18n";
 import type { UiSnapshot } from "./contracts";
+import { operationReason } from "./home-state";
 import type { AutomaticAction } from "./automatic-profile";
 
 export function renderAutomaticSettings(
@@ -18,20 +19,28 @@ export function renderAutomaticSettings(
       >
     </div>`;
   }
+  const disabled = snapshot.running || snapshot.busy !== "idle";
+  const reason = snapshot.running
+    ? snapshot.automatic?.canDownload
+      ? t("Stop translation to change acceleration settings.")
+      : t("Stop translation to recalibrate.")
+    : operationReason(snapshot);
+  const describedBy = reason ? "automatic-reason" : nothing;
   return snapshot.automatic?.canCalibrate
     ? html`<div class="list-row automatic-settings">
         <span
           ><strong>${t("Automatic acceleration")}</strong
-          ><small
-            >${snapshot.automatic.selected ? t("Calibrated for {backend}", { backend: snapshot.automatic.selected.toUpperCase() }) : t("Measure translation on this PC")}</small
+          ><small id="automatic-reason"
+            >${reason || (snapshot.automatic.selected ? t("Calibrated for {backend}", { backend: snapshot.automatic.selected.toUpperCase() }) : t("Measure translation on this PC"))}</small
           ></span
         >
         <span class="row-end">
-          ${snapshot.automatic.canDownload ? html`<button type="button" class="secondary-button" ?disabled=${snapshot.running || snapshot.busy !== "idle"} @click=${() => onAutomatic?.("download")}>${t("Download acceleration ({size} MiB)", { size: Math.ceil(snapshot.automatic.downloadBytes / 1048576) })}</button>` : nothing}
+          ${snapshot.automatic.canDownload ? html`<button type="button" class="secondary-button" aria-describedby=${describedBy} ?disabled=${disabled} @click=${() => onAutomatic?.("download")}>${t("Download acceleration ({size} MiB)", { size: Math.ceil(snapshot.automatic.downloadBytes / 1048576) })}</button>` : nothing}
           <button
             type="button"
             class="secondary-button"
-            ?disabled=${snapshot.running || snapshot.busy !== "idle"}
+            aria-describedby=${describedBy}
+            ?disabled=${disabled}
             @click=${() => onAutomatic?.("calibrate")}
           >
             ${t("Recalibrate")}

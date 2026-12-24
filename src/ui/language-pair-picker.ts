@@ -8,12 +8,28 @@ import { type Choice, type LanguageSide } from "./language-search";
 import "./language-picker";
 import type { LanguagePicker } from "./language-picker";
 
+export function swapReason(
+  source: string,
+  target: string,
+  sources: readonly Choice[],
+  targets: readonly Choice[],
+) {
+  if (!source) return t("Choose the original subtitle language first.");
+  if (!targets.some(({ value }) => sameLanguage(value, source)))
+    return t("This source language is unavailable as a translation target.");
+  return sources.some(({ value }) => sameLanguage(value, target))
+    ? ""
+    : t("This target language has no available subtitle reader.");
+}
+
 @customElement("meowcal-language-pair")
 export class LanguagePairPicker extends LitElement {
   @property({ attribute: false }) sources: readonly Choice[] = [];
   @property({ attribute: false }) targets: readonly Choice[] = [];
   @property() source = "";
   @property() target = "";
+  @property() describedBy = "";
+  @property() swapDescribedBy = "";
   @property() blockedTarget = "";
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) island = false;
@@ -37,17 +53,13 @@ export class LanguagePairPicker extends LitElement {
 
   protected render() {
     const sourceIsTarget = this.targets.some(({ value }) => sameLanguage(value, this.source));
-    const canSwap =
-      sourceIsTarget && this.sources.some(({ value }) => sameLanguage(value, this.target));
+    const reason = swapReason(this.source, this.target, this.sources, this.targets);
+    const canSwap = !reason;
     const swap = this.island ? t("overlay.swap") : t("Swap languages");
-    const reason = !this.source
-      ? t("Choose the original subtitle language first.")
-      : sourceIsTarget
-        ? t("This target language has no available subtitle reader.")
-        : t("This source language is unavailable as a translation target.");
     return html`<div class="language-card">
       <meowcal-language-picker
         side="source"
+        .describedBy=${this.describedBy}
         .label=${this.island ? t("overlay.from") : t("Original subtitles")}
         .value=${this.source}
         .choices=${this.sources}
@@ -60,7 +72,8 @@ export class LanguagePairPicker extends LitElement {
         class="language-swap"
         aria-label=${swap}
         title=${canSwap ? swap : reason}
-        aria-description=${canSwap ? nothing : reason}
+        aria-describedby=${this.describedBy || this.swapDescribedBy || nothing}
+        aria-description=${canSwap || this.swapDescribedBy ? nothing : reason}
         ?disabled=${this.disabled}
         aria-disabled=${String(this.disabled || !canSwap)}
         @click=${() => {
@@ -71,6 +84,7 @@ export class LanguagePairPicker extends LitElement {
       </button>
       <meowcal-language-picker
         side="target"
+        .describedBy=${this.describedBy}
         .label=${this.island ? t("overlay.to") : t("Translate into")}
         .value=${this.target}
         .choices=${this.targets}

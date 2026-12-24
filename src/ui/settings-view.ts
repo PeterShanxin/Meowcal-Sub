@@ -11,6 +11,7 @@ import type { AppearancePreferences } from "./theme";
 import { renderThemeSettings } from "./theme-settings-view";
 import { renderAbout } from "./about-view";
 import { renderHelp } from "./help-view";
+import { settingsReadReason } from "./home-state";
 import { renderEngine } from "./engine-settings-view";
 import "./usage-statistics";
 import "./name-cloud";
@@ -182,11 +183,14 @@ function renderGeneral(snapshot: UiSnapshot, actions: SettingsActions): Template
       <label class="list-row">
         <span
           ><strong>${t("App language")}</strong
-          ><small>${t("Applies immediately. Subtitle languages stay unchanged.")}</small></span
+          ><small id="app-language-detail"
+            >${settingsReadReason(snapshot) || t("Applies immediately. Subtitle languages stay unchanged.")}</small
+          ></span
         >
         <select
           class="select compact"
           aria-label=${t("App language")}
+          aria-describedby=${snapshot.settingsRead !== "ready" ? "app-language-detail" : nothing}
           ?disabled=${snapshot.busy === "loading"}
           .value=${getUiLanguage()}
           @change=${(event: Event) => actions.onUiLanguage((event.target as HTMLSelectElement).value as UiLanguage)}
@@ -222,9 +226,7 @@ function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateRe
         cloud
           ? switchRow(
               t("Improve name recognition with cloud AI"),
-              t(
-                "When enabled with a saved API key, cloud AI sends recent text to your provider to find names.",
-              ),
+              t("With a saved key, sends recent text to your provider."),
               nameCloud.enabled,
               (enabled) => actions.onNames({ nameCloud: { ...nameCloud, enabled } }),
               undefined,
@@ -283,7 +285,13 @@ function renderSection(
 ): TemplateResult {
   const locked = snapshot.settingsRead !== "ready";
   const controls = (content: TemplateResult) =>
-    html`<fieldset class="settings-controls" ?disabled=${locked}>${content}</fieldset>`;
+    html`<fieldset
+      class="settings-controls"
+      aria-describedby=${locked ? (section === "general" ? "app-language-detail" : "settings-lock") : nothing}
+      ?disabled=${locked}
+    >
+      ${content}
+    </fieldset>`;
   switch (section) {
     case "general":
       return controls(renderGeneral(snapshot, actions));
@@ -333,6 +341,7 @@ export function renderSettings(
           ${renderSettingsNav(sections, shown, isUpdateAvailable(snapshot.update), actions.onSection)}
         </div>
         <section class="settings-pane" aria-label=${sectionLabel(shown)}>
+          ${snapshot.settingsRead !== "ready" && shown !== "privacy" && shown !== "general" ? html`<p id="settings-lock">${settingsReadReason(snapshot)}</p>` : nothing}
           ${renderSection(snapshot, shown, actions)}
         </section>
       </div>

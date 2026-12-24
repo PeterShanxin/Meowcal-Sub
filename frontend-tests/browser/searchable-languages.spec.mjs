@@ -262,6 +262,7 @@ for (const [locale, reason] of [
     await expect(swap).toBeDisabled();
     await expect(swap).toHaveAccessibleDescription(reason);
     await expect(swap).toHaveAttribute("title", reason);
+    await expect(page.locator(".home-description")).toHaveText(reason);
     await swap.focus();
     await swap.press("Enter");
     expect(stored().targetLanguage).toBe("de");
