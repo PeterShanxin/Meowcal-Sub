@@ -4,13 +4,14 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { frame } from "./film.mjs";
-import { SCREEN } from "./scenarios.mjs";
+import { reached, SCREEN } from "./scenarios.mjs";
 import { FIXED_ANSWERS, NativeSide } from "./native-side.mjs";
 import { installNativeSide, readScreen } from "./screen.mjs";
 import { targetKey } from "./recording.mjs";
 
 const TASKBAR = { x: 0, y: 680, width: 1280, height: 40 };
 const APP_BUTTON = { x: 560, y: 682, width: 160, height: 36 };
+const TRAY_ICON = { x: 1172, y: 684, width: 32, height: 32 };
 const WINDOW = { x: 300, y: 90, width: 680, height: 500 };
 const WHOLE = { x: 0, y: 0, ...SCREEN };
 const MAXIMIZED = { x: 0, y: 0, width: 1280, height: 680 };
@@ -44,13 +45,20 @@ export class Desktop {
     return desktop;
   }
 
-  constructor({ browser, frontend, settings, scenario, version }) {
-    Object.assign(this, { browser, frontend, scenario, version });
+  constructor({ browser, frontend, settings, storage = {}, scenario, version }) {
+    Object.assign(this, { browser, frontend, storage, scenario, version });
     /** The pages that have loaded, and the ones that are on their way. */
     this.pages = new Map();
     this.opening = new Map();
     this.boxes = Object.fromEntries(Object.entries(PAGES).map(([name, { box }]) => [name, box]));
+    if (scenario.pc.window) this.boxes.main = scenario.pc.window;
+    /** Where a maximized window goes back to. */
+    this.restored = { ...this.boxes };
     this.visible = [];
+    /** The window that got the keyboard last, or the film. */
+    this.focus = null;
+    /** The user closed Home with ×, and the app runs on. */
+    this.inTray = false;
     this.cursor = { x: 640, y: 400 };
     this.clickThrough = true;
     this.errors = [];
@@ -88,7 +96,7 @@ export class Desktop {
     await this.context.clock.pauseAt(new Date(evening.getTime() + 1000));
     await this.context.addInitScript(installNativeSide, {
       version: this.version,
-      storage: this.scenario.storage ?? {},
+      storage: this.storage,
     });
     await this.startApp();
   }
@@ -153,7 +161,15 @@ export class Desktop {
   async show(name) {
     await this.page(name);
     this.raise(name);
+    if (name === "main") this.inTray = false;
+    // The overlay appears without taking the keyboard.
+    if (name !== "overlay") await this.giveKeyboard(name);
     if (REAL_WINDOWS.includes(name)) await this.focusEvent(name);
+  }
+  async giveKeyboard(name) {
+    const left = this.focus;
+    this.focus = name;
+    if (left === "overlay" && name !== left) await this.emit("overlay-focus-lost", null);
   }
   /** App windows in the order they were used, then the two that stay on top. */
   raise(name) {
@@ -185,20 +201,23 @@ export class Desktop {
       ),
     );
   }
-  later(action) {
+  later(action, ms = 2800) {
     this.queue.push(async () => {
-      await this.settle(2800);
+      await this.settle(ms);
       await action();
     });
   }
   async windowControl(name, action) {
     if (action === "minimize" || (action === "close" && name === "main")) this.hide(name);
+    if (action === "close" && name === "main") this.inTray = true;
     if (action === "close" && name === "wizard") {
       this.hide("wizard");
       await this.emit("engine-wizard-closed", { modelDownloaded: false, selectedModel: null });
     }
     if (action === "toggleMaximize") {
-      this.boxes[name] = this.boxes[name] === MAXIMIZED ? WINDOW : MAXIMIZED;
+      const back = this.boxes[name] === MAXIMIZED;
+      if (!back) this.restored[name] = this.boxes[name];
+      this.boxes[name] = back ? this.restored[name] : MAXIMIZED;
       await this.fit(name);
     }
     return this.boxes[name] === MAXIMIZED;
@@ -238,8 +257,11 @@ export class Desktop {
 
   // What the user can do
 
+  /** The window that has the keyboard, or undefined when the film has it. */
   front() {
-    return this.visible.findLast((name) => name !== "overlay" || this.visible.length === 1);
+    if (this.focus === "film" || this.visible.includes(this.focus))
+      return this.focus === "film" ? undefined : this.focus;
+    return this.visible.findLast((name) => name !== "overlay");
   }
 
   /** The window under a point, as Windows would pick it. */
@@ -259,7 +281,12 @@ export class Desktop {
 
   async click(x, y) {
     const name = await this.under(x, y);
-    if (name === "taskbar") return within(APP_BUTTON, x, y) && this.pressAppButton();
+    if (name === "taskbar") {
+      if (within(APP_BUTTON, x, y)) return this.pressAppButton();
+      if (this.showsTrayIcon() && within(TRAY_ICON, x, y)) return this.showApp();
+      return undefined;
+    }
+    await this.giveKeyboard(name ?? "film");
     if (!name) return undefined;
     if (REAL_WINDOWS.includes(name)) this.raise(name);
     const box = this.boxes[name];
@@ -267,7 +294,7 @@ export class Desktop {
   }
 
   async move(name, across, down) {
-    const box = this.boxes[name] === MAXIMIZED ? WINDOW : this.boxes[name];
+    const box = this.boxes[name] === MAXIMIZED ? this.restored[name] : this.boxes[name];
     const keep = (at, low, high) => Math.min(high, Math.max(low, at));
     this.raise(name);
     this.boxes[name] = {
@@ -285,10 +312,49 @@ export class Desktop {
       for (const name of open) this.hide(name);
       return undefined;
     }
+    return this.showApp();
+  }
+
+  showsTrayIcon() {
+    return Boolean(this.running && this.scenario.pc.trayIcon);
+  }
+  async showApp() {
     const setupDone = await this.pages
       .get("main")
       .evaluate(() => globalThis.localStorage.getItem("meowcal.setupAcknowledged") === "true");
     return this.show(setupDone ? "main" : "wizard");
+  }
+
+  /** Alt+Tab: to the film, which then covers the app when it fills the screen, or back. */
+  async switchWindow() {
+    const open = REAL_WINDOWS.filter((name) => this.visible.includes(name));
+    if (!this.running || this.visible.includes("selector") || (this.inTray && !open.length)) return;
+    if (!open.length || this.focus === "film") {
+      if (open.length) await this.giveKeyboard(open[0]);
+      else await this.showApp();
+      return;
+    }
+    if (!this.native.films[this.native.film].window) for (const name of open) this.hide(name);
+    await this.giveKeyboard("film");
+  }
+
+  /** Alt+F4 closes the window that has the keyboard, as its × does. */
+  async closeWindow(name) {
+    if (REAL_WINDOWS.includes(name)) await this.windowControl(name, "close");
+    else if (name === "overlay") await this.emit("overlay-exit-requested", null);
+    else if (name === "selector")
+      await this.native.on_complete_area_selection({ ...this.native.selection, region: null });
+  }
+
+  /** The app acts on its shortcuts itself unless its settings are open in front. */
+  async pressShortcut(action) {
+    await this.pages.get("main").evaluate((focused) => {
+      globalThis.document.hasFocus = () => focused;
+    }, this.front() === "main");
+    await this.emit("translation-shortcut-invoked", action);
+    // The app asks again after it has waited. Later, the browser's own answer counts.
+    await this.finish();
+    await this.pages.get("main")?.evaluate(() => delete globalThis.document.hasFocus);
   }
 
   /** Does one action. The words are the ones of `recording.mjs`. */
@@ -314,6 +380,7 @@ export class Desktop {
     } else if (verb === "drag") {
       const [fromX, fromY, toX, toY] = detail.split(",").map(Number);
       const over = await this.under(fromX, fromY);
+      if (over in PAGES) await this.giveKeyboard(over);
       if (REAL_WINDOWS.includes(over) && fromY < this.boxes[over].y + TITLE_BAR) {
         await this.move(over, toX - fromX, toY - fromY);
       } else if (over in PAGES) {
@@ -326,9 +393,11 @@ export class Desktop {
         this.cursor = { x: toX, y: toY };
       }
     } else if (verb === "key") {
-      const shortcut = { "Control+Alt+R": "select", "Control+Alt+T": "continue" }[detail];
-      if (shortcut) await this.emit("translation-shortcut-invoked", shortcut);
-      else if (page) {
+      const shortcut = this.running && this.native.shortcut(detail);
+      if (shortcut) await this.pressShortcut(shortcut);
+      else if (/^(Shift\+)?Alt\+(Shift\+)?Tab$/.test(detail)) await this.switchWindow();
+      else if (detail === "Alt+F4") await this.closeWindow(name);
+      else if (page && !detail.includes("Meta")) {
         await page.keyboard.press(detail);
         // Behind the last control is the browser. In the app it is the first control again.
         const left = !(await page.evaluate(() => globalThis.document.hasFocus()));
@@ -348,6 +417,7 @@ export class Desktop {
       await this.native.wait();
       await this.finish();
       await this.context.clock.fastForward(WAIT_MS);
+      await this.native.afterWait();
     } else throw new Error(`Unknown action: ${action}`);
     await this.finish();
   }
@@ -355,12 +425,10 @@ export class Desktop {
   // What the user sees
 
   async picture() {
-    const { film } = this.scenario.pc;
-    const background = await frame(this.browser, this.native.subtitle(), film.language);
-    const layers = [
-      { input: background },
-      { input: Buffer.from(taskbar(this.running)), left: 0, top: TASKBAR.y },
-    ];
+    const { native } = this;
+    const background = await frame(this.browser, native.subtitle(), native.films[native.film]);
+    const bar = taskbar(this.running && !this.inTray, this.showsTrayIcon());
+    const layers = [{ input: background }, { input: Buffer.from(bar), left: 0, top: TASKBAR.y }];
     for (const name of this.visible) {
       const box = this.boxes[name];
       const input = await this.pages.get(name).screenshot({
@@ -409,6 +477,7 @@ export class Desktop {
       const move = ({ x, y, ...size }) => ({ x: x + box.x, y: y + box.y, ...size });
       for (const target of read.targets) {
         const moved = { ...target, window: name, at: move(target.at), box: move(target.box) };
+        if (name !== front) delete moved.focused;
         if (!covered(moved.at)) targets.push(moved);
       }
       for (const text of read.texts) {
@@ -426,13 +495,30 @@ export class Desktop {
         box: APP_BUTTON,
         disabled: false,
       });
+    if (!this.visible.includes("selector") && this.showsTrayIcon())
+      targets.push({
+        window: "taskbar",
+        role: "button",
+        name: "Meowcal Sub, tray icon",
+        nth: 0,
+        at: { x: TRAY_ICON.x + 16, y: TRAY_ICON.y + 16 },
+        box: TRAY_ICON,
+        disabled: false,
+      });
     this.targets = targets;
     this.remember(windows.wizard);
-    const native = this.native.summary();
+    const { seen, session, film } = this.native;
+    const goal = reached(this.scenario, {
+      seen,
+      session,
+      windowOpen: this.running && !this.inTray,
+    });
+    const native = { ...this.native.summary(), goal };
     const identity = {
       front,
       visible: this.visible,
       running: this.running,
+      inTray: this.inTray || undefined,
       native,
       chosen: Object.entries(this.chosen).sort(([a], [b]) => (a < b ? -1 : 1)),
       boxes: REAL_WINDOWS.map((name) => this.boxes[name]),
@@ -455,16 +541,28 @@ export class Desktop {
         read?.heading ?? "",
         windows.overlay?.state ?? "",
         native.job ? `${native.job[0]} ${native.job[1]}` : "",
+        ...(film ? [`film ${film + 1}`] : []),
       ].join(" / "),
       front: PAGES[front]?.title ?? "the film",
       targets,
       texts,
       popup: read?.popup ?? false,
       canScroll: read?.canScroll ?? { up: false, down: false },
-      waiting: Boolean(native.job || this.native.session),
+      waiting: Boolean(native.job || session),
+      filmGoesOn: this.native.filmGoesOn(),
       selecting: front === "selector",
       drawn: read?.drawn ?? null,
-      goal: native.goal,
+      drawing: windows.overlay?.drawing ?? false,
+      grips: Object.values(windows).flatMap(({ grips }) => grips),
+      line: this.native.place(),
+      watching: {
+        film,
+        seen: seen.map(Boolean),
+        session: session && (session.running ? "running" : "preparing"),
+        read: this.native.reading().length > 0,
+        finds: this.native.settings.findSubtitles,
+      },
+      goal,
       subtitle: this.native.subtitle(),
     };
   }
@@ -507,10 +605,15 @@ async function onScreen(input, { x, y, width, height }) {
   };
 }
 
-const taskbar = (running) => `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="40">
+/** `open` marks the button of an app that has a window. The icon beside the clock is the tray. */
+const taskbar = (
+  open,
+  trayIcon,
+) => `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="40">
   <rect width="1280" height="40" fill="#1b2130"/>
-  <rect x="560" y="2" width="160" height="36" rx="5" fill="${running ? "#323b50" : "#232a3b"}"/>
+  <rect x="560" y="2" width="160" height="36" rx="5" fill="${open ? "#323b50" : "#232a3b"}"/>
   <rect x="570" y="11" width="18" height="18" rx="5" fill="#a695e8"/>
   <text x="596" y="25" font-family="Segoe UI, Arial" font-size="13" fill="#e8ebf2">Meowcal Sub</text>
+  ${trayIcon ? '<rect x="1180" y="12" width="16" height="16" rx="4" fill="#a695e8"/>' : ""}
   <text x="1240" y="25" font-family="Segoe UI, Arial" font-size="12" fill="#e8ebf2" text-anchor="middle">20:00</text>
 </svg>`;

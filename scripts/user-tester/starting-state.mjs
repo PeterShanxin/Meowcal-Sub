@@ -1,6 +1,6 @@
-// The settings of a PC that never ran the app. The frontend has its own
-// defaults, which the app replaces with the ones in Rust before a user sees
-// anything, so the values that differ are read from Rust.
+// The settings of a PC that never ran the app, and of one where it was used last
+// night. The frontend has its own defaults, which the app replaces with the ones in
+// Rust before a user sees anything, so the values that differ are read from Rust.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -35,4 +35,23 @@ export async function firstRunSettings(root, frontendDefaults) {
   const settings = { ...structuredClone(frontendDefaults), ...values };
   settings.translation.ocr.choice = readerChoice;
   return settings;
+}
+
+/** What the frontend keeps in the browser storage of someone who used the app before. */
+export const USED_BEFORE = {
+  "meowcal.setupAcknowledged": "true",
+  "meowcal.translatedOnce.v1": "1",
+  "meowcal.featureTour.subtitleAreas.v1": "1",
+  "meowcal.featureTour.findSubtitles.v1": "1",
+  "meowcal.recentLanguages.source": '["ja"]',
+};
+
+/** Where a scenario starts: the settings and the browser storage. */
+export function startingState(firstRun, { pc }) {
+  if (!pc.lastNight) return { settings: firstRun, storage: {} };
+  const settings = structuredClone(firstRun);
+  settings.sourceLanguage = "ja-JP";
+  settings.targetLanguage = pc.locale;
+  settings.translation.localEngine.model = "hy-mt";
+  return { settings, storage: USED_BEFORE };
 }
