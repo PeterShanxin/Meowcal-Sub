@@ -1,3 +1,4 @@
+import { setupDisplayNotice } from "./display-notice";
 import { setupIsland } from "./overlay-island";
 import { setupSubtitlePlates } from "./subtitle-plate";
 import { setupCaptureFrames } from "./capture-frames";
@@ -6,11 +7,7 @@ import { styleSubtitleText } from "../ui/subtitle-text";
 import { setupSubtitleAnnouncer } from "./subtitle-announcer";
 import { t, subscribeLocale } from "../i18n/index";
 
-// Wait for Tauri to be ready
-document.addEventListener('DOMContentLoaded', () => {
-    console.log('🎬 Overlay loaded!');
-    initOverlay();
-});
+document.addEventListener('DOMContentLoaded', initOverlay);
 
 const { getTranslationPresentation } = window.TranslationDisplay;
 let island;
@@ -37,8 +34,6 @@ const HIDE_CLEANUP_TIMER = 'hideCleanup';
 const CLICK_THROUGH_POLL_MS = 150;
 const CLICK_THROUGH_STALL_MS = 2000;
 const FRAME_FADE_DELAY_MS = 4000;
-
-// GLOBAL STATE
 
 const overlayState = {
     isVisible: false,       // Whether translation is active
@@ -176,6 +171,7 @@ async function updateClickThroughState() {
         // plates and the island take the pointer; the video keeps the rest.
         const origin = overlayState.physicalOrigin;
         const point = { x: (cursor.x - origin.x) / scaleFactor, y: (cursor.y - origin.y) / scaleFactor };
+        if (!overlayState.isVisible) return;
         const root = document.getElementById('capture-frames');
         const adjustable = island?.canAdjustRegion() && controlsActive(root) && !root.classList.contains('entering');
         const isNear = frames.near(point);
@@ -230,24 +226,18 @@ function showCaptureFrame() {
     }
 }
 
-// INITIALIZATION
-
 async function initOverlay() {
-    console.log('🔧 Initializing overlay...');
-
     // Force transparent background via WebView2 API (workaround for Tauri 2.0 transparency issues)
     // On Windows 8+, alpha=0 creates true transparency
     try {
         const currentWebview = window.__TAURI__.webview.getCurrentWebview();
         await currentWebview.setBackgroundColor([0, 0, 0, 0]);
-        console.log('✅ Set overlay webview background to transparent');
     } catch (e) {
         console.warn('Could not set transparent background via webview API:', e);
         // Fallback: try window API (WebviewWindow combines window + webview)
         try {
             const currentWindow = window.__TAURI__.window.getCurrentWindow();
             await currentWindow.setBackgroundColor([0, 0, 0, 0]);
-            console.log('✅ Set overlay window background to transparent (fallback)');
         } catch (e2) {
             console.warn('Could not set transparent background:', e2);
         }
@@ -289,7 +279,20 @@ async function initOverlay() {
     });
     new MutationObserver(() => plates.render()).observe(captureFrame, { attributes: true, attributeFilter: ['class'] });
 
+    // The notice uses the same polling slot as capture, with the replacement
+    // monitor's origin and scale instead of the last capture's cached values.
+    const displayNotice = await setupDisplayNotice(
+        poll => {
+            overlayState.isClickThrough = null;
+            if (!poll) return stopClickThroughMonitor();
+            overlayTimers.interval(CLICK_THROUGH_TIMER, () => poll().catch(console.warn), CLICK_THROUGH_POLL_MS);
+        },
+        () => window.__TAURI__.window.cursorPosition(),
+        setOverlayClickThrough,
+    );
+
     island = await setupIsland({
+        displayNotice,
         frame: captureFrame,
         onInteraction: () => { setHoveringState(true); void updateClickThroughState(); },
         getRegion: homeRegion,
@@ -318,8 +321,6 @@ async function initOverlay() {
     });
     window.addEventListener('pagehide', unsubscribeLocale, { once: true });
 }
-
-// SUBTITLE AREAS
 
 // Single owner of "the areas changed": every view below shows one snapshot, and
 // updating one alone leaves them apart. A late answer never replaces a newer
@@ -411,7 +412,6 @@ async function setupEventListeners(elements) {
             }
         };
 
-        // Visibility changes
         const visibility = async (visible) => {
             overlayState.isVisible = visible;
             island.visibility(visible);
@@ -441,7 +441,7 @@ async function setupEventListeners(elements) {
                 captureFrame.classList.add('entering');
                 requestAnimationFrame(() => captureFrame.classList.remove('entering'));
 
-                // Start fade timer (frame fades after inactivity)
+                // Poll only after the new screen coordinates are available.
                 scheduleFadeOut();
                 startClickThroughMonitor();
                 await updateClickThroughState();

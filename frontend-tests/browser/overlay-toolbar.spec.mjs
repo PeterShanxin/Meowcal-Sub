@@ -929,3 +929,136 @@ for (const failed of [false, true]) {
     },
   );
 }
+
+test("screen change explains the stop over the film", async ({ page }) => {
+  await openOverlay(page, undefined, "zh-CN");
+  await page.evaluate(() => window.overlayTest.line());
+  await expect(page.locator(".subtitle-text").filter({ hasText: "A subtitle" })).toBeVisible();
+  await loseDisplay(page);
+  await expect(page.getByText("屏幕已变化，翻译已停止。")).toBeVisible();
+  await page.evaluate(() => window.overlayTest.line(2));
+  await expect(page.locator(".subtitle-text").filter({ hasText: "A subtitle" })).toBeHidden();
+  const select = page.getByRole("button", { name: "选择区域" });
+  await expect(select).not.toBeFocused();
+  await select.focus();
+  await page.keyboard.press("Enter");
+  await expect(select).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.overlayTest.events.filter((e) => e.name === "display-reselect").length,
+      ),
+    )
+    .toBe(1);
+});
+
+async function loseDisplay(page) {
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", false);
+    window.overlayTest.emit(
+      "display-invalidated",
+      "The display changed. Select the subtitle area again.",
+    );
+  });
+}
+
+test("the notice retries a missing display and uses the new screen origin and scale", async ({
+  page,
+}) => {
+  await openOverlay(page);
+  await page.evaluate(() => {
+    let attempts = 0;
+    window.noticeMonitor = () =>
+      ++attempts === 1
+        ? null
+        : {
+            deviceId: "remaining",
+            bounds: { x: -1920, y: 90, width: 1920, height: 1080 },
+            scaleFactor: 1.5,
+          };
+  });
+  await loseDisplay(page);
+  const select = page.getByRole("button", { name: "Select area", exact: true });
+  await expect(select).toBeEnabled();
+  const box = await select.boundingBox();
+  await page.evaluate(({ x, y }) => {
+    window.overlayTest.cursor = { x: -1920 + (x + 8) * 1.5, y: 90 + (y + 8) * 1.5 };
+  }, box);
+  await expect.poll(() => clickThrough(page)).toBe(false);
+  await moveCursor(page, { x: 0, y: 0 });
+  await expect.poll(() => clickThrough(page)).toBe(true);
+  await select.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.overlayTest.events.find((e) => e.name === "display-reselect")?.payload.deviceId,
+      ),
+    )
+    .toBe("remaining");
+});
+
+test("a new session cancels the notice and its delayed hide", async ({ page }) => {
+  await page.clock.install();
+  await openOverlay(page);
+  await loseDisplay(page);
+  await expect(page.getByRole("button", { name: "Select area", exact: true })).toBeEnabled();
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", true);
+    window.overlayTest.start(2);
+  });
+  await expect(page.locator("#display-notice")).toBeHidden();
+  await page.clock.fastForward(11000);
+  await page.evaluate(() => window.overlayTest.line());
+  await expect(page.locator(".subtitle-text")).toHaveText("A subtitle");
+  expect(
+    await page.evaluate(() =>
+      window.overlayTest.calls.filter((c) => c.command === "set_display_notice" && !c.args.visible),
+    ),
+  ).toEqual([]);
+});
+
+test("an Exit already in progress suppresses the display notice", async ({ page }) => {
+  await openOverlay(page);
+  await page.getByRole("button", { name: "Exit translation", exact: true }).click();
+  await loseDisplay(page);
+  await page.evaluate(() => window.overlayTest.pendingExit());
+  await expect(page.locator("#display-notice")).toBeHidden();
+  expect(
+    await page.evaluate(() =>
+      window.overlayTest.calls.some((c) => c.command === "set_display_notice"),
+    ),
+  ).toBe(false);
+});
+
+for (const action of ["timeout", "Escape", "Dismiss"]) {
+  test(`screen change notice closes on ${action} without restarting`, async ({ page }) => {
+    await page.clock.install();
+    await openOverlay(page);
+    await page.evaluate(() =>
+      window.overlayTest.emit("ui-appearance-changed", { theme: "porcelain", reduceMotion: true }),
+    );
+    await loseDisplay(page);
+    const notice = page.locator("#display-notice");
+    await expect(notice).toHaveAttribute("data-theme", "porcelain");
+    await expect(notice).toContainText("Translation stopped because the screen changed.");
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await expect(notice.getByRole("button", { name: "Select area" })).toBeEnabled();
+    if (action === "timeout") await page.clock.fastForward(11000);
+    else if (action === "Escape") await page.keyboard.press("Escape");
+    else await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await expect(notice).toBeHidden();
+    expect(
+      await page.evaluate(() =>
+        window.overlayTest.calls
+          .filter((c) => c.command === "set_display_notice")
+          .map((c) => c.args.visible),
+      ),
+    ).toEqual([true, false]);
+    expect(
+      await page.evaluate(() =>
+        window.overlayTest.events.some((e) => e.name === "display-reselect"),
+      ),
+    ).toBe(false);
+  });
+}

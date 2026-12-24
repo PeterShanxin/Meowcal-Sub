@@ -822,8 +822,13 @@ Shared contracts have one owner before parallel decomposition begins:
   session-scoped probe detects identity/bounds/DPI changes independently of OCR
   and inference; capture also checks the target and native overlay bounds before
   and after each frame. A moved overlay stops capture instead of reading another screen.
-  Display loss invalidates in-flight work, stops capture and hides the overlay,
-  then requires a new selection. Reconnection does not restart translation.
+  Display loss invalidates in-flight work, stops capture, hides the overlay and
+  emits `display-invalidated`. Home localizes the reason. The overlay hides all
+  session content and calls `set_display_notice` for the stopped session only.
+  It retries placement up to 12 times at 250 ms intervals on the pointer screen
+  or the first available screen. The notice closes after 10 seconds or on dismissal.
+  **Select area** sends `display-reselect` to Home to open the selector there.
+  Reconnection does not restart translation.
   Saved areas require matching screen identity, bounds, DPI and current Home
   monitor; legacy areas restore only on a single-display desktop.
   An app-owned one-second topology watch updates Home after idle hotplug and

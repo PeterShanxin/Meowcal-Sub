@@ -1,8 +1,11 @@
 import { followAppAppearance } from "../ui/theme";
 
-/* Only the island takes the theme: the capture frame and subtitle plate keep
-   their own colours. */
+// The capture frame and subtitle plates keep their own colours.
 document.addEventListener("DOMContentLoaded", () => {
   const island = document.getElementById("translation-island");
-  if (island) void followAppAppearance(island);
+  const notice = document.getElementById("display-notice");
+  if (!island || !notice) return;
+  const sync = () => (notice.dataset.theme = island.dataset.theme);
+  new MutationObserver(sync).observe(island, { attributeFilter: ["data-theme"] });
+  void followAppAppearance(island);
 });

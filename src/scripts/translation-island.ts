@@ -124,6 +124,10 @@ export class TranslationIsland {
     return { sourceLanguage, targetLanguage };
   }
 
+  get sessionId() {
+    return this.session?.sessionId;
+  }
+
   get targetLanguage() {
     return this.session?.targetLanguage;
   }

@@ -852,4 +852,13 @@ test("Home explains a screen change in Chinese", async ({ page }) => {
   await expect(alert).toContainText("显示器已变更，请重新选择字幕区域。");
   await page.evaluate(() => window.sessionTest.emit("ui-language-changed", "en"));
   await expect(alert).toContainText("The display changed. Select the subtitle area again.");
+  await page.evaluate(() => {
+    window.sessionTest.emit("display-reselect", window.sessionTest.shortcutMonitor);
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.sessionTest.selection?.shortcutMonitor.deviceId))
+    .toBe("display-a");
+  expect(await page.evaluate(() => window.sessionTest.running)).toBe(false);
+  await page.evaluate(() => window.sessionTest.confirm());
+  await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
 });

@@ -25,6 +25,7 @@ function setText(element, value) {
 export async function setupIsland({
   frame,
   onInteraction,
+  displayNotice,
   getRegion,
   refreshHitTest,
   scheduleFade,
@@ -307,7 +308,7 @@ export async function setupIsland({
     if (event.key === "Tab") revealControls();
   });
   const handlers = {
-    "overlay-exit-requested": () => leave(),
+    "overlay-exit-requested": () => displayNotice.dismiss() || leave(),
     "overlay-focus-lost": () => model.closePanel(),
     "overlay-preparing": (p) => {
       model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0));
@@ -374,6 +375,7 @@ export async function setupIsland({
     hit: (x, y) => !surface.hidden && surface.contains(document.elementFromPoint(x, y)),
     visibility(visible) {
       exitError = null;
+      displayNotice.visibility(!visible && !exiting ? model.sessionId : undefined);
       model.visibility(visible);
       // A control left in focus would show its tooltip over the next session.
       if (!visible && face.contains(document.activeElement)) document.activeElement.blur();
