@@ -212,6 +212,16 @@ still running.", then closes (at once with reduced motion); Meowcal Sub stays in
 the system tray. An open main window stays on the screen you are using. **Exit to
 Home** on a failure message still returns to Home.
 
+**Unreleased — one window and the tray.** **×** hides the main window, and
+Meowcal Sub keeps running in the system tray. The first time, a message says so
+and offers **Quit Meowcal Sub**. To bring the window back, click the tray icon or
+start Meowcal Sub again: a second start shows the window that is already there.
+Right-click the tray icon for **Show Window**, **Select Area**, **Settings** and
+**Quit**. **Select Area** opens the area selector on the screen under the pointer,
+and replaces the areas of a running session. If translation cannot start yet, it
+opens Home, which shows what is missing. The installed app, the portable app and
+the Microsoft Store app are separate, and each one can run at the same time.
+
 While Meowcal Sub is running, each shortcut does what a Home button does, on
 the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> is the
 ordinary start: with **Find subtitles automatically** on, it starts finding

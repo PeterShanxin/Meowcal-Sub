@@ -756,5 +756,10 @@
   "Touch it and it’s yours": "你动过的，就是你的",
   "Areas you add yourself, and found areas you move or resize, are yours. Meowcal no longer resizes or removes them.": "你自己加的区域，还有你移动、缩放过的区域，妙影都不会再调整，也不会拿走。",
   "On or off, any time": "随时开关",
-  "Finding subtitles automatically is off by default and marked Beta. Turn it on now, or switch it any time in Settings.": "自动寻找字幕默认关闭，目前是测试版。现在就能打开，以后也可以在设置里开关。"
+  "Finding subtitles automatically is off by default and marked Beta. Turn it on now, or switch it any time in Settings.": "自动寻找字幕默认关闭，目前是测试版。现在就能打开，以后也可以在设置里开关。",
+  "Meowcal Sub keeps running": "妙影会留在后台",
+  "To open this window again, click the Meowcal Sub icon at the right end of the taskbar. It may be behind the ^ arrow.": "想再打开窗口，点任务栏右边的妙影图标就行。它可能收在「^」箭头里。",
+  "To close the app completely, right-click the icon and choose Quit.": "想完全退出，右键点这个图标，选「退出」。",
+  "Quit Meowcal Sub": "退出妙影",
+  "Keep running": "留在后台"
 }
