@@ -337,7 +337,7 @@
       },
       "note": {
         "en": "The text names the download sources. Retry download continues from the part that has already arrived.",
-        "zh": "提示会写明是从哪里下载失败的。点「重试下载」会接着已下载的部分继续。"
+        "zh": "提示会列出失败的下载源。点「重试下载」会从已下载的部分继续。"
       },
       "shot": "app",
       "code": ["src/ui/repair-dialog.ts"]
@@ -379,7 +379,7 @@
       },
       "note": {
         "en": "The files are fine, but the engine still does not start. The line above the list says what to do: restart the PC and check again. Report this problem opens the feedback form with the diagnostics, and nothing is sent before the user sends it.",
-        "zh": "文件没问题，引擎还是启动不了。列表上面那句话说了下一步：先重启电脑，再检查一次。「报告这个问题」会打开反馈表单，带上诊断信息，用户自己点发送才会发出去。"
+        "zh": "文件没问题，引擎还是启动不了。列表上方给出下一步：重启电脑后再次检查。「报告问题」会打开反馈表单，带上诊断信息，用户自己点发送才会发出去。"
       },
       "shot": "app",
       "code": ["src/ui/repair-dialog.ts", "core/src/check_repair.rs"]
@@ -407,7 +407,7 @@
       },
       "note": {
         "en": "The installed and the portable version can be open together, and they share the engine. While the other one uses it, the files cannot be replaced. The check waits 10 seconds, then says to close the other app.",
-        "zh": "安装版和便携版可以同时开着，共用一个引擎。另一个还在用引擎时，文件换不了。检查会等 10 秒，等不到就提示先关掉它。"
+        "zh": "安装版和便携版可以同时开着，共用一个引擎。另一个还在用引擎时，文件无法替换。检查等待 10 秒后，会提示先关闭另一个应用。"
       },
       "shot": "app",
       "code": ["core/src/storage.rs", "src/ui/repair-dialog.ts"]
@@ -421,7 +421,7 @@
       },
       "note": {
         "en": "For example, an antivirus removed it. A check cannot bring it back, so the window says to install the app again and has no Try again.",
-        "zh": "比如被杀毒软件删了。检查找不回来，所以窗口写明要重新安装，也不再给「重试」。"
+        "zh": "比如被杀毒软件删了。检查无法恢复它，所以窗口提示重新安装，不再显示「重试」。"
       },
       "shot": "app",
       "code": ["src-tauri/src/check_repair.rs", "src-tauri/src/core_client_config.rs"]
@@ -1568,7 +1568,7 @@
       "kind": "link",
       "when": {
         "en": "Clicks Report this problem",
-        "zh": "点「报告这个问题」"
+        "zh": "点「报告问题」"
       }
     },
     {

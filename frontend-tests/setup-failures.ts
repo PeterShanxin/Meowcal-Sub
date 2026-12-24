@@ -154,7 +154,7 @@ export const setupFailures: ReadonlyArray<
     "CORE_CORE_ASSETS_BUSY: CORE_ASSETS_BUSY: another Core process is using the installation",
     "CORE_ASSETS_BUSY",
     "Another Meowcal app is using the engine. Close it or restart this PC.",
-    "另一个妙影应用正在使用翻译引擎。关掉它或重启电脑，再点“重试”。",
+    "另一个妙影应用正在使用翻译引擎。请关闭该应用或重启电脑后重试。",
   ],
   [
     "busy engine",
@@ -203,7 +203,7 @@ export const setupFailures: ReadonlyArray<
     "CORE_NOT_REGISTERED",
     "CORE_NOT_REGISTERED",
     "App files are missing or changed. Reinstall Meowcal Sub.",
-    "妙影的文件缺失或被改动过。请重新安装应用。",
+    "妙影的文件缺失或已被修改，请重新安装应用。",
   ],
   [
     "known shape, unclassified code",

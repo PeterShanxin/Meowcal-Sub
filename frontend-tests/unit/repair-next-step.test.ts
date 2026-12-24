@@ -5,7 +5,7 @@ import { repairStep } from "../../src/ui/repair-next-step";
 const closed =
   "ENGINE_START_FAILED: the translation engine closed before it was ready (exit code: 0xc0000005)";
 const failed = (...details: string[]) => details.map((detail) => ({ detail }));
-const restart = "先重启电脑，再检查一次。还是不行，就报告这个问题。";
+const restart = "请重启电脑后再次检查。如仍未修复，请报告问题。";
 
 describe("what to do after a repair that failed", () => {
   beforeEach(() => setUiLanguage("zh-CN"));
@@ -14,19 +14,19 @@ describe("what to do after a repair that failed", () => {
     [
       "another copy holds the engine",
       ["CORE_ASSETS_BUSY: another Core process is using the installation"],
-      "另一个妙影应用正在使用翻译引擎。关掉它或重启电脑，再点“重试”。",
+      "另一个妙影应用正在使用翻译引擎。请关闭该应用或重启电脑后重试。",
       "check",
     ],
     [
       "the app’s own file is gone",
       ["CORE_NOT_REGISTERED", "CORE_NOT_REGISTERED"],
-      "妙影的文件缺失或被改动过。请重新安装应用。",
+      "妙影的文件缺失或已被修改，请重新安装应用。",
       "never",
     ],
     [
       "the app’s own file is gone, found at the start of Core",
       ["CORE_EXECUTABLE_MISSING: meowcal-core.exe"],
-      "妙影的文件缺失或被改动过。请重新安装应用。",
+      "妙影的文件缺失或已被修改，请重新安装应用。",
       "never",
     ],
     ["the engine does not start", [closed], restart, "check"],
@@ -47,19 +47,19 @@ describe("what to do after a repair that failed", () => {
     [
       "the chosen reader cannot read the language",
       ["readerUnavailable"],
-      "所选识别器读不了这个语言。请到“设置 > 引擎”，把运行方案改成“自动”。",
+      "所选识别器不支持此语言。请在“设置 > 引擎”中将运行方案设为“自动”。",
       "check",
     ],
     [
       "the reader is not installed",
       ["packMissing"],
-      "这个语言还没装识别器。请到“设置 > 引擎 > 识别语言”安装。",
+      "此语言需要识别器。请在“设置 > 引擎 > 识别语言”中安装。",
       "check",
     ],
     [
       "another app holds a reader pack",
       ["CORE_OCR_PACK_IN_USE: in use"],
-      "另一个妙影应用正在使用翻译引擎。关掉它或重启电脑，再点“重试”。",
+      "另一个妙影应用正在使用翻译引擎。请关闭该应用或重启电脑后重试。",
       "check",
     ],
     [
@@ -71,7 +71,7 @@ describe("what to do after a repair that failed", () => {
     [
       "an antivirus removed Core while the app was open",
       ["CORE_START_FAILED: The system cannot find the file specified. (os error 2)"],
-      "妙影的文件缺失或被改动过。请重新安装应用。",
+      "妙影的文件缺失或已被修改，请重新安装应用。",
       "never",
     ],
   ])("%s", (_name, details, text, retry) => {
@@ -89,12 +89,14 @@ describe("what to do after a repair that failed", () => {
 
   it("does not send the user to a restart for an optional part", () => {
     const detail = "The installed accelerator is damaged and unavailable on the current profile.";
-    expect(repairStep([{ detail, optional: true }]).text).toBe("不用加速也能翻译，可以以后再修。");
+    expect(repairStep([{ detail, optional: true }]).text).toBe(
+      "翻译可正常使用，硬件加速可稍后修复。",
+    );
   });
 
   it("points to a download that is offered or that ran out of time", () => {
     expect(repairStep(failed("packCorrupt"), { needsDownload: true }).text).toBe(
-      "有些文件要重新下载，点“下载所需文件”就行。",
+      "部分文件需要重新下载，请点“下载所需文件”。",
     );
     const slow = failed("CORE_REQUEST_TIMEOUT: checkRepair");
     expect(repairStep(slow, { downloading: true })).toMatchObject({
