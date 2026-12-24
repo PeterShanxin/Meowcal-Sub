@@ -4,6 +4,8 @@ pub use crate::overlay::settings::OverlayConfig;
 use crate::translation_eligibility::Eligibility;
 use serde::{Deserialize, Serialize};
 
+pub(crate) mod known_value;
+
 /// Persisted application settings.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 // `default` matches every other config struct here: without it one absent key -
@@ -11,6 +13,7 @@ use serde::{Deserialize, Serialize};
 // and a failed parse is what #64 turns into a wipe (#69 review).
 #[serde(rename_all = "camelCase", default)] // camelCase in JSON (JavaScript convention)
 pub struct AppConfig {
+    #[serde(deserialize_with = "known_value::or_default")]
     pub ui_language: crate::ui_language::UiLanguage,
 
     /// The language to translate FROM (source language)
@@ -153,9 +156,12 @@ pub struct OcrConfig {
 
     /// How many significant characters a line must carry to be worth
     /// translating. See `ValidationStrictness::min_significant_chars`.
+    #[serde(deserialize_with = "known_value::or_default")]
     pub validation_strictness: ValidationStrictness,
     /// Older settings record the engine and CPU mode but omit who chose them.
+    #[serde(deserialize_with = "known_value::or_default")]
     pub choice: crate::ocr::ReaderChoice,
+    #[serde(deserialize_with = "known_value::engine_or_default")]
     pub engine: meowcal_core::ocr::Engine,
 }
 

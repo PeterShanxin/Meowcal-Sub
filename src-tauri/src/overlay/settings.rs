@@ -34,6 +34,7 @@ pub struct OverlayConfig {
     pub plate_opacity: u8,
 
     /// Where a subtitle plate starts out until the user drags it.
+    #[serde(deserialize_with = "crate::config::known_value::or_default")]
     pub plate_initial_position: PlatePosition,
 
     pub show_in_screen_capture: bool,

@@ -445,6 +445,12 @@ and exports them behind its own credential. See the
 [schema](../services/feedback/USAGE_SCHEMA.md) and
 [operations guide](../services/feedback/README.md#usage-statistics-unreleased).
 
+A renamed setting keeps reading its old name through a serde alias. A choice that
+this version does not know, such as one from a newer version, falls back to that
+setting's default (`config/known_value.rs`). `config_history_tests.rs` loads the
+[settings files of earlier releases](../src-tauri/tests/fixtures/settings/README.md)
+and fails when a setting is lost or a new one has no example there.
+
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.
