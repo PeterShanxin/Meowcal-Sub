@@ -1,5 +1,10 @@
-import type { PendingUpdate, UiSnapshot } from "./contracts";
+import type { UiSnapshot, UpdatesApi } from "./contracts";
 import {
+  checkedStatus,
+  checkErrorKind,
+  STORE_UPDATE,
+  UPDATE_SOURCE_TIMEOUT_MS,
+  type CheckedUpdate,
   advanceDownload,
   downloadPercent,
   interruptedUpdate,
@@ -7,10 +12,8 @@ import {
   type DownloadProgress,
   shouldCheckForUpdatesAutomatically,
   UPDATE_CHECK_TIMEOUT_MS,
-  UPDATE_SOURCE_TIMEOUT_MS,
   type AutoUpdateCheckSettings,
   type UpdateCheckDiagnostic,
-  type UpdateCheckErrorKind,
   type UpdateCheckIntent,
 } from "./update-state";
 
@@ -19,11 +22,27 @@ export type { UpdateCheckIntent } from "./update-state";
 class UpdateCheckTimeout extends Error {}
 class UpdateCheckCancelled extends Error {}
 
-const STORE_UPDATE = "store";
-interface PortableUpdate {
-  portableVersion: string;
+function updateLookup(
+  storeManaged: boolean,
+  portable: boolean,
+): (() => Promise<CheckedUpdate | null>) | null {
+  const updates = window.TauriBridge.updates;
+  return storeManaged
+    ? async () =>
+        (await window.TauriBridge.invoke<boolean>("check_store_update")) === true
+          ? STORE_UPDATE
+          : null
+    : portable
+      ? async () => {
+          const portableVersion = await window.TauriBridge.invoke<string | null>(
+            "check_portable_update",
+          );
+          return portableVersion ? { portableVersion } : null;
+        }
+      : updates
+        ? () => updates.check({ timeout: UPDATE_SOURCE_TIMEOUT_MS })
+        : null;
 }
-type CheckedUpdate = PendingUpdate | typeof STORE_UPDATE | PortableUpdate;
 
 interface ActiveCheck {
   requestId: number;
@@ -37,13 +56,7 @@ interface ActiveCheck {
   cancel(): void;
 }
 
-/**
- * Drives the update check and its apply step, and owns the one piece of state
- * that outlives a call: the update a check found, which the install then uses.
- *
- * Separate from `AppController` because the flow ends in the process exiting,
- * which is unlike every other action in the app and is worth reading on its own.
- */
+/** Owns the checked release and the next step after an update fails. */
 export class UpdateController {
   private pending: CheckedUpdate | null = null;
   private storeManaged = false;
@@ -53,6 +66,8 @@ export class UpdateController {
   private disposed = false;
   private automaticTimer: number | null = null;
   private applying = false;
+  private restartPending = false;
+  private installAttempt = 0;
   /** How much of the pending update an interrupted download holds. */
   private heldPercent: number | null = null;
 
@@ -76,36 +91,18 @@ export class UpdateController {
     if (!updates) return { update: { kind: "unsupported" }, appVersion: null };
     const installedFromMsi =
       (await window.TauriBridge.invoke<boolean>("installed_from_msi").catch(() => false)) === true;
+    let appVersion = null;
     try {
-      return {
-        update: { kind: "idle" },
-        appVersion: await updates.currentVersion(),
-        installedFromMsi,
-      };
-    } catch (error) {
-      console.warn("[Meowcal] app version unavailable", error);
-      return { update: { kind: "idle" }, appVersion: null, installedFromMsi };
+      appVersion = await updates.currentVersion();
+    } catch {
+      console.warn("[Meowcal] app version unavailable");
     }
+    return { update: { kind: "idle" }, appVersion, installedFromMsi };
   }
 
   async check(intent: UpdateCheckIntent = "manual"): Promise<void> {
-    const updates = window.TauriBridge.updates;
-    const lookup: (() => Promise<CheckedUpdate | null>) | null = this.storeManaged
-      ? async () =>
-          (await window.TauriBridge.invoke<boolean>("check_store_update")) === true
-            ? STORE_UPDATE
-            : null
-      : this.portable
-        ? async () => {
-            const portableVersion = await window.TauriBridge.invoke<string | null>(
-              "check_portable_update",
-            );
-            return portableVersion ? { portableVersion } : null;
-          }
-        : updates
-          ? () => updates.check({ timeout: UPDATE_SOURCE_TIMEOUT_MS })
-          : null;
-    if (this.disposed || this.applying || !lookup) return;
+    const lookup = updateLookup(this.storeManaged, this.portable);
+    if (this.disposed || this.applying || !lookup || this.restartPending) return;
 
     if (this.inFlightCheck) {
       if (intent === "manual" && this.inFlightCheck.intent === "automatic") {
@@ -172,43 +169,23 @@ export class UpdateController {
         throw new UpdateCheckCancelled();
       }
       this.replacePending(update);
-      this.publish({
-        update:
-          update === STORE_UPDATE
-            ? { kind: "storeAvailable" }
-            : update && "portableVersion" in update
-              ? { kind: "portableAvailable", version: update.portableVersion }
-              : update
-                ? { kind: "available", version: update.version, notes: update.notes }
-                : { kind: "upToDate" },
-      });
+      this.publish({ update: checkedStatus(update) });
       this.record(attempt, "finished", { result: update ? "available" : "upToDate" });
     } catch (error) {
       if (attempt.cancelled || error instanceof UpdateCheckCancelled) {
         this.record(attempt, "finished", { result: "cancelled" });
         return;
       }
-      const message = UpdateController.message(error);
-      const errorKind: UpdateCheckErrorKind =
-        error instanceof UpdateCheckTimeout || /timed?\s*out|timeout/i.test(message)
+      const errorKind =
+        error instanceof UpdateCheckTimeout
           ? "timeout"
-          : /network|connect|dns|error sending request/i.test(message)
-            ? "network"
-            : "unknown";
+          : checkErrorKind(UpdateController.message(error));
       this.record(attempt, "finished", {
         result: errorKind === "timeout" ? "timeout" : "failed",
         errorKind,
       });
       if (attempt.intent === "manual") {
-        this.publish({
-          update: {
-            kind: "error",
-            message:
-              errorKind === "timeout"
-                ? "Cannot reach the update service right now. Try again."
-                : message,
-          },
-        });
+        this.publish({ update: { kind: "error", step: "check", errorKind } });
       } else {
         console.warn("[Meowcal] automatic update check failed", { errorKind });
       }
@@ -278,6 +255,7 @@ export class UpdateController {
     if (
       this.disposed ||
       this.applying ||
+      this.restartPending ||
       window.TauriBridge.isBrowserMode() ||
       (!this.storeManaged && !this.portable && !updates)
     )
@@ -301,29 +279,37 @@ export class UpdateController {
         await window.TauriBridge.invoke("open_portable_update", {
           version: update.portableVersion,
         });
-    } catch (error) {
-      if (store) this.replacePending(null);
-      const message = store
-        ? "Could not open Microsoft Store. Try opening it from Start."
-        : UpdateController.message(error);
-      if (!this.disposed) this.publish({ update: { kind: "error", message } });
+      if (!this.disposed) this.publish({ update: checkedStatus(update) });
+    } catch {
+      if (!this.disposed)
+        this.publish({ update: { kind: "error", step: store ? "store" : "portable" } });
     } finally {
       this.applying = false;
     }
   }
 
-  /**
-   * Apply the update the last check found.
-   *
-   * The backend is quiesced first: the installer replaces files this app still
-   * holds open, and on Windows it also ends this process, so anything that has
-   * to happen before the handoff cannot wait for a shutdown event.
-   *
-   * `install` normally does not return - the process ends inside it. The
-   * restart after it is for the case where it does.
-   */
+  private async restart(updates: UpdatesApi): Promise<void> {
+    this.restartPending = true;
+    this.publish({ update: { kind: "restarting" } });
+    try {
+      await updates.restart();
+    } catch {
+      if (!this.disposed) this.publish({ update: { kind: "error", step: "restart" } });
+    }
+  }
+
+  /** Windows normally exits inside install. Restart only if it returns. */
   async install(): Promise<void> {
     const updates = window.TauriBridge.updates;
+    if (this.restartPending && updates && !this.disposed && !this.applying) {
+      this.applying = true;
+      try {
+        await this.restart(updates);
+      } finally {
+        this.applying = false;
+      }
+      return;
+    }
     const update = this.pending;
     const checking = this.inFlightCheck;
     if (this.storeManaged || this.portable) return this.openElsewhere(update);
@@ -340,12 +326,12 @@ export class UpdateController {
 
     this.applying = true;
     // The installation owns this resource until its handoff finishes.
+    const attempt = ++this.installAttempt;
     this.pending = null;
-    this.publish({
-      update: { kind: "downloading", version: update.version, percent: this.heldPercent },
-    });
+    this.publish({ update: { kind: "preparing" } });
     let progress: DownloadProgress | null = null;
     let downloaded = false;
+    let settled = false;
     let failure: string | null = null;
     const publishInterrupted = (message: string) => {
       const status = interruptedUpdate(update.version, progress ?? NO_DOWNLOAD, message);
@@ -360,9 +346,13 @@ export class UpdateController {
       if (this.disposed) return;
       await window.TauriBridge.invoke("prepare_for_update");
       if (this.disposed) return;
+      this.publish({
+        running: false,
+        update: { kind: "downloading", version: update.version, percent: this.heldPercent },
+      });
       progress = NO_DOWNLOAD;
       await update.install((event) => {
-        if (this.disposed) return;
+        if (this.disposed || settled || attempt !== this.installAttempt) return;
         // Events and the failure travel apart, so the last event can come second.
         if (failure !== null && (this.applying || this.pending !== update)) return;
         progress = advanceDownload(progress ?? NO_DOWNLOAD, event);
@@ -376,22 +366,30 @@ export class UpdateController {
             : { kind: "downloading", version, percent },
         });
       });
-      // Capture stopped during the handoff, so the rest of the UI must not go
-      // on claiming a session is live while the app is being replaced.
-      if (!this.disposed)
-        this.publish({ running: false, update: { kind: "installing", version: update.version } });
-      await updates.restart();
+      if (this.disposed) return;
+      settled = true;
+      await this.restart(updates);
     } catch (error) {
       if (this.disposed) return;
-      if (progress && !downloaded) {
+      const message = UpdateController.message(error);
+      if (!progress) {
+        this.pending = update;
+        this.publish({ update: { kind: "error", step: "prepare" } });
+      } else if (message === "UPDATE_UNVERIFIED") {
+        this.heldPercent = null;
+        this.publish({ update: { kind: "error", step: "verify" } });
+      } else if (downloaded || message === "UPDATE_INSTALL_FAILED") {
+        this.pending = update;
+        this.heldPercent = null;
+        this.publish({ update: { kind: "error", step: "install" } });
+      } else {
         // The native side holds what arrived, so the next try uses this update again.
         this.pending = update;
-        failure = UpdateController.message(error);
+        failure = message;
         publishInterrupted(failure);
-      } else {
-        this.publish({ update: { kind: "error", message: UpdateController.message(error) } });
       }
     } finally {
+      settled = failure === null;
       if (this.pending !== update) this.close(update);
       this.applying = false;
     }
