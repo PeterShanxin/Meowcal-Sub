@@ -827,7 +827,9 @@ Shared contracts have one owner before parallel decomposition begins:
   session content and calls `set_display_notice` for the stopped session only.
   It retries placement up to 12 times at 250 ms intervals on the pointer screen
   or the first available screen. The notice closes after 10 seconds or on dismissal.
-  **Select area** sends `display-reselect` to Home to open the selector there.
+  **Select area** waits for the native window to hide and the desktop to repaint
+  before sending `display-reselect` to Home. The selector then takes its snapshot
+  on the screen that showed the notice.
   Reconnection does not restart translation.
   Saved areas require matching screen identity, bounds, DPI and current Home
   monitor; legacy areas restore only on a single-display desktop.

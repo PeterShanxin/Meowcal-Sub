@@ -939,10 +939,18 @@ test("screen change explains the stop over the film", async ({ page }) => {
   await page.evaluate(() => window.overlayTest.line(2));
   await expect(page.locator(".subtitle-text").filter({ hasText: "A subtitle" })).toBeHidden();
   const select = page.getByRole("button", { name: "选择区域" });
+  await expect(select).toBeEnabled();
   await expect(select).not.toBeFocused();
+  await page.evaluate(() => {
+    window.hideNotice = () => new Promise((resolve) => (window.finishHide = resolve));
+  });
   await select.focus();
   await page.keyboard.press("Enter");
   await expect(select).toBeHidden();
+  expect(
+    await page.evaluate(() => window.overlayTest.events.some((e) => e.name === "display-reselect")),
+  ).toBe(false);
+  await page.evaluate(() => window.finishHide());
   await expect
     .poll(() =>
       page.evaluate(

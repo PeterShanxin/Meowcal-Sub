@@ -23,7 +23,20 @@ pub async fn set_display_notice(
     }
     let window = super::get_overlay_window(&app).ok_or("Overlay window not found")?;
     if !visible {
-        window.hide().map_err(|e| e.to_string())?;
+        tauri::async_runtime::spawn_blocking(move || {
+            window.hide().map_err(|e| e.to_string())?;
+            // Hide queues a window message. Read visibility back on the same queue,
+            // then wait for the desktop to repaint before the selector takes its snapshot.
+            if window.is_visible().map_err(|e| e.to_string())? {
+                return Err("Display notice is still visible".to_owned());
+            }
+            #[cfg(windows)]
+            // SAFETY: DwmFlush takes no arguments and retains no caller resources.
+            unsafe { windows::Win32::Graphics::Dwm::DwmFlush() }.map_err(|e| e.to_string())?;
+            Ok(())
+        })
+        .await
+        .map_err(|e| e.to_string())??;
         pending.clear();
         return Ok(None);
     }
