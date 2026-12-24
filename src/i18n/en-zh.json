@@ -306,7 +306,7 @@
   "An update is available": "有新版本",
   "Install the update from Microsoft Store.": "请在 Microsoft Store 中安装更新。",
   "Download portable ZIP": "下载便携版 ZIP",
-  "Download the ZIP, extract it to a new folder, and open Meowcal Sub from there.": "下载 ZIP，解压到新文件夹，然后从该文件夹打开妙影。",
+  "Download the ZIP, extract it to a new folder, quit Meowcal Sub, and open the new copy.": "下载 ZIP，解压到新文件夹，退出现在的妙影，再打开新版。",
   "Could not check for portable updates. Try again.": "无法检查便携版更新，请重试。",
   "Could not open the portable download. Try again.": "无法打开便携版下载，请重试。",
   "Open Microsoft Store": "打开 Microsoft Store",
