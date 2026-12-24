@@ -20,6 +20,7 @@ export function settingsActions(controller: AppController, host: SettingsHost): 
     onLogLevel: (level) => void controller.setLogLevel(level),
     onTranslationShortcuts: (config) => void controller.shortcuts.save(config),
     onRecognition: (value) => void controller.setRecognitionPreset(value),
+    onGpuDetection: (gpuDetection) => void controller.setRecognition({ gpuDetection }),
     onOcrEngine: (engine) => void controller.setRecognition({ engine }),
     onProfile: (profile) => void controller.setRecognition(profiles[profile]),
     onNames: (patch) => void controller.setNames(patch),

@@ -17,7 +17,7 @@ pub struct OcrService {
 struct Worker {
     windows: Option<CachedWindowsOcr>,
     pp_ocr: Option<PpOcr>,
-    #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+    #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
     directx: Option<crate::ocr::Detector>,
 }
 
@@ -28,7 +28,7 @@ struct CachedWindowsOcr {
 
 impl Worker {
     fn reset_detector(&mut self) {
-        #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+        #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
         if let Some(detector) = &mut self.directx {
             detector.reset();
         }
@@ -84,7 +84,7 @@ impl Worker {
     ) -> Result<crate::ocr::NativeResult, Error> {
         self.pp_ocr(frame.max_threads, root, frame.recognizer.as_deref())?;
         let reader = self.pp_ocr.as_ref().ok_or_else(unusable_error)?;
-        #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+        #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
         if let Some(detector) = self.directx.as_mut() {
             if frame.allows_directx() {
                 return detector
@@ -101,7 +101,7 @@ impl Worker {
     fn clear(&mut self) {
         self.windows = None;
         self.pp_ocr = None;
-        #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+        #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
         {
             self.directx = None;
         }
@@ -123,7 +123,7 @@ struct Frame {
     language: Option<String>,
     recognizer: Option<String>,
     max_threads: Option<u8>,
-    #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+    #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
     #[serde(default)]
     directx_layout: bool,
     width: u32,
@@ -178,13 +178,13 @@ fn validate_options(
 }
 
 impl Frame {
-    #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+    #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
     fn allows_directx(&self) -> bool {
         self.directx_layout
             && self.timeout_ms >= 250
             && self.engine == Engine::PpOcrV6
             && self.recognizer.is_none()
-            && self.max_threads == Some(4)
+            && matches!(self.max_threads, Some(2 | 4))
             && crate::protocol::directx_frame(self.width, self.height)
     }
 
@@ -229,7 +229,7 @@ pub fn validate_frame(params: &Map<String, Value>, payload_bytes: u64) -> Result
 }
 
 impl OcrService {
-    #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+    #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
     pub(crate) fn select_detector(
         &mut self,
         client: &str,
@@ -394,6 +394,6 @@ fn map_error(error: OcrError) -> Error {
 #[path = "ocr_service_tests.rs"]
 mod tests;
 
-#[cfg(all(test, feature = "ppocr", windows, target_arch = "x86_64"))]
+#[cfg(all(test, feature = "ppocr", windows, target_pointer_width = "64"))]
 #[path = "ocr_service_directx_tests.rs"]
 mod directx_tests;
