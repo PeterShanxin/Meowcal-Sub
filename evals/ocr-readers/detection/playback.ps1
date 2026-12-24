@@ -72,7 +72,11 @@ function New-Scene($tick, $lines, $style, $opacity) {
 }
 
 function Measure-Scene($group, $tick, $lines, $style = 'outline', $opacity = 1) {
-    $motion = if ($group -eq 'outside') { 3 + $tick % 2 } else { $tick }
+    $motion = switch ($group) {
+        'outside' { 3 + $tick % 2 }
+        'changing' { $tick % 32 }
+        default { $tick }
+    }
     $pixels = New-Scene $motion $lines $style $opacity
     $digest = [Convert]::ToBase64String($hash.ComputeHash($pixels))
     $reader.Refresh()
@@ -126,7 +130,7 @@ try {
             else { Measure-Scene ordinary $t @($other,$name) plain }
         }
         $changes = @($a,$b,$c,$d,$short,$long,$fade,$name)
-        for ($t = 0; $t -lt 32; $t++) {
+        for ($t = 0; $t -lt 128; $t++) {
             Measure-Scene changing $t @($changes[$t % $changes.Length])
         }
         # Score these probes separately so they cannot improve the CPU average.

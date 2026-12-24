@@ -18,7 +18,7 @@ function load(path) {
   const rows = readFileSync(path, "utf8").trim().split(/\r?\n/).map(JSON.parse);
   const expected = [];
   for (const tag of ["en", "zh", "ja"]) {
-    for (const [group, count] of [["warmup", 1], ["ordinary", 80], ["changing", 32], ["outside", 24]]) {
+    for (const [group, count] of [["warmup", 1], ["ordinary", 80], ["changing", 128], ["outside", 24]]) {
       for (let tick = 0; tick < count; tick++) expected.push([tag, group, tick]);
     }
   }
