@@ -26,6 +26,7 @@ flowchart TB
     language_list["Picking the original language"]
     downloads["What will be downloaded"]
     settings_unavailable["Settings cannot be read"]
+    core_missing["An antivirus removed Core"]
     closed["The app closes"]
     terms["Model terms opened"]
     packs["Extra subtitle packs opened"]
@@ -47,7 +48,6 @@ flowchart TB
     stats_on["Statistics sharing on"]
     pc_unsupported["The PC does not meet the requirements"]
     disk_full["Not enough disk space"]
-    core_missing["An antivirus removed Core"]
     no_network["No network"]
     damaged["The download is damaged"]
     pack_failed["A subtitle pack fails"]
@@ -107,6 +107,7 @@ flowchart TB
   downloads ==>|"Agrees to the terms and clicks Install"| engine
   welcome -->|"Clicks Cancel or ×"| closed
   welcome -.->|"The app cannot read its settings"| settings_unavailable
+  welcome -.->|"Core’s file is gone"| core_missing
   settings_unavailable -->|"Clicks Try again"| welcome
   closed -->|"Opens the app again"| welcome
   downloads -->|"Opens the terms"| terms
@@ -122,7 +123,6 @@ flowchart TB
   ready ==>|"Clicks Open app"| home
   engine -.->|"Memory or Windows is below the minimum"| pc_unsupported
   engine -.->|"Less than 3 GB free"| disk_full
-  engine -.->|"Core’s file is gone"| core_missing
   model -->|"No data arrives"| waiting_data
   model -->|"The main source fails or is slow"| backup_source
   model -->|"A subtitle pack was ticked"| pack_download
@@ -145,8 +145,8 @@ flowchart TB
   pc_unsupported -->|"Clicks Cancel setup"| closed
   disk_full -->|"Clicks Try again"| engine
   disk_full -->|"Clicks Cancel setup"| closed
-  core_missing -->|"Clicks Try again"| engine
-  core_missing -->|"Clicks Cancel setup"| closed
+  core_missing -->|"Clicks Try again"| welcome
+  core_missing -->|"Clicks Cancel"| closed
   engine_failed -->|"Clicks Try again"| all_done
   sample_failed -->|"Clicks Try again"| all_done
   stats_on -->|"Clicks Open app"| home
@@ -215,6 +215,7 @@ flowchart TB
 | `language-list` | Picking the original language | 选原字幕语言 | app | 22 languages. Search also matches Chinese names. |
 | `downloads` | What will be downloaded | 要下载什么 | app | Install stays disabled until the user agrees to the model terms. |
 | `settings-unavailable` | Settings cannot be read | 读不到设置 | app | The only way on is Try again. Cancel closes the app. |
+| `core-missing` | An antivirus removed Core | 内核被杀毒软件删了 | app | Core also supplies the languages, so Setup finds this at once and tells the user to install the app again. Try again cannot bring the file back. |
 | `closed` | The app closes | 应用直接退出 | none | Cancel, Cancel setup and the window’s × all close the app during first setup. Downloaded data stays. The next start opens Welcome again. |
 | `terms` | Model terms opened | 展开模型条款 | app | The license text is in English and scrolls inside the page. |
 | `packs` | Extra subtitle packs opened | 展开额外字幕包 | app | Packs for languages that the built-in reader cannot read. |
@@ -234,7 +235,6 @@ flowchart TB
 | `stats-on` | Statistics sharing on | 同意分享统计 | app | The app asks once. The Store version does not ask yet. |
 | `pc-unsupported` | The PC does not meet the requirements | 电脑不满足要求 | app | Less than 8 GB of memory, or Windows older than 10 22H2. The page does not name the cause, and Try again cannot help. |
 | `disk-full` | Not enough disk space | 磁盘空间不够 | app | Core needs 3 GB free. The page shows the code but not the amount. |
-| `core-missing` | An antivirus removed Core | 内核被杀毒软件删了 | app | Core also supplies the languages, so both pickers on the Languages page are already disabled. Trying again cannot bring the file back. |
 | `no-network` | No network | 断网 | app | Both sites failed. The page names the last one. Try again continues from the downloaded part. |
 | `damaged` | The download is damaged | 下载的文件不对 | app | The checksum does not match on either site. The file is deleted, so the download starts again. |
 | `pack-failed` | A subtitle pack fails | 字幕包下载失败 | app | The model is already installed. The user can retry or skip this pack. |

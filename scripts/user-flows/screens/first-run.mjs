@@ -2,19 +2,28 @@
 // A key is a node id. Each recipe opens its own page and returns a PNG, so the
 // order does not matter and one broken screen does not stop the others.
 
+import {
+  chosen,
+  home,
+  homeScreen,
+  islandShows,
+  isChinese,
+  onFilm,
+  overlay,
+  pickSource,
+  selector,
+  session,
+  SESSION,
+  starting,
+  tourPage,
+  translated,
+  WINDOW,
+} from "../app-states.mjs";
 import { fail, PENDING } from "../native-app.mjs";
-import { overFilm, film, DESKTOP, DESKTOP_SCALE, LINE, REGION } from "../scene.mjs";
+import { REGION } from "../scene.mjs";
 
-const WINDOW = { width: 680, height: 500 };
 const MODEL_BYTES = 1_133_080_512;
 const NPU_BYTES = 112_588_240;
-const SETUP_DONE = { "meowcal.setupAcknowledged": "true" };
-const isChinese = (c) => c.locale === "zh-CN";
-/** What this user picks: Japanese subtitles, translated into their own language. */
-const chosen = (c) => ({
-  sourceLanguage: "ja-JP",
-  targetLanguage: isChinese(c) ? "zh-CN" : "en-US",
-});
 
 // Setup
 
@@ -77,14 +86,13 @@ const setupScreen =
  * side puts `CORE_` and Core's code before Core's message, which starts with the
  * same code.
  */
-const setupProblem = (lines, error, options) => async (c) => {
+const setupProblem = (lines, error) => async (c) => {
   let stop;
   const stopped = new Promise((_, reject) => (stop = () => reject(error)));
   stopped.catch(() => {});
   const app = await installing(c, {
-    ...options,
     lines,
-    answers: { ...options?.answers, wizard_install_engine: () => stopped },
+    answers: { wizard_install_engine: () => stopped },
   });
   stop();
   await app.page.locator(".error-box").waitFor();
@@ -117,47 +125,6 @@ async function afterInstall(c, answers) {
 
 const wantsRussian = (c) => ({ settings: { ...chosen(c), sourceLanguage: "ru" } });
 
-// Home
-
-const home = (c, options = {}) =>
-  c.open({
-    url: "index.html",
-    size: WINDOW,
-    storage: SETUP_DONE,
-    ...options,
-    answers: {
-      // Setup already asked. The app asks once, whatever the answer was.
-      usage_status: () => ({ available: true, enabled: false, ask: false }),
-      ...options.answers,
-    },
-    settings: {
-      ...chosen(c),
-      autoCheckUpdates: false,
-      ...options.settings,
-      translation: {
-        ...c.frontend.defaultSettings.translation,
-        localEngine: { model: "hy-mt", timeoutMs: 30000, cpuOnly: false },
-      },
-    },
-  });
-
-const homeScreen = (options) => async (c) => {
-  const app = await home(c, options);
-  await app.page.locator(".home-action").waitFor();
-  return app.picture();
-};
-
-const tourPage = (total, step, open) => async (c) => {
-  const app = await home(c);
-  await open(app);
-  const dialog = app.page.locator("meowcal-feature-tour dialog[open]");
-  await dialog.waitFor();
-  for (let page = 1; page < step; page += 1)
-    await dialog.getByRole("button", { name: app.say("Next"), exact: true }).click();
-  await dialog.getByText(app.say("Step {step} of {total}", { step, total })).waitFor();
-  return app.picture();
-};
-
 /** Page `step` of the tour that opens after a session that translated a line. */
 const areasTour = (step) =>
   tourPage(3, step, async (app) => {
@@ -169,98 +136,6 @@ const areasTour = (step) =>
 const tryFinding = (app) => app.press("Try automatic finding (Beta)");
 /** Page `step` of the tour that the link on Home opens. */
 const findingTour = (step) => tourPage(4, step, tryFinding);
-
-async function pickSource(app, language) {
-  await app.page.locator(".language-source").click();
-  await app.page.getByRole("option", { name: language, exact: true }).click();
-}
-
-/** Home while `answers` hold the first start open. */
-async function starting(c, answers) {
-  const app = await home(c, { answers });
-  await app.page.locator(".home-action").click();
-  return app;
-}
-
-// The selector and the overlay cover the whole screen, over the film.
-
-async function selector(c, { answers, box, scene = DESKTOP } = {}) {
-  const snapshot = `data:image/png;base64,${(await film(c.browser)).toString("base64")}`;
-  const app = await c.open({
-    url: "selector.html",
-    size: scene,
-    scale: DESKTOP_SCALE,
-    settings: chosen(c),
-    answers: {
-      get_selector_snapshot: () => ({ imageUrl: snapshot, selectionId: 1, ...DESKTOP }),
-      ...answers,
-    },
-  });
-  await app.page.locator('body[tabindex="-1"]').waitFor();
-  await app.page.locator("#desktop-snapshot").evaluate((image) => image.decode());
-  if (box) {
-    const { mouse } = app.page;
-    await mouse.move(box.x, box.y);
-    await mouse.down();
-    await mouse.move(box.x + box.width, box.y + box.height, { steps: 4 });
-    await mouse.up();
-  }
-  return app;
-}
-
-const SESSION = { sessionId: 1, requestId: "flow", ocrEngine: "ppOcrV6" };
-
-async function overlay(c, { areas = [{ ...REGION, origin: "drawn" }], autoFind = false } = {}) {
-  const app = await c.open({
-    url: "overlay.html",
-    size: DESKTOP,
-    scale: DESKTOP_SCALE,
-    settings: { ...chosen(c), findSubtitles: autoFind },
-    answers: {
-      get_capture_areas: () => ({
-        revision: 1,
-        autoFind,
-        areas: areas.map((area, index) => ({ id: index + 1, plate: index + 1, ...area })),
-        pins: [],
-      }),
-    },
-  });
-  await app.listens("translation-interrupted");
-  await app.emit("overlay-visibility", true);
-  await app.emit("overlay-preparing", { requestId: "flow", elapsedMs: 0 });
-  await app.page.locator('#translation-island[data-state="preparing"]').waitFor();
-  return app;
-}
-
-async function session(c, options) {
-  const app = await overlay(c, options);
-  await app.emit("overlay-session-started", { ...SESSION, ...chosen(c) });
-  await app.page.locator('#translation-island[data-state="started"]').waitFor();
-  return app;
-}
-
-const islandShows = (app, state) =>
-  app.page.locator(`#translation-island[data-state="${state}"]`).waitFor();
-
-async function translated(app, c, line = {}) {
-  await app.emit("translation-update", {
-    ...SESSION,
-    captureId: 1,
-    updateId: 1,
-    areaId: 1,
-    displayState: "translated",
-    original: LINE.original,
-    translated: LINE[chosen(c).targetLanguage],
-    timestamp: 0,
-    totalMs: 640,
-    acceleration: "gpu",
-    warnings: [],
-    ...line,
-  });
-}
-
-const onFilm = async (c, app, subtitle) =>
-  overFilm(c.browser, await app.picture({ omitBackground: true }), subtitle);
 
 export const screens = {
   // Set up
@@ -284,6 +159,17 @@ export const screens = {
   "settings-unavailable": async (c) => {
     const app = await setup(c, {
       answers: { get_settings: fail("Application startup timed out while loading settings") },
+    });
+    await app.page.locator(".error-box").waitFor();
+    return app.picture();
+  },
+  "core-missing": async (c) => {
+    const app = await setup(c, {
+      answers: {
+        get_subtitle_languages: fail("CORE_NOT_REGISTERED"),
+        get_ocr_languages: fail("CORE_NOT_REGISTERED"),
+        wizard_downloads: () => null,
+      },
     });
     await app.page.locator(".error-box").waitFor();
     return app.picture();
@@ -388,14 +274,6 @@ export const screens = {
     "CORE_ENGINE_DISK_SPACE: ENGINE_DISK_SPACE: at least 3.0 GB free is required",
   ),
   // Without its file, Core is never registered, and every command that needs it fails.
-  "core-missing": setupProblem([], "CORE_NOT_REGISTERED", {
-    settings: {},
-    answers: {
-      get_subtitle_languages: fail("CORE_NOT_REGISTERED"),
-      get_ocr_languages: fail("CORE_NOT_REGISTERED"),
-      wizard_downloads: () => null,
-    },
-  }),
   "no-network": setupProblem(
     [...MODEL_LINES, "Model download trying another source."],
     "CORE_ENGINE_DOWNLOAD_REQUEST: ENGINE_DOWNLOAD_REQUEST: Model from www.modelscope.cn: connection failed",

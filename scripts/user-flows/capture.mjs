@@ -1,7 +1,9 @@
-// Captures the screens of a flow from the real interface, in Chinese and English.
+// Captures the screens of the flows from the real interface, in Chinese and English.
 //
-//   node scripts/user-flows/capture.mjs [--flow first-run] [--out .local/user-flows/shots]
+//   node scripts/user-flows/capture.mjs [--flow <id>] [--out .local/user-flows/shots]
 //     [--app <checkout>] [--pictures <directory>] [--only <id,id>]
+//
+// Without --flow it captures every flow. Each one gets a folder of its own.
 //
 // --app       captures another checkout of the app, to compare two versions.
 // --pictures  adds PNG files that another tool took: <zh|en>/<node id>.png.
@@ -15,11 +17,12 @@ import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
 import { mockupHtml } from "./mockups.mjs";
+import { flowIds, readFlow } from "./flow-files.mjs";
 import { openApp, repositoryRoot, startFrontend } from "./native-app.mjs";
 
 const { values } = parseArgs({
   options: {
-    flow: { type: "string", default: "first-run" },
+    flow: { type: "string" },
     out: { type: "string", default: ".local/user-flows/shots" },
     app: { type: "string", default: repositoryRoot },
     pictures: { type: "string" },
@@ -32,19 +35,19 @@ const PARALLEL_PAGES = 3;
 
 const appRoot = path.resolve(values.app);
 const out = path.resolve(values.out);
-const flow = JSON.parse(
-  await readFile(path.join(repositoryRoot, "docs/user-flows", `${values.flow}.json`), "utf8"),
-);
-const { screens } = await import(`./screens/${values.flow}.mjs`);
 const { version } = JSON.parse(await readFile(path.join(appRoot, "package.json"), "utf8"));
 const only = values.only?.split(",");
-const wanted = flow.nodes.filter((node) => node.shot && (!only || only.includes(node.id)));
+const flows = await Promise.all(
+  (values.flow ? [values.flow] : await flowIds()).map(async (id) => {
+    const { nodes } = await readFlow(id);
+    const { screens, sketches } = await import(`./screens/${id}.mjs`);
+    const wanted = nodes.filter((node) => node.shot && (!only || only.includes(node.id)));
+    return { id, screens, sketches, wanted, shots: {}, failures: [] };
+  }),
+);
 
-const shots = {};
-const failures = [];
-
-async function save(id, language, png) {
-  const directory = path.join(out, language);
+async function save(flow, id, language, png) {
+  const directory = path.join(out, flow.id, language);
   await mkdir(directory, { recursive: true });
   const { width, height } = await sharp(png).metadata();
   await sharp(png)
@@ -54,7 +57,7 @@ async function save(id, language, png) {
     .resize({ width: THUMBNAIL_WIDTH, withoutEnlargement: true })
     .webp({ quality: 82 })
     .toFile(path.join(directory, `${id}.small.webp`));
-  (shots[id] ??= {})[language] = { width, height };
+  (flow.shots[id] ??= {})[language] = { width, height };
 }
 
 /** The product site, built from the captured checkout. */
@@ -79,7 +82,9 @@ async function startSite() {
 }
 
 const frontend = await startFrontend(appRoot);
-const site = wanted.some((node) => node.shot === "site") ? await startSite() : null;
+const site = flows.some(({ wanted }) => wanted.some((node) => node.shot === "site"))
+  ? await startSite()
+  : null;
 const browser = await chromium.launch({
   channel: process.env.MEOWCAL_BROWSER_CHANNEL || "msedge",
 });
@@ -95,7 +100,7 @@ async function plainPage(size, locale, show) {
   }
 }
 
-async function capture(node, language) {
+async function capture({ screens, sketches }, node, language) {
   const locale = LOCALES[language];
   if (node.shot === "installer") {
     const file = values.pictures && path.join(values.pictures, language, `${node.id}.png`);
@@ -104,7 +109,7 @@ async function capture(node, language) {
   }
   if (node.shot === "mockup")
     return plainPage({ width: 680, height: 500 }, locale, (page) =>
-      page.setContent(mockupHtml(node.id, locale, version)),
+      page.setContent(mockupHtml(node.id, locale, version, sketches)),
     );
   if (node.shot === "site")
     return plainPage({ width: 1280, height: 860 }, locale, (page) =>
@@ -132,15 +137,16 @@ async function capture(node, language) {
   }
 }
 
-const queue = wanted.flatMap((node) =>
-  Object.keys(LOCALES).map((language) => ({ node, language })),
+const queue = flows.flatMap((flow) =>
+  flow.wanted.flatMap((node) => Object.keys(LOCALES).map((language) => ({ flow, node, language }))),
 );
 async function worker() {
   for (let job = queue.shift(); job; job = queue.shift()) {
-    const { node, language } = job;
+    const { flow, node, language } = job;
+    const { failures } = flow;
     try {
-      const png = await capture(node, language);
-      if (png) await save(node.id, language, png);
+      const png = await capture(flow, node, language);
+      if (png) await save(flow, node.id, language, png);
       else failures.push(`${node.id} (${language}): no picture was supplied`);
     } catch (error) {
       failures.push(`${node.id} (${language}): ${error?.message ?? error}`);
@@ -155,13 +161,15 @@ try {
   site?.close();
   await frontend.close();
 }
-await mkdir(out, { recursive: true });
-await writeFile(
-  path.join(out, "manifest.json"),
-  `${JSON.stringify({ flow: flow.id, version, shots, failures }, null, 2)}\n`,
-);
-console.log(`Captured ${Object.keys(shots).length} of ${wanted.length} screens.`);
-if (failures.length) {
-  console.error(failures.join("\n"));
-  process.exitCode = 1;
+for (const { id, wanted, shots, failures } of flows) {
+  await mkdir(path.join(out, id), { recursive: true });
+  await writeFile(
+    path.join(out, id, "manifest.json"),
+    `${JSON.stringify({ flow: id, version, shots, failures }, null, 2)}\n`,
+  );
+  console.log(`${id}: captured ${Object.keys(shots).length} of ${wanted.length} screens.`);
+  if (failures.length) {
+    console.error(failures.join("\n"));
+    process.exitCode = 1;
+  }
 }
