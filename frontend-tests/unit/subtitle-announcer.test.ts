@@ -19,7 +19,6 @@ function liveRegion() {
       children.push(child);
       spoken.push(child.textContent);
     },
-    replaceChildren: () => (children = []),
   };
   return {
     announcer: setupSubtitleAnnouncer(region as unknown as HTMLElement),
@@ -77,7 +76,16 @@ describe("subtitle announcer", () => {
     expect(live.now()).toEqual(["Station", "Station"]);
     show(1, "駅", "Station", 1, 2);
     expect(live.spoken).toHaveLength(3);
-    live.announcer.clear();
+    live.announcer.keep([]);
     expect(live.now()).toEqual([]);
+  });
+
+  it("drops the line of a removed area and keeps the others", () => {
+    show(1, "駅", "Station");
+    show(1, "空", "Sky", 2);
+    live.announcer.keep([2]);
+    expect(live.now()).toEqual(["Sky"]);
+    show(1, "空", "Sky", 2);
+    expect(live.spoken).toEqual(["Station", "Sky"]);
   });
 });

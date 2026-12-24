@@ -47,11 +47,14 @@ export function setupSubtitleAnnouncer(region: HTMLElement) {
     areas.set(area, { shown, spoken });
   }
 
-  return {
-    line,
-    clear() {
-      areas.clear();
-      region.replaceChildren();
-    },
-  };
+  /** Forgets every area but these: a removed area's line has left the screen. */
+  function keep(ids: number[]) {
+    for (const [area, { spoken }] of areas) {
+      if (ids.includes(area)) continue;
+      spoken.remove();
+      areas.delete(area);
+    }
+  }
+
+  return { line, keep };
 }

@@ -321,15 +321,15 @@ async function initOverlay() {
 
 // SUBTITLE AREAS
 
-// Single owner of "the areas changed". The frames, the plates, the island and
-// the diagnostics readout are views of one snapshot; updating any of them
-// alone leaves them drawn in different places. A late answer never replaces a
-// newer snapshot; only a new session starts over.
+// Single owner of "the areas changed": every view below shows one snapshot, and
+// updating one alone leaves them apart. A late answer never replaces a newer
+// snapshot; only a new session starts over.
 function applyAreas(snapshot, reset = false) {
     if (!snapshot || (!reset && snapshot.revision < areas.revision)) return;
     areas = snapshot;
     frames.sync(snapshot.areas.map(area => ({ ...area })), homeArea(snapshot.areas)?.id);
     plates.sync(snapshot);
+    announcer.keep(snapshot.areas.map(area => area.id));
     island?.areas(snapshot.areas.length, snapshot.autoFind);
     showRegionDiagnostics();
 }
@@ -417,7 +417,7 @@ async function setupEventListeners(elements) {
             island.visibility(visible);
 
             const session = plates.closeSession(!visible);
-            announcer.clear();
+            announcer.keep([]);
             if (!visible) frames.cancel();
             if (visible) {
                 // A new session numbers its areas from one again, so the last

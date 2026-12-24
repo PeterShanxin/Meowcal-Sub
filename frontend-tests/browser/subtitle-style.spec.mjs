@@ -248,6 +248,8 @@ test("a screen reader hears each new subtitle once", async ({ page }) => {
   await show(2, "待って", "Wait.", 3);
   await expect(page.locator(".subtitle-text")).toHaveText("Wait.");
   await expect.poll(() => page.evaluate(() => window.spoken)).toEqual(["Let's go.", "Wait."]);
+  await page.evaluate(() => window.overlayTest.setAreas([]));
+  await expect(page.locator("#subtitle-announcer p")).toHaveCount(0);
 });
 
 test("a color picked elsewhere can be replaced by the one still marked here", async ({ page }) => {
