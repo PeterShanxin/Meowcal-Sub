@@ -3,6 +3,7 @@ import {
   advanceDownload,
   downloadPercent,
   NO_DOWNLOAD,
+  type DownloadProgress,
   shouldCheckForUpdatesAutomatically,
   UPDATE_CHECK_TIMEOUT_MS,
   UPDATE_SOURCE_TIMEOUT_MS,
@@ -51,6 +52,8 @@ export class UpdateController {
   private disposed = false;
   private automaticTimer: number | null = null;
   private applying = false;
+  /** How much of the pending update an interrupted download holds. */
+  private heldPercent: number | null = null;
 
   constructor(private readonly publish: (patch: Partial<UiSnapshot>) => void) {}
 
@@ -241,6 +244,7 @@ export class UpdateController {
   private replacePending(update: CheckedUpdate | null): void {
     if (this.pending !== update) this.close(this.pending);
     this.pending = update;
+    this.heldPercent = null;
   }
 
   async saveAutomaticCheckTime(completedAtMs: number): Promise<void> {
@@ -284,6 +288,29 @@ export class UpdateController {
     return this.disposed || attempt?.cancelled ? null : clock();
   }
 
+  /** The Store installs its own updates, and a portable copy downloads its ZIP in the browser. */
+  private async openElsewhere(update: CheckedUpdate | null): Promise<void> {
+    const store = update === STORE_UPDATE;
+    if (this.disposed || this.applying || !update || store !== this.storeManaged) return;
+    if (!store && !("portableVersion" in update)) return;
+    this.applying = true;
+    try {
+      if (store) await window.TauriBridge.invoke("open_store_listing");
+      else
+        await window.TauriBridge.invoke("open_portable_update", {
+          version: update.portableVersion,
+        });
+    } catch (error) {
+      if (store) this.replacePending(null);
+      const message = store
+        ? "Could not open Microsoft Store. Try opening it from Start."
+        : UpdateController.message(error);
+      if (!this.disposed) this.publish({ update: { kind: "error", message } });
+    } finally {
+      this.applying = false;
+    }
+  }
+
   /**
    * Apply the update the last check found.
    *
@@ -298,47 +325,7 @@ export class UpdateController {
     const updates = window.TauriBridge.updates;
     const update = this.pending;
     const checking = this.inFlightCheck;
-    if (this.storeManaged) {
-      if (this.disposed || this.applying || update !== STORE_UPDATE) return;
-      this.applying = true;
-      try {
-        await window.TauriBridge.invoke("open_store_listing");
-      } catch {
-        this.replacePending(null);
-        if (!this.disposed)
-          this.publish({
-            update: {
-              kind: "error",
-              message: "Could not open Microsoft Store. Try opening it from Start.",
-            },
-          });
-      } finally {
-        this.applying = false;
-      }
-      return;
-    }
-    if (this.portable) {
-      if (
-        this.disposed ||
-        this.applying ||
-        !update ||
-        update === STORE_UPDATE ||
-        !("portableVersion" in update)
-      )
-        return;
-      this.applying = true;
-      try {
-        await window.TauriBridge.invoke("open_portable_update", {
-          version: update.portableVersion,
-        });
-      } catch (error) {
-        if (!this.disposed)
-          this.publish({ update: { kind: "error", message: UpdateController.message(error) } });
-      } finally {
-        this.applying = false;
-      }
-      return;
-    }
+    if (this.storeManaged || this.portable) return this.openElsewhere(update);
     if (
       this.disposed ||
       this.applying ||
@@ -353,7 +340,11 @@ export class UpdateController {
     this.applying = true;
     // The installation owns this resource until its handoff finishes.
     this.pending = null;
-    this.publish({ update: { kind: "downloading", version: update.version, percent: null } });
+    this.publish({
+      update: { kind: "downloading", version: update.version, percent: this.heldPercent },
+    });
+    let progress: DownloadProgress | null = null;
+    let downloaded = false;
     try {
       if (checking) {
         checking.cancel();
@@ -362,10 +353,11 @@ export class UpdateController {
       if (this.disposed) return;
       await window.TauriBridge.invoke("prepare_for_update");
       if (this.disposed) return;
-      let progress = NO_DOWNLOAD;
+      progress = NO_DOWNLOAD;
       await update.install((event) => {
         if (this.disposed) return;
-        progress = advanceDownload(progress, event);
+        progress = advanceDownload(progress ?? NO_DOWNLOAD, event);
+        downloaded ||= event.event === "Finished";
         this.publish({
           update:
             event.event === "Finished"
@@ -383,10 +375,19 @@ export class UpdateController {
         this.publish({ running: false, update: { kind: "installing", version: update.version } });
       await updates.restart();
     } catch (error) {
-      if (!this.disposed)
+      if (this.disposed) return;
+      if (progress && !downloaded) {
+        // The native side holds what arrived, so the next try uses this update again.
+        this.pending = update;
+        this.heldPercent = downloadPercent(progress);
+        this.publish({
+          update: { kind: "interrupted", version: update.version, percent: this.heldPercent },
+        });
+      } else {
         this.publish({ update: { kind: "error", message: UpdateController.message(error) } });
+      }
     } finally {
-      this.close(update);
+      if (this.pending !== update) this.close(update);
       this.applying = false;
     }
   }

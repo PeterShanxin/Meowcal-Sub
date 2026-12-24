@@ -570,6 +570,10 @@ visible. Short gaps and successful retries do not show a notice.
 | the window the way you left it: in front if it was in front, otherwise behind                         |
 | other windows, minimized or in the tray.                                                              |
 
+In the unreleased version, a download that the network cuts off keeps the part
+it already has. Choose **Continue download** to go on from there. The part is
+kept until you close Meowcal Sub.
+
 The Microsoft Store edition uses the same automatic and manual
 checks. When the Store has an update for your installation, select **Open
 Microsoft Store** to install it there.

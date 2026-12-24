@@ -498,9 +498,46 @@ describe("installing", () => {
     expect(restart).toHaveBeenCalledOnce();
   });
 
-  it("reports a failed download instead of leaving the screen mid-progress", async () => {
+  it("keeps an interrupted download and goes on from it at the next try", async () => {
+    let tries = 0;
     const update = pending({
-      install: vi.fn().mockRejectedValue(new Error("signature verification failed")),
+      install: vi.fn(async (onProgress: (event: never) => void) => {
+        const emit = onProgress as unknown as (event: unknown) => void;
+        if (++tries === 1) {
+          emit({ event: "Started", data: { contentLength: 100, received: 0 } });
+          emit({ event: "Progress", data: { chunkLength: 42 } });
+          emit({ event: "Started", data: { contentLength: 100, received: 42 } });
+          throw "Could not download the update.";
+        }
+        emit({ event: "Started", data: { contentLength: 100, received: 42 } });
+        emit({ event: "Progress", data: { chunkLength: 58 } });
+        emit({ event: "Finished" });
+      }),
+    });
+    const check = vi.fn().mockResolvedValue(update);
+    const { controller, patches } = harness({ currentVersion: vi.fn(), check, restart: vi.fn() });
+
+    await controller.check();
+    await controller.install();
+    expect(patches.at(-1)?.update).toEqual({ kind: "interrupted", version: "0.6.7", percent: 42 });
+    expect(update.close).not.toHaveBeenCalled();
+
+    patches.length = 0;
+    await controller.install();
+    const percentages = patches.map(({ update: status }) =>
+      status?.kind === "downloading" ? status.percent : status?.kind,
+    );
+    expect(percentages).toEqual([42, 42, 100, "installing", "installing"]);
+    expect(check).toHaveBeenCalledOnce();
+    expect(update.close).toHaveBeenCalledOnce();
+  });
+
+  it("does not claim a kept part when the download is complete but cannot be installed", async () => {
+    const update = pending({
+      install: vi.fn(async (onProgress: (event: never) => void) => {
+        (onProgress as unknown as (event: unknown) => void)({ event: "Finished" });
+        throw "Could not start the update installer. Try again.";
+      }),
     });
     const { controller, patches } = harness({
       currentVersion: vi.fn(),
@@ -513,8 +550,9 @@ describe("installing", () => {
 
     expect(patches.at(-1)?.update).toEqual({
       kind: "error",
-      message: "signature verification failed",
+      message: "Could not start the update installer. Try again.",
     });
+    expect(update.close).toHaveBeenCalledOnce();
   });
 });
 

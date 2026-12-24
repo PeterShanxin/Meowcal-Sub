@@ -18,6 +18,8 @@ export type UpdateStatus =
   | { kind: "upToDate" }
   | { kind: "available"; version: string; notes: string | null }
   | { kind: "downloading"; version: string; percent: number | null }
+  /** The download stopped. `percent` is kept, and the next try goes on from there. */
+  | { kind: "interrupted"; version: string; percent: number | null }
   | { kind: "installing"; version: string }
   | { kind: "error"; message: string };
 
@@ -46,12 +48,12 @@ export interface DownloadProgress {
 /**
  * A progress event from `downloadAndInstall`.
  *
- * `Started` carries the total, `Progress` carries one chunk's length - never a
+ * `Started` carries the total and what an earlier try already holds, `Progress` carries one chunk's length - never a
  * running total - and `Finished` carries nothing. Treating `chunkLength` as a
  * position is the mistake this shape invites.
  */
 export type DownloadEvent =
-  | { event: "Started"; data?: { contentLength?: number | null } }
+  | { event: "Started"; data?: { contentLength?: number | null; received?: number } }
   | { event: "Progress"; data?: { chunkLength?: number | null } }
   | { event: "Finished" };
 
@@ -64,7 +66,7 @@ export function advanceDownload(
   switch (event.event) {
     case "Started": {
       const total = event.data?.contentLength ?? null;
-      return { received: 0, total: total && total > 0 ? total : null };
+      return { received: event.data?.received ?? 0, total: total && total > 0 ? total : null };
     }
     case "Progress":
       return {
@@ -172,6 +174,19 @@ export function deriveUpdatePresentation(
         action: "none",
         actionLabel: t("Downloading…"),
         actionDisabled: true,
+        notes: null,
+      };
+    case "interrupted":
+      return {
+        headline: t("Version {version} is not fully downloaded", { version: status.version }),
+        detail: status.percent
+          ? t("{percent}% is here. Check your connection, then go on from there.", {
+              percent: status.percent,
+            })
+          : t("Check your connection and try again."),
+        action: "install",
+        actionLabel: status.percent ? t("Continue download") : t("Try again"),
+        actionDisabled: false,
         notes: null,
       };
     case "installing":

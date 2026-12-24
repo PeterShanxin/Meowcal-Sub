@@ -5,17 +5,19 @@
 //! timeout to the whole transfer, which an installer of over 100 MB cannot
 //! meet on an ordinary connection. These commands take the `Update` that the
 //! plugin's `check` or `check_mirror_update` put in the resource table, fetch
-//! its package with [`transfer::fetch`], and verify the release signature
-//! before anything runs. The frontend owns which source to try next.
+//! its package with [`transfer::fetch_verified`], and verify the release
+//! signature before anything runs. The frontend owns which source to try next.
 
 mod transfer;
 
+use std::sync::Mutex;
 use std::time::Duration;
 
 use reqwest::header::{HeaderValue, ACCEPT};
 use tauri::{ipc::Channel, Manager, Resource, ResourceId, Webview};
 use tauri_plugin_updater::Update;
 
+use crate::sync_utils::lock_or_recover;
 pub use transfer::DownloadEvent;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -25,6 +27,20 @@ const USER_AGENT: &str = concat!("Meowcal-Sub/", env!("CARGO_PKG_VERSION"));
 
 const DOWNLOAD_FAILED: &str = "Could not download the update. Check your connection and try again.";
 const INSTALL_FAILED: &str = "Could not start the update installer. Try again.";
+
+/// What a failed download left, with the release signature of the package it
+/// belongs to. Both sources publish the same signature for the same package,
+/// so the other source, or the next try, goes on from here. It lasts as long
+/// as this process.
+static KEPT: Mutex<Option<(String, transfer::Partial)>> = Mutex::new(None);
+
+fn take_partial(signature: &str) -> transfer::Partial {
+    lock_or_recover(&KEPT)
+        .take()
+        .filter(|(kept_for, _)| kept_for == signature)
+        .map(|(_, partial)| partial)
+        .unwrap_or_default()
+}
 
 /// A downloaded package whose signature has been verified, held until
 /// `install_update` hands it to the installer.
@@ -91,18 +107,30 @@ pub async fn download_update(
         .unwrap_or_default()
         .to_owned();
     tracing::info!(%host, version = %update.version, "Downloading the update");
-    let bytes = transfer::fetch(&client, &update.download_url, &headers, |event| {
-        let _ = on_event.send(event);
-    })
-    .await
-    .map_err(|error| {
+    let mut partial = take_partial(&update.signature);
+    // A package that fails verification is treated like a failed download, so
+    // the frontend can still try the other source.
+    let result = transfer::fetch_verified(
+        &client,
+        &update.download_url,
+        &headers,
+        &mut partial,
+        |package| {
+            update
+                .verify(package)
+                .inspect_err(|error| {
+                    tracing::warn!(%host, %error, "The downloaded update failed signature verification")
+                })
+                .is_ok()
+        },
+        |event| {
+            let _ = on_event.send(event);
+        },
+    )
+    .await;
+    let bytes = result.map_err(|error| {
         tracing::warn!(%host, ?error, "The update download failed");
-        DOWNLOAD_FAILED.to_owned()
-    })?;
-    // A package that fails here is treated like a failed download, so the
-    // frontend can still try the other source.
-    update.verify(&bytes).map_err(|error| {
-        tracing::warn!(%host, %error, "The downloaded update failed signature verification");
+        *lock_or_recover(&KEPT) = Some((update.signature.clone(), partial));
         DOWNLOAD_FAILED.to_owned()
     })?;
     Ok(webview.resources_table().add(VerifiedPackage(bytes)))

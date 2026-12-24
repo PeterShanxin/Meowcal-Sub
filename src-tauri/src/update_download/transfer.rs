@@ -3,8 +3,10 @@
 //! A connection that stops delivering data is dropped and the transfer
 //! resumes from the last byte received with a `Range` request. `If-Range`
 //! makes the server send the whole file instead if it changed in between, and
-//! a whole file restarts the count. Nothing here judges the bytes: the caller
-//! verifies the release signature over the finished package.
+//! a whole file restarts the count. A failed transfer leaves its bytes in
+//! [`Partial`], so another source or a later try goes on from them. The
+//! caller supplies the check of the finished package, and a package that was
+//! put together from such a part and fails it is fetched again from zero.
 
 use std::time::Duration;
 
@@ -25,13 +27,15 @@ const FIRST_RETRY_DELAY: Duration = if cfg!(test) {
 };
 
 /// What the frontend's progress handler reads, in the updater plugin's shape.
-/// A second `Started` means the transfer began again from byte zero.
+/// `received` is what an earlier transfer already holds. A later `Started`
+/// replaces the count: the transfer began again, or another source went on.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 #[serde(tag = "event", content = "data")]
 pub enum DownloadEvent {
     #[serde(rename_all = "camelCase")]
     Started {
         content_length: Option<u64>,
+        received: u64,
     },
     #[serde(rename_all = "camelCase")]
     Progress {
@@ -46,6 +50,27 @@ pub enum TransferError {
     Refused(StatusCode),
     /// Connections kept failing or stopped adding data.
     GaveUp { attempts: u32, received: u64 },
+    /// A package fetched from this source alone failed its check.
+    Unverified,
+}
+
+/// The bytes of one package that have arrived so far. The caller must use it
+/// for that package only.
+#[derive(Default)]
+pub struct Partial {
+    bytes: Vec<u8>,
+    total: Option<u64>,
+    /// What `If-Range` sends, and the only address it means something to.
+    validator: Option<(Url, HeaderValue)>,
+}
+
+impl Partial {
+    fn held(&self) -> DownloadEvent {
+        DownloadEvent::Started {
+            content_length: self.total,
+            received: self.bytes.len() as u64,
+        }
+    }
 }
 
 /// How a response continues the bytes already held.
@@ -71,12 +96,17 @@ fn continuation(
     content_range: Option<&str>,
     length: Option<u64>,
     offset: u64,
+    known_total: Option<u64>,
 ) -> Continuation {
     match status {
         StatusCode::OK => Continuation::Whole { total: length },
         StatusCode::PARTIAL_CONTENT if offset > 0 => {
             match content_range.and_then(range_start_and_total) {
-                Some((start, total)) if start == offset && total > offset => {
+                Some((start, total))
+                    if start == offset
+                        && total > offset
+                        && known_total.is_none_or(|known| known == total) =>
+                {
                     Continuation::Rest { total }
                 }
                 _ => Continuation::Discard,
@@ -145,26 +175,28 @@ async fn read_body(
     }
 }
 
-/// Download `url` with `client`, whose read timeout decides when a quiet
-/// connection is given up. `emit` sees every event in order.
-pub async fn fetch(
+/// Bring `partial` to the whole file at `url`. `client`'s read timeout decides
+/// when a quiet connection is given up. `emit` sees every event in order. On
+/// an error, `partial` holds what arrived.
+async fn fetch(
     client: &Client,
     url: &Url,
     headers: &HeaderMap,
-    mut emit: impl FnMut(DownloadEvent),
-) -> Result<Vec<u8>, TransferError> {
-    let mut bytes: Vec<u8> = Vec::new();
-    let mut total: Option<u64> = None;
-    let mut if_range: Option<HeaderValue> = None;
+    partial: &mut Partial,
+    emit: &mut impl FnMut(DownloadEvent),
+) -> Result<(), TransferError> {
+    if !partial.bytes.is_empty() {
+        emit(partial.held());
+    }
     let (mut attempts, mut fruitless) = (0, 0);
     let mut delay = FIRST_RETRY_DELAY;
     loop {
         attempts += 1;
-        let offset = bytes.len() as u64;
+        let offset = partial.bytes.len() as u64;
         let mut request = client.get(url.clone()).headers(headers.clone());
         if offset > 0 {
             request = request.header(RANGE, format!("bytes={offset}-"));
-            if let Some(value) = &if_range {
+            if let Some((_, value)) = partial.validator.as_ref().filter(|(at, _)| at == url) {
                 request = request.header(IF_RANGE, value.clone());
             }
         }
@@ -188,24 +220,24 @@ pub async fn fetch(
                     content_range,
                     response.content_length(),
                     offset,
+                    partial.total,
                 ) {
-                    Continuation::Whole { total: length } => {
-                        bytes.clear();
-                        total = length;
-                        if_range = validator(&response);
+                    Continuation::Whole { total } => {
+                        partial.bytes.clear();
+                        partial.total = total;
                         emit(DownloadEvent::Started {
-                            content_length: length,
+                            content_length: total,
+                            received: 0,
                         });
                         true
                     }
-                    Continuation::Rest { total: length } => {
-                        total = Some(length);
+                    Continuation::Rest { total } => {
+                        partial.total = Some(total);
                         true
                     }
                     Continuation::Discard => {
                         tracing::warn!(attempts, offset, %status, "The update server sent a range that does not continue the download");
-                        bytes.clear();
-                        if_range = None;
+                        *partial = Partial::default();
                         false
                     }
                     Continuation::Retry => {
@@ -215,20 +247,18 @@ pub async fn fetch(
                     Continuation::Refused => return Err(TransferError::Refused(status)),
                 };
                 if read {
+                    partial.validator = validator(&response).map(|value| (url.clone(), value));
                     (ended, progressed) =
-                        read_body(&mut response, &mut bytes, &mut emit, attempts).await;
+                        read_body(&mut response, &mut partial.bytes, emit, attempts).await;
                 }
             }
         }
-        let received = bytes.len() as u64;
-        match total {
-            Some(size) if received == size => break,
-            None if ended => break,
+        let received = partial.bytes.len() as u64;
+        match partial.total {
+            Some(size) if received == size => return Ok(()),
+            None if ended => return Ok(()),
             // More than the server said the file holds: start over.
-            Some(size) if received > size => {
-                bytes.clear();
-                if_range = None;
-            }
+            Some(size) if received > size => *partial = Partial::default(),
             _ => {}
         }
         if progressed {
@@ -240,14 +270,53 @@ pub async fn fetch(
         if fruitless >= MAX_FRUITLESS_ATTEMPTS || attempts >= MAX_ATTEMPTS {
             return Err(TransferError::GaveUp {
                 attempts,
-                received: bytes.len() as u64,
+                received: partial.bytes.len() as u64,
             });
         }
         tokio::time::sleep(delay).await;
         delay = delay.saturating_mul(2);
     }
-    emit(DownloadEvent::Finished);
-    Ok(bytes)
+}
+
+async fn fetch_until_verified(
+    client: &Client,
+    url: &Url,
+    headers: &HeaderMap,
+    partial: &mut Partial,
+    verify: impl Fn(&[u8]) -> bool,
+    emit: &mut impl FnMut(DownloadEvent),
+) -> Result<Vec<u8>, TransferError> {
+    loop {
+        let resumed = !partial.bytes.is_empty();
+        fetch(client, url, headers, partial, emit).await?;
+        let package = std::mem::take(partial).bytes;
+        if verify(&package) {
+            return Ok(package);
+        }
+        if !resumed {
+            return Err(TransferError::Unverified);
+        }
+        tracing::warn!("The resumed update package failed its check and is fetched again");
+    }
+}
+
+/// Download the package at `url`, going on from `partial`, and return it only
+/// if `verify` accepts the whole of it. `Finished` follows that check. After
+/// an error, a last `Started` says how much is kept for the next try.
+pub async fn fetch_verified(
+    client: &Client,
+    url: &Url,
+    headers: &HeaderMap,
+    partial: &mut Partial,
+    verify: impl Fn(&[u8]) -> bool,
+    mut emit: impl FnMut(DownloadEvent),
+) -> Result<Vec<u8>, TransferError> {
+    let result = fetch_until_verified(client, url, headers, partial, verify, &mut emit).await;
+    emit(match result {
+        Ok(_) => DownloadEvent::Finished,
+        Err(_) => partial.held(),
+    });
+    result
 }
 
 #[cfg(test)]
