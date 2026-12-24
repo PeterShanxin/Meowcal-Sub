@@ -685,7 +685,11 @@ Shared contracts have one owner before parallel decomposition begins:
   [x64](evidence/2026-12-18-nuc-core.md) measurements.
 - First setup may provision the optional component on eligible Qualcomm devices.
   Returning users can accept it or skip at Start. Manual download and
-  recalibration live in Settings. Both consumers use the same GGUF, and
+  recalibration live in Settings. After either action, `AutomaticProfile` refreshes
+  engine status and rereads the profile on failure. It times one sample only
+  after a successful manual action with no active session. Start skips this
+  sample and keeps optional component failures separate from Start errors.
+  Both consumers use the same GGUF, and
   Sub 2 keeps its own BGE process and matching pipeline. The prior NPU path has
   [hardware qualification and native subtitle measurements](evidence/2026-12-05-snapdragon-automatic.md).
 - Inference correctness: Core's `inference_health` owns bounded response receipts
