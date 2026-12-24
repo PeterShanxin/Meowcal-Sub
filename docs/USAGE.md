@@ -212,6 +212,16 @@ still running.", then closes (at once with reduced motion); Meowcal Sub stays in
 the system tray. An open main window stays on the screen you are using. **Exit to
 Home** on a failure message still returns to Home.
 
+**Unreleased — one window and the tray.** **×** hides the main window, and
+Meowcal Sub keeps running in the system tray. The first time, a message says so
+and offers **Quit Meowcal Sub**. To bring the window back, click the tray icon or
+start Meowcal Sub again: a second start shows the window that is already there.
+Right-click the tray icon for **Show Window**, **Select Area**, **Settings** and
+**Quit**. **Select Area** opens the area selector on the screen under the pointer,
+and replaces the areas of a running session. If translation cannot start yet, it
+opens Home, which shows what is missing. The installed app, the portable app and
+the Microsoft Store app are separate, and each one can run at the same time.
+
 While Meowcal Sub is running, each shortcut does what a Home button does, on
 the screen under the pointer. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> is the
 ordinary start: with **Find subtitles automatically** on, it starts finding
@@ -308,6 +318,8 @@ Translation → Show overlay in recordings and streams** option changes this the
 time you start translation. When the overlay is visible there, **Over the subtitle
 area** falls back to below the area, so the original text can still be read and the app
 does not read its own output; subtitles also stay outside the subtitle areas.
+When a translation is too tall for that side, it moves to the other side and stays
+there, so short and long lines do not make it jump back and forth.
 
 **Unreleased — large selections.** If the selection leaves no room for subtitles
 and **Show overlay in recordings and streams** is on, the selector shows that
@@ -320,7 +332,7 @@ Home shows readiness through the primary button: preparation disables it and
 shows a spinner. The button reads **Start translation** with automatic finding on and
 **Select subtitle area** with it off; the selector offers **Confirm and start**,
 **Redraw**, **Save and exit**, and **Exit**. The mouse can move or resize a
-selection; arrow-key movement and resizing are not available. Home shows
+selection (unreleased: so can the arrow keys, with Shift to resize). Home shows
 **Let’s watch** when ready (unreleased: a short greeting that changes each time
 the window opens). Repair instructions
 and other actionable messages remain visible when needed.
@@ -406,7 +418,8 @@ languages, subtitle style, and other preferences before editing.
 | **Profile → Compatibility**                                                    | Reads with Windows OCR and translates on the CPU.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Use it when translations are garbled, the graphics driver misbehaves, or the PC stalls.                  |
 | **Profile → Custom**                                                           | Shown after you choose a recognition engine under **Advanced**, and for settings saved by earlier versions that mix the two profiles.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Select Automatic or Compatibility to return to that preset.                                              |
 | **Advanced → Text recognition**                                                | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. For Korean, choose the Automatic profile with the Korean pack or use Windows OCR. If it cannot read the source language, Home says why.                                                                                                                                                                                                                                                                                                                                                                                                                                | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads.                                              |
-| **Advanced → Run the engine on CPU only**                                      | Starts translation without GPU offload. Changing it restarts the engine.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Use it for garbled output or stalls. Your recognition profile stays the same. Translation can be slower. |
+| **Advanced → GPU text detection** (unreleased) | Off by default. Allows GPU text detection in supported layouts. | Hover over the row or tap the info button for details. |
+| **Engine → CPU compatibility mode** (unreleased) | Restarts translation on the CPU and suspends GPU text detection. | Use it for garbled output or stalls. Your saved OCR preference stays the same. |
 | **Advanced → Recognition quality**                                             | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Use **Accurate** for hard-to-read text if your PC has spare capacity.                                    |
 | **Engine → Translation engine**                                                | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Run it at any time. It tries local recovery first and offers **Download needed files** when required.    |
 | **About → Automatically check for updates**                                    | Checks at most once a day, after startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it off to check only by hand.                                                                       |
@@ -432,6 +445,19 @@ install.
 
 While translation runs on the CPU, PP-OCRv6 uses two CPU threads to leave room
 for translation; with GPU translation it uses up to four.
+
+**Unreleased · GPU text detection.** In **Settings → Translation →
+Advanced**, turn on **GPU text detection** to try faster text detection
+with PP-OCRv6. It is off by default, including after an upgrade. It applies
+when you next start translation and leaves the translation device unchanged.
+
+This option uses more RAM and video memory. It requires a compatible DirectX GPU,
+ready GPU or automatic CPU translation and one of the [tested two-area or
+four-area layouts](../core/README.md#experimental-directx-subtitle-detection).
+Keep your usual selection. The CPU handles single areas, other layouts,
+preparation, low memory and failures. **Engine → CPU compatibility mode**
+takes priority. Turning it off restores your saved GPU preference.
+No extra download is required.
 
 ## What the app is doing
 
@@ -516,6 +542,8 @@ visible. Short gaps and successful retries do not show a notice.
   translated and shown again. Two identical lines with no blank between them
   count as one subtitle. Changes in case, spacing, or final punctuation do not
   create a new subtitle; a changed word, number, or character does.
+  **Unreleased.** Spaces and most punctuation inside a line do not either, and a
+  garbled reading no longer replaces a good line unless it stays for a second.
 - **Screen changes.** Moving or resizing the video does not move a drawn area;
   drag it to the new place or remove it. Found areas are dropped and found
   again. Each area is read on its own, so a quiet area does not clear another
@@ -542,7 +570,7 @@ visible. Short gaps and successful retries do not show a notice.
 | Readable non-subtitle text is ignored                                                                 | Normal mode filters for subtitle-like text. Turn on **Translate any text** only when that is your intended use. It does not improve recognition itself.                                                                                                                    |
 | Meowcal Sub does not find the subtitles, or finds other text                                          | Choose **Add a subtitle area** on the island and drag across the subtitles. Remove unwanted areas with **×**; a removed place is left alone. Check that **Original subtitles** matches the language on screen.                                                             |
 | The same line is translated twice                                                                     | The subtitle disappeared briefly, or recognition returned an empty frame, between two readings. Keep the area tight around the subtitles.                                                                                                                                  |
-| Translations come out garbled, or the PC stalls while the engine runs                                 | Choose **Profile → Compatibility**, or turn on **Advanced → Run the engine on CPU only**. The engine restarts on CPU. Include the support code and your GPU and driver version in a report.                                                                                |
+| Translations come out garbled, or the PC stalls while the engine runs                                 | Choose **Profile → Compatibility**, or turn on **Engine → CPU compatibility mode** (unreleased). The engine restarts on CPU. Include the support code and your GPU and driver version in a report.                                                                                |
 | Translation feels slow or lags behind                                                                 | Allow for the initial warm-up. Close CPU- or memory-heavy apps; on a busy PC CPU translation can slow down sharply. Keep the area small.                                                                                                                                   |
 | Video capture is blank or incomplete                                                                  | Protected content or a player's display mode may not be capturable. Home can show **Compatibility capture · Protected video may not be read**. Test with a non-protected local clip in a normal window; this app is not a capture-protection bypass.                       |
 | The app says it is up to date                                                                         | Check the installed version against the application release, not a `core-v...` runtime tag. A merged code change is not necessarily a released update.                                                                                                                     |
@@ -564,8 +592,10 @@ checks. When the Store has an update for your installation, select **Open
 Microsoft Store** to install it there.
 
 The portable ZIP checks only for an official ZIP for the same architecture. Choose
-**Download portable ZIP**, extract it into a new folder, and open the new copy.
-It does not run an installer or replace the running copy.
+**Download portable ZIP**, extract it into a new folder, quit Meowcal Sub from its
+tray icon, and open the new copy. While the old copy runs, opening the new one
+only shows the old window. The ZIP does not run an installer or replace the
+running copy.
 
 Available GitHub updates show up to three formatted highlights
 under **New in** and the new version number (for example **New in 0.18.0**),
@@ -816,9 +846,9 @@ translation triggers one CPU retry within the existing startup deadline. A
 discrete GPU without a working Vulkan driver can still run on CPU while the
 app shows GPU.
 
-**On either architecture**, **Settings → Translation → Advanced → Run the engine
-on CPU only** (part of the **Compatibility** profile) starts the engine without
-GPU offload. Changing it restarts the engine. Translation can be slower on CPU.
+**Unreleased.** On both architectures, **Settings → Engine → CPU compatibility mode**
+turns off hardware acceleration for translation and text detection. Changing
+it restarts the engine. Translation can be slower on the CPU.
 
 Both paths require the system RAM listed above. See
 [Core performance evidence](CORE_PERFORMANCE.md) for scoped measurements, not

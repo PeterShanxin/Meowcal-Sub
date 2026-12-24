@@ -17,6 +17,8 @@ pub struct OcrService {
 struct Worker {
     windows: Option<CachedWindowsOcr>,
     pp_ocr: Option<PpOcr>,
+    #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
+    directx: Option<crate::ocr::Detector>,
 }
 
 struct CachedWindowsOcr {
@@ -25,6 +27,13 @@ struct CachedWindowsOcr {
 }
 
 impl Worker {
+    fn reset_detector(&mut self) {
+        #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
+        if let Some(detector) = &mut self.directx {
+            detector.reset();
+        }
+    }
+
     fn windows(&mut self, language: Option<&str>) -> Result<&mut NativeOcr, Error> {
         #[cfg(feature = "ppocr")]
         if let Some(pp) = &mut self.pp_ocr {
@@ -67,9 +76,35 @@ impl Worker {
         Ok(pp_ocr)
     }
 
+    fn read_embedded(
+        &mut self,
+        frame: &Frame,
+        bytes: &[u8],
+        root: Option<&std::path::Path>,
+    ) -> Result<crate::ocr::NativeResult, Error> {
+        self.pp_ocr(frame.max_threads, root, frame.recognizer.as_deref())?;
+        let reader = self.pp_ocr.as_ref().ok_or_else(unusable_error)?;
+        #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
+        if let Some(detector) = self.directx.as_mut() {
+            if frame.allows_directx() {
+                return detector
+                    .read(reader, bytes, frame.width, frame.height)
+                    .map_err(map_error);
+            }
+            detector.reset();
+        }
+        reader
+            .recognize_bgra(bytes, frame.width, frame.height)
+            .map_err(map_error)
+    }
+
     fn clear(&mut self) {
         self.windows = None;
         self.pp_ocr = None;
+        #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
+        {
+            self.directx = None;
+        }
     }
 }
 
@@ -88,6 +123,9 @@ struct Frame {
     language: Option<String>,
     recognizer: Option<String>,
     max_threads: Option<u8>,
+    #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
+    #[serde(default)]
+    directx_layout: bool,
     width: u32,
     height: u32,
     stride: u32,
@@ -140,6 +178,16 @@ fn validate_options(
 }
 
 impl Frame {
+    #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
+    fn allows_directx(&self) -> bool {
+        self.directx_layout
+            && self.timeout_ms >= 250
+            && self.engine == Engine::PpOcrV6
+            && self.recognizer.is_none()
+            && matches!(self.max_threads, Some(2 | 4))
+            && crate::protocol::directx_frame(self.width, self.height)
+    }
+
     /// How long the worker may hold this frame. Windows OCR enforces
     /// `timeout_ms` itself, so its watchdog allows a grace second. PP-OCRv6
     /// cannot be interrupted, so the watchdog is its deadline.
@@ -181,6 +229,24 @@ pub fn validate_frame(params: &Map<String, Value>, payload_bytes: u64) -> Result
 }
 
 impl OcrService {
+    #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
+    pub(crate) fn select_detector(
+        &mut self,
+        client: &str,
+        force_cpu: bool,
+        setting: Option<&std::ffi::OsStr>,
+    ) -> Vec<&'static str> {
+        let mut capabilities = crate::protocol::capabilities();
+        if force_cpu || client != "sub1" || setting.is_some_and(|choice| choice != "1") {
+            return capabilities;
+        }
+        if let Some(worker) = Arc::get_mut(&mut self.worker).and_then(|m| m.get_mut().ok()) {
+            worker.directx = Some(crate::ocr::Detector::default());
+            capabilities.push(crate::protocol::DIRECTX_DETECTOR);
+        }
+        capabilities
+    }
+
     pub async fn dispatch(
         &self,
         method: &str,
@@ -202,6 +268,7 @@ impl OcrService {
                 )?;
                 let root = self.storage_root.clone();
                 self.bounded_worker(Duration::from_secs(5), move |worker| {
+                    worker.reset_detector();
                     if options.engine == Engine::PpOcrV6 {
                         worker.pp_ocr(options.max_threads, root.as_deref(), options.recognizer.as_deref())?;
                         return Ok(serde_json::json!({"engine": Engine::PpOcrV6, "resolvedLanguage": null}));
@@ -238,18 +305,12 @@ impl OcrService {
                 let root = self.storage_root.clone();
                 self.bounded_worker(frame.worker_deadline(), move |worker| {
                     if frame.engine == Engine::PpOcrV6 {
-                        let result = worker
-                            .pp_ocr(
-                                frame.max_threads,
-                                root.as_deref(),
-                                frame.recognizer.as_deref(),
-                            )?
-                            .recognize_bgra(&bytes, frame.width, frame.height)
-                            .map_err(map_error)?;
+                        let result = worker.read_embedded(&frame, &bytes, root.as_deref())?;
                         return serde_json::to_value(result).map_err(|_| {
                             Error::new("OCR_ERROR", "OCR result serialization failed")
                         });
                     }
+                    worker.reset_detector();
                     let engine = worker.windows(frame.language.as_deref())?;
                     let result = engine.recognize_bgra(
                         &bytes,
@@ -332,3 +393,7 @@ fn map_error(error: OcrError) -> Error {
 #[cfg(test)]
 #[path = "ocr_service_tests.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "ppocr", windows, target_pointer_width = "64"))]
+#[path = "ocr_service_directx_tests.rs"]
+mod directx_tests;

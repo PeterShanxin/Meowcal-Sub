@@ -8,6 +8,8 @@ const MAX_DEPTH: usize = 32;
 const MAX_AGE: Duration = Duration::from_secs(15);
 #[path = "subtitle_queue/observation.rs"]
 mod observation;
+#[path = "subtitle_queue/reread.rs"]
+mod reread;
 
 const RETRY_AFTER: Duration = Duration::from_millis(2_500);
 /// A line confirmed this soon after the cue it extends is that cue completed,
@@ -37,9 +39,12 @@ pub struct Job {
 struct Active {
     id: u64,
     key: String,
+    text: String,
     started: Instant,
     last_seen: Instant,
     retry_at: Option<Instant>,
+    /// When garbled readings of this line began, until it is read clean again.
+    garbled_since: Option<Instant>,
 }
 
 struct Entry<R> {
@@ -336,3 +341,7 @@ mod recovery_tests;
 #[cfg(test)]
 #[path = "subtitle_queue_growth_tests.rs"]
 mod growth_tests;
+
+#[cfg(test)]
+#[path = "subtitle_queue_reread_tests.rs"]
+mod reread_tests;

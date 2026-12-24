@@ -1,18 +1,25 @@
 // Renders product pages and guides as static HTML in each language,
-// plus the sitemap. Pure functions over the copy in content.*.mjs, so the pages
-// can be checked without building images or touching the network.
+// plus the sitemap. Pure functions over the copy in content.*.mjs and one script,
+// so the pages can be checked without building images or touching the network.
 //
 // Every page is complete without JavaScript; the one script adds the holiday
 // decoration in assets/holiday/. Internal links are relative, so the
 // output works under any base path; only canonical, hreflang, Open Graph, and
 // sitemap URLs are absolute.
 
+import { readFileSync } from "node:fs";
 import en from "./content.en.mjs";
 import zhCN from "./content.zh-CN.mjs";
 import guidesEn from "./guides.en.mjs";
 import guidesZhCN from "./guides.zh-CN.mjs";
 import { renderWarningSketch } from "./sketch.mjs";
 import { MIRROR_BASE_URL } from "../mirror-location.mjs";
+
+// Stands in the page itself, so the holiday theme is there when the page opens.
+const HOLIDAY_SCRIPT = readFileSync(
+  new URL("../../site/assets/holiday/early.js", import.meta.url),
+  "utf8",
+);
 
 // The canonical home, served from Cloudflare so it loads in mainland China.
 // The GitHub Pages copy carries the same pages and points search engines here.
@@ -459,11 +466,12 @@ ${otherLocales}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b0c11">
 <link rel="icon" href="${context.asset("assets/favicon.svg")}" type="image/svg+xml">
+<script data-at="${context.asset("assets/holiday/")}">
+${HOLIDAY_SCRIPT}</script>
 <link rel="stylesheet" href="${context.asset("styles.css")}">
 <script type="application/ld+json">
 ${structuredData(page, context, release)}
 </script>
-<script type="module" src="${context.asset("assets/holiday/holiday.js")}"></script>
 </head>`;
 }
 

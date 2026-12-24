@@ -5,11 +5,12 @@
 //! contract between the tray and the app can be pinned in tests.
 
 use crate::app_profile::AppProfile;
+use crate::main_window::{self, TrayRequest};
 use crate::ui_language::Locale;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager,
+    AppHandle,
 };
 use tracing::info;
 
@@ -86,6 +87,8 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     let _tray = TrayIconBuilder::with_id(TRAY_ID)
         .icon(app.default_window_icon().unwrap().clone())
         .menu(&menu)
+        // A left click shows the window; the menu would open on top of it.
+        .show_menu_on_left_click(false)
         .tooltip(&tooltip)
         .on_menu_event(|app, event| {
             if let Some(action) = action_for_menu_id(event.id.as_ref()) {
@@ -100,7 +103,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
             } = event
             {
                 if button == MouseButton::Left && button_state == MouseButtonState::Up {
-                    show_main_window(tray.app_handle());
+                    main_window::reveal(tray.app_handle());
                 }
             }
         })
@@ -115,35 +118,20 @@ fn handle_action(app: &AppHandle, action: TrayAction) {
     match action {
         TrayAction::Show => {
             info!("Tray: Show window clicked");
-            show_main_window(app);
+            main_window::reveal(app);
         }
         TrayAction::SelectArea => {
             info!("Tray: Select area clicked");
-            // TODO: Implement area selection
+            main_window::request(app, TrayRequest::SelectArea);
         }
         TrayAction::Settings => {
             info!("Tray: Settings clicked");
-            show_main_window(app);
+            main_window::request(app, TrayRequest::Settings);
         }
         TrayAction::Quit => {
             info!("Tray: Quit clicked");
             app.exit(0);
         }
-    }
-}
-
-/// Bring the main window to the front, as the tray Show/Settings actions do.
-fn show_main_window(app: &AppHandle) {
-    if !crate::window_startup::main_startup_allowed() {
-        if let Some(window) = app.get_webview_window("foundry-wizard") {
-            let _ = window.show();
-            let _ = window.set_focus();
-        }
-        return;
-    }
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.set_focus();
     }
 }
 

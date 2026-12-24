@@ -26,6 +26,7 @@ const TEXT = {
     folder: "文件夹",
     program: "应用程序",
     text: "文本文档",
+    tray: ["显示窗口", "选择区域", "设置", "退出"],
   },
   "en-US": {
     tag: "Sketch",
@@ -50,10 +51,11 @@ const TEXT = {
     folder: "File folder",
     program: "Application",
     text: "Text document",
+    tray: ["Show Window", "Select Area", "Settings", "Quit"],
   },
 };
 
-const warning = (t, version, more) => `
+export const warning = (t, version, more) => `
   <main class="warning">
     <h1>${t.protectedTitle}</h1>
     <p>${t.protectedBody}</p>
@@ -65,6 +67,9 @@ const warning = (t, version, more) => `
     }
     <footer>${more ? `<span class="button">${t.run}</span>` : ""}<span class="button">${t.dont}</span></footer>
   </main>`;
+
+/** The menu of the tray icon. */
+export const trayMenu = (t) => `<ul>${t.tray.map((label) => `<li>${label}</li>`).join("")}</ul>`;
 
 const bodies = {
   smartscreen: (t, version) => warning(t, version, false),
@@ -110,13 +115,21 @@ const STYLE = `
   table { width: 100%; border-collapse: collapse; font-size: 15px; text-align: left; }
   th { font-weight: 400; color: #555d6b; }
   th, td { padding: 10px 12px; border-bottom: 1px solid #e3e6eb; }
-  .picked { background: #dbe6f5; }`;
+  .picked { background: #dbe6f5; }
+  .corner { display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end;
+            padding: 0; background: #f3f5f8; }
+  .corner ul { list-style: none; margin: 0 64px 10px 0; padding: 6px 0; width: 190px;
+               background: #fff; border: 1px solid #a9afba; font-size: 15px; }
+  .corner li { padding: 9px 18px; }
+  .taskbar { display: flex; align-items: center; justify-content: flex-end; gap: 20px; width: 100%;
+             height: 48px; padding: 0 20px; background: #d3d8e0; font-size: 14px; }
+  .taskbar .logo { width: 22px; height: 22px; border-radius: 5px; background: #29486f; }`;
 
-export function mockupHtml(id, locale, version) {
-  const text = TEXT[locale];
-  return `<!doctype html><html lang="${locale}"><meta charset="utf-8"><style>${STYLE}
+/** `sketches` holds the words, pictures and styles that only one flow needs. */
+export function mockupHtml(id, locale, version, sketches = {}) {
+  const text = { ...TEXT[locale], ...sketches.words?.[locale] };
+  const body = sketches.bodies?.[id] ?? bodies[id];
+  return `<!doctype html><html lang="${locale}"><meta charset="utf-8"><style>${STYLE}${sketches.style ?? ""}
     body { font-family: ${text.font}, sans-serif; }</style>
-    ${bodies[id](text, version)}<span class="tag">${text.tag}</span></html>`;
+    ${body(text, version)}<span class="tag">${text.tag}</span></html>`;
 }
-
-export const mockups = Object.keys(bodies);

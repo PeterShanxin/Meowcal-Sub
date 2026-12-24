@@ -73,8 +73,8 @@ fn scoped_http_save_merges_named_overlay_controls_before_persisting() {
     let server = TestServer::new(create_router(state(live, path.clone())));
     tokio_test::block_on(async {
         server.post("/api/settings").json(&serde_json::json!({
-            "overlay": { "fontSize": 28, "plateOpacity": 0, "lightBackground": true, "showInScreenCapture": true, "showDiagnostics": true },
-            "editedOverlayFields": ["plateOpacity", "lightBackground", "showInScreenCapture", "showDiagnostics"],
+            "overlay": { "fontSize": 28, "textColor": "#FFE27A", "plateOpacity": 0, "lightBackground": true, "showInScreenCapture": true, "showDiagnostics": true },
+            "editedOverlayFields": ["textColor", "plateOpacity", "lightBackground", "showInScreenCapture", "showDiagnostics"],
             "preserveLanguages": true
         })).await.assert_status_ok();
     });
@@ -82,6 +82,7 @@ fn scoped_http_save_merges_named_overlay_controls_before_persisting() {
         panic!("expected saved settings")
     };
     assert_eq!(saved.overlay.font_size, 36);
+    assert_eq!(saved.overlay.text_color, "#FFE27A");
     assert_eq!(saved.overlay.plate_opacity, 0);
     assert!(saved.overlay.light_background);
     assert!(saved.overlay.show_in_screen_capture);

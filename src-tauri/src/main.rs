@@ -61,7 +61,12 @@ fn main() {
     // --- Step 2: Build and run the Tauri app ---
     let (send_config, startup_config) =
         std::sync::mpsc::sync_channel::<Result<meowcal_sub::config::AppConfig, String>>(1);
-    let builder = tauri::Builder::default();
+    // First, so that a second start exits before anything else sets up. Each
+    // distribution has its own identifier and data, so each may run once.
+    let builder =
+        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            meowcal_sub::main_window::second_start(app);
+        }));
     #[cfg(not(any(feature = "store", feature = "portable")))]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -144,6 +149,8 @@ fn main() {
             commands::close_engine_wizard,
             meowcal_sub::window_startup::show_main_after_setup,
             meowcal_sub::window_startup::quit_initial_setup,
+            meowcal_sub::main_window::show_main_window,
+            meowcal_sub::main_window::quit_app,
             commands::wizard_install_engine,
             commands::wizard_start_service,
             commands::wizard_test_translation,
@@ -285,6 +292,9 @@ fn main() {
         if matches!(event, tauri::RunEvent::Exit) {
             meowcal_sub::display_session::stop_topology_watch(&app_handle.state::<AppState>());
             meowcal_sub::window_lifecycle::persist_main_geometry_from_app(app_handle);
+            // Stopping the engine can take seconds. A start in that time must
+            // open the app, not hand over to a copy that is leaving.
+            tauri_plugin_single_instance::destroy(app_handle);
             meowcal_sub::hy_mt_runtime::shutdown_owned();
         }
     });

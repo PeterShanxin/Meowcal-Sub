@@ -1,26 +1,30 @@
 import { getLocale, t } from "../i18n";
 import { html, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
-import type { AppSettings } from "./contracts";
+import type { AppSettings, PlateInitialPosition } from "./contracts";
+import { inkChoices } from "./ink-choices";
+import { defaultSettings } from "./settings-defaults";
+import type { HomeOverlayPatch } from "./settings-writer";
 import { subtitlePreview } from "./subtitle-preview";
 import { subtitleTextStyle } from "./subtitle-text";
-import type { PlateInitialPosition } from "./contracts";
 import "./choice-menu";
 
-interface SubtitleStyleActions {
-  onFontSize(value: number): void;
-  onLightBackground(light: boolean): void;
-  onPlateOpacity(percent: number): void;
-  onPlateInitialPosition(position: PlateInitialPosition): void;
+/** The defaults of this page's settings, and of no others. */
+function pageDefaults(): HomeOverlayPatch {
+  const { fontSize, textColor, lightBackground, plateOpacity, plateInitialPosition } =
+    defaultSettings.overlay;
+  return { fontSize, textColor, lightBackground, plateOpacity, plateInitialPosition };
 }
+
+const valueOf = (event: Event) => Number((event.target as HTMLInputElement).value);
 
 export function renderAppearance(
   settings: AppSettings,
   disabled: boolean,
-  actions: SubtitleStyleActions,
+  onChange: (patch: HomeOverlayPatch) => void,
 ): TemplateResult {
   const config = settings.overlay;
-  const { FONT_SIZE_MIN, FONT_SIZE_MAX, clampFontSize, clampPlateOpacity } =
+  const { FONT_SIZE_MIN, FONT_SIZE_MAX, clampFontSize, clampPlateOpacity, subtitleInk } =
     window.OverlayAppearance;
   const fontSize = clampFontSize(config.fontSize);
   const sample = subtitlePreview(settings.targetLanguage);
@@ -39,24 +43,28 @@ export function renderAppearance(
       <div class="page appearance-page">
         <header class="page-head">
           <h1 id="appearance-title" tabindex="-1">${t("Subtitle style")}</h1>
-          <p>${t("Changes apply to live subtitles right away.")}</p>
         </header>
 
-        <section class="subtitle-preview" aria-label=${t("Subtitle preview")}>
-          <span
-            class=${light ? "subtitle-plate light" : "subtitle-plate"}
-            lang=${style.lang}
-            dir=${style.dir}
-            style=${styleMap({ fontSize: style.fontSize, fontFamily: style.fontFamily, "--plate-alpha": String(opacity / 100) })}
-          >
-            ${
-              style.translate
-                ? html`<span style=${styleMap({ display: "block", translate: style.translate })}
-                    >${dialogue}</span
-                  >`
-                : dialogue
-            }
-          </span>
+        <section
+          class=${light ? "subtitle-preview light" : "subtitle-preview"}
+          style=${styleMap({ "--plate-alpha": String(opacity / 100) })}
+          aria-label=${t("Subtitle preview")}
+        >
+          <div class="plate-card">
+            <div
+              class="subtitle-text"
+              lang=${style.lang}
+              dir=${style.dir}
+              style=${styleMap({
+                fontSize: style.fontSize,
+                fontFamily: style.fontFamily,
+                translate: style.translate,
+                color: subtitleInk({ textColor: config.textColor, lightBackground: light }),
+              })}
+            >
+              ${dialogue}
+            </div>
+          </div>
         </section>
 
         <fieldset class="list" ?disabled=${disabled} aria-label=${t("Subtitle appearance")}>
@@ -71,29 +79,35 @@ export function renderAppearance(
                 step="1"
                 style=${`--ratio:${ratio}`}
                 .value=${String(fontSize)}
-                @input=${(event: Event) =>
-                  actions.onFontSize(Number((event.target as HTMLInputElement).value))}
+                @input=${(event: Event) => onChange({ fontSize: valueOf(event) })}
               />
               <output>${fontSize} px</output>
             </span>
           </label>
           <div class="list-row">
-            <span
-              ><strong>${t("Background")}</strong
-              ><small>${t("Light suits bright scenes")}</small></span
-            >
+            <strong id="text-color-title">${t("Text color")}</strong>
+            <div class="ink-choices" role="radiogroup" aria-labelledby="text-color-title">
+              ${inkChoices(
+                { textColor: config.textColor, lightBackground: light },
+                { name: "text-color" },
+                (textColor) => onChange({ textColor }),
+              )}
+            </div>
+          </div>
+          <div class="list-row">
+            <strong>${t("Background")}</strong>
             <div class="segmented" role="group" aria-label=${t("Subtitle background")}>
               <button
                 type="button"
                 aria-pressed=${String(!light)}
-                @click=${() => actions.onLightBackground(false)}
+                @click=${() => onChange({ lightBackground: false })}
               >
                 ${t("Dark")}
               </button>
               <button
                 type="button"
                 aria-pressed=${String(light)}
-                @click=${() => actions.onLightBackground(true)}
+                @click=${() => onChange({ lightBackground: true })}
               >
                 ${t("Light")}
               </button>
@@ -110,8 +124,7 @@ export function renderAppearance(
                 step="1"
                 style=${`--ratio:${opacity / 100}`}
                 .value=${String(opacity)}
-                @input=${(event: Event) =>
-                  actions.onPlateOpacity(Number((event.target as HTMLInputElement).value))}
+                @input=${(event: Event) => onChange({ plateOpacity: valueOf(event) })}
               />
               <output>${opacity}%</output>
             </span>
@@ -139,10 +152,19 @@ export function renderAppearance(
               ]}
               ?disabled=${disabled}
               .onPick=${(value: string) =>
-                actions.onPlateInitialPosition(value as PlateInitialPosition)}
+                onChange({ plateInitialPosition: value as PlateInitialPosition })}
             ></meowcal-choice-menu>
           </div>
         </fieldset>
+
+        <button
+          class="secondary-button appearance-reset"
+          type="button"
+          ?disabled=${disabled}
+          @click=${() => onChange(pageDefaults())}
+        >
+          ${t("Reset to defaults")}
+        </button>
       </div>
     </main>
   `;

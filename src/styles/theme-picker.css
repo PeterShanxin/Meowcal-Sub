@@ -36,12 +36,12 @@
   height: 58px;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: 0 0 0 1px var(--line-control);
   transition: box-shadow 200ms var(--ease-out);
 }
 
 .theme-choice:hover .theme-swatch {
-  box-shadow: 0 0 0 1px var(--line-control);
+  box-shadow: 0 0 0 1px var(--text-3);
 }
 
 .theme-choice:has(:checked) .theme-swatch {

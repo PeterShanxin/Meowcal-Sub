@@ -176,6 +176,16 @@ fn user_editable_settings_still_come_from_the_submitted_config() {
 }
 
 #[test]
+fn a_settings_save_cannot_bring_the_tray_explanation_back() {
+    let live = AppConfig {
+        tray_explained: true,
+        ..AppConfig::default()
+    };
+    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live, false, &[]);
+    assert!(merged.tray_explained);
+}
+
+#[test]
 fn stale_window_settings_cannot_replace_the_live_interface_language() {
     use crate::ui_language::UiLanguage;
     let live = AppConfig {
@@ -281,6 +291,9 @@ fn check_interleaved_saves(fields: &[HomeOverlayField], expected_size: u32) {
     for edit in [
         OverlayEdit::PlateOpacity { value: 40 },
         OverlayEdit::FontSize { value: 36 },
+        OverlayEdit::TextColor {
+            value: "#FFE27A".into(),
+        },
         OverlayEdit::LightBackground { value: true },
         OverlayEdit::ScreenCaptureVisibility { value: true },
     ] {
@@ -302,6 +315,7 @@ fn check_interleaved_saves(fields: &[HomeOverlayField], expected_size: u32) {
     assert_eq!(saved.logging.level, LogLevel::Verbose);
     assert_eq!(saved.overlay.plate_opacity, 40);
     assert_eq!(saved.overlay.font_size, expected_size);
+    assert_eq!(saved.overlay.text_color, "#FFE27A");
     assert!(saved.overlay.light_background);
     assert!(saved.overlay.show_in_screen_capture);
 }

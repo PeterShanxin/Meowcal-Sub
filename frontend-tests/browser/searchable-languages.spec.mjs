@@ -79,7 +79,7 @@ test("a live Automatic fallback hint stays dismissed across reloads", async ({ p
 test("Subtitle style previews the target language using the stored font", async ({ page }) => {
   await openHome(page, { targetLanguage: "he", overlay: { fontFamily: "Georgia" } });
   await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
-  const sample = page.locator(".subtitle-plate");
+  const sample = page.locator(".subtitle-preview .subtitle-text");
   await expect(sample).toHaveAttribute("lang", "he");
   await expect(sample).toHaveAttribute("dir", "rtl");
   await expect(sample).toHaveText(/\p{Script=Hebrew}/u);
@@ -89,7 +89,7 @@ test("Subtitle style previews the target language using the stored font", async 
 test("the Tibetan preview grows while the size control keeps its saved value", async ({ page }) => {
   const stored = await openHome(page, { targetLanguage: "bo", overlay: { fontSize: 32 } });
   await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
-  const preview = page.locator(".subtitle-plate");
+  const preview = page.locator(".subtitle-preview .subtitle-text");
   await expect(preview).toHaveAttribute("lang", "bo");
   await expect(preview).toHaveText(/\p{Script=Tibetan}/u);
   const rendered = await preview.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));

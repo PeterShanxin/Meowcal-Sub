@@ -6,6 +6,7 @@
 // It first does the obvious thing on every screen until the film is translated.
 // Then it tries what else those screens offer, nearest to that path first, until
 // the budget of actions is used. --requests adds the paths that testers asked for.
+// An evening of someone who comes back ends when the films are over and the app is closed.
 
 import { mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -14,11 +15,12 @@ import { chromium } from "@playwright/test";
 import sharp from "sharp";
 import { repositoryRoot, startFrontend } from "../user-flows/native-app.mjs";
 import { Desktop } from "./desktop.mjs";
+import { withKeyboard, withMouse } from "./evening.mjs";
 import { STAND_INS } from "./native-side.mjs";
 import { plant } from "./plants.mjs";
 import { Recording, byKeyboard, careful, choices, obvious, targetKey } from "./recording.mjs";
 import { DRAWN, scenarios, WORDS } from "./scenarios.mjs";
-import { firstRunSettings } from "./starting-state.mjs";
+import { firstRunSettings, startingState } from "./starting-state.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -34,8 +36,10 @@ const { values } = parseArgs({
 const scenario = scenarios[values.scenario];
 if (!scenario) throw new Error(`Choose a scenario: ${Object.keys(scenarios).join(", ")}.`);
 const HANDS = 4;
-const LINES_TO_WATCH = 7;
-const LONGEST_WALK = scenario.keyboard ? 200 : 40;
+const isEvening = Boolean(scenario.pc.lastNight);
+/** Lines that someone watches after the goal. An evening is over then. */
+const LINES_TO_WATCH = isEvening ? 0 : 7;
+const LONGEST_WALK = scenario.keyboard ? 200 : isEvening ? 60 : 40;
 
 const app = values.plant
   ? await plant(path.resolve(values.app), values.plant)
@@ -44,7 +48,8 @@ const directory = path.join(path.resolve(values.out), values.name ?? values.scen
 await mkdir(path.join(directory, "pictures"), { recursive: true });
 
 const frontend = await startFrontend(app.root);
-const settings = await firstRunSettings(app.root, frontend.defaultSettings);
+const firstRun = await firstRunSettings(app.root, frontend.defaultSettings);
+const { settings, storage } = startingState(firstRun, scenario);
 const { version } = JSON.parse(await readFile(path.join(app.root, "package.json"), "utf8"));
 const browser = await chromium.launch({ channel: process.env.MEOWCAL_BROWSER_CHANNEL || "msedge" });
 
@@ -93,7 +98,7 @@ async function warmUp() {
   await context.close();
 }
 
-const start = () => Desktop.start({ browser, frontend, settings, scenario, version });
+const start = () => Desktop.start({ browser, frontend, settings, storage, scenario, version });
 
 async function step(desktop, from, action, away) {
   taken.add(`${from.id} ${action}`);
@@ -130,11 +135,29 @@ function press(screen, name) {
 const hurried = (screen) => obvious(screen, DRAWN);
 const settingLanguages = (screen) => careful(screen, DRAWN, scenario.pair);
 const skippingTours = (screen) => press(screen, words.skip) ?? settingLanguages(screen);
-// Nobody can draw a box without a mouse, so the keyboard way lets the app find the subtitle.
-const withKeys = (screen) =>
+const withKeys = (screen) => byKeyboard(screen, settingLanguages(screen));
+const findingWithKeys = (screen) =>
   byKeyboard(screen, press(screen, words.find) ?? settingLanguages(screen));
 
-/** Does what `next` says until a line is translated. Then it watches the film. */
+const FIRST_RUN_WAYS = {
+  hurried,
+  careful: settingLanguages,
+  skipping: skippingTours,
+  ...(scenario.keyboard && { keyboard: withKeys, keyboardFinding: findingWithKeys }),
+};
+const by = (way) => (screen) => withMouse(screen, words, way);
+const EVENING_WAYS = scenario.keyboard
+  ? {
+      keyboard: (screen) => withKeyboard(screen, words, { mend: "again" }),
+      keyboardFinding: (screen) => withKeyboard(screen, words, { mend: "find" }),
+    }
+  : {
+      drawingAgain: by({ begin: "last", mend: "again" }),
+      movingTheArea: by({ begin: "last", mend: "move" }),
+      addingAnArea: by({ begin: "main", mend: "add" }),
+    };
+
+/** Does what `next` says until the goal is reached. Then it watches the film. */
 async function carryOn(desktop, screen, next) {
   for (let count = 0; count < LONGEST_WALK && !screen.goal; count += 1)
     screen = await step(desktop, screen, next(screen), 0);
@@ -216,7 +239,10 @@ async function hand() {
 try {
   await warmUp();
   if (values.requests) {
-    const ways = scenario.keyboard ? [withKeys] : [settingLanguages, skippingTours];
+    const usual = scenario.keyboard
+      ? [withKeys, findingWithKeys]
+      : [settingLanguages, skippingTours];
+    const ways = isEvening ? Object.values(EVENING_WAYS).slice(0, 2) : usual;
     const walks = JSON.parse(await readFile(values.requests, "utf8")).flatMap((request) =>
       ways.map((next) => [request, next]),
     );
@@ -234,12 +260,9 @@ try {
     };
     await Promise.all(Array.from({ length: HANDS }, answer));
   } else {
-    recording.reachesGoal = {
-      hurried: await follow(hurried),
-      careful: await follow(settingLanguages),
-      skipping: await follow(skippingTours),
-      ...(scenario.keyboard && { keyboard: await follow(withKeys) }),
-    };
+    recording.reachesGoal = {};
+    for (const [name, way] of Object.entries(isEvening ? EVENING_WAYS : FIRST_RUN_WAYS))
+      recording.reachesGoal[name] = await follow(way);
   }
   await Promise.all(Array.from({ length: HANDS }, hand));
 } finally {

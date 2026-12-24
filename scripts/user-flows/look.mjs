@@ -1,22 +1,22 @@
-// Photographs the finished canvas on a computer and a phone, and fails when the
+// Photographs the finished canvases on a computer and a phone, and fails when the
 // page reports an error or scrolls sideways.
 //
-//   node scripts/user-flows/look.mjs <canvas directory> <output directory>
+//   node scripts/user-flows/look.mjs <directory with a folder for each canvas> <output directory>
 
-import { mkdir } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 
 const [canvas, out] = process.argv.slice(2).map((directory) => path.resolve(directory));
-const address = pathToFileURL(path.join(canvas, "index.html")).href;
 const browser = await chromium.launch({
   channel: process.env.MEOWCAL_BROWSER_CHANNEL || "msedge",
 });
 const problems = [];
 
-try {
-  await mkdir(out, { recursive: true });
+async function look(flow) {
+  const address = pathToFileURL(path.join(canvas, flow, "index.html")).href;
+  await mkdir(path.join(out, flow), { recursive: true });
   for (const { name, ...device } of [
     { name: "desktop-dark", viewport: { width: 1440, height: 900 }, colorScheme: "dark" },
     { name: "desktop-light", viewport: { width: 1440, height: 900 }, colorScheme: "light" },
@@ -31,15 +31,16 @@ try {
   ]) {
     const context = await browser.newContext({ reducedMotion: "reduce", ...device });
     const page = await context.newPage();
-    page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
+    page.on("pageerror", (error) => problems.push(`${flow}, ${name}: ${error.message}`));
     await page.goto(address);
     const shot = async (view) => {
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(out, `${name}-${view}.png`) });
+      await page.screenshot({ path: path.join(out, flow, `${name}-${view}.png`) });
     };
     await shot("start");
-    for (let stage = 1; stage < 5; stage += 1) {
+    const stages = await page.locator("#stages button").count();
+    for (let stage = 1; stage < stages; stage += 1) {
       await page.locator("#stages button").nth(stage).click();
       await shot(`stage-${stage + 1}`);
     }
@@ -64,9 +65,14 @@ try {
     const overflow = await page.evaluate(
       () => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth,
     );
-    if (overflow > 0) problems.push(`${name}: the page scrolls sideways by ${overflow}px.`);
+    if (overflow > 0)
+      problems.push(`${flow}, ${name}: the page scrolls sideways by ${overflow}px.`);
     await context.close();
   }
+}
+
+try {
+  for (const flow of await readdir(canvas)) await look(flow);
 } finally {
   await browser.close();
 }

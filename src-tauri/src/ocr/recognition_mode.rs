@@ -1,12 +1,3 @@
-// =============================================================================
-// RECOGNITION_MODE.RS - which recognition path a frame takes
-// =============================================================================
-// The capture loop had this inline as a fifty-line three-way branch whose only
-// real content was the same handful of settings, three call shapes, and the
-// same error handling copied three times. Lifting it out leaves the loop
-// reading as what it is - capture, recognise, filter, translate - and puts the
-// settings that choose a path next to each other where they can be compared.
-//
 // With Windows OCR, subtitle mode reads white glyphs first (see `glyph_mask`)
 // and adds the configured path when no white line can be the subtitle (see
 // `white_text`), so coloured subtitles are read beside a white watermark.
@@ -21,12 +12,11 @@ use crate::config::TranslationConfig;
 use meowcal_core::ocr::Engine;
 use std::time::{Duration, Instant};
 
-/// The recognition settings that decide which path a frame takes.
-///
-/// Read once when a session starts, since changing them mid-session would make
-/// one session's frames incomparable with each other.
+/// The session settings are fixed. Only the physical layout changes on an area edit.
 #[derive(Debug, Clone, Copy)]
 pub struct RecognitionMode {
+    gpu_detection: bool,
+    directx_layout: bool,
     pub white_glyphs_first: bool,
     pub multi_pass: bool,
     pub multi_pass_count: u32,
@@ -41,6 +31,8 @@ pub struct RecognitionMode {
 impl RecognitionMode {
     pub fn from_config(config: &TranslationConfig) -> Self {
         Self {
+            gpu_detection: config.ocr.gpu_detection && !config.local_engine.cpu_only,
+            directx_layout: false,
             script: None,
             white_glyphs_first: !config.translate_all_ocr_text,
             multi_pass: config.ocr.enable_multi_pass,
@@ -76,7 +68,8 @@ impl RecognitionMode {
         // steady Windows OCR and only cost it time.
         if ocr.engine() == Engine::PpOcrV6 {
             let result = if self.white_glyphs_first {
-                ocr.recognize_subtitle_frame(frame, width, height).await
+                ocr.recognize_subtitle_frame(frame, width, height, self.directx_layout)
+                    .await
             } else {
                 ocr.recognize_without_preprocessing(frame, width, height)
                     .await
@@ -193,6 +186,10 @@ struct Reading {
 }
 
 impl CaptureOcr {
+    pub(crate) fn set_directx_layout(&mut self, supported: bool) {
+        self.mode.directx_layout = self.mode.gpu_detection && supported;
+    }
+
     #[cfg(test)]
     pub(crate) fn new(config: &TranslationConfig) -> Self {
         Self::with_mode(RecognitionMode::from_config(config))
@@ -359,6 +356,8 @@ mod tests {
             grayscale: false,
             contrast_enhancement: false,
             binarize: false,
+            gpu_detection: false,
+            directx_layout: false,
             script: None,
         }
     }

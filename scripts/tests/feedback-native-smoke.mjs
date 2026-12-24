@@ -16,6 +16,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, expect } from "@playwright/test";
 import { preview } from "vite";
+import { verifyOneWindow } from "./one-window-native-smoke.mjs";
 import { installUpdaterFixture, verifyNativeUpdateNotes } from "./updater-native-smoke.mjs";
 
 // Tauri uses Windows known folders for app data. A process-local APPDATA override
@@ -125,6 +126,47 @@ async function describeWebView(page) {
   }
 }
 
+async function verifyGpuDetectionSetting(page, configFile, screenshot) {
+  const advanced = page.getByText("高级", { exact: true });
+  await advanced.click();
+  const control = page.getByRole("switch", { name: "GPU 文字检测加速" });
+  await expect(control).not.toBeChecked();
+  await control.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  await screenshot("11-ocr-default.png");
+  await page.getByRole("button", { name: "了解 GPU 文字检测加速" }).hover();
+  await expect(page.getByRole("tooltip")).toBeInViewport({ ratio: 1 });
+  await screenshot("12-ocr-help.png");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toBeHidden();
+
+  // The hosted ARM64 reader stays on the CPU. Check the saved permission
+  // independently of the translation device and restore the initial choice.
+  const translation = async () => JSON.parse(await readFile(configFile, "utf8")).translation;
+  await expect.poll(async () => (await translation())?.ocr.gpuDetection).toBe(false);
+  const cpuOnly = (await translation()).localEngine.cpuOnly;
+  for (const enabled of [true, false]) {
+    await control.setChecked(enabled);
+    await expect.poll(async () => (await translation()).ocr.gpuDetection).toBe(enabled);
+    assert.equal((await translation()).localEngine.cpuOnly, cpuOnly);
+  }
+  await advanced.click();
+  await page
+    .getByRole("navigation", { name: "设置分类" })
+    .getByRole("button", { name: "引擎", exact: true })
+    .click();
+  const compatibility = page.getByRole("switch", { name: "CPU 兼容模式" });
+  await expect(compatibility).toBeChecked({ checked: cpuOnly });
+  await compatibility.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  await screenshot("13-engine-default.png");
+  await page.getByRole("button", { name: "了解 CPU 兼容模式" }).hover();
+  await expect(page.getByRole("tooltip")).toBeInViewport({ ratio: 1 });
+  await screenshot("14-engine-help.png");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toBeHidden();
+}
+
 async function captureViews(page, configFile) {
   const version = await page.evaluate(async () => {
     const bridge = globalThis.TauriBridge;
@@ -183,6 +225,7 @@ async function captureViews(page, configFile) {
   );
   await screenshot("10-name-cloud.png");
   await cloud.uncheck();
+  await verifyGpuDetectionSetting(page, configFile, screenshot);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   // A read-only destination makes Windows reject the app's atomic rename.
@@ -275,17 +318,19 @@ async function main() {
   let page;
   const events = [];
   try {
-    app = spawn(executable, [], {
-      env: {
-        ...process.env,
-        APPDATA: roaming,
-        LOCALAPPDATA: local,
-        MEOWCAL_LOG_DIR: logs,
-        MEOWCAL_CORE_EXECUTABLE: resolve("src-tauri/resources/core/meowcal-core.exe"),
-        WEBVIEW2_USER_DATA_FOLDER: userData,
-      },
-      stdio: "inherit",
-    });
+    const start = () =>
+      spawn(executable, [], {
+        env: {
+          ...process.env,
+          APPDATA: roaming,
+          LOCALAPPDATA: local,
+          MEOWCAL_LOG_DIR: logs,
+          MEOWCAL_CORE_EXECUTABLE: resolve("src-tauri/resources/core/meowcal-core.exe"),
+          WEBVIEW2_USER_DATA_FOLDER: userData,
+        },
+        stdio: "inherit",
+      });
+    app = start();
     await once(app, "spawn");
     const endpoint = "http://127.0.0.1:" + port;
     await waitFor(
@@ -342,6 +387,7 @@ async function main() {
       .catch((error) => events.push({ kind: "startup-screenshot", detail: String(error) }));
     const version = await captureViews(page, join(appDirectory, "config.json"));
     const updaterNotes = await verifyNativeUpdateNotes(page, output, version);
+    await verifyOneWindow(page, start, output);
     const enginePhase = await page.evaluate(
       async () => (await globalThis.TauriBridge.invoke("get_engine_status")).phase,
     );

@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DRAWN } from "./scenarios.mjs";
+import { boxAround, covers, SCREEN, SUBTITLE } from "./scenarios.mjs";
 
 const FILE = "recording.json";
 
@@ -80,9 +80,113 @@ export class Recording {
 const SNAP = 5;
 /** As far as an edge may be off and the box still holds the subtitle. */
 const NEAR = 40;
+const WIDE = 160;
 const inBox = ({ x, y, width, height }, px, py) =>
   px >= x - SNAP && py >= y - SNAP && px <= x + width + SNAP && py <= y + height + SNAP;
 const area = ({ width, height }) => width * height;
+
+/** Whether a drawn box is as good as the recorded one: near it, and around the whole line. */
+function isGoodBox([x1, y1, x2, y2], line) {
+  // People draw a wide box, because the next line can be longer.
+  const near = [x1, y1, x2, y2].every(
+    (at, index) => Math.abs(at - boxAround(line)[index]) <= (index % 2 ? NEAR : WIDE),
+  );
+  return near && covers({ x: x1, y: y1, width: x2 - x1, height: y2 - y1 }, line);
+}
+
+/**
+ * The edge and the corners of a frame resize it, from outside up to its outline. Just
+ * inside the outline, a drag moves it. See overlay.css and capture-frames.ts.
+ */
+const EDGE = 7;
+const BAND = 5;
+/** Half of a handle on the box in the selector; see selector.css. */
+const HANDLE = 12;
+
+/**
+ * What a hand takes hold of at a point: a frame, the box in the selector or a
+ * translation. `sides` are the edges that a resize drags, and empty for a move.
+ */
+export function gripAt(screen, x, y) {
+  for (const grip of screen.grips ?? []) {
+    const { kind, box } = grip;
+    const left = x - box.x;
+    const top = y - box.y;
+    const right = box.x + box.width - x;
+    const bottom = box.y + box.height - y;
+    const inside = Math.min(left, top, right, bottom);
+    if (kind === "plate" && inside >= 0) return { ...grip, sides: "" };
+    if (kind === "box") {
+      const at = (start, end) => [Math.abs(start), Math.abs((start - end) / 2), Math.abs(end)];
+      const across = at(left, right).findIndex((away) => away <= HANDLE);
+      const down = at(top, bottom).findIndex((away) => away <= HANDLE);
+      const isHandle = across >= 0 && down >= 0 && !(across === 1 && down === 1);
+      if (isHandle) return { ...grip, sides: ["n", "", "s"][down] + ["w", "", "e"][across] };
+      if (inside >= 0) return { ...grip, sides: "" };
+    }
+    if (kind === "frame" && inside >= -EDGE) {
+      const isCorner = Math.min(left, right) <= EDGE && Math.min(top, bottom) <= EDGE;
+      const reach = isCorner ? EDGE : 0;
+      const sides =
+        (top <= reach ? "n" : bottom <= reach ? "s" : "") +
+        (left <= reach ? "w" : right <= reach ? "e" : "");
+      if (sides) return { ...grip, sides };
+      if (inside < BAND) return { ...grip, sides: "" };
+    }
+  }
+  return null;
+}
+
+/** A point that takes hold of the whole frame, just inside its outline. */
+const holdFrame = ({ x, y, width }) => [Math.round(x + width / 4), y + 3];
+
+/** The drag that puts a frame around the line. */
+export function frameToLine({ box }, line) {
+  const [x, y] = holdFrame(box);
+  const across = Math.round(line.x + line.width / 2 - (box.x + box.width / 2));
+  const down = Math.round(line.y + line.height / 2 - (box.y + box.height / 2));
+  return `drag:${[x, y, x + across, y + down].join(",")}`;
+}
+
+function dragAction(screen, points) {
+  const line = screen.line ?? SUBTITLE;
+  const [x1, y1, x2, y2] = points;
+  const grip = gripAt(screen, x1, y1);
+  if (grip && !screen.drawing) {
+    const { kind, box, sides } = grip;
+    const keep = (at, high) => Math.min(high, Math.max(0, at));
+    const moved = {
+      ...box,
+      x: keep(box.x + x2 - x1, SCREEN.width - box.width),
+      y: keep(box.y + y2 - y1, SCREEN.height - box.height),
+    };
+    // Two hands never do the same. A place that is as good as the recorded one is that one.
+    if (kind === "frame" && !sides && covers(moved, line)) return frameToLine(grip, line);
+    const [x, y] = kind === "frame" && !sides ? holdFrame(box) : [x1, y1];
+    const round = (by) => Math.round(by / 10) * 10;
+    return `drag:${[x, y, x + round(x2 - x1), y + round(y2 - y1)].join(",")}`;
+  }
+  const drawing = screen.selecting || screen.drawing;
+  if (drawing && isGoodBox(points, line)) return `drag:${boxAround(line).join(",")}`;
+  const grid = drawing ? 10 : 40;
+  return `drag:${points.map((at) => Math.round(at / grid) * grid).join(",")}`;
+}
+
+const holds = (outer, inner) =>
+  inBox(outer, inner.x, inner.y) &&
+  inBox(outer, inner.x + inner.width, inner.y + inner.height) &&
+  area(outer) > area(inner);
+
+/**
+ * The control that a click means: the inner one of two that lie in each other, and of
+ * two that only touch, the one that was hit nearer its middle.
+ */
+function clicked(hits, x, y) {
+  const away = ({ box }) => Math.hypot(x - box.x - box.width / 2, y - box.y - box.height / 2);
+  return hits
+    .filter((hit) => !hits.some((other) => holds(hit.box, other.box)))
+    .sort((a, b) => away(a) - away(b))[0];
+}
 
 /**
  * Turns what a hand did into a recorded action. A click on nothing is null: the
@@ -91,20 +195,15 @@ const area = ({ width, height }) => width * height;
 export function toAction(screen, verb, args) {
   if (verb === "click") {
     const [x, y] = args.map(Number);
-    const hit = screen.targets
-      .filter(({ box }) => inBox(box, x, y))
-      .sort((a, b) => area(a.box) - area(b.box))[0];
+    const hit = clicked(
+      screen.targets.filter(({ box }) => inBox(box, x, y)),
+      x,
+      y,
+    );
     if (hit) return hit.disabled ? null : `click:${targetKey(hit)}`;
     return screen.popup ? `at:${Math.round(x / 40) * 40},${Math.round(y / 40) * 40}` : null;
   }
-  if (verb === "drag") {
-    const points = args.map(Number);
-    const near = (at, index) => Math.abs(at - DRAWN[index]) <= NEAR;
-    // Two hands never do the same. A box that is as good as the recorded one is that one.
-    if (screen.selecting && points.every(near)) return `drag:${DRAWN.join(",")}`;
-    const grid = screen.selecting ? 10 : 40;
-    return `drag:${points.map((at) => Math.round(at / grid) * grid).join(",")}`;
-  }
+  if (verb === "drag") return dragAction(screen, args.map(Number));
   if (verb === "point")
     return `point:${args.map((at) => Math.round(Number(at) / 40) * 40).join(",")}`;
   if (verb === "scroll") return screen.canScroll[args[0]] ? `scroll:${args[0]}` : null;
@@ -144,9 +243,17 @@ export function careful(screen, area, pair) {
   return picker ? `click:${targetKey(picker)}` : obvious(screen, area);
 }
 
+/** The arrow key that brings the box in the selector nearer to the subtitle. */
+function towards({ drawn, line = SUBTITLE }) {
+  if (drawn.y + drawn.height < line.y + line.height - 6) return "key:ArrowDown";
+  if (drawn.y > line.y + 6) return "key:ArrowUp";
+  return drawn.x > line.x + 20 ? "key:ArrowLeft" : "key:ArrowRight";
+}
+
 /** Does the same with the keyboard: goes to the control with Tab and presses it. */
 export function byKeyboard(screen, action) {
   if (action.startsWith("drag:")) return "key:Enter";
+  if (screen.drawn && !covers(screen.drawn, screen.line)) return towards(screen);
   if (!action.startsWith("click:")) return action;
   const target = screen.targets.find((candidate) => action === `click:${targetKey(candidate)}`);
   if (target.role === "option") {
@@ -154,7 +261,7 @@ export function byKeyboard(screen, action) {
     return search?.value === target.name ? "key:Enter" : `type:${target.name}`;
   }
   if (!target.focused) return "key:Tab";
-  return target.role === "checkbox" ? "key:Space" : "key:Enter";
+  return ["checkbox", "switch"].includes(target.role) ? "key:Space" : "key:Enter";
 }
 
 /** Everything worth trying once on a screen, the likeliest first. */
@@ -170,7 +277,7 @@ export function choices(screen, { keyboard = false, pair = [] } = {}) {
     }
     actions.push(`click:${targetKey(target)}`);
   }
-  if (screen.waiting) actions.push("wait");
+  if (screen.waiting || screen.filmGoesOn) actions.push("wait");
   if (screen.canScroll.down) actions.push("scroll:down");
   if (screen.canScroll.up) actions.push("scroll:up");
   if (screen.popup || screen.selecting) actions.push("key:Escape");

@@ -193,6 +193,7 @@ export function dismissalKey(source: string) {
 export interface RecognitionChoice {
   engine: OcrEngine;
   cpuOnly: boolean;
+  gpuDetection?: boolean;
   choice?: ReaderProfile;
 }
 
@@ -221,12 +222,14 @@ export function profileOf(settings: AppSettings): Profile | "custom" {
 }
 
 /**
- * A profile or engine pick decides the reader; CPU-only alone moves only
- * translation, so it keeps the reader the user already has.
+ * A profile or engine pick decides the reader. CPU compatibility suspends
+ * acceleration without replacing the reader or its GPU preference.
  */
 export function applyRecognition(settings: AppSettings, choice: Partial<RecognitionChoice>): void {
   if (choice.choice !== undefined || choice.engine !== undefined)
     settings.translation.ocr.choice = choice.choice ?? "custom";
   if (choice.engine !== undefined) settings.translation.ocr.engine = choice.engine;
+  if (choice.gpuDetection !== undefined)
+    settings.translation.ocr.gpuDetection = choice.gpuDetection;
   if (choice.cpuOnly !== undefined) settings.translation.localEngine.cpuOnly = choice.cpuOnly;
 }

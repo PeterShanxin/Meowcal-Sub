@@ -457,6 +457,10 @@ button {
   display: flex;
   flex-direction: column;
 }
+/* A long list scrolls. Its rows keep their height. */
+.about > * {
+  flex: none;
+}
 .about header {
   display: flex;
   justify-content: space-between;

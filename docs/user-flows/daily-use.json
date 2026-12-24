@@ -1,0 +1,2217 @@
+{
+  "id": "daily-use",
+  "title": {
+    "en": "Daily use",
+    "zh": "日常使用"
+  },
+  "description": {
+    "en": "A film in the evening, from opening the app to putting it away.",
+    "zh": "晚上看一部片子：从打开妙影，到看完收起来。"
+  },
+  "start": "daily-desktop",
+  "goal": "daily-in-tray",
+  "stages": [
+    {
+      "id": "open",
+      "title": {
+        "en": "Open the app",
+        "zh": "打开应用"
+      }
+    },
+    {
+      "id": "area",
+      "title": {
+        "en": "Draw the area",
+        "zh": "框字幕"
+      }
+    },
+    {
+      "id": "watch",
+      "title": {
+        "en": "Watch",
+        "zh": "边看边翻"
+      }
+    },
+    {
+      "id": "arrange",
+      "title": {
+        "en": "Move things",
+        "zh": "挪译文、加区域"
+      }
+    },
+    {
+      "id": "change",
+      "title": {
+        "en": "The next film",
+        "zh": "换片"
+      }
+    },
+    {
+      "id": "stop",
+      "title": {
+        "en": "Stop and close",
+        "zh": "看完收起"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "daily-desktop",
+      "stage": "open",
+      "title": {
+        "en": "The icon on the desktop",
+        "zh": "桌面上的图标"
+      },
+      "note": {
+        "en": "The app does not start with Windows. Its window opens at its last place and size. When the app already runs, the icon brings back its window, also a minimized one.",
+        "zh": "妙影不会跟着 Windows 开机启动，要自己打开。窗口会回到上次的位置和大小。妙影已经开着时，再点图标会叫出原来的窗口，最小化了也一样。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/src/window_lifecycle.rs"]
+    },
+    {
+      "id": "home",
+      "stage": "open",
+      "title": {
+        "en": "Home, ready to start",
+        "zh": "首页，可以开始"
+      },
+      "note": {
+        "en": "The language pair is the last one used, and the greeting changes each time. Use last areas shows only on the screen where the last session ran.",
+        "zh": "语言还是上次选的那一对，标题每次打开都会换一句。「使用上次区域」只在上次翻译的那块屏幕上出现。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts", "src/ui/home-state.ts"]
+    },
+    {
+      "id": "daily-tray-menu",
+      "stage": "open",
+      "title": {
+        "en": "The menu of the tray icon",
+        "zh": "托盘图标的菜单"
+      },
+      "note": {
+        "en": "A left click on the icon opens the window without this menu. Settings opens the window on its Settings page. Select Area does not need the window, and first stops a running translation.",
+        "zh": "左键点图标只会打开窗口，不会弹出这个菜单。「设置」会打开窗口里的设置页。「选择区域」不用先打开窗口，正在翻译的话会先停下来。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/src/tray.rs"]
+    },
+    {
+      "id": "languages",
+      "stage": "open",
+      "title": {
+        "en": "Changing a language",
+        "zh": "换语言"
+      },
+      "note": {
+        "en": "Recent choices come first, and typing searches the list. The choice is saved at once. A language without its subtitle pack brings an offer to install it.",
+        "zh": "最近用过的排在最前面，打字就能搜索，选了马上保存。要是缺字幕包，会接着问要不要安装。"
+      },
+      "shot": "app",
+      "code": ["src/ui/language-picker.ts", "src/ui/language-search.ts"]
+    },
+    {
+      "id": "swap-blocked",
+      "stage": "open",
+      "title": {
+        "en": "Swap is not available",
+        "zh": "互换按钮是灰的"
+      },
+      "note": {
+        "en": "The app can translate into Arabic but cannot read Arabic subtitles. The reason shows only when the pointer rests on the button.",
+        "zh": "妙影能翻译成阿拉伯语，但读不了阿拉伯语字幕。鼠标停在按钮上才会显示原因。"
+      },
+      "shot": "app",
+      "code": ["src/ui/language-pair-picker.ts"]
+    },
+    {
+      "id": "home-swapped",
+      "stage": "open",
+      "title": {
+        "en": "The two languages swapped",
+        "zh": "两种语言互换了"
+      },
+      "note": {
+        "en": "One click exchanges the two languages and saves the pair.",
+        "zh": "点一下，两边对调，马上保存。"
+      },
+      "shot": "app",
+      "code": ["src/ui/language-pair-picker.ts"]
+    },
+    {
+      "id": "home-find",
+      "stage": "open",
+      "title": {
+        "en": "Home with automatic finding on",
+        "zh": "首页，已打开自动找字幕"
+      },
+      "note": {
+        "en": "The main button starts without an area. Use last areas stays beside it.",
+        "zh": "主按钮不用框就能开始。「使用上次区域」还在旁边。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts", "src/ui/home-state.ts"]
+    },
+    {
+      "id": "other-screen",
+      "stage": "open",
+      "title": {
+        "en": "The window is on another screen",
+        "zh": "窗口在另一块屏幕上"
+      },
+      "note": {
+        "en": "The last areas belong to the first screen, so Use last areas goes away. Home does not say why.",
+        "zh": "上次的区域属于原来那块屏幕，所以「使用上次区域」不见了。首页没有说明原因。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/display_session.rs", "src/ui/home-view.ts"]
+    },
+    {
+      "id": "no-shortcuts",
+      "stage": "open",
+      "title": {
+        "en": "Home without the shortcut keys",
+        "zh": "首页上没有快捷键"
+      },
+      "note": {
+        "en": "When another app uses one of the two combinations, both are off. Home looks the same when the user turned them off, and names no reason.",
+        "zh": "只要有一个组合被别的软件占了，两个都用不了。用户自己关掉快捷键时，首页也是这个样子，不会写原因。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/translation_shortcuts.rs", "src/ui/home-view.ts"]
+    },
+    {
+      "id": "shortcut-taken",
+      "stage": "open",
+      "title": {
+        "en": "The combination is already in use",
+        "zh": "快捷键被占用"
+      },
+      "note": {
+        "en": "The message names the action, not the app that uses the keys. A new combination that is also in use brings the same message and is not saved.",
+        "zh": "提示只说是哪个操作的快捷键，不说是哪个软件占了。新换的组合要是也被占用，会出同样的提示，不会保存。"
+      },
+      "shot": "app",
+      "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
+    },
+    {
+      "id": "shortcut-set",
+      "stage": "open",
+      "title": {
+        "en": "A new combination",
+        "zh": "换一个组合键"
+      },
+      "note": {
+        "en": "The user clicks the field and presses the new keys. Both shortcuts work again at once.",
+        "zh": "点一下输入框，直接按新的组合键。两个快捷键马上都能用了。"
+      },
+      "shot": "app",
+      "code": ["src/ui/shortcut-settings.ts"]
+    },
+    {
+      "id": "shortcuts-off",
+      "stage": "open",
+      "title": {
+        "en": "Shortcuts turned off",
+        "zh": "关掉快捷键"
+      },
+      "note": {
+        "en": "Neither shortcut works, in any app. The combinations stay saved.",
+        "zh": "在哪个软件里按都没用了。设好的组合还留着。"
+      },
+      "shot": "app",
+      "code": ["src/ui/shortcut-settings.ts"]
+    },
+    {
+      "id": "box-last",
+      "stage": "area",
+      "title": {
+        "en": "The selector opens with the last box",
+        "zh": "选区打开，上次的框还在"
+      },
+      "note": {
+        "en": "The screen dims over a still picture of all that is on it, also the app window when that covers the video. Areas that were moved during a session do not change this box.",
+        "zh": "屏幕变暗，底下是整块屏幕的定格画面。妙影窗口要是挡着视频，也会一起定在里面。看片时挪过的区域，不会改变这个框。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js", "src-tauri/src/selector_window.rs"]
+    },
+    {
+      "id": "box-draw",
+      "stage": "area",
+      "title": {
+        "en": "Drawing a new box",
+        "zh": "重新框选"
+      },
+      "note": {
+        "en": "The last box stays saved until a new one is confirmed.",
+        "zh": "新的框确认之前，上次的框还存着。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js"]
+    },
+    {
+      "id": "box-ready",
+      "stage": "area",
+      "title": {
+        "en": "The new box is ready",
+        "zh": "新框好了"
+      },
+      "note": {
+        "en": "The mouse or the arrow keys move the box, and Shift with the arrow keys resizes it. Save and exit keeps this box for the selector, but Use last areas still brings back the areas of the last session.",
+        "zh": "鼠标和方向键都能移动它，按住 Shift 再按方向键可以改大小。「保存并退出」只会让选区下次从这个框开始，「使用上次区域」用的还是上次看片时的区域。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js", "src-tauri/src/saved_areas.rs"]
+    },
+    {
+      "id": "box-screens",
+      "stage": "area",
+      "title": {
+        "en": "The hint for two screens",
+        "zh": "两块屏幕时的提示"
+      },
+      "note": {
+        "en": "The selector opens on the screen that holds the app window, or under the pointer when a shortcut or the tray menu opened it. On a screen without a last box, it opens empty.",
+        "zh": "选区开在妙影窗口所在的屏幕上，用快捷键或托盘菜单打开时，开在鼠标所在的屏幕上。那块屏幕上没有上次的框，就要从头框。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector-screen-hint.ts", "src-tauri/src/display_session.rs"]
+    },
+    {
+      "id": "box-enter",
+      "stage": "area",
+      "title": {
+        "en": "A box from the keyboard",
+        "zh": "用键盘放一个框"
+      },
+      "note": {
+        "en": "Enter places a box low on the screen and puts the focus on Confirm and start. Tab moves through the buttons, and the arrow keys move the box.",
+        "zh": "按 Enter 会在屏幕下方放一个框，焦点落在「确认并开始」上。按 Tab 换按钮，按方向键移动框。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js"]
+    },
+    {
+      "id": "box-small",
+      "stage": "area",
+      "title": {
+        "en": "The box is too small",
+        "zh": "框太小"
+      },
+      "note": {
+        "en": "The rejected box stays on the screen. The user can drag again at once.",
+        "zh": "没通过的框还留在屏幕上，直接重新拖就行。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js"]
+    },
+    {
+      "id": "box-edge",
+      "stage": "area",
+      "title": {
+        "en": "A box at the bottom edge",
+        "zh": "框贴着屏幕底边"
+      },
+      "note": {
+        "en": "With no room below the box, the buttons sit above it. They always stay on the screen.",
+        "zh": "框下面放不下按钮时，按钮会移到上面，始终留在屏幕里。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector-action-bar.ts"]
+    },
+    {
+      "id": "box-large",
+      "stage": "area",
+      "title": {
+        "en": "A box over almost the whole screen",
+        "zh": "框住几乎整个屏幕"
+      },
+      "note": {
+        "en": "The selector says nothing about the size. The translation will sit inside the box.",
+        "zh": "选区不会提醒框太大。译文会显示在框里面。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js", "src/scripts/plate-placement.ts"]
+    },
+    {
+      "id": "box-no-room",
+      "stage": "area",
+      "title": {
+        "en": "No room outside the box",
+        "zh": "选区外放不下译文"
+      },
+      "note": {
+        "en": "Shown only when the overlay is visible in recordings. The user makes the box smaller, or turns the switch off here. Confirm and start still works, but then no translation shows.",
+        "zh": "只有设置成「在录屏和串流中显示浮窗」时才会出现。可以缩小选区，也可以直接在这里关掉开关。不管它也能点「确认并开始」，但译文不会显示。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector-subtitle-space.ts"]
+    },
+    {
+      "id": "box-display-changed",
+      "stage": "area",
+      "title": {
+        "en": "The screen changed while drawing",
+        "zh": "框的时候屏幕变了"
+      },
+      "note": {
+        "en": "The resolution changed or a screen was unplugged after the selector opened. No box can be confirmed until the user presses Esc and opens the selector again.",
+        "zh": "选区打开之后，分辨率变了，或者屏幕拔掉了。这时怎么框都确认不了，要按 Esc 退出，再重新打开选区。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/selector.js", "src-tauri/src/capture_target.rs"]
+    },
+    {
+      "id": "loading",
+      "stage": "watch",
+      "title": {
+        "en": "Loading the translation model",
+        "zh": "加载翻译模型"
+      },
+      "note": {
+        "en": "The model leaves memory five minutes after the last session, so the first start of the evening waits here. With the model still loaded, this passes in a moment.",
+        "zh": "停止翻译五分钟后，模型就会从内存里释放，所以每晚第一次开始都要等一下。模型还在的话，一闪就过。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src-tauri/src/core_client_idle.rs"]
+    },
+    {
+      "id": "last-areas",
+      "stage": "watch",
+      "title": {
+        "en": "The last areas are back",
+        "zh": "上次的区域回来了"
+      },
+      "note": {
+        "en": "Nothing to draw. The areas, the places of the translations and the joined ones are as the last session left them.",
+        "zh": "不用再框。区域、译文的位置、合并过的译文，都和上次结束时一样。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/saved_areas.rs", "src-tauri/src/display_session.rs"]
+    },
+    {
+      "id": "home-starting",
+      "stage": "watch",
+      "title": {
+        "en": "Home while translation starts",
+        "zh": "启动时的首页"
+      },
+      "note": {
+        "en": "The languages and the button are locked until the start ends. Only × on the island cancels it.",
+        "zh": "启动完之前，语言和按钮都点不了。想取消，只能点翻译岛上的 ×。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src/ui/translation-preparation.ts"]
+    },
+    {
+      "id": "finding",
+      "stage": "watch",
+      "title": {
+        "en": "Looking for subtitles",
+        "zh": "正在寻找字幕"
+      },
+      "note": {
+        "en": "The app looks over the whole screen for text in the script of the original language. The island waits at the top.",
+        "zh": "妙影在整块屏幕上找原字幕语言那种文字。翻译岛待在屏幕上方。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/translation-island.ts", "src-tauri/src/capture_scan.rs"]
+    },
+    {
+      "id": "found",
+      "stage": "watch",
+      "title": {
+        "en": "Found and translated",
+        "zh": "找到并翻译"
+      },
+      "note": {
+        "en": "A dashed frame marks an area that the app found. It goes away if its first line stays for 15 seconds, and later after a minute without a new line, also when the film is paused. Once the user moves its translation, it stays.",
+        "zh": "虚线框是妙影自己找到的。第一句停了 15 秒没换，区域就会消失；换过句子以后，要一分钟没有新字幕才消失，影片暂停时也一样。译文挪过位置的，不会自己消失。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/capture_lane/settle.rs", "src-tauri/src/capture_areas/found.rs"]
+    },
+    {
+      "id": "finding-slow",
+      "stage": "watch",
+      "title": {
+        "en": "Nothing found after 30 seconds",
+        "zh": "30 秒还没找到"
+      },
+      "note": {
+        "en": "The spinner stops and the text stays the same. The app goes on looking, less often.",
+        "zh": "转圈停了，文字没变。妙影还在找，只是没那么勤了。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/translation-island.ts", "src-tauri/src/capture_scan.rs"]
+    },
+    {
+      "id": "started",
+      "stage": "watch",
+      "title": {
+        "en": "Translation starts",
+        "zh": "翻译开始"
+      },
+      "note": {
+        "en": "The language pair shows for about two seconds. Then the island waits for the first subtitle.",
+        "zh": "语言对显示两秒左右，然后翻译岛开始等第一句字幕。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/translation-island.ts"]
+    },
+    {
+      "id": "reading",
+      "stage": "watch",
+      "title": {
+        "en": "The film with its translation",
+        "zh": "边看边翻"
+      },
+      "note": {
+        "en": "The island holds the language pair, the speed, and buttons to add an area, change the style and exit. It cannot be dragged: it follows the lowest area.",
+        "zh": "翻译岛上有语言对、速度，还有添加区域、字幕样式和退出三个按钮。它不能拖动，会一直跟着最下面的区域。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src/scripts/island-anchor.js"]
+    },
+    {
+      "id": "faded",
+      "stage": "watch",
+      "title": {
+        "en": "Only the translation stays",
+        "zh": "只剩译文"
+      },
+      "note": {
+        "en": "The frame and the island fade. They come back when the pointer comes near the area or onto the translation. Clicks anywhere else reach the player.",
+        "zh": "外框和翻译岛都淡出了。鼠标靠近字幕区域或移到译文上，它们会回来。点别的地方，都会点到播放器。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay.js", "src/scripts/capture-frames.ts"]
+    },
+    {
+      "id": "island-languages",
+      "stage": "watch",
+      "title": {
+        "en": "Changing the languages while watching",
+        "zh": "边看边换语言"
+      },
+      "note": {
+        "en": "The same two lists and swap button as on Home.",
+        "zh": "和首页一样，有两个语言列表和互换按钮。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-language-picker.ts"]
+    },
+    {
+      "id": "language-changed",
+      "stage": "watch",
+      "title": {
+        "en": "The new translation language",
+        "zh": "换成新语言了"
+      },
+      "note": {
+        "en": "The old line clears, and the subtitle on the screen is translated again into the new language. The new pair is saved for the next session too.",
+        "zh": "旧译文会清掉，画面上这句会用新语言重新翻译。这一对语言也会留到下次。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/session_languages.rs"]
+    },
+    {
+      "id": "language-refused",
+      "stage": "watch",
+      "title": {
+        "en": "The language cannot be read yet",
+        "zh": "这个语言还读不了"
+      },
+      "note": {
+        "en": "The list also holds languages whose subtitle pack is not installed. The film goes on with the old pair. The pack is installed in the main window, and only after the translation stops.",
+        "zh": "列表里也有还没装字幕包的语言。这时继续用原来那一对翻译。字幕包要到主窗口去装，还得先停止翻译。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-language-picker.ts", "src/ui/error-copy.ts"]
+    },
+    {
+      "id": "island-style",
+      "stage": "watch",
+      "title": {
+        "en": "The subtitle style on the island",
+        "zh": "在翻译岛上调样式"
+      },
+      "note": {
+        "en": "The translation changes while the user moves a slider. The Subtitle style page has the same settings, and also the place where a translation starts out.",
+        "zh": "拖动滑块时，译文马上跟着变。主窗口的「字幕样式」里也有这几项，还能选译文一开始放在哪里。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-style-panel.ts"]
+    },
+    {
+      "id": "home-running",
+      "stage": "watch",
+      "title": {
+        "en": "Home during the film",
+        "zh": "看片时的首页"
+      },
+      "note": {
+        "en": "The languages are locked. × only hides the window, and the translation goes on. In any app, Ctrl+Alt+T stops it, and Ctrl+Alt+R does nothing.",
+        "zh": "语言换不了。点 × 只是收起窗口，翻译照常。在任何软件里按 Ctrl+Alt+T 都能停止，按 Ctrl+Alt+R 没有反应。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src/ui/shortcut-controller.ts"]
+    },
+    {
+      "id": "inside-box",
+      "stage": "watch",
+      "title": {
+        "en": "The translation inside a large area",
+        "zh": "区域太大，译文放在里面"
+      },
+      "note": {
+        "en": "The island has no room outside the area, so it never shows, not even to load or to report a problem. Home and Ctrl+Alt+T still stop the translation. When the user drags the frame smaller, the island comes back.",
+        "zh": "区域外面放不下翻译岛，所以它一直不出现，加载和出错时也看不到提示。要停止翻译，可以用首页或 Ctrl+Alt+T。把外框拖小，翻译岛就回来了。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-geometry.js", "src/scripts/plate-placement.ts"]
+    },
+    {
+      "id": "engine-stopped",
+      "stage": "watch",
+      "title": {
+        "en": "The engine stops",
+        "zh": "翻译引擎停了"
+      },
+      "note": {
+        "en": "The last line stays on the screen. The button leaves the translation and opens Check & Repair in the main window.",
+        "zh": "最后一句译文还留在屏幕上。按钮会退出翻译，并在主窗口打开「检查与修复」。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/translation-island.ts", "src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "island-keyboard",
+      "stage": "watch",
+      "title": {
+        "en": "The island from the keyboard",
+        "zh": "用键盘操作翻译岛"
+      },
+      "note": {
+        "en": "Alt+Tab does not reach the overlay, so the user first clicks the island or the translation. Then Tab moves through the buttons and brings a faded island back.",
+        "zh": "用 Alt+Tab 切不到浮窗，要先点一下翻译岛或译文。之后按 Tab 换按钮，淡出的翻译岛也会回来。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src-tauri/src/overlay/window_focus.rs"]
+    },
+    {
+      "id": "found-frame",
+      "stage": "watch",
+      "title": {
+        "en": "The frame of a found area",
+        "zh": "看看找到的区域"
+      },
+      "note": {
+        "en": "With several areas, the frame of a found one shows only while the pointer is on its translation. The lowest area is an exception. The frame hides again before the pointer reaches its ×, so Show every subtitle area has to be on to remove it.",
+        "zh": "有好几个区域时，找到的那些只有鼠标移到译文上才显示外框，最下面那个除外。鼠标还没移到 ×，外框就又藏起来了。要移除它，得先点「显示所有字幕区域」。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/capture-frames.ts", "src-tauri/src/capture_areas.rs"]
+    },
+    {
+      "id": "stop-finding",
+      "stage": "watch",
+      "title": {
+        "en": "Stop finding here?",
+        "zh": "以后不在这里找了？"
+      },
+      "note": {
+        "en": "Asked when the user removes a found area at the same place twice within five minutes. The question is about that place, but it shows beside the lowest area, for 12 seconds. Stop here counts only until this translation ends.",
+        "zh": "五分钟内在同一个位置移除了两次，才会这样问。问的是刚才移除的位置，却显示在最下面的区域旁边，12 秒后自己消失。点「不再找」，只管到这次翻译结束。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-suggestions.ts", "src-tauri/src/capture_areas.rs"]
+    },
+    {
+      "id": "plate-drag",
+      "stage": "arrange",
+      "title": {
+        "en": "Moving the translation",
+        "zh": "拖动译文"
+      },
+      "note": {
+        "en": "The translation can go anywhere on this screen, also over the area, unless the overlay is visible in recordings. The frame of its area lights up during the drag.",
+        "zh": "可以放到这块屏幕的任何地方，压在字幕区域上也行，除非设置了在录屏中显示浮窗。拖的时候，它对应的区域会亮起来。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/subtitle-plate-gestures.ts", "src/scripts/subtitle-pin.ts"]
+    },
+    {
+      "id": "plate-moved",
+      "stage": "arrange",
+      "title": {
+        "en": "The translation in its new place",
+        "zh": "译文换了位置"
+      },
+      "note": {
+        "en": "Every next line appears here, and Use last areas brings the place back. After a new box, the translation starts below the area again.",
+        "zh": "后面每一句都显示在这里，下次点「使用上次区域」也还在。重新框选的话，译文又会从区域下方开始。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/subtitle-plate.ts", "src-tauri/src/saved_areas.rs"]
+    },
+    {
+      "id": "plate-keyboard",
+      "stage": "arrange",
+      "title": {
+        "en": "Moving it with the arrow keys",
+        "zh": "用方向键移动"
+      },
+      "note": {
+        "en": "Shift makes each step five times as long. The place is saved when the keys rest.",
+        "zh": "按住 Shift，每一步是平时的五倍。松手后自动保存位置。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/subtitle-plate-gestures.ts"]
+    },
+    {
+      "id": "plate-reset",
+      "stage": "arrange",
+      "title": {
+        "en": "Back below the area",
+        "zh": "放回原处"
+      },
+      "note": {
+        "en": "The tip shows at most twice after each start of the app. A double click on the translation does the same as the button.",
+        "zh": "每次打开应用，这条小提示最多出现两次。双击译文，效果和按钮一样。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/subtitle-plate.ts", "src/scripts/subtitle-pin.ts"]
+    },
+    {
+      "id": "add-area",
+      "stage": "arrange",
+      "title": {
+        "en": "Adding a second area",
+        "zh": "再加一个区域"
+      },
+      "note": {
+        "en": "The film keeps playing below. The area is added when the mouse button is released, with no button to confirm.",
+        "zh": "底下的影片照常播放。松开鼠标就加好了，不用再确认。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/capture-frames.ts"]
+    },
+    {
+      "id": "add-too-small",
+      "stage": "arrange",
+      "title": {
+        "en": "The second box is too small",
+        "zh": "第二个框太小"
+      },
+      "note": {
+        "en": "The outline is dashed. On release the box disappears without a message, and no area is added.",
+        "zh": "边框变成虚线。一松手框就没了，没有提示，也没加上区域。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/capture-frames.ts", "src/scripts/area-layout.ts"]
+    },
+    {
+      "id": "two-areas",
+      "stage": "arrange",
+      "title": {
+        "en": "Two areas, two translations",
+        "zh": "两个区域，两条译文"
+      },
+      "note": {
+        "en": "Each area has its own translation. With two or more areas, the island also gets the button Show every subtitle area.",
+        "zh": "每个区域都有自己的译文。到了两个区域，翻译岛会多一个「显示所有字幕区域」的按钮。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/capture-frames.ts", "src/scripts/subtitle-plate.ts"]
+    },
+    {
+      "id": "join-drag",
+      "stage": "arrange",
+      "title": {
+        "en": "Putting two translations together",
+        "zh": "把两条译文合到一起"
+      },
+      "note": {
+        "en": "The line above says what letting go does. A button on the translation joins it with the nearest one without a drag.",
+        "zh": "上面那行字会说松手后怎样。不想拖的话，译文上也有一个合并按钮，会和最近的那条合到一起。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/subtitle-plate-gestures.ts"]
+    },
+    {
+      "id": "joined",
+      "stage": "arrange",
+      "title": {
+        "en": "One place, two lines",
+        "zh": "合成一块"
+      },
+      "note": {
+        "en": "The line of the upper area comes first. The button above it shows the two apart again.",
+        "zh": "位置靠上的区域排在前面。点右上角的按钮，又能拆开。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/subtitle-plate-gestures.ts", "src-tauri/src/capture_areas/plates.rs"]
+    },
+    {
+      "id": "all-frames",
+      "stage": "arrange",
+      "title": {
+        "en": "The frames of all areas",
+        "zh": "显示所有区域"
+      },
+      "note": {
+        "en": "A solid frame is an area of the user, a dashed one was found by the app. A found area that is moved or resized belongs to the user from then on. After × on a found area, the app leaves that place alone for a minute.",
+        "zh": "实线是用户的区域，虚线是妙影找到的。找到的区域只要挪过或拉过，就归用户了。点 × 移除找到的区域后，一分钟内不会再找这个位置。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/capture-frames.ts", "src-tauri/src/capture_areas.rs"]
+    },
+    {
+      "id": "six-areas",
+      "stage": "arrange",
+      "title": {
+        "en": "Six areas are the limit",
+        "zh": "最多六个区域"
+      },
+      "note": {
+        "en": "The add button stays, and a seventh box can be drawn. On release it disappears, and nothing names the limit.",
+        "zh": "添加按钮还在，第七个框也画得出来。一松手它就消失，没有任何提示说最多六个。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/capture_areas.rs", "src/scripts/capture-frames.ts"]
+    },
+    {
+      "id": "quiet",
+      "stage": "change",
+      "title": {
+        "en": "No subtitles for a while",
+        "zh": "好一阵没有字幕"
+      },
+      "note": {
+        "en": "The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. Without a subtitle, this shows after 15 seconds and stays until the next one.",
+        "zh": "妙影没有暂停按钮。影片暂停在一句字幕上，自己框的区域会一直留着译文。画面上没有字幕时，15 秒后变成这样，直到下一句出现。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/translation-island.ts", "src-tauri/src/subtitle_activity.rs"]
+    },
+    {
+      "id": "quiet-area",
+      "stage": "change",
+      "title": {
+        "en": "Remove this area?",
+        "zh": "要移除这个区域吗？"
+      },
+      "note": {
+        "en": "Asked once for an area of the user that shows no text for 90 seconds. Without an answer the question leaves after 12 seconds, and the area stays.",
+        "zh": "用户自己的区域 90 秒没有文字，会问一次。12 秒不理它，问题自己消失，区域还在。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-suggestions.ts", "src-tauri/src/capture_lane/settle.rs"]
+    },
+    {
+      "id": "film-moved",
+      "stage": "change",
+      "title": {
+        "en": "The next film does not fit the area",
+        "zh": "下一部片子和框对不上"
+      },
+      "note": {
+        "en": "An area is a fixed place on the screen and does not follow the video. The same happens when the video goes full screen or its window moves. The island only says that it waits.",
+        "zh": "区域是屏幕上固定的一块，不会跟着视频走。视频切到全屏，或者窗口挪了位置，也是这样。翻译岛只会说在等字幕。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/capture-frames.ts", "src-tauri/src/capture_areas.rs"]
+    },
+    {
+      "id": "video-other-screen",
+      "stage": "change",
+      "title": {
+        "en": "The video goes to the other screen",
+        "zh": "视频挪到另一块屏幕"
+      },
+      "note": {
+        "en": "The session stays on the screen where it started, also when the app window moves over. To follow the video, the user stops and starts again on the other screen.",
+        "zh": "翻译一直留在开始时的那块屏幕，妙影窗口挪过去也没用。要先停止，再到另一块屏幕重新开始。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/display_session.rs"]
+    },
+    {
+      "id": "screen-changed",
+      "stage": "change",
+      "title": {
+        "en": "The screen is unplugged or changed",
+        "zh": "屏幕拔掉或改了分辨率"
+      },
+      "note": {
+        "en": "Translation stops, and the island leaves without a word. Only Home gives the reason, so nothing shows while the window is closed. In the Chinese interface, the reason is in English.",
+        "zh": "翻译直接停止，翻译岛一声不响就没了。原因只写在首页，窗口关着就看不到，而且中文界面里这句原因是英文。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/display_session.rs", "src/ui/display-controller.ts"]
+    },
+    {
+      "id": "area-drag",
+      "stage": "change",
+      "title": {
+        "en": "Moving the area",
+        "zh": "把区域挪过去"
+      },
+      "note": {
+        "en": "A drag just inside the outline moves the area. A drag on the edge or a corner resizes it.",
+        "zh": "按住外框内侧拖，是移动；按住边或角拖，是调整大小。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/capture-frames.ts"]
+    },
+    {
+      "id": "area-fits",
+      "stage": "change",
+      "title": {
+        "en": "The area fits again",
+        "zh": "又对上了"
+      },
+      "note": {
+        "en": "Reading goes on at the new place at once, without a stop. Use last areas remembers this place.",
+        "zh": "马上从新位置接着翻，不用停。「使用上次区域」记住的也是这个位置。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/capture-frames.ts", "src-tauri/src/capture_area_commands.rs"]
+    },
+    {
+      "id": "no-areas",
+      "stage": "change",
+      "title": {
+        "en": "No area left",
+        "zh": "一个区域都没有了"
+      },
+      "note": {
+        "en": "The session goes on without an area, and the island moves to the top of the screen. With automatic finding on, the app starts to look again instead.",
+        "zh": "翻译没有停，翻译岛移到屏幕上方。要是开着自动找字幕，这时会重新开始找。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/translation-island.ts", "src/scripts/capture-frames.ts"]
+    },
+    {
+      "id": "farewell",
+      "stage": "stop",
+      "title": {
+        "en": "The island says goodbye",
+        "zh": "翻译岛说再见"
+      },
+      "note": {
+        "en": "The line shows for about a second, then the island closes. No window opens. With reduced motion, the island closes without the line.",
+        "zh": "这句话停一秒左右，翻译岛就收起来，不会弹出窗口。要是设了减少动画，这句话不会出现。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-farewell.ts", "src-tauri/src/overlay/commands.rs"]
+    },
+    {
+      "id": "exit-stuck",
+      "stage": "stop",
+      "title": {
+        "en": "Translation does not stop yet",
+        "zh": "一时停不下来"
+      },
+      "note": {
+        "en": "The screen capture did not end within two seconds. The same button tries again.",
+        "zh": "屏幕捕获两秒内没停下来。再点一次同一个按钮就行。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src-tauri/src/session_lifecycle.rs"]
+    },
+    {
+      "id": "home-stopped",
+      "stage": "stop",
+      "title": {
+        "en": "Home after the film",
+        "zh": "看完回到首页"
+      },
+      "note": {
+        "en": "The message goes away after four seconds. When Home or the shortcut stops the translation, the island fades without the goodbye.",
+        "zh": "提示四秒后消失。用首页按钮或快捷键停止时，翻译岛直接淡出，不说再见。"
+      },
+      "shot": "app",
+      "code": ["src/ui/session-status-controller.ts", "src/ui/home-state.ts"]
+    },
+    {
+      "id": "tray-notice",
+      "stage": "stop",
+      "title": {
+        "en": "The app keeps running",
+        "zh": "妙影会留在后台"
+      },
+      "note": {
+        "en": "Shows only the first time that the user closes the window. It says how to open the window again and how to close the app completely.",
+        "zh": "只在第一次关窗口时出现，说明怎么再打开窗口，怎么彻底退出。"
+      },
+      "shot": "app",
+      "code": ["src/ui/tray-notice.ts", "src-tauri/src/main_window.rs"]
+    },
+    {
+      "id": "daily-in-tray",
+      "stage": "stop",
+      "title": {
+        "en": "The app in the tray",
+        "zh": "收进托盘"
+      },
+      "note": {
+        "en": "× hides the window and the app still runs. The shortcuts keep working from here.",
+        "zh": "点 × 只是收起窗口，妙影还在运行，快捷键照样能用。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/src/window_lifecycle.rs", "src-tauri/src/tray.rs"]
+    },
+    {
+      "id": "quit",
+      "stage": "stop",
+      "title": {
+        "en": "The app closes",
+        "zh": "彻底退出"
+      },
+      "note": {
+        "en": "Quit asks nothing. During a film, the island and the translation disappear at once, without the goodbye. The last areas are already saved, except for a change in the last two seconds.",
+        "zh": "点「退出」不会再确认。看片时退出，翻译岛和译文马上消失，也没有那句再见。区域早就存好了，只有最后两秒里的改动会丢。"
+      },
+      "code": ["src-tauri/src/tray.rs", "src-tauri/src/capture_loop.rs"]
+    }
+  ],
+  "edges": [
+    {
+      "from": "daily-desktop",
+      "to": "home",
+      "kind": "main",
+      "when": {
+        "en": "Opens the app",
+        "zh": "打开妙影"
+      }
+    },
+    {
+      "from": "daily-desktop",
+      "to": "daily-tray-menu",
+      "kind": "option",
+      "when": {
+        "en": "The app still runs: right-clicks its tray icon",
+        "zh": "妙影还开着：右键点托盘图标"
+      }
+    },
+    {
+      "from": "daily-tray-menu",
+      "to": "box-last",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Select Area",
+        "zh": "点「选择区域」"
+      }
+    },
+    {
+      "from": "daily-tray-menu",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Show Window",
+        "zh": "点「显示窗口」"
+      }
+    },
+    {
+      "from": "daily-tray-menu",
+      "to": "quit",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Quit",
+        "zh": "点「退出」"
+      }
+    },
+    {
+      "from": "home",
+      "to": "box-last",
+      "kind": "main",
+      "when": {
+        "en": "Plays the video and clicks Select subtitle area",
+        "zh": "放好视频，点「选择字幕区域」"
+      }
+    },
+    {
+      "from": "home",
+      "to": "languages",
+      "kind": "option",
+      "when": {
+        "en": "Clicks a language",
+        "zh": "点其中一个语言"
+      }
+    },
+    {
+      "from": "home",
+      "to": "home-swapped",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Swap languages",
+        "zh": "点「互换语言」"
+      }
+    },
+    {
+      "from": "home",
+      "to": "home-find",
+      "kind": "option",
+      "when": {
+        "en": "Automatic finding is on",
+        "zh": "打开了自动找字幕"
+      }
+    },
+    {
+      "from": "home",
+      "to": "other-screen",
+      "kind": "option",
+      "when": {
+        "en": "Moves the window to a second screen",
+        "zh": "把窗口移到第二块屏幕"
+      }
+    },
+    {
+      "from": "home",
+      "to": "no-shortcuts",
+      "kind": "problem",
+      "when": {
+        "en": "Another app uses Ctrl+Alt+T",
+        "zh": "别的软件占用了 Ctrl+Alt+T"
+      }
+    },
+    {
+      "from": "home",
+      "to": "loading",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Use last areas or presses Ctrl+Alt+T",
+        "zh": "点「使用上次区域」或按 Ctrl+Alt+T"
+      }
+    },
+    {
+      "from": "languages",
+      "to": "swap-blocked",
+      "kind": "problem",
+      "when": {
+        "en": "Translates into Arabic",
+        "zh": "译文选了阿拉伯语"
+      }
+    },
+    {
+      "from": "languages",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Picks a language or presses Esc",
+        "zh": "选好语言，或按 Esc"
+      }
+    },
+    {
+      "from": "swap-blocked",
+      "to": "languages",
+      "kind": "link",
+      "when": {
+        "en": "Picks another translation language",
+        "zh": "换一个译文语言"
+      }
+    },
+    {
+      "from": "home-swapped",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Swap languages again",
+        "zh": "再点一次「互换语言」"
+      }
+    },
+    {
+      "from": "home-find",
+      "to": "loading",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Start translation or presses Ctrl+Alt+R",
+        "zh": "点「开始翻译」或按 Ctrl+Alt+R"
+      }
+    },
+    {
+      "from": "other-screen",
+      "to": "box-screens",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Select subtitle area",
+        "zh": "点「选择字幕区域」"
+      }
+    },
+    {
+      "from": "other-screen",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Moves the window back",
+        "zh": "把窗口移回来"
+      }
+    },
+    {
+      "from": "no-shortcuts",
+      "to": "shortcut-taken",
+      "kind": "option",
+      "when": {
+        "en": "Opens Settings, then Shortcuts",
+        "zh": "打开「设置」里的「快捷键」"
+      }
+    },
+    {
+      "from": "shortcut-taken",
+      "to": "shortcut-set",
+      "kind": "option",
+      "when": {
+        "en": "Presses a new combination",
+        "zh": "按一个新的组合键"
+      }
+    },
+    {
+      "from": "shortcut-taken",
+      "to": "shortcuts-off",
+      "kind": "option",
+      "when": {
+        "en": "Turns the switch off",
+        "zh": "关掉开关"
+      }
+    },
+    {
+      "from": "shortcut-set",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Returns to Home",
+        "zh": "回到首页"
+      }
+    },
+    {
+      "from": "shortcuts-off",
+      "to": "no-shortcuts",
+      "kind": "link",
+      "when": {
+        "en": "Returns to Home",
+        "zh": "回到首页"
+      }
+    },
+    {
+      "from": "box-last",
+      "to": "box-draw",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Redraw",
+        "zh": "点「重新框选」"
+      }
+    },
+    {
+      "from": "box-draw",
+      "to": "box-ready",
+      "kind": "main",
+      "when": {
+        "en": "Drags across one line of subtitles",
+        "zh": "拖动框住一行字幕"
+      }
+    },
+    {
+      "from": "box-ready",
+      "to": "loading",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Confirm and start",
+        "zh": "点「确认并开始」"
+      }
+    },
+    {
+      "from": "box-last",
+      "to": "box-screens",
+      "kind": "option",
+      "when": {
+        "en": "The PC has a second screen",
+        "zh": "电脑接了两块屏幕"
+      }
+    },
+    {
+      "from": "box-last",
+      "to": "box-display-changed",
+      "kind": "problem",
+      "when": {
+        "en": "The resolution changes, then clicks Confirm and start",
+        "zh": "分辨率变了，再点「确认并开始」"
+      }
+    },
+    {
+      "from": "box-last",
+      "to": "loading",
+      "kind": "link",
+      "when": {
+        "en": "Presses Enter to use the same box",
+        "zh": "按 Enter，沿用这个框"
+      }
+    },
+    {
+      "from": "box-last",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc or clicks Exit",
+        "zh": "按 Esc 或点「退出」"
+      }
+    },
+    {
+      "from": "box-screens",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc and moves the window",
+        "zh": "按 Esc，把窗口移过去"
+      }
+    },
+    {
+      "from": "box-display-changed",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc",
+        "zh": "按 Esc"
+      }
+    },
+    {
+      "from": "box-draw",
+      "to": "box-enter",
+      "kind": "option",
+      "when": {
+        "en": "Presses Enter",
+        "zh": "按 Enter"
+      }
+    },
+    {
+      "from": "box-draw",
+      "to": "box-small",
+      "kind": "problem",
+      "when": {
+        "en": "Draws a tiny box",
+        "zh": "框得太小"
+      }
+    },
+    {
+      "from": "box-draw",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc, clicks Cancel or right-clicks",
+        "zh": "按 Esc、点「取消」或点右键"
+      }
+    },
+    {
+      "from": "box-enter",
+      "to": "loading",
+      "kind": "link",
+      "when": {
+        "en": "Presses Enter again",
+        "zh": "再按一次 Enter"
+      }
+    },
+    {
+      "from": "box-small",
+      "to": "box-ready",
+      "kind": "link",
+      "when": {
+        "en": "Drags again",
+        "zh": "重新拖一次"
+      }
+    },
+    {
+      "from": "box-ready",
+      "to": "box-edge",
+      "kind": "option",
+      "when": {
+        "en": "The subtitles are at the very bottom",
+        "zh": "字幕在屏幕最下面"
+      }
+    },
+    {
+      "from": "box-ready",
+      "to": "box-large",
+      "kind": "option",
+      "when": {
+        "en": "Draws a very large box",
+        "zh": "框得特别大"
+      }
+    },
+    {
+      "from": "box-large",
+      "to": "box-no-room",
+      "kind": "option",
+      "when": {
+        "en": "The overlay is visible in recordings",
+        "zh": "设置成了录屏时显示浮窗"
+      }
+    },
+    {
+      "from": "box-ready",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Save and exit",
+        "zh": "点「保存并退出」"
+      }
+    },
+    {
+      "from": "box-ready",
+      "to": "box-draw",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Redraw",
+        "zh": "点「重新框选」"
+      }
+    },
+    {
+      "from": "box-edge",
+      "to": "loading",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Confirm and start",
+        "zh": "点「确认并开始」"
+      }
+    },
+    {
+      "from": "box-large",
+      "to": "inside-box",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Confirm and start",
+        "zh": "点「确认并开始」"
+      }
+    },
+    {
+      "from": "box-no-room",
+      "to": "box-large",
+      "kind": "link",
+      "when": {
+        "en": "Turns the switch off",
+        "zh": "关掉开关"
+      }
+    },
+    {
+      "from": "loading",
+      "to": "started",
+      "kind": "main",
+      "when": {
+        "en": "The model is loaded",
+        "zh": "模型加载完"
+      }
+    },
+    {
+      "from": "started",
+      "to": "reading",
+      "kind": "main",
+      "when": {
+        "en": "The next subtitle appears",
+        "zh": "下一句字幕出现"
+      }
+    },
+    {
+      "from": "reading",
+      "to": "faded",
+      "kind": "main",
+      "when": {
+        "en": "The pointer stays away for four seconds",
+        "zh": "鼠标离开四秒"
+      }
+    },
+    {
+      "from": "loading",
+      "to": "last-areas",
+      "kind": "option",
+      "when": {
+        "en": "Used the last areas",
+        "zh": "用的是上次区域"
+      }
+    },
+    {
+      "from": "loading",
+      "to": "home-starting",
+      "kind": "option",
+      "when": {
+        "en": "Looks at Home",
+        "zh": "看一眼首页"
+      }
+    },
+    {
+      "from": "loading",
+      "to": "finding",
+      "kind": "option",
+      "when": {
+        "en": "Automatic finding is on",
+        "zh": "打开了自动找字幕"
+      }
+    },
+    {
+      "from": "loading",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks × on the island",
+        "zh": "点翻译岛上的 ×"
+      }
+    },
+    {
+      "from": "last-areas",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "Keeps watching",
+        "zh": "继续看"
+      }
+    },
+    {
+      "from": "home-starting",
+      "to": "started",
+      "kind": "link",
+      "when": {
+        "en": "The model is loaded",
+        "zh": "模型加载完"
+      }
+    },
+    {
+      "from": "finding",
+      "to": "found",
+      "kind": "option",
+      "when": {
+        "en": "A subtitle appears",
+        "zh": "出现字幕"
+      }
+    },
+    {
+      "from": "finding",
+      "to": "finding-slow",
+      "kind": "problem",
+      "when": {
+        "en": "30 seconds pass",
+        "zh": "过了 30 秒"
+      }
+    },
+    {
+      "from": "finding",
+      "to": "add-area",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Add a subtitle area",
+        "zh": "点「添加字幕区域」"
+      }
+    },
+    {
+      "from": "found",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "Keeps watching",
+        "zh": "继续看"
+      }
+    },
+    {
+      "from": "found",
+      "to": "finding",
+      "kind": "link",
+      "when": {
+        "en": "The film is paused, or a minute passes without a new line",
+        "zh": "影片暂停了，或者一分钟没有新字幕"
+      }
+    },
+    {
+      "from": "finding-slow",
+      "to": "found",
+      "kind": "link",
+      "when": {
+        "en": "A subtitle appears",
+        "zh": "出现字幕"
+      }
+    },
+    {
+      "from": "reading",
+      "to": "island-languages",
+      "kind": "option",
+      "when": {
+        "en": "Clicks the language pair",
+        "zh": "点语言对"
+      }
+    },
+    {
+      "from": "reading",
+      "to": "island-style",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Subtitle style",
+        "zh": "点「字幕样式」"
+      }
+    },
+    {
+      "from": "reading",
+      "to": "home-running",
+      "kind": "option",
+      "when": {
+        "en": "Looks at Home",
+        "zh": "看一眼首页"
+      }
+    },
+    {
+      "from": "reading",
+      "to": "inside-box",
+      "kind": "option",
+      "when": {
+        "en": "The area covers almost the whole screen",
+        "zh": "区域几乎占满屏幕"
+      }
+    },
+    {
+      "from": "reading",
+      "to": "engine-stopped",
+      "kind": "problem",
+      "when": {
+        "en": "The engine stops and cannot start again",
+        "zh": "引擎停了，又起不来"
+      }
+    },
+    {
+      "from": "reading",
+      "to": "farewell",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Exit translation",
+        "zh": "点「退出翻译」"
+      }
+    },
+    {
+      "from": "island-languages",
+      "to": "language-changed",
+      "kind": "option",
+      "when": {
+        "en": "Picks another translation language",
+        "zh": "换一个译文语言"
+      }
+    },
+    {
+      "from": "island-languages",
+      "to": "language-refused",
+      "kind": "problem",
+      "when": {
+        "en": "Picks Russian without its pack",
+        "zh": "选俄语，但没装字幕包"
+      }
+    },
+    {
+      "from": "island-languages",
+      "to": "reading",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc or clicks ×",
+        "zh": "按 Esc 或点 ×"
+      }
+    },
+    {
+      "from": "language-changed",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "Keeps watching",
+        "zh": "继续看"
+      }
+    },
+    {
+      "from": "language-refused",
+      "to": "home-running",
+      "kind": "link",
+      "when": {
+        "en": "Goes to the main window to stop first",
+        "zh": "先去主窗口停止翻译"
+      }
+    },
+    {
+      "from": "language-refused",
+      "to": "reading",
+      "kind": "link",
+      "when": {
+        "en": "Closes the list",
+        "zh": "关掉列表"
+      }
+    },
+    {
+      "from": "island-style",
+      "to": "reading",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc or clicks ×",
+        "zh": "按 Esc 或点 ×"
+      }
+    },
+    {
+      "from": "home-running",
+      "to": "home-stopped",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Stop translation or presses Ctrl+Alt+T",
+        "zh": "点「停止翻译」或按 Ctrl+Alt+T"
+      }
+    },
+    {
+      "from": "home-running",
+      "to": "reading",
+      "kind": "link",
+      "when": {
+        "en": "Closes the window",
+        "zh": "关掉窗口"
+      }
+    },
+    {
+      "from": "inside-box",
+      "to": "home-stopped",
+      "kind": "link",
+      "when": {
+        "en": "Presses Ctrl+Alt+T",
+        "zh": "按 Ctrl+Alt+T"
+      }
+    },
+    {
+      "from": "inside-box",
+      "to": "reading",
+      "kind": "link",
+      "when": {
+        "en": "Drags the frame smaller",
+        "zh": "把外框拖小"
+      }
+    },
+    {
+      "from": "engine-stopped",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Exit and repair, and the repair succeeds",
+        "zh": "点「退出并修复」，修好了"
+      }
+    },
+    {
+      "from": "faded",
+      "to": "island-keyboard",
+      "kind": "option",
+      "when": {
+        "en": "Clicks the translation and presses Tab",
+        "zh": "点一下译文，再按 Tab"
+      }
+    },
+    {
+      "from": "faded",
+      "to": "found-frame",
+      "kind": "option",
+      "when": {
+        "en": "Points at the translation of a found area",
+        "zh": "鼠标移到自动找到的译文上"
+      }
+    },
+    {
+      "from": "found-frame",
+      "to": "stop-finding",
+      "kind": "option",
+      "when": {
+        "en": "Shows every subtitle area and removes it, twice",
+        "zh": "显示所有区域后移除它，前后两次"
+      }
+    },
+    {
+      "from": "faded",
+      "to": "reading",
+      "kind": "link",
+      "when": {
+        "en": "Points near the area",
+        "zh": "鼠标靠近字幕区域"
+      }
+    },
+    {
+      "from": "island-keyboard",
+      "to": "farewell",
+      "kind": "link",
+      "when": {
+        "en": "Presses Enter on Exit translation",
+        "zh": "在「退出翻译」上按 Enter"
+      }
+    },
+    {
+      "from": "found-frame",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "Moves the pointer away",
+        "zh": "移开鼠标"
+      }
+    },
+    {
+      "from": "found-frame",
+      "to": "all-frames",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Show every subtitle area",
+        "zh": "点「显示所有字幕区域」"
+      }
+    },
+    {
+      "from": "stop-finding",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Stop here or ×",
+        "zh": "点「不再找」或 ×"
+      }
+    },
+    {
+      "from": "faded",
+      "to": "plate-drag",
+      "kind": "main",
+      "when": {
+        "en": "Drags the translation",
+        "zh": "拖动译文"
+      }
+    },
+    {
+      "from": "plate-drag",
+      "to": "plate-moved",
+      "kind": "main",
+      "when": {
+        "en": "Lets go",
+        "zh": "松手"
+      }
+    },
+    {
+      "from": "plate-moved",
+      "to": "quiet",
+      "kind": "main",
+      "when": {
+        "en": "A quiet scene, or the film is paused",
+        "zh": "安静的场景，或者影片暂停了"
+      }
+    },
+    {
+      "from": "plate-drag",
+      "to": "plate-keyboard",
+      "kind": "option",
+      "when": {
+        "en": "Uses the arrow keys instead",
+        "zh": "改用方向键"
+      }
+    },
+    {
+      "from": "plate-keyboard",
+      "to": "plate-moved",
+      "kind": "link",
+      "when": {
+        "en": "Lets go of the keys",
+        "zh": "松开按键"
+      }
+    },
+    {
+      "from": "plate-moved",
+      "to": "plate-reset",
+      "kind": "option",
+      "when": {
+        "en": "Clicks the reset button or double-clicks",
+        "zh": "点复位按钮，或双击译文"
+      }
+    },
+    {
+      "from": "plate-moved",
+      "to": "add-area",
+      "kind": "option",
+      "when": {
+        "en": "Other text at the top: clicks Add a subtitle area",
+        "zh": "上方也有字：点「添加字幕区域」"
+      }
+    },
+    {
+      "from": "plate-moved",
+      "to": "all-frames",
+      "kind": "option",
+      "when": {
+        "en": "Several areas: clicks Show every subtitle area",
+        "zh": "有几个区域：点「显示所有字幕区域」"
+      }
+    },
+    {
+      "from": "plate-reset",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "Keeps watching",
+        "zh": "继续看"
+      }
+    },
+    {
+      "from": "add-area",
+      "to": "two-areas",
+      "kind": "option",
+      "when": {
+        "en": "Drags across the text at the top",
+        "zh": "框住上方的字"
+      }
+    },
+    {
+      "from": "add-area",
+      "to": "add-too-small",
+      "kind": "problem",
+      "when": {
+        "en": "Draws a tiny box",
+        "zh": "框得太小"
+      }
+    },
+    {
+      "from": "add-area",
+      "to": "reading",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc",
+        "zh": "按 Esc"
+      }
+    },
+    {
+      "from": "add-too-small",
+      "to": "add-area",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Add a subtitle area again",
+        "zh": "再点一次「添加字幕区域」"
+      }
+    },
+    {
+      "from": "two-areas",
+      "to": "join-drag",
+      "kind": "option",
+      "when": {
+        "en": "Drags one translation onto the other",
+        "zh": "把一条译文拖到另一条上"
+      }
+    },
+    {
+      "from": "two-areas",
+      "to": "all-frames",
+      "kind": "link",
+      "when": {
+        "en": "Clicks the areas button",
+        "zh": "点显示所有区域的按钮"
+      }
+    },
+    {
+      "from": "join-drag",
+      "to": "joined",
+      "kind": "option",
+      "when": {
+        "en": "Lets go",
+        "zh": "松手"
+      }
+    },
+    {
+      "from": "joined",
+      "to": "two-areas",
+      "kind": "link",
+      "when": {
+        "en": "Clicks the split button",
+        "zh": "点拆开按钮"
+      }
+    },
+    {
+      "from": "all-frames",
+      "to": "six-areas",
+      "kind": "problem",
+      "when": {
+        "en": "Draws a seventh area",
+        "zh": "画第七个区域"
+      }
+    },
+    {
+      "from": "all-frames",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "Clicks the button again, or waits",
+        "zh": "再点一次按钮，或者等它淡出"
+      }
+    },
+    {
+      "from": "six-areas",
+      "to": "all-frames",
+      "kind": "link",
+      "when": {
+        "en": "Removes an area with ×",
+        "zh": "点 × 移除一个区域"
+      }
+    },
+    {
+      "from": "quiet",
+      "to": "film-moved",
+      "kind": "main",
+      "when": {
+        "en": "Opens the next film in a smaller window",
+        "zh": "用小一点的窗口放下一部"
+      }
+    },
+    {
+      "from": "film-moved",
+      "to": "area-drag",
+      "kind": "main",
+      "when": {
+        "en": "Drags the outline of the area",
+        "zh": "按住外框拖动"
+      }
+    },
+    {
+      "from": "area-drag",
+      "to": "area-fits",
+      "kind": "main",
+      "when": {
+        "en": "Lets go over the subtitles",
+        "zh": "在字幕上松手"
+      }
+    },
+    {
+      "from": "area-fits",
+      "to": "farewell",
+      "kind": "main",
+      "when": {
+        "en": "The film ends: clicks Exit translation",
+        "zh": "片子看完：点「退出翻译」"
+      }
+    },
+    {
+      "from": "quiet",
+      "to": "quiet-area",
+      "kind": "option",
+      "when": {
+        "en": "90 seconds without text",
+        "zh": "90 秒没有文字"
+      }
+    },
+    {
+      "from": "quiet",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "The next subtitle appears",
+        "zh": "下一句字幕出现"
+      }
+    },
+    {
+      "from": "quiet-area",
+      "to": "no-areas",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Remove",
+        "zh": "点「移除」"
+      }
+    },
+    {
+      "from": "quiet-area",
+      "to": "quiet",
+      "kind": "link",
+      "when": {
+        "en": "Clicks × or waits",
+        "zh": "点 ×，或者不理它"
+      }
+    },
+    {
+      "from": "film-moved",
+      "to": "video-other-screen",
+      "kind": "option",
+      "when": {
+        "en": "The video is on another screen",
+        "zh": "视频在另一块屏幕"
+      }
+    },
+    {
+      "from": "film-moved",
+      "to": "screen-changed",
+      "kind": "problem",
+      "when": {
+        "en": "A screen is unplugged, or its resolution changes",
+        "zh": "屏幕被拔掉，或分辨率变了"
+      }
+    },
+    {
+      "from": "film-moved",
+      "to": "farewell",
+      "kind": "link",
+      "when": {
+        "en": "Stops, then draws a new box",
+        "zh": "先停止，再重新框"
+      }
+    },
+    {
+      "from": "film-moved",
+      "to": "found",
+      "kind": "link",
+      "when": {
+        "en": "Automatic finding is on",
+        "zh": "打开了自动找字幕"
+      }
+    },
+    {
+      "from": "video-other-screen",
+      "to": "home-stopped",
+      "kind": "link",
+      "when": {
+        "en": "Presses Ctrl+Alt+T and starts there again",
+        "zh": "按 Ctrl+Alt+T 停止，再到那边开始"
+      }
+    },
+    {
+      "from": "screen-changed",
+      "to": "box-draw",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Select subtitle area",
+        "zh": "点「选择字幕区域」"
+      }
+    },
+    {
+      "from": "area-drag",
+      "to": "no-areas",
+      "kind": "option",
+      "when": {
+        "en": "Clicks × on the frame instead",
+        "zh": "改点外框上的 ×"
+      }
+    },
+    {
+      "from": "no-areas",
+      "to": "add-area",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Add a subtitle area",
+        "zh": "点「添加字幕区域」"
+      }
+    },
+    {
+      "from": "no-areas",
+      "to": "finding",
+      "kind": "link",
+      "when": {
+        "en": "Automatic finding is on",
+        "zh": "打开了自动找字幕"
+      }
+    },
+    {
+      "from": "farewell",
+      "to": "home-stopped",
+      "kind": "main",
+      "when": {
+        "en": "Looks at Home, still open",
+        "zh": "看一眼还开着的首页"
+      }
+    },
+    {
+      "from": "home-stopped",
+      "to": "daily-in-tray",
+      "kind": "main",
+      "when": {
+        "en": "Clicks × on the window",
+        "zh": "点窗口的 ×"
+      }
+    },
+    {
+      "from": "home-stopped",
+      "to": "tray-notice",
+      "kind": "option",
+      "when": {
+        "en": "Clicks × for the first time",
+        "zh": "第一次点窗口的 ×"
+      }
+    },
+    {
+      "from": "tray-notice",
+      "to": "daily-in-tray",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Keep running",
+        "zh": "点「留在后台」"
+      }
+    },
+    {
+      "from": "tray-notice",
+      "to": "quit",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Quit Meowcal Sub",
+        "zh": "点「退出妙影」"
+      }
+    },
+    {
+      "from": "farewell",
+      "to": "exit-stuck",
+      "kind": "problem",
+      "when": {
+        "en": "The screen capture does not stop",
+        "zh": "屏幕捕获停不下来"
+      }
+    },
+    {
+      "from": "exit-stuck",
+      "to": "farewell",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Exit translation again",
+        "zh": "再点一次「退出翻译」"
+      }
+    },
+    {
+      "from": "home-stopped",
+      "to": "box-last",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Select subtitle area for one more film",
+        "zh": "再看一部，点「选择字幕区域」"
+      }
+    },
+    {
+      "from": "daily-in-tray",
+      "to": "quit",
+      "kind": "option",
+      "when": {
+        "en": "Right-clicks the icon and clicks Quit",
+        "zh": "右键点图标，点「退出」"
+      }
+    },
+    {
+      "from": "daily-in-tray",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks the icon, or the one on the desktop",
+        "zh": "点托盘图标，或者双击桌面图标"
+      }
+    },
+    {
+      "from": "quit",
+      "to": "daily-desktop",
+      "kind": "link",
+      "when": {
+        "en": "Opens the app the next evening",
+        "zh": "第二天晚上再打开"
+      }
+    },
+    {
+      "from": "reading",
+      "to": "add-area",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Add a subtitle area",
+        "zh": "点「添加字幕区域」"
+      }
+    },
+    {
+      "from": "film-moved",
+      "to": "add-area",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Add a subtitle area",
+        "zh": "点「添加字幕区域」"
+      }
+    }
+  ]
+}

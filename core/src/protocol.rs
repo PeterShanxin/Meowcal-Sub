@@ -19,6 +19,27 @@ pub fn has_install_transfer(message: &str) -> bool {
         .is_some_and(|bytes| bytes != 0)
 }
 
+/// Optional per-frame routing for the embedded reader. Never required by API 1.
+// A pre-switch client must not request acceleration automatically.
+pub const DIRECTX_DETECTOR: &str = "ocrLayoutDirectXOptIn";
+pub const FOUR_AREA_FRAME: (u32, u32) = (1024, 150);
+
+/// Physical crops from the two-area playback checks. The caller must also
+/// check the complete active layout. Never scale the selection to qualify.
+pub fn directx_pair(a: (u32, u32), b: (u32, u32)) -> bool {
+    matches!(
+        (a, b),
+        ((960, 120 | 160), (1152, 150)) | ((1152, 150), (960, 120 | 160))
+    )
+}
+
+pub fn directx_frame(width: u32, height: u32) -> bool {
+    matches!(
+        (width, height),
+        FOUR_AREA_FRAME | (960, 120 | 160) | (1152, 150)
+    )
+}
+
 pub const READY_BUDGET: std::time::Duration = std::time::Duration::from_secs(110);
 pub const CAPABILITIES: &[&str] = &[
     "status",

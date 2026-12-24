@@ -19,6 +19,7 @@ const LAST_UPDATE_CHECK: &str = "lastUpdateCheckTimeMs";
 #[serde(rename_all = "camelCase")]
 pub enum HomeOverlayField {
     FontSize,
+    TextColor,
     LightBackground,
     PlateOpacity,
     PlateInitialPosition,
@@ -33,6 +34,7 @@ fn merge_overlay_fields(updated: &mut AppConfig, live: &AppConfig, fields: &[Hom
     for field in fields {
         match field {
             HomeOverlayField::FontSize => overlay.font_size = submitted.font_size,
+            HomeOverlayField::TextColor => overlay.text_color.clone_from(&submitted.text_color),
             HomeOverlayField::LightBackground => {
                 overlay.light_background = submitted.light_background
             }
@@ -306,6 +308,7 @@ pub(crate) fn merge_home_settings(
         updated.target_language.clone_from(&live.target_language);
     }
     updated.ui_language = live.ui_language;
+    updated.tray_explained = live.tray_explained;
     updated.translation_shortcuts = live.translation_shortcuts.clone();
     let Some(fields) = edited_overlay_fields else {
         // Direct POST /api/settings accepts a full config without Home edit metadata.

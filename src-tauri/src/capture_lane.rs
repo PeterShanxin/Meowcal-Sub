@@ -344,5 +344,30 @@ pub(crate) async fn follow_areas(
     for lane in open.into_iter().flatten() {
         lane.close().await;
     }
+    // Count the actual physical crops, including lanes whose pixels are
+    // unchanged this tick. Scans use their own copy of the unmodified mode.
+    let supported =
+        next.len() == snapshot.areas.len() && directx_layout(next.iter().map(|lane| lane.physical));
+    for lane in &mut next {
+        lane.readings.set_directx_layout(supported);
+    }
     next
 }
+
+fn directx_layout(mut crops: impl ExactSizeIterator<Item = CaptureRegion>) -> bool {
+    if crops.len() == 2 {
+        let [Some(a), Some(b)] = [crops.next(), crops.next()] else {
+            return false;
+        };
+        return meowcal_core::protocol::directx_pair(
+            (a.width as u32, a.height as u32),
+            (b.width as u32, b.height as u32),
+        );
+    }
+    let (width, height) = meowcal_core::protocol::FOUR_AREA_FRAME;
+    crops.len() == 4 && crops.all(|r| (r.width, r.height) == (width as i32, height as i32))
+}
+
+#[cfg(test)]
+#[path = "capture_lane_layout_tests.rs"]
+mod layout_tests;

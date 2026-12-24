@@ -74,6 +74,21 @@
   text-align: right;
 }
 
+.style-row .ink-choices {
+  grid-column: 2 / -1;
+}
+
+.style-row .ink-choice {
+  flex: 1;
+}
+
+.style-row .ink-sample {
+  min-width: 0;
+  height: 26px;
+  padding: 0;
+  line-height: 26px;
+}
+
 .style-plates {
   grid-column: 2 / -1;
   display: flex;

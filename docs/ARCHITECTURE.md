@@ -130,6 +130,23 @@ its capture and preprocessing pipeline, including Sub 1's frame budgets and
 line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
+The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
+requires `translation.ocr.gpuDetection` (default `false`, including upgrades).
+Sub 1 snapshots it at capture start. It does not change the translation
+device, reader profile or quality preset. The App checks the
+physical crops of all active lanes after each layout change. Only a reader
+that advertises `ocrLayoutDirectXOptIn` can receive the optional `directxLayout`
+frame hint. Only the exact mixed pair or four matching physical areas listed
+in the Core guide qualify. One session owns at most three bindings.
+The App checks CPU compatibility mode, recovery locks, translation readiness
+and the thread budget again before writing the request. Automatic CPU
+translation keeps two reader threads and GPU translation keeps four.
+Only an eligible Windows x64 or ARM64 device with a matching adapter ID
+and current memory budget can start the detector. The first detected text
+for each binding must match RTen's regions before GPU results take over. A scan never inherits the hint.
+RTen handles the first frame, changed sizes, preparation and failures. A
+worker timeout discards the binding. A late map cannot enter another frame.
+
 For a recognizer pack with script `Arab`, Core joins detections on each
 horizontal row and returns the rows in logical Unicode order. The pack
 manifest supplies the script. The language registry owns source admission.
@@ -440,6 +457,26 @@ The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#build-modes-and-user-data) maps each
 development and packaging command to the data it uses.
 
+### One running copy and the tray
+
+`tauri-plugin-single-instance` runs before any other setup. Its lock is a named
+mutex made from the Tauri identifier, so each distribution runs once and does not
+block another one. A second start asks the first to call `main_window::reveal`
+and exits. `reveal` shows, restores and focuses Home, or the setup window until
+the first setup ends. The tray uses the same function. The app releases the lock
+when it restarts or hands over to the update installer. On a normal exit it does
+so after it saves the window geometry and before it stops the engine. The browser
+development backend (`--http-only`) takes no lock.
+
+Closing Home hides it. The first close keeps it open and sends `explain-tray`,
+which opens the tray explanation in `ui/tray-notice.ts`. `trayExplained` in
+`config.json` records it before the message is sent, so a page that does not
+answer cannot hold the window open. Only the native side writes this field.
+
+The tray sends **Select Area** and **Settings** to Home as `tray-request`.
+`ui/tray-controller.ts` stops a running session, then starts one with a drawn
+area. When Home cannot start a session, the controller calls `show_main_window`.
+
 ### Interface language
 
 `AppConfig.uiLanguage` stores `system` (the default for old and new profiles),
@@ -462,7 +499,16 @@ The `appearance` preference (`{ theme, reduceMotion }`) is persisted by the app
 in `config.json` through the `AppConfig` map for unmodelled fields. The main
 window applies it and emits `ui-appearance-changed`. The overlay uses that event
 to theme the translation island. Subtitle plates use the overlay's style fields,
-including `plateOpacity`.
+including `textColor` and `plateOpacity`.
+
+`textColor` keeps the color for a dark plate. `overlay-appearance.js` owns the
+offered colors and their darker pairs for a light plate, so `lightBackground`
+can change without touching the stored color. A color edited into the file by
+hand is kept and drawn on the dark plate. `styles/plate.css` draws the card and
+the letters in the overlay and in the Subtitle style preview. It derives an
+outline around the letters from `--plate-alpha`: none at 78% and above, solid at
+0%. `subtitle-announcer.ts` speaks each new line once through a live region; the
+plates repaint on every reread and are not live regions themselves.
 
 The plate uses the committed session target. `ui/subtitle-text.ts` resolves its
 catalog tag and script for HTML language, writing direction and Windows font
@@ -502,10 +548,10 @@ identifiers and storage locations remain independent of the display name.
 | Tauri commands               | `src-tauri/src/commands.rs`                                                                                                                                                                                                                    | Thin adapters only; application services own behavior                                                                                                                                                            |
 | Browser routes               | `src-tauri/src/http_server.rs`, `http_port.rs`                                                                                                                                                                                                 | Adapter parity with supported Tauri contracts; explicit `501` for native-only behavior. `http_port.rs` owns the listening port so verification can take a free one instead of requiring 3001                     |
 | Application state            | `src-tauri/src/app_state.rs`                                                                                                                                                                                                                   | One owner for shared session state, including the session's `AreaSet` and the region/monitor/DPI invariants; holds the session's `AreaSet`                                                                       |
-| App/window lifecycle         | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                                                       | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                                             |
+| App/window lifecycle         | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `main_window.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                                                       | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                                             |
 | Persisted configuration      | `src-tauri/src/config.rs`, `capture_region.rs`, `settings_service.rs`                                                                                                                                                                          | One versioned config service owns defaults, validation, migration, and writes                                                                                                                                    |
 | Capture and OCR              | `capture/`, `capture_areas.rs` and `capture_areas/` (`AreaSet`), `capture_lane.rs`, `capture_scan.rs`, `capture_area_commands.rs`, `ocr/` (product policy), `core/src/ocr/` (native recognition), `ocr_language_packs.rs` (Windows pack setup) | Separate capture/OCR services; pipeline orchestrator owns sequencing                                                                                                                                             |
-| Subtitle lifecycle           | `subtitle_queue.rs`, `subtitle_queue/observation.rs`, `subtitle_timing.rs`                                                                                                                                                                     | One owner for cue identity, FIFO work and readable presentation                                                                                                                                                  |
+| Subtitle lifecycle           | `subtitle_queue.rs`, `subtitle_queue/{observation,reread}.rs`, `subtitle_timing.rs`                                                                                                                                                            | One owner for cue identity, FIFO work and readable presentation                                                                                                                                                  |
 | Translation eligibility      | `translation_eligibility.rs`                                                                                                                                                                                                                   | One owner for whether the pipeline judges subtitle shape; `ocr::BandFilter` and `ocr_gate` read it, neither decides it                                                                                           |
 | Translation                  | `llm/manager.rs` (selection/fallback/name table), `llm/translation_planner.rs` (context-tier progression), `llm/translation_attempt.rs` (attempt/retry state machine)                                                                          | Pipeline service owns attempts and typed outcomes; validators do not own transport                                                                                                                               |
 | Translation transport        | `core_client` and `llm/core_translation.rs` (managed HY-MT); `llm/transport_http.rs` (compatibility endpoints)                                                                                                                                 | Namespace discovery, endpoint URL assembly, and GET/POST dispatch with 404 fallback; no retry/context/validation policy                                                                                          |
@@ -888,7 +934,9 @@ Shared contracts have one owner before parallel decomposition begins:
   (with a line above the plate saying what release does) and buttons into `merge`, `split`, `pin` and `unpin` edits. `area-layout.ts`
   owns plate groups, the initial placement and the drop target for a merge;
   `plate-placement.ts` places each plate: a pinned plate where the user put it,
-  otherwise per `plateInitialPosition`. `cover` applies only when the overlay is
+  otherwise per `plateInitialPosition`. A shown plate stays on its side of the
+  area until it no longer fits there, another plate or area is in the way, the
+  area moves off its old place, or the subtitle style changes. `cover` applies only when the overlay is
   excluded from capture; otherwise it uses `below`, and an unexcluded overlay
   keeps plates out of every area's crop.
 
@@ -1052,13 +1100,23 @@ retaining stable cue confirmation and FIFO ordering.
 
 ### Cue identity and FIFO lifecycle
 
-`subtitle_queue.rs` and `subtitle_queue/observation.rs` own one identity per
-subtitle from stable OCR through translation and display.
+`subtitle_queue.rs` and its `observation` and `reread` modules own one identity
+per subtitle from stable OCR through translation and display.
 
 - **Identity key.** Whitespace is collapsed, case is ignored, trailing sentence
   punctuation is removed, curly apostrophes become `'`, and 净/凈/淨 count as one
   character. Digits, word boundaries and every other CJK character change
-  remain significant. There is no fuzzy matching.
+  remain significant.
+- **Rereading.** `subtitle_queue/reread.rs` decides whether a reading with
+  another key is still the active cue. It is when only spacing or sentence
+  punctuation differs. A gap between digits, a point, comma or colon right
+  before a digit, and a mark that ends a clause of up to five characters
+  (`No, more`) still make another line. A reading whose only new words are
+  garbled ones that resemble the words they stand for, with at least 75% of the
+  whole line in common, replaces the active cue only after such readings have
+  gone on for one second. Any other difference, including a shorter
+  reading, is a new line. The confirmation of a new cue still needs two equal
+  keys.
 - **Enqueue.** A new key becomes a cue only after two readings with that key,
   the second captured later and at most two seconds after the first, both
   eligible. The cue is enqueued with its first reading's capture time and text
@@ -1088,8 +1146,8 @@ subtitle from stable OCR through translation and display.
   clears the display; other states keep the current line.
 - **Held-cue retry.** When the active cue's result was engine warming, engine
   slow, or a recoverable engine or transport failure, the cue is enqueued again
-  once 2.5 seconds have passed, provided its source is still on screen and the
-  cue is not already queued. Deterministic output rejection is not retried.
+  with its accepted text once 2.5 seconds have passed, provided its source is
+  still on screen and the cue is not already queued. Deterministic output rejection is not retried.
 - **Invalidation.** A region change resets the queue and advances its
   generation, so late results from older work are dropped. Stop and display
   loss end the session and discard all queued work.

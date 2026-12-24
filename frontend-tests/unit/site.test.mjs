@@ -24,6 +24,10 @@ const readme = (x64 = "1.2.3", arm64 = x64) =>
   `[ARM64](${DOWNLOAD}/v${arm64}/Meowcal.Sub_${arm64}_arm64-setup.exe)\n`;
 
 const release = readSub1Release(readme());
+const HOLIDAY_SCRIPT = readFileSync(
+  new URL("../../site/assets/holiday/early.js", import.meta.url),
+  "utf8",
+);
 const PRODUCTS = ["sub1", "sub2"];
 const PAGE_IDS = Object.keys(PAGE_PATHS);
 const LOCALES = Object.keys(CONTENT);
@@ -160,9 +164,12 @@ describe.each(pages)("the $product page in $locale", ({ product, locale, html })
   });
 
   it("is complete without JavaScript, apart from the holiday decoration", () => {
-    expect(attributes(html, /<script\b([^>]*)>/gi)).toEqual([
+    const [before, after, ...more] = html.split(HOLIDAY_SCRIPT);
+    expect(more).toEqual([]);
+    expect(before).toMatch(/<script data-at="(\.\.\/)*assets\/holiday\/">\n$/);
+    expect(attributes(before + after, /<script\b([^>]*)>/gi)).toEqual([
+      expect.stringMatching(/^ data-at=/),
       ' type="application/ld+json"',
-      expect.stringMatching(/^ type="module" src="(\.\.\/)*assets\/holiday\/holiday\.js"$/),
     ]);
     expect(html).not.toMatch(/\son[a-z]+="/i);
   });
@@ -211,7 +218,7 @@ describe.each(pages)("the $product page in $locale", ({ product, locale, html })
   });
 
   it("leaves no placeholder unfilled", () => {
-    expect(html).not.toMatch(/\{\w+\}|\*\*|\]\(/);
+    expect(html.replace(HOLIDAY_SCRIPT, "")).not.toMatch(/\{\w+\}|\*\*|\]\(/);
   });
 });
 

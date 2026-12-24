@@ -53,6 +53,8 @@ pub struct AppConfig {
 
     /// Whether to minimize to system tray instead of closing
     pub minimize_to_tray: bool,
+    /// Whether the user has been told that closing the window keeps the app running
+    pub tray_explained: bool,
 
     /// Settings on disk this struct does not model, carried through rather than
     /// dropped on save (#64).
@@ -121,6 +123,9 @@ pub struct TranslationConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct OcrConfig {
+    /// Let the embedded reader use DirectX for supported multi-area layouts.
+    pub gpu_detection: bool,
+
     /// Retained only so existing settings files still deserialize; nothing reads
     /// it. Windows OCR publishes no confidence. See `ValidationStrictness`.
     #[serde(default = "default_confidence_threshold")]
@@ -317,6 +322,7 @@ impl Default for AppConfig {
             last_areas: None,
             window_preferences: WindowPreferences::default(),
             minimize_to_tray: true,
+            tray_explained: false,
             unmodelled: serde_json::Map::new(),
         }
     }
@@ -343,6 +349,7 @@ impl Default for TranslationConfig {
 impl Default for OcrConfig {
     fn default() -> Self {
         Self {
+            gpu_detection: false,
             confidence_threshold: default_confidence_threshold(),
             preprocessing_enabled: default_preprocessing_enabled(),
             grayscale: default_grayscale(),

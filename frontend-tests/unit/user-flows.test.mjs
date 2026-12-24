@@ -1,12 +1,17 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { flowProblems, mainPath, toMarkdown, toMermaid } from "../../scripts/user-flows/flow.mjs";
+import { flowProblems, toMarkdown, toMermaid } from "../../scripts/user-flows/flow.mjs";
 import { CARD, layoutFlow } from "../../scripts/user-flows/layout.mjs";
 
 const documents = new URL("../../docs/user-flows/", import.meta.url);
 const read = (file) => readFileSync(new URL(file, documents), "utf8");
-const firstRun = JSON.parse(read("first-run.json"));
+const flows = readdirSync(documents)
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => JSON.parse(read(file)));
 const text = (value) => ({ en: value, zh: value });
+
+const overlap = (a, b) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 function smallFlow(change = () => {}) {
   const flow = {
@@ -36,16 +41,42 @@ function smallFlow(change = () => {}) {
   return flow;
 }
 
-describe("the first-run flow", () => {
+describe.each(flows.map((flow) => [flow.id, flow]))("the %s flow", (id, flow) => {
   it("is valid and its document is up to date", () => {
-    expect(flowProblems(firstRun)).toEqual([]);
-    expect(read("first-run.md").replaceAll("\r\n", "\n")).toBe(toMarkdown(firstRun));
+    expect(flowProblems(flow)).toEqual([]);
+    expect(read(`${id}.md`).replaceAll("\r\n", "\n")).toBe(toMarkdown(flow));
   });
 
-  it("leads from the site to the first translated subtitle", () => {
-    const path = mainPath(firstRun);
-    expect(path[0]).toBe("site");
-    expect(path.at(-1)).toBe("first-translation");
+  it("keeps triggers clear of the cards", () => {
+    const { cards, routes } = layoutFlow(flow);
+    for (const { edge, label } of routes)
+      for (const [card, place] of Object.entries(cards))
+        expect(overlap(label, place), `${edge.from} to ${edge.to} over ${card}`).toBe(false);
+  });
+
+  it("runs every line around the pictures", () => {
+    const { cards, routes } = layoutFlow(flow);
+    const crossed = routes.flatMap(({ edge, path }) => {
+      let [x, y] = path
+        .match(/^M(\S+) ([^HV]+)/)
+        .slice(1)
+        .map(Number);
+      const lines = [...path.matchAll(/([HV])([^HV]+)/g)].map(([, direction, value]) => {
+        const [fromX, fromY] = [x, y];
+        if (direction === "H") x = Number(value);
+        else y = Number(value);
+        return {
+          x: Math.min(fromX, x),
+          y: Math.min(fromY, y),
+          width: Math.abs(x - fromX),
+          height: Math.abs(y - fromY),
+        };
+      });
+      return Object.entries(cards)
+        .filter(([, card]) => lines.some((line) => overlap(line, card)))
+        .map(([card]) => `${edge.from} to ${edge.to} behind ${card}`);
+    });
+    expect(crossed).toEqual([]);
   });
 });
 
@@ -92,27 +123,25 @@ describe("Mermaid", () => {
 });
 
 describe("the canvas layout", () => {
-  const overlap = (a, b) =>
-    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-
-  it.each([
-    ["the small flow", smallFlow()],
-    ["the first run", firstRun],
-  ])("places every card of %s in its lane without overlap", (_, flow) => {
-    const { cards, lanes, routes, width, height } = layoutFlow(flow);
-    const places = flow.nodes.map((node) => ({ ...cards[node.id], id: node.id, node }));
-    for (const place of places) {
-      const lane = lanes.find((candidate) => candidate.id === place.node.stage);
-      expect(place.width, place.id).toBe(CARD.width);
-      expect(place.y, place.id).toBeGreaterThanOrEqual(lane.y);
-      expect(place.y + place.height, place.id).toBeLessThanOrEqual(lane.y + lane.height);
-      expect(place.x + place.width, place.id).toBeLessThanOrEqual(width);
-      expect(place.y + place.height, place.id).toBeLessThanOrEqual(height);
-      for (const other of places)
-        if (other !== place) expect(overlap(place, other), `${place.id}, ${other.id}`).toBe(false);
-    }
-    expect(routes).toHaveLength(flow.edges.filter((edge) => edge.kind !== "link").length);
-  });
+  it.each([["the small flow", smallFlow()], ...flows.map((flow) => [flow.id, flow])])(
+    "places every card of %s in its lane without overlap",
+    (_, flow) => {
+      const { cards, lanes, routes, width, height } = layoutFlow(flow);
+      const places = flow.nodes.map((node) => ({ ...cards[node.id], id: node.id, node }));
+      for (const place of places) {
+        const lane = lanes.find((candidate) => candidate.id === place.node.stage);
+        expect(place.width, place.id).toBe(CARD.width);
+        expect(place.y, place.id).toBeGreaterThanOrEqual(lane.y);
+        expect(place.y + place.height, place.id).toBeLessThanOrEqual(lane.y + lane.height);
+        expect(place.x + place.width, place.id).toBeLessThanOrEqual(width);
+        expect(place.y + place.height, place.id).toBeLessThanOrEqual(height);
+        for (const other of places)
+          if (other !== place)
+            expect(overlap(place, other), `${place.id}, ${other.id}`).toBe(false);
+      }
+      expect(routes).toHaveLength(flow.edges.filter((edge) => edge.kind !== "link").length);
+    },
+  );
 
   it("places a stage that has no step on the main path", () => {
     const flow = smallFlow((draft) => {
@@ -125,12 +154,5 @@ describe("the canvas layout", () => {
     expect(cards.help.y).toBeGreaterThanOrEqual(lane.y);
     expect(cards.help.y + cards.help.height).toBeLessThanOrEqual(lane.y + lane.height);
     expect(Number.isFinite(height)).toBe(true);
-  });
-
-  it("keeps triggers clear of the cards", () => {
-    const { cards, routes } = layoutFlow(firstRun);
-    for (const { edge, label } of routes)
-      for (const [id, card] of Object.entries(cards))
-        expect(overlap(label, card), `${edge.from} to ${edge.to} over ${id}`).toBe(false);
   });
 });

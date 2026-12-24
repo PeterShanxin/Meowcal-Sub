@@ -1,5 +1,5 @@
 # Captures the user flows in docs/user-flows from the real interface and builds
-# their canvas. The result is an artifact of the run; nothing is published.
+# a canvas for each. The result is an artifact of the run; nothing is published.
 #
 # A pull request also captures the code it starts from, so the canvas shows a
 # before and an after for every screen that changes.
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   canvas:
-    name: Capture the first run
+    name: Capture the flows
     # Windows has the fonts and the Edge engine that the app uses.
     runs-on: windows-11-arm
     timeout-minutes: 30
@@ -74,16 +74,11 @@ jobs:
           # A screen that is new in this change has no earlier version to capture.
           npm run flows:capture -- --app .local/base --out .local/user-flows/before || true
 
-      - name: Build the canvas
+      - name: Build the canvases
         if: ${{ !cancelled() }}
-        run: |
-          before=()
-          if [ -f .local/user-flows/before/manifest.json ]; then
-            before=(--before .local/user-flows/before)
-          fi
-          npm run flows:build -- "${before[@]}"
+        run: npm run flows:build -- --before .local/user-flows/before
 
-      - name: Look at the canvas
+      - name: Look at the canvases
         if: ${{ !cancelled() }}
         run: node scripts/user-flows/look.mjs .local/user-flows/canvas .local/user-flows/look
 
