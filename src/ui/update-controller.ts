@@ -1,4 +1,5 @@
 import type { UiSnapshot, UpdatesApi } from "./contracts";
+import { UpdateMemory } from "./update-memory";
 import { recordCheck, updateLookup } from "./update-lookup";
 import {
   checkedStatus,
@@ -33,14 +34,9 @@ interface ActiveCheck {
   cancel(): void;
 }
 
-/**
- * Drives the update check and its apply step, and owns the one piece of state
- * that outlives a call: the update a check found, which the install then uses.
- *
- * Separate from `AppController` because the flow ends in the process exiting,
- * which is unlike every other action in the app and is worth reading on its own.
- */
 export class UpdateController {
+  private memory?: UpdateMemory;
+  private remembered = false;
   private pending: CheckedUpdate | null = null;
   private storeManaged = false;
   private portable = false;
@@ -71,7 +67,7 @@ export class UpdateController {
     this.portable = identifier === "com.meowcal.sub.portable";
     if (this.storeManaged || this.portable) {
       const appVersion = (await window.TauriBridge.appVersion?.().catch(() => null)) ?? null;
-      return { update: { kind: this.storeManaged ? "store" : "idle" }, appVersion };
+      return { update: this.restore(appVersion), appVersion };
     }
     const updates = window.TauriBridge.updates;
     if (!updates) return { update: { kind: "unsupported" }, appVersion: null };
@@ -83,7 +79,15 @@ export class UpdateController {
     } catch (error) {
       console.warn("[Meowcal] app version unavailable", error);
     }
-    return { update: { kind: "idle" }, appVersion, installedFromMsi };
+    return { update: this.restore(appVersion), appVersion, installedFromMsi };
+  }
+
+  private restore(version: string | null): UiSnapshot["update"] {
+    const channel = this.storeManaged ? "store" : this.portable ? "portable" : "installer";
+    this.memory = new UpdateMemory(version, channel);
+    const offer = this.memory.read();
+    this.remembered = offer !== null;
+    return offer ?? { kind: this.storeManaged ? "store" : "idle" };
   }
 
   async check(intent: UpdateCheckIntent = "manual"): Promise<void> {
@@ -157,7 +161,10 @@ export class UpdateController {
       }
       this.failed = false;
       this.replacePending(update);
-      this.publish({ update: checkedStatus(update) });
+      this.remembered = false;
+      const status = checkedStatus(update);
+      this.memory?.save(status);
+      this.publish({ update: status });
       recordCheck(attempt, "finished", { result: update ? "available" : "upToDate" });
     } catch (error) {
       if (attempt.cancelled || error instanceof UpdateCheckCancelled) {
@@ -174,6 +181,7 @@ export class UpdateController {
       });
       if (attempt.intent === "manual") {
         this.failed = true;
+        this.remembered = false;
         this.publish({ update: { kind: "error", step: "check", errorKind } });
       } else {
         console.warn("[Meowcal] automatic update check failed", { errorKind });
@@ -282,6 +290,10 @@ export class UpdateController {
         this.applying = false;
       }
       return;
+    }
+    if (this.remembered) {
+      this.remembered = false;
+      await this.check("manual");
     }
     const update = this.pending;
     if (this.storeManaged || this.portable) return this.openElsewhere(update);

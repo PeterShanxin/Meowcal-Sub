@@ -46,6 +46,7 @@
     "src/ui/setup-plan.ts",
     "src/ui/update-controller.ts",
     "src/ui/update-lookup.ts",
+    "src/ui/update-memory.ts",
     "src/ui/update-schedule.ts",
     "src/ui/update-state.ts",
     "src/ui/update-notes.ts",
