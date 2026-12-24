@@ -846,3 +846,23 @@ test("a settings file that cannot be written does not stop a translation", async
   await page.getByRole("button", { name: "Retry save" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+for (const check of ["hides raw start codes", "keeps start failure on Exit to Home"]) {
+  test(check, async ({ page }) => {
+    await openMain(page);
+    await page.evaluate(() => {
+      window.sessionTest.startError = "CORE_ENGINE_START_FAILED: ENGINE_START_FAILED: closed";
+    });
+    await page.locator(".home-action").click();
+    await expect.poll(() => page.evaluate(() => Boolean(window.sessionTest.selection))).toBe(true);
+    await page.evaluate(() => window.sessionTest.confirm());
+    const alert = page.locator(".toast.error");
+    await expect(alert).toBeVisible();
+    if (check.startsWith("hides")) {
+      expect(await alert.locator(".support-message-text").innerText()).not.toContain("ENGINE_START_FAILED");
+    } else {
+      await page.evaluate(() => window.sessionTest.emit("translation-exited", { returnHome: true }));
+      await expect(alert).toBeVisible({ timeout: 1000 });
+    }
+  });
+}
