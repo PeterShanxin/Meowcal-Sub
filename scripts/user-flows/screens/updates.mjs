@@ -359,22 +359,7 @@ export const screens = {
     await app.sees("Update check failed");
     return app.picture();
   },
-  "portable-two-copies": async (c) => {
-    const app = await checkedToday(c, {
-      version: NEW,
-      identifier: PORTABLE,
-      answers: {
-        get_translation_shortcuts: () => ({
-          config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
-          active: false,
-          error: "SELECT_SHORTCUT_IN_USE",
-        }),
-      },
-    });
-    await openSection(app, "Shortcuts");
-    await app.page.locator(".shortcut-note").scrollIntoViewIfNeeded();
-    return app.picture();
-  },
+  "portable-old-window": homeScreen({ version: OLD, identifier: PORTABLE, answers: used }),
 
   // The Microsoft Store version
   "store-available": aboutFound({
