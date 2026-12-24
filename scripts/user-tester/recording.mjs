@@ -91,7 +91,7 @@ function isGoodBox([x1, y1, x2, y2], line) {
   const near = [x1, y1, x2, y2].every(
     (at, index) => Math.abs(at - boxAround(line)[index]) <= (index % 2 ? NEAR : WIDE),
   );
-  return near && y1 <= line.y + 8 && y2 >= line.y + line.height - 8;
+  return near && covers({ x: x1, y: y1, width: x2 - x1, height: y2 - y1 }, line);
 }
 
 /**

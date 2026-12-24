@@ -245,6 +245,9 @@ describe("a recording", () => {
     expect(draw(x1 + 4, y1 + 5, x2 - 9, y2 + 3)).toBe(`drag:${boxAround(next).join(",")}`);
     // Through the middle of the line is not around it.
     expect(draw(x1, y1 + 24, x2, y2)).not.toBe(`drag:${boxAround(next).join(",")}`);
+    // Nor is a box that cuts off the first or the last words.
+    expect(draw(x1 + 120, y1, x2, y2)).not.toBe(`drag:${boxAround(next).join(",")}`);
+    expect(draw(x1, y1, x2 - 120, y2)).not.toBe(`drag:${boxAround(next).join(",")}`);
     expect(covers(scenarios["zh-evening"].pc.lastNight.area, next)).toBe(false);
   });
   it("moves a frame inside its outline and resizes it on the outline", () => {
