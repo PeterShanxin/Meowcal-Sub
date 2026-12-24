@@ -240,7 +240,7 @@ flowchart TB
 | `reader-download` | Downloading the reader from Home | 在首页下载识别器 | app | Home shows no percentage and no Cancel. Settings, Engine shows both. |
 | `reader-failed` | The reader cannot be downloaded | 识别器下载失败 | app | The message names both download sites. The install button stays on Home. |
 | `reader-waits` | Home waits for the reader | 首页等着装识别器 | app | Translation cannot start in this language until the reader is installed. Another language works at once. |
-| `swap-blocked` | The languages cannot be swapped | 不能互换 | app | The swap button is grey because no reader can read the translation language. Home shows the reason above the languages. |
+| `swap-blocked` | The languages cannot be swapped | 不能互换 | app | The target language has no subtitle reader. Hover over Swap languages or focus it with Tab to see why only swapping is unavailable. |
 | `settings-unreadable` | The settings did not load in time | 设置没有及时读出来 | app | The app was not ready after five seconds. The languages on the screen are defaults, not the saved ones. Home, Subtitle style and most settings stay locked. |
 | `style` | Subtitle style | 字幕样式 | app | The preview uses the translation language. The button at the end of the page restores the defaults of this page only, at once and without asking. |
 | `style-size` | Larger text | 把字调大 | app | 20 to 48 px, 28 by default. The preview changes while the slider moves. |
@@ -304,5 +304,5 @@ flowchart TB
 | `island-style` | Subtitle style on the island | 在翻译岛上改样式 | app | Size, color, background and opacity, on the real subtitle. The position is only in Subtitle style. If a change cannot be saved, nothing says so, and it is gone the next time the app opens. |
 | `island-languages` | Languages on the island | 在翻译岛上换语言 | app | A pick applies at once and is saved for Home too. The last subtitle disappears until the next one is read. If the new pair cannot be saved, the translation stops. |
 | `island-failed` | The new language cannot be read | 换的语言读不了 | app | Russian has no reader on this PC, so the old languages go on. The island has no install button. The user has to stop the translation, then install the reader on Home or in Settings, Engine. |
-| `home-running` | Home while translating | 翻译时的首页 | app | The languages are locked here. The page does not say that the island can change them. |
-| `settings-running` | Engine settings while translating | 翻译时的引擎设置 | app | Recalibrate, Check & Repair and the reader packs say to stop translation first. The other sections still work, but most changes in Translation count from the next start. |
+| `home-running` | Home while translating | 翻译时的首页 | app | Home directs you to the language pair on the translation island to change languages. |
+| `settings-running` | Engine settings while translating | 翻译时的引擎设置 | app | Recalibrate, Check & Repair and the Recognition languages heading say to stop translation first. Each pack keeps its status, size and license. The other sections still work, but most changes in Translation count from the next start. |

@@ -153,7 +153,8 @@ automatic finding is off.
 **Translate into** to search by name or language tag. Each list shows your recent
 choices first. Use the arrow keys to browse and Enter to choose. Esc or a click
 outside closes the list. **Swap languages** is available when the target is also
-a supported source. In the upcoming release, Home explains why language controls are unavailable. If the selected source needs a Windows OCR language, Home
+a supported source. In the upcoming release, hover over **Swap languages** or focus it with Tab to see why it is unavailable.
+During translation, select the language pair on the translation island to change languages. If the selected source needs a Windows OCR language, Home
 offers **Install recognition language** before you start.
 
 **Unreleased · Chinese names in search.** Search also matches each language's Simplified and Traditional Chinese name, such as 日语 or 日語, in any app language.
