@@ -57,12 +57,13 @@ function run() {
         import("./scene.js"),
         import("./site.js"),
       ]);
-      if (shown === wanted) stop = play(wanted, site, now);
+      if (shown === wanted && (site.themes ?? [wanted]).includes(wanted))
+        stop = play(wanted, site, now);
     } catch {
       // The page is complete without the theme.
     }
   }
-  check();
+  void check();
   setInterval(check, 15000);
 }
 

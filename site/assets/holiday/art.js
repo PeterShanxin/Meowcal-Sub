@@ -160,7 +160,7 @@ function brush(pen, { tone, site, time }) {
   }
   function sprite(source, left, top) {
     rows(source).forEach((row, y) =>
-      [...row].forEach((letter, x) => pixel(left + x, top + y, letter)),
+      Array.from(row).forEach((letter, x) => pixel(left + x, top + y, letter)),
     );
   }
   return { pixel, sprite };
@@ -183,7 +183,8 @@ function kitten({ pixel, sprite }, left, top, { time, eyes, startled, pose = "si
   sprite(SPRITES[pose], left, top + 9);
   sprite(HEAD, left, top);
   const mood = startled || eyes === "wide" ? EYES_WIDE : blink || eyes === "shut" ? EYES_SHUT : [];
-  for (const [y, row] of mood) [...row].forEach((letter, x) => pixel(left + x, top + y, letter));
+  for (const [y, row] of mood)
+    Array.from(row).forEach((letter, x) => pixel(left + x, top + y, letter));
 }
 
 function tree({ pixel }, left, top, time) {
@@ -266,9 +267,9 @@ function newYear(brushes, { time, date, startled, small }) {
   const { pixel } = brushes;
   const waiting = date.getMonth() === 11;
   const colours = "rByr";
-  [...String(date.getFullYear())].forEach((digit, index) => {
+  Array.from(String(date.getFullYear())).forEach((digit, index) => {
     DIGITS[digit].split(" ").forEach((row, y) =>
-      [...row].forEach((mark, x) => {
+      Array.from(row).forEach((mark, x) => {
         if (mark !== "X") return;
         for (let dy = 0; dy < scale; dy += 1) {
           for (let dx = 0; dx < scale; dx += 1) {

@@ -44,10 +44,12 @@ function linesOf(word) {
 
 export function play(theme, site, now) {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-  let stop = start(theme, site, now, still.matches);
+  // A site for getting work done asks for the still picture: nothing falls or moves.
+  const calm = () => site.still || still.matches;
+  let stop = start(theme, site, now, calm());
   const restart = () => {
     stop();
-    stop = start(theme, site, now, still.matches);
+    stop = start(theme, site, now, calm());
   };
   still.addEventListener("change", restart);
   return () => {
@@ -71,6 +73,7 @@ function start(theme, site, now, still) {
     "[data-holiday] canvas{position:absolute;left:0;top:0;transform-origin:0 0}" +
     "[data-holiday] .sky{position:fixed;z-index:-1}" +
     `[data-holiday] .on{z-index:${site.layer ?? 1}}` +
+    `[data-holiday] .spray{position:fixed;z-index:${(site.layer ?? 1) + 1};display:none}` +
     "@media print{[data-holiday]{display:none}}@media (forced-colors:active){[data-holiday]{display:none}}";
   const sky = document.createElement("canvas");
   sky.className = "sky";
@@ -78,7 +81,10 @@ function start(theme, site, now, still) {
   const scene = document.createElement("canvas");
   scene.className = "on scene";
   scene.style.display = "none";
-  layer.append(style, sky, scene);
+  // Snow off a shovel flies in front of the page, unlike what falls.
+  const spray = document.createElement("canvas");
+  spray.className = "spray";
+  layer.append(style, sky, scene, spray);
   document.body.append(layer);
 
   let tone = pageTone();
@@ -98,6 +104,10 @@ function start(theme, site, now, still) {
     height = innerHeight;
     sky.width = width;
     sky.height = height;
+    spray.width = width * ratio;
+    spray.height = height * ratio;
+    spray.style.width = `${width}px`;
+    spray.style.height = `${height}px`;
     const count = still ? 0 : Math.min(90, Math.round((width * height) / (kind.every * 1300)));
     flakes = Array.from(
       { length: count },
@@ -139,10 +149,10 @@ function start(theme, site, now, still) {
     if (!shown) return;
     const { turn = tilt(ledge.element) } = ledge;
     ledge.turn = turn;
-    const width = turn ? ledge.element.offsetWidth : box.width;
-    if (ledge.width !== width) cover(ledge, width);
+    const wide = turn ? ledge.element.offsetWidth : box.width;
+    if (ledge.width !== wide) cover(ledge, wide);
     // The top left corner, also of an element that sits at a slight angle.
-    const across = width / 2;
+    const across = wide / 2;
     const down = turn ? ledge.element.offsetHeight / 2 : box.height / 2;
     const x = box.left + box.width / 2 - across * Math.cos(turn) + down * Math.sin(turn) + scrollX;
     const y = box.top + box.height / 2 - across * Math.sin(turn) - down * Math.cos(turn) + scrollY;
@@ -160,9 +170,9 @@ function start(theme, site, now, still) {
     }
     return turn;
   }
-  function cover(ledge, width) {
+  function cover(ledge, wide) {
     const { box, element, canvas } = ledge;
-    ledge.width = width;
+    ledge.width = wide;
     const radius = Math.min(parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0, 24);
     const standing = (site.bare ? [...document.querySelectorAll(site.bare)] : [])
       .map((other) => other.getBoundingClientRect())
@@ -173,21 +183,21 @@ function start(theme, site, now, still) {
         ...standing.map((other) =>
           Math.max(0, other.left - box.left - x, box.left + x - other.right),
         ),
-        width,
+        wide,
       );
     const room = snowy ? headroom(ledge) - 3 : 0;
     ledge.pile = snowy
       ? bank({
-          width,
+          width: wide,
           radius,
           clear,
           room,
-          depth: Math.max(4, Math.min(DEEP, 9 + width * 0.045, room)),
+          depth: Math.max(4, Math.min(DEEP, 9 + wide * 0.045, room)),
         })
-      : litter({ width, radius, clear, colours: kind });
-    canvas.width = Math.ceil(width * ratio);
+      : litter({ width: wide, radius, clear, colours: kind });
+    canvas.width = Math.ceil(wide * ratio);
     canvas.height = Math.ceil(ledge.pile.tall * ratio);
-    canvas.style.width = `${width}px`;
+    canvas.style.width = `${wide}px`;
     canvas.style.height = `${ledge.pile.tall}px`;
     ledge.stale = true;
   }
@@ -216,35 +226,102 @@ function start(theme, site, now, still) {
   // ---------- shovelling ----------
   let last = null;
   let swept = -1e4; // When something was last pushed, which the kitten notices.
+  let powder = [];
   function sweep(x, y) {
-    const from = last && performance.now() - last.time < 120 ? last : { x, y };
-    last = { x, y, time: performance.now() };
-    const way = Math.max(-1, Math.min(1, (x - from.x) / 24));
+    const time = performance.now();
+    const from = last && time - last.time < 120 ? last : { x, y, speed: 0 };
+    const gone = Math.max(8, time - (from.time ?? time - 16)) / 1000;
+    // Pointers report unevenly, so the speed is taken over the last few reports.
+    const speed = from.speed + ((x - from.x) / gone - from.speed) * 0.4;
+    last = { x, y, time, speed };
     for (const ledge of ledges) {
       if (!ledge.shown) continue;
       const { box, pile } = ledge;
       if (Math.max(y, from.y) < box.top - DEEP - 8 || Math.min(y, from.y) > box.top + 12) continue;
       if (Math.max(x, from.x) < box.left - 10 || Math.min(x, from.x) > box.right + 10) continue;
-      const bits = pile.push(from.x - box.left, x - box.left, way);
+      const bits = pile.push(from.x - box.left, x - box.left, box.top - y, speed);
       ledge.stale = true;
       if (still) {
+        pile.rest();
         paint(ledge);
         continue;
       }
-      if (bits.length) swept = last.time;
+      if (bits.length) swept = time;
       for (const bit of bits) {
-        if (sparks.length > 260) break;
-        sparks.push({
-          x: box.left + bit.x,
-          y: box.top - bit.y,
-          vx: way * between(30, 190) + between(-30, 30),
-          vy: between(-150, -30),
-          life: between(0.5, 1.2),
-          tint: bit.tint,
-          size: snowy ? (1 + Math.random() * 2) | 0 : 3,
-        });
+        const place = { ...bit, x: box.left + bit.x, y: box.top - bit.y };
+        if (snowy) throwSnow(place);
+        else if (sparks.length < 260)
+          sparks.push({
+            ...place,
+            vx: Math.max(-1, Math.min(1, speed / 700)) * between(30, 190) + between(-30, 30),
+            vy: between(-150, -30),
+            life: between(0.5, 1.2),
+            size: 3,
+          });
       }
     }
+  }
+
+  const mist = spray.getContext("2d");
+  let wet = null; // The part of the spray canvas that was last drawn on.
+  function throwSnow(bit) {
+    if (powder.length > 320) return;
+    powder.push({ ...bit, age: 0, life: between(0.6, 1.1), thick: 1 });
+    // Fine powder hangs in the air behind the lumps.
+    if (Math.random() < 0.3)
+      powder.push({
+        ...bit,
+        vx: bit.vx * 0.5,
+        vy: bit.vy * 0.4,
+        size: between(9, 17),
+        age: 0,
+        life: between(0.35, 0.7),
+        thick: 0.45,
+      });
+  }
+  function drift(step) {
+    if (wet) mist.clearRect(...wet);
+    wet = null;
+    if (!powder.length) return;
+    const { lump, wisp } = spraySprites(tone);
+    const edge = [Infinity, Infinity, -Infinity, -Infinity];
+    const slow = Math.exp(-1.5 * step);
+    powder = powder.filter((bit) => {
+      const above = bit.y;
+      bit.age += step;
+      bit.vy = bit.vy * slow + (bit.thick === 1 ? 820 : 160) * step;
+      bit.vx *= slow;
+      bit.x += bit.vx * step;
+      bit.y += bit.vy * step;
+      if (bit.age > bit.life || bit.y > height + 20) return false;
+      if (bit.thick < 1 || bit.vy < 0 || bit.age < 0.12) return true;
+      // Lumps that come down on snow become part of it.
+      return !ledges.some((ledge) => {
+        const along = bit.x - ledge.box?.left;
+        if (!ledge.shown || !(along >= 0 && along < ledge.width)) return false;
+        const surface = ledge.box.top - ledge.pile.top(along);
+        if (above > surface || bit.y <= surface) return false;
+        if (ledge.pile.land(along, 0, bit.size)) ledge.stale = true;
+        return true;
+      });
+    });
+    for (const { x, y, size, age, life, thick } of powder) {
+      mist.globalAlpha = thick * Math.min(1, ((life - age) / life) * 2.2);
+      mist.drawImage(
+        thick < 1 ? wisp : lump,
+        (x - size / 2) * ratio,
+        (y - size / 2) * ratio,
+        size * ratio,
+        size * ratio,
+      );
+      edge[0] = Math.min(edge[0], x - size);
+      edge[1] = Math.min(edge[1], y - size);
+      edge[2] = Math.max(edge[2], x + size);
+      edge[3] = Math.max(edge[3], y + size);
+    }
+    const [left, top, right, bottom] = edge.map((side) => side * ratio);
+    if (powder.length) wet = [left, top, right - left, bottom - top];
+    spray.style.display = powder.length ? "block" : "none";
   }
 
   // ---------- fireworks ----------
@@ -357,7 +434,7 @@ function start(theme, site, now, still) {
     // The scene stays where it is for as long as it can.
     let next = afresh || !perch ? null : standOn(perch.spot);
     for (const spot of site.perches) next ??= standOn(spot);
-    const same = next && next.spot === perch?.spot;
+    const same = next && next.spot === perch?.spot && next.element === perch.element;
     if (!same) {
       if (perch && perch.element !== next?.element) closeRoom(perch.element);
       perch = next;
@@ -371,9 +448,6 @@ function start(theme, site, now, still) {
     }
     follow();
   }
-  // Text and controls the scene must not cover.
-  const words =
-    "h1,h2,h3,h4,p,li,dt,dd,a,button,input,textarea,label,summary,figcaption,img,video,svg";
   function standOn(spot) {
     const { on: selector, cell, x = 0.5, room = false, small = false } = spot;
     const size = sizeOf(spot);
@@ -406,8 +480,15 @@ function start(theme, site, now, still) {
       other.right > space.left &&
       other.top < space.bottom &&
       other.bottom > space.top;
+    // A drawing that reaches past the scene on every side is a backdrop, not something in it.
+    const surrounds = (other) =>
+      other.left < space.left &&
+      other.right > space.right &&
+      other.top < space.top &&
+      other.bottom > space.bottom;
     for (const word of document.querySelectorAll(WORDS)) {
       if (element.contains(word) || word.contains(element)) continue;
+      if (word.matches("svg") && surrounds(word.getBoundingClientRect())) continue;
       if (covers(word.getBoundingClientRect()) && linesOf(word).some(covers)) return null;
     }
     return { spot, element, cell, x, small };
@@ -418,7 +499,7 @@ function start(theme, site, now, still) {
     element.style.removeProperty("margin-top");
   }
   function follow() {
-    if (!perch) return;
+    if (!perch?.element.isConnected) return;
     const size = sizeOf(perch);
     const box = perch.element.getBoundingClientRect();
     const left = Math.round(box.left + (box.width - size.columns * perch.cell) * perch.x + scrollX);
@@ -456,24 +537,29 @@ function start(theme, site, now, still) {
     ledges.forEach(place);
     choosePerch(afresh);
     if (still) {
-      for (const ledge of ledges) if (ledge.shown && ledge.stale) paint(ledge);
+      for (const ledge of ledges)
+        if (ledge.shown && (ledge.pile.step(1) || ledge.stale)) paint(ledge);
       show(0);
     }
   }
   let frame = 0;
+  let busy = false; // While snow is on the move every frame counts.
   let before = 0;
   let drawn = 0;
   const tick = safely((stamp) => {
     frame = requestAnimationFrame(tick);
-    if (stamp - before < 30) return;
+    if (!busy && stamp - before < 30) return;
     const step = Math.min(0.1, (stamp - before) / 1000);
     before = stamp;
+    busy = powder.length > 0 || stamp - swept < 1500;
     for (const ledge of ledges) {
+      if (ledge.shown && ledge.pile.step(step)) ledge.stale = true;
       if (ledge.box && ledge.box.top > -400 && ledge.box.top < height + 400) place(ledge);
       else if (ledge.shown) ledge.box = ledge.element.getBoundingClientRect();
       if (ledge.shown && ledge.stale) paint(ledge);
     }
     fall(step, stamp / 1000);
+    drift(step);
     follow();
     if (perch?.seen && stamp - drawn > 110) {
       drawn = stamp;
@@ -537,6 +623,30 @@ function start(theme, site, now, still) {
   safely(resize)();
   wake();
   return end;
+}
+
+// What flies off a shovel, drawn once for light pages and once for dark ones: a lump with
+// some shade to it, and a wisp of powder without an outline.
+const flying = {};
+function spraySprites(tone) {
+  const light = tone === "light";
+  flying[tone] ??= {
+    lump: ball(light ? ["#F6F9FE", "#C3D0E8"] : ["#FFFFFF", "#E4E8EF"], [0.1, 0.7]),
+    wisp: ball(light ? ["#DDE6F5", "#E6EDF9"] : ["#FFFFFF", "#F0F2F6"], [0, 0.25]),
+  };
+  return flying[tone];
+}
+function ball([lit, shade], [near, far]) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 48;
+  const pen = canvas.getContext("2d");
+  const glow = pen.createRadialGradient(20, 18, 0, 24, 24, 24);
+  glow.addColorStop(near, lit);
+  glow.addColorStop(far, shade);
+  glow.addColorStop(1, `${shade}00`);
+  pen.fillStyle = glow;
+  pen.fillRect(0, 0, 48, 48);
+  return canvas;
 }
 
 /** Whether the page is light or dark right now, read off its own background. */
