@@ -91,6 +91,7 @@ export interface OverlayConfig {
   subtitlePlate: PlatePreferences;
   fontSize: number;
   fontFamily: string;
+  /** A preset's color for the dark plate, or any CSS color edited in by hand. */
   textColor: string;
   backgroundColor: string;
   offsetY: number;
@@ -103,6 +104,14 @@ export interface OverlayConfig {
   plateOpacity: number;
   /** Where a subtitle plate starts out, until the user drags it. */
   plateInitialPosition?: PlateInitialPosition;
+}
+
+export interface SubtitleTextColor {
+  id: string;
+  /** Color on a dark plate, and the value settings keep. */
+  onDark: string;
+  /** Its darker pair for a light plate. */
+  onLight: string;
 }
 
 /** Optional cloud name detection. The API key is kept by the OS, not here. */
@@ -282,12 +291,15 @@ declare global {
     OcrLanguageTags: {
       isOcrLanguageAvailable(installed: ReadonlySet<string>, selected: string): boolean;
     };
-    /** The subtitle text-size range, owned by `overlay-appearance.js` for both windows. */
+    /** What a subtitle style may be, owned by `overlay-appearance.js` for both windows. */
     OverlayAppearance: {
       FONT_SIZE_MIN: number;
       FONT_SIZE_MAX: number;
+      TEXT_COLORS: readonly SubtitleTextColor[];
       clampFontSize(value: number): number;
       clampPlateOpacity(value: number): number;
+      subtitleInk(style: Pick<OverlayConfig, "textColor" | "lightBackground">): string;
+      textColorOption(textColor: string): SubtitleTextColor | undefined;
     };
   }
 }

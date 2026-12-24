@@ -6,10 +6,13 @@ const {
   DEFAULT_APPEARANCE,
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
+  TEXT_COLORS,
   clampFontSize,
   clampPlateOpacity,
   hydrateAppearance,
   patchAppearance,
+  subtitleInk,
+  textColorOption,
 } = require("../../src/scripts/overlay-appearance.js");
 
 describe("overlay text size range", () => {
@@ -32,6 +35,48 @@ describe("overlay text size range", () => {
       applied: ["fontSize"],
       next: { fontSize: 20 },
     });
+  });
+});
+
+describe("subtitle text colors", () => {
+  const ink = (textColor, lightBackground) => subtitleInk({ textColor, lightBackground });
+
+  it("shows the darker pair on a light plate and the same choice back on a dark one", () => {
+    for (const { onDark, onLight } of TEXT_COLORS) {
+      expect(ink(onDark, false)).toBe(onDark);
+      expect(ink(onDark, true)).toBe(onLight);
+    }
+  });
+
+  it("starts from the look every earlier version had", () => {
+    expect(textColorOption(DEFAULT_APPEARANCE.textColor)).toBe(TEXT_COLORS[0]);
+    expect(ink("#ffffff", false)).toBe("#FFFFFF");
+    expect(ink("#ffffff", true)).toBe("#101820");
+  });
+
+  it("keeps a color edited in by hand on the dark plate only", () => {
+    expect(textColorOption("#00FF00")).toBeUndefined();
+    expect(ink("#00FF00", false)).toBe("#00FF00");
+    expect(ink("#00FF00", true)).toBe("#101820");
+  });
+
+  // The default plate over the scene that weakens it most. Below 78% the outline
+  // in plate.css takes over what the plate gives up, so this is the worst case.
+  it("keeps every color above 4.5:1 on the default plate over any scene", () => {
+    const channel = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const luminance = (rgb) =>
+      rgb.reduce((sum, v, i) => sum + channel(v / 255) * [0.2126, 0.7152, 0.0722][i], 0);
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const contrast = (a, b) => {
+      const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+      return (high + 0.05) / (low + 0.05);
+    };
+    const alpha = DEFAULT_APPEARANCE.plateOpacity / 100;
+    const over = (plate, scene) => plate.map((v) => v * alpha + scene * (1 - alpha));
+    for (const { onDark, onLight } of TEXT_COLORS) {
+      expect(contrast(rgb(onDark), over([11, 11, 11], 255))).toBeGreaterThan(4.5);
+      expect(contrast(rgb(onLight), over([245, 247, 250], 0))).toBeGreaterThan(4.5);
+    }
   });
 });
 
