@@ -189,6 +189,7 @@
   "Use a different shortcut for each action.": "请为两个操作设置不同的快捷键。",
   "The shortcut for selecting an area is already in use.": "框选区域的快捷键已被占用，请换一个。",
   "The shortcut for starting or stopping translation is already in use.": "开始或停止翻译的快捷键已被占用，请换一个。",
+  "During translation, press to focus the controls. Esc returns to the previous window.": "翻译时按此键可操作翻译岛，按 Esc 返回原窗口。",
   "Press again to stop translation.": "再按一次可停止翻译。",
   "Global shortcuts are unavailable.": "全局快捷键暂不可用。",
   "Could not save the shortcuts.": "无法保存快捷键。",
