@@ -497,11 +497,11 @@
         "zh": "展开「高级」"
       },
       "note": {
-        "en": "Picking Windows OCR here changes the profile above to Custom and adds Recognition quality. CPU only alone leaves the profile name at Automatic.",
-        "zh": "在这里选 Windows OCR，上面的方案会变成「自定义」，还会多出「识别质量」。只打开「仅使用 CPU 运行引擎」的话，方案仍然写着「自动」。"
+        "en": "Windows OCR changes the profile to Custom and adds Recognition quality. GPU acceleration for OCR starts off and only works with PP-OCRv6 in supported layouts. CPU only takes priority and keeps an Automatic profile unchanged.",
+        "zh": "选 Windows OCR 会切到「自定义」并显示「识别质量」。「GPU 文字识别加速」默认关闭，仅在 PP-OCRv6 和支持的布局下生效。「仅使用 CPU 运行引擎」优先，单独打开它不会改变「自动」方案。"
       },
       "shot": "app",
-      "code": ["src/ui/settings-view.ts", "src/ui/recognition.ts"]
+      "code": ["src/ui/settings-view.ts", "src/ui/recognition.ts", "src/ui/gpu-detection-row.ts"]
     },
     {
       "id": "recordings",

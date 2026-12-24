@@ -261,7 +261,7 @@ flowchart TB
 | `windows-language` | Windows OCR has no French yet | Windows OCR 还没有法语 | app | Compatibility needs a Windows language pack for the original subtitles. Automatic does not need one for French. |
 | `settings-uac` | Windows asks for permission | Windows 要求授权 | mockup | After Yes, a PowerShell window shows the installation and closes by itself. Home waits. |
 | `windows-failed` | The language pack is not ready | 语言包还不能用 | app | The line stays until the next try. It has other words when Windows needs a restart, or when the user said No. |
-| `advanced` | Advanced opened | 展开「高级」 | app | Picking Windows OCR here changes the profile above to Custom and adds Recognition quality. CPU only alone leaves the profile name at Automatic. |
+| `advanced` | Advanced opened | 展开「高级」 | app | Windows OCR changes the profile to Custom and adds Recognition quality. GPU acceleration for OCR starts off and only works with PP-OCRv6 in supported layouts. CPU only takes priority and keeps an Automatic profile unchanged. |
 | `recordings` | The overlay in recordings | 让录屏录到浮窗 | app | Counts from the next start. Subtitles can then no longer be placed over a subtitle area. |
 | `cloud-on` | Cloud AI for names (Beta) | 用云 AI 认名称（测试版） | app | Off by default. The line under the switch says that text leaves the PC, and no question follows. Without a saved key nothing is sent, and the page does not say so. |
 | `cloud-connected` | The key works | 密钥可用 | app | Check sends one made-up sentence. The key is kept by Windows, not in the settings file. Each provider has its own key. |
