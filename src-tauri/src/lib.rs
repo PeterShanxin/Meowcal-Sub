@@ -150,6 +150,8 @@ pub mod update_window_state;
 
 /// Windows built on first use instead of at launch
 pub mod configured_window;
+/// Bringing the main window back from the tray or another start
+pub mod main_window;
 /// System tray icon and menu
 pub mod tray;
 pub mod window_lifecycle;

@@ -176,6 +176,16 @@ fn user_editable_settings_still_come_from_the_submitted_config() {
 }
 
 #[test]
+fn a_settings_save_cannot_bring_the_tray_explanation_back() {
+    let live = AppConfig {
+        tray_explained: true,
+        ..AppConfig::default()
+    };
+    let merged = merge_app_owned_state(AppConfig::default(), None, None, &live, false, &[]);
+    assert!(merged.tray_explained);
+}
+
+#[test]
 fn stale_window_settings_cannot_replace_the_live_interface_language() {
     use crate::ui_language::UiLanguage;
     let live = AppConfig {
