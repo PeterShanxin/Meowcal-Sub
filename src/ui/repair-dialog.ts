@@ -11,7 +11,7 @@ import {
 } from "./repair-progress";
 import { languageLabel } from "./languages";
 import { errorMessage } from "./error-copy";
-import { repairStep, type RepairStep } from "./repair-next-step";
+import { repairStep, type RepairFailure, type RepairStep } from "./repair-next-step";
 
 type State =
   | "healthy"
@@ -155,12 +155,17 @@ export class RepairDialog extends LitElement {
   }
 
   /** The next step after a failure that this check could not repair. */
-  private nextStep(findings: Report[keyof typeof labels][]): RepairStep | null {
-    const failed = findings.filter((row) => row.state === "failed");
-    if (!this.stopped && !failed.length) return null;
-    return repairStep(
-      this.stopped ? [this.stopped] : failed.flatMap(({ detail }) => (detail ? [detail] : [])),
-    );
+  private nextStep(needsDownload: boolean): RepairStep | null {
+    const context = { downloading: this.downloadAttempted, needsDownload };
+    if (this.stopped) return repairStep([{ detail: this.stopped }], context);
+    const { translation, recognition, acceleration, recognitionPacks = [] } = this.report ?? {};
+    const failures = [
+      translation,
+      recognition,
+      ...recognitionPacks,
+      acceleration && { ...acceleration, optional: true },
+    ].filter((row) => row?.state === "failed");
+    return failures.length ? repairStep(failures as RepairFailure[], context) : null;
   }
 
   private reportProblem(code: string) {
@@ -178,24 +183,17 @@ export class RepairDialog extends LitElement {
     const findings = report
       ? [report.translation, report.recognition, report.acceleration, ...packs]
       : [];
-    const step = this.working ? null : this.nextStep(findings);
-    const needsDownload = report && findings.some((row) => row.state === "needsDownload");
-    // Without a reason, a failure right after a download is the download's.
+    const needsDownload = findings.some((row) => row.state === "needsDownload");
+    const step = this.working ? null : this.nextStep(needsDownload);
     const retryDownload =
-      this.downloadAttempted &&
-      (step?.retry === "download" ||
-        findings.some((row) => row.state === "failed" && !row.detail) ||
-        Boolean(this.error));
+      this.downloadAttempted && (step?.retry === "download" || Boolean(this.error));
     const needsAttention =
       report &&
       findings.some((row) =>
         ["needsLanguage", "needsDownload", "unchecked", "failed", "fallback"].includes(row.state),
       );
-    const unexplained = findings.every((row) => row.state !== "failed" || !row.detail);
     const summary =
-      retryDownload && unexplained
-        ? t("Download failed. Check your connection and try again.")
-        : (step?.text ?? t(needsAttention ? "Some components need attention." : "Check complete."));
+      step?.text ?? t(needsAttention ? "Some components need attention." : "Check complete.");
     return html`<dialog class="feedback-dialog" aria-labelledby="repair-title">
       <header class="feedback-header"><h2 id="repair-title">${t("Check & Repair")}</h2></header>
       <div class="feedback-fields">
