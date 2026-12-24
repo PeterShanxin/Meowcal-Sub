@@ -24,6 +24,9 @@ export const MIN_AREA = { width: 50, height: 24 };
 
 const bottom = (region: CaptureRegion) => region.y + region.height;
 
+export const sameRect = (a: CaptureRegion, b: CaptureRegion) =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
 /** Areas by plate, each group top to bottom, the way their lines are stacked. */
 export function plateGroups(areas: Area[]): Map<number, Area[]> {
   const groups = new Map<number, Area[]>();
