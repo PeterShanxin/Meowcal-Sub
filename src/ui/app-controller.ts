@@ -155,7 +155,7 @@ export class AppController {
       window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
         this.initialSetup.closed(event.payload),
       ),
-      this.settingsWriter.listenCaptureVisibility(this),
+      this.settingsWriter.listenOverlayEdits(this),
       window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
       this.preparation.listen(),
       this.automatic.listen(),
@@ -195,6 +195,7 @@ export class AppController {
   async setLanguage(...change: LanguageChange): Promise<void> {
     if (this.snapshot.running || this.snapshot.settingsRead === "error") return;
     const settings = applyLanguageSelection(this.snapshot.settings, ...change);
+    this.settingsWriter.noteEdit(this.snapshot.settings, settings);
     this.publish({ settings, notice: null });
     await this.settingsWriter.save(settings, false).catch(() => {});
   }
@@ -205,13 +206,15 @@ export class AppController {
       if (!this.snapshot.running) await this.start();
       return;
     }
+    if (!(await this.chooseRegion(false))) return;
     if (
-      (await this.chooseRegion(false)) &&
       !window.TauriBridge.isBrowserMode() &&
       this.snapshot.settingsSave.kind === "idle" &&
       (await this.automatic.mayPrewarm())
     )
       void this.engines.prewarm();
+    // A start saves the area with the settings. Without one, save it here.
+    void this.saveSettings(true).catch(() => {});
   }
   private async chooseRegion(startTranslation: boolean, shortcutMonitor?: Monitor) {
     if (this.disposed || this.selectionRequest || this.snapshot.running) return false;
@@ -219,19 +222,21 @@ export class AppController {
     this.selectionRequest = requestId;
     this.publish({ busy: "selecting", error: null, notice: null });
     try {
-      const args = { requestId, startTranslation, shortcutMonitor };
       const result = await window.TauriBridge.invoke<AreaSelectionOutcome>(
         "request_area_selection",
-        args,
+        { requestId, startTranslation, shortcutMonitor },
       );
       if (this.disposed) return false;
       if (result.requestId !== requestId)
         throw new Error("Area selection result did not match the request.");
+      if (result.region) this.settingsWriter.noteNames(["Subtitle area"]);
       this.publish({
         busy: "idle",
         ...(result.region ? { region: result.region, error: null, captureWarning: null } : {}),
       });
-      return result.region !== null && (!startTranslation || result.startTranslation);
+      const exits = startTranslation && !result.startTranslation;
+      if (result.region && exits) void this.saveSettings(true).catch(() => {});
+      return result.region !== null && !exits;
     } catch (error) {
       this.publish({ busy: "idle", error: errorMessage(error) });
       return false;
@@ -252,11 +257,9 @@ export class AppController {
     await installFromHome(this, pack);
   }
   async openSetup(): Promise<void> {
-    try {
-      await window.TauriBridge.invoke("open_engine_wizard");
-    } catch (error) {
-      this.publish({ error: errorMessage(error) });
-    }
+    await window.TauriBridge.invoke("open_engine_wizard").catch((error) =>
+      this.publish({ error: errorMessage(error) }),
+    );
   }
   async refresh(): Promise<void> {
     void refreshLanguageCatalog(this, true);
@@ -319,6 +322,7 @@ export class AppController {
   private async editSettings(edit: (settings: AppSettings) => void): Promise<void> {
     const settings = structuredClone(this.snapshot.settings);
     edit(settings);
+    this.settingsWriter.noteEdit(this.snapshot.settings, settings);
     this.publish({ settings });
     await this.saveSettings(true).catch(() => {});
   }
@@ -335,9 +339,6 @@ export class AppController {
   }
   async setTranslateAllOcrText(enabled: boolean): Promise<void> {
     await this.editSettings((settings) => (settings.translation.translateAllOcrText = enabled));
-  }
-  async setCpuOnly(enabled: boolean): Promise<void> {
-    await this.setRecognition({ cpuOnly: enabled });
   }
   async setNames(patch: NamesPatch): Promise<void> {
     await this.editSettings((settings) =>

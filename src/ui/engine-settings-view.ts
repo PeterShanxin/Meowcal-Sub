@@ -6,6 +6,7 @@ import { morphWidth } from "./motion";
 import type { UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import { backendUnavailablePhase } from "./home-state";
+import { cpuCompatibilityRow } from "./acceleration-row";
 import { renderAutomaticSettings } from "./automatic-settings-view";
 import type { SettingsActions } from "./settings-view";
 
@@ -95,6 +96,7 @@ export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): Te
       </div>
       <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
         ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
+        ${cpuCompatibilityRow(snapshot.settings.translation.localEngine.cpuOnly, actions.onCpuOnly)}
       </fieldset>
     </div>
     <div class="list">

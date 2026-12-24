@@ -66,6 +66,7 @@ export interface SessionRecognition {
   reason: string | null;
 }
 export interface OcrConfig {
+  gpuDetection: boolean;
   choice?: ReaderProfile | "default" | "unknown";
   confidenceThreshold: number;
   preprocessingEnabled: boolean;

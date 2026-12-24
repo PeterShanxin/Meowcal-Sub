@@ -16,7 +16,7 @@
 
 mod arabic;
 mod detect;
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(all(windows, target_pointer_width = "64"))]
 pub(crate) mod directx;
 mod image;
 mod pack;

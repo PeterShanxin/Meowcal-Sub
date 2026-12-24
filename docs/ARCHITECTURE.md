@@ -131,13 +131,19 @@ line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
 The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
-is automatic for supported Sub 1 x64 sessions unless disabled. The App checks the
+requires `translation.ocr.gpuDetection` (default `false`, including upgrades).
+Sub 1 snapshots it at capture start. It does not change the translation
+device, reader profile or quality preset. The App checks the
 physical crops of all active lanes after each layout change. Only a reader
-that advertises `ocrLayoutDirectX` can receive the optional `directxLayout`
+that advertises `ocrLayoutDirectXOptIn` can receive the optional `directxLayout`
 frame hint. Only the exact mixed pair or four matching physical areas listed
 in the Core guide qualify. One session owns at most three bindings.
-The App checks CPU preference and GPU translation readiness
-again before writing the request. A scan never inherits the hint.
+The App checks CPU compatibility mode, recovery locks, translation readiness
+and the thread budget again before writing the request. Automatic CPU
+translation keeps two reader threads and GPU translation keeps four.
+Only an eligible Windows x64 or ARM64 device with a matching adapter ID
+and current memory budget can start the detector. The first detected text
+for each binding must match RTen's regions before GPU results take over. A scan never inherits the hint.
 RTen handles the first frame, changed sizes, preparation and failures. A
 worker timeout discards the binding. A late map cannot enter another frame.
 
@@ -607,9 +613,15 @@ Shared contracts have one owner before parallel decomposition begins:
 - Configuration: Rust `config` is canonical. Frontend code may present or
   submit settings but cannot invent defaults, migrations, or readiness rules.
   Live read-modify-write saves hold the `AppState.config` lock through the
-  durable write and publication. Settings and capture updates use
-  `config_save::update_live` on blocking workers; capture state is published
-  before releasing that lock so a settings save reads the committed selection.
+  durable write and publication, on blocking workers. The settings form, the
+  selected area and the last session's areas use `config_save::apply_live`: they
+  stay in effect for this run when the file cannot be written. `save_settings`
+  then reports `SETTINGS_NOT_SAVED`, Home names the edits that are not in the
+  file, and a start goes on. Other saves use `config_save::update_live`, which
+  publishes only what was written. Every save writes the whole config, so Home
+  drops its reminder when the overlay reports `overlay-edit-saved` or a new
+  language pair. Capture state is published before releasing the lock so a
+  settings save reads the committed selection.
 - Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
   adds its `updates` surface in the main window. A command or event

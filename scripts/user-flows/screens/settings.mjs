@@ -126,13 +126,13 @@ async function unsaved(c, answers) {
     answers: {
       ...REPORT,
       save_settings: fail(
-        `Failed to save settings: Failed to replace config.json in the app data folder: ${denied} (os error 5)`,
+        `SETTINGS_NOT_SAVED: Failed to replace config.json in the app data folder: ${denied} (os error 5)`,
       ),
       ...answers,
     },
   });
   await styleSlider(app, 0).fill("40");
-  await app.sees("Changes aren’t saved. Retry to keep your settings.");
+  await app.page.locator(".toast.warning").waitFor();
   return app;
 }
 const styleSlider = (app, index) => app.page.locator(".appearance-page .slider").nth(index);
@@ -411,10 +411,10 @@ export const screens = {
   },
   "save-failed": async (c) => (await unsaved(c)).picture(),
   "start-unsaved": async (c) => {
-    const app = await unsaved(c, { fail_translation_preparation: () => true });
+    const app = await unsaved(c);
     await app.press("Home");
     await app.page.locator(".home-last-action").click();
-    await app.page.locator(".toast.error", { hasText: "config.json" }).waitFor();
+    await app.sees("Subtitles are live");
     await restPointer(app);
     return app.picture();
   },
