@@ -17,7 +17,7 @@ mod ppocr;
 mod ppocr;
 
 pub use native::NativeOcr;
-#[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+#[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
 pub(crate) use ppocr::directx::Detector;
 pub use ppocr::PpOcr;
 use serde::{Deserialize, Serialize};

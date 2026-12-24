@@ -453,14 +453,14 @@ and rollback require real Windows verification in addition to contract tests.
 
 ## Experimental DirectX subtitle detection
 
-Sub 1 uses RTen by default. **GPU acceleration for OCR** opts in to
+Sub 1 uses RTen by default. **GPU text detection** opts in to
 DirectX detection for the verified layouts below. The preference applies
 to the next capture session and does not change translation.
-CPU-only settings and GPU recovery take precedence. To disable this path for
+**Engine → CPU compatibility mode** and GPU recovery take precedence. To disable this path for
 one launch set `MEOWCAL_OCR_DIRECTX=0` in the process environment. The override does not change
 the saved preference. No provider or extra model is downloaded.
 
-A Windows x64 Core advertises `ocrLayoutDirectXOptIn` in the API 1
+Windows x64 and ARM64 builds of Core advertise `ocrLayoutDirectXOptIn` in the API 1
 `hello` response to Sub 1 unless CPU is forced. Only after that response
 may the App include `directxLayout: true` in `ocrRecognizeBgra`. Older Core
 versions reject unknown fields. Missing or false means RTen and releases any
@@ -469,7 +469,9 @@ binding on the next read. The opt-in capability replaces the unreleased
 than 250 ms of timeout budget stay on RTen.
 
 The App checks every active physical crop after an edit. It sends the hint
-only for subtitle reads with GPU translation ready in either of these layouts.
+only for subtitle reads in either of these layouts, once GPU translation
+(four reader threads) or automatic CPU translation (two) is ready. An
+explicit CPU choice, a recovery lock or a different backend suppresses it.
 
 - Two areas in either order, one 960 × 120 or 960 × 160 and one 1152 × 150.
 - Four areas of 1024 × 150 each.
@@ -478,10 +480,16 @@ A single area, automatic scans and all other layouts stay on RTen. Cached
 reads still count toward the active layout. These exact dimensions are for
 validation. Do not resize a selection to qualify.
 
-This experiment covers Windows x64 with the inbox Windows ML runtime and an
-RTX 5060 Laptop GPU selected by DirectX. It requires more than 8 GiB of
-physical RAM, at least 4 GiB available in both memory and commit, at least
-4 GiB of dedicated video memory and the embedded four-thread reader.
+The inbox Windows ML device and its model session must identify the same
+DXGI adapter. Core requires a valid DXCore hardware graphics device with
+Direct3D 12 support and rejects software and remote adapters. No GPU name
+or vendor selects the detector. More than 8 GiB of physical RAM, at least
+4 GiB available in both RAM and commit, and a 4 GiB pool are required.
+The pool is dedicated video memory on a discrete adapter and shared system
+memory on an integrated one. Each inference requires at least 1 GiB free in
+the process's local WDDM budget, including on unified memory systems.
+These checks do not predict speed or establish testing on every adapter.
+
 Other sizes and recognizer packs keep using RTen. The reader uses its normal
 preprocessing, box extraction and recognition. The worker verifies the
 embedded graph hash before changing the ONNX IR declaration in memory for
@@ -490,7 +498,10 @@ inbox compatibility.
 The first eligible read runs on the CPU. A second consecutive eligible read
 can start preparation on a background thread while RTen handles that frame.
 One worker per Windows session reuses a single model session and at most
-three bindings. A new shape uses RTen until its binding has warmed. Any
+three bindings. A new shape uses RTen until its binding has warmed.
+The worker checks output shape and probabilities. RTen supplies the result
+until a nonempty input agrees on every text rectangle for that binding.
+A mismatch retires the worker and keeps the CPU result. Any
 request for a fourth binding retires this worker. A busy slot sends
 other readers to RTen without waiting. Each request waits up to 60 ms
 for its own inference. An error or timeout retires the worker and retries

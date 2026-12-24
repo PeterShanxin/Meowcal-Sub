@@ -138,8 +138,12 @@ physical crops of all active lanes after each layout change. Only a reader
 that advertises `ocrLayoutDirectXOptIn` can receive the optional `directxLayout`
 frame hint. Only the exact mixed pair or four matching physical areas listed
 in the Core guide qualify. One session owns at most three bindings.
-The App checks CPU preference and GPU translation readiness
-again before writing the request. A scan never inherits the hint.
+The App checks CPU compatibility mode, recovery locks, translation readiness
+and the thread budget again before writing the request. Automatic CPU
+translation keeps two reader threads and GPU translation keeps four.
+Only an eligible Windows x64 or ARM64 device with a matching adapter ID
+and current memory budget can start the detector. The first detected text
+for each binding must match RTen's regions before GPU results take over. A scan never inherits the hint.
 RTen handles the first frame, changed sizes, preparation and failures. A
 worker timeout discards the binding. A late map cannot enter another frame.
 

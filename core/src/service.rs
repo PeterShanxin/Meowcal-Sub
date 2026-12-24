@@ -183,7 +183,7 @@ impl Service {
             .runtime_for_current_arch()
             .map_err(|error| Error::from(error.to_string()))?;
         let paths = HyMtInstallPaths::from_cache_root(root, &manifest, runtime);
-        #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
+        #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
         let capabilities = self.ocr.select_detector(
             &hello.client,
             hello.force_cpu,
@@ -192,7 +192,7 @@ impl Service {
         if hello.force_cpu {
             hy_mt_runtime::lock_cpu();
         }
-        #[cfg(not(all(feature = "ppocr", windows, target_arch = "x86_64")))]
+        #[cfg(not(all(feature = "ppocr", windows, target_pointer_width = "64")))]
         let capabilities = crate::protocol::capabilities();
         let result = json!({"version":CORE_VERSION,"api":API_VERSION,"capabilities":capabilities,"model":manifest.model.id,"storageRoot":paths.root});
         self.session = Some(Session {

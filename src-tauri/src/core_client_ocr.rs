@@ -129,7 +129,7 @@ fn frame_request(
     let eligible = directx_layout
         && params.engine == meowcal_core::ocr::Engine::PpOcrV6
         && params.recognizer.is_none()
-        && params.max_threads == Some(4)
+        && matches!(params.max_threads, Some(2 | 4))
         && meowcal_core::protocol::directx_frame(params.width, params.height);
     let mut request = Request::ocr(params, payload)?;
     request.directx_layout = eligible;
@@ -144,8 +144,19 @@ pub(super) fn route(mut request: Request, process: &super::Transport) -> Request
         && !process.cpu_only
         && !super::recovery::cpu_locked()
         && !super::recovering()
-        && super::cached_status()
-            .is_some_and(|s| s.ready && !s.cpu_locked && s.acceleration.as_deref() == Some("gpu"))
+        && super::cached_status().is_some_and(|s| {
+            // Automatic CPU translation shares two threads with the reader.
+            // A manual CPU choice or a safety lock always wins over opt-in.
+            s.ready
+                && !s.cpu_locked
+                && matches!(
+                    (
+                        s.acceleration.as_deref(),
+                        request.params["maxThreads"].as_u64()
+                    ),
+                    (Some("gpu"), Some(4)) | (Some("cpu"), Some(2))
+                )
+        })
     {
         request.params["directxLayout"] = true.into();
     }
@@ -154,22 +165,28 @@ pub(super) fn route(mut request: Request, process: &super::Transport) -> Request
 
 #[cfg(test)]
 #[test]
-fn directx_layout_is_sent_only_to_a_capable_reader_beside_gpu_translation() -> Result<(), String> {
+fn directx_requires_a_capable_reader_and_a_matching_ready_translation_budget() -> Result<(), String>
+{
     use crate::core_client::{
         readiness, readiness_tests::ready_test_status, tests::hold_readiness,
         transport::tests::fixture, HelloResult, OcrRecognizeParams,
     };
     let _readiness = hold_readiness();
     let previous = readiness::CACHE.lock().unwrap().status.take();
-    for (capable, cpu, layout, backend, ready, locked, enabled) in [
-        (false, false, true, "gpu", true, false, false),
-        (true, false, true, "gpu", true, false, true),
-        (true, false, false, "gpu", true, false, false),
-        (true, true, true, "gpu", true, false, false),
-        (true, false, true, "cpu", true, false, false),
-        (true, false, true, "npu", true, false, false),
-        (true, false, true, "gpu", false, false, false),
-        (true, false, true, "gpu", true, true, false),
+    for (capable, cpu, layout, backend, threads, ready, locked, enabled) in [
+        (false, false, true, "gpu", 4, true, false, false),
+        (true, false, true, "gpu", 4, true, false, true),
+        (true, false, true, "gpu", 2, true, false, false),
+        (true, false, true, "cpu", 4, true, false, false),
+        (true, false, false, "gpu", 4, true, false, false),
+        (true, true, true, "gpu", 4, true, false, false),
+        (true, false, true, "cpu", 2, true, false, true),
+        (true, false, true, "cpu", 2, true, true, false),
+        (true, true, true, "cpu", 2, true, false, false),
+        (true, false, true, "cpu", 2, false, false, false),
+        (true, false, true, "npu", 2, true, false, false),
+        (true, false, true, "gpu", 4, false, false, false),
+        (true, false, true, "gpu", 4, true, true, false),
     ] {
         let mut process = fixture("layout")?;
         process.cpu_only = cpu;
@@ -186,7 +203,7 @@ fn directx_layout_is_sent_only_to_a_capable_reader_beside_gpu_translation() -> R
         hello.configure(&mut process);
         let params = OcrRecognizeParams {
             engine: meowcal_core::ocr::Engine::PpOcrV6,
-            max_threads: Some(4),
+            max_threads: Some(threads),
             width: 1024,
             height: 150,
             stride: 4096,

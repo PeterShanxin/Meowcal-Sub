@@ -222,8 +222,8 @@ export function profileOf(settings: AppSettings): Profile | "custom" {
 }
 
 /**
- * A profile or engine pick decides the reader; CPU-only alone moves only
- * translation, so it keeps the reader the user already has.
+ * A profile or engine pick decides the reader. CPU compatibility suspends
+ * acceleration without replacing the reader or its GPU preference.
  */
 export function applyRecognition(settings: AppSettings, choice: Partial<RecognitionChoice>): void {
   if (choice.choice !== undefined || choice.engine !== undefined)

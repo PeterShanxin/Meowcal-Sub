@@ -51,15 +51,15 @@ label.list-row:has(.switch:disabled) {
   height: 13px;
 }
 
-.ocr-gpu-row {
-  anchor-name: --ocr-gpu-row;
+.acceleration-row {
+  anchor-name: --acceleration-row;
 }
 
-.ocr-gpu-row label {
+.acceleration-row label {
   cursor: pointer;
 }
 
-.ocr-gpu-help {
+.acceleration-help {
   align-items: center;
   justify-content: center;
   width: 30px;
@@ -72,14 +72,14 @@ label.list-row:has(.switch:disabled) {
   border-radius: 50%;
 }
 
-.ocr-gpu-help:is(:hover, :focus-visible) {
+.acceleration-help:is(:hover, :focus-visible) {
   color: var(--text-1);
   background: var(--surface-hover);
 }
 
-#ocr-gpu-note {
+.acceleration-row [popover] {
   position: fixed;
-  position-anchor: --ocr-gpu-row;
+  position-anchor: --acceleration-row;
   inset: auto;
   bottom: anchor(top);
   left: anchor(left);

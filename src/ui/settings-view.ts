@@ -2,7 +2,7 @@ import { t, getUiLanguage, type UiLanguage } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { LogLevel, NameCloudConfig, NamesPatch, OcrEngine, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
-import { gpuDetectionRow } from "./gpu-detection-row";
+import { gpuDetectionRow } from "./acceleration-row";
 import { isUpdateAvailable } from "./update-state";
 import { renderLogging } from "./logging-view";
 import { renderShortcutSettings, type ShortcutConfig } from "./shortcut-settings";
@@ -150,13 +150,7 @@ function renderAdvanced(snapshot: UiSnapshot, actions: SettingsActions): Templat
             <option value="windows">Windows OCR</option>
           </select>
         </label>
-        ${gpuDetectionRow(ocr.gpuDetection, actions.onGpuDetection)}
-        ${switchRow(
-          t("Run the engine on CPU only"),
-          t("Try this if translations come out garbled or your PC stalls"),
-          snapshot.settings.translation.localEngine.cpuOnly,
-          actions.onCpuOnly,
-        )}
+        ${gpuDetectionRow(ocr.gpuDetection, snapshot.settings.translation.localEngine.cpuOnly, actions.onGpuDetection)}
         ${
           ocr.engine === "windows"
             ? html`<label class="list-row">
