@@ -135,12 +135,22 @@ function start(theme, site, now, still) {
 
   // ---------- what settles ----------
   let ledges = [];
+  // In a panel that scrolls by itself things leave the view, and their snow would not.
+  function scrollsAway(element) {
+    for (
+      let each = element.parentElement;
+      each && each !== document.body;
+      each = each.parentElement
+    )
+      if (/auto|scroll/.test(getComputedStyle(each).overflowY)) return true;
+    return false;
+  }
   function findLedges() {
     const found = [...document.querySelectorAll(site.ledges)];
     let more = false;
     ledges = ledges.filter((ledge) => found.includes(ledge.element) || ledge.canvas.remove());
     for (const element of found) {
-      if (ledges.some((ledge) => ledge.element === element)) continue;
+      if (ledges.some((ledge) => ledge.element === element) || scrollsAway(element)) continue;
       const canvas = document.createElement("canvas");
       canvas.className = "on";
       layer.append(canvas);
