@@ -1,5 +1,33 @@
 # Subtitle reader admission
 
+For a focused Windows x64 CPU comparison, run the offscreen playback below
+from the repository root. Build each revision with
+`cargo build --locked --release --manifest-path core/Cargo.toml --bin meowcal-core`.
+Keep both executables in a scratch directory and run from the matching Core
+version. The scripts use Windows fonts, PowerShell and Node.
+
+```powershell
+$bench = "evals/ocr-readers/detection"
+& "$bench/playback.ps1" .\base.exe .\before.jsonl
+& "$bench/playback.ps1" .\candidate.exe .\after.jsonl
+node "$bench/compare.mjs" before.jsonl after.jsonl
+```
+
+Each run sends the four-thread embedded reader 240 ordinary and 96
+changing subtitle strips at authored 250 ms steps, as fast as Core can read
+them. The three warmups are separate. Windows process CPU time covers all
+Core threads. Its coarse ticks make the mean across a run more useful than
+individual readings. Repeat in reverse order to check drift.
+
+The comparison requires identical input hashes, at least 30% lower ordinary
+mean CPU time and at most 5% higher changing mean CPU time. Neither sequence
+may add character edits (Unicode NFC, including spaces and line breaks) or
+lose a baseline line on any read. A line matches when fewer than half its
+characters need edits. Inspect every reported text difference for missed or
+late lines, including partial reads and splits. A new line outside existing
+boxes must appear immediately. This measures raw Core output before the
+app's filters. Use the native gate below for reader admission and overlay timing.
+
 ## Preregistered second round
 
 The [forty-line runner](round2/README.md) contains the current commands,
