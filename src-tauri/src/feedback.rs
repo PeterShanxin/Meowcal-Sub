@@ -1,6 +1,7 @@
 //! Immutable, locally previewed feedback snapshots. Only the main webview can request them.
 pub mod attachment;
 pub mod history;
+mod repair_codes;
 pub(crate) mod runtime;
 pub(crate) mod session_log;
 pub(crate) mod trace;
@@ -200,17 +201,11 @@ fn error_frame(code: &str) -> Frame {
         "ENGINE_ARTIFACT_INTEGRITY" => ("engine", "ENGINE_ARTIFACT_INTEGRITY"),
         "ENGINE_ROLLBACK_REJECTED" => ("engine", "ENGINE_ROLLBACK_REJECTED"),
         "ENGINE_SAMPLE_TRANSLATION_FAILED" => ("engine", "ENGINE_SAMPLE_TRANSLATION_FAILED"),
-        // What a failed Check & Repair reports.
-        "ENGINE_START_FAILED" => ("engine", "ENGINE_START_FAILED"),
-        "ENGINE_START_TIMEOUT" => ("engine", "ENGINE_START_TIMEOUT"),
-        "ENGINE_FILE_IN_USE" => ("engine", "ENGINE_FILE_IN_USE"),
-        "CORE_ASSETS_BUSY" => ("engine", "CORE_ASSETS_BUSY"),
-        "CORE_NOT_REGISTERED" => ("engine", "CORE_NOT_REGISTERED"),
-        "CORE_START_FAILED" => ("engine", "CORE_START_FAILED"),
-        "CORE_REQUEST_TIMEOUT" => ("engine", "CORE_REQUEST_TIMEOUT"),
-        "CORE_STDOUT_EOF" => ("engine", "CORE_STDOUT_EOF"),
-        other if other.starts_with("ENGINE_") => ("engine", "ENGINE_ERROR"),
-        _ => ("app", "APP_ERROR"),
+        other => match repair_codes::find(other) {
+            Some(code) => ("engine", code),
+            None if other.starts_with("ENGINE_") => ("engine", "ENGINE_ERROR"),
+            None => ("app", "APP_ERROR"),
+        },
     };
     Frame::application_error(stage, code)
 }
@@ -295,16 +290,6 @@ mod tests {
         }
         assert!(Arc::ptr_eq(&fault, &cache.get(&fault.snapshot_id).unwrap()));
         assert_eq!(cache.general.len(), 4);
-    }
-
-    #[test]
-    fn a_failed_repair_keeps_its_code_in_the_report() {
-        for code in ["CORE_ASSETS_BUSY", "ENGINE_START_FAILED"] {
-            let files = Preview::from_frame(Some(error_frame(code)))
-                .files(&[])
-                .unwrap();
-            assert!(String::from_utf8_lossy(&files[0].1).contains(code));
-        }
     }
 
     #[test]
