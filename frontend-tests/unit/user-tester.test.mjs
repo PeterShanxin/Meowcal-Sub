@@ -5,12 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { findingProblems, summarize } from "../../scripts/user-tester/findings.mjs";
-import {
-  covers,
-  FIXED_ANSWERS,
-  NativeSide,
-  STAND_INS,
-} from "../../scripts/user-tester/native-side.mjs";
+import { FIXED_ANSWERS, NativeSide, STAND_INS } from "../../scripts/user-tester/native-side.mjs";
 import { edit, plant } from "../../scripts/user-tester/plants.mjs";
 import {
   byKeyboard,
@@ -21,7 +16,7 @@ import {
   targetKey,
   toAction,
 } from "../../scripts/user-tester/recording.mjs";
-import { DRAWN, scenarios } from "../../scripts/user-tester/scenarios.mjs";
+import { covers, DRAWN, scenarios } from "../../scripts/user-tester/scenarios.mjs";
 import { firstRunValues } from "../../scripts/user-tester/starting-state.mjs";
 import {
   act,
@@ -193,6 +188,9 @@ describe("a recording", () => {
     expect(click(agree)).toBe("key:Space");
     expect(byKeyboard(page, "drag:1,2,3,4")).toBe("key:Enter");
     expect(byKeyboard(page, "wait")).toBe("wait");
+    const box = { x: 256, y: 540, width: 768, height: 72 };
+    expect(byKeyboard({ ...page, drawn: box }, "wait")).toBe("key:ArrowDown");
+    expect(byKeyboard({ ...page, drawn: { ...box, y: 580 } }, "wait")).toBe("wait");
   });
   it("tries a few languages of a long list, and keys only for a keyboard", () => {
     const options = ["Czech", "Dutch", "Japanese"].map((name) => target(name, { role: "option" }));

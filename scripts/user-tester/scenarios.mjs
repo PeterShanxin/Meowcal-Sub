@@ -3,6 +3,15 @@
 export const SCREEN = { width: 1280, height: 720 };
 /** The box that holds every line of every film. */
 export const SUBTITLE = { x: 360, y: 610, width: 560, height: 44 };
+/** Whether an area holds the whole line, give or take its edges. */
+export function covers(area, line = SUBTITLE) {
+  return (
+    area.x <= line.x + 20 &&
+    area.y <= line.y + 6 &&
+    area.x + area.width >= line.x + line.width - 20 &&
+    area.y + area.height >= line.y + line.height - 6
+  );
+}
 /** A box around the subtitle, as a user draws it: from one corner to the other. */
 export const DRAWN = [340, 600, 940, 660];
 

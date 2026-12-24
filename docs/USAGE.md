@@ -308,6 +308,8 @@ Translation → Show overlay in recordings and streams** option changes this the
 time you start translation. When the overlay is visible there, **Over the subtitle
 area** falls back to below the area, so the original text can still be read and the app
 does not read its own output; subtitles also stay outside the subtitle areas.
+When a translation is too tall for that side, it moves to the other side and stays
+there, so short and long lines do not make it jump back and forth.
 
 **Unreleased — large selections.** If the selection leaves no room for subtitles
 and **Show overlay in recordings and streams** is on, the selector shows that
@@ -320,7 +322,7 @@ Home shows readiness through the primary button: preparation disables it and
 shows a spinner. The button reads **Start translation** with automatic finding on and
 **Select subtitle area** with it off; the selector offers **Confirm and start**,
 **Redraw**, **Save and exit**, and **Exit**. The mouse can move or resize a
-selection; arrow-key movement and resizing are not available. Home shows
+selection (unreleased: so can the arrow keys, with Shift to resize). Home shows
 **Let’s watch** when ready (unreleased: a short greeting that changes each time
 the window opens). Repair instructions
 and other actionable messages remain visible when needed.
@@ -516,6 +518,8 @@ visible. Short gaps and successful retries do not show a notice.
   translated and shown again. Two identical lines with no blank between them
   count as one subtitle. Changes in case, spacing, or final punctuation do not
   create a new subtitle; a changed word, number, or character does.
+  **Unreleased.** Spaces and most punctuation inside a line do not either, and a
+  garbled reading no longer replaces a good line unless it stays for a second.
 - **Screen changes.** Moving or resizing the video does not move a drawn area;
   drag it to the new place or remove it. Found areas are dropped and found
   again. Each area is read on its own, so a quiet area does not clear another

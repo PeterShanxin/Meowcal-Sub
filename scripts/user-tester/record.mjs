@@ -130,8 +130,8 @@ function press(screen, name) {
 const hurried = (screen) => obvious(screen, DRAWN);
 const settingLanguages = (screen) => careful(screen, DRAWN, scenario.pair);
 const skippingTours = (screen) => press(screen, words.skip) ?? settingLanguages(screen);
-// Nobody can draw a box without a mouse, so the keyboard way lets the app find the subtitle.
-const withKeys = (screen) =>
+const withKeys = (screen) => byKeyboard(screen, settingLanguages(screen));
+const findingWithKeys = (screen) =>
   byKeyboard(screen, press(screen, words.find) ?? settingLanguages(screen));
 
 /** Does what `next` says until a line is translated. Then it watches the film. */
@@ -216,7 +216,9 @@ async function hand() {
 try {
   await warmUp();
   if (values.requests) {
-    const ways = scenario.keyboard ? [withKeys] : [settingLanguages, skippingTours];
+    const ways = scenario.keyboard
+      ? [withKeys, findingWithKeys]
+      : [settingLanguages, skippingTours];
     const walks = JSON.parse(await readFile(values.requests, "utf8")).flatMap((request) =>
       ways.map((next) => [request, next]),
     );
@@ -238,7 +240,10 @@ try {
       hurried: await follow(hurried),
       careful: await follow(settingLanguages),
       skipping: await follow(skippingTours),
-      ...(scenario.keyboard && { keyboard: await follow(withKeys) }),
+      ...(scenario.keyboard && {
+        keyboard: await follow(withKeys),
+        keyboardFinding: await follow(findingWithKeys),
+      }),
     };
   }
   await Promise.all(Array.from({ length: HANDS }, hand));

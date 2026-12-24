@@ -72,14 +72,13 @@ export function placeDefaultSubtitle(
   captureExcluded: boolean,
 ): CaptureRegion | null {
   const outside = outsideCapture(desired, crops, viewport, scale);
-  if (outside || !captureExcluded) return outside;
+  return outside || !captureExcluded ? outside : insideRegion(desired, crops[0], viewport);
+}
 
-  const region = crops[0];
-  return clampPin(
-    { x: region.x, y: region.y + region.height - desired.height - 16 },
-    desired,
-    viewport,
-  );
+/** Over the bottom of `region`, for a plate that has no room outside it. */
+export function insideRegion(plate: Size, region: CaptureRegion, viewport: Size): CaptureRegion {
+  const y = region.y + region.height - plate.height - 16;
+  return clampPin({ x: region.x, y }, plate, viewport);
 }
 
 export function resetCrossesRegion(

@@ -147,7 +147,9 @@ export function readScreen() {
   const heading = ["dialog[open] h2", "h1"]
     .flatMap((selector) => [...document.querySelectorAll(selector)])
     .find((element) => shown(element) && inside(element.getBoundingClientRect()));
+  const drawn = document.querySelector("#selection-box.has-selection");
   return {
+    drawn: drawn ? rect(drawn.getBoundingClientRect()) : null,
     heading: tidy(heading?.textContent),
     state: document.querySelector("#translation-island")?.dataset.state ?? "",
     phase: document.body.dataset.phase ?? "",

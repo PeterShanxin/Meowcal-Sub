@@ -443,6 +443,7 @@ export class Desktop {
         read.scroll,
         read.targets.map(({ at, box, ...rest }) => (void at, void box, rest)),
         read.texts.map(({ text }) => text),
+        read.drawn,
       ]),
     };
     const id = createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 12);
@@ -462,6 +463,7 @@ export class Desktop {
       canScroll: read?.canScroll ?? { up: false, down: false },
       waiting: Boolean(native.job || this.native.session),
       selecting: front === "selector",
+      drawn: read?.drawn ?? null,
       goal: native.goal,
       subtitle: this.native.subtitle(),
     };

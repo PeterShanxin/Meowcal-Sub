@@ -37,7 +37,7 @@
 /// Ordinary intra-word punctuation is excluded on purpose: an apostrophe in
 /// `isn't`, a hyphen in `well-meaning` and a period in `U.S.` are all real, and
 /// flagging them would score correct English worse than mangled English.
-fn is_impossible_inside_a_word(ch: char) -> bool {
+pub(crate) fn is_impossible_inside_a_word(ch: char) -> bool {
     matches!(
         ch,
         '€' | '£'
@@ -90,7 +90,7 @@ fn is_impossible_inside_a_word(ch: char) -> bool {
 /// leading `@` this rule cannot see, but it also catches `iOS`, `macOS`, `eSIM`
 /// and `mRNA`, and any all-caps line where OCR read an `I` as `l`. Those are
 /// ordinary subtitle text, and losing one costs the whole line permanently.
-fn is_garbled(token: &str) -> bool {
+pub(crate) fn is_garbled(token: &str) -> bool {
     let chars: Vec<char> = token.chars().collect();
     if chars
         .iter()
