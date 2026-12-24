@@ -36,9 +36,7 @@ for (const [position, y] of Object.entries({ top: 12, middle: 330, bottom: 648 }
         return getComputedStyle(element).opacity;
       });
       expect(opacity).toBe("0");
-      await expect(page.locator(".island-face:not([inert])")).toContainText(
-        "Waiting for subtitles",
-      );
+      await expect(page.locator("#translation-island")).toHaveAttribute("data-state", "waiting");
       await page.evaluate(() => {
         window.overlayTest.emit("subtitle-activity", {
           sessionId: 1,
