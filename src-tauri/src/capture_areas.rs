@@ -53,6 +53,8 @@ pub struct Area {
     pub region: CaptureRegion,
     pub origin: AreaOrigin,
     pub plate: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plate_position: Option<crate::overlay::settings::PlatePosition>,
 }
 
 /// Where the user dragged a plate, in the overlay's logical pixels.
@@ -174,6 +176,7 @@ impl AreaSet {
                     region,
                     origin: AreaOrigin::Drawn,
                     plate,
+                    plate_position: None,
                 });
             }
         }
@@ -312,6 +315,7 @@ impl AreaSet {
             region,
             origin,
             plate: self.next_id,
+            plate_position: None,
         });
         self.revision += 1;
         self.next_id

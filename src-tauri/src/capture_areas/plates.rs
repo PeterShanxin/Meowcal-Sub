@@ -3,6 +3,34 @@
 use super::{AreaError, AreaId, AreaSet, PlatePin};
 
 impl AreaSet {
+    /// Move one drawn area and release its plate in the same snapshot.
+    pub fn redraw(
+        &mut self,
+        id: AreaId,
+        region: crate::config::CaptureRegion,
+    ) -> Result<(), AreaError> {
+        let index = self.index(id)?;
+        let area = self.areas[index];
+        if self.auto_find || area.origin != super::AreaOrigin::Drawn {
+            return Err(AreaError::Invalid);
+        }
+        self.adjust(id, region)?;
+        // A shared plate and its pin still belong to the other subtitles.
+        if self
+            .areas
+            .iter()
+            .any(|other| other.id != id && other.plate == area.plate)
+        {
+            self.next_id += 1;
+            self.areas[index].plate = self.next_id;
+        } else {
+            self.pins.retain(|pin| pin.plate != area.plate);
+        }
+        self.areas[index].plate_position = Some(crate::overlay::settings::PlatePosition::Below);
+        self.revision += 1;
+        Ok(())
+    }
+
     /// Whether the user gave this area's plate a place or merged it. Such an
     /// area is not retired behind their back.
     pub fn is_kept(&self, id: AreaId) -> bool {
