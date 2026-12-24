@@ -785,7 +785,10 @@ Shared contracts have one owner before parallel decomposition begins:
   `dismiss_preparation_failure(requestId)`. Home retains the original error.
   After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
   of the current region and face under the same lock, including the session ID
-  and languages for a running capture. A page that already received live visibility
+  and languages for a running capture. For a current session the snapshot also
+  includes an active or failed engine recovery, never `ready`. The island applies
+  it after restoring the session and buffered lines, with the usual one-second
+  delay for active recovery. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
 - During a session, `engine-recovery` sends the overlay the session ID and

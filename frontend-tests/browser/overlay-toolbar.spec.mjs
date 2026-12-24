@@ -963,3 +963,47 @@ test("recovery without a subtitle announces once and gives way to repair", async
   await expect(island.getByRole("alert")).toHaveText("Translation engine stopped.");
   await expect(island.getByRole("button", { name: "Exit and repair" })).toBeVisible();
 });
+
+for (const [recovery, expected] of [
+  ["engine_recovering", "recovering"],
+  ["engine_recovery_failed", "engineStopped"],
+  [undefined, "waiting"],
+]) {
+  test(`reload restores the current engine status (${expected}) without a cue`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await openOverlay(page);
+    await page.evaluate((recovery) => {
+      sessionStorage.setItem(
+        "overlayReplay",
+        JSON.stringify({
+          snapshot: {
+            event: "overlay-session-started",
+            payload: {
+              sessionId: 9,
+              sourceLanguage: "ja-JP",
+              targetLanguage: "zh-CN",
+              ocrEngine: "ppOcrV6",
+              recovery,
+            },
+            areas: window.overlayTest.snapshot,
+          },
+        }),
+      );
+    }, recovery);
+    await page.reload();
+    const island = page.locator("#translation-island");
+    await expect(island).toBeVisible();
+    await page.evaluate(() => {
+      window.overlayTest.emit("engine-recovery", { sessionId: 8, state: "engine_recovery_failed" });
+      window.overlayTest.emit("engine-recovery", { sessionId: 8, state: "ready" });
+    });
+    if (expected === "recovering") {
+      await page.clock.runFor(500);
+      expect(await island.getAttribute("data-state")).toBe("started");
+    }
+    await page.clock.runFor(2600);
+    expect(await island.getAttribute("data-state")).toBe(expected);
+  });
+}

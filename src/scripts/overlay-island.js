@@ -322,7 +322,6 @@ export async function setupIsland({
     },
     "session-languages-changed": changedLanguages,
     "capture-area-suggestion": (p) => model.suggest(p, performance.now()),
-    "engine-recovery": (p) => model.engine(p, render),
     "capture-status": (p) => model.capture(p.isError, p.sessionId, p.faultCode),
     "subtitle-activity": (p) => model.activity(p),
     "translation-interrupted": (p) => {
@@ -352,14 +351,17 @@ export async function setupIsland({
   window.addEventListener("pagehide", unsubscribe, { once: true });
   return {
     connectSession({ visibility, paintLine, restoreAreas }) {
-      return listenOverlaySession(bridge.event, visibility, paintLine, (snapshot) => {
-        restoreAreas(snapshot.areas);
+      const restore = ({ event, payload, areas, interrupted }) => {
+        restoreAreas(areas);
         void visibility(true).catch(console.warn);
-        const { event, payload } = snapshot;
         if (event === "overlay-preparation-failed")
           model.prepare(payload.requestId, performance.now());
         handlers[event](payload);
-        if (snapshot.interrupted) model.interrupt(payload.sessionId);
+        if (interrupted) model.interrupt(payload.sessionId);
+        render();
+      };
+      return listenOverlaySession(bridge.event, visibility, paintLine, restore, (event) => {
+        model.engine(event, render);
         render();
       });
     },
