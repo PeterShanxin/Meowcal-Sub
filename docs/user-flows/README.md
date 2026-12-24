@@ -8,6 +8,7 @@ user does.
 | --- | --- | --- | --- |
 | First run | The first translated subtitle | [`first-run.json`](first-run.json) | [`first-run.md`](first-run.md) |
 | Daily use | Two films watched, and the app put away | [`daily-use.json`](daily-use.json) | [`daily-use.md`](daily-use.md) |
+| Trouble and feedback | A report that the makers received | [`trouble.json`](trouble.json) | [`trouble.md`](trouble.md) |
 
 The data file is the source. The chart is generated from it. The canvas is a web
 page that shows the same flow with a picture of every screen. You can move it,
