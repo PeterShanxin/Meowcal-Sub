@@ -19,7 +19,8 @@
   //
   // Packages are fetched by `download_update` rather than the plugin's own
   // download, which applies the check's timeout to the whole transfer.
-  // `download_update` resumes a dropped connection where it stopped.
+  // `download_update` resumes a dropped connection where it stopped, and goes
+  // on from what the other source or an earlier try left.
   const updater = () => window.__TAURI__?.updater;
   const bridge = window.TauriBridge;
   if (!bridge?.isTauri || !updater()) {
@@ -37,35 +38,39 @@
     onEvent.onmessage = onProgress;
     return core().invoke("download_update", { rid: update.rid, onEvent });
   };
-  const pendingUpdate = (update, timeout, fromMirror) => ({
-    version: update.version,
-    notes: update.body || null,
-    install: async (onProgress) => {
-      let source = update;
-      let packageRid;
-      try {
-        packageRid = await download(update, onProgress);
-      } catch (downloadError) {
-        if (fromMirror) {
-          throw downloadError;
-        }
-        // Only the version the user agreed to install may come from
-        // the mirror; anything else keeps the GitHub failure.
-        const mirrored = await checkMirror(timeout).catch(() => null);
-        if (!mirrored || mirrored.version !== update.version) {
-          await mirrored?.close().catch(() => {});
-          throw downloadError;
-        }
-        source = mirrored;
-        packageRid = await download(mirrored, onProgress).catch(async (mirrorError) => {
-          await mirrored.close().catch(() => {});
-          throw mirrorError;
+  const pendingUpdate = (update, timeout, fromMirror) => {
+    // Kept after a failed download, so that the next try starts at the mirror.
+    let mirrored = null;
+    // Only the version the user agreed to install may come from the mirror.
+    const findMirrored = async () => {
+      const found = fromMirror ? null : await checkMirror(timeout).catch(() => null);
+      if (!found || found.version === update.version) return found;
+      await found.close().catch(() => {});
+      return null;
+    };
+    return {
+      version: update.version,
+      notes: update.body || null,
+      install: async (onProgress) => {
+        let source = mirrored ?? update;
+        const packageRid = await download(source, onProgress).catch(async (error) => {
+          if (source === mirrored) {
+            source = update;
+          } else {
+            mirrored = await findMirrored();
+            if (!mirrored) throw error;
+            source = mirrored;
+          }
+          return download(source, onProgress);
         });
-      }
-      return core().invoke("install_update", { rid: source.rid, packageRid });
-    },
-    close: () => update.close(),
-  });
+        return core().invoke("install_update", { rid: source.rid, packageRid });
+      },
+      close: async () => {
+        await mirrored?.close().catch(() => {});
+        await update.close();
+      },
+    };
+  };
   bridge.updates = {
     currentVersion: () => window.__TAURI__.app.getVersion(),
     check: async (options) => {

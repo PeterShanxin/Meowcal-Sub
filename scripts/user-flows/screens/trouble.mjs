@@ -663,14 +663,15 @@ export const screens = {
     const app = await atSettings(c, "Translation", {
       answers: {
         save_settings: fail(
-          "Failed to save settings: config.json became readable again, so this session's fallback copy was not written over it",
+          "SETTINGS_NOT_SAVED: config.json became readable again, so this session's fallback copy was not written over it",
         ),
       },
     });
     const changed = app.page.getByRole("switch", { name: app.say("Translate any text") });
     await changed.click();
     await changed.evaluate((el) => el.scrollIntoView({ block: "center" }));
-    return errorToast(app);
+    await app.page.locator(".toast.warning").waitFor();
+    return app.picture();
   },
   "setup-failed": async (c) => {
     const error =

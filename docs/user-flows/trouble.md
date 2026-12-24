@@ -146,6 +146,7 @@ flowchart TB
   repair_fixed -->|"Clicks Close"| home_again
   repair_accel -->|"Clicks Install acceleration, and it checks again"| repair_running
   repair_accel -->|"Clicks Close"| home_again
+  repair_problem -->|"Clicks Report this problem"| feedback_error
   repair_problem -->|"Clicks Technical details"| repair_details
   repair_problem -.->|"Files must be replaced, but another copy is open"| repair_busy
   repair_problem -.->|"Core’s file is gone"| repair_no_core
@@ -251,20 +252,20 @@ flowchart TB
 | `repair-accel` | Acceleration can be installed | 可以装加速组件 | app | Only on some Snapdragon PCs. Translation works without it. |
 | `repair-download` | Files must be downloaded | 需要下载文件 | app | The model or the engine is missing or damaged, and this PC has no good copy. The page does not say how large the download is. |
 | `repair-downloading` | Downloading the files | 正在下载 | app | There is no cancel button. Close hides the window, and the download goes on. |
-| `repair-download-failed` | The download fails | 下载失败 | app | Retry download continues from the part that has already arrived. The reason is under Technical details. The same text also appears when the download worked, but the engine still does not start. |
+| `repair-download-failed` | The download fails | 下载失败 | app | The text names the download sources. Retry download continues from the part that has already arrived. |
 | `repair-language` | Windows needs a language | 缺 Windows 语言包 | app | Only when Windows OCR reads the subtitles. Windows asks for permission first. |
 | `repair-language-failed` | The language is not installed | 语言包没装上 | app | The user said No to Windows, or closed the installer. Some installs also need a restart of Windows first. The message then says so. |
-| `repair-problem` | A problem remains | 问题还在 | app | The files are fine, but the engine still does not start. The window has Try again and Close, and no way to feedback. |
+| `repair-problem` | A problem remains | 问题还在 | app | The files are fine, but the engine still does not start. The line above the list says what to do: restart the PC and check again. Report this problem opens the feedback form with the diagnostics, and nothing is sent before the user sends it. |
 | `repair-details` | Technical details opened | 展开技术详情 | app | The exact error, in English. There is no copy button here. |
-| `repair-busy` | Another copy uses the engine | 另一个妙影占用了引擎 | app | The app can be opened twice. While the other copy uses the engine, the files cannot be replaced. The check waits 10 seconds, then gives up. The reason is only in the English details. |
-| `repair-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | For example, an antivirus removed it. Neither the check nor Try again can bring it back. The app must be installed again, and this window does not say so. |
+| `repair-busy` | Another copy uses the engine | 另一个妙影占用了引擎 | app | The installed and the portable version can be open together, and they share the engine. While the other one uses it, the files cannot be replaced. The check waits 10 seconds, then says to close the other app. |
+| `repair-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | For example, an antivirus removed it. A check cannot bring it back, so the window says to install the app again and has no Try again. |
 | `home-again` | Home looks normal | 首页看起来正常 | app | Home checks only that the engine’s files are there. It does not say that the last check failed. |
 | `settings-engine` | Check & Repair in Settings | 设置里的「检查与修复」 | app | The same check can be started here at any time when nothing is being translated. |
 | `home-needs-repair` | Engine files are missing | 引擎文件不见了 | app | The model or the engine was deleted. Settings are kept. Report error is under the main button. |
 | `home-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | The page is the same, but the two language fields show codes such as ja-JP and cannot be opened. No text says that the app must be installed again. |
 | `settings-unreadable` | Settings cannot be read | 读不到设置 | app | The app did not get its settings within 5 seconds. Until they are read, translation cannot start. The two languages shown are the defaults, not the user’s own. |
 | `settings-restored` | A damaged settings file is replaced | 设置文件坏了，自动换回备份 | none | The app puts back its last good copy and keeps the damaged file beside it. If there is no good copy, the settings return to their defaults. The app says nothing in either case. |
-| `settings-unsaved` | A change is not saved | 改动没保存 | app | The page shows the new value, but the app keeps the old one. While saving fails, translation cannot start either. If the settings file was locked when the app started, only opening the app again helps. |
+| `settings-unsaved` | A change is not saved | 改动没保存 | app | The message names the change. The new value is in use now, and translation starts with it, but it can be gone after the app closes. If the settings file was locked when the app started, only opening the app again helps. |
 | `setup-failed` | Setup stops, details copied | 重新设置失败，已复制详情 | app | Setup is the only place with Copy details. The copy holds the code and the exact error, ready to paste into feedback. |
 | `start-failed` | Translation cannot start | 还是开始不了 | app | The island shows the engine’s own error in English. The same happens when the engine is not ready within 90 seconds. The only button leads to Home, not to the repair. |
 | `start-damaged` | The engine’s files are damaged | 引擎文件损坏 | app | For this cause the island has a plain sentence, and its button opens the repair. |

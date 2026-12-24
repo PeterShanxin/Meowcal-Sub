@@ -100,7 +100,7 @@ describe("SettingsWriter", () => {
     vi.stubGlobal("window", { TauriBridge: { invoke, event: { listen } } });
     const writer = new SettingsWriter(() => {});
     let snapshot = { settings: structuredClone(defaultSettings) } as UiSnapshot;
-    await writer.listenCaptureVisibility({
+    await writer.listenOverlayEdits({
       current: () => snapshot,
       publish: (patch) => (snapshot = { ...snapshot, ...patch }),
     });
@@ -199,7 +199,7 @@ describe("SettingsWriter", () => {
       targetLanguage: "en-US",
       uiLanguage: "zh-CN",
     });
-    expect(states.at(-1)).toEqual({ kind: "error", message: "settings locked" });
+    expect(states.at(-1)).toMatchObject({ kind: "error", message: "settings locked" });
     await writer.retry(); // Only the explicit Retry action retries the other failed edit.
     expect(invoke.mock.calls.at(-1)?.[0]).toBe("save_settings");
     expect(live.sourceLanguage).toBe(defaultSettings.sourceLanguage);
@@ -232,7 +232,7 @@ describe("SettingsWriter", () => {
       "save_settings",
       "set_ui_language",
     ]);
-    expect(states.at(-1)).toEqual({ kind: "error", message: "settings unavailable" });
+    expect(states.at(-1)).toMatchObject({ kind: "error", message: "settings unavailable" });
     await writer.save({ ...defaultSettings, sourceLanguage: "ko-KR" });
     expect(invoke.mock.calls.at(-1)?.[1].settings.sourceLanguage).toBe("ko-KR");
     expect(states.at(-1)).toEqual({ kind: "idle" });
@@ -252,7 +252,7 @@ describe("SettingsWriter", () => {
       "set_ui_language",
       "save_settings",
     ]);
-    expect(states.at(-1)).toEqual({ kind: "error", message: "language unavailable" });
+    expect(states.at(-1)).toMatchObject({ kind: "error", message: "language unavailable" });
     await writer.retry();
     expect(invoke.mock.calls.at(-1)?.[0]).toBe("set_ui_language");
     expect(states.at(-1)).toEqual({ kind: "idle" });
@@ -274,6 +274,116 @@ describe("SettingsWriter", () => {
     expect(invoke.mock.calls.at(-1)?.[1].settings.sourceLanguage).toBe("ja-JP");
   });
 
+  it("names every setting that is in use but not in the file, until a save writes it", async () => {
+    const unwritten = "SETTINGS_NOT_SAVED: Access is denied.";
+    const invoke = vi.fn().mockRejectedValue(unwritten);
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    const before = structuredClone(defaultSettings);
+
+    await writer.save(before);
+    expect(states.at(-1), "nothing was edited, so nothing is lost").toEqual({ kind: "idle" });
+
+    writer.markPending({ fontSize: 40 });
+    await writer.save({ ...before, overlay: { ...before.overlay, fontSize: 40 } });
+    const after = { ...before, sourceLanguage: "ja-JP", findSubtitles: true };
+    writer.noteEdit(before, after);
+    await writer.save(after, false);
+    expect(states.at(-1)).toEqual({
+      kind: "error",
+      message: unwritten,
+      names: ["Text size", "Languages", "Find subtitles automatically"],
+      inUse: true,
+    });
+
+    invoke.mockResolvedValue(undefined);
+    await writer.retry();
+    expect(states.at(-1)).toEqual({ kind: "idle" });
+    invoke.mockRejectedValue(unwritten);
+    await writer.save(after);
+    expect(states.at(-1)).toEqual({ kind: "idle" });
+  });
+
+  it("keeps the name of a setting that was edited again while its first value was written", async () => {
+    let finish!: () => void;
+    const invoke = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
+      .mockRejectedValue("SETTINGS_NOT_SAVED: disk full");
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    const settings = structuredClone(defaultSettings);
+    writer.markPending({ fontSize: 30 });
+    const first = writer.save(settings);
+    await Promise.resolve();
+    writer.markPending({ fontSize: 40 });
+    const second = writer.save(settings);
+    finish();
+    await Promise.all([first, second]);
+    expect(states.at(-1)).toMatchObject({ names: ["Text size"], inUse: true });
+  });
+
+  it("does not call an app language that only Home shows in use", async () => {
+    const invoke = vi.fn().mockRejectedValue("SETTINGS_NOT_SAVED: locked");
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    await writer.save(defaultSettings);
+    invoke.mockRejectedValue("locked");
+    await expect(writer.saveLanguage("zh-CN")).rejects.toBe("locked");
+    expect(states.at(-1)).toMatchObject({ names: ["App language"], inUse: false });
+  });
+
+  it("drops the reminder once a language change wrote the whole config", async () => {
+    const invoke = vi.fn().mockRejectedValueOnce("SETTINGS_NOT_SAVED: locked");
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    writer.noteNames(["Text size"]);
+    await writer.save(defaultSettings);
+    expect(states.at(-1)).toMatchObject({ kind: "error", names: ["Text size"] });
+
+    await writer.saveLanguage("en");
+    expect(states.at(-1)).toEqual({ kind: "idle" });
+  });
+
+  it("drops the reminder, and the old value, once an overlay edit wrote the whole config", async () => {
+    let onOverlayEdit!: (event: { payload: unknown }) => void;
+    const invoke = vi.fn().mockRejectedValueOnce("SETTINGS_NOT_SAVED: locked");
+    const listen = vi.fn(async (_event: string, handler: typeof onOverlayEdit) => {
+      onOverlayEdit = handler;
+      return () => {};
+    });
+    vi.stubGlobal("window", { TauriBridge: { invoke, event: { listen } } });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    await writer.listenOverlayEdits({ current: vi.fn(), publish: vi.fn() });
+    writer.markPending({ fontSize: 40 });
+    await writer.save(defaultSettings);
+    expect(states.at(-1)).toMatchObject({ names: ["Text size"] });
+
+    onOverlayEdit({ payload: null });
+    expect(states.at(-1)).toEqual({ kind: "idle" });
+    await writer.save(defaultSettings);
+    expect(invoke.mock.calls.at(-1)?.[1]).not.toHaveProperty("editedOverlayFields");
+  });
+
+  it("does not name a language pair that the translation island saved since", async () => {
+    vi.stubGlobal("window", {
+      TauriBridge: { invoke: vi.fn().mockRejectedValue("SETTINGS_NOT_SAVED: locked") },
+    });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    const edited = { ...defaultSettings, sourceLanguage: "ja-JP" };
+    writer.noteEdit(defaultSettings, edited);
+    await writer.save(edited, false);
+    expect(states.at(-1)).toMatchObject({ names: ["Languages"] });
+    writer.discardPairEdit();
+    expect(states.at(-1)).toEqual({ kind: "idle" });
+  });
+
   it("owns a snapshot of each write and reports non-Error rejections", async () => {
     const invoke = vi.fn().mockRejectedValue("read-only volume");
     vi.stubGlobal("window", { TauriBridge: { invoke } });
@@ -284,6 +394,6 @@ describe("SettingsWriter", () => {
     settings.overlay.fontSize = 48;
     await expect(write).rejects.toBe("read-only volume");
     expect(invoke.mock.calls[0][1].settings.overlay.fontSize).toBe(28);
-    expect(states.at(-1)).toEqual({ kind: "error", message: "read-only volume" });
+    expect(states.at(-1)).toMatchObject({ kind: "error", message: "read-only volume" });
   });
 });

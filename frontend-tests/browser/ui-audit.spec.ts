@@ -383,7 +383,7 @@ test("failed settings edits can be retried and survive reload", async ({ page })
   await page.getByRole("button", { name: "Translation", exact: true }).click();
   const translateAll = page.getByRole("switch", { name: /^Translate any text/ });
   await translateAll.check();
-  await expect(page.getByRole("alert")).toContainText("Changes aren’t saved");
+  await expect(page.getByRole("alert")).toContainText("Not saved: Translate any text.");
   const message = await page.getByRole("alert").boundingBox();
   const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
   expect(message!.y + message!.height).toBeLessThan(navigation!.y);

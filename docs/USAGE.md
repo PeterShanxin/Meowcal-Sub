@@ -399,7 +399,9 @@ still presents the provider disclosure and requires agreement to the model terms
 Settings changes save automatically, with a four-second success notice.
 
 **Unreleased — settings saves.** Successful saves are silent. If a save fails,
-the app shows an error with a **Retry save** button.
+the app names the settings that are not saved and shows a **Retry save** button.
+The app uses those settings until you close it, and you can still start a
+translation. After you close it, they may change back.
 For a direct installation, enter `%APPDATA%\com.meowcal.sub` in File Explorer
 to find `config.json` and its backup, `config.bak.json`. If you redirected
 the folder or either file to another drive, check that the drive is available
@@ -422,7 +424,8 @@ languages, subtitle style, and other preferences before editing.
 | **Profile → Compatibility**                                                    | Reads with Windows OCR and translates on the CPU.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Use it when translations are garbled, the graphics driver misbehaves, or the PC stalls.                  |
 | **Profile → Custom**                                                           | Shown after you choose a recognition engine under **Advanced**, and for settings saved by earlier versions that mix the two profiles.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Select Automatic or Compatibility to return to that preset.                                              |
 | **Advanced → Text recognition**                                                | **PP-OCRv6** (built in, no Windows language needed) or **Windows OCR**. For Korean, choose the Automatic profile with the Korean pack or use Windows OCR. If it cannot read the source language, Home says why.                                                                                                                                                                                                                                                                                                                                                                                                                                | Try **Windows OCR** for a subtitle style PP-OCRv6 misreads.                                              |
-| **Advanced → Run the engine on CPU only**                                      | Starts translation without GPU offload. Changing it restarts the engine.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Use it for garbled output or stalls. Your recognition profile stays the same. Translation can be slower. |
+| **Advanced → GPU text detection** (unreleased) | Off by default. Allows GPU text detection in supported layouts. | Hover over the row or tap the info button for details. |
+| **Engine → CPU compatibility mode** (unreleased) | Restarts translation on the CPU and suspends GPU text detection. | Use it for garbled output or stalls. Your saved OCR preference stays the same. |
 | **Advanced → Recognition quality**                                             | Shown for Windows OCR only: **Fast**, **Balanced**, or **Accurate**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Use **Accurate** for hard-to-read text if your PC has spare capacity.                                    |
 | **Engine → Translation engine**                                                | Shows the engine state. **Test** runs a private sample translation; **Check & Repair** checks translation, text recognition and installed acceleration (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Run it at any time. It tries local recovery first and offers **Download needed files** when required.    |
 | **About → Automatically check for updates**                                    | Checks at most once a day, after startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it off to check only by hand.                                                                       |
@@ -449,12 +452,18 @@ install.
 While translation runs on the CPU, PP-OCRv6 uses two CPU threads to leave room
 for translation; with GPU translation it uses up to four.
 
-**Unreleased · Text detection on Windows x64.** When translation uses the GPU,
-the app can also use DirectX to find text in [tested two-area and four-area
-layouts](../core/README.md#experimental-directx-subtitle-detection) on an RTX
-5060 Laptop GPU. Keep your usual selection. A single area uses the CPU.
-The CPU also handles preparation and failures. CPU-only mode disables this
-acceleration. No extra download is required.
+**Unreleased · GPU text detection.** In **Settings → Translation →
+Advanced**, turn on **GPU text detection** to try faster text detection
+with PP-OCRv6. It is off by default, including after an upgrade. It applies
+when you next start translation and leaves the translation device unchanged.
+
+This option uses more RAM and video memory. It requires a compatible DirectX GPU,
+ready GPU or automatic CPU translation and one of the [tested two-area or
+four-area layouts](../core/README.md#experimental-directx-subtitle-detection).
+Keep your usual selection. The CPU handles single areas, other layouts,
+preparation, low memory and failures. **Engine → CPU compatibility mode**
+takes priority. Turning it off restores your saved GPU preference.
+No extra download is required.
 
 ## What the app is doing
 
@@ -557,7 +566,7 @@ visible. Short gaps and successful retries do not show a notice.
 | Symptom                                                                                               | Check first                                                                                                                                                                                                                                                                |
 | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Home says the recognition language is missing                                                         | Windows OCR is active, for example when the Korean pack is unavailable or you select **Compatibility** or **Windows OCR**. Install the Windows OCR language for the original subtitles, not the target language.                                                           |
-| Home offers **Check & Repair**                                                                        | Use that action to check and restore the managed engine. Keep the displayed support code if repair fails.                                                                                                                                                                  |
+| Home offers **Check & Repair**                                                                        | Use that action to check and restore the managed engine. Keep the displayed support code if repair fails. **Unreleased:** when a repair fails, the window says what to do next, and **Report this problem** opens the feedback form.                                       |
 | Setup reports `ENGINE_INCOMPATIBLE` or `ENGINE_DISK_SPACE`                                            | Check the Windows 10 22H2 or Windows 11, 8 GiB system-RAM, and 3 GiB free-installation-space requirements above. A missing architecture/runtime or unsupported installation path can also produce an incompatibility error; include the exact support message in a report. |
 | **Unreleased.** Setup says which requirement is missing                                               | Follow the message. After you update Windows or free up space on the installation drive, choose **Try again**. If the PC does not have enough memory, use another PC.                                                                                                      |
 | **Unreleased.** Setup could not download the model                                                    | Check your connection and choose **Try again**. If Setup says that the network may need you to sign in, open any website in your browser and sign in first. If a source could not provide the file, wait or switch to another network.                                     |
@@ -567,7 +576,7 @@ visible. Short gaps and successful retries do not show a notice.
 | Readable non-subtitle text is ignored                                                                 | Normal mode filters for subtitle-like text. Turn on **Translate any text** only when that is your intended use. It does not improve recognition itself.                                                                                                                    |
 | Meowcal Sub does not find the subtitles, or finds other text                                          | Choose **Add a subtitle area** on the island and drag across the subtitles. Remove unwanted areas with **×**; a removed place is left alone. Check that **Original subtitles** matches the language on screen.                                                             |
 | The same line is translated twice                                                                     | The subtitle disappeared briefly, or recognition returned an empty frame, between two readings. Keep the area tight around the subtitles.                                                                                                                                  |
-| Translations come out garbled, or the PC stalls while the engine runs                                 | Choose **Profile → Compatibility**, or turn on **Advanced → Run the engine on CPU only**. The engine restarts on CPU. Include the support code and your GPU and driver version in a report.                                                                                |
+| Translations come out garbled, or the PC stalls while the engine runs                                 | Choose **Profile → Compatibility**, or turn on **Engine → CPU compatibility mode** (unreleased). The engine restarts on CPU. Include the support code and your GPU and driver version in a report.                                                                                |
 | Translation feels slow or lags behind                                                                 | Allow for the initial warm-up. Close CPU- or memory-heavy apps; on a busy PC CPU translation can slow down sharply. Keep the area small.                                                                                                                                   |
 | Video capture is blank or incomplete                                                                  | Protected content or a player's display mode may not be capturable. Home can show **Compatibility capture · Protected video may not be read**. Test with a non-protected local clip in a normal window; this app is not a capture-protection bypass.                       |
 | The app says it is up to date                                                                         | Check the installed version against the application release, not a `core-v...` runtime tag. A merged code change is not necessarily a released update.                                                                                                                     |
@@ -583,6 +592,10 @@ visible. Short gaps and successful retries do not show a notice.
 | GitHub installer edition. When the installer finishes, the new version opens                          |
 | the window the way you left it: in front if it was in front, otherwise behind                         |
 | other windows, minimized or in the tray.                                                              |
+
+In the unreleased version, a download that the network cuts off keeps the part
+it already has. Choose **Continue download** to go on from there. The part is
+kept until you close Meowcal Sub.
 
 The Microsoft Store edition uses the same automatic and manual
 checks. When the Store has an update for your installation, select **Open
@@ -843,9 +856,9 @@ translation triggers one CPU retry within the existing startup deadline. A
 discrete GPU without a working Vulkan driver can still run on CPU while the
 app shows GPU.
 
-**On either architecture**, **Settings → Translation → Advanced → Run the engine
-on CPU only** (part of the **Compatibility** profile) starts the engine without
-GPU offload. Changing it restarts the engine. Translation can be slower on CPU.
+**Unreleased.** On both architectures, **Settings → Engine → CPU compatibility mode**
+turns off hardware acceleration for translation and text detection. Changing
+it restarts the engine. Translation can be slower on the CPU.
 
 Both paths require the system RAM listed above. See
 [Core performance evidence](CORE_PERFORMANCE.md) for scoped measurements, not
