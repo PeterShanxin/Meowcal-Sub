@@ -3,7 +3,11 @@
 export function setupOverlayKeyboard(face: HTMLElement, reveal: () => void) {
   const body = document.body;
   const active = () => body.hasAttribute("data-overlay-keyboard");
-  const clear = () => body.removeAttribute("data-overlay-keyboard");
+  let leaving = false;
+  const clear = () => {
+    leaving = false;
+    body.removeAttribute("data-overlay-keyboard");
+  };
 
   function stops() {
     return [
@@ -49,7 +53,7 @@ export function setupOverlayKeyboard(face: HTMLElement, reveal: () => void) {
     if (!active() || event.defaultPrevented) return;
     if (event.key === "Escape" && !event.repeat) {
       event.preventDefault();
-      release();
+      leaving = true;
     }
     // Keep Tab in the tool window. Open panels own their own navigation.
     if (event.key !== "Tab" || face.querySelector('[role="dialog"]:not([hidden])')) return;
@@ -59,6 +63,11 @@ export function setupOverlayKeyboard(face: HTMLElement, reveal: () => void) {
       event.preventDefault();
       (event.shiftKey ? items.at(-1) : items[0])?.focus();
     }
+  });
+  // A browser leaves full screen when it sees Escape released, so the player
+  // gets the focus back only after that.
+  window.addEventListener("keyup", (event) => {
+    if (event.key === "Escape" && leaving) release();
   });
   return { shortcut, focusAction, release, clear };
 }

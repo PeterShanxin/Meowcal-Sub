@@ -85,6 +85,19 @@ test("a screen-sized area sends focus straight to the plate when it appears", as
   await expect.poll(() => returns(page)).toBe(2);
 });
 
+test("the player gets the focus back only after Escape is released", async ({ page }) => {
+  await openOverlay(page);
+  await page.evaluate(() => window.overlayTest.line());
+  await select(page);
+  await page.keyboard.down("Escape");
+  await page.keyboard.down("Escape");
+  expect(await returns(page)).toBe(0);
+  await page.keyboard.up("Escape");
+  await expect.poll(() => returns(page)).toBe(1);
+  await page.keyboard.press("Escape");
+  expect(await returns(page)).toBe(1);
+});
+
 test("Tab reaches both plates and switching away cancels the return", async ({ page }) => {
   await openOverlay(page, [
     { x: 100, y: 140, width: 350, height: 70 },
