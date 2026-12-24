@@ -76,7 +76,7 @@ it("dates the copy, with the year only when it is another one", () => {
   const older = new Date(2025, 11, 20, 21, 14).getTime();
   expect(recoveryText(recovery({ backupSavedAtMs: older }))).toContain("December 20, 2025");
   setUiLanguage("zh-CN");
-  expect(recoveryText(recovery())).toBe("设置文件读不出来，已经用 12月20日 21:14 的备份恢复。");
+  expect(recoveryText(recovery())).toBe("无法读取设置文件，已恢复 12月20日 21:14 的备份。");
 });
 
 it("tells a file in use, a missing backup and lost settings apart", () => {
@@ -89,7 +89,7 @@ it("tells a file in use, a missing backup and lost settings apart", () => {
   ];
   expect(texts[0]).toContain("12月20日 21:14 的备份");
   expect(texts[1]).toContain("默认设置");
-  for (const text of texts.slice(0, 2)) expect(text).toContain("原文件没动");
-  expect(texts[3]).toContain("已经回到默认设置");
+  for (const text of texts.slice(0, 2)) expect(text).toContain("原文件未改动");
+  expect(texts[3]).toContain("已恢复默认设置");
   expect(new Set(texts).size).toBe(4);
 });

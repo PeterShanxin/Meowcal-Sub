@@ -505,7 +505,7 @@
       },
       "note": {
         "en": "The app puts back its last good copy and keeps the damaged file beside it. If there is no good copy, the settings return to their defaults. Home says once what happened and offers to show the damaged file.",
-        "zh": "应用换回最近一份好的备份，坏文件留在旁边。没有好的备份，就全部恢复默认。首页会提示一次，说明发生了什么，还能打开坏文件所在的位置。"
+        "zh": "应用换回最近一份好的备份，坏文件留在旁边。没有好的备份，就全部恢复默认。首页会提示一次，并可查看损坏文件。"
       },
       "code": ["src-tauri/src/config_store.rs", "src/ui/settings-recovery.ts"]
     },
