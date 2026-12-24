@@ -2,25 +2,42 @@
 // native commands and moves only when the user waits, so the same actions always
 // lead to the same screen. STAND_INS lists what a reader of a report must know.
 
-import { covers, SCREEN, SUBTITLE } from "./scenarios.mjs";
+import { isDeepStrictEqual } from "node:util";
+import { SubtitleAreas } from "./areas.mjs";
+import { covers, films, lineBox, SCREEN, WAIT_SECONDS } from "./scenarios.mjs";
 
 export const STAND_INS = {
-  settings: "First-run settings are read from src-tauri/src/config.rs and config_store.rs.",
+  settings:
+    "First-run settings are read from src-tauri/src/config.rs and config_store.rs. An evening starts with what setup and one session would have saved.",
   download:
     "The model download and the speed test after it are a script: about one sixth for each wait. Nothing is downloaded.",
-  speed: "The engine is still warm from Setup, so a session starts at once.",
+  speed:
+    "After Setup the engine is warm, so a session starts at once. In an evening the first start loads the model for one wait, and the model then stays in memory. The app releases it five minutes after a session.",
   reading:
-    "An area that covers the subtitle is always read correctly. An area that misses it reads nothing. Korean needs Korean as the original language and its reader.",
+    "An area that covers the subtitle is always read correctly. An area that misses it, or cuts it, reads nothing. Korean needs Korean as the original language and its reader.",
   wrongLanguage:
     "Japanese, Chinese and English are read whatever the original language is. The real result of a wrong choice was not measured.",
-  translation: "Each film has fixed lines and fixed translations.",
-  video: "The film is already open and playing when the app starts. Its controls do nothing.",
+  translation:
+    "Each film has fixed lines and fixed translations into Chinese and English. Another language shows the original line.",
+  finding:
+    "Automatic finding always finds the subtitle, at once and in the right size. It never opens an area on other text.",
+  video:
+    "The film is already open and playing when the app starts. Its controls do nothing. It goes on by one line for each wait and stands still in between, and it starts again at its first line when a session starts.",
+  evening:
+    "The two films of an evening are a few lines long and repeat them. The first film ends when one of its lines was translated and its last line is over. The next film then opens in a smaller window at another place.",
+  time: "A question that the app asks after 90 seconds without subtitles comes after two or three waits.",
   windows:
-    "One screen of 1280 × 720 points with a taskbar button. Windows can be moved and maximized, but not resized or snapped.",
+    "One screen of 1280 × 720 points with a taskbar button. Windows can be moved and maximized, but not resized or snapped. The film stays behind the app's windows. Alt+Tab hides them behind the film or brings them back. Keys with the Windows key do nothing.",
+  tray: "In an evening the tray icon is in the taskbar, and a click opens the window. Windows 11 first puts a new icon behind an arrow. A right click and the menu of the icon are not here, and a first run shows no tray icon.",
+  secondCopy:
+    "After × the app runs on in the tray, and its taskbar button brings the same window back. The real app starts a second copy then: a second window and tray icon, without the shortcuts.",
+  pointer:
+    "The shape of the mouse pointer is not shown. In the app it tells whether a drag on the outline of an area moves or resizes it.",
   links: "A link to a website does nothing.",
-  motion: "Animations are off, as with the Windows setting for reduced motion.",
+  motion:
+    "Animations are off, as with the Windows setting for reduced motion. The app then also leaves out the goodbye of the island.",
   notHere:
-    "The website, SmartScreen, the installer, real capture, real reading, real translation, sound, the tray and a second screen are not here.",
+    "The website, SmartScreen, the installer, real capture, real reading, real translation, sound and a second screen are not here.",
 };
 
 const MODEL_BYTES = 1_133_080_512;
@@ -49,6 +66,14 @@ const MODEL_STEPS = [
 const NETWORK_ERROR =
   "CORE_ENGINE_DOWNLOAD_REQUEST: ENGINE_DOWNLOAD_REQUEST: Model from www.modelscope.cn: connection failed";
 
+const SHORTCUTS = {
+  config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
+  active: true,
+  error: null,
+};
+/** An area that is new or was moved shows its line after about a second. */
+const READ_AGAIN_MS = 900;
+
 const MONITOR = { deviceId: "display-1", bounds: { x: 0, y: 0, ...SCREEN }, scaleFactor: 1 };
 
 export class NativeSide {
@@ -62,23 +87,38 @@ export class NativeSide {
     this.pc = pc;
     this.desk = desk;
     this.catalog = structuredClone(frontend.catalog);
-    this.installed = false;
-    this.asked = false;
+    const { lastNight } = pc;
+    this.installed = Boolean(lastNight);
+    this.warm = lastNight?.warm ?? true;
+    /** The app asks about usage statistics once, whatever the answer was. */
+    this.asked = Boolean(lastNight);
+    this.shortcuts = structuredClone(SHORTCUTS);
+    this.homeShown = false;
     this.job = null;
     this.saved = 0;
     this.selection = null;
-    this.region = null;
+    /** The box that was last confirmed in the selector, and what the last session left. */
+    this.region = lastNight?.area ?? null;
+    this.lastAreas = null;
+    this.areas = new SubtitleAreas();
     this.session = null;
     this.sessions = 0;
     this.captures = 0;
+    this.films = films(pc);
+    this.film = 0;
     this.line = 0;
-    this.linesSeen = 0;
+    /** How many lines of each film were translated. */
+    this.seen = this.films.map(() => 0);
     this.unanswered = [];
   }
 
   /** The original subtitle that is on the film now, or an empty string. */
   subtitle() {
-    return this.pc.film.lines[this.line]?.original ?? "";
+    return this.films[this.film].lines[this.line].original;
+  }
+  /** Where the lines of the film are now. */
+  place() {
+    return lineBox(this.films[this.film]);
   }
 
   /** What the picture cannot tell apart, for the identity of a screen. */
@@ -90,9 +130,16 @@ export class NativeSide {
       job: this.job && [this.job.kind, this.job.at],
       saved: this.saved,
       region: this.region,
-      session: this.session && [this.session.running, this.session.areas],
+      session: this.session && [this.session.running, this.areas.list],
       line: this.line,
-      goal: this.linesSeen > 0,
+      // Left out while they are as on a new PC, because that is every first run.
+      film: this.film || undefined,
+      seen: this.films.length > 1 ? this.seen.map(Boolean) : undefined,
+      cold: !this.warm || undefined,
+      pins: this.session && this.areas.pins.length ? this.areas.pins : undefined,
+      quiet: this.session ? this.areas.hidden() : undefined,
+      lastAreas: this.lastAreas && !this.leftAsDrawn() ? this.lastAreas : undefined,
+      shortcuts: isDeepStrictEqual(this.shortcuts, SHORTCUTS) ? undefined : this.shortcuts,
     };
   }
 
@@ -107,7 +154,18 @@ export class NativeSide {
   /** The user waited. Long work moves one step and the film moves one line. */
   async wait() {
     if (this.job) await this.job.step();
-    else if (this.session?.running) await this.nextLine();
+    else if (this.session?.running || this.filmGoesOn()) await this.nextLine();
+  }
+  /** An evening does not stand still because the app does. */
+  filmGoesOn() {
+    return !this.job && this.films.length > 1;
+  }
+  /** Asks what came up during the wait. The app takes a question back after 12 seconds. */
+  async afterWait() {
+    const { question } = this;
+    this.question = null;
+    if (question && this.session?.running)
+      await this.desk.emit("capture-area-suggestion", question);
   }
 
   // Settings and facts about the PC
@@ -136,7 +194,7 @@ export class NativeSide {
     return {
       multipleDisplays: this.pc.displays > 1,
       region: this.region,
-      lastAreas: Boolean(this.region),
+      lastAreas: Boolean(this.savedAreas()),
       captureBorder: false,
     };
   }
@@ -150,7 +208,7 @@ export class NativeSide {
   }
   status() {
     if (!this.installed) return { phase: "notInstalled" };
-    return { phase: "ready", serviceRunning: true };
+    return { phase: this.warm ? "ready" : "notRunning", serviceRunning: this.warm };
   }
   on_get_engine_status() {
     return this.status();
@@ -159,12 +217,30 @@ export class NativeSide {
     return this.status();
   }
 
+  on_get_translation_shortcuts() {
+    return this.shortcuts;
+  }
+  on_set_translation_shortcuts({ config }) {
+    if (config.selectArea === config.startSaved) throw "DUPLICATE_SHORTCUT";
+    this.shortcuts = { config, active: config.enabled, error: null };
+    return this.shortcuts;
+  }
+  /** What a key means to the app wherever the keyboard is, or undefined. */
+  shortcut(key) {
+    const { active, config } = this.shortcuts;
+    const pressed = key.toLowerCase().replace("control+", "ctrl+");
+    if (!active || !this.homeShown) return undefined;
+    if (pressed === config.selectArea.toLowerCase()) return "select";
+    return pressed === config.startSaved.toLowerCase() ? "continue" : undefined;
+  }
+
   // Setup
 
   on_open_engine_wizard() {
     return this.desk.show("wizard");
   }
   on_show_main_after_setup() {
+    this.homeShown = true;
     return this.desk.show("main");
   }
   on_quit_initial_setup() {
@@ -254,6 +330,8 @@ export class NativeSide {
   // The subtitle area
 
   async on_request_area_selection({ requestId, startTranslation }) {
+    if (this.session?.running) throw "Stop translation before selecting another area.";
+    if (this.selection) throw "An area selection is already open";
     this.selection = { requestId, startTranslation };
     const chosen = new Promise((resolve) => (this.selection.resolve = resolve));
     await this.desk.openSelector();
@@ -282,146 +360,185 @@ export class NativeSide {
     return this.region;
   }
 
+  /** The areas of the last session, or the box from the selector before there was one. */
+  savedAreas() {
+    return this.lastAreas ?? (this.region && { areas: [{ ...this.region, plate: 1 }], pins: [] });
+  }
+  /** Whether the last session left only the box from the selector. */
+  leftAsDrawn() {
+    return isDeepStrictEqual(this.lastAreas, {
+      areas: [{ ...this.region, plate: 1 }],
+      pins: [],
+    });
+  }
+  /** Keeps the session's areas for the next one. A session without an area changes nothing. */
+  async remember() {
+    const next = this.areas.toSave();
+    if (!next || isDeepStrictEqual(next, this.lastAreas)) return;
+    this.lastAreas = next;
+    await this.desk.emit("display-context-changed", null);
+  }
+
   // A session
 
   async on_prepare_translation({ requestId, areas }) {
-    const found = areas === "find";
-    this.session = {
-      requestId,
-      running: false,
-      autoFind: this.settings.findSubtitles,
-      areas: found || !this.region ? [] : [{ ...this.region, id: 1, plate: 1, origin: "drawn" }],
-    };
+    if (this.session?.running) throw "Translation is already running";
+    const { findSubtitles, autoAreaLimit } = this.settings;
+    const from = areas ?? (findSubtitles ? "find" : "drawn");
+    let saved = null;
+    if (from === "last") saved = this.savedAreas();
+    else if (from === "drawn" && this.region)
+      saved = { areas: [{ ...this.region, plate: 1 }], pins: [] };
+    if (from !== "find" && !saved)
+      throw "Select a subtitle area on the screen containing the app window.";
+    this.areas.begin(saved ?? {}, {
+      autoFind: from === "find" || findSubtitles,
+      limit: autoAreaLimit,
+    });
+    this.session = { requestId, running: false };
     await this.desk.show("overlay");
     await this.desk.emit("overlay-visibility", true);
     await this.desk.emit("overlay-preparing", { requestId });
   }
-  on_make_engine_ready() {
-    return this.run("warm", [[]], () => {}).then(() => this.status());
+  async on_make_engine_ready() {
+    await this.run("warm", [[]], () => {});
+    this.warm = true;
+    return this.status();
   }
-  on_cancel_translation_preparation({ requestId }) {
+  /** The model goes on loading, and a later start uses it. */
+  async on_cancel_translation_preparation({ requestId }) {
     if (this.session?.requestId !== requestId || this.session.running) return false;
-    this.job = null;
-    return this.endSession().then(async () => {
-      await this.desk.emit("translation-preparation-cancelled", { requestId });
-      return true;
-    });
+    await this.endSession();
+    await this.desk.emit("translation-preparation-cancelled", { requestId });
+    return true;
   }
   async on_start_translation({ requestId }) {
+    if (this.session?.requestId !== requestId) throw { code: "PREPARATION_CANCELLED" };
     this.sessions += 1;
     this.session.running = true;
-    const { sourceLanguage, targetLanguage } = this.settings;
-    await this.desk.emit("overlay-session-started", {
-      requestId,
-      sessionId: this.sessions,
-      ocrEngine: "ppOcrV6",
-      sourceLanguage,
-      targetLanguage,
-    });
+    await this.desk.emit("overlay-session-started", this.sessionInfo());
     this.line = 0;
     // The first line follows after the island has shown the language pair.
-    this.desk.later(() => this.read());
+    this.desk.later(async () => {
+      await this.read();
+      if (this.session?.running) await this.remember();
+    });
   }
+  sessionInfo() {
+    const { sourceLanguage, targetLanguage } = this.settings;
+    const { requestId } = this.session;
+    return {
+      ...{ requestId, sessionId: this.sessions, ocrEngine: "ppOcrV6" },
+      ...{ sourceLanguage, targetLanguage },
+    };
+  }
+
   async nextLine() {
-    this.line = (this.line + 1) % this.pc.film.lines.length;
+    if (this.session?.running) {
+      const { went, question } = this.areas.pass(WAIT_SECONDS, this.reading());
+      this.question = question;
+      if (went) await this.publish();
+    }
+    this.line += 1;
+    if (this.line === this.films[this.film].lines.length) {
+      if (this.seen[this.film] && this.film + 1 < this.films.length) this.film += 1;
+      this.line = 0;
+    }
     await this.read();
   }
-  /** Whether the session can read the film's subtitle now, and where. */
-  readableArea() {
-    const { film } = this.pc;
-    if (film.language === "ko") {
-      const reader = this.catalog
-        .find(({ tag }) => tag === "ko")
-        .readers.some(({ kind, installed }) => kind === "pack" && installed);
-      if (!this.settings.sourceLanguage.startsWith("ko") || !reader) return undefined;
-    }
-    return this.session.areas.find((area) => covers(area));
+  /** The areas that can read the film's subtitle now, by id. */
+  reading() {
+    if (!this.subtitle() || !this.canReadFilm()) return [];
+    return this.areas.list.filter((area) => covers(area, this.place())).map(({ id }) => id);
+  }
+  canReadFilm() {
+    if (this.films[this.film].language !== "ko") return true;
+    return this.settings.sourceLanguage.startsWith("ko") && this.canRead("ko");
+  }
+  /** Whether a reader for this language is on the PC. */
+  canRead(language) {
+    const entry = this.catalog.find(
+      ({ tag, aliases }) => tag === language || aliases?.includes(language),
+    );
+    const windows = this.on_get_ocr_languages();
+    return !entry || entry.readers.some((reader) => canUse(reader, windows));
   }
   async read() {
     if (!this.session?.running) return;
-    const at = { sessionId: this.sessions, captureId: (this.captures += 1) };
-    const { autoFind } = this.session;
-    if (autoFind && !this.session.areas.length && this.subtitle()) {
-      const found = {
-        x: SUBTITLE.x - 20,
-        y: SUBTITLE.y - 6,
-        width: SUBTITLE.width + 40,
-        height: SUBTITLE.height + 12,
-      };
-      this.session.areas = [{ ...found, id: 1, plate: 1, origin: "found" }];
-      await this.desk.emit("capture-areas-changed", this.areas());
+    const { x, y, width, height } = this.place();
+    const around = { x: x - 20, y: y - 6, width: width + 40, height: height + 12 };
+    if (this.subtitle() && this.canReadFilm() && this.areas.find(around)) await this.publish();
+    const reading = this.reading();
+    for (const area of this.areas.list) {
+      const read = reading.includes(area.id);
+      if (read) this.areas.heard(area);
+      await this.desk.emit("translation-update", this.update(area.id, read));
     }
-    const area = this.subtitle() ? this.readableArea() : undefined;
-    const line = {
-      ...at,
-      areaId: 1,
-      updateId: at.captureId,
-      timestamp: 0,
-      warnings: [],
-      original: "",
-      translated: "",
-      displayState: "noSubtitleText",
-      totalMs: 640,
-    };
-    if (area) {
-      const spoken = this.pc.film.lines[this.line];
-      const target = this.settings.targetLanguage;
-      line.original = spoken.original;
-      line.translated = spoken[target] ?? spoken.original;
-      line.displayState = "translated";
-      line.acceleration = "gpu";
-      if (target === this.pc.locale) this.linesSeen += 1;
-    }
-    await this.desk.emit("translation-update", line);
-    await this.desk.emit("subtitle-activity", { ...at, state: area ? "active" : "waiting" });
+    await this.desk.emit("subtitle-activity", {
+      sessionId: this.sessions,
+      captureId: (this.captures += 1),
+      state: reading.length ? "active" : "waiting",
+    });
   }
-  areas() {
-    return {
-      revision: this.captures + 1,
-      autoFind: this.session?.autoFind ?? false,
-      areas: this.session?.areas ?? [],
-      pins: [],
+  /** What the overlay hears about one area. */
+  update(areaId, read) {
+    this.captures += 1;
+    const line = {
+      ...{ sessionId: this.sessions, captureId: this.captures, updateId: this.captures },
+      ...{ areaId, timestamp: 0, warnings: [], totalMs: 640 },
     };
+    if (!read) return { ...line, original: "", translated: "", displayState: "noSubtitleText" };
+    const spoken = this.films[this.film].lines[this.line];
+    const target = this.settings.targetLanguage;
+    if (target === this.pc.locale) this.seen[this.film] += 1;
+    return {
+      ...line,
+      original: spoken.original,
+      translated: spoken[target] ?? spoken.original,
+      displayState: "translated",
+      acceleration: "gpu",
+    };
+  }
+
+  publish() {
+    return this.desk.emit("capture-areas-changed", this.areas.snapshot());
   }
   on_get_capture_areas() {
-    return this.areas();
+    return this.areas.snapshot();
   }
-  on_edit_capture_areas({ edit }) {
-    const { areas } = this.session;
-    if (edit.kind === "remove") this.session.areas = areas.filter(({ id }) => id !== edit.id);
-    else if (edit.kind === "adjust")
-      Object.assign(areas.find(({ id }) => id === edit.id) ?? {}, edit.region);
-    else if (edit.kind === "add")
-      areas.push({
-        ...edit.region,
-        id: areas.length + 1,
-        plate: areas.length + 1,
-        origin: "drawn",
-      });
-    else if (edit.kind === "autoFind") this.session.autoFind = edit.on;
-    else if (edit.kind !== "pin" && edit.kind !== "unpin") throw "AREA_EDIT_UNAVAILABLE";
-    this.captures += 1;
-    return this.areas();
+  async on_edit_capture_areas({ edit }) {
+    if (!this.session) throw "AREA_EDIT_UNAVAILABLE";
+    const suggestion = this.areas.edit(edit);
+    await this.publish();
+    if (suggestion) await this.desk.emit("capture-area-suggestion", suggestion);
+    this.desk.later(async () => {
+      if (["add", "adjust"].includes(edit.kind)) await this.read();
+      if (this.session?.running) await this.remember();
+    }, READ_AGAIN_MS);
+    return this.areas.snapshot();
   }
   async on_change_translation_languages({ sourceLanguage, targetLanguage }) {
+    if (!this.session?.running) throw { code: "SESSION_CHANGED" };
+    const before = [this.settings.sourceLanguage, this.settings.targetLanguage];
+    if (isDeepStrictEqual(before, [sourceLanguage, targetLanguage])) return this.sessionInfo();
+    if (!this.canRead(sourceLanguage)) throw { code: "OCR_UNAVAILABLE", detail: "packMissing" };
     Object.assign(this.settings, { sourceLanguage, targetLanguage });
     this.sessions += 1;
-    const session = {
-      sessionId: this.sessions,
-      ocrEngine: "ppOcrV6",
-      sourceLanguage,
-      targetLanguage,
-    };
-    await this.desk.emit("session-languages-changed", session);
-    return session;
+    await this.desk.emit("session-languages-changed", this.sessionInfo());
+    this.desk.later(() => this.read(), READ_AGAIN_MS);
+    return this.sessionInfo();
+  }
+  on_is_translation_running() {
+    return Boolean(this.session?.running);
   }
   async endSession() {
-    this.session = null;
+    const running = this.session?.running;
     await this.desk.emit("overlay-visibility", false);
     await this.desk.hide("overlay");
+    this.session = null;
+    if (running) await this.remember();
   }
   on_stop_translation() {
-    this.job = null;
     return this.endSession();
   }
   async on_exit_translation({ returnHome }) {
@@ -436,21 +553,20 @@ export class NativeSide {
     return { monitor: MONITOR, captureExcluded: true };
   }
   on_get_translation_shortcut_target() {
-    return { monitor: MONITOR, hasSavedArea: Boolean(this.region) };
+    return { monitor: MONITOR, hasSavedArea: Boolean(this.savedAreas()) };
   }
   on_set_overlay_click_through({ ignore }) {
     this.desk.clickThrough = ignore;
   }
 }
 
+function canUse({ kind, installed, tag }, windowsLanguages) {
+  if (kind === "pack") return installed;
+  return kind === "embedded" || windowsLanguages.includes(tag);
+}
+
 /** Commands whose answer never changes on this PC. */
 export const FIXED_ANSWERS = {
-  get_translation_shortcuts: {
-    config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
-    active: true,
-    error: null,
-  },
-  is_translation_running: false,
   installed_from_msi: false,
   automatic_profile: null,
   usage_preview: null,
