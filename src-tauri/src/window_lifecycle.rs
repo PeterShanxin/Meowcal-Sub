@@ -4,7 +4,7 @@ use crate::sync_utils::lock_or_recover;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     webview::PageLoadPayload, AppHandle, CloseRequestApi, Emitter, Manager, Monitor,
-    PhysicalPosition, PhysicalSize, Runtime, Webview, WebviewWindow, Window, WindowEvent,
+    PhysicalPosition, PhysicalSize, Webview, WebviewWindow, Window, WindowEvent,
 };
 
 const MIN_WINDOW_WIDTH: u32 = 320;
@@ -35,11 +35,13 @@ pub fn close_behavior(window_label: &str) -> CloseBehavior {
     }
 }
 
-pub fn handle_close_requested<R: Runtime>(window: &Window<R>, api: &CloseRequestApi) {
+pub fn handle_close_requested(window: &Window, api: &CloseRequestApi) {
     match close_behavior(window.label()) {
         CloseBehavior::HideMainToTray => {
             api.prevent_close();
-            let _ = window.hide();
+            if !crate::main_window::explain_first_close(window) {
+                let _ = window.hide();
+            }
         }
         CloseBehavior::HideWizard => {
             api.prevent_close();

@@ -676,6 +676,42 @@ test("continue without a valid region opens the same explicit confirmation flow"
   ).toBeEnabled();
 });
 
+test("the first close explains the tray, and keeping the app closes the window", async ({
+  page,
+}) => {
+  await openMain(page);
+  await page.evaluate(() => {
+    window.closes = 0;
+    window.TauriBridge.windowControls = { close: async () => void (window.closes += 1) };
+    window.sessionTest.emit("explain-tray");
+  });
+  const notice = page.getByRole("dialog", { name: "Meowcal Sub keeps running" });
+  await expect(notice).toContainText("right-click the icon and choose Quit");
+  await expect(notice.getByRole("button", { name: "Keep running" })).toBeFocused();
+  expect(await notice.evaluate((dialog) => dialog.scrollHeight <= dialog.clientHeight)).toBe(true);
+  await notice.getByRole("button", { name: "Keep running" }).click();
+  await expect(notice).toBeHidden();
+  expect(await page.evaluate(() => window.closes)).toBe(1);
+
+  await page.evaluate(() => window.sessionTest.emit("explain-tray"));
+  await notice.getByRole("button", { name: "Quit Meowcal Sub" }).click();
+  expect(
+    await page.evaluate(() => window.sessionTest.calls.some((call) => call.command === "quit_app")),
+  ).toBe(true);
+});
+
+test("Select Area in the tray menu draws a new area over a running session", async ({ page }) => {
+  await openMain(page);
+  await startConfirmed(page);
+  await page.evaluate(() => window.sessionTest.emit("tray-request", "selectArea"));
+  await expect
+    .poll(() => page.evaluate(() => window.sessionTest.selection?.shortcutMonitor?.deviceId))
+    .toBe("display-b");
+  expect(await page.evaluate(() => window.sessionTest.running)).toBe(false);
+  await page.evaluate(() => window.sessionTest.confirm());
+  await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
+});
+
 test("the shortcuts can be remapped and disabled without replacing an occupied binding", async ({
   page,
 }) => {

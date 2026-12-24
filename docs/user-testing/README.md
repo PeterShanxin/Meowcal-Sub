@@ -1,17 +1,18 @@
 # Simulated users
 
-Agents play different kinds of people who start the app for the first time. They see
-pictures of the real interface, click, press keys and wait. They leave when they have had
+Agents play different kinds of people who start the app for the first time, or who come
+back to it for an evening. They see pictures of the real interface, click, press keys and
+wait. They leave when they have had
 enough. The result is a list of places where people got stuck, each with its picture.
 
-Use it after a change to the first run, and before a release. It is not a merge gate, and
+Use it after a change to the first run or to a session, and before a release. It is not a merge gate, and
 it does not replace the [manual gate](../AGENT_GUIDE.md#manual-gate).
 
 ## How it works
 
 1. **Record.** `record.mjs` opens the real frontend in Edge and answers for the native
-   side. It takes a few likely paths to the first translated line, tries what else each
-   screen offers, and saves every screen and what each action led to.
+   side. It takes a few likely paths to the goal, tries what else each screen offers, and
+   saves every screen and what each action led to.
 2. **Play.** Each tester is an agent with one [persona](../../scripts/user-tester/personas).
    Its only tool is `play.mjs`. It gets a picture, not the code, the script or the other
    runs. Text that the person would skip is blurred until they stop to read it. A tester
@@ -76,6 +77,24 @@ node scripts/user-tester/cloud.mjs --jobs .local/user-tester/jobs.json
 A job is `{ "name", "scenario", "plant", "budget", "requests" }`. The first two are
 required. Recordings with the same name are merged. A request is one screen and the actions
 that the tester tried there; `requests.mjs` writes them.
+
+## An evening of someone who comes back
+
+The scenarios `zh-evening` and `en-evening-keyboard` start with a finished setup and the
+area of last night. Two short films play one after the other. The second one opens in a
+smaller window, so its subtitle is outside the area. The goal is a translated line of both
+films, the session stopped, and the window closed.
+
+Three personas use them: `second-evening`, `in-a-hurry` and `keyboard-evening`.
+
+An evening pauses more often, because the film goes on under each action. Put the likely
+next actions of all paused testers into one request file, and record once for all of them.
+
+```bash
+node scripts/user-tester/record.mjs --scenario zh-evening
+node scripts/user-tester/play.mjs new --persona in-a-hurry \
+  --recording .local/user-tester/recordings/zh-evening --run .local/user-tester/runs/e1
+```
 
 ## Group the troubles
 

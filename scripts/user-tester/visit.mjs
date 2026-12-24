@@ -1,6 +1,6 @@
 // One user's visit: what they did, what they read, and how much patience is left.
 
-import { SCREEN } from "./scenarios.mjs";
+import { SCREEN, WAIT_SECONDS } from "./scenarios.mjs";
 
 export const ACTIONS = {
   click: "`click <x> <y>`: click that point of the picture (1280 × 720).",
@@ -12,7 +12,16 @@ export const ACTIONS = {
   wait: "`wait`: do nothing for a while. The film goes on, and so does a download.",
   read: "`read <number>`: stop and read a blurred text.",
 };
-const SECONDS = { click: 5, point: 2, drag: 8, scroll: 3, key: 3, type: 6, wait: 45, read: 12 };
+const SECONDS = {
+  click: 5,
+  point: 2,
+  drag: 8,
+  scroll: 3,
+  key: 3,
+  type: 6,
+  wait: WAIT_SECONDS,
+  read: 12,
+};
 /** The longest text that a person takes in without stopping, in Latin letters. */
 const AT_A_GLANCE = { glance: 44, skim: 90, everything: Infinity };
 

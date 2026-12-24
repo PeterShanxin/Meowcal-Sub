@@ -1,0 +1,15 @@
+{
+  "id": "second-evening",
+  "scenario": "zh-evening",
+  "speaks": "Simplified Chinese",
+  "who": "A nurse, 32, who installed the app yesterday and has used it once, for one episode. It worked, but the details are gone.",
+  "goal": "Watch two short Japanese films, one after the other, with Chinese subtitles. After a few lines of the second one, stop the translation, close the app's window and go to bed.",
+  "habits": [
+    "Looks for the button that did it yesterday.",
+    "Reads short labels, and longer texts only when something does not work.",
+    "Waits a moment when nothing happens, and then tries something."
+  ],
+  "never": ["Changes settings that worked yesterday without a reason.", "Looks for help online."],
+  "reads": "skim",
+  "patience": 7
+}
