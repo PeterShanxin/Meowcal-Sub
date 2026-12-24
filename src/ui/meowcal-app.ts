@@ -286,7 +286,7 @@ export class MeowcalApp extends LitElement {
     const unsaved = !error && settingsSave.kind === "error";
     if (!error && !notice && !unsaved) return nothing;
     const message: MessagePresentation = error
-      ? describeError(error)
+      ? describeError(error, this.snapshot.captureFault)
       : {
           text: unsaved
             ? t("Changes aren’t saved. Retry to keep your settings.")

@@ -826,3 +826,30 @@ for (const outcome of [
     },
   );
 }
+
+test("Home explains a screen change in Chinese", async ({ page }) => {
+  await openMain(page);
+  await startConfirmed(page);
+  await page.evaluate(() => {
+    window.sessionTest.emit("ui-language-changed", "zh-CN");
+    window.sessionTest.running = false;
+    window.sessionTest.emit(
+      "display-invalidated",
+      "The display changed. Select the subtitle area again.",
+    );
+  });
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("显示器已变更，请重新选择字幕区域。");
+  await page.evaluate(() => {
+    window.sessionTest.emit("capture-status", {
+      isError: true,
+      faultCode: "DISPLAY_CHANGED",
+      message: "Capture monitor disconnected",
+    });
+  });
+  await expect(alert).toContainText("DISPLAY_CHANGED");
+  await expect(alert).toContainText("显示器已变更，请重新选择字幕区域。");
+  await page.evaluate(() => window.sessionTest.emit("ui-language-changed", "en"));
+  await expect(alert).toContainText("The display changed. Select the subtitle area again.");
+});
