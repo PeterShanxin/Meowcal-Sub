@@ -516,13 +516,15 @@ The current release shows these messages.
 | A translated line               | The latest subtitle that finished translating.                                                                              | Nothing.                                                                         |
 | **Preparing translation…**      | The engine is still warming up or recovering.                                                                               | Wait.                                                                            |
 | **Waiting for subtitles…**      | Recognition works, but the areas have shown no text for 15 seconds.                                                         | Check that subtitles are visible on screen. The notice clears when text returns. |
-| **Translation engine is recovering…** (unreleased) | The engine has been restarting for about a second. | Wait for translation to resume. |
 | **Translation engine stopped.** | Engine recovery failed. The app tries again after 30, 60, 120, and then every 300 seconds while subtitles need translation. | Wait, or choose **Exit translation** and use **Check & Repair**.                 |
 | **Translation is interrupted.** | Capture or recognition stopped working, or the session ended.                                                               | Choose **Exit translation**, then start again.                                   |
 
 When one translation takes too long or the engine briefly fails, the current
 line stays on screen and the app retries that subtitle while it is still
 visible. Short gaps and successful retries do not show a notice.
+
+**Unreleased · Engine recovery.** If recovery takes more than a second during translation, the
+island shows **Translation engine is recovering…** until the engine recovers or stops.
 
 ## How subtitles are handled
 
