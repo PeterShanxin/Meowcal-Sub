@@ -169,6 +169,8 @@ Settings and Home share one pack operation. The app reports progress on
 `recognition-pack` and releases the dedicated Core process after completion
 or cancellation. Check & Repair checks the active reader after Core checks
 the packs and preserves both findings. A download requires explicit consent.
+After a failure, `repair-next-step.ts` turns the first known cause into the
+user's next step; it shares the texts of Setup's failures.
 [Pack storage and API](../core/README.md#recognition-pack-storage-and-repair)
 
 ## Live pipeline

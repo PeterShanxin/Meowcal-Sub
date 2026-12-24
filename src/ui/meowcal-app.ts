@@ -235,10 +235,10 @@ export class MeowcalApp extends LitElement {
     `;
   }
 
-  private showFeedback(reportError: boolean): void {
+  private showFeedback(reportError: boolean, repairCode?: string): void {
     this.editingFeedback = true;
-    const fault = reportError ? this.fault : null;
-    const code = reportError ? (fault?.code ?? "APP_ERROR") : null;
+    const fault = reportError && !repairCode ? this.fault : null;
+    const code = reportError ? (repairCode ?? fault?.code ?? "APP_ERROR") : null;
     void this.querySelector<FeedbackDialog>("meowcal-feedback")?.open(
       code,
       fault?.preview ?? requestPreview(code, fault?.token),
@@ -376,6 +376,7 @@ export class MeowcalApp extends LitElement {
           this.controller.publish({ damagedPacks: event.detail });
         }}
         @setup-needed=${() => void this.controller.openSetup()}
+        @report-problem=${(event: CustomEvent<string>) => this.showFeedback(true, event.detail)}
       ></meowcal-repair>
       <meowcal-feature-tour
         .finding=${this.snapshot.settings.findSubtitles}

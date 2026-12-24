@@ -336,8 +336,8 @@
         "zh": "下载失败"
       },
       "note": {
-        "en": "Retry download continues from the part that has already arrived. The reason is under Technical details. The same text also appears when the download worked, but the engine still does not start.",
-        "zh": "点「重试下载」会接着已下载的部分继续。原因在「技术详情」里。文件下好了、引擎却启动不了时，写的也是这句「下载失败」。"
+        "en": "The text names the download sources. Retry download continues from the part that has already arrived.",
+        "zh": "提示会列出失败的下载源。点「重试下载」会从已下载的部分继续。"
       },
       "shot": "app",
       "code": ["src/ui/repair-dialog.ts"]
@@ -378,8 +378,8 @@
         "zh": "问题还在"
       },
       "note": {
-        "en": "The files are fine, but the engine still does not start. The window has Try again and Close, and no way to feedback.",
-        "zh": "文件没问题，引擎还是启动不了。窗口里只有「重试」和「关闭」，没有反馈入口。"
+        "en": "The files are fine, but the engine still does not start. The line above the list says what to do: restart the PC and check again. Report this problem opens the feedback form with the diagnostics, and nothing is sent before the user sends it.",
+        "zh": "文件没问题，引擎还是启动不了。列表上方给出下一步：重启电脑后再次检查。「报告问题」会打开反馈表单，带上诊断信息，用户自己点发送才会发出去。"
       },
       "shot": "app",
       "code": ["src/ui/repair-dialog.ts", "core/src/check_repair.rs"]
@@ -406,8 +406,8 @@
         "zh": "另一个妙影占用了引擎"
       },
       "note": {
-        "en": "The app can be opened twice. While the other copy uses the engine, the files cannot be replaced. The check waits 10 seconds, then gives up. The reason is only in the English details.",
-        "zh": "妙影可以同时开两个。另一个还在用引擎时，文件换不了。检查会等 10 秒，等不到就放弃。原因只写在英文详情里。"
+        "en": "The installed and the portable version can be open together, and they share the engine. While the other one uses it, the files cannot be replaced. The check waits 10 seconds, then says to close the other app.",
+        "zh": "安装版和便携版可以同时开着，共用一个引擎。另一个还在用引擎时，文件无法替换。检查等待 10 秒后，会提示先关闭另一个应用。"
       },
       "shot": "app",
       "code": ["core/src/storage.rs", "src/ui/repair-dialog.ts"]
@@ -420,8 +420,8 @@
         "zh": "应用自带的内核不见了"
       },
       "note": {
-        "en": "For example, an antivirus removed it. Neither the check nor Try again can bring it back. The app must be installed again, and this window does not say so.",
-        "zh": "比如被杀毒软件删了。检查和重试都找不回来，要重新安装妙影，但窗口里没有写。"
+        "en": "For example, an antivirus removed it. A check cannot bring it back, so the window says to install the app again and has no Try again.",
+        "zh": "比如被杀毒软件删了。检查无法恢复它，所以窗口提示重新安装，不再显示「重试」。"
       },
       "shot": "app",
       "code": ["src-tauri/src/check_repair.rs", "src-tauri/src/core_client_config.rs"]
@@ -1560,6 +1560,15 @@
       "when": {
         "en": "Clicks Close",
         "zh": "点「关闭」"
+      }
+    },
+    {
+      "from": "repair-problem",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report this problem",
+        "zh": "点「报告问题」"
       }
     },
     {
