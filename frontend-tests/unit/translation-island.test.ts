@@ -283,6 +283,39 @@ it("samples a damped spring with strictly increasing times and a settled endpoin
 
 describe("area suggestions and empty states", () => {
   const quiet = { kind: "quietArea", id: 3 } as const;
+  const area = { id: 3, plate: 3, origin: "drawn", x: 10, y: 20, width: 300, height: 60 } as const;
+
+  it("offers redraw only after this drawn area translated a line and went quiet", () => {
+    const island = started();
+    island.areas(1, false, 0, [area]);
+    island.activity({ sessionId: 1, captureId: 1, state: "waiting" });
+    expect(island.view(1)).toMatchObject({ kind: "waiting", redrawId: undefined });
+    island.translation({ ...line(2, 200), areaId: 3 });
+    island.activity({ sessionId: 1, captureId: 3, state: "waiting" });
+    expect(island.view(3)).toMatchObject({ kind: "waiting", redrawId: 3 });
+    island.areas(1, true, 4, [area]);
+    expect(island.view(4)).toMatchObject({ redrawId: undefined });
+    island.areas(2, false, 5, [area]);
+    expect(island.view(5)).toMatchObject({ redrawId: undefined });
+    island.areas(1, false, 6, [area]);
+    island.suggest(quiet, 7);
+    island.areas(1, false, 8, [{ ...area, x: 500 }]);
+    expect(island.view(8)).toMatchObject({ kind: "waiting", redrawId: undefined });
+  });
+
+  it("clears a quiet question only when its own subtitles return", () => {
+    const island = started();
+    island.areas(2, false, 0, [area]);
+    island.suggest(quiet, 1);
+    island.translation({ ...line(2, 200), areaId: 1 });
+    expect(island.view(2)).toMatchObject({ kind: "suggestion", redrawId: 3 });
+    island.translation({ ...line(3, 200), areaId: 3 });
+    expect(island.view(3).kind).toBe("controls");
+    island.areas(1, false, 4, [area]);
+    island.suggest(quiet, 5);
+    island.activity({ sessionId: 1, captureId: 6, state: "active" });
+    expect(island.view(6).kind).toBe("controls");
+  });
 
   it("opens subtitle style from the gear while there are no areas", () => {
     for (const autoFind of [true, false]) {
@@ -328,7 +361,11 @@ describe("area suggestions and empty states", () => {
   it("shows a suggestion until it expires", () => {
     const island = started();
     island.suggest(quiet, 100);
-    expect(island.view(100)).toEqual({ kind: "suggestion", suggestion: quiet, nextTick: 12_000 });
+    expect(island.view(100)).toMatchObject({
+      kind: "suggestion",
+      suggestion: quiet,
+      nextTick: 12_000,
+    });
     expect(island.view(5100)).toMatchObject({ kind: "suggestion", nextTick: 7000 });
     expect(island.view(12_100).kind).toBe("waiting");
   });

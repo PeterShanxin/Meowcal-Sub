@@ -839,7 +839,7 @@ Shared contracts have one owner before parallel decomposition begins:
   translated from its first line; `AreaSet::snapshot()` returns every area and
   is what the capture loop, the windows and the saved `last_areas` read. The overlay calls
   `get_capture_areas`, and sends every change through `edit_capture_areas`
-  (`add`, `adjust`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
+  (`add`, `adjust`, `redraw`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
   `autoFind`), which only the overlay window may call; the command returns the
   new snapshot and emits `capture-areas-changed` to every window. At most 6
   areas exist, finding stops once `auto_area_limit` areas exist, drawn ones
@@ -891,6 +891,11 @@ Shared contracts have one owner before parallel decomposition begins:
   removals. The overlay window gets both, and the island shows them
   through `island-suggestions.ts`, never a dialog. Accepting `repeatedDelete`
   sends `ignoreSpot`.
+  With automatic finding off, the waiting face offers **Redraw area** after
+  the only drawn area has translated a line and then gone quiet. The 90-second
+  suggestion offers the same action for the named area and keeps **Remove**
+  when several areas exist. `redraw` keeps the area ID and resets its plate
+  below the new box in one edit. A shared plate stays with the other areas.
 - Area configuration: `find_subtitles` (default off, Settings → Translation →
   Finding subtitles, Beta) selects the start intent; `autoAreaLimit`
   (`auto_area_limit`, default 2) stops finding once that many areas exist, drawn

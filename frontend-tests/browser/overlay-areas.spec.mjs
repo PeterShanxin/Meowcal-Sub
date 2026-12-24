@@ -211,6 +211,60 @@ test("a repeated-delete suggestion offers to stop looking there and sends ignore
   await expect(yes).toBeHidden();
 });
 
+test("silent area offers Redraw", async ({ page }) => {
+  await openOverlay(page, LOWER, "zh-CN");
+  await page.evaluate(() => {
+    const overlay = window.overlayTest;
+    overlay.setAreas([{ ...overlay.snapshot.areas[0] }], [{ plate: 1, x: 50, y: 50 }]);
+    overlay.line(1, 400, undefined, 1, "我们到了。");
+    overlay.emit("subtitle-activity", { sessionId: 1, captureId: 2, state: "waiting" });
+  });
+  const redraw = page.getByRole("button", { name: "重画选区" });
+  await expect(redraw).toBeVisible();
+  await redraw.click();
+  await expect(page.locator("#area-draw")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#area-draw")).toBeHidden();
+  expect(await edits(page)).toEqual([]);
+  await expect(plate(page, 1)).toHaveAttribute("data-pinned", "");
+  await page.evaluate(() =>
+    window.overlayTest.emit("capture-area-suggestion", { kind: "quietArea", id: 1 }),
+  );
+  await expect(page.locator("#island-suggest-yes")).toBeHidden();
+  await redraw.click();
+  await page.mouse.move(800, 60);
+  await page.mouse.down();
+  await page.mouse.move(1000, 140);
+  await page.mouse.up();
+  await expect
+    .poll(() => edits(page))
+    .toEqual([{ kind: "redraw", id: 1, region: { x: 800, y: 60, width: 200, height: 80 } }]);
+  await expect(page.locator(".capture-frame")).toHaveCount(1);
+  await expect(frame(page, 1)).toHaveCSS("left", "800px");
+  await expect(plate(page, 1)).not.toHaveAttribute("data-pinned", "");
+  await expect(redraw).toBeHidden();
+  await say(page, 1, "下一站见。", 3);
+  await expect(plate(page, 1).locator(".subtitle-text")).toHaveText("下一站见。");
+  await expect(plate(page, 1)).toHaveCSS("top", "150px");
+});
+
+test("redrawing a quiet area leaves the other area and its line in place", async ({ page }) => {
+  await openAreas(page);
+  await sayBoth(page);
+  await page.evaluate(() =>
+    window.overlayTest.emit("capture-area-suggestion", { kind: "quietArea", id: 1 }),
+  );
+  await expect(page.locator("#island-suggest-yes")).toHaveText("Remove");
+  await page.getByRole("button", { name: "Redraw area" }).click();
+  await page.mouse.move(800, 60);
+  await page.mouse.down();
+  await page.mouse.move(1000, 140);
+  await page.mouse.up();
+  await expect(frame(page, 1)).toHaveCSS("left", "800px");
+  await expect(frame(page, 2)).toHaveCSS("left", "100px");
+  await expect(plate(page, 2).locator(".subtitle-text")).toHaveText("Lower line");
+});
+
 test("a quiet-area suggestion marks the area and its yes button removes it", async ({ page }) => {
   await openAreas(page);
   await page.evaluate(() =>

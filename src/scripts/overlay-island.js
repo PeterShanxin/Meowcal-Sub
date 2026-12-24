@@ -43,8 +43,7 @@ export async function setupIsland({
     exit = find("#exit-translation-button");
   const cancel = find("#island-cancel"),
     home = find("#island-home");
-  // The island follows the lowest subtitle area, or the area a suggestion is
-  // about; with none it waits at the top.
+  // A suggestion takes precedence over the lowest area.
   const place = (size) => {
     const region = suggestedArea(model, areas) ?? getRegion();
     return region ? anchor(surface, region, size) : anchorTop(surface, size);
@@ -91,6 +90,8 @@ export async function setupIsland({
       ["started", "controls", "waiting", "finding", "noAreas"].includes(kind) ||
       (slow && !view.compact);
     const suggesting = kind === "suggestion";
+    const redraw = view.redrawId !== undefined;
+    face.toggleAttribute("data-redraw", redraw);
     face.dataset.kind = kind;
     paintPanels.forEach((paintPanel) => paintPanel(view));
     find(".island-row").hidden = kind === "picker" || kind === "style";
@@ -118,6 +119,8 @@ export async function setupIsland({
         "aria-label",
         t("overlay.languagePair", { source, target: target.textContent }),
       );
+    } else if (redraw) {
+      setText(message, t(suggesting ? "overlay.redrawQuestion" : "overlay.moved"));
     } else if (suggesting) {
       setText(message, t(`overlay.suggest.${view.suggestion.kind}`));
     } else if (kind !== "controls" && kind !== "picker") {
@@ -157,6 +160,8 @@ export async function setupIsland({
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;
     const changed = previous !== kind;
+    const quiet = view.redrawId !== undefined || face.hasAttribute("data-redraw");
+    const animate = changed && !quiet && !prefersReducedMotion();
 
     if (kind === "hidden" && !changed) return;
     const from = surface.hidden ? dot : surface.getBoundingClientRect();
@@ -164,10 +169,7 @@ export async function setupIsland({
       previous !== "picker" && document.hasFocus() && face.contains(document.activeElement)
         ? document.activeElement
         : null;
-    const old =
-      changed && !surface.hidden && !face.hidden && !prefersReducedMotion()
-        ? face.cloneNode(true)
-        : null;
+    const old = animate && !surface.hidden && !face.hidden ? face.cloneNode(true) : null;
     face.hidden = kind === "hidden";
     let next = dot;
     if (!face.hidden) {
@@ -220,7 +222,7 @@ export async function setupIsland({
         () => old.remove(),
       );
     }
-    if (changed && !face.hidden && !prefersReducedMotion()) {
+    if (animate && !face.hidden) {
       face.getAnimations().forEach((a) => a.cancel());
       face.animate(
         [
@@ -234,7 +236,7 @@ export async function setupIsland({
       cancelAnimationFrame(hitFrame);
       resize?.cancel();
       Object.assign(surface.style, dimensions(next));
-      const motion = islandTiming(prefersReducedMotion(), face.hidden);
+      const motion = islandTiming(quiet || prefersReducedMotion(), face.hidden);
       if (motion.duration) {
         resize = surface.animate([dimensions(from), dimensions(next)], motion);
         hitFrame = requestAnimationFrame(trackMorph);
@@ -365,9 +367,9 @@ export async function setupIsland({
       });
     },
     reposition: render,
-    /** The session's areas changed: how many there are, and whether more are looked for. */
-    areas(count, autoFind) {
-      model.areas(count, autoFind, performance.now());
+    areas(snapshot) {
+      const drawn = snapshot.areas.filter((area) => area.origin === "drawn");
+      model.areas(snapshot.areas.length, snapshot.autoFind, performance.now(), drawn);
       render();
     },
     canAdjustRegion: () => model.canAdjustRegion(),

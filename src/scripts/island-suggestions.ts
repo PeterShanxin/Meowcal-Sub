@@ -10,7 +10,7 @@ import type { TranslationIsland } from "./translation-island";
 type IslandView = ReturnType<TranslationIsland["view"]>;
 
 interface Areas {
-  draw(): void;
+  draw(id?: number): void;
   /** Where an area is now, if it still exists. */
   region(id: number): CaptureRegion | undefined;
   edit(edit: Record<string, unknown>): Promise<unknown>;
@@ -39,6 +39,11 @@ export function setupAreaActions(
 ): (view: IslandView) => void {
   const find = (selector: string) => face.querySelector<HTMLButtonElement>(selector)!;
   const add = find("#island-add-area");
+  const redraw = find("#island-redraw");
+  redraw.onclick = () => {
+    const view = model.view(performance.now());
+    if ("redrawId" in view && view.redrawId !== undefined) areas.draw(view.redrawId);
+  };
   const all = find("#island-areas");
   const yes = find("#island-suggest-yes");
   const no = find("#island-suggest-no");
@@ -77,7 +82,13 @@ export function setupAreaActions(
     add.hidden = !ADD_FACES.includes(view.kind);
     // With one area there is nothing more to show than its own frame.
     all.hidden = add.hidden || areas.count() < 2;
-    yes.hidden = no.hidden = !suggesting;
+    redraw.hidden = !("redrawId" in view) || view.redrawId === undefined;
+    if (!redraw.hidden) {
+      const label = t("overlay.redraw");
+      if (redraw.textContent !== label) redraw.textContent = label;
+    }
+    no.hidden = !suggesting;
+    yes.hidden = !suggesting || (!redraw.hidden && areas.count() === 1);
     if (suggesting) yes.textContent = t(`overlay.suggest.${view.suggestion.kind}.yes`);
   };
 }

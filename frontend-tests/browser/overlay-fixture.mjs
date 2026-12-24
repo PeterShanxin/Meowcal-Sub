@@ -111,6 +111,13 @@ export async function openOverlay(
               origin: "drawn",
               plate: this.nextId++,
             });
+          if (edit.kind === "redraw") {
+            const area = next.areas.find((a) => a.id === edit.id);
+            Object.assign(area, edit.region, { platePosition: "below" });
+            if (next.areas.some((a) => a !== area && a.plate === area.plate))
+              area.plate = this.nextId++;
+            else next.pins = next.pins.filter((pin) => pin.plate !== area.plate);
+          }
           if (edit.kind === "adjust")
             Object.assign(
               next.areas.find((a) => a.id === edit.id),

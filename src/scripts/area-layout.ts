@@ -5,7 +5,12 @@
 // dragged plate would merge into, and where the island sits.
 import type { CaptureRegion } from "../ui/contracts";
 
-export type Area = CaptureRegion & { id: number; origin: "found" | "drawn"; plate: number };
+export type Area = CaptureRegion & {
+  id: number;
+  origin: "found" | "drawn";
+  plate: number;
+  platePosition?: InitialPosition;
+};
 export type PlatePin = { plate: number; x: number; y: number };
 export type AreasSnapshot = {
   revision: number;

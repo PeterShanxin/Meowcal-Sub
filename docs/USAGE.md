@@ -279,6 +279,14 @@ rest of the session. If a drawn area reads no text at all for about 90 seconds, 
 island asks **No subtitles here for a while. Remove this area?** once. Choose
 **Remove**, or **Not now** to keep it. The island never opens a dialog for either.
 
+**Unreleased — moved subtitles.** With automatic finding off, if your only area
+translated a line and then reads no text for 15 seconds, the island asks
+**Did the subtitles move?** Choose **Redraw area** and drag around the subtitles
+in their new spot. The translation moves below the new box. Press Esc to cancel.
+The offer disappears when subtitles return. After 90 seconds the island also
+offers **Redraw area** for the quiet area. With several areas you can still
+choose **Remove**.
+
 **What finding looks at.** Meowcal Sub looks for text in the source language's
 writing system that changes the way subtitles do, or a short centred line low on the
 screen. It never reads its own windows. Changing text from other apps in the same
