@@ -29,6 +29,7 @@ const DOWNLOAD_FAILED: &str = "Could not download the update. Check your connect
 /// `update-controller.ts` matches this text: another try at the same address
 /// cannot work, so it offers a new check.
 const DOWNLOAD_REFUSED: &str = "This update can no longer be downloaded. Check for updates again.";
+const UNVERIFIED: &str = "UPDATE_UNVERIFIED";
 const INSTALL_FAILED: &str = "Could not start the update installer. Try again.";
 
 /// What a failed download left, with the release signature of the package it
@@ -89,50 +90,36 @@ pub async fn download_update(
     if !installer_build() {
         return Err(DOWNLOAD_FAILED.into());
     }
-    let update = webview
-        .resources_table()
-        .get::<Update>(rid)
-        .map_err(|error| {
-            tracing::warn!(%error, "The update to download is no longer available");
-            DOWNLOAD_FAILED.to_owned()
-        })?;
-    let client = client(&update).map_err(|error| {
-        tracing::warn!(%error, "Could not prepare the update download");
+    let update = webview.resources_table().get::<Update>(rid).map_err(|_| {
+        tracing::warn!("The update to download is no longer available");
+        DOWNLOAD_FAILED.to_owned()
+    })?;
+    let client = client(&update).map_err(|_| {
+        tracing::warn!("Could not prepare the update download");
         DOWNLOAD_FAILED.to_owned()
     })?;
     let mut headers = update.headers.clone();
     headers
         .entry(ACCEPT)
         .or_insert(HeaderValue::from_static("application/octet-stream"));
-    let host = update
-        .download_url
-        .host_str()
-        .unwrap_or_default()
-        .to_owned();
-    tracing::info!(%host, version = %update.version, "Downloading the update");
+    tracing::info!(version = %update.version, "Downloading the update");
     let mut partial = take_partial(&update.signature);
-    // A package that fails verification is treated like a failed download, so
-    // the frontend can still try the other source.
     let result = transfer::fetch_verified(
         &client,
         &update.download_url,
         &headers,
         &mut partial,
-        |package| {
-            update
-                .verify(package)
-                .inspect_err(|error| {
-                    tracing::warn!(%host, %error, "The downloaded update failed signature verification")
-                })
-                .is_ok()
-        },
+        |package| update.verify(package).is_ok(),
         |event| {
             let _ = on_event.send(event);
         },
     )
     .await;
     let bytes = result.map_err(|error| {
-        tracing::warn!(%host, ?error, "The update download failed");
+        tracing::warn!(?error, "The update download failed");
+        if error == transfer::TransferError::Unverified {
+            return UNVERIFIED.to_owned();
+        }
         *lock_or_recover(&KEPT) = Some((update.signature.clone(), partial));
         match error {
             transfer::TransferError::Refused(_) => DOWNLOAD_REFUSED.to_owned(),
@@ -165,8 +152,8 @@ pub async fn install_update(
     // Recorded here rather than when the update starts: the user may minimise,
     // hide or leave the window during a long download.
     crate::update_window_state::record(webview.app_handle());
-    update.install(&package.0).map_err(|error| {
-        tracing::warn!(%error, "The update installer did not start");
+    update.install(&package.0).map_err(|_| {
+        tracing::warn!("The update installer did not start");
         INSTALL_FAILED.to_owned()
     })
 }
