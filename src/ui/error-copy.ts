@@ -156,14 +156,8 @@ export function downloadFailure(message: string): string | undefined {
       });
 }
 
-export function describeError(
-  error: unknown,
-  captureFault?: { message: string; code: string },
-): MessagePresentation {
-  if (
-    error === messages["selector.displayChanged"].en ||
-    (captureFault?.code === "DISPLAY_CHANGED" && captureFault.message === error)
-  )
+export function describeError(error: unknown): MessagePresentation {
+  if (error === messages["selector.displayChanged"].en)
     return { text: t("selector.displayChanged"), action: null };
   const code =
     typeof error === "object" &&

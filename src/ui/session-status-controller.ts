@@ -91,7 +91,10 @@ export class SessionStatusController {
         } | null;
         if (status?.sessionId !== undefined && status.sessionId <= this.retiredSession) return;
         if (status?.isError) {
-          this.captureError = status.message ?? "Screen capture failed";
+          this.captureError =
+            status.faultCode === "DISPLAY_CHANGED"
+              ? "selector.displayChanged"
+              : (status.message ?? "Screen capture failed");
           const faultCode = [
             "CAPTURE_FAILED",
             "OCR_FAILED",
