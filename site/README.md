@@ -74,8 +74,14 @@ lists all eight pages.
 December), New Year (27 December to 3 January) and Lunar New Year (a week before
 it to the Lantern Festival). [`holiday.js`](assets/holiday/holiday.js) decides
 from the visitor's own date, so the themes come and go every year without a
-deployment; its table of Lunar New Year dates runs to 2100. Outside those days a
-visitor downloads that one small file and nothing changes on the page.
+deployment; its table of Lunar New Year dates runs to 2100. Outside the weeks
+around those days a visitor downloads that one small file and nothing changes on
+the page.
+
+The build copies [`early.js`](assets/holiday/early.js) into the head of every
+page. When a theme can be on, it fetches the theme together with the styles and
+holds the first picture for it for at most 0.4 seconds, so the snow is there when
+the page opens. On a slow connection the page comes first and the theme fades in.
 
 - Add `?holiday=2026-12-24` to any page to see it as on that day, or a time such
   as `?holiday=2026-12-31T23:59:50` to watch the year change.

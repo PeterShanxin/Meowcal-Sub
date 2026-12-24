@@ -72,6 +72,9 @@ function start(theme, site, now, still) {
     "[data-holiday]{position:absolute;inset:0 0 auto;height:0;pointer-events:none}" +
     "[data-holiday] canvas{position:absolute;left:0;top:0;transform-origin:0 0}" +
     "[data-holiday] .sky{position:fixed;z-index:-1}" +
+    "@keyframes holiday-in{from{opacity:0}}" +
+    "[data-holiday] .in{animation:holiday-in .8s ease-out}" +
+    "[data-holiday] .sky{animation:holiday-in 2s ease-out}" +
     `[data-holiday] .on{z-index:${site.layer ?? 1}}` +
     `[data-holiday] .spray{position:fixed;z-index:${(site.layer ?? 1) + 1};display:none}` +
     "@media print{[data-holiday]{display:none}}@media (forced-colors:active){[data-holiday]{display:none}}";
@@ -87,6 +90,14 @@ function start(theme, site, now, still) {
   layer.append(style, sky, scene, spray);
   document.body.append(layer);
 
+  // In a page that is already on the screen the theme fades in.
+  let arriving = performance.getEntriesByType("paint").length > 0;
+  const appear = (canvas) => {
+    canvas.classList.remove("in");
+    if (!arriving) return;
+    void canvas.offsetWidth; // Starts the fade again on a canvas that has had one.
+    canvas.classList.add("in");
+  };
   let tone = pageTone();
   let dead = false;
   const ratio = Math.min(2, Math.max(1, devicePixelRatio || 1));
@@ -104,10 +115,7 @@ function start(theme, site, now, still) {
     height = innerHeight;
     sky.width = width;
     sky.height = height;
-    spray.width = width * ratio;
-    spray.height = height * ratio;
-    spray.style.width = `${width}px`;
-    spray.style.height = `${height}px`;
+    spray.width = spray.height = 0; // Made ready for the first shovel.
     const count = still ? 0 : Math.min(90, Math.round((width * height) / (kind.every * 1300)));
     flakes = Array.from(
       { length: count },
@@ -129,14 +137,18 @@ function start(theme, site, now, still) {
   let ledges = [];
   function findLedges() {
     const found = [...document.querySelectorAll(site.ledges)];
+    let more = false;
     ledges = ledges.filter((ledge) => found.includes(ledge.element) || ledge.canvas.remove());
     for (const element of found) {
       if (ledges.some((ledge) => ledge.element === element)) continue;
       const canvas = document.createElement("canvas");
       canvas.className = "on";
       layer.append(canvas);
+      appear(canvas);
+      more = true;
       ledges.push({ element, canvas, pen: canvas.getContext("2d") });
     }
+    return more;
   }
   function place(ledge) {
     const box = ledge.element.getBoundingClientRect();
@@ -266,6 +278,12 @@ function start(theme, site, now, still) {
   let wet = null; // The part of the spray canvas that was last drawn on.
   function throwSnow(bit) {
     if (powder.length > 320) return;
+    if (!spray.width) {
+      spray.width = width * ratio;
+      spray.height = height * ratio;
+      spray.style.width = `${width}px`;
+      spray.style.height = `${height}px`;
+    }
     powder.push({ ...bit, age: 0, life: between(0.6, 1.1), thick: 1 });
     // Fine powder hangs in the air behind the lumps.
     if (Math.random() < 0.3)
@@ -437,9 +455,12 @@ function start(theme, site, now, still) {
     const same = next && next.spot === perch?.spot && next.element === perch.element;
     if (!same) {
       if (perch && perch.element !== next?.element) closeRoom(perch.element);
+      const moving = Boolean(perch?.element.isConnected);
       perch = next;
       scene.style.display = next ? "" : "none";
       if (!next) return;
+      arriving ||= moving;
+      appear(scene);
       const size = sizeOf(next);
       scene.width = size.columns * next.cell * ratio;
       scene.height = size.rows * next.cell * ratio;
@@ -541,7 +562,15 @@ function start(theme, site, now, still) {
       for (const ledge of ledges) if (ledge.shown && ledge.stale) paint(ledge);
       show(0);
     }
+    arriving = false;
   }
+  // What the page adds later has its snow in the same picture.
+  const watch = new MutationObserver(
+    safely(() => {
+      if (findLedges() || (perch && !perch.element.isConnected)) look();
+    }),
+  );
+  watch.observe(document.body, { childList: true, subtree: true });
   let frame = 0;
   let busy = false; // While snow is on the move every frame counts.
   let before = 0;
@@ -575,6 +604,7 @@ function start(theme, site, now, still) {
     dead = true;
     cancelAnimationFrame(frame);
     clearInterval(timer);
+    watch.disconnect();
     abort.abort();
     if (perch) closeRoom(perch.element);
     layer.remove();

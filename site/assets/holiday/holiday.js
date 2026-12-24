@@ -41,6 +41,16 @@ export function clockFrom(search, start = Date.now()) {
   return () => new Date(Date.now() + shift);
 }
 
+/** What draws a theme, when the page brought it along from the start. */
+export const parts = {};
+async function load() {
+  const [{ play }, { default: site }] = await Promise.all([
+    import("./scene.js"),
+    import("./site.js"),
+  ]);
+  return Object.assign(parts, { play, site });
+}
+
 function run() {
   const now = clockFrom(location.search);
   let shown = null;
@@ -53,18 +63,22 @@ function run() {
     stop = null;
     if (!wanted) return;
     try {
-      const [{ play }, { default: site }] = await Promise.all([
-        import("./scene.js"),
-        import("./site.js"),
-      ]);
+      // Without a wait here a theme that is already loaded is in the first picture.
+      const { play, site } = parts.play ? parts : await load();
       if (shown === wanted && (site.themes ?? [wanted]).includes(wanted))
         stop = play(wanted, site, now);
     } catch {
       // The page is complete without the theme.
     }
   }
-  void check();
-  setInterval(check, 15000);
+  const begin = () => {
+    void check();
+    setInterval(check, 15000);
+  };
+  // The scene picks its place in the whole page.
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", begin);
+  else begin();
 }
 
-if (typeof document !== "undefined") run();
+// In a microtask, so that ready.js has handed over its parts.
+if (typeof document !== "undefined") queueMicrotask(run);
