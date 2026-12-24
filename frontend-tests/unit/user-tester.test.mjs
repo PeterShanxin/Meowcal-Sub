@@ -257,6 +257,7 @@ describe("a recording", () => {
     expect(gripAt(overlay, 500, 603).sides).toBe("");
     expect(gripAt(overlay, 500, 598).sides).toBe("n");
     expect(gripAt(overlay, 941, 661).sides).toBe("se");
+    expect(gripAt(overlay, 500, 605)).toBeNull();
     expect(gripAt(overlay, 640, 630)).toBeNull();
     // A place that is good enough is the recorded one.
     expect(toAction(overlay, "drag", ["500", "603", "180", "290"])).toBe(frameToLine(frame, line));

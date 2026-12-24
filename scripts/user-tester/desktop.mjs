@@ -352,6 +352,9 @@ export class Desktop {
       globalThis.document.hasFocus = () => focused;
     }, this.front() === "main");
     await this.emit("translation-shortcut-invoked", action);
+    // The app asks again after it has waited. Later, the browser's own answer counts.
+    await this.finish();
+    await this.pages.get("main")?.evaluate(() => delete globalThis.document.hasFocus);
   }
 
   /** Does one action. The words are the ones of `recording.mjs`. */

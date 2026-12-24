@@ -99,7 +99,7 @@ function isGoodBox([x1, y1, x2, y2], line) {
  * inside the outline, a drag moves it. See overlay.css and capture-frames.ts.
  */
 const EDGE = 7;
-const BAND = 8;
+const BAND = 5;
 /** Half of a handle on the box in the selector; see selector.css. */
 const HANDLE = 12;
 
@@ -131,7 +131,7 @@ export function gripAt(screen, x, y) {
         (top <= reach ? "n" : bottom <= reach ? "s" : "") +
         (left <= reach ? "w" : right <= reach ? "e" : "");
       if (sides) return { ...grip, sides };
-      if (inside <= BAND) return { ...grip, sides: "" };
+      if (inside < BAND) return { ...grip, sides: "" };
     }
   }
   return null;
