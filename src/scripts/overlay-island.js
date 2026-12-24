@@ -88,7 +88,7 @@ export async function setupIsland({
     // A slow computer keeps the full controls; faded, it shrinks to the notice.
     const slow = kind === "slow";
     const tools =
-      ["started", "controls", "waiting", "finding", "noAreas"].includes(kind) ||
+      ["started", "controls", "waiting", "finding", "noAreas", "recovering"].includes(kind) ||
       (slow && !view.compact);
     const suggesting = kind === "suggestion";
     face.dataset.kind = kind;
@@ -157,6 +157,7 @@ export async function setupIsland({
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;
     const changed = previous !== kind;
+    const still = prefersReducedMotion() || kind === "recovering" || previous === "recovering";
 
     if (kind === "hidden" && !changed) return;
     const from = surface.hidden ? dot : surface.getBoundingClientRect();
@@ -164,10 +165,7 @@ export async function setupIsland({
       previous !== "picker" && document.hasFocus() && face.contains(document.activeElement)
         ? document.activeElement
         : null;
-    const old =
-      changed && !surface.hidden && !face.hidden && !prefersReducedMotion()
-        ? face.cloneNode(true)
-        : null;
+    const old = changed && !surface.hidden && !face.hidden && !still ? face.cloneNode(true) : null;
     face.hidden = kind === "hidden";
     let next = dot;
     if (!face.hidden) {
@@ -220,7 +218,7 @@ export async function setupIsland({
         () => old.remove(),
       );
     }
-    if (changed && !face.hidden && !prefersReducedMotion()) {
+    if (changed && !face.hidden && !still) {
       face.getAnimations().forEach((a) => a.cancel());
       face.animate(
         [
@@ -234,7 +232,7 @@ export async function setupIsland({
       cancelAnimationFrame(hitFrame);
       resize?.cancel();
       Object.assign(surface.style, dimensions(next));
-      const motion = islandTiming(prefersReducedMotion(), face.hidden);
+      const motion = islandTiming(still, face.hidden);
       if (motion.duration) {
         resize = surface.animate([dimensions(from), dimensions(next)], motion);
         hitFrame = requestAnimationFrame(trackMorph);
@@ -324,6 +322,7 @@ export async function setupIsland({
     },
     "session-languages-changed": changedLanguages,
     "capture-area-suggestion": (p) => model.suggest(p, performance.now()),
+    "engine-recovery": (p) => model.engine(p, render),
     "capture-status": (p) => model.capture(p.isError, p.sessionId, p.faultCode),
     "subtitle-activity": (p) => model.activity(p),
     "translation-interrupted": (p) => {

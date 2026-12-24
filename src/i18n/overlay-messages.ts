@@ -121,6 +121,10 @@ export const overlayMessages = {
   "overlay.dark": { en: "Dark", "zh-CN": "深色" },
   "overlay.light": { en: "Light", "zh-CN": "浅色" },
   "overlay.interrupted": { en: "Translation is interrupted.", "zh-CN": "翻译已中断。" },
+  "overlay.recovering": {
+    en: "Translation engine is recovering…",
+    "zh-CN": "翻译引擎正在恢复…",
+  },
   "overlay.engineStopped": { en: "Translation engine stopped.", "zh-CN": "翻译引擎已停止。" },
   "overlay.slow": {
     en: "Translation is slow. Closing other apps helps.",
