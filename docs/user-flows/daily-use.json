@@ -171,12 +171,12 @@
       "id": "no-shortcuts",
       "stage": "open",
       "title": {
-        "en": "Home without the shortcut keys",
-        "zh": "首页上没有快捷键"
+        "en": "Home shows the working shortcut",
+        "zh": "首页显示可用的快捷键"
       },
       "note": {
-        "en": "When another app uses one of the two combinations, both are off. Home looks the same when the user turned them off, and names no reason.",
-        "zh": "只要有一个组合被别的软件占了，两个都用不了。用户自己关掉快捷键时，首页也是这个样子，不会写原因。"
+        "en": "Another app uses Ctrl+Alt+T. Home still shows Ctrl+Alt+R for selecting an area.",
+        "zh": "Ctrl+Alt+T 已被其他应用占用。首页仍显示选择字幕区域的快捷键 Ctrl+Alt+R。"
       },
       "shot": "app",
       "code": ["src-tauri/src/translation_shortcuts.rs", "src/ui/home-view.ts"]
@@ -189,8 +189,8 @@
         "zh": "快捷键被占用"
       },
       "note": {
-        "en": "The message names the action, not the app that uses the keys. A new combination that is also in use brings the same message and is not saved.",
-        "zh": "提示只说是哪个操作的快捷键，不说是哪个软件占了。新换的组合要是也被占用，会出同样的提示，不会保存。"
+        "en": "Settings identifies the occupied combination and the active shortcut. Either can be changed independently.",
+        "zh": "设置页标明被占用和可用的快捷键。两个快捷键均可单独更改。"
       },
       "shot": "app",
       "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
@@ -1192,8 +1192,8 @@
       "to": "no-shortcuts",
       "kind": "link",
       "when": {
-        "en": "Returns to Home",
-        "zh": "回到首页"
+        "en": "Turns shortcuts back on and returns to Home",
+        "zh": "重新启用快捷键并返回首页"
       }
     },
     {
