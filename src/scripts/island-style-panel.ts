@@ -1,13 +1,18 @@
+import { render as renderHtml } from "lit";
+import { t } from "../i18n/index";
+import { inkChoices } from "../ui/ink-choices";
 import type { TranslationIsland } from "./translation-island";
 
 export interface SubtitleStyle {
   fontSize: number;
+  textColor: string;
   lightBackground: boolean;
   plateOpacity: number;
 }
 
 export type StyleEdit =
   | { kind: "fontSize"; value: number }
+  | { kind: "textColor"; value: string }
   | { kind: "lightBackground"; value: boolean }
   | { kind: "plateOpacity"; value: number };
 
@@ -47,6 +52,7 @@ export function setupStylePanel(
   const sizeValue = find("#island-font-size-value");
   const opacity = find<HTMLInputElement>("#island-plate-opacity");
   const opacityValue = find("#island-plate-opacity-value");
+  const colors = find(".ink-choices");
   const plates = [...panel.querySelectorAll<HTMLInputElement>('input[name="island-plate"]')];
   const { FONT_SIZE_MIN, FONT_SIZE_MAX } = window.OverlayAppearance;
   Object.assign(size, { min: String(FONT_SIZE_MIN), max: String(FONT_SIZE_MAX) });
@@ -60,6 +66,16 @@ export function setupStylePanel(
     sizeValue.textContent = `${style.fontSize} px`;
     opacityValue.textContent = `${style.plateOpacity}%`;
     for (const plate of plates) plate.checked = (plate.value === "light") === style.lightBackground;
+    const pick = (value: string) => choose({ kind: "textColor", value });
+    const group = { name: "island-ink", sample: t("overlay.textSample") };
+    renderHtml(inkChoices(style, group, pick), colors);
+  }
+
+  /** A choice takes effect and is saved at once. */
+  function choose(edit: StyleEdit) {
+    options.preview(edit);
+    options.commit(edit);
+    sync(options.read());
   }
 
   function close(restoreFocus: boolean) {
@@ -89,11 +105,7 @@ export function setupStylePanel(
   };
   opacity.onchange = () => options.commit({ kind: "plateOpacity", value: Number(opacity.value) });
   for (const plate of plates) {
-    plate.onchange = () => {
-      const edit = { kind: "lightBackground", value: plate.value === "light" } as const;
-      options.preview(edit);
-      options.commit(edit);
-    };
+    plate.onchange = () => choose({ kind: "lightBackground", value: plate.value === "light" });
   }
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !panel.hidden) {

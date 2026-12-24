@@ -3,6 +3,7 @@ import { setupSubtitlePlates } from "./subtitle-plate";
 import { setupCaptureFrames } from "./capture-frames";
 import { EMPTY_AREAS, homeArea } from "./area-layout";
 import { styleSubtitleText } from "../ui/subtitle-text";
+import { setupSubtitleAnnouncer } from "./subtitle-announcer";
 import { t, subscribeLocale } from "../i18n/index";
 
 // Wait for Tauri to be ready
@@ -15,6 +16,7 @@ const { getTranslationPresentation } = window.TranslationDisplay;
 let island;
 let plates;
 let frames;
+let announcer;
 // The session's subtitle areas, as the backend last reported them.
 let areas = EMPTY_AREAS;
 let subtitleLanguage = '';
@@ -22,7 +24,7 @@ let lastDiagnostics = null;
 const { resolveSubtitleSurface } = window.OverlaySubtitleSurface;
 const { buildDiagnosticsText } = window.OverlayDiagnostics;
 const { frameScaleTokens } = window.OverlayGeometry;
-const { DEFAULT_APPEARANCE, hydrateAppearance, patchAppearance } = window.OverlayAppearance;
+const { DEFAULT_APPEARANCE, hydrateAppearance, patchAppearance, subtitleInk } = window.OverlayAppearance;
 const { createTimerOwner } = window.OverlayTimers;
 
 // Gap between a subtitle area and its plate.
@@ -254,7 +256,6 @@ async function initOverlay() {
     const captureFrame = document.getElementById('capture-frames');
     const plateHost = document.getElementById('subtitle-plates');
     const debugStatus = document.getElementById('debug-status');
-
     if (debugStatus) { debugStatus.dataset.i18n = 'overlay.settingUp'; debugStatus.textContent = t('overlay.settingUp'); }
 
     await refreshScaleFactor();
@@ -271,6 +272,7 @@ async function initOverlay() {
         reload: reloadAreas,
         label: t,
     });
+    announcer = setupSubtitleAnnouncer(document.getElementById('subtitle-announcer'));
     plates = setupSubtitlePlates({
         host: plateHost,
         tip: document.getElementById('plate-tip'),
@@ -319,15 +321,15 @@ async function initOverlay() {
 
 // SUBTITLE AREAS
 
-// Single owner of "the areas changed". The frames, the plates, the island and
-// the diagnostics readout are views of one snapshot; updating any of them
-// alone leaves them drawn in different places. A late answer never replaces a
-// newer snapshot; only a new session starts over.
+// Single owner of "the areas changed": every view below shows one snapshot, and
+// updating one alone leaves them apart. A late answer never replaces a newer
+// snapshot; only a new session starts over.
 function applyAreas(snapshot, reset = false) {
     if (!snapshot || (!reset && snapshot.revision < areas.revision)) return;
     areas = snapshot;
     frames.sync(snapshot.areas.map(area => ({ ...area })), homeArea(snapshot.areas)?.id);
     plates.sync(snapshot);
+    announcer.keep(snapshot.areas.map(area => area.id));
     island?.areas(snapshot.areas.length, snapshot.autoFind);
     showRegionDiagnostics();
 }
@@ -390,9 +392,11 @@ async function setupEventListeners(elements) {
                 const surface = resolveSubtitleSurface(presentation, translated, plates.current(area));
                 if (surface.mode === 'text') {
                     plates.line(area, surface.showContainer ? translated : '');
+                    announcer.line(area, payload, subtitleLanguage);
                     void window.TauriBridge.invoke('feedback_overlay_received', {sessionId: payload.sessionId, captureId: payload.captureId}).catch(() => {});
                 } else if (surface.mode === 'clear') {
                     plates.line(area, '');
+                    announcer.line(area, { translated: '' }, '');
                 }
             }
             requestAnimationFrame(() => plates.render());
@@ -413,6 +417,7 @@ async function setupEventListeners(elements) {
             island.visibility(visible);
 
             const session = plates.closeSession(!visible);
+            announcer.keep([]);
             if (!visible) frames.cancel();
             if (visible) {
                 // A new session numbers its areas from one again, so the last
@@ -476,7 +481,6 @@ async function setupEventListeners(elements) {
             const { applied, next } = patchAppearance(overlayState, payload);
             Object.assign(overlayState, next);
 
-            // Apply all styles to subtitle elements
             applyOverlayStyles();
 
             if (typeof payload.plateInitialPosition === 'string') overlayState.plateInitialPosition = payload.plateInitialPosition;
@@ -501,12 +505,8 @@ async function loadOverlaySettings() {
             Object.assign(overlayState, hydrateAppearance(settings.overlay));
             if (typeof settings.overlay.plateInitialPosition === 'string') overlayState.plateInitialPosition = settings.overlay.plateInitialPosition;
 
-            // Apply all styles to subtitle elements
             applyOverlayStyles();
-
-            // Apply diagnostics visibility
             updateDiagnosticsVisibility();
-
         }
     } catch (e) {
         console.error('Failed to load settings:', e);
@@ -515,7 +515,7 @@ async function loadOverlaySettings() {
 
 function styleLine(line) {
     styleSubtitleText(line, subtitleLanguage, overlayState.fontFamily, overlayState.fontSize);
-    line.style.color = overlayState.lightBackground ? '' : overlayState.textColor;
+    line.style.color = subtitleInk(overlayState);
 }
 
 function applyOverlayStyles() {

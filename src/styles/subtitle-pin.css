@@ -31,7 +31,7 @@
   line-height: 30px;
 }
 .light .plate-placeholder {
-  color: var(--plate-light-ink);
+  color: #101820;
 }
 /* The buttons sit just above the card's corner, so showing them never moves
    the text. The row spans the card and bridges the gap to it, so the pointer

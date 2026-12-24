@@ -473,7 +473,16 @@ The `appearance` preference (`{ theme, reduceMotion }`) is persisted by the app
 in `config.json` through the `AppConfig` map for unmodelled fields. The main
 window applies it and emits `ui-appearance-changed`. The overlay uses that event
 to theme the translation island. Subtitle plates use the overlay's style fields,
-including `plateOpacity`.
+including `textColor` and `plateOpacity`.
+
+`textColor` keeps the color for a dark plate. `overlay-appearance.js` owns the
+offered colors and their darker pairs for a light plate, so `lightBackground`
+can change without touching the stored color. A color edited into the file by
+hand is kept and drawn on the dark plate. `styles/plate.css` draws the card and
+the letters in the overlay and in the Subtitle style preview. It derives an
+outline around the letters from `--plate-alpha`: none at 78% and above, solid at
+0%. `subtitle-announcer.ts` speaks each new line once through a live region; the
+plates repaint on every reread and are not live regions themselves.
 
 The plate uses the committed session target. `ui/subtitle-text.ts` resolves its
 catalog tag and script for HTML language, writing direction and Windows font

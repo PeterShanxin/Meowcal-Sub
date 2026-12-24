@@ -114,6 +114,8 @@ export const overlayMessages = {
   },
   "overlay.closeStyle": { en: "Close subtitle style", "zh-CN": "关闭字幕样式" },
   "overlay.textSize": { en: "Text size", "zh-CN": "文字大小" },
+  "overlay.textColor": { en: "Text color", "zh-CN": "文字颜色" },
+  "overlay.textSample": { en: "Aa", "zh-CN": "字" },
   "overlay.opacity": { en: "Opacity", "zh-CN": "不透明度" },
   "overlay.background": { en: "Background", "zh-CN": "背景" },
   "overlay.dark": { en: "Dark", "zh-CN": "深色" },
