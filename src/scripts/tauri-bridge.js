@@ -42,6 +42,7 @@
         'change_translation_languages',
         'stop_translation',
         'exit_translation',
+        'set_display_notice',
         'get_subtitle_plate',
         'get_capture_areas',
         'edit_capture_areas',

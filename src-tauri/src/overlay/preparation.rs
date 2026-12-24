@@ -373,6 +373,11 @@ pub(crate) async fn for_capture(
 pub(crate) async fn restore(app: AppHandle) {
     let state = app.state::<AppState>();
     let pending = state.session_lifecycle.control.lock().await;
+    // A reloaded notice has no capture to restore and no renderer timer left.
+    if matches!(&*pending, Preparation::Running(_)) && state.session_anchor().is_none() {
+        let _ = super::hide_overlay(&app);
+        return;
+    }
     let Some((event, payload)) = pending.face() else {
         return;
     };
