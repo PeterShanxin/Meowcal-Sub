@@ -11,6 +11,7 @@ export function setupOverlayKeyboard(face: HTMLElement, reveal: () => void) {
 
   function stops() {
     return [
+      ...document.querySelectorAll<HTMLElement>("#display-notice button:enabled"),
       ...face.querySelectorAll<HTMLElement>("button:enabled"),
       ...document.querySelectorAll<HTMLElement>(
         ".subtitle-container.visible, .visible .plate-tool:enabled",
