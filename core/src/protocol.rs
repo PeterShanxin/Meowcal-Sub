@@ -20,7 +20,8 @@ pub fn has_install_transfer(message: &str) -> bool {
 }
 
 /// Optional per-frame routing for the embedded reader. Never required by API 1.
-pub const DIRECTX_DETECTOR: &str = "ocrLayoutDirectX";
+// A pre-switch client must not request acceleration automatically.
+pub const DIRECTX_DETECTOR: &str = "ocrLayoutDirectXOptIn";
 pub const FOUR_AREA_FRAME: (u32, u32) = (1024, 150);
 
 /// Physical crops from the two-area playback checks. The caller must also

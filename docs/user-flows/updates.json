@@ -395,12 +395,12 @@
       "id": "mirror-download",
       "stage": "install",
       "title": {
-        "en": "Starting again from the mirror",
-        "zh": "换镜像从头下载"
+        "en": "Going on from the mirror",
+        "zh": "从镜像继续下载"
       },
       "note": {
-        "en": "GitHub could not deliver the package, so the same version comes from the mirror. The part from GitHub is not used: the percentage falls back to the start, and the page gives no reason.",
-        "zh": "GitHub 那边下不来，就改从镜像下载同一版。之前下好的部分用不上，百分比会退回开头，页面不说原因。"
+        "en": "GitHub could not deliver the package, so the rest of the same version comes from the mirror. The percentage goes on from where it stopped. The page does not name the source.",
+        "zh": "GitHub 无法继续下载时，同一版本的剩余部分改从镜像下载，百分比不会归零。页面不提示更换了下载源。"
       },
       "shot": "app",
       "code": ["src/scripts/update-sources.js", "src-tauri/src/update_download/transfer.rs"]
@@ -422,12 +422,12 @@
       "id": "download-failed",
       "stage": "install",
       "title": {
-        "en": "The download fails",
-        "zh": "下载失败"
+        "en": "The download stops",
+        "zh": "下载中断"
       },
       "note": {
-        "en": "The title says that the check failed, but it was the download: no source could deliver a package with a correct signature. In the Chinese app the reason is in English. Try again only checks again, and the next download starts from zero.",
-        "zh": "标题写的是「更新检查失败」，其实是下载失败：两个下载源都没下来，或者签名不对。中文界面里，原因也是英文。「重试」只是重新检查，之后要从头下载。"
+        "en": "No source could deliver the rest. The page shows how much is here, and the app keeps it until it closes. If nothing arrived at all, or the finished package had a wrong signature, no percentage shows and the button says Try again.",
+        "zh": "两个下载源都无法继续。页面显示已下载的百分比，这部分在关闭应用前一直保留。如果没有收到任何数据，或下载完成后签名不正确，则不显示百分比，按钮为「重试」。"
       },
       "shot": "app",
       "code": ["src-tauri/src/update_download.rs", "src/ui/update-state.ts"]
@@ -1254,11 +1254,11 @@
     },
     {
       "from": "download-failed",
-      "to": "checking",
+      "to": "downloading",
       "kind": "link",
       "when": {
-        "en": "Clicks Try again",
-        "zh": "点「重试」"
+        "en": "Clicks Continue download",
+        "zh": "点「继续下载」"
       }
     },
     {

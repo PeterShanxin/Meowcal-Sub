@@ -63,6 +63,7 @@
     "scripts/store-submission.mjs",
     "scripts/workflow-runner-policy.mjs",
     "src/ui/settings-writer.ts",
+    "src/ui/unsaved-settings.ts",
     "src/ui/shortcut-controller.ts",
     "src/ui/shortcut-settings.ts",
     "src/ui/tray-controller.ts",

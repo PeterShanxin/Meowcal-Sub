@@ -14,6 +14,9 @@ use crate::config::{save_config, AppConfig, WindowPreferences};
 use crate::sync_utils::lock_or_recover;
 
 const LAST_UPDATE_CHECK: &str = "lastUpdateCheckTimeMs";
+/// The submitted settings are in use, but the file could not be written. Home
+/// matches this code (`settings-writer.ts`) and lets a translation start.
+const NOT_SAVED: &str = "SETTINGS_NOT_SAVED";
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -111,10 +114,8 @@ pub async fn save_settings(
             })
             .await
             .map_err(|e| e.to_string())??;
-            if let Some(visible) = visibility {
-                if let Err(error) = app.emit_to("main", "overlay-screen-capture-changed", visible) {
-                    warn!(%error, "Could not notify Home of the overlay visibility edit");
-                }
+            if let Err(error) = app.emit_to("main", "overlay-edit-saved", visibility) {
+                warn!(%error, "Could not notify Home of the overlay edit");
             }
             Ok(())
         }
@@ -122,7 +123,8 @@ pub async fn save_settings(
     }
 }
 
-/// Apply submitted settings to the running app and persist them.
+/// Apply submitted settings to the running app and persist them. They stay in
+/// use for this run when the file cannot be written.
 pub async fn save(
     app: AppHandle,
     state: &AppState,
@@ -158,9 +160,9 @@ pub async fn save(
     };
 
     let app_handle = app.clone();
-    let updated = async_runtime::spawn_blocking(move || {
+    let (updated, written) = async_runtime::spawn_blocking(move || {
         let state = app_handle.state::<AppState>();
-        crate::config_save::update_live(
+        crate::config_save::apply_live(
             &state.config,
             |config| {
                 let selection = state.current_capture_selection();
@@ -182,15 +184,14 @@ pub async fn save(
         let message = format!("Failed to spawn save_config task: {}", err);
         warn!("{}", message);
         message
-    })?
-    .map_err(|err| {
-        let message = format!("Failed to save settings: {}", err);
-        warn!("{}", message);
-        message
     })?;
 
     crate::logging_settings::apply(updated.logging.level);
-    crate::core_client::select_cpu_only(updated.translation.local_engine.cpu_only)
+    crate::core_client::select_cpu_only(updated.translation.local_engine.cpu_only)?;
+    written.map_err(|err| {
+        warn!("Failed to save settings, which stay in use for this run: {err}");
+        format!("{NOT_SAVED}: {err}")
+    })
 }
 
 /// A locale edit changes only its own field. Whole-settings snapshots from

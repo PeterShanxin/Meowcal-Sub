@@ -4,7 +4,7 @@ import type { AppSettings, OcrConfig } from "./contracts";
 import { ensureDistinctLanguagePair } from "./languages";
 import { defaultAppearance, normalizeAppearance } from "./theme";
 
-type RecognitionPreset = Omit<OcrConfig, "engine">;
+type RecognitionPreset = Omit<OcrConfig, "engine" | "gpuDetection">;
 
 const balanced: RecognitionPreset = {
   confidenceThreshold: 0.5,
@@ -17,9 +17,9 @@ const balanced: RecognitionPreset = {
   validationStrictness: "moderate",
 };
 
-export const defaultOcr: OcrConfig = { ...balanced, engine: "ppOcrV6" };
+export const defaultOcr: OcrConfig = { ...balanced, engine: "ppOcrV6", gpuDetection: false };
 
-/** Quality presets leave the engine choice alone. */
+/** Quality presets leave the reader and its hardware preferences alone. */
 export const recognitionPresets = {
   fast: { ...balanced, preprocessingEnabled: false, validationStrictness: "permissive" },
   balanced,

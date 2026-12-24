@@ -118,6 +118,23 @@ pub fn update_live(
     Ok(next)
 }
 
+/// Publish a change for this run, then write it.
+///
+/// Settings and subtitle areas stay in effect when the file cannot be written:
+/// a scanner's lock or a full disk may cost the next launch a setting, but it
+/// must not cost this run its translation. The caller still reports the
+/// failed write. The same locking rules as `update_live` apply.
+pub fn apply_live(
+    live: &std::sync::Mutex<AppConfig>,
+    update: impl FnOnce(&mut AppConfig),
+    persist: impl FnOnce(&AppConfig) -> Result<(), String>,
+) -> (AppConfig, Result<(), String>) {
+    let mut current = crate::sync_utils::lock_or_recover(live);
+    update(&mut current);
+    let written = persist(&current);
+    (current.clone(), written)
+}
+
 /// Save, and say so when it fails.
 ///
 /// The background save sites - the capture region, the window geometry - had no
