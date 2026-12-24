@@ -2,6 +2,7 @@ import type { PendingUpdate, UiSnapshot } from "./contracts";
 import {
   advanceDownload,
   downloadPercent,
+  interruptedUpdate,
   NO_DOWNLOAD,
   type DownloadProgress,
   shouldCheckForUpdatesAutomatically,
@@ -345,6 +346,12 @@ export class UpdateController {
     });
     let progress: DownloadProgress | null = null;
     let downloaded = false;
+    let failure: string | null = null;
+    const publishInterrupted = (message: string) => {
+      const status = interruptedUpdate(update.version, progress ?? NO_DOWNLOAD, message);
+      this.heldPercent = status.percent;
+      this.publish({ update: status });
+    };
     try {
       if (checking) {
         checking.cancel();
@@ -356,17 +363,17 @@ export class UpdateController {
       progress = NO_DOWNLOAD;
       await update.install((event) => {
         if (this.disposed) return;
+        // Events and the failure travel apart, so the last event can come second.
+        if (failure !== null && (this.applying || this.pending !== update)) return;
         progress = advanceDownload(progress ?? NO_DOWNLOAD, event);
+        if (failure !== null) return publishInterrupted(failure);
         downloaded ||= event.event === "Finished";
+        const { version } = update;
+        const percent = downloadPercent(progress);
         this.publish({
-          update:
-            event.event === "Finished"
-              ? { kind: "installing", version: update.version }
-              : {
-                  kind: "downloading",
-                  version: update.version,
-                  percent: downloadPercent(progress),
-                },
+          update: downloaded
+            ? { kind: "installing", version }
+            : { kind: "downloading", version, percent },
         });
       });
       // Capture stopped during the handoff, so the rest of the UI must not go
@@ -379,10 +386,8 @@ export class UpdateController {
       if (progress && !downloaded) {
         // The native side holds what arrived, so the next try uses this update again.
         this.pending = update;
-        this.heldPercent = downloadPercent(progress);
-        this.publish({
-          update: { kind: "interrupted", version: update.version, percent: this.heldPercent },
-        });
+        failure = UpdateController.message(error);
+        publishInterrupted(failure);
       } else {
         this.publish({ update: { kind: "error", message: UpdateController.message(error) } });
       }

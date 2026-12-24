@@ -62,9 +62,22 @@ pub struct Partial {
     total: Option<u64>,
     /// What `If-Range` sends, and the only address it means something to.
     validator: Option<(Url, HeaderValue)>,
+    /// Whether an earlier transfer left the first bytes, so that a package
+    /// that fails its check can still be fetched whole from this source.
+    inherited: bool,
 }
 
 impl Partial {
+    /// Start again from zero. The longest part given up goes to `spare`, so
+    /// that a restart that fails early does not cost it.
+    fn restart(&mut self, total: Option<u64>, spare: &mut Partial) {
+        let given_up = std::mem::take(self);
+        if given_up.bytes.len() > spare.bytes.len() {
+            *spare = given_up;
+        }
+        self.total = total;
+    }
+
     fn held(&self) -> DownloadEvent {
         DownloadEvent::Started {
             content_length: self.total,
@@ -183,6 +196,7 @@ async fn fetch(
     url: &Url,
     headers: &HeaderMap,
     partial: &mut Partial,
+    spare: &mut Partial,
     emit: &mut impl FnMut(DownloadEvent),
 ) -> Result<(), TransferError> {
     if !partial.bytes.is_empty() {
@@ -223,8 +237,7 @@ async fn fetch(
                     partial.total,
                 ) {
                     Continuation::Whole { total } => {
-                        partial.bytes.clear();
-                        partial.total = total;
+                        partial.restart(total, spare);
                         emit(DownloadEvent::Started {
                             content_length: total,
                             received: 0,
@@ -237,7 +250,7 @@ async fn fetch(
                     }
                     Continuation::Discard => {
                         tracing::warn!(attempts, offset, %status, "The update server sent a range that does not continue the download");
-                        *partial = Partial::default();
+                        partial.restart(None, spare);
                         false
                     }
                     Continuation::Retry => {
@@ -283,19 +296,22 @@ async fn fetch_until_verified(
     url: &Url,
     headers: &HeaderMap,
     partial: &mut Partial,
+    spare: &mut Partial,
     verify: impl Fn(&[u8]) -> bool,
     emit: &mut impl FnMut(DownloadEvent),
 ) -> Result<Vec<u8>, TransferError> {
     loop {
-        let resumed = !partial.bytes.is_empty();
-        fetch(client, url, headers, partial, emit).await?;
-        let package = std::mem::take(partial).bytes;
-        if verify(&package) {
-            return Ok(package);
+        partial.inherited = !partial.bytes.is_empty();
+        fetch(client, url, headers, partial, spare, emit).await?;
+        let package = std::mem::take(partial);
+        if verify(&package.bytes) {
+            return Ok(package.bytes);
         }
-        if !resumed {
+        if !package.inherited {
             return Err(TransferError::Unverified);
         }
+        // The inherited bytes may be the wrong ones, so nothing older is kept.
+        *spare = Partial::default();
         tracing::warn!("The resumed update package failed its check and is fetched again");
     }
 }
@@ -311,7 +327,12 @@ pub async fn fetch_verified(
     verify: impl Fn(&[u8]) -> bool,
     mut emit: impl FnMut(DownloadEvent),
 ) -> Result<Vec<u8>, TransferError> {
-    let result = fetch_until_verified(client, url, headers, partial, verify, &mut emit).await;
+    let mut spare = Partial::default();
+    let result =
+        fetch_until_verified(client, url, headers, partial, &mut spare, verify, &mut emit).await;
+    if result.is_err() && spare.bytes.len() > partial.bytes.len() {
+        *partial = spare;
+    }
     emit(match result {
         Ok(_) => DownloadEvent::Finished,
         Err(_) => partial.held(),

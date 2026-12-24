@@ -329,6 +329,7 @@
   "{percent}% is here. Check your connection, then go on from there.": "已经下好 {percent}%。检查网络后，接着下就行。",
   "Check your connection and try again.": "请检查网络，再试一次。",
   "Continue download": "继续下载",
+  "This version can no longer be downloaded. Check for a newer one.": "这个版本已经下不到了，看看有没有更新的。",
   "Downloading…": "正在下载…",
   "Installing {version}…": "正在安装 {version}…",
   "Meowcal Sub will close and reopen on its own.": "Meowcal Sub · 妙影将自动关闭并重新打开。",

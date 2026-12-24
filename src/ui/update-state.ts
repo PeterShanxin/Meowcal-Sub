@@ -18,8 +18,11 @@ export type UpdateStatus =
   | { kind: "upToDate" }
   | { kind: "available"; version: string; notes: string | null }
   | { kind: "downloading"; version: string; percent: number | null }
-  /** The download stopped. `percent` is kept, and the next try goes on from there. */
-  | { kind: "interrupted"; version: string; percent: number | null }
+  /**
+   * The download stopped. The next try goes on from `percent`. Without it, or
+   * when the source no longer has the file, the user checks again.
+   */
+  | { kind: "interrupted"; version: string; percent: number | null; gone?: boolean }
   | { kind: "installing"; version: string }
   | { kind: "error"; message: string };
 
@@ -86,6 +89,16 @@ export function downloadPercent(progress: DownloadProgress): number | null {
   if (progress.total === null || progress.total <= 0) return null;
   const ratio = progress.received / progress.total;
   return Math.min(100, Math.max(0, Math.round(ratio * 100)));
+}
+
+/** What to show after a download stopped. An unfinished file is never at 100%. */
+export function interruptedUpdate(
+  version: string,
+  progress: DownloadProgress,
+  message: string,
+): UpdateStatus & { kind: "interrupted" } {
+  const percent = Math.min(99, downloadPercent(progress) ?? 0) || null;
+  return { kind: "interrupted", version, percent, gone: /no longer be downloaded/.test(message) };
 }
 
 function installedLine(currentVersion: string | null): string {
@@ -178,19 +191,27 @@ export function deriveUpdatePresentation(
         actionDisabled: true,
         notes: null,
       };
-    case "interrupted":
+    case "interrupted": {
+      const resumable = status.percent !== null && !status.gone;
       return {
         headline: t("Version {version} is not fully downloaded", { version: status.version }),
-        detail: status.percent
-          ? t("{percent}% is here. Check your connection, then go on from there.", {
-              percent: status.percent,
-            })
-          : t("Check your connection and try again."),
-        action: "install",
-        actionLabel: status.percent ? t("Continue download") : t("Try again"),
+        detail: status.gone
+          ? t("This version can no longer be downloaded. Check for a newer one.")
+          : resumable
+            ? t("{percent}% is here. Check your connection, then go on from there.", {
+                percent: status.percent ?? 0,
+              })
+            : t("Check your connection and try again."),
+        action: resumable ? "install" : "check",
+        actionLabel: status.gone
+          ? t("Check for updates")
+          : resumable
+            ? t("Continue download")
+            : t("Try again"),
         actionDisabled: false,
         notes: null,
       };
+    }
     case "installing":
       return {
         headline: t("Installing {version}…", { version: status.version }),

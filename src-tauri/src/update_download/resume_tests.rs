@@ -127,3 +127,36 @@ async fn a_package_that_fails_its_check_is_neither_returned_nor_kept() {
     assert!(partial.bytes.is_empty());
     assert_eq!(requests.lock().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn a_restart_that_fails_early_does_not_cost_the_longer_part() {
+    let mut partial = Partial::default();
+    let _ = go_on(&half_then_down().await, &mut partial).await;
+    let (url, _) = serve(|index, _| match index {
+        0 => whole(&package(), 100),
+        1 => status("416 Range Not Satisfiable"),
+        _ => status("503 Service Unavailable"),
+    })
+    .await;
+
+    let (failed, events) = go_on(&url, &mut partial).await;
+
+    assert!(failed.is_err());
+    assert_eq!(
+        started(events.last()),
+        (Some(PACKAGE_SIZE as u64), HALF as u64)
+    );
+}
+
+#[tokio::test]
+async fn a_whole_file_that_fails_its_check_is_not_fetched_twice() {
+    let mut partial = Partial::default();
+    let _ = go_on(&half_then_down().await, &mut partial).await;
+    let (url, requests) = serve(|_, _| whole(&vec![7; PACKAGE_SIZE], PACKAGE_SIZE)).await;
+
+    let (result, events) = go_on(&url, &mut partial).await;
+
+    assert_eq!(result, Err(TransferError::Unverified));
+    assert_eq!(requests.lock().unwrap().len(), 1);
+    assert_eq!(started(events.last()).1, HALF as u64);
+}

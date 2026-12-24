@@ -26,6 +26,9 @@ const READ_TIMEOUT: Duration = Duration::from_secs(30);
 const USER_AGENT: &str = concat!("Meowcal-Sub/", env!("CARGO_PKG_VERSION"));
 
 const DOWNLOAD_FAILED: &str = "Could not download the update. Check your connection and try again.";
+/// `update-controller.ts` matches this text: another try at the same address
+/// cannot work, so it offers a new check.
+const DOWNLOAD_REFUSED: &str = "This update can no longer be downloaded. Check for updates again.";
 const INSTALL_FAILED: &str = "Could not start the update installer. Try again.";
 
 /// What a failed download left, with the release signature of the package it
@@ -131,7 +134,10 @@ pub async fn download_update(
     let bytes = result.map_err(|error| {
         tracing::warn!(%host, ?error, "The update download failed");
         *lock_or_recover(&KEPT) = Some((update.signature.clone(), partial));
-        DOWNLOAD_FAILED.to_owned()
+        match error {
+            transfer::TransferError::Refused(_) => DOWNLOAD_REFUSED.to_owned(),
+            _ => DOWNLOAD_FAILED.to_owned(),
+        }
     })?;
     Ok(webview.resources_table().add(VerifiedPackage(bytes)))
 }
