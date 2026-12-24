@@ -461,7 +461,7 @@ export const screens = {
       areas: [{ id: 1, plate: 1, origin: "drawn", ...ALMOST_ALL }],
       pins: [],
     });
-    await app.page.locator("#translation-island").waitFor({ state: "hidden" });
+    await app.page.locator("#translation-island").waitFor({ state: "visible" });
     return onFilm(c, app);
   },
   "engine-stopped": async (c) => {
