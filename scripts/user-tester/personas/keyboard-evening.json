@@ -1,0 +1,6 @@
+{
+  "id": "keyboard-evening",
+  "like": "keyboard-only",
+  "scenario": "en-evening-keyboard",
+  "goal": "Watch two short Japanese films, one after the other, with English subtitles, using only the keyboard. After a few lines of the second one, stop the translation and close the app's window."
+}
