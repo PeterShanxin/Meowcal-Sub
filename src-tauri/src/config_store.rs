@@ -372,7 +372,3 @@ pub fn load_durable(path: &Path) -> (AppConfig, Recovery) {
 #[cfg(test)]
 #[path = "config_store_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "config_history_tests.rs"]
-mod history_tests;

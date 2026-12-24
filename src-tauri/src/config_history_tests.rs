@@ -1,9 +1,8 @@
 //! Settings files that released versions wrote, each with every setting changed
 //! from its default. `tests/fixtures/settings/README.md` says how they were made.
 
-use super::load_durable;
 use crate::config::AppConfig;
-use crate::config_store::Recovery;
+use crate::config_store::{load_durable, Recovery};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
