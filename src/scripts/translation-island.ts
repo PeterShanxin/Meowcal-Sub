@@ -106,11 +106,18 @@ export class TranslationIsland {
     if (count === 0 && this.suggestion?.value.kind === "quietArea") this.dismissSuggestion();
   }
 
+  private waitingRedraw() {
+    const id = this.drawn[0]?.id;
+    return this.waiting && !this.autoFind && this.areaCount === 1 && this.read.has(id)
+      ? id
+      : undefined;
+  }
+
   suggest(value: AreaSuggestion, now: number) {
     if (
       value.kind === "quietArea" &&
       this.areaCount !== null &&
-      !this.drawn.some((area) => area.id === value.id)
+      (this.waitingRedraw() === value.id || !this.drawn.some((area) => area.id === value.id))
     )
       return;
     if (this.session && !this.interrupted) this.suggestion = { value, until: now + SUGGESTION_MS };
@@ -369,10 +376,7 @@ export class TranslationIsland {
     if (this.waiting || (!this.hasLine && !slow))
       return {
         kind: "waiting",
-        redrawId:
-          this.waiting && !this.autoFind && this.areaCount === 1 && this.read.has(this.drawn[0]?.id)
-            ? this.drawn[0].id
-            : undefined,
+        redrawId: this.waitingRedraw(),
         source: this.session.sourceLanguage,
         target: this.session.targetLanguage,
       } as const;

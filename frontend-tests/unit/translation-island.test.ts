@@ -299,6 +299,7 @@ describe("area suggestions and empty states", () => {
     expect(island.view(5)).toMatchObject({ redrawId: undefined });
     island.areas(1, false, 6, [area]);
     island.suggest(quiet, 7);
+    expect(island.view(7)).toMatchObject({ kind: "waiting", redrawId: 3 });
     island.areas(1, false, 8, [{ ...area, x: 500 }]);
     expect(island.view(8)).toMatchObject({ kind: "waiting", redrawId: undefined });
   });

@@ -892,10 +892,12 @@ Shared contracts have one owner before parallel decomposition begins:
   through `island-suggestions.ts`, never a dialog. Accepting `repeatedDelete`
   sends `ignoreSpot`.
   With automatic finding off, the waiting face offers **Redraw area** after
-  the only drawn area has translated a line and then gone quiet. The 90-second
-  suggestion offers the same action for the named area and keeps **Remove**
-  when several areas exist. `redraw` keeps the area ID and resets its plate
-  below the new box in one edit. A shared plate stays with the other areas.
+  the only drawn area has translated a line and then gone quiet. The island
+  skips the 90-second question while this offer is active. If the only area
+  has yet to translate a line, the question offers **Redraw area**. With
+  several areas it also offers **Remove** for the quiet area. `redraw` keeps
+  the area ID and releases its pin. The next line uses `plateInitialPosition`.
+  A shared plate stays with the other areas.
 - Area configuration: `find_subtitles` (default off, Settings → Translation →
   Finding subtitles, Beta) selects the start intent; `autoAreaLimit`
   (`auto_area_limit`, default 2) stops finding once that many areas exist, drawn

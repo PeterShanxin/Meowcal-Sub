@@ -282,10 +282,11 @@ island asks **No subtitles here for a while. Remove this area?** once. Choose
 **Unreleased — moved subtitles.** With automatic finding off, if your only area
 translated a line and then reads no text for 15 seconds, the island asks
 **Did the subtitles move?** Choose **Redraw area** and drag around the subtitles
-in their new spot. The translation moves below the new box. Press Esc to cancel.
-The offer disappears when subtitles return. After 90 seconds the island also
-offers **Redraw area** for the quiet area. With several areas you can still
-choose **Remove**.
+in their new spot. The translation starts where you chose in **Subtitle style**.
+Press Esc to cancel. The offer disappears when subtitles return.
+If the offer is already visible, the island skips the 90-second question.
+If your only area has yet to translate a line, the question offers **Redraw area**.
+With several areas, choose **Redraw area** or **Remove** for the quiet area.
 
 **What finding looks at.** Meowcal Sub looks for text in the source language's
 writing system that changes the way subtitles do, or a short centred line low on the

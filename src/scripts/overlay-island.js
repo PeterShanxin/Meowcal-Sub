@@ -1,4 +1,4 @@
-import { setupAreaActions, suggestedArea } from "./island-suggestions";
+import { areaMessage, setupAreaActions, suggestedArea } from "./island-suggestions";
 import { t, subscribeLocale } from "../i18n/index";
 import { describeError } from "../ui/error-copy";
 import { languageLabel, resolveLanguage } from "../ui/languages";
@@ -43,7 +43,8 @@ export async function setupIsland({
     exit = find("#exit-translation-button");
   const cancel = find("#island-cancel"),
     home = find("#island-home");
-  // A suggestion takes precedence over the lowest area.
+  // The island follows the lowest subtitle area, or the area a suggestion is
+  // about; with none it waits at the top.
   const place = (size) => {
     const region = suggestedArea(model, areas) ?? getRegion();
     return region ? anchor(surface, region, size) : anchorTop(surface, size);
@@ -89,9 +90,6 @@ export async function setupIsland({
     const tools =
       ["started", "controls", "waiting", "finding", "noAreas"].includes(kind) ||
       (slow && !view.compact);
-    const suggesting = kind === "suggestion";
-    const redraw = view.redrawId !== undefined;
-    face.toggleAttribute("data-redraw", redraw);
     face.dataset.kind = kind;
     paintPanels.forEach((paintPanel) => paintPanel(view));
     find(".island-row").hidden = kind === "picker" || kind === "style";
@@ -119,10 +117,8 @@ export async function setupIsland({
         "aria-label",
         t("overlay.languagePair", { source, target: target.textContent }),
       );
-    } else if (redraw) {
-      setText(message, t(suggesting ? "overlay.redrawQuestion" : "overlay.moved"));
-    } else if (suggesting) {
-      setText(message, t(`overlay.suggest.${view.suggestion.kind}`));
+    } else if (kind === "waiting" || kind === "suggestion") {
+      setText(message, areaMessage(view));
     } else if (kind !== "controls" && kind !== "picker") {
       setText(message, kind === "failed" ? describeError(view.message).text : t(`overlay.${kind}`));
     }
@@ -367,6 +363,7 @@ export async function setupIsland({
       });
     },
     reposition: render,
+    /** The session's areas changed: how many there are, and whether more are looked for. */
     areas(snapshot) {
       const drawn = snapshot.areas.filter((area) => area.origin === "drawn");
       model.areas(snapshot.areas.length, snapshot.autoFind, performance.now(), drawn);

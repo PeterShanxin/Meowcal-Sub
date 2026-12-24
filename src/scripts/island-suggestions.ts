@@ -22,6 +22,16 @@ interface Areas {
 
 const ADD_FACES = ["controls", "waiting", "finding", "noAreas"];
 
+export function areaMessage(view: Extract<IslandView, { kind: "waiting" | "suggestion" }>) {
+  if (view.kind === "waiting")
+    return t(view.redrawId === undefined ? "overlay.waiting" : "overlay.moved");
+  return t(
+    view.redrawId === undefined
+      ? `overlay.suggest.${view.suggestion.kind}`
+      : "overlay.redrawQuestion",
+  );
+}
+
 /** The area a shown suggestion is about. The island sits beside it, so the
  * question is never read as one about the main area. */
 export function suggestedArea(model: TranslationIsland, areas: Areas) {
@@ -83,6 +93,7 @@ export function setupAreaActions(
     // With one area there is nothing more to show than its own frame.
     all.hidden = add.hidden || areas.count() < 2;
     redraw.hidden = !("redrawId" in view) || view.redrawId === undefined;
+    face.toggleAttribute("data-redraw", !redraw.hidden);
     if (!redraw.hidden) {
       const label = t("overlay.redraw");
       if (redraw.textContent !== label) redraw.textContent = label;
