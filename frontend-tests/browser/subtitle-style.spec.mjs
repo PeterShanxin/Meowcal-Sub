@@ -63,7 +63,7 @@ const look = (page, root) =>
 const outline = (page, root) =>
   page.locator(`${root} .subtitle-text`).evaluate((el) => {
     const color = getComputedStyle(el).getPropertyValue("-webkit-text-stroke-color");
-    const alpha = /[,/]\s*([\d.]+)\)$/.exec(color.replace(/^rgb\(/, "rgb("));
+    const alpha = /[,/]\s*([\d.]+)\)$/.exec(color);
     return color.startsWith("rgba") || color.includes("/") ? Number(alpha[1]) : 1;
   });
 
