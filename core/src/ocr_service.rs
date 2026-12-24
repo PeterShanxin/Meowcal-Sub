@@ -181,6 +181,7 @@ impl Frame {
     #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
     fn allows_directx(&self) -> bool {
         self.directx_layout
+            && self.timeout_ms >= 250
             && self.engine == Engine::PpOcrV6
             && self.recognizer.is_none()
             && self.max_threads == Some(4)
@@ -233,10 +234,10 @@ impl OcrService {
         &mut self,
         client: &str,
         force_cpu: bool,
-        opt_in: Option<&std::ffi::OsStr>,
+        setting: Option<&std::ffi::OsStr>,
     ) -> Vec<&'static str> {
         let mut capabilities = crate::protocol::capabilities();
-        if force_cpu || client != "sub1" || opt_in != Some(std::ffi::OsStr::new("1")) {
+        if force_cpu || client != "sub1" || setting.is_some_and(|choice| choice != "1") {
             return capabilities;
         }
         if let Some(worker) = Arc::get_mut(&mut self.worker).and_then(|m| m.get_mut().ok()) {

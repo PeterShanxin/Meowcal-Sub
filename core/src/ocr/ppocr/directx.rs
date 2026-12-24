@@ -40,20 +40,24 @@ fn has_room(total: u64, free: u64, commit: u64) -> bool {
     total > 8 << 30 && crate::engine_gpu_gate::headroom_allows_gpu(free, commit)
 }
 
-fn qualified(id: windows::Graphics::DisplayAdapterId) -> Option<()> {
+fn qualified(id: Option<windows::Graphics::DisplayAdapterId>) -> Option<()> {
     use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
     let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1() }.ok()?;
     for index in 0..32 {
         let adapter = unsafe { factory.EnumAdapters1(index) }.ok()?;
         let desc = unsafe { adapter.GetDesc1() }.ok()?;
-        if (id.LowPart, id.HighPart) != (desc.AdapterLuid.LowPart, desc.AdapterLuid.HighPart) {
+        if id.is_some_and(|id| {
+            (id.LowPart, id.HighPart) != (desc.AdapterLuid.LowPart, desc.AdapterLuid.HighPart)
+        }) {
             continue;
         }
         let name = String::from_utf16_lossy(&desc.Description);
-        return (desc.VendorId == 0x10de
+        if desc.VendorId == 0x10de
             && desc.DedicatedVideoMemory >= 4 << 30
-            && name.contains("RTX 5060 Laptop GPU"))
-        .then_some(());
+            && name.trim_end_matches('\0') == "NVIDIA GeForce RTX 5060 Laptop GPU"
+        {
+            return Some(());
+        }
     }
     None
 }
@@ -72,6 +76,9 @@ impl Binding {
         if !enough_memory() || !crate::engine_gpu_gate::discrete_gpu_present() {
             return None;
         }
+        // Reject other GPUs before parsing the model or creating a device.
+        // Check again with the adapter Windows ML actually selected.
+        qualified(None)?;
         // The inbox Windows ML runtime on this target supports IR 9. Limit
         // this in-memory compatibility edit to the audited embedded graph.
         let digest = crate::sha256::digest_reader(&mut &DETECTOR[..]).ok()?;
@@ -94,7 +101,7 @@ impl Binding {
 
         let device =
             LearningModelDevice::Create(LearningModelDeviceKind::DirectXHighPerformance).ok()?;
-        qualified(device.AdapterId().ok()?)?;
+        qualified(Some(device.AdapterId().ok()?))?;
 
         let session = LearningModelSession::CreateFromModelOnDevice(&model, &device).ok()?;
         let id = session.Device().ok()?.AdapterId().ok()?;

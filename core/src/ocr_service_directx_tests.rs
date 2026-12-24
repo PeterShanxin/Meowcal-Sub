@@ -1,9 +1,11 @@
 use super::*;
 
 #[test]
-fn directx_opt_in_requires_sub1_and_respects_cpu_recovery() {
+fn directx_negotiation_respects_cpu_recovery_and_opt_out() {
     for (client, force_cpu, env, allowed) in [
-        ("sub1", false, None, false),
+        ("sub1", false, None, true),
+        ("sub1", true, None, false),
+        ("sub2", false, None, false),
         ("sub1", false, Some("0"), false),
         ("sub1", false, Some("true"), false),
         ("sub2", false, Some("1"), false),
@@ -48,6 +50,7 @@ fn directx_routing_requires_explicit_evidence_on_each_frame() {
     }
     for (field, value) in [
         ("directxLayout", json!(false)),
+        ("timeoutMs", json!(249)),
         ("maxThreads", json!(2)),
         ("maxThreads", json!(null)),
         ("width", json!(1023)),

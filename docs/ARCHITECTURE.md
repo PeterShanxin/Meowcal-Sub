@@ -131,7 +131,7 @@ line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
 The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
-requires explicit opt-in in the Sub 1 x64 OCR process. The App checks the
+is automatic for supported Sub 1 x64 sessions unless disabled. The App checks the
 physical crops of all active lanes after each layout change. Only a reader
 that advertises `ocrLayoutDirectX` can receive the optional `directxLayout`
 frame hint. Only the exact mixed pair or four matching physical areas listed

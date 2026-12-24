@@ -453,16 +453,17 @@ and rollback require real Windows verification in addition to contract tests.
 
 ## Experimental DirectX subtitle detection
 
-The Sub 1 development App can opt its own Core process into an experimental
-detector. Start that App with `MEOWCAL_OCR_DIRECTX=1` in its process environment.
-Omit the variable to use RTen. No preference is written. CPU-only settings and
-GPU recovery take precedence. No provider or extra model is downloaded.
+Sub 1 can use DirectX automatically for the verified layouts below.
+CPU-only settings and GPU recovery take precedence. To disable this path for
+one launch set `MEOWCAL_OCR_DIRECTX=0` in the process environment. No setting
+is written. No provider or extra model is downloaded.
 
-An opted-in Windows x64 Core advertises `ocrLayoutDirectX` in the API 1
+A Windows x64 Core advertises `ocrLayoutDirectX` in the API 1
 `hello` response to Sub 1 unless CPU is forced. Only after that response
 may the App include `directxLayout: true` in `ocrRecognizeBgra`. Older Core
 versions reject unknown fields. Missing or false means RTen and releases any
-binding on the next read. An older App sends no hint.
+binding on the next read. An older App sends no hint. Requests with less
+than 250 ms of timeout budget stay on RTen.
 
 The App checks every active physical crop after an edit. It sends the hint
 only for subtitle reads with GPU translation ready in either of these layouts.
