@@ -63,8 +63,8 @@
         "zh": "桌面上的图标"
       },
       "note": {
-        "en": "The app does not start with Windows. Its window opens at its last place and size.",
-        "zh": "妙影不会跟着 Windows 开机启动，要自己打开。窗口会回到上次的位置和大小。"
+        "en": "The app does not start with Windows. Its window opens at its last place and size. When the app already runs, the icon brings back its window, also a minimized one.",
+        "zh": "妙影不会跟着 Windows 开机启动，要自己打开。窗口会回到上次的位置和大小。妙影已经开着时，再点图标会叫出原来的窗口，最小化了也一样。"
       },
       "shot": "mockup",
       "code": ["src-tauri/src/window_lifecycle.rs"]
@@ -91,38 +91,11 @@
         "zh": "托盘图标的菜单"
       },
       "note": {
-        "en": "A left click on the icon opens the window and this menu together. Settings also only opens the window, on the page that it last showed. A minimized window does not come back from here, only from the taskbar.",
-        "zh": "左键点图标，窗口和这个菜单会一起出来。菜单里的「设置」也只是打开窗口，停在上次那一页。最小化的窗口从这里叫不回来，要点任务栏。"
+        "en": "A left click on the icon opens the window without this menu. Settings opens the window on its Settings page. Select Area does not need the window, and first stops a running translation.",
+        "zh": "左键点图标只会打开窗口，不会弹出这个菜单。「设置」会打开窗口里的设置页。「选择区域」不用先打开窗口，正在翻译的话会先停下来。"
       },
       "shot": "mockup",
       "code": ["src-tauri/src/tray.rs"]
-    },
-    {
-      "id": "tray-select-area",
-      "stage": "open",
-      "title": {
-        "en": "Select Area does nothing",
-        "zh": "点「选择区域」没反应"
-      },
-      "note": {
-        "en": "The menu closes. No selector opens, and no message shows.",
-        "zh": "菜单收起来，选区不会打开，也没有任何提示。"
-      },
-      "code": ["src-tauri/src/tray.rs"]
-    },
-    {
-      "id": "daily-two-copies",
-      "stage": "open",
-      "title": {
-        "en": "A second copy of the app",
-        "zh": "开出了第二个妙影"
-      },
-      "note": {
-        "en": "The app does not look for a copy that already runs, so there are two windows and two tray icons. The shortcuts stay with the first copy and do not work in the second. Each copy loads its own model to translate, and saves its settings over the other's.",
-        "zh": "应用不会检查自己是不是已经开着，所以多出一个窗口和一个托盘图标。快捷键归第一个，第二个里用不了。翻译时两个各自加载一份模型，设置也会互相覆盖。"
-      },
-      "shot": "mockup",
-      "code": ["src-tauri/src/main.rs", "src-tauri/src/translation_shortcuts.rs"]
     },
     {
       "id": "languages",
@@ -300,8 +273,8 @@
         "zh": "两块屏幕时的提示"
       },
       "note": {
-        "en": "The selector opens on the screen that holds the app window, or under the pointer when a shortcut opened it. On a screen without a last box, it opens empty.",
-        "zh": "选区开在妙影窗口所在的屏幕上，用快捷键打开时，开在鼠标所在的屏幕上。那块屏幕上没有上次的框，就要从头框。"
+        "en": "The selector opens on the screen that holds the app window, or under the pointer when a shortcut or the tray menu opened it. On a screen without a last box, it opens empty.",
+        "zh": "选区开在妙影窗口所在的屏幕上，用快捷键或托盘菜单打开时，开在鼠标所在的屏幕上。那块屏幕上没有上次的框，就要从头框。"
       },
       "shot": "app",
       "code": ["src/scripts/selector-screen-hint.ts", "src-tauri/src/display_session.rs"]
@@ -965,6 +938,20 @@
       "code": ["src/ui/session-status-controller.ts", "src/ui/home-state.ts"]
     },
     {
+      "id": "tray-notice",
+      "stage": "stop",
+      "title": {
+        "en": "The app keeps running",
+        "zh": "妙影会留在后台"
+      },
+      "note": {
+        "en": "Shows only the first time that the user closes the window. It says how to open the window again and how to close the app completely.",
+        "zh": "只在第一次关窗口时出现，说明怎么再打开窗口，怎么彻底退出。"
+      },
+      "shot": "app",
+      "code": ["src/ui/tray-notice.ts", "src-tauri/src/main_window.rs"]
+    },
+    {
       "id": "daily-in-tray",
       "stage": "stop",
       "title": {
@@ -972,8 +959,8 @@
         "zh": "收进托盘"
       },
       "note": {
-        "en": "× hides the window, and nothing says that the app still runs. The shortcuts keep working from here.",
-        "zh": "点 × 只是收起窗口，没有提示说妙影还在运行。这时快捷键照样能用。"
+        "en": "× hides the window and the app still runs. The shortcuts keep working from here.",
+        "zh": "点 × 只是收起窗口，妙影还在运行，快捷键照样能用。"
       },
       "shot": "mockup",
       "code": ["src-tauri/src/window_lifecycle.rs", "src-tauri/src/tray.rs"]
@@ -1012,18 +999,9 @@
       }
     },
     {
-      "from": "daily-desktop",
-      "to": "daily-two-copies",
-      "kind": "problem",
-      "when": {
-        "en": "The app still runs: opens the icon again",
-        "zh": "妙影还开着：又双击了一次图标"
-      }
-    },
-    {
       "from": "daily-tray-menu",
-      "to": "tray-select-area",
-      "kind": "problem",
+      "to": "box-last",
+      "kind": "link",
       "when": {
         "en": "Clicks Select Area",
         "zh": "点「选择区域」"
@@ -1034,8 +1012,8 @@
       "to": "home",
       "kind": "link",
       "when": {
-        "en": "Clicks Show Window or Settings",
-        "zh": "点「显示窗口」或「设置」"
+        "en": "Clicks Show Window",
+        "zh": "点「显示窗口」"
       }
     },
     {
@@ -1045,24 +1023,6 @@
       "when": {
         "en": "Clicks Quit",
         "zh": "点「退出」"
-      }
-    },
-    {
-      "from": "tray-select-area",
-      "to": "home",
-      "kind": "link",
-      "when": {
-        "en": "Opens the window instead",
-        "zh": "改成打开窗口"
-      }
-    },
-    {
-      "from": "daily-two-copies",
-      "to": "home",
-      "kind": "link",
-      "when": {
-        "en": "Quits one copy from its tray menu",
-        "zh": "从托盘菜单退出其中一个"
       }
     },
     {
@@ -2155,6 +2115,33 @@
       }
     },
     {
+      "from": "home-stopped",
+      "to": "tray-notice",
+      "kind": "option",
+      "when": {
+        "en": "Clicks × for the first time",
+        "zh": "第一次点窗口的 ×"
+      }
+    },
+    {
+      "from": "tray-notice",
+      "to": "daily-in-tray",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Keep running",
+        "zh": "点「留在后台」"
+      }
+    },
+    {
+      "from": "tray-notice",
+      "to": "quit",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Quit Meowcal Sub",
+        "zh": "点「退出妙影」"
+      }
+    },
+    {
       "from": "farewell",
       "to": "exit-stuck",
       "kind": "problem",
@@ -2195,17 +2182,8 @@
       "to": "home",
       "kind": "link",
       "when": {
-        "en": "Clicks the icon",
-        "zh": "点图标"
-      }
-    },
-    {
-      "from": "daily-in-tray",
-      "to": "daily-two-copies",
-      "kind": "link",
-      "when": {
-        "en": "Opens the app from its desktop icon",
-        "zh": "又双击了桌面图标"
+        "en": "Clicks the icon, or the one on the desktop",
+        "zh": "点托盘图标，或者双击桌面图标"
       }
     },
     {

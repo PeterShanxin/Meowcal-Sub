@@ -23,10 +23,12 @@ import type { SettingsSection } from "./settings-sections";
 import "./meowcal-titlebar";
 import "./feedback-dialog";
 import "./repair-dialog";
+import "./tray-notice";
 import type { RepairDialog } from "./repair-dialog";
 import type { FeedbackDialog } from "./feedback-dialog";
 import { currentFault, requestPreview, type PreviewResult } from "./feedback-model";
 import { AppearanceController, GreetingController, NavPillController } from "./shell-controllers";
+import { TrayController } from "./tray-controller";
 
 @customElement("meowcal-app")
 export class MeowcalApp extends LitElement {
@@ -38,6 +40,7 @@ export class MeowcalApp extends LitElement {
     );
     new NavPillController(this);
     new GreetingController(this);
+    new TrayController(this, this.controller);
   }
   @state() private snapshot!: UiSnapshot;
   @state() private settingsSection: SettingsSection = "general";
@@ -383,6 +386,7 @@ export class MeowcalApp extends LitElement {
         .logLevel=${this.snapshot.settings.logging.level}
         @feedback-closed=${this.feedbackClosed}
       ></meowcal-feedback>
+      <meowcal-tray-notice></meowcal-tray-notice>
     `;
   }
 }
