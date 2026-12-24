@@ -71,7 +71,9 @@ test("Engine replaces the measured speed with a persistent download failure and 
   await page.clock.install();
   await page.getByRole("button", { name: /Download acceleration/ }).click();
   const alert = page.locator(".toast.error[role=alert]");
-  await expect(alert).toContainText("Acceleration download failed. The engine is stopped.");
+  await expect(alert).toContainText(
+    "Acceleration download failed. The translation engine is stopped.",
+  );
   await page.clock.fastForward(5000);
   await expect(page.getByText("Installed, stopped")).toBeVisible();
   await expect(page.locator(".automatic-settings")).not.toContainText("GPU");

@@ -23,7 +23,7 @@ export function toastMessage(snapshot: UiSnapshot): MessagePresentation | null {
       : snapshot.running
         ? t("Translation is running.")
         : snapshot.engine?.phase?.toLowerCase() === "notrunning"
-          ? t("The engine is stopped.")
+          ? t("The translation engine is stopped.")
           : "";
     return {
       text: state ? t("{step} {state}", { step, state }) : step,
