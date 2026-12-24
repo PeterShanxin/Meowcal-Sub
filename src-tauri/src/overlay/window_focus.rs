@@ -41,7 +41,9 @@ pub fn setup(app: &tauri::AppHandle) {
 
     let target = window.clone();
     window.on_window_event(move |event| {
-        if matches!(event, tauri::WindowEvent::Focused(false)) {
+        // The WebView reports a loss of focus for moves inside this window too,
+        // such as the one the keyboard shortcut makes. Only a real switch away counts.
+        if matches!(event, tauri::WindowEvent::Focused(false)) && !in_foreground(&target) {
             let _ = target.emit_to("overlay", "overlay-focus-lost", ());
         }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -51,6 +53,20 @@ pub fn setup(app: &tauri::AppHandle) {
             let _ = target.emit("overlay-exit-requested", ());
         }
     });
+}
+
+#[cfg(windows)]
+fn in_foreground(window: &tauri::WebviewWindow) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    // SAFETY: The query takes no arguments and only its value is compared.
+    window
+        .hwnd()
+        .is_ok_and(|hwnd| hwnd.0 == unsafe { GetForegroundWindow() }.0)
+}
+
+#[cfg(not(windows))]
+fn in_foreground(_window: &tauri::WebviewWindow) -> bool {
+    false
 }
 
 #[cfg(windows)]
