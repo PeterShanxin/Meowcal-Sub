@@ -21,9 +21,11 @@ const WRONG_GUESS_AFTER: Duration = Duration::from_secs(20);
 /// A found area whose first line has stood this long without a blank moment
 /// is not a subtitle.
 const UNCHANGED_AFTER: Duration = Duration::from_secs(15);
-/// A found area whose subtitles stopped this long ago is removed. Meowcal
-/// finds it again when they come back.
+/// Allow a minute without readable text after the last subtitle disappears.
 const FOUND_QUIET_AFTER: Duration = Duration::from_secs(60);
+/// A final credits card looks like a paused subtitle. Limit how long it can
+/// keep a found area without another new line.
+const STATIC_TEXT_AFTER: Duration = Duration::from_secs(10 * 60);
 /// When a new subtitle has no place, a found area gives up its own after this
 /// long without a new line: sooner while it has yet to show a second one.
 const UNPROVEN_GIVES_WAY_AFTER: Duration = Duration::from_secs(6);
@@ -131,10 +133,14 @@ fn verdict(origin: AreaOrigin, told: Told, kept: bool) -> Verdict {
     match (origin, lines) {
         (AreaOrigin::Found, _) if kept => Verdict::Stay,
         (AreaOrigin::Found, 0) if silent >= WRONG_GUESS_AFTER => Verdict::Retire { read: false },
-        (AreaOrigin::Found, 1) if standing && silent >= UNCHANGED_AFTER => {
+        (AreaOrigin::Found, 1)
+            if (standing && silent >= UNCHANGED_AFTER) || silent >= FOUND_QUIET_AFTER =>
+        {
             Verdict::Retire { read: true }
         }
-        (AreaOrigin::Found, 1..) if silent >= FOUND_QUIET_AFTER => Verdict::Retire { read: true },
+        (AreaOrigin::Found, 2..) if blank >= FOUND_QUIET_AFTER || silent >= STATIC_TEXT_AFTER => {
+            Verdict::Retire { read: true }
+        }
         (AreaOrigin::Drawn, _) if blank >= DRAWN_QUIET_AFTER => Verdict::Ask,
         _ => Verdict::Stay,
     }
@@ -197,7 +203,7 @@ pub(crate) fn settle(app: &AppHandle, lanes: &mut [Lane], now: Instant) {
 mod tests {
     use super::*;
 
-    /// An area whose last line is still on screen.
+    /// No further readings since the last new line.
     fn told(lines: u32, silent: Duration) -> Told {
         Told {
             lines,
@@ -228,8 +234,21 @@ mod tests {
     }
 
     #[test]
+    fn static_text_after_dialogue_cannot_keep_a_found_area_forever() {
+        let found = |seconds| {
+            let reading = Told {
+                blank: Duration::ZERO,
+                ..told(2, Duration::from_secs(seconds))
+            };
+            verdict(AreaOrigin::Found, reading, false)
+        };
+        assert_eq!(found(599), Verdict::Stay);
+        assert_eq!(found(600), Verdict::Retire { read: true });
+    }
+
+    #[test]
     fn a_found_area_the_user_placed_or_merged_is_never_removed() {
-        let long = FOUND_QUIET_AFTER * 2;
+        let long = STATIC_TEXT_AFTER * 2;
         for lines in [0, 1, 5] {
             assert_eq!(
                 verdict(AreaOrigin::Found, told(lines, long), true),
@@ -239,7 +258,7 @@ mod tests {
     }
 
     #[test]
-    fn a_found_area_goes_when_it_reads_nothing_one_line_only_or_falls_silent() {
+    fn a_found_area_goes_when_it_reads_nothing_one_line_only_or_goes_blank() {
         let found = |lines, silent| verdict(AreaOrigin::Found, told(lines, silent), false);
         let soon = Duration::from_secs(3);
         // It is shown from the start, whatever it turns out to be.
@@ -247,8 +266,15 @@ mod tests {
             assert_eq!(found(lines, soon), Verdict::Stay);
         }
         assert_eq!(found(0, WRONG_GUESS_AFTER), Verdict::Retire { read: false });
-        // A title, a menu or a watermark reads one line and never another.
-        assert_eq!(found(1, UNCHANGED_AFTER), Verdict::Retire { read: true });
+        // A title, a menu or a watermark is still readable.
+        let title = Told {
+            blank: Duration::ZERO,
+            ..told(1, UNCHANGED_AFTER)
+        };
+        assert_eq!(
+            verdict(AreaOrigin::Found, title, false),
+            Verdict::Retire { read: true }
+        );
         // A subtitle outlasts a pause in the dialogue, and not the end of it.
         assert_eq!(found(2, UNCHANGED_AFTER), Verdict::Stay);
         assert_eq!(found(2, FOUND_QUIET_AFTER), Verdict::Retire { read: true });
@@ -264,6 +290,11 @@ mod tests {
         };
         let found = |told| verdict(AreaOrigin::Found, told, false);
         assert_eq!(found(gone(UNCHANGED_AFTER * 2)), Verdict::Stay);
+        let repeated = Told {
+            blank: Duration::ZERO,
+            ..gone(FOUND_QUIET_AFTER)
+        };
+        assert_eq!(found(repeated), Verdict::Retire { read: true });
         assert_eq!(
             found(gone(FOUND_QUIET_AFTER)),
             Verdict::Retire { read: true }
