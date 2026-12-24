@@ -24,19 +24,18 @@ pub struct PageText {
 struct Page {
     /// The reading handed to the queue.
     text: String,
-    /// Its words, up to where the prompt was cut.
     words: String,
-    cut: bool,
-    /// How many numbers the prompt carried after the last of those words.
-    trailing: usize,
+    /// How much of the words a prompt carried.
+    carried: usize,
     numbers: Vec<Number>,
     moved: Option<Moved>,
+    /// A change was ready at the last reading and waited for this one.
+    waited: bool,
 }
 
 /// Numbers that came, went or took another place among the same words.
 struct Moved {
-    /// Their places in the last reading.
-    places: Vec<usize>,
+    numbers: Vec<Number>,
     since: Instant,
 }
 
@@ -54,7 +53,7 @@ impl PageText {
     /// The text to translate for a reading `text`, of which a prompt carries
     /// `sent`.
     pub fn read(&mut self, text: String, sent: &str, at: Instant) -> String {
-        let reading = Reading::of(&text);
+        let reading = Reading::carried(&text, sent);
         if reading.words.is_empty() {
             return text;
         }
@@ -68,7 +67,7 @@ impl PageText {
             self.current = Some(page);
             return text;
         }
-        self.latest = Some(Page::new(text.clone(), reading, sent, at));
+        self.latest = Some(Page::new(text.clone(), reading, at));
         text
     }
 
@@ -79,73 +78,66 @@ impl PageText {
 }
 
 impl Page {
-    fn new(text: String, reading: Reading, sent: &str, at: Instant) -> Self {
-        let carried = Reading::of(sent);
-        let end = carried.words.len();
-        let words = reading.words.get(..end).unwrap_or(&reading.words);
-        let trailing = carried.numbers.iter().filter(|(place, _)| *place == end);
-        let mut page = Self {
+    fn new(text: String, reading: Reading, at: Instant) -> Self {
+        Self {
             text,
-            words: words.to_string(),
-            cut: words.len() < reading.words.len(),
-            trailing: trailing.count(),
-            numbers: Vec::new(),
+            words: reading.words,
+            carried: reading.end,
+            numbers: started(reading.numbers, at),
             moved: None,
-        };
-        page.numbers = started(page.numbers_of(reading), at);
-        page
-    }
-
-    fn holds(&self, reading: &Reading) -> bool {
-        reading.words == self.words || (self.cut && reading.words.starts_with(&self.words))
-    }
-
-    /// The numbers of `reading` that a prompt carries.
-    fn numbers_of(&self, reading: Reading) -> Vec<(usize, String)> {
-        let mut numbers = reading.numbers;
-        if self.cut {
-            let end = self.words.len();
-            let before = numbers.partition_point(|(place, _)| *place < end);
-            let at_end = numbers.partition_point(|(place, _)| *place <= end) - before;
-            numbers.truncate(before + at_end.min(self.trailing));
+            waited: false,
         }
-        numbers
+    }
+
+    /// Whether a prompt carried the same words then and now. A number that
+    /// grew or shrank moves the cut, which is not a change.
+    fn holds(&self, reading: &Reading) -> bool {
+        let end = self.carried.max(reading.end);
+        self.words.get(..end) == reading.words.get(..end)
     }
 
     fn read(&mut self, text: String, reading: Reading, at: Instant) -> String {
-        let numbers = self.numbers_of(reading);
         let stopped = |since: Instant| at.saturating_duration_since(since) >= STOPPED_AFTER;
-        let places = || numbers.iter().map(|(place, _)| *place);
-        if !places().eq(self.numbers.iter().map(|number| number.place)) {
+        let (ready, jumped);
+        if same_places(&self.numbers, &reading.numbers) {
+            self.moved = None;
+            jumped = follow(&mut self.numbers, reading.numbers, at);
+            ready = self.numbers.iter().any(|number| {
+                number.read != number.shown
+                    && number.changed < at
+                    && (number.was_steady || stopped(number.changed))
+            });
+        } else {
             // Only the places count: a clock among them never stands still.
             let last = self.moved.take();
             let since = last.as_ref().map_or(at, |moved| moved.since);
-            if stopped(since) && last.is_some_and(|moved| places().eq(moved.places)) {
-                self.text = text;
-                self.numbers = started(numbers, at);
-            } else {
-                let places = places().collect();
-                self.moved = Some(Moved { places, since });
-            }
-            return self.text.clone();
+            let last = last.filter(|moved| same_places(&moved.numbers, &reading.numbers));
+            ready = last.is_some() && stopped(since);
+            let numbers;
+            (numbers, jumped) = match last {
+                Some(mut moved) => {
+                    let jumped = follow(&mut moved.numbers, reading.numbers, at);
+                    (moved.numbers, jumped)
+                }
+                None => (started(reading.numbers, at), false),
+            };
+            self.moved = Some(Moved { numbers, since });
         }
-        self.moved = None;
-        let mut settled = false;
-        for (number, (_, read)) in self.numbers.iter_mut().zip(numbers) {
-            if read != number.read {
-                let stood = at.saturating_duration_since(number.changed);
-                number.was_steady = stood >= STEADY_AFTER;
-                number.changed = at;
-                number.read = read;
-            } else if read != number.shown {
-                settled |= number.was_steady || stopped(number.changed);
-            }
-        }
-        if settled {
+        // A number that jumps in this very reading may be misread, so the
+        // change waits for the next one, and no longer.
+        if ready && (!jumped || self.waited) {
             self.text = text;
+            self.words = reading.words;
+            self.carried = reading.end;
+            if let Some(moved) = self.moved.take() {
+                self.numbers = moved.numbers;
+            }
             for number in &mut self.numbers {
                 number.shown.clone_from(&number.read);
             }
+            self.waited = false;
+        } else {
+            self.waited = ready;
         }
         self.text.clone()
     }
@@ -162,16 +154,57 @@ fn started(numbers: Vec<(usize, String)>, at: Instant) -> Vec<Number> {
     numbers.into_iter().map(start).collect()
 }
 
+fn same_places(numbers: &[Number], read: &[(usize, String)]) -> bool {
+    let places = numbers.iter().map(|number| number.place);
+    places.eq(read.iter().map(|(place, _)| *place))
+}
+
+/// Take in a reading of `numbers`, and say whether one changed that had been
+/// standing still.
+fn follow(numbers: &mut [Number], read: Vec<(usize, String)>, at: Instant) -> bool {
+    let mut jumped = false;
+    for (number, (_, read)) in numbers.iter_mut().zip(read) {
+        if read != number.read {
+            let stood = at.saturating_duration_since(number.changed);
+            jumped |= stood >= STOPPED_AFTER;
+            number.was_steady = stood >= STEADY_AFTER;
+            number.changed = at;
+            number.read = read;
+        }
+    }
+    jumped
+}
+
 /// The letters and symbols of a text, and its numbers with their places among
 /// them. Case, spacing and sentence punctuation, which recognition changes from
 /// one reading to the next, belong to neither.
 #[derive(Default)]
 struct Reading {
     words: String,
+    /// How much of the words a prompt carries.
+    end: usize,
     numbers: Vec<(usize, String)>,
 }
 
 impl Reading {
+    /// The words of `text`, and those of its numbers that `sent` carries.
+    fn carried(text: &str, sent: &str) -> Self {
+        let mut full = Self::of(text);
+        let sent = Self::of(sent);
+        full.end = sent.words.len().min(full.words.len());
+        if full.end < full.words.len() {
+            let places = |numbers: &[(usize, String)], end: usize| {
+                let before = numbers.partition_point(|(place, _)| *place < end);
+                let after = numbers.partition_point(|(place, _)| *place <= end);
+                (before, after - before)
+            };
+            let (before, at_end) = places(&full.numbers, full.end);
+            let (_, carried) = places(&sent.numbers, full.end);
+            full.numbers.truncate(before + at_end.min(carried));
+        }
+        full
+    }
+
     fn of(text: &str) -> Self {
         let mut out = Self::default();
         let chars: Vec<char> = text.chars().collect();

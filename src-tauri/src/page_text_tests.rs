@@ -320,3 +320,53 @@ fn a_number_that_comes_or_goes_beside_a_running_clock_counts_once_it_stays() {
         );
     }
 }
+
+#[test]
+fn words_and_numbers_that_enter_the_end_of_the_prompt_are_a_change() {
+    for (before, after) in [("!!!", "USD"), ("!!!", "12 "), ("???", "off")] {
+        let page = |ms| {
+            let end = if ms < 8_000 { before } else { after };
+            format!("{} Total 500 {end} dollars due", "a".repeat(285))
+        };
+        let translated = replay(250, 80, page);
+        assert_eq!(translated.len(), 2, "{after}");
+        assert!(translated[1].contains(after));
+    }
+}
+
+#[test]
+fn a_number_misread_while_another_changes_is_not_translated() {
+    let page = |ms| {
+        let total = if ms == 8_250 { 900 } else { 500 };
+        let score = if ms < 8_000 { 1 } else { 2 };
+        format!("Total {total} dollars Score {score} points {}", clock(ms))
+    };
+    let translated = replay(250, 80, page);
+    assert_eq!(translated.len(), 2);
+    assert!(translated[1].contains("Total 500 dollars Score 2"));
+    let page = |ms| {
+        let total = if ms == 11_000 { 900 } else { 500 };
+        let unread = if ms < 8_000 { "" } else { "12" };
+        format!("Total {total} dollars Unread {unread} {}", clock(ms))
+    };
+    let translated = replay(250, 80, page);
+    assert_eq!(translated.len(), 2);
+    assert!(translated[1].contains("Total 500 dollars Unread 12"));
+}
+
+#[test]
+fn a_page_where_some_number_always_changes_is_kept_up_to_date() {
+    // Every reading, one of twenty counters moves on after five seconds.
+    let page = |ms: u64| {
+        let count = |i: u64| 10 + (ms / 250 + i) / 20;
+        (0..20).fold(String::new(), |page, i| {
+            format!(
+                "{page}{} {} ",
+                ["Disk", "Fan", "Core", "Port"][i as usize % 4],
+                count(i)
+            )
+        })
+    };
+    let translated = replay(250, 120, page);
+    assert!(translated.len() > 5);
+}

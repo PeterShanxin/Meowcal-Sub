@@ -1057,8 +1057,9 @@ before it changed makes a new text at the second reading, so a score or a price
 beside a clock stays current. One that changes more often, such as the clock,
 does so only once it has stood for three seconds. A number that comes, goes or
 takes another place among the words also counts after three seconds, whatever a
-clock beside it does. Changed words reach the queue
-at once, and an area without text starts the comparison afresh.
+clock beside it does. If another number jumps in the same reading, the change
+waits for the next one, so a misread price is not taken along. Changed words
+reach the queue at once, and an area without text starts the comparison afresh.
 
 ### Cue identity and FIFO lifecycle
 
