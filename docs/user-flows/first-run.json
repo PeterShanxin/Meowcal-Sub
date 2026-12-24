@@ -259,6 +259,20 @@
       "code": ["src/ui/setup-steps.ts"]
     },
     {
+      "id": "core-missing",
+      "stage": "choose",
+      "title": {
+        "en": "An antivirus removed Core",
+        "zh": "内核被杀毒软件删了"
+      },
+      "note": {
+        "en": "Core also supplies the languages, so Setup finds this at once and tells the user to install the app again. Try again cannot bring the file back.",
+        "zh": "语言列表也由内核提供，所以设置向导一打开就会发现，并让用户重新安装应用。点「重试」找不回这个文件。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/core_client.rs", "src/ui/setup-failure.ts"]
+    },
+    {
       "id": "closed",
       "stage": "choose",
       "title": {
@@ -522,20 +536,6 @@
       },
       "shot": "app",
       "code": ["core/src/engine_preflight.rs", "src/ui/error-copy.ts"]
-    },
-    {
-      "id": "core-missing",
-      "stage": "install",
-      "title": {
-        "en": "An antivirus removed Core",
-        "zh": "内核被杀毒软件删了"
-      },
-      "note": {
-        "en": "Core also supplies the languages, so both pickers on the Languages page are already disabled. Trying again cannot bring the file back.",
-        "zh": "语言列表也由内核提供，所以前面「语言」那页的两个选择框已经是灰的。重试找不回这个文件。"
-      },
-      "shot": "app",
-      "code": ["src-tauri/src/core_client.rs", "src/ui/error-copy.ts"]
     },
     {
       "id": "no-network",
@@ -1206,6 +1206,15 @@
       }
     },
     {
+      "from": "welcome",
+      "to": "core-missing",
+      "kind": "problem",
+      "when": {
+        "en": "Core’s file is gone",
+        "zh": "内核文件不见了"
+      }
+    },
+    {
       "from": "settings-unavailable",
       "to": "welcome",
       "kind": "link",
@@ -1338,15 +1347,6 @@
       "when": {
         "en": "Less than 3 GB free",
         "zh": "空闲空间不到 3 GB"
-      }
-    },
-    {
-      "from": "engine",
-      "to": "core-missing",
-      "kind": "problem",
-      "when": {
-        "en": "Core’s file is gone",
-        "zh": "内核文件不见了"
       }
     },
     {
@@ -1549,7 +1549,7 @@
     },
     {
       "from": "core-missing",
-      "to": "engine",
+      "to": "welcome",
       "kind": "link",
       "when": {
         "en": "Clicks Try again",
@@ -1561,8 +1561,8 @@
       "to": "closed",
       "kind": "link",
       "when": {
-        "en": "Clicks Cancel setup",
-        "zh": "点「取消设置」"
+        "en": "Clicks Cancel",
+        "zh": "点「取消」"
       }
     },
     {

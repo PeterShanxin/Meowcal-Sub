@@ -86,14 +86,13 @@ const setupScreen =
  * side puts `CORE_` and Core's code before Core's message, which starts with the
  * same code.
  */
-const setupProblem = (lines, error, options) => async (c) => {
+const setupProblem = (lines, error) => async (c) => {
   let stop;
   const stopped = new Promise((_, reject) => (stop = () => reject(error)));
   stopped.catch(() => {});
   const app = await installing(c, {
-    ...options,
     lines,
-    answers: { ...options?.answers, wizard_install_engine: () => stopped },
+    answers: { wizard_install_engine: () => stopped },
   });
   stop();
   await app.page.locator(".error-box").waitFor();
@@ -160,6 +159,17 @@ export const screens = {
   "settings-unavailable": async (c) => {
     const app = await setup(c, {
       answers: { get_settings: fail("Application startup timed out while loading settings") },
+    });
+    await app.page.locator(".error-box").waitFor();
+    return app.picture();
+  },
+  "core-missing": async (c) => {
+    const app = await setup(c, {
+      answers: {
+        get_subtitle_languages: fail("CORE_NOT_REGISTERED"),
+        get_ocr_languages: fail("CORE_NOT_REGISTERED"),
+        wizard_downloads: () => null,
+      },
     });
     await app.page.locator(".error-box").waitFor();
     return app.picture();
@@ -264,14 +274,6 @@ export const screens = {
     "CORE_ENGINE_DISK_SPACE: ENGINE_DISK_SPACE: at least 3.0 GB free is required",
   ),
   // Without its file, Core is never registered, and every command that needs it fails.
-  "core-missing": setupProblem([], "CORE_NOT_REGISTERED", {
-    settings: {},
-    answers: {
-      get_subtitle_languages: fail("CORE_NOT_REGISTERED"),
-      get_ocr_languages: fail("CORE_NOT_REGISTERED"),
-      wizard_downloads: () => null,
-    },
-  }),
   "no-network": setupProblem(
     [...MODEL_LINES, "Model download trying another source."],
     "CORE_ENGINE_DOWNLOAD_REQUEST: ENGINE_DOWNLOAD_REQUEST: Model from www.modelscope.cn: connection failed",
