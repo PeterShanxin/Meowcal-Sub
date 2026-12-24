@@ -53,7 +53,7 @@ flowchart TB
     start_reader["The reader cannot start"]
     start_pack["The downloaded reader is damaged"]
     home_start_error["The same error on Home"]
-    home_after["Back on Home, the error is gone"]
+    home_after["Home keeps the start failure"]
     settings_about["Send feedback in Settings"]
   end
   subgraph feedback_stage["Write feedback"]
@@ -97,7 +97,7 @@ flowchart TB
   repair_running ==>|"The engine still does not start"| repair_problem
   repair_problem ==>|"Clicks Close"| home_again
   home_again ==>|"Selects the subtitles and starts again"| start_failed
-  start_failed ==>|"Clicks Exit to Home"| home_after
+  start_failed ==>|"Closes Check & Repair without fixing the problem"| home_after
   home_after ==>|"Clicks Feedback in the title bar"| feedback_open
   feedback_open ==>|"Chooses a type and writes"| feedback_written
   feedback_written ==>|"Opens Suggested diagnostics"| feedback_materials
@@ -173,8 +173,8 @@ flowchart TB
   start_failed -.->|"The reader fails instead"| start_reader
   start_reader -.->|"Its download is damaged"| start_pack
   start_failed -->|"Goes to the app window instead"| home_start_error
-  start_damaged -->|"Clicks Exit and repair"| repair_running
-  start_reader -->|"Clicks Exit to Home"| home_after
+  start_damaged -->|"Clicks Check & Repair"| repair_running
+  start_reader -->|"Clicks Check & Repair"| repair_running
   start_pack -->|"Clicks Download reader again"| home_again
   start_pack -->|"Clicks Report error"| feedback_error
   home_start_error -->|"Clicks Report error"| feedback_error
@@ -267,12 +267,12 @@ flowchart TB
 | `settings-restored` | A damaged settings file is replaced | 设置文件坏了，自动换回备份 | none | The app puts back its last good copy and keeps the damaged file beside it. If there is no good copy, the settings return to their defaults. The app says nothing in either case. |
 | `settings-unsaved` | A change is not saved | 改动没保存 | app | The message names the change. The new value is in use now, and translation starts with it, but it can be gone after the app closes. If the settings file was locked when the app started, only opening the app again helps. |
 | `setup-failed` | Setup stops, details copied | 重新设置失败，已复制详情 | app | Setup is the only place with Copy details. The copy holds the code and the exact error, ready to paste into feedback. |
-| `start-failed` | Translation cannot start | 还是开始不了 | app | The island shows the engine’s own error in English. The same happens when the engine is not ready within 90 seconds. The only button leads to Home, not to the repair. |
-| `start-damaged` | The engine’s files are damaged | 引擎文件损坏 | app | For this cause the island has a plain sentence, and its button opens the repair. |
-| `start-reader` | The reader cannot start | 识别器启动不了 | app | No reader for this language could be opened. The button leads to Home, not to the repair. |
-| `start-pack` | The downloaded reader is damaged | 下载的识别器坏了 | app | For languages with only one reader, such as Russian. The download button is only in this message, and Exit to Home on the island removes it. |
-| `home-start-error` | The same error on Home | 首页上的同一个错误 | app | Home shows it behind the video, with Report error. It stays only while the island’s button is not used. If a large box leaves no room for the island, this is the only message. |
-| `home-after` | Back on Home, the error is gone | 回到首页，错误不见了 | app | Leaving clears the error, its code and Report error. Feedback is the speech bubble at the top right. |
+| `start-failed` | Translation cannot start | 翻译启动失败 | app | The island explains that the engine failed to start or took too long. Check & Repair opens the check on Home. |
+| `start-damaged` | The engine’s files are damaged | 引擎文件损坏 | app | The island identifies missing or damaged engine files and offers Check & Repair. |
+| `start-reader` | The reader cannot start | 识别器启动失败 | app | The reader could not start. Check & Repair checks text recognition on Home. |
+| `start-pack` | The downloaded reader is damaged | 下载的识别器损坏 | app | Download reader again is available on the island and on Home. It replaces the damaged reader. |
+| `home-start-error` | The same error on Home | 首页上的同一个错误 | app | Home offers the same action and a way to report the error, even when the island does not fit on screen. |
+| `home-after` | Home keeps the start failure | 首页保留启动失败提示 | app | Home keeps the message and action until a start or repair succeeds or you dismiss the message. |
 | `settings-about` | Send feedback in Settings | 设置里的「发送反馈」 | app | At the bottom of About. The Help page has guides only, and the island and the tray have no feedback. |
 | `feedback-open` | The feedback form | 反馈窗口 | app | The left side is for writing. The right side shows what the public will see on GitHub. There is no private report. |
 | `feedback-error` | Opened with Report error | 从「报告错误」打开 | app | The type is already chosen, and the records belong to the moment of the error. The user still writes the title and the text. |
