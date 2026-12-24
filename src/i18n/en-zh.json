@@ -136,7 +136,6 @@
   "Help and terms": "帮助与条款",
   "This time only, Windows asks twice right after you start the update: to remove the old version, then for permission to install. Later updates don't ask.": "只有这一次，开始更新后 Windows 会马上问两次：先问要不要移除旧版本，再问能不能获得安装权限。以后更新不会再问。",
   "Translation engine": "翻译引擎",
-  "Wait until the engine is ready.": "请等待引擎就绪。",
   "Stop translation to check and repair the engine.": "请先停止翻译再检查与修复。",
   "Stop translation to recalibrate.": "翻译进行中，停止后可重新校准。",
   "Stop translation to change acceleration settings.": "翻译进行中，停止后可调整加速设置。",

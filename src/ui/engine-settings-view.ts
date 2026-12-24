@@ -77,7 +77,6 @@ export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): Te
   const detail =
     operationReason(snapshot) ||
     (snapshot.running && t("Stop translation to check and repair the engine.")) ||
-    (preparing && t("Wait until the engine is ready.")) ||
     (engine.canTest && settingsReadReason(snapshot)) ||
     engine.chip;
   return html`
