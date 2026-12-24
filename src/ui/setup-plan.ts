@@ -8,8 +8,9 @@ import {
   sameLanguage,
   type LanguagePair,
 } from "./languages";
-import { stallText, transferText } from "./recognition-packs";
-import { automaticStep, packTransfer, setupProgress, type PackTransfer } from "./setup-progress";
+import { transferText } from "./recognition-packs";
+import { coreStep, speedTrial } from "./setup-lines";
+import { packTransfer, type PackTransfer } from "./setup-progress";
 
 /** Written by `InitialSetup` once Setup completes. */
 export const SETUP_DONE_KEY = "meowcal.setupAcknowledged";
@@ -28,12 +29,13 @@ export interface CoreDownloads {
   accelerationBytes: number | null;
 }
 
-export type ItemId = "runtime" | "model" | "acceleration" | `reader:${string}`;
+export type ItemId = "runtime" | "model" | "acceleration" | "speed" | `reader:${string}`;
 export type ItemState = "waiting" | "active" | "done" | "failed" | "skipped";
 
 export interface SetupItem {
   id: ItemId;
   name: string;
+  /** What the item is for. */
   detail: string;
   /** Bytes this item downloads; 0 when nothing is downloaded. */
   bytes: number;
@@ -44,12 +46,11 @@ export interface SetupItem {
 
 export interface ItemProgress {
   state: ItemState;
-  percent?: number;
   /** Core's latest line for this item; shown in the current UI language. */
   line?: string;
   /** Snapdragon acceleration could not be installed; translation still works. */
   unavailable?: boolean;
-  /** The subtitle reader's download, from Core's pack progress. */
+  /** How much of the item's download has arrived. */
   transfer?: PackTransfer;
 }
 
@@ -74,13 +75,13 @@ export function engineItems(downloads: CoreDownloads | null): SetupItem[] {
   items.push({
     id: "runtime",
     name: t("Translation engine"),
-    detail: bundled || downloads?.runtimeBytes == null ? "" : t("Runs the model on this PC"),
+    detail: t("Runs the AI on this PC"),
     bytes: bundled ? 0 : (downloads?.runtimeBytes ?? 0),
   });
   items.push({
     id: "model",
-    name: t("Translation model"),
-    detail: t("Tencent HY-MT1.5 · translates on this PC"),
+    name: t("AI translation model"),
+    detail: t("Turns the original subtitles into your language"),
     bytes: downloads?.modelBytes ?? MODEL_BYTES,
     approximate: !downloads,
   });
@@ -134,85 +135,70 @@ export function included(item: SetupItem): boolean {
   return !item.reader || item.reader.selected;
 }
 
+/**
+ * What the Install step works through, in Core's order. Core compares speeds after
+ * its own downloads and before any reader. That is work, so it has no size.
+ */
+export function installItems(plan: readonly SetupItem[]): SetupItem[] {
+  const items = plan.filter(included);
+  return [
+    ...items.filter(({ reader }) => !reader),
+    { id: "speed", name: t("Speed test on this PC"), detail: "", bytes: 0 },
+    ...items.filter(({ reader }) => reader),
+  ];
+}
+
 export function totalBytes(items: readonly SetupItem[]): number {
   return items.filter(included).reduce((sum, item) => sum + item.bytes, 0);
 }
 
 const ENGINE_CHECK_LINE = "Warming up and checking";
 
-const itemLines: Array<[ItemId, RegExp]> = [
-  ["model", /^(?:Model(?: download)?\b|Downloading Tencent HY-MT|Verifying the HY-MT model)/],
-  [
-    "runtime",
-    /^(?:Runtime: |Downloading the translation runtime|Preparing the bundled translation runtime|Installing or repairing the translation runtime)/,
-  ],
-  ["acceleration", /^(?:Acceleration\b|Downloading the optional Snapdragon)/],
-];
-
-/** The item a Core install line belongs to and how far along it is, or `null`. */
-export function itemProgress(
-  line: string,
-): { id: ItemId; percent?: number; unavailable?: true } | null {
-  if (line.endsWith("Snapdragon acceleration is unavailable."))
-    return { id: "acceleration", unavailable: true };
-  if (line === "Translation runtime verified.") return { id: "runtime", percent: 100 };
-  if (line === "HY-MT model already downloaded.") return { id: "model", percent: 100 };
-  // The sample check runs on the downloaded model, so it stays on that row.
-  if (line.startsWith(ENGINE_CHECK_LINE) || line.startsWith("Local Translation Engine verified"))
-    return { id: "model" };
-  const id = itemLines.find(([, pattern]) => pattern.test(line))?.[0];
-  if (!id) return null;
-  if (line === "Verifying the HY-MT model...") return { id, percent: 100 };
-  const part = /^Acceleration (\d+)\/(\d+): (\d{1,3})%/.exec(line);
-  if (part) {
-    const total = Math.max(1, Number(part[2]));
-    const done = Math.min(total, Math.max(1, Number(part[1]))) - 1;
-    return { id, percent: Math.round((done * 100 + Math.min(100, Number(part[3]))) / total) };
-  }
-  const percent = /^(?:Model|Runtime|Acceleration): (\d{1,3})%/.exec(line);
-  return percent ? { id, percent: Math.min(100, Number(percent[1])) } : { id };
-}
-
-/** Plain words for a Core install line, or null for a status-only line. */
-function lineText(line: string): string | null {
-  return setupProgress(line) ?? automaticStep(line) ?? null;
-}
-
-/**
- * Core's backend comparison runs after the optional acceleration and measures
- * it, so it stays on that row, or on the model row when there is none.
- */
-function calibrationItem(rows: Readonly<Record<string, ItemProgress>>): ItemId | null {
-  if (!("acceleration" in rows)) return "model";
-  return rows.acceleration.state === "skipped" ? null : "acceleration";
-}
-
 /**
  * Applies a Core line to the rows. An item that becomes active completes every
- * earlier engine item, because Core installs them in this order.
+ * earlier engine item, because Core works in this order. A retry starts again
+ * from the first item, so a later one that had started waits for its turn.
  */
 export function applyLine(
   rows: Readonly<Record<string, ItemProgress>>,
   order: readonly ItemId[],
   line: string,
 ): Record<string, ItemProgress> | null {
-  const calibration = automaticStep(line) === undefined ? null : calibrationItem(rows);
-  const update = itemProgress(line) ?? (calibration && { id: calibration });
-  if (!update || !(update.id in rows)) return null;
-  const previous = rows[update.id];
-  const next: Record<string, ItemProgress> = {
-    ...rows,
-    [update.id]: update.unavailable
-      ? { state: "skipped", unavailable: true }
-      : {
-          state: "active",
-          percent: update.percent ?? previous.percent,
-          line: lineText(line) === null ? previous.line : line,
-        },
-  };
-  for (const id of order.slice(0, order.indexOf(update.id))) {
-    if (!id.startsWith("reader:")) next[id] = { state: "done" };
-  }
+  const step = coreStep(line);
+  if (!step || !(step.item in rows)) return null;
+  const { item, transfer, unavailable } = step;
+  const next: Record<string, ItemProgress> = { ...rows };
+  for (const id of order.slice(0, order.indexOf(item)))
+    if (!id.startsWith("reader:") && rows[id].state !== "skipped") next[id] = { state: "done" };
+  for (const id of order.slice(order.indexOf(item) + 1))
+    if (rows[id].state === "active") next[id] = { state: "waiting" };
+  next[item] = unavailable
+    ? { state: "skipped", unavailable }
+    : { state: "active", line, transfer: transfer && keepAmount(rows[item].transfer, transfer) };
+  return next;
+}
+
+/** A stall note keeps the amount that was last measured. */
+function keepAmount(previous: PackTransfer | undefined, next: PackTransfer): PackTransfer {
+  return next.note ? { ...previous, etaSeconds: undefined, note: next.note } : next;
+}
+
+/** Core can leave out acceleration and the speed test, for example when memory is short. */
+function finished(id: ItemId, { state, line, transfer }: ItemProgress): boolean {
+  if (state === "done") return true;
+  if (id === "acceleration") return transfer?.percent === 100;
+  return id !== "speed" || Boolean(speedTrial(line ?? ""));
+}
+
+/** Core is ready: nothing but the readers is left to install. */
+export function finishRequired(
+  rows: Readonly<Record<string, ItemProgress>>,
+  items: readonly SetupItem[],
+): Record<string, ItemProgress> {
+  const next = { ...rows };
+  for (const { id, reader } of items)
+    if (!reader && rows[id]?.state !== "skipped")
+      next[id] = { state: finished(id, rows[id]) ? "done" : "skipped" };
   return next;
 }
 
@@ -240,20 +226,27 @@ export function failRows(
 export function applyPackLine(row: ItemProgress, line: string): ItemProgress | null {
   const transfer = packTransfer(line);
   if (!transfer || row.state !== "active") return null;
-  // A stall note keeps the last measured percentage on screen.
-  const next = transfer.note ? { ...row.transfer, note: transfer.note } : transfer;
-  return { ...row, transfer: next, percent: next.percent };
+  return { ...row, transfer: keepAmount(row.transfer, transfer) };
 }
 
-/** What a row says now; `bytes` sizes a reader download. */
+/**
+ * What a row says now. `bytes` sizes a download. The bar above the rows names
+ * the current step, so an active row adds only what the bar cannot say.
+ */
 export function progressText(item: ItemProgress, bytes = 0): string {
   if (item.state === "done") return t("Done");
   if (item.state === "skipped")
     return item.unavailable ? t("Unavailable on this PC. Translation still works.") : t("Skipped");
   if (item.state === "failed") return t("Failed");
   if (item.state === "waiting") return t("Waiting");
-  if (item.transfer) return stallText(item.transfer) ?? transferText(bytes, item.transfer);
-  return (item.line && lineText(item.line)) || t("Preparing…");
+  if (item.transfer) return transferText(bytes, item.transfer);
+  const trial = speedTrial(item.line ?? "");
+  return trial && trial.total > 1
+    ? t(
+        "Testing option {part} of {total}. The fastest one keeps the translation in step with the video.",
+        trial,
+      )
+    : "";
 }
 
 /** The pair `config.rs` starts with. Nobody chose it, so Setup does not offer it. */

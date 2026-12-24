@@ -99,9 +99,9 @@ test("Setup shows the exact known code and keeps the unknown fallback", async ({
   await expect(banner.locator(".support-code")).toHaveText(
     baseline ? "ENGINE_SETUP_FAILED" : "ENGINE_DOWNLOAD_STREAM",
   );
-  await expect(page.getByRole("listitem").filter({ hasText: "Translation model" })).toContainText(
-    "Failed",
-  );
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "AI translation model" }),
+  ).toContainText("Failed");
   await screenshot(page.locator(".wizard-body").filter({ has: banner }), "setup", testInfo);
   await verifyCodeLayout(page, banner, "setup", testInfo);
   if (!baseline) {

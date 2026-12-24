@@ -45,8 +45,9 @@ meowcal-language-picker {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+/* An empty slot. A bright frame here would look like focus, or like a choice. */
 .language-unset {
-  border-color: var(--text-1);
+  border-style: dashed;
 }
 .language-unset .language-name {
   color: var(--text-2);

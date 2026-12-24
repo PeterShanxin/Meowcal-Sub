@@ -210,8 +210,8 @@
         "zh": "语言，刚打开时"
       },
       "note": {
-        "en": "The translation language starts as the Windows language. The original language is empty, and Continue waits until the user picks it.",
-        "zh": "译文默认就是 Windows 的语言。原字幕空着等用户选，选好才能点「继续」。"
+        "en": "The translation language starts as the Windows language. The original language is an empty slot with a dashed frame. Until the user picks it, Continue says so, and pressing it moves there.",
+        "zh": "译文默认就是 Windows 的语言。原字幕是虚线框，空着等用户选。没选之前「继续」旁边写着原因，按它会跳到这个框。"
       },
       "shot": "app",
       "code": ["src/ui/setup-steps.ts", "src/ui/setup-plan.ts"]
@@ -238,8 +238,8 @@
         "zh": "要下载什么"
       },
       "note": {
-        "en": "Install stays disabled until the user agrees to the model terms.",
-        "zh": "没勾选同意条款时，「安装」是灰的。"
+        "en": "Each row says what the download is for. Until the user agrees to the model terms, Install says so, and pressing it moves to the box to tick.",
+        "zh": "每一行先说下载的东西有什么用。没勾选同意条款时，「安装」旁边写着原因，按它会跳到要勾选的地方。"
       },
       "shot": "app",
       "code": ["src/ui/setup-steps.ts", "src/ui/setup-items-view.ts"]
@@ -293,8 +293,8 @@
         "zh": "展开模型条款"
       },
       "note": {
-        "en": "The license text is in English and scrolls inside the page.",
-        "zh": "许可全文是英文，在页面里滚动阅读。"
+        "en": "A short summary comes first. The full license text below it is in English and scrolls inside the page.",
+        "zh": "先是几句大意，下面是英文的许可全文，在页面里滚动阅读。"
       },
       "shot": "app",
       "code": ["src/ui/model-license.ts"]
@@ -349,8 +349,8 @@
         "zh": "解压引擎"
       },
       "note": {
-        "en": "The engine ships with the app, so nothing is downloaded yet.",
-        "zh": "引擎随应用附带，这一步还没有下载。"
+        "en": "The engine ships with the app, so nothing is downloaded yet. One bar above the list covers the whole installation.",
+        "zh": "引擎随应用附带，这一步还没有下载。列表上方的进度条算的是整个安装。"
       },
       "shot": "app",
       "code": ["src/ui/setup-items-view.ts"]
@@ -415,12 +415,12 @@
       "id": "all-done",
       "stage": "install",
       "title": {
-        "en": "All done, still working",
-        "zh": "全部完成，但还没结束"
+        "en": "The last checks",
+        "zh": "最后的检查"
       },
       "note": {
-        "en": "Every row says Done while the app starts the engine and runs a sample translation. Nothing on the page says so.",
-        "zh": "每一行都写着「完成」，其实应用还在启动引擎、跑示例翻译，页面上没有说明。"
+        "en": "Every row says Done while the app starts the engine and runs a sample translation. The bar is not full yet and says what is being done.",
+        "zh": "每一行都写着「完成」，应用还在启动引擎、跑示例翻译。进度条没有满，上面写着正在做什么。"
       },
       "shot": "app",
       "code": ["src/ui/meowcal-setup.ts"]
@@ -429,12 +429,12 @@
       "id": "ready",
       "stage": "install",
       "title": {
-        "en": "Ready to watch",
-        "zh": "可以开始观看了"
+        "en": "Setup is done",
+        "zh": "安装完成"
       },
       "note": {
-        "en": "Shows a sample translated on this PC, and asks to share usage statistics.",
-        "zh": "给出一句在本机翻好的示例，同时询问要不要分享使用统计。"
+        "en": "Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and asks to share usage statistics.",
+        "zh": "先说下一步：打开视频，用一个框圈住字幕。再给出一句在本机翻好的示例，同时询问要不要分享使用统计。"
       },
       "shot": "app",
       "code": ["src/ui/setup-steps.ts", "src/ui/usage-statistics.ts"]
@@ -447,8 +447,8 @@
         "zh": "下载卡住"
       },
       "note": {
-        "en": "No data has arrived for a while. The percentage goes away.",
-        "zh": "一阵子没收到数据。百分比会消失。"
+        "en": "No data has arrived for a while. The line above the bar says that it is waiting, and the bar stays where it is.",
+        "zh": "一阵子没收到数据。进度条上方会写正在等待，条停在原处。"
       },
       "shot": "app",
       "code": ["src/ui/setup-progress.ts"]
@@ -615,8 +615,8 @@
         "zh": "首页"
       },
       "note": {
-        "en": "The first screen after setup. It offers both ways to start: draw an area, or try automatic finding.",
-        "zh": "设置完第一眼看到的就是这里。两种开始方式都在：自己框，或试试自动找字幕。"
+        "en": "The first screen after setup. Until an area is chosen, it repeats the next step from Setup, unless automatic finding is on. It offers both ways to start: draw an area, or try automatic finding.",
+        "zh": "设置完第一眼看到的就是这里。还没选过区域、也没打开自动找字幕时，会把设置最后说的下一步再说一遍。两种开始方式都在：自己框，或试试自动找字幕。"
       },
       "shot": "app",
       "code": ["src/ui/home-view.ts", "src/ui/home-state.ts", "src/ui/feature-tour-state.ts"]

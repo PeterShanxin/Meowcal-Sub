@@ -10,23 +10,41 @@ import {
   type ItemProgress,
   type SetupItem,
 } from "./setup-plan";
+import { overallText, type Overall } from "./setup-overall";
+import "../styles/setup-overall.css";
 import type { SetupActions, SetupView } from "./setup-steps";
 
 function sizeLabel(item: SetupItem): string {
+  if (item.id === "speed") return "";
   if (!item.bytes) return t("Included");
   return item.approximate
     ? t("About {size}", { size: formatBytes(item.bytes) })
     : formatBytes(item.bytes);
 }
 
-function itemText(item: SetupItem, detail: TemplateResult | string) {
-  return html`<span class="setup-item-text"><strong>${item.name}</strong>${detail}</span>`;
+function itemText(item: SetupItem, detail: string) {
+  return html`<span class="setup-item-text"
+    ><strong>${item.name}</strong>${detail ? html`<small>${detail}</small>` : nothing}</span
+  >`;
+}
+
+/** The model's own name means nothing to most people, so it is one level down. */
+function modelRow(item: SetupItem) {
+  return html`<li class="setup-more" data-item=${item.id}>
+    <details>
+      <summary class="setup-item">
+        ${icon("chevron-right", "setup-item-mark")}${itemText(item, item.detail)}
+        <span class="setup-item-size">${sizeLabel(item)}</span>
+      </summary>
+      <p>${t("Tencent HY-MT1.5, downloaded once from Hugging Face or ModelScope.")}</p>
+    </details>
+  </li>`;
 }
 
 function builtInReaders() {
   const names = builtInSubtitleLanguages();
   if (!names.length) return nothing;
-  return html`<li class="setup-built-in">
+  return html`<li class="setup-more">
     <details>
       <summary class="setup-item">
         ${icon("chevron-right", "setup-item-mark")}
@@ -96,16 +114,17 @@ function readerChoices(readers: readonly SetupItem[], view: SetupView, actions: 
 }
 
 export function downloadList(view: SetupView, actions: SetupActions): TemplateResult {
-  const readers = view.items.filter((item) => item.reader);
+  const readers = view.listed.filter((item) => item.reader);
   return html`
-    ${view.items
+    ${view.listed
       .filter((item) => !item.reader)
-      .map(
-        (item) =>
-          html`<li class="setup-item" data-item=${item.id}>
-            ${icon("check", "setup-item-mark")}${itemText(item, item.detail && html`<small>${item.detail}</small>`)}
-            <span class="setup-item-size">${sizeLabel(item)}</span>
-          </li>`,
+      .map((item) =>
+        item.id === "model"
+          ? modelRow(item)
+          : html`<li class="setup-item" data-item=${item.id}>
+              ${icon("check", "setup-item-mark")}${itemText(item, item.detail)}
+              <span class="setup-item-size">${sizeLabel(item)}</span>
+            </li>`,
       )}
     ${builtInReaders()} ${readers.length ? readerChoices(readers, view, actions) : nothing}
   `;
@@ -119,15 +138,20 @@ const marks: Record<ItemProgress["state"], Parameters<typeof icon>[0]> = {
   skipped: "ring",
 };
 
-function progressBar(item: SetupItem, row: ItemProgress) {
-  return row.percent === undefined
-    ? html`<progress class="setup-progress" aria-label=${item.name}></progress>`
-    : html`<progress
-        class="setup-progress"
-        aria-label=${item.name}
-        max="100"
-        .value=${row.percent}
-      ></progress>`;
+/** The one bar of the Install step: how far the whole setup is and what it does now. */
+export function overallProgress(overall: Overall) {
+  return html`<div class="setup-overall">
+    <div class="setup-overall-line">
+      <strong role="status">${overallText(overall)}</strong>
+      <span aria-hidden="true">${overall.percent}%</span>
+    </div>
+    <progress
+      class="setup-progress"
+      aria-label=${t("Install progress")}
+      max="100"
+      .value=${overall.percent}
+    ></progress>
+  </div>`;
 }
 
 /** A row of the Install step: the item and how far along it is. */
@@ -138,13 +162,14 @@ export function installRow(
   actions: SetupActions,
 ) {
   const failedReader = item.reader && row.state === "failed" && !view.working;
-  const detail = html`<small role=${row.state === "active" ? "status" : nothing}
-      >${progressText(row, item.bytes)}</small
-    >
-    ${row.state === "active" ? progressBar(item, row) : nothing}`;
-  return html`<li class="setup-item" data-item=${item.id} data-state=${row.state}>
+  return html`<li
+    class="setup-item"
+    data-item=${item.id}
+    data-state=${row.state}
+    aria-current=${row.state === "active" ? "step" : nothing}
+  >
     ${icon(marks[row.state], `setup-item-mark${row.state === "active" ? " spin" : ""}`)}
-    ${itemText(item, detail)}
+    ${itemText(item, progressText(row, item.bytes))}
     ${
       failedReader
         ? html`<span class="setup-item-actions">
