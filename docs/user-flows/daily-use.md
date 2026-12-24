@@ -12,8 +12,6 @@ flowchart TB
     daily_desktop["The icon on the desktop"]
     home["Home, ready to start"]
     daily_tray_menu["The menu of the tray icon"]
-    tray_select_area["Select Area does nothing"]
-    daily_two_copies["A second copy of the app"]
     languages["Changing a language"]
     swap_blocked["Swap is not available"]
     home_swapped["The two languages swapped"]
@@ -84,17 +82,15 @@ flowchart TB
     farewell["The island says goodbye"]
     exit_stuck["Translation does not stop yet"]
     home_stopped["Home after the film"]
+    tray_notice["The app keeps running"]
     daily_in_tray["The app in the tray"]
     quit["The app closes"]
   end
   daily_desktop ==>|"Opens the app"| home
   daily_desktop -->|"The app still runs: right-clicks its tray icon"| daily_tray_menu
-  daily_desktop -.->|"The app still runs: opens the icon again"| daily_two_copies
-  daily_tray_menu -.->|"Clicks Select Area"| tray_select_area
-  daily_tray_menu -->|"Clicks Show Window or Settings"| home
+  daily_tray_menu -->|"Clicks Select Area"| box_last
+  daily_tray_menu -->|"Clicks Show Window"| home
   daily_tray_menu -->|"Clicks Quit"| quit
-  tray_select_area -->|"Opens the window instead"| home
-  daily_two_copies -->|"Quits one copy from its tray menu"| home
   home ==>|"Plays the video and clicks Select subtitle area"| box_last
   home -->|"Clicks a language"| languages
   home -->|"Clicks Swap languages"| home_swapped
@@ -216,12 +212,14 @@ flowchart TB
   no_areas -->|"Automatic finding is on"| finding
   farewell ==>|"Looks at Home, still open"| home_stopped
   home_stopped ==>|"Clicks × on the window"| daily_in_tray
+  home_stopped -->|"Clicks × for the first time"| tray_notice
+  tray_notice -->|"Clicks Keep running"| daily_in_tray
+  tray_notice -->|"Clicks Quit Meowcal Sub"| quit
   farewell -.->|"The screen capture does not stop"| exit_stuck
   exit_stuck -->|"Clicks Exit translation again"| farewell
   home_stopped -->|"Clicks Select subtitle area for one more film"| box_last
   daily_in_tray -->|"Right-clicks the icon and clicks Quit"| quit
-  daily_in_tray -->|"Clicks the icon"| home
-  daily_in_tray -->|"Opens the app from its desktop icon"| daily_two_copies
+  daily_in_tray -->|"Clicks the icon, or the one on the desktop"| home
   quit -->|"Opens the app the next evening"| daily_desktop
   reading -->|"Clicks Add a subtitle area"| add_area
   film_moved -->|"Clicks Add a subtitle area"| add_area
@@ -229,11 +227,9 @@ flowchart TB
 
 | Node | Screen | Screen in Chinese | Picture | What the user sees |
 | --- | --- | --- | --- | --- |
-| `daily-desktop` | The icon on the desktop | 桌面上的图标 | mockup | The app does not start with Windows. Its window opens at its last place and size. |
+| `daily-desktop` | The icon on the desktop | 桌面上的图标 | mockup | The app does not start with Windows. Its window opens at its last place and size. When the app already runs, the icon brings back its window, also a minimized one. |
 | `home` | Home, ready to start | 首页，可以开始 | app | The language pair is the last one used, and the greeting changes each time. Use last areas shows only on the screen where the last session ran. |
-| `daily-tray-menu` | The menu of the tray icon | 托盘图标的菜单 | mockup | A left click on the icon opens the window and this menu together. Settings also only opens the window, on the page that it last showed. A minimized window does not come back from here, only from the taskbar. |
-| `tray-select-area` | Select Area does nothing | 点「选择区域」没反应 | none | The menu closes. No selector opens, and no message shows. |
-| `daily-two-copies` | A second copy of the app | 开出了第二个妙影 | mockup | The app does not look for a copy that already runs, so there are two windows and two tray icons. The shortcuts stay with the first copy and do not work in the second. Each copy loads its own model to translate, and saves its settings over the other's. |
+| `daily-tray-menu` | The menu of the tray icon | 托盘图标的菜单 | mockup | A left click on the icon opens the window without this menu. Settings opens the window on its Settings page. Select Area does not need the window, and first stops a running translation. |
 | `languages` | Changing a language | 换语言 | app | Recent choices come first, and typing searches the list. The choice is saved at once. A language without its subtitle pack brings an offer to install it. |
 | `swap-blocked` | Swap is not available | 互换按钮是灰的 | app | The app can translate into Arabic but cannot read Arabic subtitles. The reason shows only when the pointer rests on the button. |
 | `home-swapped` | The two languages swapped | 两种语言互换了 | app | One click exchanges the two languages and saves the pair. |
@@ -246,7 +242,7 @@ flowchart TB
 | `box-last` | The selector opens with the last box | 选区打开，上次的框还在 | app | The screen dims over a still picture of all that is on it, also the app window when that covers the video. Areas that were moved during a session do not change this box. |
 | `box-draw` | Drawing a new box | 重新框选 | app | The last box stays saved until a new one is confirmed. |
 | `box-ready` | The new box is ready | 新框好了 | app | The mouse or the arrow keys move the box, and Shift with the arrow keys resizes it. Save and exit keeps this box for the selector, but Use last areas still brings back the areas of the last session. |
-| `box-screens` | The hint for two screens | 两块屏幕时的提示 | app | The selector opens on the screen that holds the app window, or under the pointer when a shortcut opened it. On a screen without a last box, it opens empty. |
+| `box-screens` | The hint for two screens | 两块屏幕时的提示 | app | The selector opens on the screen that holds the app window, or under the pointer when a shortcut or the tray menu opened it. On a screen without a last box, it opens empty. |
 | `box-enter` | A box from the keyboard | 用键盘放一个框 | app | Enter places a box low on the screen and puts the focus on Confirm and start. Tab moves through the buttons, and the arrow keys move the box. |
 | `box-small` | The box is too small | 框太小 | app | The rejected box stays on the screen. The user can drag again at once. |
 | `box-edge` | A box at the bottom edge | 框贴着屏幕底边 | app | With no room below the box, the buttons sit above it. They always stay on the screen. |
@@ -294,5 +290,6 @@ flowchart TB
 | `farewell` | The island says goodbye | 翻译岛说再见 | app | The line shows for about a second, then the island closes. No window opens. With reduced motion, the island closes without the line. |
 | `exit-stuck` | Translation does not stop yet | 一时停不下来 | app | The screen capture did not end within two seconds. The same button tries again. |
 | `home-stopped` | Home after the film | 看完回到首页 | app | The message goes away after four seconds. When Home or the shortcut stops the translation, the island fades without the goodbye. |
-| `daily-in-tray` | The app in the tray | 收进托盘 | mockup | × hides the window, and nothing says that the app still runs. The shortcuts keep working from here. |
+| `tray-notice` | The app keeps running | 妙影会留在后台 | app | Shows only the first time that the user closes the window. It says how to open the window again and how to close the app completely. |
+| `daily-in-tray` | The app in the tray | 收进托盘 | mockup | × hides the window and the app still runs. The shortcuts keep working from here. |
 | `quit` | The app closes | 彻底退出 | none | Quit asks nothing. During a film, the island and the translation disappear at once, without the goodbye. The last areas are already saved, except for a change in the last two seconds. |
