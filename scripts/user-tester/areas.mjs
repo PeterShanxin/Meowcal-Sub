@@ -93,6 +93,16 @@ export class SubtitleAreas {
     Object.assign(area, checked({ ...area, ...region }), { origin: "drawn" });
     this.told.delete(id);
   }
+  edit_redraw({ id, region }) {
+    const area = this.area(id);
+    if (this.autoFind || area.origin !== "drawn") throw "AREA_INVALID";
+    this.edit_adjust({ id, region });
+    if (this.list.some((other) => other !== area && other.plate === area.plate)) {
+      area.plate = this.nextId += 1;
+    } else {
+      this.edit_unpin({ plate: area.plate });
+    }
+  }
   edit_remove({ id }) {
     const area = this.area(id);
     this.drop(area);

@@ -582,12 +582,18 @@ export const screens = {
     return onFilm(c, app, "");
   },
   "quiet-area": async (c) => {
-    const app = await watching(c);
+    const app = await watching(c, { autoFind: true });
     await goesQuiet(app);
     await fades(app);
     await app.emit("capture-area-suggestion", { kind: "quietArea", id: 1 });
     await islandShows(app, "suggestion");
     return onFilm(c, app, "");
+  },
+  redraw: async (c) => {
+    const app = await misplaced(c);
+    await click(app, "#island-redraw");
+    await app.page.locator("#area-draw:not([hidden])").waitFor();
+    return overNextFilm(c, app);
   },
   "film-moved": async (c) => overNextFilm(c, await misplaced(c)),
   "area-drag": async (c) => {

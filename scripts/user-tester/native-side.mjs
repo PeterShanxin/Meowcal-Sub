@@ -512,7 +512,7 @@ export class NativeSide {
     await this.publish();
     if (suggestion) await this.desk.emit("capture-area-suggestion", suggestion);
     this.desk.later(async () => {
-      if (["add", "adjust"].includes(edit.kind)) await this.read();
+      if (["add", "adjust", "redraw"].includes(edit.kind)) await this.read();
       if (this.session?.running) await this.remember();
     }, READ_AGAIN_MS);
     return this.areas.snapshot();

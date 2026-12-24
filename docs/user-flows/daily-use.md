@@ -71,6 +71,7 @@ flowchart TB
   subgraph change_stage["The next film"]
     quiet["No subtitles for a while"]
     quiet_area["Remove this area?"]
+    redraw["Redraw area"]
     film_moved["The next film does not fit the area"]
     video_other_screen["The video goes to the other screen"]
     screen_changed["The screen is unplugged or changed"]
@@ -194,10 +195,13 @@ flowchart TB
   all_frames -->|"Clicks the button again, or waits"| faded
   six_areas -->|"Removes an area with ×"| all_frames
   quiet ==>|"Opens the next film in a smaller window"| film_moved
+  quiet -->|"Clicks Redraw area"| redraw
+  film_moved -->|"Clicks Redraw area"| redraw
+  redraw -->|"Draws the new box"| area_fits
   film_moved ==>|"Drags the outline of the area"| area_drag
   area_drag ==>|"Lets go over the subtitles"| area_fits
   area_fits ==>|"The film ends: clicks Exit translation"| farewell
-  quiet -->|"90 seconds without text"| quiet_area
+  quiet -->|"Automatic finding is on and the area has no text for 90 seconds"| quiet_area
   quiet -->|"The next subtitle appears"| faded
   quiet_area -->|"Clicks Remove"| no_areas
   quiet_area -->|"Clicks × or waits"| quiet
@@ -279,9 +283,10 @@ flowchart TB
 | `joined` | One place, two lines | 合成一块 | app | The line of the upper area comes first. The button above it shows the two apart again. |
 | `all-frames` | The frames of all areas | 显示所有区域 | app | A solid frame is an area of the user, a dashed one was found by the app. A found area that is moved or resized belongs to the user from then on. After × on a found area, the app leaves that place alone for a minute. |
 | `six-areas` | Six areas are the limit | 最多六个区域 | app | The add button stays, and a seventh box can be drawn. On release it disappears, and nothing names the limit. |
-| `quiet` | No subtitles for a while | 好一阵没有字幕 | app | The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. Without a subtitle, this shows after 15 seconds and stays until the next one. |
-| `quiet-area` | Remove this area? | 要移除这个区域吗？ | app | Asked once for an area of the user that shows no text for 90 seconds. Without an answer the question leaves after 12 seconds, and the area stays. |
-| `film-moved` | The next film does not fit the area | 下一部片子和框对不上 | app | An area is a fixed place on the screen and does not follow the video. The same happens when the video goes full screen or its window moves. The island only says that it waits. |
+| `quiet` | No subtitles for a while | 好一阵没有字幕 | app | The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. After 15 seconds without a line, the island offers Redraw area if there is just one drawn area and automatic finding is off. |
+| `quiet-area` | Remove this area? | 要移除这个区域吗？ | app | With automatic finding on, the app asks once after 90 seconds without text in a drawn area. Without an answer the question leaves after 12 seconds, and the area stays. |
+| `redraw` | Redraw area | 重画选区 | app | Draw a box around the subtitles in their new place. Reading continues there as soon as the user lets go. |
+| `film-moved` | The next film does not fit the area | 下一部片子和框对不上 | app | An area stays in place when the video goes full screen or its window moves. With one drawn area and automatic finding off, after 15 seconds without a line the island asks if the subtitles moved and offers Redraw area. |
 | `video-other-screen` | The video goes to the other screen | 视频挪到另一块屏幕 | app | The session stays on the screen where it started, also when the app window moves over. To follow the video, the user stops and starts again on the other screen. |
 | `screen-changed` | The screen is unplugged or changed | 屏幕拔掉或改了分辨率 | app | Translation stops, and the island leaves without a word. Only Home gives the reason, so nothing shows while the window is closed. In the Chinese interface, the reason is in English. |
 | `area-drag` | Moving the area | 把区域挪过去 | app | A drag just inside the outline moves the area. A drag on the edge or a corner resizes it. |
