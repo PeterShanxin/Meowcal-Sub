@@ -139,7 +139,7 @@
   "Available once the engine is ready": "引擎就绪后可用",
   "Test": "测试",
   "Automatically check for updates": "自动检查更新",
-  "At most once a day, after startup": "启动后检查，每天最多一次",
+  "Once a day, including in the system tray": "每天检查一次，在系统托盘中也会检查",
   "New in {version}": "{version} 新内容",
   "More about this update": "展开更新详情",
   "Fixes and improvements": "修复与改进",

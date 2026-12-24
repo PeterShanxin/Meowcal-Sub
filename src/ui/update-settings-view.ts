@@ -51,7 +51,7 @@ export function renderUpdates(snapshot: UiSnapshot, actions: SettingsActions): T
       <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
         ${switchRow(
           t("Automatically check for updates"),
-          t("At most once a day, after startup"),
+          t("Once a day, including in the system tray"),
           snapshot.settings.autoCheckUpdates !== false,
           actions.onAutoCheckUpdates,
         )}
