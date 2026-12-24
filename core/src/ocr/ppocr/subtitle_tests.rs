@@ -1,11 +1,15 @@
 use super::*;
 
 fn strokes(image: &mut Bgr, x: usize, y: usize, value: u8) {
+    colour(image, x, y, [value; 3]);
+}
+
+fn colour(image: &mut Bgr, x: usize, y: usize, value: [u8; 3]) {
     for column in (x..x + 12).step_by(3) {
         for row in y..y + 9 {
             if row != y + 4 {
                 let at = 3 * (row * image.width + column);
-                image.data[at..at + 3].fill(value);
+                image.data[at..at + 3].copy_from_slice(&value);
             }
         }
     }
@@ -42,6 +46,16 @@ fn new_strokes_above_or_beside_an_unchanged_line_force_detection() {
             strokes(&mut frame, x, y, ink);
             assert!(!d.matches(&frame, d.started));
         }
+    }
+}
+
+#[test]
+fn coloured_strokes_as_bright_as_the_scene_force_detection() {
+    let d = held();
+    for ink in [[0, 0, 255], [240, 0, 0], [0, 120, 0]] {
+        let mut frame = d.image.clone();
+        colour(&mut frame, 18, 2, ink);
+        assert!(!d.matches(&frame, d.started), "{ink:?}");
     }
 }
 

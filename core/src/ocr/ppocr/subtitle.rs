@@ -130,7 +130,7 @@ fn holds_white_strokes(image: &Bgr, current: &Bgr, b: &TextBox) -> bool {
 fn changed(old: &Bgr, new: &Bgr, boxes: &[TextBox]) -> bool {
     const TILE: usize = 16;
     let mut counts = vec![0u8; old.width.div_ceil(TILE)];
-    let mut above = vec![0i16; old.width];
+    let mut above = vec![[0i16; 3]; old.width];
     let light = |p: &[u8; 3]| (p[0] as i16 + 2 * p[1] as i16 + p[2] as i16) / 4;
     for (y, (a, b)) in old
         .data
@@ -141,7 +141,7 @@ fn changed(old: &Bgr, new: &Bgr, boxes: &[TextBox]) -> bool {
         if y % TILE == 0 {
             counts.fill(0);
         }
-        let mut left = 0;
+        let mut left = [0i16; 3];
         for (x, (p, q)) in a
             .as_chunks::<3>()
             .0
@@ -152,10 +152,16 @@ fn changed(old: &Bgr, new: &Bgr, boxes: &[TextBox]) -> bool {
             let current = light(q);
             let previous = light(p);
             let delta = (previous - current).abs();
-            let horizontal = current - left;
-            let corner = (horizontal - above[x]).abs();
-            above[x] = horizontal;
-            left = current;
+            // Coloured text can match the brightness of what it covers.
+            let mut stroke = false;
+            for c in 0..3 {
+                let value = q[c] as i16;
+                let horizontal = value - left[c];
+                stroke |=
+                    (p[c] as i16 - value).abs() >= 16 && (horizontal - above[x][c]).abs() >= 12;
+                above[x][c] = horizontal;
+                left[c] = value;
+            }
             // Solid white strokes should stay put even as the scene moves
             // through their antialiased edges. Recheck a fade immediately.
             if delta > 160 || (previous.max(current) >= 244 && delta >= 32) {
@@ -170,7 +176,7 @@ fn changed(old: &Bgr, new: &Bgr, boxes: &[TextBox]) -> bool {
             if current >= 192 && !inside() {
                 return true;
             }
-            if delta >= 16 && corner >= 12 && !inside() {
+            if stroke && !inside() {
                 let count = &mut counts[x / TILE];
                 *count += 1;
                 if *count >= 8 {
