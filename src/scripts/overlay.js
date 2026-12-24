@@ -1,3 +1,4 @@
+import { createClickThrough } from "./overlay-click-through";
 import { setupDisplayNotice } from "./display-notice";
 import { setupIsland } from "./overlay-island";
 import { setupSubtitlePlates } from "./subtitle-plate";
@@ -7,7 +8,11 @@ import { styleSubtitleText } from "../ui/subtitle-text";
 import { setupSubtitleAnnouncer } from "./subtitle-announcer";
 import { t, subscribeLocale } from "../i18n/index";
 
-document.addEventListener('DOMContentLoaded', initOverlay);
+// Wait for Tauri to be ready
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('🎬 Overlay loaded!');
+    initOverlay();
+});
 
 const { getTranslationPresentation } = window.TranslationDisplay;
 let island;
@@ -35,6 +40,8 @@ const CLICK_THROUGH_POLL_MS = 150;
 const CLICK_THROUGH_STALL_MS = 2000;
 const FRAME_FADE_DELAY_MS = 4000;
 
+// GLOBAL STATE
+
 const overlayState = {
     isVisible: false,       // Whether translation is active
     isOverlayActive: false, // Whether user is interacting with overlay
@@ -47,10 +54,8 @@ const overlayState = {
     scaleFactor: 1,
     physicalOrigin: { x: 0, y: 0 },
     scaleFactorUpdatedAt: 0,
-    isClickThrough: null,
     isHoveringInteractive: false,
     forceInteractiveUntil: 0,
-    clickThroughEnabled: true,
 };
 
 // Timers whose lifetime is overlay state, not page lifetime.
@@ -98,19 +103,7 @@ async function getScaleFactor() {
     return refreshScaleFactor();
 }
 
-async function setOverlayClickThrough(ignore) {
-    if (!overlayState.clickThroughEnabled) return;
-    if (overlayState.isClickThrough === ignore) return;
-    if (!window.TauriBridge.isTauri) return;
-
-    try {
-        await window.TauriBridge.invoke('set_overlay_click_through', { ignore });
-        overlayState.isClickThrough = ignore;
-    } catch (e) {
-        console.warn('Failed to set overlay click-through:', e);
-        overlayState.clickThroughEnabled = false;
-    }
-}
+const { set: setOverlayClickThrough, reset: resetClickThrough } = createClickThrough();
 
 function cancelClickThrough() {
     overlayState.forceInteractiveUntil = Date.now() + 500;
@@ -226,18 +219,24 @@ function showCaptureFrame() {
     }
 }
 
+// INITIALIZATION
+
 async function initOverlay() {
+    console.log('🔧 Initializing overlay...');
+
     // Force transparent background via WebView2 API (workaround for Tauri 2.0 transparency issues)
     // On Windows 8+, alpha=0 creates true transparency
     try {
         const currentWebview = window.__TAURI__.webview.getCurrentWebview();
         await currentWebview.setBackgroundColor([0, 0, 0, 0]);
+        console.log('✅ Set overlay webview background to transparent');
     } catch (e) {
         console.warn('Could not set transparent background via webview API:', e);
         // Fallback: try window API (WebviewWindow combines window + webview)
         try {
             const currentWindow = window.__TAURI__.window.getCurrentWindow();
             await currentWindow.setBackgroundColor([0, 0, 0, 0]);
+            console.log('✅ Set overlay window background to transparent (fallback)');
         } catch (e2) {
             console.warn('Could not set transparent background:', e2);
         }
@@ -279,18 +278,16 @@ async function initOverlay() {
     });
     new MutationObserver(() => plates.render()).observe(captureFrame, { attributes: true, attributeFilter: ['class'] });
 
-    // The notice uses the same polling slot as capture, with the replacement
-    // monitor's origin and scale instead of the last capture's cached values.
+    // Capture and the notice take turns polling the pointer.
     const displayNotice = await setupDisplayNotice(
         poll => {
-            overlayState.isClickThrough = null;
+            resetClickThrough();
             if (!poll) return stopClickThroughMonitor();
             overlayTimers.interval(CLICK_THROUGH_TIMER, () => poll().catch(console.warn), CLICK_THROUGH_POLL_MS);
         },
         () => window.__TAURI__.window.cursorPosition(),
         setOverlayClickThrough,
     );
-
     island = await setupIsland({
         displayNotice,
         frame: captureFrame,
@@ -321,6 +318,8 @@ async function initOverlay() {
     });
     window.addEventListener('pagehide', unsubscribeLocale, { once: true });
 }
+
+// SUBTITLE AREAS
 
 // Single owner of "the areas changed": every view below shows one snapshot, and
 // updating one alone leaves them apart. A late answer never replaces a newer
@@ -412,6 +411,7 @@ async function setupEventListeners(elements) {
             }
         };
 
+        // Visibility changes
         const visibility = async (visible) => {
             overlayState.isVisible = visible;
             island.visibility(visible);
@@ -429,7 +429,7 @@ async function setupEventListeners(elements) {
                 overlayTimers.cancel(HIDE_CLEANUP_TIMER);
                 // The window is re-shown here, so the cached click-through state
                 // can no longer be trusted to match what the OS window has.
-                overlayState.isClickThrough = null;
+                resetClickThrough();
                 await refreshScaleFactor();
                 if (!overlayState.isVisible) return;
                 // Ensure the capture frame is visible immediately (it may still be faded from a previous session)
@@ -441,7 +441,7 @@ async function setupEventListeners(elements) {
                 captureFrame.classList.add('entering');
                 requestAnimationFrame(() => captureFrame.classList.remove('entering'));
 
-                // Poll only after the new screen coordinates are available.
+                // Start fade timer (frame fades after inactivity)
                 scheduleFadeOut();
                 startClickThroughMonitor();
                 await updateClickThroughState();

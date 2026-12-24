@@ -152,9 +152,7 @@ export class AppController {
     const ready = await this.listeners.listen([
       this.sessionStatus.listen(),
       this.displays.start(),
-      window.TauriBridge.event.listen("display-reselect", ({ payload }) =>
-        this.start("drawn", payload as Monitor),
-      ),
+      this.shortcuts.listenForReselection(),
       window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
         this.initialSetup.closed(event.payload),
       ),
@@ -164,6 +162,7 @@ export class AppController {
       this.automatic.listen(),
       listenForRepairedPacks(this),
     ]);
+    // A shortcut can start a session as soon as it is registered.
     return ready && this.shortcuts.listen(this.listeners);
   }
   dispose(): void {
@@ -283,6 +282,7 @@ export class AppController {
     this.publish({ region, ...display, ...patch });
     await this.engines.finishPreparation(engine);
   }
+  /** "drawn" asks for an area first; "find" and "last" need none. */
   async start(areas: StartAreas = "drawn", shortcutMonitor?: Monitor): Promise<void> {
     if (
       this.disposed ||

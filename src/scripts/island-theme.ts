@@ -1,6 +1,7 @@
 import { followAppAppearance } from "../ui/theme";
 
-// The capture frame and subtitle plates keep their own colours.
+/* The island and its display notice take the theme: the capture frame and subtitle plate keep
+   their own colours. */
 document.addEventListener("DOMContentLoaded", () => {
   const island = document.getElementById("translation-island");
   const notice = document.getElementById("display-notice");
