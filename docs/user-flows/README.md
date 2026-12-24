@@ -10,6 +10,7 @@ user does.
 | Daily use | Two films watched, and the app put away | [`daily-use.json`](daily-use.json) | [`daily-use.md`](daily-use.md) |
 | Settings | Every setting that a person can change | [`settings.json`](settings.json) | [`settings.md`](settings.md) |
 | Updates | The new version translates | [`updates.json`](updates.json) | [`updates.md`](updates.md) |
+| Trouble and feedback | A report that the makers received | [`trouble.json`](trouble.json) | [`trouble.md`](trouble.md) |
 
 The data file is the source. The chart is generated from it. The canvas is a web
 page that shows the same flow with a picture of every screen. You can move it,
