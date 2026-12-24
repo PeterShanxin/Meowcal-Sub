@@ -395,7 +395,9 @@ still presents the provider disclosure and requires agreement to the model terms
 Settings changes save automatically, with a four-second success notice.
 
 **Unreleased — settings saves.** Successful saves are silent. If a save fails,
-the app shows an error with a **Retry save** button.
+the app names the settings that are not saved and shows a **Retry save** button.
+The app uses those settings until you close it, and you can still start a
+translation. After you close it, they may change back.
 For a direct installation, enter `%APPDATA%\com.meowcal.sub` in File Explorer
 to find `config.json` and its backup, `config.bak.json`. If you redirected
 the folder or either file to another drive, check that the drive is available

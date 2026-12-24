@@ -287,6 +287,14 @@ meowcal-setup {
   color: var(--danger);
 }
 
+.toast.warning {
+  border-color: color-mix(in srgb, var(--warning) 42%, transparent);
+}
+
+.toast.warning > .icon {
+  color: var(--warning);
+}
+
 .toast.notice > .icon {
   color: var(--success);
 }

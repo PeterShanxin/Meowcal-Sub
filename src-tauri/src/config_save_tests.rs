@@ -71,6 +71,36 @@ fn failed_save_does_not_publish_an_interface_language_change() {
 }
 
 #[test]
+fn a_change_that_cannot_be_written_stays_in_use_for_this_run() {
+    let live = std::sync::Mutex::new(AppConfig::default());
+    let (used, written) = apply_live(
+        &live,
+        |config| config.overlay.light_background = true,
+        |config| {
+            assert!(config.overlay.light_background);
+            Err("disk full".into())
+        },
+    );
+    assert_eq!(written, Err("disk full".to_string()));
+    assert!(used.overlay.light_background);
+    assert!(live.lock().unwrap().overlay.light_background);
+
+    // The next save that works writes it too.
+    let dir = temp_dir("written-later");
+    let path = dir.join("config.json");
+    let (_, written) = apply_live(
+        &live,
+        |config| config.find_subtitles = true,
+        |config| save_to(&path, config, Provenance::Authoritative),
+    );
+    assert_eq!(written, Ok(()));
+    let LoadOutcome::Loaded(saved) = read_from(&path) else {
+        panic!("the settings should load");
+    };
+    assert!(saved.overlay.light_background && saved.find_subtitles);
+}
+
+#[test]
 fn saving_keeps_the_backup_current() {
     let dir = temp_dir("backup-current");
     let path = dir.join("config.json");

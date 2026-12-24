@@ -613,9 +613,15 @@ Shared contracts have one owner before parallel decomposition begins:
 - Configuration: Rust `config` is canonical. Frontend code may present or
   submit settings but cannot invent defaults, migrations, or readiness rules.
   Live read-modify-write saves hold the `AppState.config` lock through the
-  durable write and publication. Settings and capture updates use
-  `config_save::update_live` on blocking workers; capture state is published
-  before releasing that lock so a settings save reads the committed selection.
+  durable write and publication, on blocking workers. The settings form, the
+  selected area and the last session's areas use `config_save::apply_live`: they
+  stay in effect for this run when the file cannot be written. `save_settings`
+  then reports `SETTINGS_NOT_SAVED`, Home names the edits that are not in the
+  file, and a start goes on. Other saves use `config_save::update_live`, which
+  publishes only what was written. Every save writes the whole config, so Home
+  drops its reminder when the overlay reports `overlay-edit-saved` or a new
+  language pair. Capture state is published before releasing the lock so a
+  settings save reads the committed selection.
 - Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
   adds its `updates` surface in the main window. A command or event
