@@ -1,3 +1,4 @@
+use super::adapter::has_room;
 use super::*;
 
 #[test]
@@ -44,7 +45,7 @@ fn a_new_size_or_a_smaller_thread_budget_does_not_start_a_binding() {
             .is_empty());
         assert!(detector.lane.is_none());
     }
-    reader.limit_threads(Some(2));
+    reader.limit_threads(Some(1));
     assert!(detector.read(&reader, &[], 1024, 150).is_err());
     assert!(!detector.previous && detector.lane.is_none());
 }
@@ -97,14 +98,14 @@ fn a_new_binding_and_all_concurrent_reads_stay_on_cpu_until_the_ack() {
     assert_eq!(lane.poll((960, 128)), Some(false));
     assert!(lane.detect((960, 128), &vec![0.; 3 * 960 * 128]).is_none());
     assert!(requests.try_recv().is_err());
-    responses.try_send(Vec::new()).unwrap();
+    responses.try_send((Instant::now(), Vec::new())).unwrap();
     assert_eq!(lane.poll((1152, 160)), Some(true));
     assert_eq!(lane.poll((960, 160)), Some(false));
     assert!(matches!(
         requests.try_recv(),
         Ok(Request::Prepare((960, 160)))
     ));
-    responses.try_send(Vec::new()).unwrap();
+    responses.try_send((Instant::now(), Vec::new())).unwrap();
     assert_eq!(lane.poll((960, 128)), Some(true));
     assert_eq!(lane.poll((960, 160)), Some(true));
     assert_eq!(lane.poll((1024, 160)), None);
@@ -121,6 +122,44 @@ fn unexpected_maps_cannot_acknowledge_a_new_binding() {
         pending: Some(Instant::now()),
         prepared: vec![(960, 128)],
     };
-    responses.try_send(vec![1.]).unwrap();
+    responses.try_send((Instant::now(), vec![1.])).unwrap();
     assert_eq!(lane.poll((960, 128)), None);
+}
+
+#[test]
+fn a_missing_extra_or_shifted_line_rejects_the_new_binding() {
+    let line = super::super::TextBox {
+        x0: 5,
+        x1: 100,
+        y0: 10,
+        y1: 25,
+        confidence: 0.92,
+    };
+    assert!(same_regions(&[line], &[line]));
+    assert!(!same_regions(&[line], &[]));
+    assert!(!same_regions(&[line], &[line, line]));
+    assert!(!same_regions(
+        &[line],
+        &[super::super::TextBox { x0: 6, ..line }]
+    ));
+}
+
+#[test]
+fn late_or_missing_preparation_cannot_enable_detection() {
+    let (tx, _requests) = sync_channel(1);
+    let (responses, rx) = sync_channel(1);
+    let mut lane = Lane {
+        tx,
+        rx,
+        pending: Some(Instant::now() - Duration::from_secs(11)),
+        prepared: vec![(960, 128)],
+    };
+    assert_eq!(lane.poll((960, 128)), None);
+    responses.try_send((Instant::now(), Vec::new())).unwrap();
+    assert_eq!(lane.poll((960, 128)), None);
+    let started = lane.pending.unwrap();
+    responses
+        .try_send((started + Duration::from_secs(1), Vec::new()))
+        .unwrap();
+    assert_eq!(lane.poll((960, 128)), Some(true));
 }

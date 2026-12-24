@@ -26,41 +26,10 @@ fn supported(size: Size) -> bool {
     matches!(size, (960, 128 | 160) | (1152, 160) | (1024, 160))
 }
 
-fn enough_memory() -> bool {
-    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-    let mut m = MEMORYSTATUSEX {
-        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
-        ..Default::default()
-    };
-    unsafe { GlobalMemoryStatusEx(&mut m) }.is_ok()
-        && has_room(m.ullTotalPhys, m.ullAvailPhys, m.ullAvailPageFile)
-}
+use adapter::enough_memory;
 
-fn has_room(total: u64, free: u64, commit: u64) -> bool {
-    total > 8 << 30 && crate::engine_gpu_gate::headroom_allows_gpu(free, commit)
-}
-
-fn qualified(id: Option<windows::Graphics::DisplayAdapterId>) -> Option<()> {
-    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
-    let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1() }.ok()?;
-    for index in 0..32 {
-        let adapter = unsafe { factory.EnumAdapters1(index) }.ok()?;
-        let desc = unsafe { adapter.GetDesc1() }.ok()?;
-        if id.is_some_and(|id| {
-            (id.LowPart, id.HighPart) != (desc.AdapterLuid.LowPart, desc.AdapterLuid.HighPart)
-        }) {
-            continue;
-        }
-        let name = String::from_utf16_lossy(&desc.Description);
-        if desc.VendorId == 0x10de
-            && desc.DedicatedVideoMemory >= 4 << 30
-            && name.trim_end_matches('\0') == "NVIDIA GeForce RTX 5060 Laptop GPU"
-        {
-            return Some(());
-        }
-    }
-    None
-}
+#[path = "directx_adapter.rs"]
+mod adapter;
 
 struct Binding {
     session: LearningModelSession,
@@ -72,13 +41,14 @@ struct Binding {
 }
 
 impl Binding {
-    fn open(size: Size) -> Option<Self> {
-        if !enough_memory() || !crate::engine_gpu_gate::discrete_gpu_present() {
+    fn open(size: Size) -> Option<(Self, adapter::Adapter)> {
+        if !enough_memory() {
             return None;
         }
-        // Reject other GPUs before parsing the model or creating a device.
-        // Check again with the adapter Windows ML actually selected.
-        qualified(None)?;
+        let device =
+            LearningModelDevice::Create(LearningModelDeviceKind::DirectXHighPerformance).ok()?;
+        let id = device.AdapterId().ok()?;
+        let adapter = adapter::Adapter::open(id)?;
         // The inbox Windows ML runtime on this target supports IR 9. Limit
         // this in-memory compatibility edit to the audited embedded graph.
         let digest = crate::sha256::digest_reader(&mut &DETECTOR[..]).ok()?;
@@ -99,18 +69,15 @@ impl Binding {
         let reference = RandomAccessStreamReference::CreateFromStream(&stream).ok()?;
         let model = LearningModel::LoadFromStream(&reference).ok()?;
 
-        let device =
-            LearningModelDevice::Create(LearningModelDeviceKind::DirectXHighPerformance).ok()?;
-        qualified(Some(device.AdapterId().ok()?))?;
-
+        adapter.check()?;
         let session = LearningModelSession::CreateFromModelOnDevice(&model, &device).ok()?;
-        let id = session.Device().ok()?.AdapterId().ok()?;
-        if device.AdapterId().ok()? != id {
+        if session.Device().ok()?.AdapterId().ok()? != id {
             return None;
         }
+        adapter.check()?;
         let name = model.InputFeatures().ok()?.GetAt(0).ok()?.Name().ok()?;
         let output = model.OutputFeatures().ok()?.GetAt(0).ok()?.Name().ok()?;
-        Self::prepare(session, name, output, size)
+        Some((Self::prepare(session, name, output, size)?, adapter))
     }
     fn prepare(
         session: LearningModelSession,
@@ -230,7 +197,7 @@ enum Request {
 struct Lane {
     tx: SyncSender<Request>,
     prepared: Vec<Size>,
-    rx: Receiver<Vec<f32>>,
+    rx: Receiver<(Instant, Vec<f32>)>,
     pending: Option<Instant>,
 }
 impl Lane {
@@ -243,9 +210,11 @@ impl Lane {
                 let _lease = Lease::acquire(&HSTRING::from(r"Local\MeowcalSub.DirectX.Ocr.v1"))?;
                 unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.ok()?;
                 let _apt = Apartment;
-                let mut bindings = vec![Binding::open(size)?];
-                responses.try_send(Vec::new()).ok()?;
+                let (first, adapter) = Binding::open(size)?;
+                let mut bindings = vec![first];
+                responses.try_send((Instant::now(), Vec::new())).ok()?;
                 for request in requests {
+                    adapter.check()?;
                     let reply = match request {
                         Request::Prepare(shape) => {
                             if bindings.len() >= MAX_BINDINGS {
@@ -265,7 +234,7 @@ impl Lane {
                             .find(|b| b.size == shape)?
                             .run(&pixels)?,
                     };
-                    responses.try_send(reply).ok()?;
+                    responses.try_send((Instant::now(), reply)).ok()?;
                 }
                 Some(())
             })
@@ -279,11 +248,13 @@ impl Lane {
     }
     fn poll(&mut self, size: Size) -> Option<bool> {
         if let Some(t) = self.pending {
+            // Measure worker time, not the gap to the next subtitle.
+            let timeout = Duration::from_secs(10);
             match self.rx.try_recv() {
-                Ok(v) if v.is_empty() => self.pending = None,
-                Err(TryRecvError::Empty) if t.elapsed() < Duration::from_secs(10) => {
-                    return Some(false)
+                Ok((ready, v)) if v.is_empty() && ready.saturating_duration_since(t) < timeout => {
+                    self.pending = None
                 }
+                Err(TryRecvError::Empty) if t.elapsed() < timeout => return Some(false),
                 _ => return None,
             }
         }
@@ -308,7 +279,10 @@ impl Lane {
         self.tx
             .try_send(Request::Detect(shape, data.to_vec()))
             .ok()?;
-        self.rx.recv_timeout(Duration::from_millis(60)).ok()
+        self.rx
+            .recv_timeout(Duration::from_millis(60))
+            .ok()
+            .map(|(_, map)| map)
     }
 }
 
@@ -320,11 +294,13 @@ pub(crate) struct Detector {
     previous: bool,
     failed: bool,
     reported: bool,
+    verified: Vec<Size>,
 }
 
 impl Detector {
     pub(crate) fn reset(&mut self) {
         self.previous = false;
+        self.verified.clear();
         self.lane = None;
         self.reported = false;
     }
@@ -340,7 +316,7 @@ impl Detector {
         let eligible = crate::protocol::directx_frame(width, height)
             && supported(size)
             && reader.pack.is_none()
-            && reader.threads() == 4;
+            && matches!(reader.threads(), 2 | 4);
         let stable = std::mem::replace(&mut self.previous, eligible) && eligible;
         if !self.failed
             && (self.lane.is_some() || stable)
@@ -371,16 +347,33 @@ impl Detector {
             }
         }
         reader.read_with(pixels, width, height, |image| {
-            reader.detect_with(image, |shape, data| {
+            let boxes = reader.detect_with(image, |shape, data| {
                 let output = self.lane.as_mut()?.detect(shape, data);
                 if output.is_none() {
                     self.retire();
-                } else if !self.reported {
-                    self.reported = true;
-                    eprintln!("OCR detector: DirectX active");
                 }
                 output
-            })
+            })?;
+            if self.failed {
+                return Ok(boxes);
+            }
+            // A valid probability range alone cannot catch a driver returning
+            // an empty map. Keep RTen authoritative until a real text crop
+            // agrees, once per binding. Never retain pixels or a result map.
+            if !self.verified.contains(&size) {
+                let reference = reader.detect(image)?;
+                if !same_regions(&reference, &boxes) {
+                    self.retire();
+                } else if !reference.is_empty() {
+                    self.verified.push(size);
+                }
+                return Ok(reference);
+            }
+            if !self.reported {
+                self.reported = true;
+                eprintln!("OCR detector: DirectX active");
+            }
+            Ok(boxes)
         })
     }
 
@@ -389,6 +382,11 @@ impl Detector {
         self.failed = true;
         eprintln!("OCR detector: using RTen for the rest of this reader process");
     }
+}
+
+fn same_regions(cpu: &[super::TextBox], gpu: &[super::TextBox]) -> bool {
+    let rect = |b: &super::TextBox| (b.x0, b.y0, b.x1, b.y1);
+    cpu.iter().map(rect).eq(gpu.iter().map(rect))
 }
 
 #[cfg(test)]

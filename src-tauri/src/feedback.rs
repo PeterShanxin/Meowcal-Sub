@@ -1,6 +1,7 @@
 //! Immutable, locally previewed feedback snapshots. Only the main webview can request them.
 pub mod attachment;
 pub mod history;
+mod repair_codes;
 pub(crate) mod runtime;
 pub(crate) mod session_log;
 pub(crate) mod trace;
@@ -200,8 +201,11 @@ fn error_frame(code: &str) -> Frame {
         "ENGINE_ARTIFACT_INTEGRITY" => ("engine", "ENGINE_ARTIFACT_INTEGRITY"),
         "ENGINE_ROLLBACK_REJECTED" => ("engine", "ENGINE_ROLLBACK_REJECTED"),
         "ENGINE_SAMPLE_TRANSLATION_FAILED" => ("engine", "ENGINE_SAMPLE_TRANSLATION_FAILED"),
-        other if other.starts_with("ENGINE_") => ("engine", "ENGINE_ERROR"),
-        _ => ("app", "APP_ERROR"),
+        other => match repair_codes::find(other) {
+            Some(code) => ("engine", code),
+            None if other.starts_with("ENGINE_") => ("engine", "ENGINE_ERROR"),
+            None => ("app", "APP_ERROR"),
+        },
     };
     Frame::application_error(stage, code)
 }

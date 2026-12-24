@@ -133,14 +133,39 @@ async function installing(c, { answers, ...options } = {}) {
   return app;
 }
 
-async function received(app, percent) {
+/** Brings the bar to `percent`. A download that goes on already has `kept` percent. */
+async function received(app, percent, kept = 0) {
+  const bytes = (share) => Math.round((PACKAGE_BYTES * share) / 100);
   await app.page.waitForFunction(() => globalThis.nativeSide.channel);
-  await app.send({ event: "Started", data: { contentLength: PACKAGE_BYTES } });
   await app.send({
-    event: "Progress",
-    data: { chunkLength: Math.round((PACKAGE_BYTES * percent) / 100) },
+    event: "Started",
+    data: { contentLength: PACKAGE_BYTES, received: bytes(kept) },
   });
+  await app.send({ event: "Progress", data: { chunkLength: bytes(percent - kept) } });
   await app.sees("{percent}% downloaded", { percent });
+}
+
+/** GitHub stops at 64%, and `mirror` answers for the rest. */
+async function cutOff(c, mirror) {
+  let stop;
+  const stopped = new Promise((_, reject) => (stop = () => reject(DOWNLOAD_FAILED)));
+  stopped.catch(() => {});
+  let asked;
+  const second = new Promise((resolve) => (asked = resolve));
+  const app = await installing(c, {
+    answers: {
+      check_mirror_update: () => release(2),
+      download_update: ({ rid }) => {
+        if (rid === 1) return stopped;
+        asked();
+        return mirror();
+      },
+    },
+  });
+  await received(app, 64);
+  stop();
+  await second;
+  return app;
 }
 
 const failedUpdate = (answers) => async (c) => {
@@ -244,35 +269,30 @@ export const screens = {
     return app.picture();
   },
   "mirror-download": async (c) => {
-    let stop;
-    const stopped = new Promise((_, reject) => (stop = () => reject(DOWNLOAD_FAILED)));
-    stopped.catch(() => {});
-    let mirrored;
-    const secondDownload = new Promise((resolve) => (mirrored = resolve));
-    const app = await installing(c, {
-      answers: {
-        check_mirror_update: () => release(2),
-        download_update: ({ rid }) => {
-          if (rid === 1) return stopped;
-          mirrored();
-          return PENDING;
-        },
-      },
-    });
-    await received(app, 64);
-    stop();
-    await secondDownload;
-    await received(app, 3);
+    const app = await cutOff(c, () => PENDING);
+    await received(app, 70, 64);
     return app.picture();
   },
-  "download-failed": failedUpdate({
-    check_mirror_update: () => release(2),
-    download_update: fail(DOWNLOAD_FAILED),
-  }),
-  "installer-not-started": failedUpdate({
-    download_update: () => 100,
-    install_update: fail("Could not start the update installer. Try again."),
-  }),
+  "download-failed": async (c) => {
+    const app = await cutOff(c, fail(DOWNLOAD_FAILED));
+    await app.sees("Continue download");
+    return app.picture();
+  },
+  "installer-not-started": async (c) => {
+    let finish;
+    const downloaded = new Promise((resolve) => (finish = resolve));
+    const app = await installing(c, {
+      answers: {
+        download_update: () => downloaded,
+        install_update: fail("Could not start the update installer. Try again."),
+      },
+    });
+    await received(app, 100);
+    await app.send({ event: "Finished" });
+    finish(100);
+    await app.sees("Update check failed");
+    return app.picture();
+  },
 
   // First start of the new version
   "new-home": homeScreen({ version: NEW, answers: used }),

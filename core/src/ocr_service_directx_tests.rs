@@ -14,6 +14,7 @@ fn directx_negotiation_respects_cpu_recovery_and_opt_out() {
     ] {
         let mut service = OcrService::default();
         let caps = service.select_detector(client, force_cpu, env.map(std::ffi::OsStr::new));
+        assert!(!caps.contains(&"ocrLayoutDirectX"));
         assert_eq!(caps.contains(&crate::protocol::DIRECTX_DETECTOR), allowed);
         let mut worker = service.worker.lock().unwrap();
         assert_eq!(worker.directx.is_some(), allowed);
@@ -32,6 +33,9 @@ fn directx_routing_requires_explicit_evidence_on_each_frame() {
     active["directxLayout"] = json!(true);
     assert!(eligible(active.clone()));
     assert!(!eligible(legacy.clone()));
+    let mut shared_cpu = active.clone();
+    shared_cpu["maxThreads"] = json!(2);
+    assert!(eligible(shared_cpu));
     for (width, height, allowed) in [
         (960, 120, true),
         (960, 160, true),
@@ -51,7 +55,7 @@ fn directx_routing_requires_explicit_evidence_on_each_frame() {
     for (field, value) in [
         ("directxLayout", json!(false)),
         ("timeoutMs", json!(249)),
-        ("maxThreads", json!(2)),
+        ("maxThreads", json!(1)),
         ("maxThreads", json!(null)),
         ("width", json!(1023)),
         ("height", json!(151)),
