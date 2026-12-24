@@ -26,7 +26,7 @@ export function toastMessage(snapshot: UiSnapshot): MessagePresentation | null {
           ? t("The engine is stopped.")
           : "";
     return {
-      text: [step, state].filter(Boolean).join(" "),
+      text: state ? t("{step} {state}", { step, state }) : step,
       action: { kind: "repair", label: "Check & Repair" },
     };
   }

@@ -437,6 +437,7 @@
   "Calibration complete. The sample translation failed.": "校准完成，试译失败。",
   "Translation is running.": "正在翻译。",
   "The engine is stopped.": "引擎已停止。",
+  "{step} {state}": "{step}{state}",
   "Installed, stopped": "已安装，未运行",
   "Automatic acceleration": "自动加速",
   "Using {backend}": "正在使用 {backend}",
