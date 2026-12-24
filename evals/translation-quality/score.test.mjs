@@ -46,7 +46,8 @@ test("check required groups, forbidden words and length", () => {
 });
 test("overlap counts repetitions once per occurrence and accepts alternate wording", () => {
   assert.equal(overlap(" 你好 ", "你好"), 100);
-  assert.equal(overlap("好好", "好"), (100 * 5) / 9);
+  assert.equal(overlap("好好", "好"), (100 * 5) / 6);
+  assert.equal(overlap("好", "好好"), (100 * 5) / 9);
   assert.equal(overlap("", "好"), 0);
   assert.equal(run("能往旁边挪一点吗？")[0].chrf, 100);
 });
