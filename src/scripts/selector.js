@@ -12,7 +12,7 @@ const {
     selectionRectFromPoints,
 } = window.SelectorGeometry;
 // Shared with the overlay, which enforces a larger minimum rectangle.
-const { moveRegion, resizeRegion } = window.RegionGeometry;
+const { adjustWithArrow, moveRegion, resizeRegion } = window.RegionGeometry;
 const MIN_RESIZE_SIZE = 30;
 
 // Shown in the hint bar instead of a native dialog or a silently dropped drag (#76).
@@ -48,7 +48,6 @@ let overlayTop = null;
 let overlayLeft = null;
 let overlayRight = null;
 let overlayBottom = null;
-
 
 document.addEventListener('DOMContentLoaded', async () => {
     // Force transparent background via WebView2 API (workaround for Tauri 2.0 transparency issues)
@@ -206,7 +205,6 @@ function applyDimSegmentStyle(element, segment, fullWidth = false) {
     element.style.height = `${segment.height}px`;
 }
 
-
 function setupEventListeners() {
     // Mouse events for selection (on overlay area only)
     document.addEventListener('mousedown', handleMouseDown);
@@ -244,7 +242,6 @@ function setupEventListeners() {
         cancelSelection();
     });
 }
-
 
 async function restoreExistingSelection() {
     if (!window.TauriBridge.isTauri) return;
@@ -289,7 +286,6 @@ function showSelection(region) {
     setPhase('adjust');
     updateSelectionBox();
 }
-
 
 // All selector geometry is in local CSS pixels; the backend adds the display origin.
 function selectorViewport() {
@@ -383,7 +379,6 @@ function handleMouseUp(e) {
     showSelection(region);
 }
 
-
 function handleKeyDown(e) {
     if (e.key === 'Escape') {
         e.preventDefault();
@@ -404,9 +399,16 @@ function handleKeyDown(e) {
         }
         return;
     }
-
+    // Shift resizes. Arrows with any other modifier belong to the system.
+    if (!state.hasSelection || state.isSaving || isDragging || isResizing) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const adjusted = adjustWithArrow(state.region, e.key, e.shiftKey, viewport, MIN_RESIZE_SIZE);
+    if (!adjusted) return;
+    e.preventDefault();
+    setRegion(adjusted);
+    setPhase('adjust');
+    updateSelectionBox();
 }
-
 
 function updateSelectionBox() {
     const region = calculateRegion();
@@ -432,7 +434,6 @@ function calculateRegion() {
         state.currentY,
     );
 }
-
 
 async function confirmSelection(startTranslation = Boolean(state.request?.startTranslation)) {
     if (!state.region || state.isSaving || subtitleSpace.saving()) return;
@@ -509,7 +510,6 @@ async function cancelSelection() {
 async function closeWindow() {
     await window.selectorLeave(() => window.TauriBridge.invoke('close_area_selector'));
 }
-
 
 let isDragging = false;
 let isResizing = false;

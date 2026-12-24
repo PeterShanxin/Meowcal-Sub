@@ -247,13 +247,9 @@ test("Save and exit submits the area without requesting translation", async ({ p
     .toMatchObject({ requestId: "request-17", startTranslation: false, selectionId: 17 });
 });
 
-test("Exit cancels and arrow keys do not change the selection", async ({ page }) => {
+test("Exit cancels without an area", async ({ page }) => {
   await openSelector(page, 2, true);
   await page.keyboard.press("Enter");
-  const before = await page.locator("#selection-box").getAttribute("style");
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("Shift+ArrowDown");
-  await expect(page.locator("#selection-box")).toHaveAttribute("style", before);
   await page.getByRole("button", { name: "Exit", exact: true }).click();
   await expect
     .poll(() =>
@@ -262,6 +258,59 @@ test("Exit cancels and arrow keys do not change the selection", async ({ page })
       ),
     )
     .toEqual({ requestId: "request-17", region: null });
+});
+
+for (const [language, hint] of [
+  ["en", ["Arrow keys", "Move", "Shift + arrow keys", "Resize"]],
+  ["zh-CN", ["方向键", "移动", "Shift + 方向键", "调整大小"]],
+]) {
+  test(`arrow keys fit the box to the subtitles and the ${language} hint says so`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openSelector(page, 1, true, language);
+    await page.keyboard.press("Enter");
+    const bar = page.locator("#instructions");
+    for (const words of hint) await expect(bar.getByText(words, { exact: true })).toBeVisible();
+    const { x, width } = await bar.boundingBox();
+    expect(x).toBeGreaterThanOrEqual(24);
+    expect(x + width).toBeLessThanOrEqual(1000);
+
+    const box = page.locator("#selection-box");
+    const before = await box.boundingBox();
+    for (const key of ["ArrowDown", "ArrowDown", "ArrowRight", "Shift+ArrowLeft"])
+      await page.keyboard.press(key);
+    await page.keyboard.press("Shift+ArrowUp");
+    const after = { x: before.x + 8, y: before.y + 16, width: before.width - 8 };
+    expect(await box.boundingBox()).toEqual({ ...after, height: before.height - 8 });
+
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            window.selectorTest.calls.find((c) => c.command === "complete_area_selection")?.args,
+        ),
+      )
+      .toMatchObject({ region: { ...after, height: before.height - 8 }, startTranslation: true });
+  });
+}
+
+test("every selector button shows a ring when Tab reaches it", async ({ page }) => {
+  await openSelector(page, 1, true);
+  await page.keyboard.press("Enter");
+  const names = ["Confirm and start", "Redraw", "Save and exit", "Exit"];
+  for (const name of names) {
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toBeFocused();
+    await expect(button).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Tab");
+  }
+  await page.locator("#confirm-btn").focus();
+  await page.keyboard.press("Shift+Tab");
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeFocused();
+  await expect(cancel).toHaveCSS("outline-style", "solid");
 });
 
 test("selector actions fit a narrow screen", async ({ page }) => {

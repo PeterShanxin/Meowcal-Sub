@@ -31,9 +31,14 @@ body:focus {
     outline: none;
 }
 
-.primary-button:focus-visible {
+button:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 3px;
+}
+
+/* The hint bar is only just taller than its button. */
+.cancel-btn:focus-visible {
+    outline-offset: 0;
 }
 
 button {

@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DRAWN } from "./scenarios.mjs";
+import { covers, DRAWN } from "./scenarios.mjs";
 
 const FILE = "recording.json";
 
@@ -147,6 +147,8 @@ export function careful(screen, area, pair) {
 /** Does the same with the keyboard: goes to the control with Tab and presses it. */
 export function byKeyboard(screen, action) {
   if (action.startsWith("drag:")) return "key:Enter";
+  // Enter puts the box above the subtitle.
+  if (screen.drawn && !covers(screen.drawn)) return "key:ArrowDown";
   if (!action.startsWith("click:")) return action;
   const target = screen.targets.find((candidate) => action === `click:${targetKey(candidate)}`);
   if (target.role === "option") {
