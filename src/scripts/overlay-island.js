@@ -1,3 +1,4 @@
+import { setupOverlayKeyboard } from "./overlay-keyboard";
 import { setupAreaActions, suggestedArea } from "./island-suggestions";
 import { t, subscribeLocale } from "../i18n/index";
 import { describeError } from "../ui/error-copy";
@@ -248,7 +249,7 @@ export async function setupIsland({
     previous = kind;
     surface.dataset.state = kind;
     surface.setAttribute("aria-busy", String(exiting));
-    if (focused && !face.hidden && !focused.getClientRects().length) focusAction();
+    if (focused && !face.hidden && !focused.getClientRects().length) keyboard.focusAction();
   }
 
   function endFarewell() {
@@ -258,12 +259,7 @@ export async function setupIsland({
     surface.dataset.state = "hidden";
   }
 
-  function focusAction() {
-    if (!surface.hidden)
-      [...face.querySelectorAll("button:not(:disabled)")]
-        .find((button) => button.getClientRects().length)
-        ?.focus();
-  }
+  const keyboard = setupOverlayKeyboard(face, revealControls);
   function revealControls() {
     if (
       !frame.classList.contains("visible") ||
@@ -308,7 +304,11 @@ export async function setupIsland({
   });
   const handlers = {
     "overlay-exit-requested": () => leave(),
-    "overlay-focus-lost": () => model.closePanel(),
+    "translation-shortcut-invoked": keyboard.shortcut,
+    "overlay-focus-lost": () => {
+      keyboard.clear();
+      model.closePanel();
+    },
     "overlay-preparing": (p) => {
       model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0));
       frame.classList.remove("faded");
@@ -374,6 +374,7 @@ export async function setupIsland({
     hit: (x, y) => !surface.hidden && surface.contains(document.elementFromPoint(x, y)),
     visibility(visible) {
       exitError = null;
+      if (!visible) keyboard.release();
       model.visibility(visible);
       // A control left in focus would show its tooltip over the next session.
       if (!visible && face.contains(document.activeElement)) document.activeElement.blur();

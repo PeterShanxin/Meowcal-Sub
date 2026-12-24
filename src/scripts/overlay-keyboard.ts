@@ -1,0 +1,64 @@
+/** The native shortcut arrives without a WebView keydown. Mark keyboard entry
+ * explicitly so a previous pointer click cannot suppress the first ring. */
+export function setupOverlayKeyboard(face: HTMLElement, reveal: () => void) {
+  const body = document.body;
+  const active = () => body.hasAttribute("data-overlay-keyboard");
+  const clear = () => body.removeAttribute("data-overlay-keyboard");
+
+  function stops() {
+    return [
+      ...face.querySelectorAll<HTMLElement>("button:enabled"),
+      ...document.querySelectorAll<HTMLElement>(
+        ".subtitle-container.visible, .visible .plate-tool:enabled",
+      ),
+    ].filter((element) => element.tabIndex >= 0 && element.getClientRects().length);
+  }
+
+  function release() {
+    if (!active()) return;
+    clear();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    void window.TauriBridge.event.emit("overlay-return-focus", null).catch(console.warn);
+  }
+
+  function focusAction() {
+    const first = stops()[0];
+    if (first) first.focus({ preventScroll: true });
+    else release();
+  }
+
+  // A subtitle gap can hide the focused plate without blurring its DOM node.
+  new MutationObserver(() => {
+    if (!active() || !document.hasFocus()) return;
+    const focused = document.activeElement;
+    if (focused === body || focused?.closest(".subtitle-container.hidden")) focusAction();
+  }).observe(document.getElementById("subtitle-plates")!, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["class", "hidden"],
+  });
+
+  function shortcut(action: unknown) {
+    if (action !== "select") return;
+    body.setAttribute("data-overlay-keyboard", "");
+    reveal();
+    focusAction();
+  }
+
+  window.addEventListener("keydown", (event) => {
+    if (!active() || event.defaultPrevented) return;
+    if (event.key === "Escape" && !event.repeat) {
+      event.preventDefault();
+      release();
+    }
+    // Keep Tab in the tool window. Open panels own their own navigation.
+    if (event.key !== "Tab" || face.querySelector('[role="dialog"]:not([hidden])')) return;
+    const items = stops();
+    const edge = event.shiftKey ? items[0] : items.at(-1);
+    if (edge && document.activeElement === edge) {
+      event.preventDefault();
+      (event.shiftKey ? items.at(-1) : items[0])?.focus();
+    }
+  });
+  return { shortcut, focusAction, release, clear };
+}
