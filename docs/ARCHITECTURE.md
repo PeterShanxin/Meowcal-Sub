@@ -788,6 +788,10 @@ Shared contracts have one owner before parallel decomposition begins:
   and languages for a running capture. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
+- During a session, `engine-recovery` sends the overlay the session ID and
+  `engine_recovering`, `ready`, or `engine_recovery_failed` independently of cues.
+  The island waits one second before showing recovery. Success clears the
+  notice and failure replaces it with the stopped state. Subtitle expiry is unchanged.
 - Running language changes: the compact and waiting faces open the island picker. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's
