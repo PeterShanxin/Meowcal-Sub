@@ -47,7 +47,7 @@ async function collect() {
       minutes: minutes(visit),
       steps: visit.steps.length,
       ended: visit.ended,
-      translated: screen.goal,
+      gotThere: screen.goal,
       lastPlace: screen.place,
       places: visit.places,
       firstRun: recording.firstRun,
@@ -119,11 +119,11 @@ function markdown(findings, runs, standIns) {
     ]),
     "## Runs",
     "",
-    "| Run | Person | End | Minutes, estimated | Saw a translated line | Last words |",
+    "| Run | Person | End | Minutes, estimated | Reached the goal | Last words |",
     "| --- | --- | --- | --- | --- | --- |",
     ...runs.map(
       (run) =>
-        `| ${run.id} | ${run.persona} | ${ends[run.ended?.how] ?? "not finished"} | ${run.minutes} | ${run.translated ? "yes" : "no"} | ${(run.ended?.words ?? "").replaceAll("|", "/")} |`,
+        `| ${run.id} | ${run.persona} | ${ends[run.ended?.how] ?? "not finished"} | ${run.minutes} | ${run.gotThere ? "yes" : "no"} | ${(run.ended?.words ?? "").replaceAll("|", "/")} |`,
     ),
     "",
     "## What was not real",

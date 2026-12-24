@@ -30,8 +30,8 @@ export function summarize(findings, troubles, runs) {
     .map((finding) => {
       const cited = finding.troubles.map((id) => {
         const trouble = byId.get(id);
-        // Whoever went on and got a translated line was slowed, not stopped.
-        const wentOn = runs.some(({ id: run, translated }) => run === trouble.run && translated);
+        // Whoever went on and reached the goal was slowed, not stopped.
+        const wentOn = runs.some(({ id: run, gotThere }) => run === trouble.run && gotThere);
         return trouble.bad === "stopped" && wentOn ? { ...trouble, bad: "slowed" } : trouble;
       });
       // `places` names the same place in the other language.

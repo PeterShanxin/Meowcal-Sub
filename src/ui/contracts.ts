@@ -25,6 +25,7 @@ export type IconName =
   | "check-circle"
   | "chevron-right"
   | "chevron-down"
+  | "chevron-up"
   | "clock"
   | "close"
   | "copy"

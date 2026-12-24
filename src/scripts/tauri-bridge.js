@@ -58,6 +58,8 @@
         'installed_from_msi',
         'open_portable_update',
         'open_store_listing',
+        'show_main_window',
+        'quit_app',
     ];
 
     /**

@@ -661,4 +661,11 @@ export const screens = {
     await app.sees("Translation stopped");
     return app.picture();
   },
+  "tray-notice": async (c) => {
+    const app = await dailyHome(c);
+    await app.listens("explain-tray");
+    await app.emit("explain-tray");
+    await app.page.locator(".tray-notice[open]").waitFor();
+    return app.picture();
+  },
 };

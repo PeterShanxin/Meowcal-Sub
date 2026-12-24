@@ -1,0 +1,15 @@
+{
+  "id": "in-a-hurry",
+  "scenario": "zh-evening",
+  "speaks": "Simplified Chinese",
+  "who": "A cook, 26, home late, with noodles in one hand and the mouse in the other. Uses the app a few evenings a week.",
+  "goal": "Watch two short Japanese films, one after the other, with Chinese subtitles while eating. After a few lines of the second one, stop the translation, close the app's window and leave the computer.",
+  "habits": [
+    "Reads only the biggest words on the screen.",
+    "Presses the first thing that looks right.",
+    "Looks at the film and not at the app."
+  ],
+  "never": ["Reads explanations.", "Opens settings.", "Tries the same thing three times."],
+  "reads": "glance",
+  "patience": 5
+}

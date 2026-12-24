@@ -16,6 +16,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, expect } from "@playwright/test";
 import { preview } from "vite";
+import { verifyOneWindow } from "./one-window-native-smoke.mjs";
 import { installUpdaterFixture, verifyNativeUpdateNotes } from "./updater-native-smoke.mjs";
 
 // Tauri uses Windows known folders for app data. A process-local APPDATA override
@@ -275,17 +276,19 @@ async function main() {
   let page;
   const events = [];
   try {
-    app = spawn(executable, [], {
-      env: {
-        ...process.env,
-        APPDATA: roaming,
-        LOCALAPPDATA: local,
-        MEOWCAL_LOG_DIR: logs,
-        MEOWCAL_CORE_EXECUTABLE: resolve("src-tauri/resources/core/meowcal-core.exe"),
-        WEBVIEW2_USER_DATA_FOLDER: userData,
-      },
-      stdio: "inherit",
-    });
+    const start = () =>
+      spawn(executable, [], {
+        env: {
+          ...process.env,
+          APPDATA: roaming,
+          LOCALAPPDATA: local,
+          MEOWCAL_LOG_DIR: logs,
+          MEOWCAL_CORE_EXECUTABLE: resolve("src-tauri/resources/core/meowcal-core.exe"),
+          WEBVIEW2_USER_DATA_FOLDER: userData,
+        },
+        stdio: "inherit",
+      });
+    app = start();
     await once(app, "spawn");
     const endpoint = "http://127.0.0.1:" + port;
     await waitFor(
@@ -342,6 +345,7 @@ async function main() {
       .catch((error) => events.push({ kind: "startup-screenshot", detail: String(error) }));
     const version = await captureViews(page, join(appDirectory, "config.json"));
     const updaterNotes = await verifyNativeUpdateNotes(page, output, version);
+    await verifyOneWindow(page, start, output);
     const enginePhase = await page.evaluate(
       async () => (await globalThis.TauriBridge.invoke("get_engine_status")).phase,
     );

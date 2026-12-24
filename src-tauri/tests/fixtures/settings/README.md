@@ -11,4 +11,4 @@ the interface knew were added by hand: `appearance`, `autoCheckUpdates` and
 `frontend-tests/unit/settings-history.test.ts` load every file with the current
 code. When a change adds or renames a setting, copy the newest file to the
 version that ships the change and edit the copy. Do not edit the file of a
-version that is already out.
+version that is already out. 0.19.0 was made this way before its release.

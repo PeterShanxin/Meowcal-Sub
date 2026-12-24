@@ -144,6 +144,22 @@ export function readScreen() {
       /auto|scroll/.test(getComputedStyle(element).overflowY) &&
       shown(element),
   );
+  // What a hand can take hold of besides controls: the user's areas and their
+  // translations, and the box in the selector.
+  const held = (kind, selector) =>
+    [...document.querySelectorAll(selector)]
+      .map((element) => ({ kind, box: rect(element.getBoundingClientRect()) }))
+      .filter(({ box }) => box.width > 1 && box.height > 1);
+  const frames = "#capture-frames.visible:not(.exiting)";
+  const grips = [
+    ...held("plate", ".subtitle-container.visible .plate-card"),
+    ...held(
+      "frame",
+      `${frames}[data-all] .capture-frame, ${frames} .capture-frame:is([data-main], [data-linked], [data-origin="drawn"])`,
+    ),
+    ...held("box", ".selection-box.has-selection"),
+  ];
+
   const heading = ["dialog[open] h2", "h1"]
     .flatMap((selector) => [...document.querySelectorAll(selector)])
     .find((element) => shown(element) && inside(element.getBoundingClientRect()));
@@ -155,6 +171,8 @@ export function readScreen() {
     phase: document.body.dataset.phase ?? "",
     targets,
     texts,
+    grips,
+    drawing: Boolean(document.querySelector("#area-draw:not([hidden])")),
     popup: Boolean(document.querySelector('dialog[open], [aria-expanded="true"], :popover-open')),
     scroll: scrollers.map((element) => Math.round(element.scrollTop)),
     canScroll: {

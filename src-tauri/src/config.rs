@@ -56,6 +56,8 @@ pub struct AppConfig {
 
     /// Whether to minimize to system tray instead of closing
     pub minimize_to_tray: bool,
+    /// Whether the user has been told that closing the window keeps the app running
+    pub tray_explained: bool,
 
     /// Settings on disk this struct does not model, carried through rather than
     /// dropped on save (#64).
@@ -323,6 +325,7 @@ impl Default for AppConfig {
             last_areas: None,
             window_preferences: WindowPreferences::default(),
             minimize_to_tray: true,
+            tray_explained: false,
             unmodelled: serde_json::Map::new(),
         }
     }
