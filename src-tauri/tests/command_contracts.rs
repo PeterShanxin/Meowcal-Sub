@@ -45,6 +45,7 @@ fn local_engine_status_keeps_the_ipc_and_http_json() {
         error: Some("fixture".into()),
     };
     let ipc = commands::LocalEngineStatus {
+        acceleration: None,
         cli_available: true,
         service_running: true,
         service_url: Some("http://127.0.0.1:11436".into()),
@@ -87,6 +88,12 @@ fn local_engine_status_keeps_the_ipc_and_http_json() {
     );
     assert_eq!(serde_json::to_string(&ipc).unwrap(), expected);
     assert_eq!(serde_json::to_string(&http).unwrap(), expected);
+    let ready = commands::LocalEngineStatus {
+        phase: LocalEnginePhase::Ready,
+        acceleration: Some("cpu".into()),
+        ..ipc
+    };
+    assert_eq!(serde_json::to_value(ready).unwrap()["acceleration"], "cpu");
 }
 
 #[test]

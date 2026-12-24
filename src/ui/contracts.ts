@@ -170,6 +170,7 @@ export type PreferenceKey =
 export interface EngineStatus {
   phase?: string;
   serviceRunning?: boolean;
+  acceleration?: "cpu" | "gpu" | "npu";
   message?: string;
   supportCode?: string;
   installed?: boolean;

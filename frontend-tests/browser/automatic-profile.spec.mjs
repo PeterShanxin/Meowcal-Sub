@@ -27,11 +27,12 @@ test.beforeEach(async ({ page }) => {
           if (command === "is_translation_running") return false;
           if (command === "make_engine_ready") phase = "ready";
           if (["get_engine_status", "refresh_engine_status", "make_engine_ready"].includes(command))
-            return { phase };
+            return { phase, acceleration: phase === "ready" ? window.processor : undefined };
           if (command === "automatic_profile") {
             if (args.action === "calibrate") {
               profile.selected = "gpu";
               phase = "ready";
+              if (window.failCalibration) throw Error("trial failed");
             }
             if (args.action === "download") {
               phase = "notRunning";
@@ -60,6 +61,7 @@ test.beforeEach(async ({ page }) => {
 test("Engine replaces the measured speed with a persistent download failure and opens repair", async ({
   page,
 }) => {
+  await page.evaluate(() => (window.processor = "gpu"));
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Engine", exact: true }).click();
   await page.getByRole("button", { name: "Recalibrate" }).click();
@@ -75,6 +77,37 @@ test("Engine replaces the measured speed with a persistent download failure and 
   await expect(page.locator(".automatic-settings")).not.toContainText("GPU");
   await alert.getByRole("button", { name: "Check & Repair" }).click();
   await expect(page.getByRole("dialog", { name: "Check & Repair" })).toBeVisible();
+});
+
+test("a saved GPU choice never overrides the reported CPU or fills in a missing processor", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
+  const row = page.locator(".automatic-settings small");
+  const recalibrate = page.getByRole("button", { name: "Recalibrate" });
+  await page.evaluate(() => {
+    window.processor = "cpu";
+    window.failCalibration = true;
+  });
+  await recalibrate.click();
+  const alert = page.locator(".toast.error");
+  await expect(alert).toBeVisible();
+  await expect(row).toHaveText("Using CPU");
+  await expect(alert).toContainText("Calibration failed. Using CPU");
+  await page.evaluate(() =>
+    document.querySelector("meowcal-app").controller.publish({ running: true }),
+  );
+  await expect(row).toHaveText("Saved choice: GPU");
+  await expect(alert).toContainText("Translation is running.");
+  await page.evaluate(() => {
+    document.querySelector("meowcal-app").controller.publish({ running: false });
+    window.processor = undefined;
+  });
+  await recalibrate.click();
+  await expect(recalibrate).toBeEnabled();
+  await expect(row).toHaveText("Saved choice: GPU");
+  await expect(alert).not.toContainText("Using");
 });
 
 for (const failStart of [false, true]) {

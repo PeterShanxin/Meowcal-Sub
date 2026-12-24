@@ -6,7 +6,8 @@ import type { AutomaticAction } from "./automatic-profile";
 export function currentBackend({ automatic, engine, running, settings }: UiSnapshot) {
   if (!running && engine?.phase !== "ready") return;
   if (settings.translation.localEngine.cpuOnly || automatic?.cpuLocked) return "CPU";
-  if (automatic?.canCalibrate) return automatic.selected?.toUpperCase();
+  // Recovery can change the processor without refreshing the Settings snapshot.
+  if (!running) return engine?.acceleration?.toUpperCase();
 }
 
 function automaticDescription(snapshot: UiSnapshot) {
