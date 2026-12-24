@@ -847,11 +847,25 @@
         "zh": "屏幕拔掉或改了分辨率"
       },
       "note": {
-        "en": "Translation stops, and the island leaves without a word. Only Home gives the reason, so nothing shows while the window is closed. In the Chinese interface, the reason is in English.",
-        "zh": "翻译直接停止，翻译岛一声不响就没了。原因只写在首页，窗口关着就看不到，而且中文界面里这句原因是英文。"
+        "en": "Translation stops. A message over the video explains why and offers Select area to draw a new box on this screen. Click × or wait 10 seconds to close it. Home also gives the reason.",
+        "zh": "翻译停止。视频上方的提示会说明原因，点「选择区域」就能在这块屏幕上重新框选。点 × 或等 10 秒，提示就会消失。首页也会说明原因。"
       },
       "shot": "app",
-      "code": ["src-tauri/src/display_session.rs", "src/ui/display-controller.ts"]
+      "code": ["src/scripts/display-notice.ts", "src-tauri/src/overlay/display_notice.rs"]
+    },
+    {
+      "id": "screen-changed-home",
+      "stage": "change",
+      "title": {
+        "en": "The reason in Home",
+        "zh": "首页说明原因"
+      },
+      "note": {
+        "en": "Home explains in the app’s language that the display changed and asks the user to select the subtitle area again.",
+        "zh": "首页用界面语言说明显示器已变更，请用户重新选择字幕区域。"
+      },
+      "shot": "app",
+      "code": ["src/ui/display-controller.ts", "src/ui/error-copy.ts"]
     },
     {
       "id": "area-drag",
@@ -2062,6 +2076,24 @@
     },
     {
       "from": "screen-changed",
+      "to": "box-draw",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Select area",
+        "zh": "点「选择区域」"
+      }
+    },
+    {
+      "from": "screen-changed",
+      "to": "screen-changed-home",
+      "kind": "option",
+      "when": {
+        "en": "Opens Home",
+        "zh": "打开首页"
+      }
+    },
+    {
+      "from": "screen-changed-home",
       "to": "box-draw",
       "kind": "link",
       "when": {

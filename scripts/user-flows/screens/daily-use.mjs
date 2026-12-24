@@ -611,6 +611,21 @@ export const screens = {
     return onFilm(c, app, LINE.original, { video: null });
   },
   "screen-changed": async (c) => {
+    const app = await watching(c, {
+      answers: {
+        set_display_notice: () => ({
+          deviceId: "display-1",
+          bounds: { x: 0, y: 0, ...DESKTOP },
+          scaleFactor: 1,
+        }),
+      },
+    });
+    await app.emit("overlay-visibility", false);
+    await app.emit("display-invalidated", DISPLAY_CHANGED);
+    await app.page.locator("#display-notice button:enabled").first().waitFor();
+    return onFilm(c, app);
+  },
+  "screen-changed-home": async (c) => {
     const app = await dailyHome(c, { answers: RUNNING });
     await app.listens("display-invalidated");
     await app.emit("display-invalidated", DISPLAY_CHANGED);
