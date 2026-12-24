@@ -70,7 +70,8 @@ export function focusSpeech(screen) {
     at.role,
     at.checked === undefined ? "" : at.checked ? "on" : "off",
     at.expanded === undefined ? "" : at.expanded === "true" ? "open" : "closed",
-    at.disabled ? "not available" : "",
+    at.disabled || at.unavailable ? "not available" : "",
+    at.description,
   ]
     .filter(Boolean)
     .join(", ");

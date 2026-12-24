@@ -148,6 +148,9 @@ describe("a recording", () => {
     const main = target("Install", { window: "wizard", main: true });
     const install = screen("a", { targets: [box, { ...main, disabled: true }] });
     expect(obvious(install, [])).toBe(`click:${targetKey(box)}`);
+    const waits = screen("a", { targets: [box, { ...main, unavailable: true }] });
+    expect(obvious(waits, [])).toBe(`click:${targetKey(box)}`);
+    expect(toAction(waits, "click", ["50", "50"])).not.toBeNull();
     expect(obvious(screen("b", { targets: [main] }), [])).toBe(`click:${targetKey(main)}`);
     expect(obvious(screen("c", { targets: [main], waiting: true }), [])).toBe("wait");
     expect(obvious(screen("d", { selecting: true }), [1, 2, 3, 4])).toBe("drag:1,2,3,4");
@@ -252,6 +255,11 @@ describe("a visit", () => {
   it("says what a screen reader would", () => {
     const at = target("", { focused: true, role: "checkbox", checked: false });
     expect(focusSpeech(screen("a", { targets: [at] }))).toBe("no name, checkbox, off");
+    const waiting = { ...at, role: "button", checked: undefined, unavailable: true };
+    waiting.description = "Agree to the terms first.";
+    expect(focusSpeech(screen("a", { targets: [waiting] }))).toBe(
+      "no name, button, not available, Agree to the terms first.",
+    );
     expect(focusSpeech(screen("a"))).toBe("");
   });
 });

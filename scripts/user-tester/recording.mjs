@@ -83,6 +83,7 @@ const NEAR = 40;
 const inBox = ({ x, y, width, height }, px, py) =>
   px >= x - SNAP && py >= y - SNAP && px <= x + width + SNAP && py <= y + height + SNAP;
 const area = ({ width, height }) => width * height;
+const ready = ({ disabled, unavailable }) => !disabled && !unavailable;
 
 /**
  * Turns what a hand did into a recorded action. A click on nothing is null: the
@@ -116,12 +117,12 @@ export function toAction(screen, verb, args) {
 /** The most obvious thing to do on a screen: what someone in a hurry presses. */
 export function obvious(screen, area) {
   if (screen.selecting && !screen.targets.some(({ main }) => main)) return `drag:${area.join(",")}`;
-  const usable = screen.targets.filter(({ disabled }) => !disabled);
+  const usable = screen.targets.filter(ready);
   const main = usable.find((target) => target.main && target.window !== "overlay");
   const box = usable.findLast(
     ({ role, checked, window }) => role === "checkbox" && !checked && window === "wizard",
   );
-  const blocked = screen.targets.some((target) => target.main && target.disabled);
+  const blocked = screen.targets.some((target) => target.main && !ready(target));
   if (blocked && box) return `click:${targetKey(box)}`;
   if (screen.waiting || !main) return "wait";
   return `click:${targetKey(main)}`;
@@ -129,7 +130,7 @@ export function obvious(screen, area) {
 
 /** What someone who sets both languages first does. `pair` holds label and language. */
 export function careful(screen, area, pair) {
-  const usable = screen.targets.filter(({ disabled }) => !disabled);
+  const usable = screen.targets.filter(ready);
   const options = usable.filter(({ role }) => role === "option");
   const button = (label) => screen.targets.find(({ name }) => name.startsWith(label));
   if (options.length) {
