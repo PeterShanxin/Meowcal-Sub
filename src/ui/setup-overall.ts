@@ -71,13 +71,13 @@ export function overallText({ phase, note }: Overall): string {
     case "verify":
       return t("Checking the downloaded file…");
     case "try":
-      return t("Trying a first translation…");
+      return t("Running a test translation…");
     case "acceleration":
       return t("Downloading acceleration…");
     case "speed":
       return t("Finding the fastest way to translate on this PC…");
     case "finish":
-      return t("Doing a last check…");
+      return t("Running final checks…");
     default:
       return t("Checking this PC…");
   }

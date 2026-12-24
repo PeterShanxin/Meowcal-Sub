@@ -134,7 +134,7 @@ describe("the bar of the whole install", () => {
     expect(overallText({ phase: "reader:korean", percent: 90 })).toBe(
       "Downloading subtitle reader…",
     );
-    expect(overallText({ phase: "finish", percent: 95 })).toBe("Doing a last check…");
+    expect(overallText({ phase: "finish", percent: 95 })).toBe("Running final checks…");
     confirmUiLanguage("zh-CN");
     expect(texts().join("")).not.toMatch(/[a-z]{4}/);
     confirmUiLanguage("en");

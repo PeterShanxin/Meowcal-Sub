@@ -225,7 +225,7 @@ test("setup shows one bar for the whole install and what each item is doing", as
     ],
     ["Model download reconnecting.", "Reconnecting…", "model", "475.9 of 1133.1 MB"],
     ["Verifying the HY-MT model...", "Checking the downloaded file…", "", ""],
-    ["Warming up and checking a sample translation...", "Trying a first translation…", "", ""],
+    ["Warming up and checking a sample translation...", "Running a test translation…", "", ""],
     ["Acceleration 2/4: 50%", "Downloading acceleration…", "acceleration", "File 2 of 4: 50%"],
     [
       "Automatic trial: 1/2",

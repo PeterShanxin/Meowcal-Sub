@@ -36,7 +36,7 @@ function modelRow(item: SetupItem) {
         ${icon("chevron-right", "setup-item-mark")}${itemText(item, item.detail)}
         <span class="setup-item-size">${sizeLabel(item)}</span>
       </summary>
-      <p>${t("Tencent HY-MT1.5, downloaded once from Hugging Face or ModelScope.")}</p>
+      <p>${t("Translates each subtitle as it appears. Uses Tencent HY-MT1.5, downloaded once.")}</p>
     </details>
   </li>`;
 }

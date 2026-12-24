@@ -81,7 +81,7 @@ export function engineItems(downloads: CoreDownloads | null): SetupItem[] {
   items.push({
     id: "model",
     name: t("AI translation model"),
-    detail: t("Turns the original subtitles into your language"),
+    detail: t("Translates subtitles into your language"),
     bytes: downloads?.modelBytes ?? MODEL_BYTES,
     approximate: !downloads,
   });

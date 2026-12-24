@@ -84,8 +84,8 @@ screenshot without opening the technical details.
    anything downloads, and asks for agreement to the model terms. **Model license
    and usage terms** opens with a short summary, and the full terms follow:
    - the **translation engine**, included with the app, so nothing downloads;
-   - the **AI translation model**, about 1.13 GB. Expand it to see its name and
-     where it comes from;
+   - the **AI translation model**, about 1.13 GB. Expand it to see which
+     model it is;
    - **Snapdragon NPU acceleration** on a compatible Snapdragon PC, installed
      with the engine. If it fails, the row says so and translation still works;
    - Expand **Built-in subtitle languages** to see which languages the app

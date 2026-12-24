@@ -112,7 +112,7 @@ test("setup failures and in-flight progress relocalize, while sample text stays 
   });
   await expect(page.getByRole("status")).toHaveText("Downloading the AI translation model…");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "zh-CN"));
-  await expect(page.getByRole("status")).toHaveText("正在下载翻译用的 AI 模型…");
+  await expect(page.getByRole("status")).toHaveText("正在下载翻译模型…");
   await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
       step: string;
