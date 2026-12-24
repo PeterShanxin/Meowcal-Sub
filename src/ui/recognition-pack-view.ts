@@ -130,7 +130,7 @@ export class RecognitionPacks extends LitElement {
     }
   }
 
-  private row(row: PackRow, pending: string) {
+  private row(row: PackRow, disabled: boolean) {
     const { activity, id } = row;
     const action =
       activity?.kind === "failed"
@@ -156,21 +156,12 @@ export class RecognitionPacks extends LitElement {
             : row.status === "removing"
               ? t("Removing…")
               : "";
-    const reason =
-      activity?.kind === "downloading"
-        ? ""
-        : activity?.kind === "removing"
-          ? status
-          : pending ||
-            (this.snapshot.running
-              ? t("Stop translation to change readers.")
-              : operationReason(this.snapshot));
     const name = row.languages.join(", ") || id;
     return html`<div class="list-row">
       <span
         ><strong>${name}</strong>
-        <small id=${"pack-detail-" + id}
-          >${reason || [status, megabytes(row.size) + " MB", row.license].filter(Boolean).join(" · ")}</small
+        <small
+          >${[status, megabytes(row.size) + " MB", row.license].filter(Boolean).join(" · ")}</small
         >
         ${
           activity?.kind === "downloading"
@@ -194,8 +185,8 @@ export class RecognitionPacks extends LitElement {
           : html`<button
               type="button"
               class="secondary-button"
-              aria-describedby=${reason ? "pack-detail-" + id : nothing}
-              ?disabled=${Boolean(pending) || this.snapshot.running || this.snapshot.busy !== "idle"}
+              aria-describedby=${disabled ? "pack-reason" : nothing}
+              ?disabled=${disabled}
               @click=${() => this.run(id, action)}
             >
               ${label}
@@ -220,12 +211,15 @@ export class RecognitionPacks extends LitElement {
 
   protected render() {
     const active = [...this.activity.values()].find((a) => a.kind !== "failed");
-    const pending =
+    const disabled = Boolean(active) || this.snapshot.running || this.snapshot.busy !== "idle";
+    const reason =
       active?.kind === "downloading"
         ? t("Wait for the reader download to finish.")
         : active?.kind === "removing"
           ? t("Wait for reader removal to finish.")
-          : "";
+          : this.snapshot.running
+            ? t("Stop translation to change readers.")
+            : operationReason(this.snapshot);
     const rows = packRows(
       this.packs ?? [],
       this.activity,
@@ -236,7 +230,9 @@ export class RecognitionPacks extends LitElement {
     return html`<div class="list-row">
         <span
           ><strong>${t("Recognition languages")}</strong>
-          <small>${t("Built in · Chinese, Japanese and Latin scripts")}</small></span
+          <small id="pack-reason"
+            >${reason || t("Built in · Chinese, Japanese and Latin scripts")}</small
+          ></span
         >
       </div>
       ${
@@ -249,6 +245,6 @@ export class RecognitionPacks extends LitElement {
             </div>`
           : nothing
       }
-      ${rows.map((row) => this.row(row, pending))}`;
+      ${rows.map((row) => this.row(row, disabled))}`;
   }
 }

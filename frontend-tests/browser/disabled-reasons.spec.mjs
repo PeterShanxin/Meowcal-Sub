@@ -22,6 +22,7 @@ async function show(page, section, patch = {}) {
       const bridge = window.TauriBridge;
       const invoke = bridge.invoke.bind(bridge);
       bridge.invoke = async (method, args) => {
+        if (method === "remove_recognition_pack") return new Promise(() => {});
         if (method === "get_recognition_packs")
           return {
             packs: [
@@ -62,7 +63,16 @@ for (const [label, reason] of [
 ]) {
   test(label + " explains the running session", async ({ page }) => {
     await show(page, "engine", { running: true });
-    await explained(page.getByRole("button", { name: label, exact: true }), reason);
+    const button = page.getByRole("button", { name: label, exact: true });
+    await explained(button, reason);
+    if (label === "Install" || label === "Remove") {
+      const packs = page.locator("meowcal-recognition-packs");
+      await expect(packs.getByText(reason)).toHaveCount(1);
+      await expect(packs.locator(".list-row").first()).toContainText(reason);
+      await expect(button).toHaveAttribute("aria-describedby", "pack-reason");
+      await expect(packs.getByText(/Available · .* MB · Apache-2.0/)).toBeVisible();
+      await expect(packs.getByText(/Installed · .* MB · Apache-2.0/)).toBeVisible();
+    }
   });
 }
 
@@ -78,7 +88,27 @@ test("a pack download explains the other disabled pack", async ({ page }) => {
     window.TauriBridge.event.emit("recognition-pack", { id: "eslav", state: "started" }),
   );
   await explained(page.getByRole("button", { name: "Remove", exact: true }), /download/);
+  const packs = page.locator("meowcal-recognition-packs");
+  await expect(packs.locator(".list-row").first()).toContainText(/download/);
+  await expect(packs.getByRole("progressbar")).toBeVisible();
+  await expect(packs.getByText(/Installed · .* MB · Apache-2.0/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeEnabled();
+  await page.evaluate(() =>
+    window.TauriBridge.event.emit("recognition-pack", { id: "eslav", state: "cancelled" }),
+  );
+  await expect(packs.locator(".list-row").first()).toContainText("Built in");
+  await expect(packs.getByRole("button", { name: "Remove" })).toBeEnabled();
+});
+
+test("removal keeps progress in its own row and explains both buttons once", async ({ page }) => {
+  await show(page, "engine");
+  const packs = page.locator("meowcal-recognition-packs");
+  await packs.getByRole("button", { name: "Remove" }).click();
+  await expect(packs.getByText(/Removing… · 1.0 MB · Apache-2.0/)).toBeVisible();
+  await expect(packs.locator(".list-row").first()).toContainText(/removal/);
+  for (const name of ["Install", "Remove"]) {
+    await explained(packs.getByRole("button", { name }), /removal/);
+  }
 });
 
 test("the area limit explains how to enable it", async ({ page }) => {
@@ -93,7 +123,7 @@ test("the area limit explains how to enable it", async ({ page }) => {
 for (const side of ["source", "target", "swap"]) {
   test(side + " explains the language lock", async ({ page }) => {
     await show(page, null, { running: true });
-    await explained(page.locator(".language-" + side), /Stop translation to change languages/);
+    await explained(page.locator(".language-" + side), /language pair on the translation island/);
   });
 }
 
