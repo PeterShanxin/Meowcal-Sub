@@ -114,15 +114,104 @@ pub(crate) fn live_ocr_pid() -> Option<u32> {
 pub async fn ocr_recognize(
     params: OcrRecognizeParams,
     payload: Vec<u8>,
+    directx_layout: bool,
 ) -> Result<OcrRecognizeResult, String> {
     let timeout = Duration::from_millis(params.timeout_ms.min(30_000) + 2_000);
-    call_async(
-        &OCR,
-        "ocrRecognizeBgra",
-        Request::ocr(params, payload)?,
-        timeout,
-        None,
-        false,
-    )
-    .await
+    let request = frame_request(params, payload, directx_layout)?;
+    call_async(&OCR, "ocrRecognizeBgra", request, timeout, None, false).await
+}
+
+fn frame_request(
+    params: OcrRecognizeParams,
+    payload: Vec<u8>,
+    directx_layout: bool,
+) -> Result<Request, String> {
+    let eligible = directx_layout
+        && params.engine == meowcal_core::ocr::Engine::PpOcrV6
+        && params.recognizer.is_none()
+        && params.max_threads == Some(4)
+        && meowcal_core::protocol::directx_frame(params.width, params.height);
+    let mut request = Request::ocr(params, payload)?;
+    request.directx_layout = eligible;
+    Ok(request)
+}
+
+/// Recheck the reader and the current translation state after queueing.
+/// Older Core versions reject unknown frame fields.
+pub(super) fn route(mut request: Request, process: &super::Transport) -> Request {
+    if request.directx_layout
+        && process.directx_detector
+        && !process.cpu_only
+        && !super::recovery::cpu_locked()
+        && !super::recovering()
+        && super::cached_status()
+            .is_some_and(|s| s.ready && !s.cpu_locked && s.acceleration.as_deref() == Some("gpu"))
+    {
+        request.params["directxLayout"] = true.into();
+    }
+    request
+}
+
+#[cfg(test)]
+#[test]
+fn directx_layout_is_sent_only_to_a_capable_reader_beside_gpu_translation() -> Result<(), String> {
+    use crate::core_client::{
+        readiness, readiness_tests::ready_test_status, tests::hold_readiness,
+        transport::tests::fixture, HelloResult, OcrRecognizeParams,
+    };
+    let _readiness = hold_readiness();
+    let previous = readiness::CACHE.lock().unwrap().status.take();
+    for (capable, cpu, layout, backend, ready, locked, enabled) in [
+        (false, false, true, "gpu", true, false, false),
+        (true, false, true, "gpu", true, false, true),
+        (true, false, false, "gpu", true, false, false),
+        (true, true, true, "gpu", true, false, false),
+        (true, false, true, "cpu", true, false, false),
+        (true, false, true, "npu", true, false, false),
+        (true, false, true, "gpu", false, false, false),
+        (true, false, true, "gpu", true, true, false),
+    ] {
+        let mut process = fixture("layout")?;
+        process.cpu_only = cpu;
+        let hello = HelloResult {
+            version: super::CORE_VERSION.into(),
+            api: super::API_VERSION,
+            capabilities: if capable {
+                vec![meowcal_core::protocol::DIRECTX_DETECTOR.into()]
+            } else {
+                vec![]
+            },
+        };
+        hello.configure(&mut process);
+        let params = OcrRecognizeParams {
+            engine: meowcal_core::ocr::Engine::PpOcrV6,
+            max_threads: Some(4),
+            width: 1024,
+            height: 150,
+            stride: 4096,
+            timeout_ms: 1000,
+            ..Default::default()
+        };
+        let request = frame_request(params, vec![7; 4096 * 150], layout)?;
+        let mut expected = request.params.clone();
+        if enabled {
+            expected["directxLayout"] = true.into();
+        }
+        readiness::CACHE.lock().unwrap().status = Some(super::CoreStatus {
+            ready,
+            cpu_locked: locked,
+            acceleration: Some(backend.to_owned()),
+            ..ready_test_status()
+        });
+        let actual = process.request(
+            "ocrRecognizeBgra",
+            request,
+            Duration::from_secs(5),
+            None,
+            None,
+        );
+        readiness::CACHE.lock().unwrap().status = previous.clone();
+        assert_eq!(actual.map_err(|e| format!("{e:?}"))?, expected);
+    }
+    Ok(())
 }

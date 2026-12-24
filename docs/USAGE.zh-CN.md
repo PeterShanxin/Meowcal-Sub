@@ -255,6 +255,8 @@ Windows OCR 需要原字幕语言对应的 Windows 识别语言。
 **尚未发布 · 安装结果。** 安装后语言包仍不能使用时，按钮下方会一直显示原因，直到你再次尝试：Windows 错误代码、需要重启 Windows 后才能使用，或安装窗口被关闭。如果 Windows 更新已经在等待重启，首页会请你先重启，再开始安装。
 CPU 翻译期间，PP-OCRv6 使用两个 CPU 线程，为翻译留出资源；GPU 翻译时最多使用四个。
 
+**尚未发布 · Windows x64 文字检测。** 在配备 RTX 5060 Laptop GPU 的电脑上使用 GPU 翻译时，应用可自动用 DirectX 检测[已验证的双区和四区布局](../core/README.md#experimental-directx-subtitle-detection)中的文字。按平常习惯选框即可。单区、准备期间或加速失败时仍由 CPU 处理。仅用 CPU 时不会启用这项加速。无需额外下载。
+
 ## 应用当前在做什么
 
 ### 首页

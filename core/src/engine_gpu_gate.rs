@@ -65,7 +65,7 @@ pub(crate) fn accelerator_headroom() -> bool {
     available_memory().is_some_and(|(physical, commit)| headroom_allows_gpu(physical, commit))
 }
 
-fn headroom_allows_gpu(available_physical: u64, available_commit: u64) -> bool {
+pub(crate) fn headroom_allows_gpu(available_physical: u64, available_commit: u64) -> bool {
     available_physical >= GPU_START_MINIMUM_AVAILABLE_BYTES
         && available_commit >= GPU_START_MINIMUM_AVAILABLE_BYTES
 }
