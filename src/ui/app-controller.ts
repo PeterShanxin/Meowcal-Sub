@@ -70,7 +70,7 @@ export class AppController {
     () => this.preparation.detach(),
   );
   private displays = new DisplayController(this.listeners, (patch) => this.publish(patch));
-  readonly automatic = new AutomaticProfile(this);
+  readonly automatic = new AutomaticProfile(this, this.engines);
   readonly shortcuts = new ShortcutController(this);
   private updates = new UpdateController((patch) => this.publish(patch));
   private settingsWriter = new SettingsWriter((save) => this.publish({ settingsSave: save }));
@@ -97,7 +97,7 @@ export class AppController {
     }, NOTICE_DURATION_MS);
   }
   dismissMessage(): void {
-    this.publish({ error: null, notice: null });
+    this.publish({ error: null, notice: null, automaticFailure: undefined });
   }
   async initialize(): Promise<void> {
     this.publish({ busy: "loading", error: null });

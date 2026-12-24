@@ -3,6 +3,25 @@ import { t } from "../i18n";
 import type { UiSnapshot } from "./contracts";
 import type { AutomaticAction } from "./automatic-profile";
 
+export function currentBackend({ automatic, engine, running, settings }: UiSnapshot) {
+  if (!running && engine?.phase !== "ready") return;
+  if (settings.translation.localEngine.cpuOnly || automatic?.cpuLocked) return "CPU";
+  if (automatic?.canCalibrate) return automatic.selected?.toUpperCase();
+}
+
+function automaticDescription(snapshot: UiSnapshot) {
+  const backend = currentBackend(snapshot);
+  const selected = snapshot.automatic?.selected;
+  if (!backend)
+    return selected
+      ? t("Saved choice: {backend}", { backend: selected.toUpperCase() })
+      : t("Measure translation on this PC");
+  const ms = snapshot.automatic?.latencyMs;
+  if (!ms || !Number.isFinite(ms) || ms < 1) return t("Using {backend}", { backend });
+  const seconds = Number((ms / 1000).toFixed(ms < 100 ? 3 : 1));
+  return t("Using {backend}, about {seconds} seconds per line", { backend, seconds });
+}
+
 export function renderAutomaticSettings(
   snapshot: UiSnapshot,
   onAutomatic?: (action: AutomaticAction) => void,
@@ -13,7 +32,7 @@ export function renderAutomaticSettings(
       <span
         ><strong>${t("Automatic acceleration")}</strong>
         <small
-          >${t("Using CPU after an engine problem. Restart the app to try calibration again.")}</small
+          >${t("CPU only after an engine problem. Restart the app to try calibration again.")}</small
         ></span
       >
     </div>`;
@@ -22,9 +41,7 @@ export function renderAutomaticSettings(
     ? html`<div class="list-row automatic-settings">
         <span
           ><strong>${t("Automatic acceleration")}</strong
-          ><small
-            >${snapshot.automatic.selected ? t("Calibrated for {backend}", { backend: snapshot.automatic.selected.toUpperCase() }) : t("Measure translation on this PC")}</small
-          ></span
+          ><small>${automaticDescription(snapshot)}</small></span
         >
         <span class="row-end">
           ${snapshot.automatic.canDownload ? html`<button type="button" class="secondary-button" ?disabled=${snapshot.running || snapshot.busy !== "idle"} @click=${() => onAutomatic?.("download")}>${t("Download acceleration ({size} MiB)", { size: Math.ceil(snapshot.automatic.downloadBytes / 1048576) })}</button>` : nothing}

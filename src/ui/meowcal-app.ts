@@ -5,12 +5,12 @@ import { customElement, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
-import { describeError, type MessageAction, type MessagePresentation } from "./error-copy";
+import { describeError, type MessageAction } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
 import { dismissalKey } from "./recognition";
-import { unsavedMessage } from "./unsaved-settings";
+import { toastMessage } from "./toast-message";
 import { FIND_SETTING_SELECTOR } from "./find-subtitles-settings";
 import { settingsActions } from "./settings-actions";
 import { renderAccelerationOffer } from "./acceleration-offer";
@@ -267,7 +267,7 @@ export class MeowcalApp extends LitElement {
   }
 
   private renderMessage() {
-    const { error, notice, settingsRead, settingsSave } = this.snapshot;
+    const { error, settingsRead, settingsSave } = this.snapshot;
     if (!error && settingsRead === "error") {
       return html`<div class="toast error" role="alert">
         ${icon("alert")}
@@ -285,24 +285,17 @@ export class MeowcalApp extends LitElement {
       </div>`;
     }
     const unsaved = !error && settingsSave.kind === "error";
-    if (!error && !notice && !unsaved) return nothing;
-    const message: MessagePresentation = error
-      ? describeError(error)
-      : {
-          text: unsaved
-            ? unsavedMessage(settingsSave.names, settingsSave.inUse)
-            : t(notice ?? "", this.snapshot.noticeParameters),
-          action: null,
-        };
+    const message = toastMessage(this.snapshot);
+    if (!message) return nothing;
     // A notice published while work is still running describes that work.
     const working = !error && this.snapshot.busy !== "idle";
-    const failed = Boolean(error || unsaved);
+    const failed = Boolean(error || unsaved || message.action);
     const tone = !failed ? "notice" : unsaved && settingsSave.inUse ? "warning" : "error";
     const glyph = failed ? icon("alert") : working ? icon("spinner", "spin") : icon("check-circle");
     return html`
       <div class="toast ${tone}" role=${failed ? "alert" : "status"}>
         ${glyph} ${renderToastMessage(message.text, this.snapshot)}
-        ${failed ? html`<button type="button" class="link-button feedback-error" @click=${() => this.showFeedback(true)}>${t("Report error")}</button>` : nothing}
+        ${error || unsaved ? html`<button type="button" class="link-button feedback-error" @click=${() => this.showFeedback(true)}>${t("Report error")}</button>` : nothing}
         ${
           unsaved
             ? html`<button
@@ -373,7 +366,7 @@ export class MeowcalApp extends LitElement {
         .refreshAutomatic=${() => this.controller.automatic.refresh()}
         @repair-complete=${(event: CustomEvent<Set<string>>) => {
           this.focusRefresh();
-          this.controller.publish({ damagedPacks: event.detail });
+          this.controller.publish({ damagedPacks: event.detail, automaticFailure: undefined });
         }}
         @setup-needed=${() => void this.controller.openSetup()}
         @report-problem=${(event: CustomEvent<string>) => this.showFeedback(true, event.detail)}

@@ -209,6 +209,7 @@ export interface UiSnapshot {
   /** True when this copy came from the MSI package, whose first update asks Windows twice. */
   installedFromMsi?: boolean;
   automatic?: import("./automatic-profile").AutomaticStatus | null;
+  automaticFailure?: import("./automatic-profile").AutomaticFailure;
   accelerationOffer?: number;
   shortcuts?: import("./shortcut-settings").ShortcutStatus;
   shortcutError?: string | null;
