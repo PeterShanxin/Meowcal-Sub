@@ -249,6 +249,10 @@ unsafe extern "system" fn on_message(
                 .registered
                 .is_some_and(|bindings| bindings[index].matches_message(lparam));
             if active && crate::window_startup::main_startup_allowed() {
+                #[cfg(windows)]
+                if index == 0 && crate::overlay::window_focus::keyboard::select(app) {
+                    return LRESULT(0);
+                }
                 let action = if index == 0 { "select" } else { "continue" };
                 let _ = app.emit_to("main", "translation-shortcut-invoked", action);
             }

@@ -8,6 +8,9 @@
 //! when deciding whether a monitor-sized window occludes the video behind it.
 
 #[cfg(windows)]
+#[path = "keyboard.rs"]
+pub(crate) mod keyboard;
+#[cfg(windows)]
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 #[cfg(windows)]
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
@@ -27,10 +30,10 @@ pub fn setup(app: &tauri::AppHandle) {
     #[cfg(windows)]
     {
         // SAFETY: Tauri setup runs on the HWND's owner thread.
-        let result = window
-            .hwnd()
-            .map_err(|e| e.to_string())
-            .and_then(|hwnd| unsafe { install_switcher_policy(HWND(hwnd.0)) });
+        let result = window.hwnd().map_err(|e| e.to_string()).and_then(|hwnd| {
+            keyboard::listen(app, HWND(hwnd.0));
+            unsafe { install_switcher_policy(HWND(hwnd.0)) }
+        });
         if let Err(error) = result {
             tracing::warn!(%error, "Could not keep the overlay out of the window switcher");
         }
@@ -74,7 +77,9 @@ unsafe extern "system" fn keep_tool_window(
     id: usize,
     _: usize,
 ) -> LRESULT {
-    if message == WM_STYLECHANGING && wparam.0 as i32 == GWL_EXSTYLE.0 {
+    if message == windows::Win32::UI::WindowsAndMessaging::WM_ACTIVATE && wparam.0 & 0xffff == 0 {
+        keyboard::forget();
+    } else if message == WM_STYLECHANGING && wparam.0 as i32 == GWL_EXSTYLE.0 {
         // SAFETY: Win32 supplies a writable STYLESTRUCT for this message.
         let styles = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
         // Tao rebuilds the extended style from its own flags before show and
