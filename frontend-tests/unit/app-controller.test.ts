@@ -377,7 +377,7 @@ describe("AppController settings persistence", () => {
 
     expect(controller.current().settings.translation.localEngine.cpuOnly).toBe(false);
 
-    await controller.setCpuOnly(true);
+    await controller.setRecognition({ cpuOnly: true });
 
     expect(snapshots.at(-1)?.settings.translation.localEngine.cpuOnly).toBe(true);
     expect(invoke).toHaveBeenCalledWith("save_settings", {
@@ -514,6 +514,22 @@ describe("AppController settings persistence", () => {
     controller.dispose();
   });
 
+  it("saves an area that is confirmed without a start, and names it if that fails", async () => {
+    const region = { x: 10, y: 800, width: 1200, height: 120 };
+    const invoke = vi.fn(async (command: string, args?: { requestId: string }) => {
+      if (command === "request_area_selection") return { requestId: args!.requestId, region };
+      if (command === "save_settings") throw "SETTINGS_NOT_SAVED: disk full";
+      return undefined;
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    await controller.selectRegion();
+    await vi.waitFor(() =>
+      expect(controller.current().settingsSave).toMatchObject({ names: ["Subtitle area"] }),
+    );
+    controller.dispose();
+  });
+
   it("prewarms only after explicit area confirmation", async () => {
     const region = { x: 10, y: 800, width: 1200, height: 120 };
     let confirm!: (value: unknown) => void;
@@ -555,7 +571,7 @@ describe("AppController settings persistence", () => {
       state === "browser",
     );
     await controller.initialize();
-    if (state === "saving") void controller.setCpuOnly(true);
+    if (state === "saving") void controller.setRecognition({ cpuOnly: true });
     await controller.selectRegion();
     expect(invoke).not.toHaveBeenCalledWith("make_engine_ready");
     controller.dispose();
@@ -1578,7 +1594,7 @@ describe("settings write recovery", () => {
     const invoke = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
     const { controller } = createController(invoke);
     const first = controller.setNames({ keepNames: false });
-    const second = controller.setCpuOnly(true);
+    const second = controller.setRecognition({ cpuOnly: true });
     await Promise.resolve();
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(controller.current().settingsSave).toEqual({ kind: "saving" });

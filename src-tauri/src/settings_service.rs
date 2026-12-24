@@ -114,10 +114,8 @@ pub async fn save_settings(
             })
             .await
             .map_err(|e| e.to_string())??;
-            if let Some(visible) = visibility {
-                if let Err(error) = app.emit_to("main", "overlay-screen-capture-changed", visible) {
-                    warn!(%error, "Could not notify Home of the overlay visibility edit");
-                }
+            if let Err(error) = app.emit_to("main", "overlay-edit-saved", visibility) {
+                warn!(%error, "Could not notify Home of the overlay edit");
             }
             Ok(())
         }

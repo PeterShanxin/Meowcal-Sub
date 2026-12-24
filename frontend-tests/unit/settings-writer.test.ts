@@ -100,7 +100,7 @@ describe("SettingsWriter", () => {
     vi.stubGlobal("window", { TauriBridge: { invoke, event: { listen } } });
     const writer = new SettingsWriter(() => {});
     let snapshot = { settings: structuredClone(defaultSettings) } as UiSnapshot;
-    await writer.listenCaptureVisibility({
+    await writer.listenOverlayEdits({
       current: () => snapshot,
       publish: (patch) => (snapshot = { ...snapshot, ...patch }),
     });
@@ -325,6 +325,38 @@ describe("SettingsWriter", () => {
     expect(states.at(-1)).toMatchObject({ names: ["Text size"], inUse: true });
   });
 
+  it("does not call an app language that only Home shows in use", async () => {
+    const invoke = vi.fn().mockRejectedValue("SETTINGS_NOT_SAVED: locked");
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    await writer.save(defaultSettings);
+    invoke.mockRejectedValue("locked");
+    await expect(writer.saveLanguage("zh-CN")).rejects.toBe("locked");
+    expect(states.at(-1)).toMatchObject({ names: ["App language"], inUse: false });
+  });
+
+  it("drops the reminder, and the old value, once an overlay edit wrote the whole config", async () => {
+    let onOverlayEdit!: (event: { payload: unknown }) => void;
+    const invoke = vi.fn().mockRejectedValueOnce("SETTINGS_NOT_SAVED: locked");
+    const listen = vi.fn(async (_event: string, handler: typeof onOverlayEdit) => {
+      onOverlayEdit = handler;
+      return () => {};
+    });
+    vi.stubGlobal("window", { TauriBridge: { invoke, event: { listen } } });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    await writer.listenOverlayEdits({ current: vi.fn(), publish: vi.fn() });
+    writer.markPending({ fontSize: 40 });
+    await writer.save(defaultSettings);
+    expect(states.at(-1)).toMatchObject({ names: ["Text size"] });
+
+    onOverlayEdit({ payload: null });
+    expect(states.at(-1)).toEqual({ kind: "idle" });
+    await writer.save(defaultSettings);
+    expect(invoke.mock.calls.at(-1)?.[1]).not.toHaveProperty("editedOverlayFields");
+  });
+
   it("does not name a language pair that the translation island saved since", async () => {
     vi.stubGlobal("window", {
       TauriBridge: { invoke: vi.fn().mockRejectedValue("SETTINGS_NOT_SAVED: locked") },
@@ -336,7 +368,6 @@ describe("SettingsWriter", () => {
     await writer.save(edited, false);
     expect(states.at(-1)).toMatchObject({ names: ["Languages"] });
     writer.discardPairEdit();
-    await writer.save(edited);
     expect(states.at(-1)).toEqual({ kind: "idle" });
   });
 

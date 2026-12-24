@@ -35,7 +35,7 @@ export function settingsActions(controller: AppController, host: SettingsHost): 
     onDiagnostics: (showDiagnostics) => void controller.updateOverlay({ showDiagnostics }),
     onCheckUpdates: () => void controller.checkForUpdates(),
     onInstallUpdate: () => void controller.installUpdate(),
-    onCpuOnly: (enabled) => void controller.setCpuOnly(enabled),
+    onCpuOnly: (enabled) => void controller.setRecognition({ cpuOnly: enabled }),
     onAppearance: (appearance) => {
       void controller.updatePreference("appearance", appearance);
       void window.TauriBridge.event.emit(APPEARANCE_EVENT, appearance);

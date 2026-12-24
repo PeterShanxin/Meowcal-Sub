@@ -155,7 +155,7 @@ export class AppController {
       window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
         this.initialSetup.closed(event.payload),
       ),
-      this.settingsWriter.listenCaptureVisibility(this),
+      this.settingsWriter.listenOverlayEdits(this),
       window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
       this.preparation.listen(),
       this.automatic.listen(),
@@ -206,13 +206,15 @@ export class AppController {
       if (!this.snapshot.running) await this.start();
       return;
     }
+    if (!(await this.chooseRegion(false))) return;
     if (
-      (await this.chooseRegion(false)) &&
       !window.TauriBridge.isBrowserMode() &&
       this.snapshot.settingsSave.kind === "idle" &&
       (await this.automatic.mayPrewarm())
     )
       void this.engines.prewarm();
+    // A start saves the area with the settings. Without one, save it here.
+    void this.saveSettings(true).catch(() => {});
   }
   private async chooseRegion(startTranslation: boolean, shortcutMonitor?: Monitor) {
     if (this.disposed || this.selectionRequest || this.snapshot.running) return false;
@@ -336,9 +338,6 @@ export class AppController {
   }
   async setTranslateAllOcrText(enabled: boolean): Promise<void> {
     await this.editSettings((settings) => (settings.translation.translateAllOcrText = enabled));
-  }
-  async setCpuOnly(enabled: boolean): Promise<void> {
-    await this.setRecognition({ cpuOnly: enabled });
   }
   async setNames(patch: NamesPatch): Promise<void> {
     await this.editSettings((settings) =>

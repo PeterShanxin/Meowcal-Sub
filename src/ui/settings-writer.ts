@@ -24,7 +24,7 @@ type SettingsWrite = Pending<AppSettings> & { overlayRevision: number; edits: nu
 type Pending<T> = { value: T; saved: boolean; error?: string };
 
 /** `settings_service.rs` applied the settings, and only the file could not be written. */
-const settingsInUse = (error: string) => error.startsWith("SETTINGS_NOT_SAVED:");
+const settingsInUse = (error?: string) => error?.startsWith("SETTINGS_NOT_SAVED:") === true;
 
 /** Order explicit settings and language edits without turning a locale edit into a full save. */
 export class SettingsWriter {
@@ -41,14 +41,14 @@ export class SettingsWriter {
 
   constructor(private readonly publish: (state: SettingsSaveState) => void) {}
 
-  listenCaptureVisibility(app: {
+  listenOverlayEdits(app: {
     current(): UiSnapshot;
     publish(patch: Partial<UiSnapshot>): void;
   }): Promise<() => void> {
-    return window.TauriBridge.event.listen("overlay-screen-capture-changed", ({ payload }) => {
+    return window.TauriBridge.event.listen("overlay-edit-saved", ({ payload }) => {
+      this.savedElsewhere();
       if (typeof payload !== "boolean") return;
       this.overlayEdits.delete("showInScreenCapture");
-      this.unsaved.delete(overlayNames.showInScreenCapture);
       if (this.settings && !this.settings.saved)
         this.settings.value.overlay.showInScreenCapture = payload;
       const { settings } = app.current();
@@ -56,6 +56,19 @@ export class SettingsWriter {
         settings: { ...settings, overlay: { ...settings.overlay, showInScreenCapture: payload } },
       });
     });
+  }
+
+  /**
+   * The overlay or a language change wrote the whole config, and with it the
+   * edits in use here. Saving them again could undo a newer edit made there.
+   */
+  private savedElsewhere(): void {
+    if (this.deferredSettings || !settingsInUse(this.settings?.error)) return;
+    this.settings!.saved = true;
+    this.settings!.error = undefined;
+    this.overlayEdits.clear();
+    this.unsaved.clear();
+    this.publishPendingState();
   }
 
   /** Note what an edit changes, so a failed save can name it. */
@@ -93,7 +106,7 @@ export class SettingsWriter {
 
   discardPairEdit = (): void => {
     this.editedPair = undefined;
-    this.unsaved.delete("Languages");
+    this.savedElsewhere();
   };
 
   saveLanguage(language: UiLanguage): Promise<void> {
@@ -159,8 +172,10 @@ export class SettingsWriter {
       return;
     }
     const names = [...this.unsaved.keys()];
-    if (pending.includes(this.language)) names.push("App language");
-    const inUse = settingsInUse(failed.error);
+    // The rest of the app keeps the old language until this one is saved.
+    const languagePending = pending.includes(this.language);
+    if (languagePending) names.push("App language");
+    const inUse = settingsInUse(failed.error) && !languagePending;
     // A start saves the settings again. If the user changed none, nothing is lost.
     if (inUse && !names.length) this.publish({ kind: "idle" });
     else this.publish({ kind: "error", message: failed.error, names, inUse });
