@@ -51,8 +51,8 @@ function setup() {
       invoke,
       isBrowserMode: () => false,
       event: {
-        listen: async (_: string, callback: typeof handler) => {
-          handler = callback;
+        listen: async (name: string, callback: typeof handler) => {
+          if (name === "translation-shortcut-invoked") handler = callback;
           return stop;
         },
       },
@@ -104,7 +104,7 @@ describe("global shortcut routing", () => {
     app.trigger("continue");
     await vi.waitFor(() => expect(app.start).toHaveBeenLastCalledWith("drawn", monitor));
     app.group.dispose();
-    expect(app.stop).toHaveBeenCalledOnce();
+    expect(app.stop).toHaveBeenCalledTimes(2);
   });
 
   it("does not steal attention from settings or start another active session", async () => {

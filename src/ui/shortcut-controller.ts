@@ -25,17 +25,14 @@ interface Session {
 export class ShortcutController {
   constructor(private readonly session: Session) {}
 
-  listenForReselection() {
-    return window.TauriBridge.event.listen("display-reselect", ({ payload }) =>
-      this.session.start("drawn", payload as ShortcutMonitor),
-    );
-  }
-
   async listen(listeners: ListenerGroup): Promise<boolean> {
     if (window.TauriBridge.isBrowserMode()) return !listeners.disposed;
     const ready = await listeners.listen([
       window.TauriBridge.event.listen("translation-shortcut-invoked", (event) => {
         if (!listeners.disposed) void this.run(event.payload);
+      }),
+      window.TauriBridge.event.listen("display-reselect", ({ payload }) => {
+        if (!listeners.disposed) void this.session.start("drawn", payload as ShortcutMonitor);
       }),
     ]);
     if (!ready) return false;

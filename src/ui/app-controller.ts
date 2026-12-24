@@ -152,7 +152,6 @@ export class AppController {
     const ready = await this.listeners.listen([
       this.sessionStatus.listen(),
       this.displays.start(),
-      this.shortcuts.listenForReselection(),
       window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
         this.initialSetup.closed(event.payload),
       ),
