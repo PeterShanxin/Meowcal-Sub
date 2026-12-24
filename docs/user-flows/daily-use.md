@@ -165,10 +165,12 @@ flowchart TB
   inside_box -->|"Presses Ctrl+Alt+T"| home_stopped
   inside_box -->|"Drags the frame smaller"| reading
   engine_stopped -->|"Clicks Exit and repair, and the repair succeeds"| home
-  faded -->|"Clicks the translation and presses Tab"| island_keyboard
+  faded -->|"Presses Ctrl+Alt+R"| island_keyboard
   faded -->|"Points at the translation of a found area"| found_frame
   found_frame -->|"Shows every subtitle area and removes it, twice"| stop_finding
   faded -->|"Points near the area"| reading
+  island_keyboard -->|"Presses Esc to return to the previous window"| faded
+  island_keyboard -->|"Tabs to the translation and uses the arrow keys"| plate_keyboard
   island_keyboard -->|"Presses Enter on Exit translation"| farewell
   found_frame -->|"Moves the pointer away"| faded
   found_frame -->|"Clicks Show every subtitle area"| all_frames
@@ -257,20 +259,20 @@ flowchart TB
 | `finding-slow` | Nothing found after 30 seconds | 30 秒还没找到 | app | The spinner stops and the text stays the same. The app goes on looking, less often. |
 | `started` | Translation starts | 翻译开始 | app | The language pair shows for about two seconds. Then the island waits for the first subtitle. |
 | `reading` | The film with its translation | 边看边翻 | app | The island holds the language pair, the speed, and buttons to add an area, change the style and exit. It cannot be dragged: it follows the lowest area. |
-| `faded` | Only the translation stays | 只剩译文 | app | The frame and the island fade. They come back when the pointer comes near the area or onto the translation. Clicks anywhere else reach the player. |
+| `faded` | Only the translation stays | 只剩译文 | app | The frame and the island fade. They come back when the pointer comes near the area or onto the translation, or when the user presses Ctrl+Alt+R. Clicks anywhere else reach the player. |
 | `island-languages` | Changing the languages while watching | 边看边换语言 | app | The same two lists and swap button as on Home. |
 | `language-changed` | The new translation language | 换成新语言了 | app | The old line clears, and the subtitle on the screen is translated again into the new language. The new pair is saved for the next session too. |
 | `language-refused` | The language cannot be read yet | 这个语言还读不了 | app | The list also holds languages whose subtitle pack is not installed. The film goes on with the old pair. The pack is installed in the main window, and only after the translation stops. |
 | `island-style` | The subtitle style on the island | 在翻译岛上调样式 | app | The translation changes while the user moves a slider. The Subtitle style page has the same settings, and also the place where a translation starts out. |
-| `home-running` | Home during the film | 看片时的首页 | app | The languages are locked. × only hides the window, and the translation goes on. In any app, Ctrl+Alt+T stops it, and Ctrl+Alt+R does nothing. |
+| `home-running` | Home during the film | 看片时的首页 | app | The languages are locked. × only hides the window, and the translation goes on. In any app, Ctrl+Alt+T stops translation and Ctrl+Alt+R moves keyboard focus to the island. |
 | `inside-box` | The translation inside a large area | 区域太大，译文放在里面 | app | The island has no room outside the area, so it never shows, not even to load or to report a problem. Home and Ctrl+Alt+T still stop the translation. When the user drags the frame smaller, the island comes back. |
 | `engine-stopped` | The engine stops | 翻译引擎停了 | app | The last line stays on the screen. The button leaves the translation and opens Check & Repair in the main window. |
-| `island-keyboard` | The island from the keyboard | 用键盘操作翻译岛 | app | Alt+Tab does not reach the overlay, so the user first clicks the island or the translation. Then Tab moves through the buttons and brings a faded island back. |
+| `island-keyboard` | The island from the keyboard | 用键盘操作翻译岛 | app | During translation, Ctrl+Alt+R brings the island back and puts keyboard focus on its first button. Tab moves through the buttons and on to the translation. Esc returns to the previous window. |
 | `found-frame` | The frame of a found area | 看看找到的区域 | app | With several areas, the frame of a found one shows only while the pointer is on its translation. The lowest area is an exception. The frame hides again before the pointer reaches its ×, so Show every subtitle area has to be on to remove it. |
 | `stop-finding` | Stop finding here? | 以后不在这里找了？ | app | Asked when the user removes a found area at the same place twice within five minutes. The question is about that place, but it shows beside the lowest area, for 12 seconds. Stop here counts only until this translation ends. |
 | `plate-drag` | Moving the translation | 拖动译文 | app | The translation can go anywhere on this screen, also over the area, unless the overlay is visible in recordings. The frame of its area lights up during the drag. |
 | `plate-moved` | The translation in its new place | 译文换了位置 | app | Every next line appears here, and Use last areas brings the place back. After a new box, the translation starts below the area again. |
-| `plate-keyboard` | Moving it with the arrow keys | 用方向键移动 | app | Shift makes each step five times as long. The place is saved when the keys rest. |
+| `plate-keyboard` | Moving it with the arrow keys | 用方向键移动 | app | Press Ctrl+Alt+R, then Tab to the translation. Move it with the arrow keys. Shift makes each step five times as long. The place is saved when the keys rest. Esc returns to the previous window. |
 | `plate-reset` | Back below the area | 放回原处 | app | The tip shows at most twice after each start of the app. A double click on the translation does the same as the button. |
 | `add-area` | Adding a second area | 再加一个区域 | app | The film keeps playing below. The area is added when the mouse button is released, with no button to confirm. |
 | `add-too-small` | The second box is too small | 第二个框太小 | app | The outline is dashed. On release the box disappears without a message, and no area is added. |

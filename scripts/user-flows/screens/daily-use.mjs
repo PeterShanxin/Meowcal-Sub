@@ -194,6 +194,14 @@ async function goesQuiet(app) {
 
 const fades = (app) => app.page.locator("#capture-frames.faded").waitFor();
 
+async function keyboardIsland(c) {
+  const app = await watching(c);
+  await fades(app);
+  await app.emit("translation-shortcut-invoked", "select");
+  await app.page.locator("#island-pair:focus").waitFor();
+  return app;
+}
+
 /** Moves the pointer. The overlay asks Windows for its place, too. */
 async function pointAt(app, { x, y }, options) {
   await app.page.evaluate(
@@ -483,11 +491,8 @@ export const screens = {
     return onFilm(c, app);
   },
   "island-keyboard": async (c) => {
-    const app = await watching(c);
-    await fades(app);
-    await app.page.keyboard.press("Tab");
-    await app.page.keyboard.press("Tab");
-    await app.page.locator("#translation-island button:focus-visible").waitFor();
+    const app = await keyboardIsland(c);
+    await app.page.locator("#translation-island button:focus").waitFor();
     return onFilm(c, app);
   },
   "found-frame": async (c) => {
@@ -517,7 +522,7 @@ export const screens = {
   },
   "plate-moved": async (c) => onFilm(c, await movedPlate(c)),
   "plate-keyboard": async (c) => {
-    const app = await watching(c);
+    const app = await keyboardIsland(c);
     const plate = app.page.locator(".subtitle-container:focus");
     for (let stop = 0; stop < 12 && !(await plate.count()); stop += 1)
       await app.page.keyboard.press("Tab");
