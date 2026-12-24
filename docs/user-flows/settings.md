@@ -261,14 +261,14 @@ flowchart TB
 | `windows-language` | Windows OCR has no French yet | Windows OCR 还没有法语 | app | Compatibility needs a Windows language pack for the original subtitles. Automatic does not need one for French. |
 | `settings-uac` | Windows asks for permission | Windows 要求授权 | mockup | After Yes, a PowerShell window shows the installation and closes by itself. Home waits. |
 | `windows-failed` | The language pack is not ready | 语言包还不能用 | app | The line stays until the next try. It has other words when Windows needs a restart, or when the user said No. |
-| `advanced` | Advanced opened | 展开「高级」 | app | Picking Windows OCR here changes the profile above to Custom and adds Recognition quality. CPU only alone leaves the profile name at Automatic. |
+| `advanced` | Advanced opened | 展开「高级」 | app | Windows OCR changes the profile to Custom and adds Recognition quality. GPU text detection starts off. Only supported PP-OCRv6 layouts can use it. CPU compatibility mode in Engine takes priority. |
 | `recordings` | The overlay in recordings | 让录屏录到浮窗 | app | Counts from the next start. Subtitles can then no longer be placed over a subtitle area. |
 | `cloud-on` | Cloud AI for names (Beta) | 用云 AI 认名称（测试版） | app | Off by default. The line under the switch says that text leaves the PC, and no question follows. Without a saved key nothing is sent, and the page does not say so. |
 | `cloud-connected` | The key works | 密钥可用 | app | Check sends one made-up sentence. The key is kept by Windows, not in the settings file. Each provider has its own key. |
 | `cloud-refused` | The provider refuses | 服务商拒绝了 | app | The message does not say which of the two is wrong. A limit, a bad address and no connection each have their own line. |
 | `shortcuts` | Settings: Shortcuts | 设置：快捷键 | app | They work everywhere in Windows, but not while this Settings window is in front. |
 | `shortcut-new` | A new shortcut | 换好快捷键 | app | It works at once, and Home shows it on the button. |
-| `engine` | Settings: Engine | 设置：引擎 | app | Shows the state of the engine and which hardware won the speed test. The size and the folder of the model are not shown. |
+| `engine` | Settings: Engine | 设置：引擎 | app | Check the engine and the hardware selected by calibration. CPU compatibility mode restarts the engine on the CPU and pauses GPU text detection. |
 | `packs` | Recognition languages | 识别语言 | app | The five packs that can be downloaded. If the current original language still needs one, that pack comes first. |
 | `shortcuts-off` | Shortcuts turned off | 关掉快捷键 | app | Both stop working, and Home no longer shows them. The keys are kept for later. |
 | `shortcut-ignored` | The keys are not accepted | 按的键不算数 | app | The field needs Ctrl or Alt with a letter, a number or F1 to F11. Other keys do nothing, and no message says so. |
