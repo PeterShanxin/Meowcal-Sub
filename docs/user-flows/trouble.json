@@ -517,8 +517,8 @@
         "zh": "改动没保存"
       },
       "note": {
-        "en": "The page shows the new value, but the app keeps the old one. While saving fails, translation cannot start either. If the settings file was locked when the app started, only opening the app again helps.",
-        "zh": "页面上显示的是新值，应用实际还按旧的来。只要存不进去，翻译也开始不了。如果启动时设置文件正被占用，只有重启应用才行。"
+        "en": "The message names the change. The new value is in use now, and translation starts with it, but it can be gone after the app closes. If the settings file was locked when the app started, only opening the app again helps.",
+        "zh": "提示会写出是哪一项没存上。新值现在就能用，翻译也照常，只是关掉应用后可能变回去。如果启动时设置文件正被占用，只有重启应用才行。"
       },
       "shot": "app",
       "code": ["src/ui/settings-writer.ts", "src-tauri/src/config_save.rs"]
