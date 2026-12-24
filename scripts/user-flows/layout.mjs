@@ -130,23 +130,43 @@ function drawRoutes(tree, cards, lanes, byId) {
 
     if (lane(edge.from) !== lane(edge.to)) {
       // Leave between the lanes, then come down the left margin.
+      if (edge.kind !== "main") {
+        const { y, height } = lane(edge.from);
+        // A branch can have another one below it, so leave it on the left.
+        const start = from.main
+          ? `M${from.x + 20} ${from.y + from.height}`
+          : `M${from.x} ${from.y + from.height - 20}H${from.x - 12}`;
+        return {
+          edge,
+          tip,
+          path: `${start}V${y + height + 12}H14V${tip.y}H${tip.x}`,
+          label: above,
+        };
+      }
       const gap = lane(edge.to).y - GAP.lane / 2;
-      const margin = edge.kind === "main" ? 30 : 14;
-      const start = edge.kind === "main" ? lane(edge.from).width - 28 : from.x + 20;
-      const leave =
-        edge.kind === "main"
-          ? `M${right + 5} ${from.y + 100}H${start}`
-          : `M${start} ${from.y + from.height}`;
       return {
         edge,
         tip,
-        path: `${leave}V${gap}H${margin}V${tip.y}H${tip.x}`,
-        label:
-          edge.kind === "main" ? { x: margin + 22, y: gap - 52, width: 700, height: 44 } : above,
+        path: `M${right + 5} ${from.y + 100}H${lane(edge.from).width - 28}V${gap}H30V${tip.y}H${tip.x}`,
+        label: { x: 52, y: gap - 52, width: 700, height: 44 },
       };
     }
-    // Side by side, on the same row of pictures.
-    if (from.main === to.main && Math.abs(from.y - to.y) < 1 && to.x > right)
+    const trunk = from.x + 20;
+    if (from.main === to.main && Math.abs(from.y - to.y) < 1 && to.x > right) {
+      const between = Object.values(cards).filter(
+        (card) => Math.abs(card.y - to.y) < 1 && card.x > from.x && card.x < to.x,
+      );
+      // Another step stands between the two: pass below it, not behind it.
+      if (!from.main && between.length) {
+        const below = Math.max(...[from, ...between].map((card) => card.y + card.height));
+        return {
+          edge,
+          tip,
+          path: `M${trunk} ${from.y + from.height + 4}V${below + GAP.row / 2}H${to.x - 24}V${tip.y}H${tip.x}`,
+          label: above,
+        };
+      }
+      // Side by side, on the same row of pictures.
       return {
         edge,
         tip,
@@ -155,8 +175,8 @@ function drawRoutes(tree, cards, lanes, byId) {
           ? { x: right + 14, y: tip.y - 142, width: GAP.main - 40, height: 134 }
           : above,
       };
+    }
     // Below: down from the parent, along the top of the branches, into the card.
-    const trunk = from.x + 20;
     const branches = from.y + from.height + GAP.row / 2;
     return {
       edge,
