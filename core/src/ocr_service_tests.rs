@@ -7,7 +7,7 @@ fn frame(width: u32, stride: u32) -> Frame {
         recognizer: None,
         max_threads: None,
         #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
-        four_area_layout: false,
+        directx_layout: false,
         width,
         height: 1,
         stride,

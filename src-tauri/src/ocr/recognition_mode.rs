@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 /// The session settings are fixed. Only the physical layout changes on an area edit.
 #[derive(Debug, Clone, Copy)]
 pub struct RecognitionMode {
-    four_area_layout: bool,
+    directx_layout: bool,
     pub white_glyphs_first: bool,
     pub multi_pass: bool,
     pub multi_pass_count: u32,
@@ -30,7 +30,7 @@ pub struct RecognitionMode {
 impl RecognitionMode {
     pub fn from_config(config: &TranslationConfig) -> Self {
         Self {
-            four_area_layout: false,
+            directx_layout: false,
             script: None,
             white_glyphs_first: !config.translate_all_ocr_text,
             multi_pass: config.ocr.enable_multi_pass,
@@ -66,7 +66,7 @@ impl RecognitionMode {
         // steady Windows OCR and only cost it time.
         if ocr.engine() == Engine::PpOcrV6 {
             let result = if self.white_glyphs_first {
-                ocr.recognize_subtitle_frame(frame, width, height, self.four_area_layout)
+                ocr.recognize_subtitle_frame(frame, width, height, self.directx_layout)
                     .await
             } else {
                 ocr.recognize_without_preprocessing(frame, width, height)
@@ -184,8 +184,8 @@ struct Reading {
 }
 
 impl CaptureOcr {
-    pub(crate) fn set_four_area_layout(&mut self, supported: bool) {
-        self.mode.four_area_layout = supported;
+    pub(crate) fn set_directx_layout(&mut self, supported: bool) {
+        self.mode.directx_layout = supported;
     }
 
     #[cfg(test)]
@@ -354,7 +354,7 @@ mod tests {
             grayscale: false,
             contrast_enhancement: false,
             binarize: false,
-            four_area_layout: false,
+            directx_layout: false,
             script: None,
         }
     }

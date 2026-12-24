@@ -1,4 +1,4 @@
-//! One reusable binding on the system DirectX provider. All WinRT calls stay
+//! Reuse one DirectX session and at most three shape-specific bindings. All WinRT calls stay
 //! on a single worker. The caller can retire the worker without a blocking join.
 use super::{NativeResult, OcrError, PpOcr, DETECTOR};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
@@ -18,9 +18,13 @@ use windows::{
     },
 };
 
-use crate::protocol::FOUR_AREA_FRAME as SOURCE;
-const SIZE: (usize, usize) = (1024, 160);
-const N: usize = SIZE.0 * SIZE.1;
+type Size = (usize, usize);
+
+const MAX_BINDINGS: usize = 3;
+
+fn supported(size: Size) -> bool {
+    matches!(size, (960, 128 | 160) | (1152, 160) | (1024, 160))
+}
 
 fn enough_memory() -> bool {
     use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
@@ -59,10 +63,12 @@ struct Binding {
     binding: LearningModelBinding,
     input: TensorFloat,
     output: HSTRING,
+    name: HSTRING,
+    size: Size,
 }
 
 impl Binding {
-    fn open() -> Option<Self> {
+    fn open(size: Size) -> Option<Self> {
         if !enough_memory() || !crate::engine_gpu_gate::discrete_gpu_present() {
             return None;
         }
@@ -95,26 +101,41 @@ impl Binding {
         if device.AdapterId().ok()? != id {
             return None;
         }
-        let binding = LearningModelBinding::CreateFromSession(&session).ok()?;
-        let input =
-            TensorFloat::CreateFromShapeArrayAndDataArray(&[1, 3, 160, 1024], &vec![0.; 3 * N])
-                .ok()?;
         let name = model.InputFeatures().ok()?.GetAt(0).ok()?.Name().ok()?;
         let output = model.OutputFeatures().ok()?.GetAt(0).ok()?.Name().ok()?;
+        Self::prepare(session, name, output, size)
+    }
+    fn prepare(
+        session: LearningModelSession,
+        name: HSTRING,
+        output: HSTRING,
+        size: Size,
+    ) -> Option<Self> {
+        if !enough_memory() || !supported(size) {
+            return None;
+        }
+        let binding = LearningModelBinding::CreateFromSession(&session).ok()?;
+        let zeros = vec![0.; 3 * size.0 * size.1];
+        let input = TensorFloat::CreateFromShapeArrayAndDataArray(
+            &[1, 3, size.1 as i64, size.0 as i64],
+            &zeros,
+        )
+        .ok()?;
         binding.Bind(&name, &input).ok()?;
-        let mut owner = Self {
+        let mut state = Self {
             session,
             binding,
             input,
             output,
+            name,
+            size,
         };
-        owner.run(&vec![0.; 3 * N])?;
-
-        Some(owner)
+        state.run(&zeros)?;
+        Some(state)
     }
-
     fn run(&mut self, data: &[f32]) -> Option<Vec<f32>> {
-        if data.len() != 3 * N {
+        let n = self.size.0 * self.size.1;
+        if data.len() != 3 * n {
             return None;
         }
         let native = self.input.cast::<ITensorNative>().ok()?;
@@ -145,12 +166,12 @@ impl Binding {
         let dims = output.Shape().ok()?;
         if dims.Size().ok()? != 4
             || dims.GetMany(0, &mut shape).ok()? != 4
-            || shape != [1, 1, 160, 1024]
+            || shape != [1, 1, self.size.1 as i64, self.size.0 as i64]
         {
             return None;
         }
-        let mut map = vec![0.; N];
-        if output.GetAsVectorView().ok()?.GetMany(0, &mut map).ok()? as usize != N
+        let mut map = vec![0.; n];
+        if output.GetAsVectorView().ok()?.GetMany(0, &mut map).ok()? as usize != n
             || !map.iter().all(|x| (0.0..=1.0).contains(x))
         {
             return None;
@@ -194,14 +215,20 @@ impl Drop for Apartment {
     }
 }
 
+enum Request {
+    Prepare(Size),
+    Detect(Size, Vec<f32>),
+}
+
 struct Lane {
-    tx: SyncSender<Vec<f32>>,
+    tx: SyncSender<Request>,
+    prepared: Vec<Size>,
     rx: Receiver<Vec<f32>>,
     pending: Option<Instant>,
 }
 impl Lane {
-    fn start() -> Option<Self> {
-        let (tx, requests) = sync_channel::<Vec<f32>>(1);
+    fn start(size: Size) -> Option<Self> {
+        let (tx, requests) = sync_channel::<Request>(1);
         let (responses, rx) = sync_channel(1);
         std::thread::Builder::new()
             .name("ocr-directx".into())
@@ -209,10 +236,29 @@ impl Lane {
                 let _lease = Lease::acquire(&HSTRING::from(r"Local\MeowcalSub.DirectX.Ocr.v1"))?;
                 unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.ok()?;
                 let _apt = Apartment;
-                let mut binding = Binding::open()?;
+                let mut bindings = vec![Binding::open(size)?];
                 responses.try_send(Vec::new()).ok()?;
-                for pixels in requests {
-                    responses.try_send(binding.run(&pixels)?).ok()?;
+                for request in requests {
+                    let reply = match request {
+                        Request::Prepare(shape) => {
+                            if bindings.len() >= MAX_BINDINGS {
+                                return None;
+                            }
+                            let first = bindings.first()?;
+                            bindings.push(Binding::prepare(
+                                first.session.clone(),
+                                first.name.clone(),
+                                first.output.clone(),
+                                shape,
+                            )?);
+                            Vec::new()
+                        }
+                        Request::Detect(shape, pixels) => bindings
+                            .iter_mut()
+                            .find(|b| b.size == shape)?
+                            .run(&pixels)?,
+                    };
+                    responses.try_send(reply).ok()?;
                 }
                 Some(())
             })
@@ -221,9 +267,10 @@ impl Lane {
             tx,
             rx,
             pending: Some(Instant::now()),
+            prepared: vec![size],
         })
     }
-    fn poll(&mut self) -> Option<bool> {
+    fn poll(&mut self, size: Size) -> Option<bool> {
         if let Some(t) = self.pending {
             match self.rx.try_recv() {
                 Ok(v) if v.is_empty() => self.pending = None,
@@ -233,13 +280,27 @@ impl Lane {
                 _ => return None,
             }
         }
+        if !self.prepared.contains(&size) {
+            if !supported(size) || self.prepared.len() >= MAX_BINDINGS {
+                return None;
+            }
+            self.tx.try_send(Request::Prepare(size)).ok()?;
+            self.pending = Some(Instant::now());
+            self.prepared.push(size);
+            return Some(false);
+        }
         Some(true)
     }
     fn detect(&mut self, shape: (usize, usize), data: &[f32]) -> Option<Vec<f32>> {
-        if shape != SIZE || data.len() != 3 * N {
+        if self.pending.is_some()
+            || !self.prepared.contains(&shape)
+            || data.len() != 3 * shape.0 * shape.1
+        {
             return None;
         }
-        self.tx.try_send(data.to_vec()).ok()?;
+        self.tx
+            .try_send(Request::Detect(shape, data.to_vec()))
+            .ok()?;
         self.rx.recv_timeout(Duration::from_millis(60)).ok()
     }
 }
@@ -268,7 +329,11 @@ impl Detector {
         width: u32,
         height: u32,
     ) -> Result<NativeResult, OcrError> {
-        let eligible = (width, height) == SOURCE && reader.pack.is_none() && reader.threads() == 4;
+        let size = super::detect::input_size(width as usize, height as usize).unwrap_or_default();
+        let eligible = crate::protocol::directx_frame(width, height)
+            && supported(size)
+            && reader.pack.is_none()
+            && reader.threads() == 4;
         let stable = std::mem::replace(&mut self.previous, eligible) && eligible;
         if !self.failed
             && (self.lane.is_some() || stable)
@@ -284,13 +349,13 @@ impl Detector {
             return reader.recognize_bgra(pixels, width, height);
         }
         if self.lane.is_none() {
-            self.lane = Lane::start();
+            self.lane = Lane::start(size);
             if self.lane.is_none() {
                 self.retire();
             }
             return reader.recognize_bgra(pixels, width, height);
         }
-        match self.lane.as_mut().and_then(Lane::poll) {
+        match self.lane.as_mut().and_then(|x| x.poll(size)) {
             Some(true) => {}
             Some(false) => return reader.recognize_bgra(pixels, width, height),
             None => {

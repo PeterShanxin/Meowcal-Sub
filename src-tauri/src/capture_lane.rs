@@ -346,35 +346,28 @@ pub(crate) async fn follow_areas(
     }
     // Count the actual physical crops, including lanes whose pixels are
     // unchanged this tick. Scans use their own copy of the unmodified mode.
-    let supported = next.len() == snapshot.areas.len()
-        && four_area_layout(next.iter().map(|lane| lane.physical));
+    let supported =
+        next.len() == snapshot.areas.len() && directx_layout(next.iter().map(|lane| lane.physical));
     for lane in &mut next {
-        lane.readings.set_four_area_layout(supported);
+        lane.readings.set_directx_layout(supported);
     }
     next
 }
 
-fn four_area_layout(mut crops: impl ExactSizeIterator<Item = CaptureRegion>) -> bool {
+fn directx_layout(mut crops: impl ExactSizeIterator<Item = CaptureRegion>) -> bool {
+    if crops.len() == 2 {
+        let [Some(a), Some(b)] = [crops.next(), crops.next()] else {
+            return false;
+        };
+        return meowcal_core::protocol::directx_pair(
+            (a.width as u32, a.height as u32),
+            (b.width as u32, b.height as u32),
+        );
+    }
     let (width, height) = meowcal_core::protocol::FOUR_AREA_FRAME;
     crops.len() == 4 && crops.all(|r| (r.width, r.height) == (width as i32, height as i32))
 }
 
 #[cfg(test)]
-mod layout_tests {
-    use super::*;
-
-    #[test]
-    fn four_area_layout_tracks_active_physical_crops_after_edits() {
-        let mut crops = [CaptureRegion::new(0, 0, 1024, 150); 6];
-        for n in 0..=6 {
-            assert_eq!(four_area_layout(crops[..n].iter().copied()), n == 4);
-        }
-        crops[2].height += 1;
-        assert!(!four_area_layout(crops[..4].iter().copied()));
-        crops[2].height -= 1;
-        crops[2].width -= 1;
-        assert!(!four_area_layout(crops[..4].iter().copied()));
-        crops[2].width += 1;
-        assert!(four_area_layout(crops[..4].iter().copied()));
-    }
-}
+#[path = "capture_lane_layout_tests.rs"]
+mod layout_tests;

@@ -133,8 +133,10 @@ subtitle band, match a subtitle file, or decide which text belongs on screen.
 The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
 requires explicit opt-in in the Sub 1 x64 OCR process. The App checks the
 physical crops of all active lanes after each layout change. Only a reader
-that advertises `ocrFourAreaDirectX` can receive the optional `fourAreaLayout`
-frame hint. The App checks CPU preference and GPU translation readiness
+that advertises `ocrLayoutDirectX` can receive the optional `directxLayout`
+frame hint. Only the exact mixed pair or four matching physical areas listed
+in the Core guide qualify. One session owns at most three bindings.
+The App checks CPU preference and GPU translation readiness
 again before writing the request. A scan never inherits the hint.
 RTen handles the first frame, changed sizes, preparation and failures. A
 worker timeout discards the binding. A late map cannot enter another frame.

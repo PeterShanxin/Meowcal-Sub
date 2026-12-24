@@ -16,7 +16,7 @@ pub(super) struct OcrLanguagesResult {
 impl HelloResult {
     pub(super) fn configure(&self, process: &mut super::Transport) {
         let supports = |name: &str| self.capabilities.iter().any(|c| c == name);
-        process.four_area_detector = supports(meowcal_core::protocol::FOUR_AREA_DETECTOR);
+        process.directx_detector = supports(meowcal_core::protocol::DIRECTX_DETECTOR);
         process.automatic_profile = supports("automaticProfile");
         process.install_activity = supports(meowcal_core::protocol::INSTALL_ACTIVITY_CAPABILITY);
     }
@@ -93,7 +93,7 @@ pub(super) struct Request {
     pub payload: Vec<u8>,
     pub cue_deadline: Option<CueDeadline>,
     // Keep this local until the receiving Core has completed hello.
-    pub four_area_layout: bool,
+    pub directx_layout: bool,
 }
 
 /// A completion's cue deadline and the timeout it was configured with, kept
@@ -110,7 +110,7 @@ impl From<serde_json::Value> for Request {
             params,
             payload: Vec::new(),
             cue_deadline: None,
-            four_area_layout: false,
+            directx_layout: false,
         }
     }
 }
@@ -156,7 +156,7 @@ impl Request {
             params: serde_json::json!(params),
             payload,
             cue_deadline: None,
-            four_area_layout: false,
+            directx_layout: false,
         })
     }
 }

@@ -10,6 +10,7 @@ fn a_disconnected_binding_falls_back_and_cannot_replay_a_map() {
             tx,
             rx,
             pending: None,
+            prepared: vec![(1024, 160)],
         }),
         previous: true,
         ..Default::default()
@@ -75,4 +76,51 @@ fn another_worker_can_take_the_slot_only_after_release() {
     assert!(!try_worker());
     drop(owner);
     assert!(try_worker());
+}
+
+#[test]
+fn a_new_binding_and_all_concurrent_reads_stay_on_cpu_until_the_ack() {
+    let (tx, requests) = sync_channel(1);
+    let (responses, rx) = sync_channel(1);
+    let mut lane = Lane {
+        tx,
+        rx,
+        pending: None,
+        prepared: vec![(960, 128)],
+    };
+    assert_eq!(lane.poll((960, 128)), Some(true));
+    assert_eq!(lane.poll((1152, 160)), Some(false));
+    assert!(matches!(
+        requests.try_recv(),
+        Ok(Request::Prepare((1152, 160)))
+    ));
+    assert_eq!(lane.poll((960, 128)), Some(false));
+    assert!(lane.detect((960, 128), &vec![0.; 3 * 960 * 128]).is_none());
+    assert!(requests.try_recv().is_err());
+    responses.try_send(Vec::new()).unwrap();
+    assert_eq!(lane.poll((1152, 160)), Some(true));
+    assert_eq!(lane.poll((960, 160)), Some(false));
+    assert!(matches!(
+        requests.try_recv(),
+        Ok(Request::Prepare((960, 160)))
+    ));
+    responses.try_send(Vec::new()).unwrap();
+    assert_eq!(lane.poll((960, 128)), Some(true));
+    assert_eq!(lane.poll((960, 160)), Some(true));
+    assert_eq!(lane.poll((1024, 160)), None);
+    assert!(requests.try_recv().is_err());
+}
+
+#[test]
+fn unexpected_maps_cannot_acknowledge_a_new_binding() {
+    let (tx, _requests) = sync_channel(1);
+    let (responses, rx) = sync_channel(1);
+    let mut lane = Lane {
+        tx,
+        rx,
+        pending: Some(Instant::now()),
+        prepared: vec![(960, 128)],
+    };
+    responses.try_send(vec![1.]).unwrap();
+    assert_eq!(lane.poll((960, 128)), None);
 }

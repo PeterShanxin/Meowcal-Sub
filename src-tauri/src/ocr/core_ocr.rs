@@ -22,7 +22,7 @@ fn pp_ocr_threads() -> u8 {
 #[derive(Clone, Copy)]
 enum FrameKind {
     General,
-    Subtitle { four_area_layout: bool },
+    Subtitle { directx_layout: bool },
 }
 
 /// A recognizer in Core's OCR process: Windows OCR for one language, or the
@@ -121,13 +121,13 @@ impl CoreOcr {
         image_data: &[u8],
         width: u32,
         height: u32,
-        four_area_layout: bool,
+        directx_layout: bool,
     ) -> Result<OcrResult, OcrError> {
         self.recognize_unprocessed(
             image_data,
             width,
             height,
-            FrameKind::Subtitle { four_area_layout },
+            FrameKind::Subtitle { directx_layout },
         )
         .await
     }
@@ -206,7 +206,7 @@ impl CoreOcr {
             matches!(
                 kind,
                 FrameKind::Subtitle {
-                    four_area_layout: true
+                    directx_layout: true
                 }
             ),
         )

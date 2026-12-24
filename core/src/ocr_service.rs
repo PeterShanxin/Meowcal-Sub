@@ -125,7 +125,7 @@ struct Frame {
     max_threads: Option<u8>,
     #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
     #[serde(default)]
-    four_area_layout: bool,
+    directx_layout: bool,
     width: u32,
     height: u32,
     stride: u32,
@@ -180,11 +180,11 @@ fn validate_options(
 impl Frame {
     #[cfg(all(feature = "ppocr", windows, target_arch = "x86_64"))]
     fn allows_directx(&self) -> bool {
-        self.four_area_layout
+        self.directx_layout
             && self.engine == Engine::PpOcrV6
             && self.recognizer.is_none()
             && self.max_threads == Some(4)
-            && (self.width, self.height) == crate::protocol::FOUR_AREA_FRAME
+            && crate::protocol::directx_frame(self.width, self.height)
     }
 
     /// How long the worker may hold this frame. Windows OCR enforces
@@ -241,7 +241,7 @@ impl OcrService {
         }
         if let Some(worker) = Arc::get_mut(&mut self.worker).and_then(|m| m.get_mut().ok()) {
             worker.directx = Some(crate::ocr::Detector::default());
-            capabilities.push(crate::protocol::FOUR_AREA_DETECTOR);
+            capabilities.push(crate::protocol::DIRECTX_DETECTOR);
         }
         capabilities
     }

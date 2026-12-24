@@ -114,55 +114,54 @@ pub(crate) fn live_ocr_pid() -> Option<u32> {
 pub async fn ocr_recognize(
     params: OcrRecognizeParams,
     payload: Vec<u8>,
-    four_area_layout: bool,
+    directx_layout: bool,
 ) -> Result<OcrRecognizeResult, String> {
     let timeout = Duration::from_millis(params.timeout_ms.min(30_000) + 2_000);
-    let request = frame_request(params, payload, four_area_layout)?;
+    let request = frame_request(params, payload, directx_layout)?;
     call_async(&OCR, "ocrRecognizeBgra", request, timeout, None, false).await
 }
 
 fn frame_request(
     params: OcrRecognizeParams,
     payload: Vec<u8>,
-    four_area_layout: bool,
+    directx_layout: bool,
 ) -> Result<Request, String> {
-    let eligible = four_area_layout
+    let eligible = directx_layout
         && params.engine == meowcal_core::ocr::Engine::PpOcrV6
         && params.recognizer.is_none()
         && params.max_threads == Some(4)
-        && (params.width, params.height) == meowcal_core::protocol::FOUR_AREA_FRAME;
+        && meowcal_core::protocol::directx_frame(params.width, params.height);
     let mut request = Request::ocr(params, payload)?;
-    request.four_area_layout = eligible;
+    request.directx_layout = eligible;
     Ok(request)
 }
 
 /// Recheck the reader and the current translation state after queueing.
 /// Older Core versions reject unknown frame fields.
 pub(super) fn route(mut request: Request, process: &super::Transport) -> Request {
-    if request.four_area_layout
-        && process.four_area_detector
+    if request.directx_layout
+        && process.directx_detector
         && !process.cpu_only
         && !super::recovery::cpu_locked()
         && !super::recovering()
         && super::cached_status()
             .is_some_and(|s| s.ready && !s.cpu_locked && s.acceleration.as_deref() == Some("gpu"))
     {
-        request.params["fourAreaLayout"] = true.into();
+        request.params["directxLayout"] = true.into();
     }
     request
 }
 
 #[cfg(test)]
 #[test]
-fn four_area_layout_is_sent_only_to_a_capable_reader_beside_gpu_translation() -> Result<(), String>
-{
+fn directx_layout_is_sent_only_to_a_capable_reader_beside_gpu_translation() -> Result<(), String> {
     use crate::core_client::{
         readiness, readiness_tests::ready_test_status, tests::hold_readiness,
         transport::tests::fixture, HelloResult, OcrRecognizeParams,
     };
     let _readiness = hold_readiness();
     let previous = readiness::CACHE.lock().unwrap().status.take();
-    for (capable, cpu, four, backend, ready, locked, enabled) in [
+    for (capable, cpu, layout, backend, ready, locked, enabled) in [
         (false, false, true, "gpu", true, false, false),
         (true, false, true, "gpu", true, false, true),
         (true, false, false, "gpu", true, false, false),
@@ -178,7 +177,7 @@ fn four_area_layout_is_sent_only_to_a_capable_reader_beside_gpu_translation() ->
             version: super::CORE_VERSION.into(),
             api: super::API_VERSION,
             capabilities: if capable {
-                vec![meowcal_core::protocol::FOUR_AREA_DETECTOR.into()]
+                vec![meowcal_core::protocol::DIRECTX_DETECTOR.into()]
             } else {
                 vec![]
             },
@@ -193,10 +192,10 @@ fn four_area_layout_is_sent_only_to_a_capable_reader_beside_gpu_translation() ->
             timeout_ms: 1000,
             ..Default::default()
         };
-        let request = frame_request(params, vec![7; 4096 * 150], four)?;
+        let request = frame_request(params, vec![7; 4096 * 150], layout)?;
         let mut expected = request.params.clone();
         if enabled {
-            expected["fourAreaLayout"] = true.into();
+            expected["directxLayout"] = true.into();
         }
         readiness::CACHE.lock().unwrap().status = Some(super::CoreStatus {
             ready,

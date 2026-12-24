@@ -35,7 +35,7 @@ fn deadline_unblocks_a_writer_when_core_does_not_read() -> Result<(), String> {
                 params: json!({}),
                 payload: vec![0; 2 * 1024 * 1024],
                 cue_deadline: None,
-                four_area_layout: false,
+                directx_layout: false,
             },
             Duration::from_millis(150),
             None,

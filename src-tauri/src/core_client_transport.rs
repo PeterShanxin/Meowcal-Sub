@@ -35,7 +35,7 @@ pub(super) struct Transport {
     diagnostics: Option<std::thread::JoinHandle<()>>,
     /// The CPU preference at process launch.
     pub(super) cpu_only: bool,
-    pub(super) four_area_detector: bool,
+    pub(super) directx_detector: bool,
     pub(super) automatic_profile: bool,
     pub(super) install_activity: bool,
     #[cfg(test)]
@@ -147,7 +147,7 @@ impl Transport {
             kill_switch,
             diagnostics: Some(diagnostics),
             cpu_only: false,
-            four_area_detector: false,
+            directx_detector: false,
             automatic_profile: false,
             install_activity: false,
             #[cfg(test)]
