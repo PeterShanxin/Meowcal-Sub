@@ -5,12 +5,7 @@ import { customElement, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
-import {
-  describeError,
-  errorMessage,
-  type MessageAction,
-  type MessagePresentation,
-} from "./error-copy";
+import { describeError, type MessageAction, type MessagePresentation } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
@@ -209,7 +204,7 @@ export class MeowcalApp extends LitElement {
         this.requestUpdate();
       },
       onHintAcknowledged: () => this.requestUpdate(),
-      onError: (error) => this.controller.publish({ error: errorMessage(error) }),
+      onError: (error) => this.controller.publish({ error }),
       onStartSaved: () => void this.controller.start("last"),
       onChooseFinding: (event) => this.chooseFinding(event),
       onReport: () => this.showFeedback(true),

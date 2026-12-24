@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { t } from "../i18n";
 import "../styles/settings-recovery.css";
 import type { UiSnapshot } from "./contracts";
+import { errorMessage } from "./error-copy";
 import { icon } from "./icons";
 import { DISMISSED_KEY, pendingSettingsRecovery, recoveryText } from "./settings-recovery-state";
 
@@ -9,7 +10,7 @@ import { DISMISSED_KEY, pendingSettingsRecovery, recoveryText } from "./settings
 export function renderSettingsRecovery(
   snapshot: UiSnapshot,
   onClose: () => void,
-  onError: (error: unknown) => void,
+  onError: (error: string) => void,
 ): TemplateResult | typeof nothing {
   const recovery = pendingSettingsRecovery(snapshot);
   if (!recovery) return nothing;
@@ -24,7 +25,7 @@ export function renderSettingsRecovery(
     html`<button
       type="button"
       class="secondary-button compact"
-      @click=${() => void action().catch(onError)}
+      @click=${() => void action().catch((error) => onError(errorMessage(error)))}
     >
       ${label}
     </button>`;

@@ -43,7 +43,7 @@ interface HomeActions {
   onInstallReader(): void;
   onDismissReader(): void;
   onHintAcknowledged(): void;
-  onError(error: unknown): void;
+  onError(error: string): void;
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
