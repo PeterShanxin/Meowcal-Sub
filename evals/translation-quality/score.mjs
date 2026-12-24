@@ -16,7 +16,11 @@ const extra = ["everyday", "idiom", "numbers", "negation", "fragment"];
 export function check(condition, message) {
   if (!condition) throw new Error(message);
 }
-const normalize = (text) => text.normalize("NFKC").replace(/\s/g, "");
+const normalize = (text) =>
+  text
+    .normalize("NFKC")
+    .replace(/\s/g, "")
+    .replace(/(?<=\d),(?=\d{3}(?!\d))/g, "");
 const traditional =
   /[這個們來說話聽見會還沒嗎請謝對別讓過當裡裏後發現時點鐘錢車門開關東買賣學長師爺媽愛電腦機麵飯飲體頭髮書寫讀氣風雲動場邊樓實應該給從為與無帶將進離經辦麼樣誰處間問題轉錯認識龍貓魚馬鳥臺萬億圓隻張兩幾覺遠達遲總緊準備傳遞燈熱燙湯傘傢債價駛員專區號醫藥術聲響歡樂廣險壞賬賽贏輸結續終網線試驗證護權許變換調單獨親輕靜壓掃盡夠餓飽飄藍綠紅黃]/u;
 const foreign =

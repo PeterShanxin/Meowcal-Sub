@@ -40,6 +40,9 @@ test("flag script, copied source and explanations", () => {
 test("check required groups, forbidden words and length", () => {
   assert.deepEqual(flags(rows[17], "船六点一刻开。"), []);
   assert.deepEqual(flags(rows[17], "六点开。"), ["require"]);
+  assert.deepEqual(flags(rows[17], "渡轮六点十五分开。"), []);
+  assert.deepEqual(flags(rows[76], "每人1,200日元。"), []);
+  assert.deepEqual(flags(rows[76], "每人120日元。"), ["require"]);
   assert.deepEqual(flags(rows[8], "你躲过了子弹"), ["forbid"]);
   assert.deepEqual(flags(rows[0], "啊".repeat(24)), []);
   assert.deepEqual(flags(rows[0], "啊".repeat(25)), ["length"]);

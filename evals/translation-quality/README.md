@@ -17,7 +17,8 @@ Each ID identifies one source cue. Context gives the preceding cue where useful.
 The reference and optional alternate are examples. In `require`, match at least
 one substring per comma-separated group. A pipe separates alternatives.
 `forbid` lists excluded substrings separated by pipes. `max` counts characters
-including punctuation after Unicode NFKC normalization and whitespace removal.
+including punctuation after Unicode NFKC normalization and removal of whitespace
+and thousands separators.
 
 From this directory with Node 24, use fresh paths outside Git.
 

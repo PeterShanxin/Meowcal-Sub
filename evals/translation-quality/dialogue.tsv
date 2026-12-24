@@ -6,29 +6,29 @@ en04	en	everyday		Save me a corner piece.	给我留块带角的。				24
 en05	en	everyday		The kettle's still warm.	壶还是温的。				24
 en06	en	everyday		I left the laundry on the roof.	我把衣服晾楼顶了。				24
 en07	en	idiom		We're cutting it close.	时间有点紧啊。	咱们得抓紧了。			24
-en08	en	idiom		That excuse won't fly here.	这借口在这儿行不通。		不	飞	24
-en09	en	idiom		You really dodged a bullet there.	你可算躲过一劫。		躲	子弹	24
-en10	en	idiom		Quit throwing me under the bus.	别老拿我当替罪羊。	别把锅甩给我。	别	公交车	24
-en11	en	idiom		I'm still on the fence about moving.	搬不搬家，我还没想好。		没	围栏	24
+en08	en	idiom		That excuse won't fly here.	这借口在这儿行不通。		不|没	飞	24
+en09	en	idiom		You really dodged a bullet there.	你可算躲过一劫。		躲|逃|险|幸	子弹	24
+en10	en	idiom		Quit throwing me under the bus.	别老拿我当替罪羊。	别把锅甩给我。	别|不要|少	公交车	24
+en11	en	idiom		I'm still on the fence about moving.	搬不搬家，我还没想好。		没|犹豫|不定|纠结|不好	围栏	24
 en12	en	idiom		That new drummer's got chops.	新来的鼓手真有两下子。			排骨	24
-en13	en	address		Mina, your ride's here.	米娜，来接你的车到了。		米娜		24
+en13	en	address		Mina, your ride's here.	米娜，来接你的车到了。		米娜|蜜娜|咪娜		24
 en14	en	address		Ask Dr. Lin about the swelling.	问问林医生，这肿是怎么回事。		林,医生|大夫		24
 en15	en	address		Aunt May, can I borrow your ladder?	梅姨，梯子能借我用一下吗？		梅,姨|阿姨		24
-en16	en	address		Call me Jo, please.	叫我乔就好。		乔		24
-en17	en	address		Captain Reed, we're drifting!	里德船长，船在往外漂！		里德,船长		24
-en18	en	numbers		The ferry leaves at 6:15.	渡轮6点15分出发。	船六点一刻开。	6|六,15|一刻		24
+en16	en	address		Call me Jo, please.	叫我乔就好。		乔|裘		24
+en17	en	address		Captain Reed, we're drifting!	里德船长，船在往外漂！		里德|瑞德,船长		24
+en18	en	numbers		The ferry leaves at 6:15.	渡轮6点15分出发。	船六点一刻开。	6|六,15|十五|一刻		24
 en19	en	numbers		That's $18 each, including tax.	含税每人18美元。		18|十八,美元|美金		24
 en20	en	numbers		Give me half a minute.	等我半分钟。		半分钟|30秒|三十秒		24
 en21	en	numbers		We need 3 more chairs.	还差3把椅子。		3|三		24
 en22	en	numbers		Room 204 is upstairs.	204号房在楼上。		204|二零四		24
 en23	en	numbers		It took 2 hours and 5 minutes.	花了2小时5分钟。		2|两|二,5|五		24
 en24	en	negation		I didn't say you stole it.	我没说是你偷的。		没|不		24
-en25	en	negation		It's not that I don't trust you.	我不是不信你。		不是,不信		24
+en25	en	negation		It's not that I don't trust you.	我不是不信你。		不是|并非,不信|不相信|信不过		24
 en26	en	negation		Nobody left without a ticket.	大家都是拿了票才走的。	走的时候，人人都有票。	票		24
 en27	en	negation		We can't just do nothing.	咱们总不能什么都不做吧。		不能|不行		24
 en28	en	negation		Don't let the soup boil over.	别让汤溢出来。		别|不要		24
 en29	en	negation		I never said it was free.	我可没说过不要钱。		没|不		24
-en30	en	politeness		Would you mind holding the lift?	能麻烦您等一下，别关电梯门吗？		麻烦|请|能		24
+en30	en	politeness		Would you mind holding the lift?	能麻烦您等一下，别关电梯门吗？		麻烦|请|能|介意		24
 en31	en	politeness		Move your bag, will you?	把包挪开，行吗？				24
 en32	en	politeness		After you, sir.	先生，您先请。		先生,请|您		24
 en33	en	politeness		Hand it over. Now.	交出来，马上！				24
@@ -36,7 +36,7 @@ en34	en	politeness		Sorry to keep you waiting, ma'am.	女士，抱歉让您久�
 en35	en	question		You locked the back door, right?	后门锁了吧？		吧|吗|？		24
 en36	en	question		Who else knew about the tunnel?	还有谁知道那条地道？		谁		24
 en37	en	question		Wait, it's Thursday already?	等等，今天都周四了？		周四|星期四|礼拜四		24
-en38	en	question		What if the ice cracks?	冰裂了怎么办？		怎么办|咋办		24
+en38	en	question		What if the ice cracks?	冰裂了怎么办？		怎么|咋|万一|要是|如果		24
 en39	en	question		You're coming too, aren't you?	你也去，对吧？		吧|吗|？		24
 en40	en	fragment		By the time we got there…	等我们赶到的时候……				24
 en41	en	fragment	By the time we got there…	…the lights were already out.	……灯早就灭了。				24
@@ -53,12 +53,12 @@ en51	en	ocr		l left my coat on the bus.	我把外套落公交车上了。				24
 en52	en	ocr		Can you hear rne?	你听得见我吗？		听		24
 en53	en	ocr		The gate cIoses at 9.	大门9点关。		9|九		24
 en54	en	ocr		We'r e out of milk.	牛奶喝完了。	没牛奶了。			24
-en55	en	ocr		P1ease sit down.	请坐。		坐		24
+en55	en	ocr		P1ease sit down.	请坐。		坐|座		24
 en56	en	sign		Staff entrance only	员工专用入口		员工|职员		12
 en57	en	sign		Wet paint	油漆未干		漆		12
 en58	en	sign		Tickets sold upstairs	楼上售票		楼上,票		12
 en59	en	sign		No bikes beyond this point	自行车禁止通行		禁止|不准|勿|不得		12
-en60	en	sign		Lift out of service	电梯暂停使用		电梯,停|坏|故障		12
+en60	en	sign		Lift out of service	电梯暂停使用		电梯,停|坏|故障|修		12
 ja01	ja	everyday		靴、玄関にそろえといて。	鞋在门口摆整齐点。				24
 ja02	ja	everyday		この傘、骨が一本折れてる。	这把伞断了一根伞骨。				24
 ja03	ja	everyday		帰りに豆腐買ってきて。	回来时买块豆腐。		豆腐		24
@@ -75,15 +75,15 @@ ja13	ja	address		田中先生、質問があります。	田中老师，我有�
 ja14	ja	address		お兄ちゃん、置いてかないで。	哥，别丢下我！		哥,别|不要		24
 ja15	ja	address		山本課長、資料はこちらです。	山本课长，资料在这儿。		山本,课长|科长		24
 ja16	ja	numbers		あと五分で着くよ。	再过五分钟就到。		五|5		24
-ja17	ja	numbers		一人千二百円です。	每人1200日元。		1200|一千二百,日元|日圆		24
-ja18	ja	numbers		七時半に駅前でね。	七点半，车站门口见。		七|7,半		24
+ja17	ja	numbers		一人千二百円です。	每人1200日元。		1200|一千二|一千两百,日元|日圆		24
+ja18	ja	numbers		七時半に駅前でね。	七点半，车站门口见。		七|7,半|30|三十		24
 ja19	ja	numbers		三階の奥にあります。	在三楼最里面。		三|3		24
 ja20	ja	numbers		二枚で四百円だよ。	两张一共400日元。		两|二|2,400|四百,日元|日圆		24
-ja21	ja	negation		行きたくないわけじゃない。	我也不是不想去。		不是,不想		24
+ja21	ja	negation		行きたくないわけじゃない。	我也不是不想去。		不是|并非,不想|不愿		24
 ja22	ja	negation		まだ誰も来てない。	还没人来呢。		没		24
-ja23	ja	negation		ここで待たなくてもいいよ。	你不用在这儿等。		不用|不必		24
+ja23	ja	negation		ここで待たなくてもいいよ。	你不用在这儿等。		不用|不必|没必要|无需		24
 ja24	ja	negation		鍵を忘れないでね。	别忘了带钥匙。		别|不要		24
-ja25	ja	negation		食べられないことはないけど。	倒也不是不能吃。		不是,不能		24
+ja25	ja	negation		食べられないことはないけど。	倒也不是不能吃。		不是|并非|也能,不能|不了|能吃		24
 ja26	ja	subject	妹にチケット渡した？	もう渡したよ。	已经给她了。				24
 ja27	ja	subject	赤ちゃん、起きた？	まだ寝てる。	还睡着呢。				24
 ja28	ja	subject	今、電話できる？	後でかけ直すね。	我待会儿再打给你。				24
@@ -96,7 +96,7 @@ ja34	ja	politeness		座れよ、空いてるから。	坐吧，这儿空着呢�
 ja35	ja	politeness		お手数をおかけしました。	给您添麻烦了。	麻烦您了。			24
 ja36	ja	question		もう帰るの？	这就回去了？				24
 ja37	ja	question		明日も来るよね？	明天你也来吧？		吧|吗|？		24
-ja38	ja	question		何で黙ってるのさ。	你怎么不说话啊？		怎么|为什么		24
+ja38	ja	question		何で黙ってるのさ。	你怎么不说话啊？		怎么|为什么|为何|为啥|干嘛|干吗		24
 ja39	ja	question		こっちのほうが安いんじゃない？	这边不是更便宜吗？	这边更便宜吧？			24
 ja40	ja	question		雨、やんだかな。	雨停了没啊？	不知道雨停了没有。			24
 ja41	ja	fragment		駅に着いたら、	到了车站，				24
@@ -110,7 +110,7 @@ ja48	ja	interjection		ふう、間に合った。	呼，赶上了。				16
 ja49	ja	interjection		げっ、また停電かよ。	天哪，又停电了？				16
 ja50	ja	interjection		へえ、手作りなんだ。	哇，原来是自己做的啊。				16
 ja51	ja	ocr		明日 は休みだよ。	明天放假。		明天		24
-ja52	ja	ocr		ここに座っ て。	坐这儿。		坐		24
+ja52	ja	ocr		ここに座っ て。	坐这儿。		坐|座		24
 ja53	ja	ocr		バスが来たょ。	公交车来了。		车		24
 ja54	ja	ocr		お茶を飲もぅ。	喝点茶吧。		茶		24
 ja55	ja	ocr		もう帰ろう。。	咱们回去吧。		回		24
@@ -128,21 +128,21 @@ ko06	ko	idiom		그 사람은 발이 참 넓어.	那人路子真广。	那人认�
 ko07	ko	idiom		입이 무거운 친구야.	我这朋友嘴可严了。	他这人能保守秘密。			24
 ko08	ko	idiom		나 오늘 완전 멘붕이야.	我今天彻底崩溃了。				24
 ko09	ko	idiom		걔는 또 김칫국부터 마시네.	那家伙又在做美梦了。	他又高兴得太早了。		泡菜	24
-ko10	ko	idiom		이번엔 내가 한턱 쏠게.	这回我请客。		请|买单		24
-ko11	ko	address		민수야, 문 좀 닫아 줘.	民洙，帮忙关下门。		民洙|敏秀		24
-ko12	ko	address		지영 씨, 여기 앉으세요.	智英，请坐这儿。		智英|智瑛		24
+ko10	ko	idiom		이번엔 내가 한턱 쏠게.	这回我请客。		请|买单|埋单|做东		24
+ko11	ko	address		민수야, 문 좀 닫아 줘.	民洙，帮忙关下门。		民洙|敏秀|民秀|敏洙|珉秀|旻秀|珉洙|旻洙		24
+ko12	ko	address		지영 씨, 여기 앉으세요.	智英，请坐这儿。		智英|智瑛|志英|志永|智荣|智映|知英		24
 ko13	ko	address		엄마, 나 왔어.	妈，我回来了。		妈		24
 ko14	ko	address		김 선생님, 잠깐만요.	金老师，请等一下。		金,老师		24
 ko15	ko	address		누나, 나도 같이 갈래.	姐，我也想一起去。		姐		24
-ko16	ko	numbers		커피 두 잔에 육천 원이에요.	两杯咖啡6000韩元。		两|二|2,6000|六千,韩元		24
-ko17	ko	numbers		열 시 반에 만나자.	十点半见。		十|10,半		24
+ko16	ko	numbers		커피 두 잔에 육천 원이에요.	两杯咖啡6000韩元。		两|二|2,6000|六千|6千,韩元|韩币		24
+ko17	ko	numbers		열 시 반에 만나자.	十点半见。		十|10,半|30|三十		24
 ko18	ko	numbers		딱 삼 분만 기다려 줘.	就等我三分钟。		三|3		24
 ko19	ko	numbers		오 층에서 내려요.	到五楼就下电梯。		五|5		24
-ko20	ko	numbers		한 개에 천오백 원이야.	一个1500韩元。		1500|一千五百,韩元		24
-ko21	ko	negation		싫은 건 아니야.	倒也不是不喜欢。		不是,不喜欢		24
+ko20	ko	numbers		한 개에 천오백 원이야.	一个1500韩元。		1500|一千五,韩元|韩币		24
+ko21	ko	negation		싫은 건 아니야.	倒也不是不喜欢。		不是|并非|不|没,喜欢|讨厌|反感|愿意		24
 ko22	ko	negation		아직 안 먹었어.	还没吃呢。		没		24
-ko23	ko	negation		거기 들어가면 안 돼.	那儿不能进去。		不能|别|不许|禁止		24
-ko24	ko	negation		못 갈 건 없지.	倒也不是不能去。		不是,不能		24
+ko23	ko	negation		거기 들어가면 안 돼.	那儿不能进去。		不能|别|不许|禁止|不可|不行|不准		24
+ko24	ko	negation		못 갈 건 없지.	倒也不是不能去。		不是|没什么|没有|也能|并非,不能|不了|能去		24
 ko25	ko	negation		아무도 전화 안 했어.	没人打过电话。		没|无人		24
 ko26	ko	subject	편지는 어떻게 했어?	벌써 보냈어.	已经寄出去了。				24
 ko27	ko	subject	언니 왔어?	아직 안 왔어.	她还没来。				24
@@ -155,7 +155,7 @@ ko33	ko	politeness		먼저 들어가세요.	您先进去吧。		您|请		24
 ko34	ko	politeness		이거 좀 봐 봐.	你看看这个。				24
 ko35	ko	politeness		도와주셔서 감사합니다.	谢谢您帮忙。		谢谢|感谢		24
 ko36	ko	question		너도 갈 거지?	你也去吧？		吧|吗|？		24
-ko37	ko	question		왜 나만 빼고 갔어?	怎么就撇下我一个人走了？		为什么|怎么|干吗		24
+ko37	ko	question		왜 나만 빼고 갔어?	怎么就撇下我一个人走了？		为什么|怎么|干吗|干嘛|为啥|凭什么		24
 ko38	ko	question		벌써 끝난 거야?	这就结束了？				24
 ko39	ko	question		비가 그쳤나?	雨停了没？				24
 ko40	ko	question		여기가 맞죠?	是这儿吧？		吧|吗|？		24
