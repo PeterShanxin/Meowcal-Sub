@@ -1026,6 +1026,23 @@ test("a new session cancels the notice and its delayed hide", async ({ page }) =
   ).toEqual([]);
 });
 
+test("a new session cancels a pending display reselection", async ({ page }) => {
+  await openOverlay(page);
+  await loseDisplay(page);
+  await page.evaluate(() => {
+    window.hideNotice = () => new Promise((resolve) => (window.finishHide = resolve));
+  });
+  await page.locator("#display-notice button").first().click();
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", true);
+    window.overlayTest.start(2);
+    window.finishHide();
+  });
+  expect(
+    await page.evaluate(() => window.overlayTest.events.some((e) => e.name === "display-reselect")),
+  ).toBe(false);
+});
+
 test("an Exit already in progress suppresses the display notice", async ({ page }) => {
   await openOverlay(page);
   await page.getByRole("button", { name: "Exit translation", exact: true }).click();

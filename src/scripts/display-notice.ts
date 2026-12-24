@@ -14,6 +14,7 @@ export async function setupDisplayNotice(
   const select = notice.querySelector("button")!;
   const dismiss = notice.querySelector<HTMLButtonElement>(".dismiss")!;
   const bridge = window.TauriBridge;
+  let generation = 0;
   let stopped: number | undefined;
   let active: number | undefined;
   let monitor: ShortcutMonitor | undefined;
@@ -30,10 +31,12 @@ export async function setupDisplayNotice(
     const sessionId = active;
     if (!sessionId) return;
     const target = monitor;
+    const closing = generation;
     reset();
     try {
       await bridge.invoke("set_display_notice", { sessionId, visible: false });
-      if (reselect && target) await bridge.event.emit("display-reselect", target);
+      if (reselect && target && closing === generation)
+        await bridge.event.emit("display-reselect", target);
     } catch (error) {
       console.warn("Could not dismiss display notice", error);
     }
@@ -86,6 +89,7 @@ export async function setupDisplayNotice(
   });
   return {
     visibility(sessionId?: number) {
+      generation++;
       reset();
       document.body.classList.remove("display-stopped");
       stopped = sessionId;
