@@ -15,8 +15,11 @@ export class IslandRecovery {
 
   update(state: RecoveryEvent["state"], render: () => void) {
     if (state === this.state) return;
+    // A retry keeps the failure on screen until the retry itself is worth a notice.
+    const failed = state === "engine_recovering" && this.kind === "engineStopped";
     this.reset();
     this.state = state;
+    if (failed) this.kind = "engineStopped";
     if (state === "engine_recovery_failed") this.kind = "engineStopped";
     if (state === "engine_recovering")
       this.timer = setTimeout(() => {

@@ -52,6 +52,24 @@ describe("translation island", () => {
     }
   });
 
+  it("keeps the stopped notice until a retry is long enough to show", () => {
+    vi.useFakeTimers();
+    try {
+      const island = started();
+      const render = vi.fn();
+      island.engine({ sessionId: 1, state: "engine_recovery_failed" }, render);
+      island.engine({ sessionId: 1, state: "engine_recovering" }, render);
+      vi.advanceTimersByTime(999);
+      expect(island.view(999).kind).toBe("engineStopped");
+      vi.advanceTimersByTime(1);
+      expect(island.view(1000, true).kind).toBe("recovering");
+      island.engine({ sessionId: 1, state: "ready" }, render);
+      expect(island.view(1001).kind).toBe("waiting");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("cancels a blip and ignores recovery from a replaced session", () => {
     vi.useFakeTimers();
     try {
