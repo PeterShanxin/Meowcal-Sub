@@ -26,7 +26,7 @@ it("says what is not saved and whether it works meanwhile", () => {
   expect(unsavedMessage(names, false)).toBe("Not saved: Text size and Background.");
   previewUiLanguage("zh-CN");
   expect(unsavedMessage(names, true)).toBe(
-    "没存上：文字大小和背景。这次照常能用，关掉妙影后可能变回去。",
+    "未保存：文字大小和背景。本次仍然生效，关闭妙影后可能恢复原设置。",
   );
   expect(unsavedMessage([], false)).toBe("更改尚未保存，请重试。");
 });

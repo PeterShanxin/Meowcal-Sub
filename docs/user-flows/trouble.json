@@ -518,7 +518,7 @@
       },
       "note": {
         "en": "The message names the change. The new value is in use now, and translation starts with it, but it can be gone after the app closes. If the settings file was locked when the app started, only opening the app again helps.",
-        "zh": "提示会写出是哪一项没存上。新值现在就能用，翻译也照常，只是关掉应用后可能变回去。如果启动时设置文件正被占用，只有重启应用才行。"
+        "zh": "提示会列出未保存的设置。新值立即生效，翻译可以正常开始，但关闭应用后可能恢复原设置。如果启动时设置文件正被占用，需要重启应用。"
       },
       "shot": "app",
       "code": ["src/ui/settings-writer.ts", "src-tauri/src/config_save.rs"]

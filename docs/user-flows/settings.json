@@ -330,7 +330,7 @@
       },
       "note": {
         "en": "The message names each setting that is not saved. Shortcuts, statistics and the cloud AI key have their own message. The app uses the change until it closes. After that, the change may be gone.",
-        "zh": "提示写明是哪一项没存上。快捷键、使用统计和云 AI 密钥有各自的提示。改过的设置这次照常用，关掉应用后可能就没了。"
+        "zh": "提示会列出未保存的设置。快捷键、使用统计和云 AI 密钥有各自的提示。改动本次仍然生效，关闭应用后可能恢复原设置。"
       },
       "shot": "app",
       "code": ["src/ui/settings-writer.ts", "src/ui/unsaved-settings.ts"]
@@ -344,7 +344,7 @@
       },
       "note": {
         "en": "Every start saves the settings again. If that still fails, translation uses the settings on the screen, and the message stays on Home. A new subtitle area that is not saved is named too.",
-        "zh": "每次开始翻译都会再存一次设置。还是存不下来，就按画面上的设置翻译，首页继续留着提示。新框的字幕区域没存上，也会写出来。"
+        "zh": "每次开始翻译都会重新保存设置。仍然失败时，按当前显示的设置翻译，首页保留提示。新选的字幕区域未保存时，也会列出。"
       },
       "shot": "app",
       "code": ["src/ui/settings-writer.ts", "src-tauri/src/settings_service.rs"]

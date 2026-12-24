@@ -57,7 +57,7 @@ test("an unsaved language remains explicit and can be retried", async ({ page })
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("combobox", { name: "App language", exact: true }).selectOption("zh-CN");
-  await expect(page.getByRole("alert")).toContainText("没存上：界面语言。");
+  await expect(page.getByRole("alert")).toContainText("未保存：界面语言。");
   expect(backend.stored().uiLanguage).toBe("en");
   backend.allowSave();
   await page.getByRole("button", { name: "重新保存" }).click();
