@@ -67,7 +67,9 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   const stored = await open(page);
   const cloud = page.getByRole("switch", { name: /Improve name recognition with cloud AI/ });
   await expect(cloud).not.toBeChecked();
-  await expect(page.getByText(/When enabled with a saved API key/)).toBeVisible();
+  await expect(
+    page.getByText(/With a saved key, sends recent text to your provider/),
+  ).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Provider" })).toHaveCount(0);
 
   await cloud.check();

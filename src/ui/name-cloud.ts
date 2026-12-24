@@ -199,10 +199,7 @@ export class NameCloud extends LitElement {
       .filter(Boolean)
       .join(" ");
     return html`<form class="list-row name-cloud-key" @submit=${this.saveKey}>
-      <span
-        ><label for="name-cloud-key"><strong>${label}</strong></label>
-        ${missing ? html`<small id="name-cloud-key-hint">${hint}</small>` : nothing}</span
-      >
+      <label for="name-cloud-key"><strong>${label}</strong></label>
       <span class="row-end">
         <input
           id="name-cloud-key"
@@ -223,6 +220,7 @@ export class NameCloud extends LitElement {
           ${t("Save")}
         </button>
       </span>
+      ${missing ? html`<small id="name-cloud-key-hint">${hint}</small>` : nothing}
       ${
         this.keyFailed
           ? html`<small id="name-cloud-key-error" role="alert"
