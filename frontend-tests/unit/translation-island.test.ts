@@ -42,6 +42,14 @@ describe("translation island", () => {
     island.start(session, 7501);
     expect(island.view(7502).kind).toBe("hidden");
   });
+  it("keeps the replacement session visible when an old preparation arrives", () => {
+    const island = started();
+    island.replace({ ...session, sessionId: 2 });
+    island.prepare("one", 1);
+    island.fail("one", "late");
+    expect(island.view(2).kind).toBe("waiting");
+  });
+
   it("a direct start replaces a pending notice while a stale prepared start cannot", () => {
     const island = preparing();
     island.start({ ...session, requestId: "stale" }, 0);

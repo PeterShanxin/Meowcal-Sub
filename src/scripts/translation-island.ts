@@ -201,8 +201,9 @@ export class TranslationIsland {
   }
 
   prepare(requestId: string, now: number) {
-    if (!this.visible) return;
+    if (!this.visible || this.session) return false;
     this.notice = { kind: "preparing", requestId, since: now };
+    return true;
   }
 
   fail(requestId: string, message: string) {

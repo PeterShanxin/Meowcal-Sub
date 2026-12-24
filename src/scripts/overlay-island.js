@@ -309,8 +309,8 @@ export async function setupIsland({
     "overlay-exit-requested": () => leave(),
     "overlay-focus-lost": () => model.closePanel(),
     "overlay-preparing": (p) => {
-      model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0));
-      frame.classList.remove("faded");
+      if (model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0)))
+        frame.classList.remove("faded");
     },
     "overlay-preparation-failed": (p) => {
       model.fail(p.requestId, p.message);
