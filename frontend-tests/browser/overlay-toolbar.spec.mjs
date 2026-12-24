@@ -853,7 +853,7 @@ test("a reloaded overlay restores the current session and displays updates witho
   await expect(page.locator(".subtitle-text")).toHaveText("Second after reload");
 });
 
-test("the frame fades after preparation even when the crop leaves no room for an island", async ({
+test("the full-screen frame fades while the island waits for the first subtitle", async ({
   page,
 }) => {
   await page.clock.install();
@@ -870,6 +870,10 @@ test("the frame fades after preparation even when the crop leaves no room for an
   await page.evaluate(() => window.overlayTest.start(1, "full"));
   await page.clock.runFor(4300);
   await expect(frames).toHaveClass(/faded/);
+  await expect(page.locator("#translation-island")).toHaveAttribute("data-state", "waiting");
+  await expect(page.locator("#exit-translation-button")).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.overlayTest.line());
+  await page.clock.runFor(500);
   await expect(page.locator("#translation-island")).toBeHidden();
 });
 
