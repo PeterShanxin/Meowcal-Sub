@@ -1,5 +1,30 @@
 use super::*;
 
+#[test]
+fn directx_needs_a_saved_opt_in_and_a_matching_current_layout() {
+    let mut config = TranslationConfig::default();
+    assert!(!config.ocr.gpu_detection);
+    config.ocr = serde_json::from_str(r#"{"engine":"ppOcrV6"}"#).unwrap();
+    let mut upgraded = CaptureOcr::new(&config);
+    upgraded.set_directx_layout(true);
+    assert!(!upgraded.mode.directx_layout);
+
+    config.ocr.gpu_detection = true;
+    let saved = serde_json::to_string(&config).unwrap();
+    let mut restored: TranslationConfig = serde_json::from_str(&saved).unwrap();
+    assert!(!restored.local_engine.cpu_only);
+    let mut reader = CaptureOcr::new(&restored);
+    assert!(!reader.mode.directx_layout);
+    for supported in [true, false, true] {
+        reader.set_directx_layout(supported);
+        assert_eq!(reader.mode.directx_layout, supported);
+    }
+    restored.local_engine.cpu_only = true;
+    let mut forced = CaptureOcr::new(&restored);
+    forced.set_directx_layout(true);
+    assert!(!forced.mode.directx_layout);
+}
+
 const WORKER: (u32, u8) = (31, 2);
 
 fn strip(value: u8) -> CaptureResult {

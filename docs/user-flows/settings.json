@@ -497,11 +497,11 @@
         "zh": "展开「高级」"
       },
       "note": {
-        "en": "Picking Windows OCR here changes the profile above to Custom and adds Recognition quality. CPU only alone leaves the profile name at Automatic.",
-        "zh": "在这里选 Windows OCR，上面的方案会变成「自定义」，还会多出「识别质量」。只打开「仅使用 CPU 运行引擎」的话，方案仍然写着「自动」。"
+        "en": "Windows OCR changes the profile to Custom and adds Recognition quality. GPU text detection starts off. Only supported PP-OCRv6 layouts can use it. CPU compatibility mode in Engine takes priority.",
+        "zh": "选 Windows OCR 会切到「自定义」并显示「识别质量」。「GPU 文字检测加速」默认关闭，仅在 PP-OCRv6 和支持的布局下生效。「引擎」中的 CPU 兼容模式优先。"
       },
       "shot": "app",
-      "code": ["src/ui/settings-view.ts", "src/ui/recognition.ts"]
+      "code": ["src/ui/settings-view.ts", "src/ui/recognition.ts", "src/ui/acceleration-row.ts"]
     },
     {
       "id": "recordings",
@@ -595,11 +595,11 @@
         "zh": "设置：引擎"
       },
       "note": {
-        "en": "Shows the state of the engine and which hardware won the speed test. The size and the folder of the model are not shown.",
-        "zh": "能看到引擎的状态，还有测速后用的是哪种硬件。模型多大、放在哪里，这里没写。"
+        "en": "Check the engine and the hardware selected by calibration. CPU compatibility mode restarts the engine on the CPU and pauses GPU text detection.",
+        "zh": "查看引擎状态和测速后选中的硬件。「CPU 兼容模式」让引擎改用 CPU 重启，暂停 GPU 文字检测。"
       },
       "shot": "app",
-      "code": ["src/ui/engine-settings-view.ts", "src/ui/automatic-settings-view.ts"]
+      "code": ["src/ui/engine-settings-view.ts", "src/ui/automatic-settings-view.ts", "src/ui/acceleration-row.ts"]
     },
     {
       "id": "packs",
