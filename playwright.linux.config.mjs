@@ -38,6 +38,7 @@ export default defineConfig({
     "browser/selector.spec.mjs",
     "browser/session-flow.spec.mjs",
     "browser/setup-failure.spec.mjs",
+    "browser/subtitle-style.spec.mjs",
   ],
   outputDir: "test-results/browser-linux",
   forbidOnly: Boolean(process.env.CI),

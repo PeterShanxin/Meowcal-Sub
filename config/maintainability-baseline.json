@@ -72,6 +72,8 @@
     "src/scripts/plate-placement.ts",
     "src/scripts/translation-island.ts",
     "src/scripts/overlay-session.ts",
+    "src/scripts/subtitle-announcer.ts",
+    "src/ui/subtitle-text.ts",
     "src/scripts/island-motion.ts",
     "src/ui/translation-preparation.ts",
     "src/ui/session-status-controller.ts",

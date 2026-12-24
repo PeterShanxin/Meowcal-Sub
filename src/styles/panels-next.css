@@ -46,12 +46,22 @@ fieldset.list {
    SUBTITLE STYLE
    ============================================================================= */
 
+/* Where subtitles go is a separate matter from how they look. */
+.appearance-page .group-label {
+  margin-top: 14px;
+}
+
+.appearance-reset {
+  justify-self: end;
+  margin-top: 6px;
+}
+
 .subtitle-preview {
   position: relative;
   display: grid;
   place-items: end center;
   /* A taller window grows the preview a little, never past the rows below it. */
-  min-height: clamp(132px, 100vh - 400px, 200px);
+  min-height: clamp(132px, 100vh - 576px, 200px);
   padding: 16px 16px 18px;
   overflow: hidden;
   border-radius: 14px;
@@ -80,30 +90,6 @@ fieldset.list {
   z-index: -1;
   content: "";
   background: url("../assets/subtitle-preview-scene.webp") center 40% / cover no-repeat;
-}
-
-/* Painted like the live overlay plate, in one of the same two schemes. */
-.subtitle-plate {
-  unicode-bidi: isolate;
-  overflow-wrap: anywhere;
-  max-width: 100%;
-  padding: 8px 20px 10px;
-  color: #ffffff;
-  background: var(--plate-dark);
-  border: 1px solid var(--plate-edge);
-  border-radius: var(--radius-lg);
-  box-shadow: inset 0 1px 0 var(--plate-sheen);
-  font-weight: 500;
-  line-height: 1.4;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.subtitle-plate.light {
-  color: var(--plate-light-ink);
-  background: var(--plate-light);
-  border-color: var(--plate-light-edge);
-  box-shadow: none;
 }
 
 .slider-control {
@@ -317,7 +303,8 @@ fieldset.list {
   }
 
   .list-row:has(.row-end),
-  .list-row:has(.slider-control) {
+  .list-row:has(.slider-control),
+  .list-row:has(.ink-choices) {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     padding-block: 10px;
@@ -331,10 +318,6 @@ fieldset.list {
     flex: 1;
     min-width: 0;
     width: auto;
-  }
-
-  .subtitle-plate {
-    padding-inline: 12px;
   }
 }
 

@@ -130,6 +130,17 @@ its capture and preprocessing pipeline, including Sub 1's frame budgets and
 line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
+The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
+is automatic for supported Sub 1 x64 sessions unless disabled. The App checks the
+physical crops of all active lanes after each layout change. Only a reader
+that advertises `ocrLayoutDirectX` can receive the optional `directxLayout`
+frame hint. Only the exact mixed pair or four matching physical areas listed
+in the Core guide qualify. One session owns at most three bindings.
+The App checks CPU preference and GPU translation readiness
+again before writing the request. A scan never inherits the hint.
+RTen handles the first frame, changed sizes, preparation and failures. A
+worker timeout discards the binding. A late map cannot enter another frame.
+
 For a recognizer pack with script `Arab`, Core joins detections on each
 horizontal row and returns the rows in logical Unicode order. The pack
 manifest supplies the script. The language registry owns source admission.
@@ -462,7 +473,16 @@ The `appearance` preference (`{ theme, reduceMotion }`) is persisted by the app
 in `config.json` through the `AppConfig` map for unmodelled fields. The main
 window applies it and emits `ui-appearance-changed`. The overlay uses that event
 to theme the translation island. Subtitle plates use the overlay's style fields,
-including `plateOpacity`.
+including `textColor` and `plateOpacity`.
+
+`textColor` keeps the color for a dark plate. `overlay-appearance.js` owns the
+offered colors and their darker pairs for a light plate, so `lightBackground`
+can change without touching the stored color. A color edited into the file by
+hand is kept and drawn on the dark plate. `styles/plate.css` draws the card and
+the letters in the overlay and in the Subtitle style preview. It derives an
+outline around the letters from `--plate-alpha`: none at 78% and above, solid at
+0%. `subtitle-announcer.ts` speaks each new line once through a live region; the
+plates repaint on every reread and are not live regions themselves.
 
 The plate uses the committed session target. `ui/subtitle-text.ts` resolves its
 catalog tag and script for HTML language, writing direction and Windows font

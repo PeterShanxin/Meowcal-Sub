@@ -435,6 +435,13 @@ install.
 While translation runs on the CPU, PP-OCRv6 uses two CPU threads to leave room
 for translation; with GPU translation it uses up to four.
 
+**Unreleased · Text detection on Windows x64.** When translation uses the GPU,
+the app can also use DirectX to find text in [tested two-area and four-area
+layouts](../core/README.md#experimental-directx-subtitle-detection) on an RTX
+5060 Laptop GPU. Keep your usual selection. A single area uses the CPU.
+The CPU also handles preparation and failures. CPU-only mode disables this
+acceleration. No extra download is required.
+
 ## What the app is doing
 
 ### Home

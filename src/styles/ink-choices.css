@@ -1,0 +1,65 @@
+/* The subtitle text colors. Each choice is a piece of the plate it is read on. */
+.ink-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ink-choice {
+  position: relative;
+  cursor: pointer;
+}
+
+.ink-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ink-sample {
+  display: block;
+  min-width: 52px;
+  height: 30px;
+  padding: 0 10px;
+  background: #0b0b0b;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line-control);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 30px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ink-sample.light {
+  background: #f5f7fa;
+}
+
+.ink-choice input:checked + .ink-sample {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+
+.ink-choice input:focus-visible + .ink-sample {
+  outline: 1.5px solid var(--focus);
+  outline-offset: 6px;
+}
+
+fieldset:disabled .ink-choice {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A contrast theme drops shadows, and would paint every choice alike. */
+@media (forced-colors: active) {
+  .ink-sample {
+    border: 1px solid;
+    forced-color-adjust: none;
+  }
+
+  .ink-choice input:checked + .ink-sample {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

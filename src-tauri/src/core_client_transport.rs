@@ -33,9 +33,9 @@ pub(super) struct Transport {
     next_id: u64,
     kill_switch: Arc<KillSwitch>,
     diagnostics: Option<std::thread::JoinHandle<()>>,
-    /// Whether this process was started with CPU only selected. A status reply
-    /// describes the process that sent it, not the setting as it is now.
+    /// The CPU preference at process launch.
     pub(super) cpu_only: bool,
+    pub(super) directx_detector: bool,
     pub(super) automatic_profile: bool,
     pub(super) install_activity: bool,
     #[cfg(test)]
@@ -147,6 +147,7 @@ impl Transport {
             kill_switch,
             diagnostics: Some(diagnostics),
             cpu_only: false,
+            directx_detector: false,
             automatic_profile: false,
             install_activity: false,
             #[cfg(test)]
@@ -162,7 +163,7 @@ impl Transport {
         progress: Option<&(dyn Fn(String) + Send + Sync)>,
         cancelled: Option<&Arc<AtomicBool>>,
     ) -> Result<Value, Failure> {
-        let request = params.into();
+        let request = super::ocr::route(params.into(), self);
         let id = self.next_id;
         self.next_id += 1;
         let frame = serde_json::to_vec(

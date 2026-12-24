@@ -19,6 +19,7 @@ const LAST_UPDATE_CHECK: &str = "lastUpdateCheckTimeMs";
 #[serde(rename_all = "camelCase")]
 pub enum HomeOverlayField {
     FontSize,
+    TextColor,
     LightBackground,
     PlateOpacity,
     PlateInitialPosition,
@@ -33,6 +34,7 @@ fn merge_overlay_fields(updated: &mut AppConfig, live: &AppConfig, fields: &[Hom
     for field in fields {
         match field {
             HomeOverlayField::FontSize => overlay.font_size = submitted.font_size,
+            HomeOverlayField::TextColor => overlay.text_color.clone_from(&submitted.text_color),
             HomeOverlayField::LightBackground => {
                 overlay.light_background = submitted.light_background
             }

@@ -281,6 +281,9 @@ fn check_interleaved_saves(fields: &[HomeOverlayField], expected_size: u32) {
     for edit in [
         OverlayEdit::PlateOpacity { value: 40 },
         OverlayEdit::FontSize { value: 36 },
+        OverlayEdit::TextColor {
+            value: "#FFE27A".into(),
+        },
         OverlayEdit::LightBackground { value: true },
         OverlayEdit::ScreenCaptureVisibility { value: true },
     ] {
@@ -302,6 +305,7 @@ fn check_interleaved_saves(fields: &[HomeOverlayField], expected_size: u32) {
     assert_eq!(saved.logging.level, LogLevel::Verbose);
     assert_eq!(saved.overlay.plate_opacity, 40);
     assert_eq!(saved.overlay.font_size, expected_size);
+    assert_eq!(saved.overlay.text_color, "#FFE27A");
     assert!(saved.overlay.light_background);
     assert!(saved.overlay.show_in_screen_capture);
 }

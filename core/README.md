@@ -450,3 +450,50 @@ See [ADR-0004](../docs/adr/0004-versioned-meowcal-core.md) for ownership and
 distribution decisions and [ADR-0005](../docs/adr/0005-client-partitioned-core-storage.md)
 for the storage layout. Native OCR, model inference, coexistence, migration,
 and rollback require real Windows verification in addition to contract tests.
+
+## Experimental DirectX subtitle detection
+
+Sub 1 can use DirectX automatically for the verified layouts below.
+CPU-only settings and GPU recovery take precedence. To disable this path for
+one launch set `MEOWCAL_OCR_DIRECTX=0` in the process environment. No setting
+is written. No provider or extra model is downloaded.
+
+A Windows x64 Core advertises `ocrLayoutDirectX` in the API 1
+`hello` response to Sub 1 unless CPU is forced. Only after that response
+may the App include `directxLayout: true` in `ocrRecognizeBgra`. Older Core
+versions reject unknown fields. Missing or false means RTen and releases any
+binding on the next read. An older App sends no hint. Requests with less
+than 250 ms of timeout budget stay on RTen.
+
+The App checks every active physical crop after an edit. It sends the hint
+only for subtitle reads with GPU translation ready in either of these layouts.
+
+- Two areas in either order, one 960 × 120 or 960 × 160 and one 1152 × 150.
+- Four areas of 1024 × 150 each.
+
+A single area, automatic scans and all other layouts stay on RTen. Cached
+reads still count toward the active layout. These exact dimensions are for
+validation. Do not resize a selection to qualify.
+
+This experiment covers Windows x64 with the inbox Windows ML runtime and an
+RTX 5060 Laptop GPU selected by DirectX. It requires more than 8 GiB of
+physical RAM, at least 4 GiB available in both memory and commit, at least
+4 GiB of dedicated video memory and the embedded four-thread reader.
+Other sizes and recognizer packs keep using RTen. The reader uses its normal
+preprocessing, box extraction and recognition. The worker verifies the
+embedded graph hash before changing the ONNX IR declaration in memory for
+inbox compatibility.
+
+The first eligible read runs on the CPU. A second consecutive eligible read
+can start preparation on a background thread while RTen handles that frame.
+One worker per Windows session reuses a single model session and at most
+three bindings. A new shape uses RTen until its binding has warmed. Any
+request for a fourth binding retires this worker. A busy slot sends
+other readers to RTen without waiting. Each request waits up to 60 ms
+for its own inference. An error or timeout retires the worker and retries
+that frame on RTen. A size change returns to CPU immediately. Clearing the
+reader drops the channel and lets the worker release its resources after
+any in-flight call.
+
+This path is for isolated validation. Check App-level cue coverage and
+translation latency before using detector timings to judge playback.

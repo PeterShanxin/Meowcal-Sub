@@ -7,6 +7,7 @@ export type HomeOverlayPatch = Partial<
   Pick<
     AppSettings["overlay"],
     | "fontSize"
+    | "textColor"
     | "plateOpacity"
     | "plateInitialPosition"
     | "lightBackground"
