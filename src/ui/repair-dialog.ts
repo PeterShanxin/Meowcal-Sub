@@ -11,6 +11,7 @@ import {
 } from "./repair-progress";
 import { languageLabel } from "./languages";
 import { errorMessage } from "./error-copy";
+import { repairStep, type RepairStep } from "./repair-next-step";
 
 type State =
   | "healthy"
@@ -53,6 +54,8 @@ export class RepairDialog extends LitElement {
   @state() private progress: RepairProgress | null = null;
   @state() private elapsed = 0;
   @state() private error = "";
+  /** What stopped the check itself, when only a next step can explain it. */
+  @state() private stopped = "";
   @state() private downloadAttempted = false;
   protected createRenderRoot() {
     return this;
@@ -66,7 +69,7 @@ export class RepairDialog extends LitElement {
   private async check(allowDownload: boolean, installAcceleration = false) {
     if (this.working) return;
     this.working = true;
-    this.error = "";
+    this.error = this.stopped = "";
     this.installingAcceleration = installAcceleration;
     this.progress = initialRepairProgress();
     if (installAcceleration) this.progress.label = t("Downloading acceleration…");
@@ -120,12 +123,13 @@ export class RepairDialog extends LitElement {
       this.dispatchEvent(new CustomEvent("repair-complete", { detail: damaged }));
     } catch (error) {
       const detail = errorMessage(error);
-      this.error =
-        detail === "TRANSLATION_ACTIVE"
-          ? t("Stop translation before checking this device.")
-          : this.installingAcceleration
-            ? t("Acceleration installation did not finish. Check your connection and try again.")
-            : detail;
+      if (detail === "TRANSLATION_ACTIVE")
+        this.error = t("Stop translation before checking this device.");
+      else if (this.installingAcceleration)
+        this.error = t(
+          "Acceleration installation did not finish. Check your connection and try again.",
+        );
+      else this.stopped = detail;
     } finally {
       window.clearInterval(ticker);
       for (const unlisten of listeners) unlisten();
@@ -138,7 +142,7 @@ export class RepairDialog extends LitElement {
     if (this.working) return;
     this.working = true;
     this.progress = null;
-    this.error = "";
+    this.error = this.stopped = "";
     try {
       await this.installRecognitionLanguage();
     } catch (error) {
@@ -150,6 +154,20 @@ export class RepairDialog extends LitElement {
     await this.check(false);
   }
 
+  /** The next step after a failure that this check could not repair. */
+  private nextStep(findings: Report[keyof typeof labels][]): RepairStep | null {
+    const failed = findings.filter((row) => row.state === "failed");
+    if (!this.stopped && !failed.length) return null;
+    return repairStep(
+      this.stopped ? [this.stopped] : failed.flatMap(({ detail }) => (detail ? [detail] : [])),
+    );
+  }
+
+  private reportProblem(code: string) {
+    this.querySelector("dialog")?.close();
+    this.dispatchEvent(new CustomEvent("report-problem", { detail: code }));
+  }
+
   protected render() {
     const report = this.report;
     const setup =
@@ -158,32 +176,33 @@ export class RepairDialog extends LitElement {
       report.translation.state === "notInstalled";
     const packs = report?.recognitionPacks ?? [];
     const findings = report
-      ? [report.recognition, report.translation, report.acceleration, ...packs]
+      ? [report.translation, report.recognition, report.acceleration, ...packs]
       : [];
+    const step = this.working ? null : this.nextStep(findings);
     const needsDownload = report && findings.some((row) => row.state === "needsDownload");
+    // Without a reason, a failure right after a download is the download's.
     const retryDownload =
       this.downloadAttempted &&
-      (this.error ||
-        [report?.translation, report?.acceleration, ...packs].some(
-          (row) => row?.state === "failed",
-        ));
+      (step?.retry === "download" ||
+        findings.some((row) => row.state === "failed" && !row.detail) ||
+        Boolean(this.error));
     const needsAttention =
       report &&
       findings.some((row) =>
         ["needsLanguage", "needsDownload", "unchecked", "failed", "fallback"].includes(row.state),
       );
-    const summary = retryDownload
-      ? "Download failed. Check your connection and try again."
-      : needsAttention
-        ? "Some components need attention."
-        : "Check complete.";
+    const unexplained = findings.every((row) => row.state !== "failed" || !row.detail);
+    const summary =
+      retryDownload && unexplained
+        ? t("Download failed. Check your connection and try again.")
+        : (step?.text ?? t(needsAttention ? "Some components need attention." : "Check complete."));
     return html`<dialog class="feedback-dialog" aria-labelledby="repair-title">
       <header class="feedback-header"><h2 id="repair-title">${t("Check & Repair")}</h2></header>
       <div class="feedback-fields">
         ${this.working ? (this.progress ? renderRepairProgress(this.progress, this.elapsed, !this.installingAcceleration) : html`<p role="status">${t("Opening Windows language setup…")}</p>`) : nothing}
         ${
           report && !this.working
-            ? html`${this.error ? nothing : html`<p role="status">${t(summary)}</p>`}
+            ? html`${this.error ? nothing : html`<p role="status">${summary}</p>`}
                 <dl class="list repair-results">
                   ${(Object.keys(labels) as (keyof typeof labels)[]).map((key) => {
                     const row = report[key];
@@ -238,9 +257,29 @@ export class RepairDialog extends LitElement {
             : nothing
         }
         ${this.error ? html`<p role="alert">${this.error}</p>` : nothing}
+        ${
+          this.stopped && step
+            ? html`<p role="alert">${step.text}</p>
+                <details>
+                  <summary>${t("Technical details")}</summary>
+                  ${this.stopped}
+                </details>`
+            : nothing
+        }
       </div>
       <footer class="feedback-footer">
         <div class="feedback-footer-row">
+          ${
+            step
+              ? html`<button
+                  type="button"
+                  class="secondary-button repair-report"
+                  @click=${() => this.reportProblem(step.code)}
+                >
+                  ${t("Report this problem")}
+                </button>`
+              : nothing
+          }
           ${
             setup
               ? html`<button
@@ -258,7 +297,7 @@ export class RepairDialog extends LitElement {
           }
           ${needsDownload || retryDownload ? html`<button type="button" class="primary-button compact" ?disabled=${this.working} @click=${() => this.check(true)}>${t(retryDownload ? "Retry download" : "Download needed files")}</button>` : nothing}
           ${report?.recognition.state === "needsLanguage" ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${this.installLanguage}>${t("Install recognition language")}</button>` : nothing}
-          ${!retryDownload && ((!report && this.error) || (report && findings.some((row) => row.state === "failed"))) ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${() => this.check(false)}>${t("Try again")}</button>` : nothing}
+          ${!retryDownload && ((!report && this.error) || (step && step.retry !== "never")) ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${() => this.check(false)}>${t("Try again")}</button>` : nothing}
           <button
             type="button"
             class="secondary-button"
