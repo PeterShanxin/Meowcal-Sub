@@ -260,11 +260,11 @@ function start(theme, site, now, still) {
       }
       if (bits.length) swept = time;
       for (const bit of bits) {
-        const place = { ...bit, x: box.left + bit.x, y: box.top - bit.y };
-        if (snowy) throwSnow(place);
+        const flung = { ...bit, x: box.left + bit.x, y: box.top - bit.y };
+        if (snowy) throwSnow(flung);
         else if (sparks.length < 260)
           sparks.push({
-            ...place,
+            ...flung,
             vx: Math.max(-1, Math.min(1, speed / 700)) * between(30, 190) + between(-30, 30),
             vy: between(-150, -30),
             life: between(0.5, 1.2),

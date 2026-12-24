@@ -202,7 +202,7 @@ export function bank({ width, radius, depth, clear, room }) {
     },
     /** For a still picture: the snow as it lies once it has stopped sliding. */
     rest() {
-      for (let tick = 0; tick < 480 && sliding; tick += 1) slide();
+      for (let tick = 0; tick < 480; tick += 1) if (slide() < 0.002) break;
       loose.fill(0);
       sliding = false;
     },

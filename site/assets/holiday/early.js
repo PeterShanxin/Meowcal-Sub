@@ -22,11 +22,12 @@
       document.head.append(late);
     });
   } else {
+    const tag = "script"; // This stands between script tags itself.
     // Only a script that the parser meets waits for the styles and can hold the first picture.
     document.write(
       near
-        ? `${parts}<script type=module blocking=render src=${at}ready.js><\/script>`
-        : `<script type=module src=${at}holiday.js><\/script>`,
+        ? `${parts}<${tag} type=module blocking=render src=${at}ready.js></${tag}>`
+        : `<${tag} type=module src=${at}holiday.js></${tag}>`,
     );
     const held = document.querySelector("script[blocking]");
     setTimeout(() => held?.removeAttribute("blocking"), 400);
