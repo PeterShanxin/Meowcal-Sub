@@ -55,7 +55,7 @@ const TEXT = {
   },
 };
 
-const warning = (t, version, more) => `
+export const warning = (t, version, more) => `
   <main class="warning">
     <h1>${t.protectedTitle}</h1>
     <p>${t.protectedBody}</p>

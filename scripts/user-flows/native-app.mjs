@@ -82,6 +82,10 @@ function defaultAnswers(frontend, locale, settings) {
     }),
     is_translation_running: () => false,
     installed_from_msi: () => false,
+    // The updater plugin's own command. Null means that this version is the latest.
+    "plugin:updater|check": () => null,
+    record_update_check: () => null,
+    record_automatic_update_check: () => null,
     show_main_after_setup: () => null,
     automatic_profile: () => null,
     prepare_translation: () => null,
@@ -100,7 +104,7 @@ function defaultAnswers(frontend, locale, settings) {
 }
 
 /** Runs in the page before any script of the app. */
-function installNativeSide({ version, storage }) {
+function installNativeSide({ version, identifier, storage }) {
   /* global window */
   const listeners = new Map();
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value);
@@ -121,18 +125,33 @@ function installNativeSide({ version, storage }) {
     scaleFactor: async () => 1,
     innerPosition: async () => ({ x: 0, y: 0 }),
   };
+  const invoke = async (command, args) => {
+    // A channel stays in the page. `channel` sends to the newest one.
+    const { onEvent, ...rest } = args ?? {};
+    if (onEvent) window.nativeSide.channel = (message) => onEvent.onmessage(message);
+    const { value, error } = await window.answerNativeCommand(command, rest);
+    if (error !== undefined) throw error;
+    return value;
+  };
+  class Update {
+    constructor(metadata) {
+      Object.assign(this, metadata);
+    }
+    async close() {}
+  }
   window.nativeSide = { emit, listens: (name) => listeners.has(name) };
   window.__TAURI__ = {
-    core: {
-      invoke: async (command, args) => {
-        const { value, error } = await window.answerNativeCommand(command, args ?? {});
-        if (error !== undefined) throw error;
-        return value;
-      },
-    },
+    core: { invoke, Channel: class {} },
     app: {
-      getIdentifier: async () => "com.meowcal.sub",
+      getIdentifier: async () => identifier,
       getVersion: async () => version,
+    },
+    updater: {
+      Update,
+      check: async (options) => {
+        const metadata = await invoke("plugin:updater|check", options);
+        return metadata && new Update(metadata);
+      },
     },
     event: {
       listen: async (name, callback) => {
@@ -148,10 +167,12 @@ function installNativeSide({ version, storage }) {
 
 /**
  * Opens a page of the app. `answers` maps a native command to a function of its
- * arguments; `settings` and `storage` hold what the PC already saved.
+ * arguments; `settings` and `storage` hold what the PC already saved. `identifier`
+ * tells the installed, portable and Microsoft Store versions apart.
  */
 export async function openApp(browser, frontend, locale, options) {
-  const { url, size, scale = 2, answers = {}, settings = {}, storage = {}, version } = options;
+  const { url, size, scale = 2, answers = {}, settings = {}, storage = {} } = options;
+  const { version, identifier = "com.meowcal.sub" } = options;
   const saved = {
     ...structuredClone(frontend.defaultSettings),
     uiLanguage: "system",
@@ -182,7 +203,7 @@ export async function openApp(browser, frontend, locale, options) {
       return { error: error instanceof Error ? error.message : error };
     }
   });
-  await page.addInitScript(installNativeSide, { version, storage });
+  await page.addInitScript(installNativeSide, { version, identifier, storage });
   await page.goto(new URL(url, frontend.origin).href);
   await page.evaluate(() => globalThis.document.fonts.ready);
 
@@ -197,6 +218,8 @@ export async function openApp(browser, frontend, locale, options) {
     say,
     emit: (name, payload) =>
       page.evaluate(([event, data]) => window.nativeSide.emit(event, data), [name, payload]),
+    /** Sends a message on the channel that the app passed to its last long command. */
+    send: (message) => page.evaluate((data) => window.nativeSide.channel(data), message),
     listens: (name) => page.waitForFunction((event) => window.nativeSide.listens(event), name),
     press: (key) => page.getByRole("button", { name: say(key), exact: true }).click(),
     sees: (key, parameters) =>
