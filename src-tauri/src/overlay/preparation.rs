@@ -369,31 +369,8 @@ pub(crate) async fn for_capture(
     Ok(selected)
 }
 
-/// Replay the areas and face under the start/stop lock. Capture status and interruption can arrive independently.
-pub(crate) async fn restore(app: AppHandle) {
-    let state = app.state::<AppState>();
-    let pending = state.session_lifecycle.control.lock().await;
-    // A reloaded notice has no capture to restore and no renderer timer left.
-    if matches!(&*pending, Preparation::Running(_)) && state.session_anchor().is_none() {
-        let _ = super::hide_overlay(&app);
-        return;
-    }
-    let Some((event, payload)) = pending.face() else {
-        return;
-    };
-    if !super::is_overlay_visible(&app) {
-        return;
-    }
-    let interrupted = matches!(&*pending, Preparation::Running(session) if !state.pipeline_clock.is_session_current(session.session_id));
-    let areas = crate::sync_utils::lock_or_recover(&state.areas).snapshot();
-    let snapshot = json!({
-        "event": event, "payload": payload,
-        "areas": areas, "interrupted": interrupted,
-    });
-    if let Err(error) = app.emit_to("overlay", "overlay-restored", snapshot) {
-        warn!(%error, "Could not restore overlay state");
-    }
-}
+mod replay;
+pub(crate) use replay::restore;
 
 #[cfg(test)]
 #[path = "preparation_tests.rs"]
