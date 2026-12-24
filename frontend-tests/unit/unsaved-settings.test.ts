@@ -30,3 +30,17 @@ it("says what is not saved and whether it works meanwhile", () => {
   );
   expect(unsavedMessage([], false)).toBe("更改尚未保存，请重试。");
 });
+
+it("names both acceleration switches in the interface language", () => {
+  const { translation } = defaultSettings;
+  const names = changedSettings(defaultSettings, {
+    ...defaultSettings,
+    translation: {
+      ...translation,
+      ocr: { ...translation.ocr, gpuDetection: true },
+      localEngine: { ...translation.localEngine, cpuOnly: true },
+    },
+  });
+  previewUiLanguage("zh-CN");
+  expect(unsavedMessage(names, false)).toBe("未保存：CPU 兼容模式和GPU 文字检测加速。");
+});
