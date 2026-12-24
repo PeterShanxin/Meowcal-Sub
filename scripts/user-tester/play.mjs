@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
+import { instructions, loadPersona } from "./persona.mjs";
 import { Recording, toAction } from "./recording.mjs";
 import { scenarios } from "./scenarios.mjs";
 import {
@@ -46,35 +47,20 @@ if (positionals[0] === "new") await create();
 else await play(path.resolve(positionals[0]), positionals[1], positionals.slice(2));
 
 async function create() {
-  const persona = JSON.parse(
-    await readFile(path.join(here, "personas", `${values.persona}.json`), "utf8"),
-  );
+  const persona = await loadPersona(values.persona);
   const run = path.resolve(values.run);
   if (existsSync(runFile(run))) throw new Error(`${run} already holds a run.`);
   const recording = await Recording.load(values.recording);
   const { pc } = scenarios[persona.scenario];
+  const isEvening = ({ lastNight }) => Boolean(lastNight);
   const fits =
     recording.firstRun.windowsLanguage === pc.locale &&
-    recording.film.language === pc.film.language;
+    recording.film.language === pc.film.language &&
+    isEvening(scenarios[recording.scenario].pc) === isEvening(pc);
   if (!fits) throw new Error(`${persona.id} needs a recording like ${persona.scenario}.`);
   await mkdir(run, { recursive: true });
   await save(run, begin(persona, recording, path.resolve(values.recording)));
-  const lines = [
-    persona.who,
-    `You speak: ${persona.speaks}.`,
-    `What you want: ${persona.goal}`,
-    `Your habits: ${persona.habits.join(" ")}`,
-    `What you never do: ${persona.never.join(" ")}`,
-  ];
-  const play = `node ${path.join(here, "play.mjs")} ${run}`;
-  const hands = persona.hands ?? Object.keys(ACTIONS);
-  const template = await readFile(path.join(here, "prompt.md"), "utf8");
-  console.log(
-    template
-      .replace("{persona}", () => lines.join("\n"))
-      .replace("{actions}", () => hands.map((verb) => `- ${ACTIONS[verb]}`).join("\n"))
-      .replaceAll("{play}", () => play),
-  );
+  console.log(await instructions(persona, `node ${path.join(here, "play.mjs")} ${run}`));
 }
 
 async function show(run, visit, recording) {
