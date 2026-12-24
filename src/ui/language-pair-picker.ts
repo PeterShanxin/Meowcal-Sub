@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, query } from "lit/decorators.js";
 import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import { icon } from "./icons";
@@ -8,20 +8,6 @@ import { type Choice, type LanguageSide } from "./language-search";
 import "./language-picker";
 import type { LanguagePicker } from "./language-picker";
 
-export function swapReason(
-  source: string,
-  target: string,
-  sources: readonly Choice[],
-  targets: readonly Choice[],
-) {
-  if (!source) return t("Choose the original subtitle language first.");
-  if (!targets.some(({ value }) => sameLanguage(value, source)))
-    return t("This source language is unavailable as a translation target.");
-  return sources.some(({ value }) => sameLanguage(value, target))
-    ? ""
-    : t("This target language has no available subtitle reader.");
-}
-
 @customElement("meowcal-language-pair")
 export class LanguagePairPicker extends LitElement {
   @property({ attribute: false }) sources: readonly Choice[] = [];
@@ -29,7 +15,8 @@ export class LanguagePairPicker extends LitElement {
   @property() source = "";
   @property() target = "";
   @property() describedBy = "";
-  @property() swapDescribedBy = "";
+  @property({ attribute: "swap-hint-id" }) swapHintId = "";
+  @query(".swap-hint") private swapHint?: HTMLElement;
   @property() blockedTarget = "";
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) island = false;
@@ -51,9 +38,25 @@ export class LanguagePairPicker extends LitElement {
     );
   }
 
+  private swapReason(sourceIsTarget: boolean) {
+    if (!this.source)
+      return this.swapHintId
+        ? t("Choose a source language before swapping.")
+        : t("Choose the original subtitle language first.");
+    if (!sourceIsTarget)
+      return this.swapHintId
+        ? t("Cannot swap. The source language is not a translation target.")
+        : t("This source language is unavailable as a translation target.");
+    if (this.sources.some(({ value }) => sameLanguage(value, this.target))) return "";
+    return this.swapHintId
+      ? t("Cannot swap. No reader for the target language.")
+      : t("This target language has no available subtitle reader.");
+  }
+
   protected render() {
     const sourceIsTarget = this.targets.some(({ value }) => sameLanguage(value, this.source));
-    const reason = swapReason(this.source, this.target, this.sources, this.targets);
+    const reason = this.swapReason(sourceIsTarget);
+    const hintId = !this.disabled && reason && this.swapHintId;
     const canSwap = !reason;
     const swap = this.island ? t("overlay.swap") : t("Swap languages");
     return html`<div class="language-card">
@@ -71,17 +74,30 @@ export class LanguagePairPicker extends LitElement {
         type="button"
         class="language-swap"
         aria-label=${swap}
-        title=${canSwap ? swap : reason}
-        aria-describedby=${this.describedBy || this.swapDescribedBy || nothing}
-        aria-description=${canSwap || this.swapDescribedBy ? nothing : reason}
+        title=${hintId ? nothing : canSwap ? swap : reason}
+        aria-describedby=${this.describedBy || hintId || nothing}
+        aria-description=${canSwap || hintId || this.describedBy ? nothing : reason}
         ?disabled=${this.disabled}
         aria-disabled=${String(this.disabled || !canSwap)}
+        @pointerenter=${(event: PointerEvent) => {
+          if (event.pointerType === "mouse") this.swapHint?.showPopover();
+        }}
+        @pointerleave=${(event: PointerEvent) => {
+          if (!(event.currentTarget as HTMLElement).matches(":focus-visible"))
+            this.swapHint?.hidePopover();
+        }}
+        @focus=${(event: FocusEvent) => {
+          if ((event.currentTarget as HTMLElement).matches(":focus-visible"))
+            this.swapHint?.showPopover();
+        }}
+        @blur=${() => this.swapHint?.hidePopover()}
         @click=${() => {
-          if (canSwap) this.onSwap();
+          if (!this.disabled && canSwap) this.onSwap();
         }}
       >
         ${icon("swap")}
       </button>
+      ${hintId ? html`<span id=${hintId} class="swap-hint" role="tooltip" popover="auto">${reason}</span>` : nothing}
       <meowcal-language-picker
         side="target"
         .describedBy=${this.describedBy}

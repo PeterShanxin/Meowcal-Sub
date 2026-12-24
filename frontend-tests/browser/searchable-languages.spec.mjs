@@ -247,8 +247,8 @@ test("Swap and the matching target choice stay enabled before Windows OCR is ins
 });
 
 for (const [locale, reason] of [
-  ["en", "This target language has no available subtitle reader."],
-  ["zh-CN", "没有可用于此目标语言的字幕识别器。"],
+  ["en", "Cannot swap. No reader for the target language."],
+  ["zh-CN", "无法互换。目标语言无可用的字幕识别器。"],
 ]) {
   test(`Swap explains a target-only language in ${locale}`, async ({ page }) => {
     const catalog = subtitleCatalog.map((entry) =>
@@ -260,10 +260,20 @@ for (const [locale, reason] of [
     await page.keyboard.press("Escape");
     const swap = page.locator(".language-swap");
     await expect(swap).toBeDisabled();
+    await expect(page.locator(".home-description")).toHaveCount(0);
     await expect(swap).toHaveAccessibleDescription(reason);
-    await expect(swap).toHaveAttribute("title", reason);
-    await expect(page.locator(".home-description")).toHaveText(reason);
-    await swap.focus();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toHaveCount(0);
+    await swap.hover();
+    await expect(tip).toHaveText(reason);
+    await page.mouse.move(1, 1);
+    await expect(tip).toHaveCount(0);
+    await page.locator(".language-source").focus();
+    await page.keyboard.press("Tab");
+    await expect(swap).toBeFocused();
+    await expect(tip).toHaveText(reason);
+    await page.keyboard.press("Escape");
+    await expect(tip).toHaveCount(0);
     await swap.press("Enter");
     expect(stored().targetLanguage).toBe("de");
   });

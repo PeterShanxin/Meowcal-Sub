@@ -17,7 +17,7 @@ import {
   languages,
   sourceLanguages,
 } from "./languages";
-import { swapReason } from "./language-pair-picker";
+import "./language-pair-picker";
 import "./usage-statistics";
 import { SETUP_DONE_KEY } from "./setup-plan";
 import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
@@ -139,13 +139,10 @@ export function renderHome(
     (!languages.length
       ? t("The subtitle language list is unavailable.")
       : snapshot.running && snapshot.busy !== "stopping"
-        ? t("Stop translation to change languages.")
+        ? t("To change languages, select the language pair on the translation island.")
         : locked
           ? presentation.description || operationReason(snapshot)
           : "");
-  const swap =
-    !languageReason &&
-    swapReason(settings.sourceLanguage, settings.targetLanguage, sourceLanguages, languages);
   const actionReason =
     presentation.actionDisabled && snapshot.busy === "saving" ? operationReason(snapshot) : "";
   const description = languageReason || (actionReason ? "" : presentation.description);
@@ -170,7 +167,6 @@ export function renderHome(
           </h1>
         </div>
         <div class="home-description-slot">
-          ${swap ? html`<p class="home-description" id="swap-reason">${swap}</p>` : nothing}
           ${actionReason ? html`<p class="home-description" id="operation-reason">${actionReason}</p>` : nothing}
           ${
             description
@@ -185,7 +181,7 @@ export function renderHome(
             .targets=${languages}
             .blockedTarget=${isSourceLanguage(collision.sourceLanguage) ? "" : settings.sourceLanguage}
             .describedBy=${languageReason ? "home-description" : ""}
-            .swapDescribedBy=${swap ? "swap-reason" : ""}
+            swap-hint-id="swap-reason"
             .onSwap=${actions.onSwap}
             .source=${settings.sourceLanguage}
             .target=${settings.targetLanguage}
