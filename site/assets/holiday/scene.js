@@ -537,8 +537,8 @@ function start(theme, site, now, still) {
     ledges.forEach(place);
     choosePerch(afresh);
     if (still) {
-      for (const ledge of ledges)
-        if (ledge.shown && (ledge.pile.step(1) || ledge.stale)) paint(ledge);
+      // Shovelled snow stays away here: nothing changes unless the reader does something.
+      for (const ledge of ledges) if (ledge.shown && ledge.stale) paint(ledge);
       show(0);
     }
   }
