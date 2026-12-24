@@ -223,7 +223,7 @@ function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateRe
           ? switchRow(
               t("Improve name recognition with cloud AI"),
               t(
-                "Finds more names with your own API key. While on, recent text it reads goes to that provider.",
+                "When enabled with a saved API key, cloud AI sends recent text to your provider to find names.",
               ),
               nameCloud.enabled,
               (enabled) => actions.onNames({ nameCloud: { ...nameCloud, enabled } }),

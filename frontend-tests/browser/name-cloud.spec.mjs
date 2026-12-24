@@ -67,7 +67,7 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   const stored = await open(page);
   const cloud = page.getByRole("switch", { name: /Improve name recognition with cloud AI/ });
   await expect(cloud).not.toBeChecked();
-  await expect(page.getByText(/recent text it reads goes to that provider/)).toBeVisible();
+  await expect(page.getByText(/When enabled with a saved API key/)).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Provider" })).toHaveCount(0);
 
   await cloud.check();
@@ -140,3 +140,33 @@ test("cloud name detection keeps the key out of settings and checks it", async (
   await page.getByRole("switch", { name: /^Keep names consistent/ }).uncheck();
   await expect(cloud).toHaveCount(0);
 });
+
+test("cloud AI explains a missing key only after the store answers", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke;
+    bridge.invoke = (method, args) =>
+      method === "name_cloud_key_status"
+        ? new Promise((resolve) => (window.answerKey = resolve))
+        : invoke(method, args);
+  });
+  await page.getByRole("switch", { name: /Improve name/ }).check();
+  const input = page.locator("#name-cloud-key");
+  await expect(input).toBeDisabled();
+  await expect(input).toHaveAccessibleDescription("");
+  await page.evaluate(() => window.answerKey(false));
+  await expect(input).toHaveAccessibleDescription(/Cloud AI is inactive.*API key/);
+  await expect(page.getByText(/While on, recent text/)).toHaveCount(0);
+});
+
+for (const selector of ["#name-cloud-key", ".name-cloud-key button"]) {
+  test(selector + " explains a missing custom address", async ({ page }) => {
+    await open(page);
+    await page.getByRole("switch", { name: /Improve name/ }).check();
+    await page.getByRole("combobox", { name: "Provider" }).selectOption("custom");
+    const control = page.locator(selector);
+    await expect(control).toBeDisabled();
+    await expect(control).toHaveAccessibleDescription(/address.*API key/);
+  });
+}
