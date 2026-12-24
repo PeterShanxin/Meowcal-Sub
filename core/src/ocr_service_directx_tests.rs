@@ -14,6 +14,7 @@ fn directx_negotiation_respects_cpu_recovery_and_opt_out() {
     ] {
         let mut service = OcrService::default();
         let caps = service.select_detector(client, force_cpu, env.map(std::ffi::OsStr::new));
+        assert!(!caps.contains(&"ocrLayoutDirectX"));
         assert_eq!(caps.contains(&crate::protocol::DIRECTX_DETECTOR), allowed);
         let mut worker = service.worker.lock().unwrap();
         assert_eq!(worker.directx.is_some(), allowed);

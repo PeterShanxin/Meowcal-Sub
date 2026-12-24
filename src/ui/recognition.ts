@@ -193,6 +193,7 @@ export function dismissalKey(source: string) {
 export interface RecognitionChoice {
   engine: OcrEngine;
   cpuOnly: boolean;
+  gpuDetection?: boolean;
   choice?: ReaderProfile;
 }
 
@@ -228,5 +229,7 @@ export function applyRecognition(settings: AppSettings, choice: Partial<Recognit
   if (choice.choice !== undefined || choice.engine !== undefined)
     settings.translation.ocr.choice = choice.choice ?? "custom";
   if (choice.engine !== undefined) settings.translation.ocr.engine = choice.engine;
+  if (choice.gpuDetection !== undefined)
+    settings.translation.ocr.gpuDetection = choice.gpuDetection;
   if (choice.cpuOnly !== undefined) settings.translation.localEngine.cpuOnly = choice.cpuOnly;
 }

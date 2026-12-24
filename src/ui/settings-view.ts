@@ -2,6 +2,7 @@ import { t, getUiLanguage, type UiLanguage } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { LogLevel, NameCloudConfig, NamesPatch, OcrEngine, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
+import { gpuDetectionRow } from "./gpu-detection-row";
 import { isUpdateAvailable } from "./update-state";
 import { renderLogging } from "./logging-view";
 import { renderShortcutSettings, type ShortcutConfig } from "./shortcut-settings";
@@ -34,6 +35,7 @@ export interface SettingsActions extends FindSubtitlesActions {
   onRecognition(value: Recognition): void;
   onAutomatic?(action: import("./automatic-profile").AutomaticAction): void;
   onOcrEngine(engine: OcrEngine): void;
+  onGpuDetection(enabled: boolean): void;
   onProfile(profile: Profile): void;
   onNames(patch: NamesPatch): void;
   onTranslateAllOcrText(enabled: boolean): void;
@@ -148,6 +150,7 @@ function renderAdvanced(snapshot: UiSnapshot, actions: SettingsActions): Templat
             <option value="windows">Windows OCR</option>
           </select>
         </label>
+        ${gpuDetectionRow(ocr.gpuDetection, actions.onGpuDetection)}
         ${switchRow(
           t("Run the engine on CPU only"),
           t("Try this if translations come out garbled or your PC stalls"),

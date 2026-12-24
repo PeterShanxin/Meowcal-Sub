@@ -179,7 +179,8 @@ fn directx_layout_is_sent_only_to_a_capable_reader_beside_gpu_translation() -> R
             capabilities: if capable {
                 vec![meowcal_core::protocol::DIRECTX_DETECTOR.into()]
             } else {
-                vec![]
+                // The pre-switch preview must also stay on the CPU.
+                vec!["ocrLayoutDirectX".into()]
             },
         };
         hello.configure(&mut process);

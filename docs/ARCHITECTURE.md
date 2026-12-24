@@ -131,9 +131,11 @@ line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
 The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
-is automatic for supported Sub 1 x64 sessions unless disabled. The App checks the
+requires `translation.ocr.gpuDetection` (default `false`, including upgrades).
+Sub 1 snapshots it at capture start. It does not change the translation
+device, reader profile or quality preset. The App checks the
 physical crops of all active lanes after each layout change. Only a reader
-that advertises `ocrLayoutDirectX` can receive the optional `directxLayout`
+that advertises `ocrLayoutDirectXOptIn` can receive the optional `directxLayout`
 frame hint. Only the exact mixed pair or four matching physical areas listed
 in the Core guide qualify. One session owns at most three bindings.
 The App checks CPU preference and GPU translation readiness
