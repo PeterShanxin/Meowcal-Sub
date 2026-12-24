@@ -726,7 +726,8 @@ Shared contracts have one owner before parallel decomposition begins:
   the tray). The first tick after sleep uses wall time. A completed check,
   including a manual or failed check, starts the next 24-hour wait.
   Turning checks off cancels the automatic request and discards late results.
-  Checks never replace a live offer, an installation or a visible failure.
+  Checks never replace a live offer, an installation or a failed install.
+  A later check that succeeds replaces a failed one.
   `ui/update-memory.ts` keeps only the offered version in WebView local storage
   per channel. The Store reports only availability, so its marker expires when
   the running version changes. About restores a newer offer without a native

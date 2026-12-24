@@ -180,7 +180,8 @@ export class UpdateController {
         errorKind,
       });
       if (attempt.intent === "manual") {
-        this.failed = true;
+        // Only a failed install blocks later automatic checks.
+        this.failed = false;
         this.remembered = false;
         this.publish({ update: { kind: "error", step: "check", errorKind } });
       } else {

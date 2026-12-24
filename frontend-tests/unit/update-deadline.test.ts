@@ -331,14 +331,19 @@ describe("update check deadline", () => {
     },
   );
 
-  it("keeps a manual check failure until a manual retry", async () => {
-    const check = vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValue(null);
+  it("lets a daily check replace a failed manual check, but not with another failure", async () => {
+    const check = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network"))
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValue(null);
     const { controller, patches } = harness(check);
     await controller.check();
-    await vi.advanceTimersByTimeAsync(86_400_000);
-    expect(await controller.checkAutomatic({})).toBeNull();
+    const shown = patches.length;
+    expect(await controller.checkAutomatic({})).not.toBeNull();
+    expect(patches).toHaveLength(shown);
     expect(patches.at(-1)?.update?.kind).toBe("error");
-    await controller.check();
+    expect(await controller.checkAutomatic({})).not.toBeNull();
     expect(patches.at(-1)?.update?.kind).toBe("upToDate");
   });
 
