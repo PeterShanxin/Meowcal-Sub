@@ -32,6 +32,7 @@ export default defineConfig({
   testDir: "frontend-tests",
   testMatch: [
     "browser-linux/*.spec.mjs",
+    "browser/control-contrast.spec.mjs",
     "browser/overlay-toolbar.spec.mjs",
     "browser/island-farewell.spec.mjs",
     "browser/update-bridge.spec.mjs",
