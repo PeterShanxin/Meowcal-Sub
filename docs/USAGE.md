@@ -516,6 +516,8 @@ visible. Short gaps and successful retries do not show a notice.
   translated and shown again. Two identical lines with no blank between them
   count as one subtitle. Changes in case, spacing, or final punctuation do not
   create a new subtitle; a changed word, number, or character does.
+  **Unreleased.** Spaces and most punctuation inside a line do not either, and a
+  garbled reading no longer replaces a good line unless it stays for a second.
 - **Screen changes.** Moving or resizing the video does not move a drawn area;
   drag it to the new place or remove it. Found areas are dropped and found
   again. Each area is read on its own, so a quiet area does not clear another
