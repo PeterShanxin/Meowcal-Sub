@@ -90,7 +90,7 @@
 .primary-button.compact {
   color: var(--confirm-ink, var(--text-1));
   background: var(--confirm-fill, color-mix(in srgb, var(--primary-fill) 14%, transparent));
-  border-color: var(--confirm-line, color-mix(in srgb, var(--primary-fill) 28%, transparent));
+  border-color: var(--confirm-line, color-mix(in srgb, var(--primary-fill) 50%, transparent));
 }
 
 .primary-button.compact:hover:not(:disabled) {
