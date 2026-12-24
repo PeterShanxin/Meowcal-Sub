@@ -542,7 +542,7 @@ export const screens = {
   },
   "snapdragon-download": async (c) => {
     const app = await measuring(c, snapdragon, downloadButton, "Acceleration 1/2: 42% (ETA: 35s)");
-    await app.page.getByText("42%").waitFor();
+    await app.page.locator(".toast").getByText("42%").waitFor();
     return app.picture();
   },
   "snapdragon-failed": async (c) => {
