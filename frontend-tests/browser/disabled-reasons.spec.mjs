@@ -76,9 +76,9 @@ for (const [label, reason] of [
   });
 }
 
-test("Test explains engine preparation", async ({ page }) => {
+test("the engine state explains why Test waits", async ({ page }) => {
   await show(page, "engine", { engine: { phase: "preparing" } });
-  await explained(page.locator(".engine-test"), /engine.*ready/);
+  await explained(page.locator(".engine-test"), /Preparing/);
 });
 
 test("a pack download explains the other disabled pack", async ({ page }) => {
