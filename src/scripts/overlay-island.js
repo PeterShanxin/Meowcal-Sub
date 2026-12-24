@@ -1,9 +1,10 @@
 import { setupAreaActions, suggestedArea } from "./island-suggestions";
 import { t, subscribeLocale } from "../i18n/index";
+import { startFailure } from "../ui/repair-next-step";
 import { describeError } from "../ui/error-copy";
 import { languageLabel, resolveLanguage } from "../ui/languages";
 import { TranslationIsland } from "./translation-island";
-import { cancelPreparation, listenOverlaySession, needsRepair } from "./overlay-session";
+import * as session from "./overlay-session";
 import { setupLanguagePicker } from "./island-language-picker";
 import { setupStylePanel } from "./island-style-panel";
 import {
@@ -102,7 +103,8 @@ export async function setupIsland({
     find(".island-divider").hidden = style.hidden = exit.hidden = !tools;
     cancel.hidden = kind !== "preparing";
     home.hidden = !stacked;
-    if (stacked) setText(home, t(needsRepair(view) ? "overlay.exitAndRepair" : "overlay.home"));
+    const failure = kind === "failed" ? startFailure(view.message) : null;
+    if (stacked) setText(home, failure?.action.label ?? session.exitLabel(view));
     home.disabled = exit.disabled = exiting;
     exit.title = t(exiting ? "overlay.exiting" : "overlay.exit");
     exit.removeAttribute("data-i18n-title");
@@ -121,7 +123,7 @@ export async function setupIsland({
     } else if (suggesting) {
       setText(message, t(`overlay.suggest.${view.suggestion.kind}`));
     } else if (kind !== "controls" && kind !== "picker") {
-      setText(message, kind === "failed" ? describeError(view.message).text : t(`overlay.${kind}`));
+      setText(message, failure?.text ?? t(`overlay.${kind}`));
     }
     paintLatency(time, backend, view);
     const reason = model.changeError;
@@ -278,16 +280,13 @@ export async function setupIsland({
   async function leave(home = false) {
     if (exiting) return;
     const view = model.view(performance.now());
-    if (view.kind === "preparing") return cancelPreparation(view.requestId, bridge.invoke);
+    if (view.kind === "preparing") return session.cancelPreparation(view.requestId, bridge.invoke);
     exiting = true;
     returnHome = home;
     exitError = null;
     render();
     try {
-      await bridge.invoke("exit_translation", {
-        returnHome: home,
-        ...(home && needsRepair(view) ? { openRepair: true } : {}),
-      });
+      await session.exitTranslation(bridge, view, home);
     } catch (reason) {
       exitError = String(reason).includes("Capture is still stopping")
         ? "overlay.captureStopping"
@@ -353,7 +352,7 @@ export async function setupIsland({
   window.addEventListener("pagehide", unsubscribe, { once: true });
   return {
     connectSession({ visibility, paintLine, restoreAreas }) {
-      return listenOverlaySession(bridge.event, visibility, paintLine, (snapshot) => {
+      return session.listenOverlaySession(bridge.event, visibility, paintLine, (snapshot) => {
         restoreAreas(snapshot.areas);
         void visibility(true).catch(console.warn);
         const { event, payload } = snapshot;

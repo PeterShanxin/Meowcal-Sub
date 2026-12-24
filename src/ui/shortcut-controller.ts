@@ -1,3 +1,4 @@
+import { failedStart } from "./translation-preparation";
 import type { CaptureRegion, PrimaryAction, StartAreas, UiSnapshot } from "./contracts";
 import { errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
@@ -62,7 +63,7 @@ export class ShortcutController {
     const target = await window.TauriBridge.invoke<ShortcutTarget>(
       "get_translation_shortcut_target",
     ).catch((error: unknown) => {
-      this.session.publish({ error: errorMessage(error) });
+      this.session.publish(failedStart(this.session.current(), error, { areas: "drawn" }));
       return null;
     });
     if (!target || this.availableAction() !== "start") return;

@@ -4,7 +4,28 @@ import { errorMessage } from "./error-copy";
 import { ListenerGroup } from "./listener-group";
 import { automaticStep } from "./setup-progress";
 import type { ShortcutMonitor } from "./shortcut-controller";
-import type { StartAreas } from "./contracts";
+import type { StartAreas, UiSnapshot } from "./contracts";
+
+// A new operation can temporarily own the toast. Restore the failed start when it finishes.
+export function visibleSnapshot(snapshot: UiSnapshot): UiSnapshot {
+  if (snapshot.error || snapshot.busy !== "idle" || !snapshot.startFailure) return snapshot;
+  return { ...snapshot, error: snapshot.startFailure.message };
+}
+
+export function failedStart(
+  snapshot: UiSnapshot,
+  error: unknown,
+  intent: Pick<NonNullable<UiSnapshot["startFailure"]>, "areas" | "monitor" | "requestId">,
+) {
+  return {
+    error: null,
+    startFailure: {
+      ...intent,
+      message: errorMessage(error) || "Unknown error",
+      source: snapshot.settings.sourceLanguage,
+    },
+  };
+}
 
 function wasCancelled(error: unknown) {
   return (
@@ -52,6 +73,12 @@ export class TranslationPreparation {
         }),
       ]);
       if (subscribed && active()) await this.engine.ready(active);
+    } catch (error) {
+      if (errorMessage(error) !== "The local translation engine is not ready yet.") throw error;
+      const engine = this.home.current().engine;
+      if (engine?.supportCode) throw new Error(engine.supportCode);
+      if (engine?.phase === "busy") throw new Error("ENGINE_RUNTIME_BUSY");
+      throw error;
     } finally {
       progress.dispose();
       if (active()) {
@@ -103,14 +130,27 @@ export class TranslationPreparation {
       this.home.publish({ busy: "starting" });
       if (native) await invoke("start_translation", { requestId, areas });
       else await invoke("start_translation");
-      if (this.request === requestId && this.home.current().busy === "starting")
-        this.home.publish({ running: true, busy: "idle", notice: "Translation started" });
+      if (this.request !== requestId) return;
+      if (this.home.current().busy !== "starting") this.home.publish({ startFailure: undefined });
+      else
+        this.home.publish({
+          running: true,
+          busy: "idle",
+          startFailure: undefined,
+          notice: "Translation started",
+        });
     } catch (error) {
       if (this.request === requestId)
         this.home.publish({
           running: false,
           busy: "idle",
-          error: wasCancelled(error) ? null : errorMessage(error),
+          error: null,
+          ...(!wasCancelled(error) &&
+            failedStart(this.home.current(), error, {
+              requestId,
+              areas: areas ?? "drawn",
+              monitor: shortcutMonitor,
+            })),
         });
     } finally {
       if (this.request === requestId) this.detach();

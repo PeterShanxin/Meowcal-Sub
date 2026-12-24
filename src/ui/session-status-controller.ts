@@ -63,6 +63,7 @@ export class SessionStatusController {
     this.readerGeneration = session.sessionId;
     this.publish({
       running: true,
+      startFailure: undefined,
       readerSession: { ...session.recognition, sourceLanguage: session.sourceLanguage },
     });
   }
@@ -146,7 +147,7 @@ export class SessionStatusController {
           error,
           captureWarning: null,
           readerSession: undefined,
-          notice: error ? null : "Translation stopped",
+          notice: error || snapshot.startFailure ? null : "Translation stopped",
         });
       }),
     ]);
