@@ -256,7 +256,7 @@ flowchart TB
 | `repair-language-failed` | The language is not installed | 语言包没装上 | app | The user said No to Windows, or closed the installer. Some installs also need a restart of Windows first. The message then says so. |
 | `repair-problem` | A problem remains | 问题还在 | app | The files are fine, but the engine still does not start. The window has Try again and Close, and no way to feedback. |
 | `repair-details` | Technical details opened | 展开技术详情 | app | The exact error, in English. There is no copy button here. |
-| `repair-busy` | Another copy uses the engine | 另一个妙影占用了引擎 | app | The app can be opened twice. While the other copy uses the engine, the files cannot be replaced. The check waits 10 seconds, then gives up. The reason is only in the English details. |
+| `repair-busy` | Another copy uses the engine | 另一个妙影占用了引擎 | app | The installed and the portable version can be open together, and they share the engine. While the other one uses it, the files cannot be replaced. The check waits 10 seconds, then gives up. The reason is only in the English details. |
 | `repair-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | For example, an antivirus removed it. Neither the check nor Try again can bring it back. The app must be installed again, and this window does not say so. |
 | `home-again` | Home looks normal | 首页看起来正常 | app | Home checks only that the engine’s files are there. It does not say that the last check failed. |
 | `settings-engine` | Check & Repair in Settings | 设置里的「检查与修复」 | app | The same check can be started here at any time when nothing is being translated. |

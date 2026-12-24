@@ -406,8 +406,8 @@
         "zh": "另一个妙影占用了引擎"
       },
       "note": {
-        "en": "The app can be opened twice. While the other copy uses the engine, the files cannot be replaced. The check waits 10 seconds, then gives up. The reason is only in the English details.",
-        "zh": "妙影可以同时开两个。另一个还在用引擎时，文件换不了。检查会等 10 秒，等不到就放弃。原因只写在英文详情里。"
+        "en": "The installed and the portable version can be open together, and they share the engine. While the other one uses it, the files cannot be replaced. The check waits 10 seconds, then gives up. The reason is only in the English details.",
+        "zh": "安装版和便携版可以同时开着，共用一套引擎。另一个还在用的时候，文件换不了。检查会等 10 秒，等不到就放弃。原因只写在英文详情里。"
       },
       "shot": "app",
       "code": ["core/src/storage.rs", "src/ui/repair-dialog.ts"]
