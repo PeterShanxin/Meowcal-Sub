@@ -80,10 +80,12 @@ screenshot without opening the technical details.
    display language when the app can translate into it. The first one is empty:
    choose the language of the subtitles to continue. You can change both later
    on Home.
-3. **Review the downloads** lists each item with its size before anything
-   downloads, and asks for agreement to the model terms:
+3. **Review the downloads** says what each item is for and how large it is before
+   anything downloads, and asks for agreement to the model terms. **Model license
+   and usage terms** opens with a short summary, and the full terms follow:
    - the **translation engine**, included with the app, so nothing downloads;
-   - the **translation model**, about 1.13 GB;
+   - the **AI translation model**, about 1.13 GB. Expand it to see its name and
+     where it comes from;
    - **Snapdragon NPU acceleration** on a compatible Snapdragon PC, installed
      with the engine. If it fails, the row says so and translation still works;
    - Expand **Built-in subtitle languages** to see which languages the app
@@ -96,9 +98,15 @@ screenshot without opening the technical details.
 
    A Core that does not report sizes shows the model as "about 1.13 GB".
 
-4. **Installing** shows each item's own progress and time remaining. If setup
-   stops, finished items stay installed and **Try again** continues from there.
-5. **Ready to watch** shows a sample translation that ran on this PC.
+4. **Installing** shows one bar for the whole setup, and how far each download is.
+   After the downloads, **Speed test on this PC** finds the fastest way to
+   translate, which keeps the translation in step with the video. If setup stops,
+   finished items stay installed and **Try again** continues from there.
+5. **Setup is done** shows a sample translation that ran on this PC. Next, open
+   your video and draw a box around its subtitles, as described below.
+
+When a step still needs an answer, the text next to **Continue** or **Install**
+says which one. Pressing the button moves the focus there.
 
 A previously configured installation shows only the completion screen; Core
 still verifies assets when starting the engine. After the model terms are
