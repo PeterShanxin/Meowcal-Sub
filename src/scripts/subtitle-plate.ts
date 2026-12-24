@@ -1,9 +1,15 @@
-// A shared plate stacks its areas' lines. The backend owns groups and pins.
+// The plates that show translations. Each subtitle area has its own plate
+// until the user merges two; a merged plate stacks its areas' lines.
+//
+// Which area is on which plate, and where the user put a plate, come from the
+// backend's snapshot. This module draws the plates and turns drags, buttons
+// and keys into edits of that snapshot.
 import type { CaptureMonitor, CaptureRegion } from "../ui/contracts";
-import { homeArea, keepPins, plateGroups, sameRect, withPin } from "./area-layout";
+import { homeArea, plateGroups, sameRect, withPin } from "./area-layout";
 import type { AreasSnapshot, InitialPosition } from "./area-layout";
 import { placePlate } from "./plate-placement";
 import {
+  preparePlateSnapshot,
   wirePlate,
   type Plate,
   type PlateEdit,
@@ -91,6 +97,7 @@ export function setupSubtitlePlates(options: Options) {
     if (!home) return;
     const pin = plate.draft ?? pinOf(plate.id);
     const showsTip = !!tipTimer && tipPlate === plate.id;
+    // A plate with no line stays away; the island says what is going on.
     const visible = active && (hasLine(plate) || !!plate.gesture || !!plate.grace);
     plate.placeholder.hidden = hasLine(plate) || (!visible && !showsTip);
     plate.root.toggleAttribute("data-pinned", !!pinOf(plate.id));
@@ -109,7 +116,7 @@ export function setupSubtitlePlates(options: Options) {
       viewport: viewport(),
       scale,
       captureExcluded,
-      mode: home.platePosition ?? options.initialPosition(),
+      mode: options.initialPosition(),
       gap: options.gap,
       settled: plate.settled,
     });
@@ -173,6 +180,7 @@ export function setupSubtitlePlates(options: Options) {
     for (const area of snapshot.areas) crops.push(area);
     const taken: CaptureRegion[] = [];
     if (!tipTimer) tip.hidden = true;
+    // Plates the user placed keep their spot; the others fit around them.
     const rank = (plate: Plate) => (plate.draft ? 2 : pinOf(plate.id) ? 0 : 1);
     const ordered = [...plates.values()].sort((a, b) => rank(a) - rank(b));
     for (const plate of ordered) renderPlate(plate, crops, taken);
@@ -288,16 +296,8 @@ export function setupSubtitlePlates(options: Options) {
       for (const plate of plates.values()) plate.settled = undefined;
       render();
     },
-    sync(next: AreasSnapshot) {
-      for (const area of next.areas) {
-        const old = snapshot.areas.find((candidate) => candidate.id === area.id);
-        if (old && area.platePosition && !sameRect(old, area)) {
-          text.delete(area.id);
-          const plate = plates.get(old.plate);
-          if (plate) plate.settled = undefined;
-        }
-      }
-      snapshot = keepPins(next, snapshot, (id) => !!plates.get(id)?.keyTimer);
+    sync(next: AreasSnapshot, redrawn?: number) {
+      snapshot = preparePlateSnapshot(next, snapshot, plates, text, redrawn);
       const groups = plateGroups(next.areas);
       for (const plate of [...plates.values()]) if (!groups.has(plate.id)) drop(plate);
       for (const id of [...text.keys()])

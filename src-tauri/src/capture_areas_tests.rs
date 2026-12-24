@@ -31,10 +31,7 @@ fn redraw_keeps_the_id_and_releases_only_its_own_plate() {
     assert_eq!(snapshot.areas[0].region, target);
     assert_eq!(snapshot.pins.len(), 1);
     assert_eq!(snapshot.pins[0].plate, other);
-    assert_eq!(
-        snapshot.areas[0].plate_position,
-        Some(crate::overlay::settings::PlatePosition::Below)
-    );
+    assert_eq!(snapshot.areas[0].plate, id);
 
     set.merge(id, other).unwrap();
     set.redraw(id, bottom()).unwrap();

@@ -324,11 +324,11 @@ async function initOverlay() {
 // Single owner of "the areas changed": every view below shows one snapshot, and
 // updating one alone leaves them apart. A late answer never replaces a newer
 // snapshot; only a new session starts over.
-function applyAreas(snapshot, reset = false) {
+function applyAreas(snapshot, reset = false, redrawn) {
     if (!snapshot || (!reset && snapshot.revision < areas.revision)) return;
     areas = snapshot;
     frames.sync(snapshot.areas.map(area => ({ ...area })), homeArea(snapshot.areas)?.id);
-    plates.sync(snapshot);
+    plates.sync(snapshot, redrawn);
     announcer.keep(snapshot.areas.map(area => area.id));
     island?.areas(snapshot);
     showRegionDiagnostics();
@@ -336,7 +336,7 @@ function applyAreas(snapshot, reset = false) {
 
 async function editAreas(edit) {
     const snapshot = await window.TauriBridge.invoke('edit_capture_areas', { edit });
-    applyAreas(snapshot);
+    applyAreas(snapshot, false, edit.kind === 'redraw' ? edit.id : undefined);
     return snapshot;
 }
 

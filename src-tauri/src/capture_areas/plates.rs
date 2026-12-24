@@ -26,7 +26,6 @@ impl AreaSet {
         } else {
             self.pins.retain(|pin| pin.plate != area.plate);
         }
-        self.areas[index].plate_position = Some(crate::overlay::settings::PlatePosition::Below);
         self.revision += 1;
         Ok(())
     }
