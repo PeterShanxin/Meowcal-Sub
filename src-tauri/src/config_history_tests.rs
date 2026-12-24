@@ -28,6 +28,16 @@ const RETIRED: &[(&str, &str)] = &[
     ("/translation/contextBufferSize", "#597"),
 ];
 
+/// Keys the Rust side carries for the frontend, and two that nothing ever acted
+/// on. Any other key without a field is one this version stopped reading.
+const NOT_READ_HERE: &[&str] = &[
+    "/appearance",
+    "/autoCheckUpdates",
+    "/lastUpdateCheckTimeMs",
+    "/autoStart",
+    "/startWithWindows",
+];
+
 fn fixtures() -> BTreeMap<(u32, u32, u32), (String, Value)> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/settings");
     std::fs::read_dir(dir)
@@ -66,7 +76,7 @@ fn settings_of(value: &Value) -> BTreeMap<String, Value> {
     found
 }
 
-fn load(name: &str, settings: &Value) -> Value {
+fn load(name: &str, settings: &Value) -> AppConfig {
     let dir = std::env::temp_dir().join(format!("meowcal-config-history-{name}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -75,7 +85,7 @@ fn load(name: &str, settings: &Value) -> Value {
     let (config, recovery) = load_durable(&path);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(recovery, Recovery::None, "{name} should load normally");
-    serde_json::to_value(config).unwrap()
+    config
 }
 
 fn now_at(path: &str) -> String {
@@ -88,7 +98,16 @@ fn now_at(path: &str) -> String {
 #[test]
 fn an_upgrade_from_any_release_keeps_every_setting() {
     for (name, written) in fixtures().into_values() {
-        let loaded = settings_of(&load(&name, &written));
+        let loaded = load(&name, &written);
+        let unread: Vec<String> = (loaded.unmodelled.keys().map(|key| format!("/{key}")))
+            .chain((loaded.overlay.unmodelled.keys()).map(|key| format!("/overlay/{key}")))
+            .filter(|path| !NOT_READ_HERE.contains(&path.as_str()))
+            .collect();
+        assert!(
+            unread.is_empty(),
+            "Settings from {name} are on disk but no field reads them: {unread:?}"
+        );
+        let loaded = settings_of(&serde_json::to_value(loaded).unwrap());
         let lost: Vec<String> = settings_of(&written)
             .into_iter()
             .filter(|(path, _)| !RETIRED.iter().any(|(retired, _)| path == retired))
@@ -153,7 +172,7 @@ fn a_choice_only_a_newer_version_has_costs_that_choice_alone() {
     ] {
         let mut newer = written.clone();
         *newer.pointer_mut(path).unwrap() = json!("fromANewerVersion");
-        let loaded = load(&format!("{name}-newer"), &newer);
+        let loaded = serde_json::to_value(load(&format!("{name}-newer"), &newer)).unwrap();
         assert_eq!(loaded.pointer(path), default.pointer(path), "{path}");
         assert_eq!(loaded["sourceLanguage"], written["sourceLanguage"]);
         assert_eq!(

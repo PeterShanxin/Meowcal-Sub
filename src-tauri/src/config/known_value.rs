@@ -1,6 +1,7 @@
 //! A newer version can write a choice that this one does not have, and people
 //! do go back to an earlier version. Reading such a value must cost that one
 //! setting. As a parse error it would cost the whole file, and the backup with it.
+//! Anything that is not a name is damage, and still fails the file.
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
@@ -28,6 +29,13 @@ where
     D: Deserializer<'de>,
     T: DeserializeOwned,
 {
-    let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(T::deserialize(value).ok())
+    let name = String::deserialize(deserializer)?;
+    let known = T::deserialize(serde_json::Value::String(name)).ok();
+    if known.is_none() {
+        tracing::warn!(
+            "config.json has a {} this version does not know; using the default",
+            std::any::type_name::<T>()
+        );
+    }
+    Ok(known)
 }
