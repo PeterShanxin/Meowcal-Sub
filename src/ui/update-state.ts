@@ -186,7 +186,7 @@ export function deriveUpdatePresentation(
     case "preparing":
       return {
         headline: t("Preparing update…"),
-        detail: t("Stopping translation…"),
+        detail: t("The download will start automatically."),
         action: "none",
         actionLabel: t("Preparing…"),
         actionDisabled: true,
@@ -295,7 +295,7 @@ function updateFailure(status: Extract<UpdateStatus, { kind: "error" }>): Update
       return {
         ...base,
         headline: t("Update preparation failed"),
-        detail: t("Meowcal Sub couldn’t finish stopping translation. Try installing again."),
+        detail: t("Meowcal Sub couldn’t prepare for the update. Try installing again."),
         action: "install",
         actionLabel: t("Retry installation"),
       };

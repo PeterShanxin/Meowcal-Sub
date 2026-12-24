@@ -1,0 +1,23 @@
+import { STORE_UPDATE, UPDATE_SOURCE_TIMEOUT_MS, type CheckedUpdate } from "./update-state";
+
+export function updateLookup(
+  storeManaged: boolean,
+  portable: boolean,
+): (() => Promise<CheckedUpdate | null>) | null {
+  const updates = window.TauriBridge.updates;
+  return storeManaged
+    ? async () =>
+        (await window.TauriBridge.invoke<boolean>("check_store_update")) === true
+          ? STORE_UPDATE
+          : null
+    : portable
+      ? async () => {
+          const portableVersion = await window.TauriBridge.invoke<string | null>(
+            "check_portable_update",
+          );
+          return portableVersion ? { portableVersion } : null;
+        }
+      : updates
+        ? () => updates.check({ timeout: UPDATE_SOURCE_TIMEOUT_MS })
+        : null;
+}

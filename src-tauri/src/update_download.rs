@@ -90,33 +90,48 @@ pub async fn download_update(
     if !installer_build() {
         return Err(DOWNLOAD_FAILED.into());
     }
-    let update = webview.resources_table().get::<Update>(rid).map_err(|_| {
-        tracing::warn!("The update to download is no longer available");
-        DOWNLOAD_FAILED.to_owned()
-    })?;
-    let client = client(&update).map_err(|_| {
-        tracing::warn!("Could not prepare the update download");
+    let update = webview
+        .resources_table()
+        .get::<Update>(rid)
+        .map_err(|error| {
+            tracing::warn!(%error, "The update to download is no longer available");
+            DOWNLOAD_FAILED.to_owned()
+        })?;
+    let client = client(&update).map_err(|error| {
+        tracing::warn!(%error, "Could not prepare the update download");
         DOWNLOAD_FAILED.to_owned()
     })?;
     let mut headers = update.headers.clone();
     headers
         .entry(ACCEPT)
         .or_insert(HeaderValue::from_static("application/octet-stream"));
-    tracing::info!(version = %update.version, "Downloading the update");
+    let host = update
+        .download_url
+        .host_str()
+        .unwrap_or_default()
+        .to_owned();
+    tracing::info!(%host, version = %update.version, "Downloading the update");
     let mut partial = take_partial(&update.signature);
     let result = transfer::fetch_verified(
         &client,
         &update.download_url,
         &headers,
         &mut partial,
-        |package| update.verify(package).is_ok(),
+        |package| {
+            update
+                .verify(package)
+                .inspect_err(|error| {
+                    tracing::warn!(%host, %error, "The downloaded update failed signature verification")
+                })
+                .is_ok()
+        },
         |event| {
             let _ = on_event.send(event);
         },
     )
     .await;
     let bytes = result.map_err(|error| {
-        tracing::warn!(?error, "The update download failed");
+        tracing::warn!(%host, ?error, "The update download failed");
         if error == transfer::TransferError::Unverified {
             return UNVERIFIED.to_owned();
         }
@@ -152,8 +167,8 @@ pub async fn install_update(
     // Recorded here rather than when the update starts: the user may minimise,
     // hide or leave the window during a long download.
     crate::update_window_state::record(webview.app_handle());
-    update.install(&package.0).map_err(|_| {
-        tracing::warn!("The update installer did not start");
+    update.install(&package.0).map_err(|error| {
+        tracing::warn!(%error, "The update installer did not start");
         INSTALL_FAILED.to_owned()
     })
 }

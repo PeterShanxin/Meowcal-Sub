@@ -1,9 +1,9 @@
 import type { UiSnapshot, UpdatesApi } from "./contracts";
+import { updateLookup } from "./update-lookup";
 import {
   checkedStatus,
   checkErrorKind,
   STORE_UPDATE,
-  UPDATE_SOURCE_TIMEOUT_MS,
   type CheckedUpdate,
   advanceDownload,
   downloadPercent,
@@ -22,28 +22,6 @@ export type { UpdateCheckIntent } from "./update-state";
 class UpdateCheckTimeout extends Error {}
 class UpdateCheckCancelled extends Error {}
 
-function updateLookup(
-  storeManaged: boolean,
-  portable: boolean,
-): (() => Promise<CheckedUpdate | null>) | null {
-  const updates = window.TauriBridge.updates;
-  return storeManaged
-    ? async () =>
-        (await window.TauriBridge.invoke<boolean>("check_store_update")) === true
-          ? STORE_UPDATE
-          : null
-    : portable
-      ? async () => {
-          const portableVersion = await window.TauriBridge.invoke<string | null>(
-            "check_portable_update",
-          );
-          return portableVersion ? { portableVersion } : null;
-        }
-      : updates
-        ? () => updates.check({ timeout: UPDATE_SOURCE_TIMEOUT_MS })
-        : null;
-}
-
 interface ActiveCheck {
   requestId: number;
   source: UpdateCheckIntent;
@@ -56,7 +34,13 @@ interface ActiveCheck {
   cancel(): void;
 }
 
-/** Owns the checked release and the next step after an update fails. */
+/**
+ * Drives the update check and its apply step, and owns the one piece of state
+ * that outlives a call: the update a check found, which the install then uses.
+ *
+ * Separate from `AppController` because the flow ends in the process exiting,
+ * which is unlike every other action in the app and is worth reading on its own.
+ */
 export class UpdateController {
   private pending: CheckedUpdate | null = null;
   private storeManaged = false;
@@ -94,8 +78,8 @@ export class UpdateController {
     let appVersion = null;
     try {
       appVersion = await updates.currentVersion();
-    } catch {
-      console.warn("[Meowcal] app version unavailable");
+    } catch (error) {
+      console.warn("[Meowcal] app version unavailable", error);
     }
     return { update: { kind: "idle" }, appVersion, installedFromMsi };
   }
@@ -298,7 +282,16 @@ export class UpdateController {
     }
   }
 
-  /** Windows normally exits inside install. Restart only if it returns. */
+  /**
+   * Apply the update the last check found.
+   *
+   * The backend is quiesced first: the installer replaces files this app still
+   * holds open, and on Windows it also ends this process, so anything that has
+   * to happen before the handoff cannot wait for a shutdown event.
+   *
+   * `install` normally does not return - the process ends inside it. The
+   * restart after it is for the case where it does.
+   */
   async install(): Promise<void> {
     const updates = window.TauriBridge.updates;
     if (this.restartPending && updates && !this.disposed && !this.applying) {
@@ -346,6 +339,8 @@ export class UpdateController {
       if (this.disposed) return;
       await window.TauriBridge.invoke("prepare_for_update");
       if (this.disposed) return;
+      // Capture stopped during the handoff, so the rest of the UI must not go
+      // on claiming a session is live while the app is being replaced.
       this.publish({
         running: false,
         update: { kind: "downloading", version: update.version, percent: this.heldPercent },
