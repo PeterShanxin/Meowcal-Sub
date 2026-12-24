@@ -208,6 +208,26 @@ mod tests {
     }
 
     #[test]
+    fn a_paused_second_line_keeps_its_found_area_until_a_minute_without_text() {
+        let paused = Told {
+            lines: 2,
+            silent: Duration::from_secs(120),
+            standing: true,
+            blank: Duration::ZERO,
+        };
+        let found = |told| verdict(AreaOrigin::Found, told, false);
+        assert_eq!(found(paused), Verdict::Stay);
+        let gone = |seconds| Told {
+            silent: paused.silent + Duration::from_secs(seconds),
+            standing: false,
+            blank: Duration::from_secs(seconds),
+            ..paused
+        };
+        assert_eq!(found(gone(59)), Verdict::Stay);
+        assert_eq!(found(gone(60)), Verdict::Retire { read: true });
+    }
+
+    #[test]
     fn a_found_area_the_user_placed_or_merged_is_never_removed() {
         let long = FOUND_QUIET_AFTER * 2;
         for lines in [0, 1, 5] {
