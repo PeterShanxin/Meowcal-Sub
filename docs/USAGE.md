@@ -488,8 +488,10 @@ capture frame and island onto the selected screen while the model loads. After t
 seconds, **Loading the translation model…** shows elapsed time. Choose **Cancel** to
 dismiss the pending start while the engine finishes warming. Reloading Home during
 preparation also dismisses the pending start. If startup fails, the
-island offers **Exit and repair** for recognition or translation failures. Other interruptions offer **Exit to Home**. If the capture area leaves no
-room for that button, the overlay closes and the error remains on Home.
+island offers **Exit and repair** for recognition or translation failures. Other interruptions offer **Exit to Home**.
+If the island cannot fit outside the subtitle areas, it moves inside, starting
+at the upper right and avoiding the translation. If the overlay is visible in
+screen captures, text on the island may be read as subtitles.
 
 When translation starts, the island briefly shows the session’s language pair, then
 **Waiting for subtitles…** until the first translation. The compact controls show the language pair, the hardware translating (**NPU accelerated**, **GPU accelerated**, or **Running on CPU**), and the median time for the last five translated lines.

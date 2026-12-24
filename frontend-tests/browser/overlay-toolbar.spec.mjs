@@ -213,13 +213,10 @@ test("wide top-edge capture keeps the toolbar entirely outside source pixels", a
   expect((await toolbar.boundingBox()).y).toBeGreaterThan(100);
 });
 
-test("capture covering the viewport hides controls and recovers when space is available", async ({
-  page,
-}) => {
+test("controls move back outside when the capture shrinks", async ({ page }) => {
   const { width, height } = page.viewportSize();
   await openOverlay(page, { x: 0, y: 0, width, height });
-  await expect(page.locator("#translation-island")).toBeHidden();
-  await expect(page.locator("#translation-island .island-face:not([inert])")).toBeHidden();
+  await expect(page.locator("#translation-island")).toBeInViewport({ ratio: 1 });
   await page.evaluate(() =>
     window.overlayTest.setAreas([{ id: 1, x: 100, y: 180, width: 350, height: 100 }]),
   );
@@ -876,7 +873,9 @@ test("the frame fades after preparation even when the crop leaves no room for an
   await expect(page.locator("#translation-island")).toBeHidden();
 });
 
-test("a failure with no room for Exit folds the matching preparation", async ({ page }) => {
+test("a full-screen area keeps the startup failure and its exit action visible", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 960, height: 540 });
   await openOverlay(page, { x: 0, y: 0, width: 960, height: 540 }, "en", true, false);
   await page.evaluate(() => {
@@ -886,12 +885,9 @@ test("a failure with no room for Exit folds the matching preparation", async ({ 
       message: "Model unavailable",
     });
   });
-  await expect(page.locator("#capture-frames")).toHaveClass(/hidden/);
-  expect(
-    await page.evaluate(() =>
-      window.overlayTest.calls.filter((c) => c.command === "dismiss_preparation_failure"),
-    ),
-  ).toEqual([{ command: "dismiss_preparation_failure", args: { requestId: "full" } }]);
+  await expect(page.locator("#island-home")).toBeInViewport({ ratio: 1 });
+  await page.locator("#island-home").click();
+  await expect(page.locator("#island-home")).toBeDisabled();
 });
 
 for (const failed of [false, true]) {
