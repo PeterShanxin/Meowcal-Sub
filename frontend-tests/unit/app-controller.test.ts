@@ -514,7 +514,10 @@ describe("AppController settings persistence", () => {
     controller.dispose();
   });
 
-  it("saves an area that is confirmed without a start, and names it if that fails", async () => {
+  it.each([
+    ["Select area", (controller: AppController) => controller.selectRegion()],
+    ["Save and exit after Start", (controller: AppController) => controller.start()],
+  ])("saves an area that is confirmed without a start, and names it: %s", async (_name, select) => {
     const region = { x: 10, y: 800, width: 1200, height: 120 };
     const invoke = vi.fn(async (command: string, args?: { requestId: string }) => {
       if (command === "request_area_selection") return { requestId: args!.requestId, region };
@@ -523,7 +526,7 @@ describe("AppController settings persistence", () => {
     });
     const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
     await controller.initialize();
-    await controller.selectRegion();
+    await select(controller);
     await vi.waitFor(() =>
       expect(controller.current().settingsSave).toMatchObject({ names: ["Subtitle area"] }),
     );

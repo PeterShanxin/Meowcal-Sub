@@ -150,6 +150,7 @@ export class SettingsWriter {
           await window.TauriBridge.invoke("set_ui_language", { language: language.value });
           language.saved = true;
           if (language === this.language) confirmUiLanguage(language.value);
+          this.savedElsewhere();
         }
       } catch (error) {
         const message = errorMessage(error);

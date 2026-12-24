@@ -336,6 +336,19 @@ describe("SettingsWriter", () => {
     expect(states.at(-1)).toMatchObject({ names: ["App language"], inUse: false });
   });
 
+  it("drops the reminder once a language change wrote the whole config", async () => {
+    const invoke = vi.fn().mockRejectedValueOnce("SETTINGS_NOT_SAVED: locked");
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    writer.noteNames(["Text size"]);
+    await writer.save(defaultSettings);
+    expect(states.at(-1)).toMatchObject({ kind: "error", names: ["Text size"] });
+
+    await writer.saveLanguage("en");
+    expect(states.at(-1)).toEqual({ kind: "idle" });
+  });
+
   it("drops the reminder, and the old value, once an overlay edit wrote the whole config", async () => {
     let onOverlayEdit!: (event: { payload: unknown }) => void;
     const invoke = vi.fn().mockRejectedValueOnce("SETTINGS_NOT_SAVED: locked");

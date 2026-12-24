@@ -222,10 +222,9 @@ export class AppController {
     this.selectionRequest = requestId;
     this.publish({ busy: "selecting", error: null, notice: null });
     try {
-      const args = { requestId, startTranslation, shortcutMonitor };
       const result = await window.TauriBridge.invoke<AreaSelectionOutcome>(
         "request_area_selection",
-        args,
+        { requestId, startTranslation, shortcutMonitor },
       );
       if (this.disposed) return false;
       if (result.requestId !== requestId)
@@ -235,7 +234,9 @@ export class AppController {
         busy: "idle",
         ...(result.region ? { region: result.region, error: null, captureWarning: null } : {}),
       });
-      return result.region !== null && (!startTranslation || result.startTranslation);
+      const exits = startTranslation && !result.startTranslation;
+      if (result.region && exits) void this.saveSettings(true).catch(() => {});
+      return result.region !== null && !exits;
     } catch (error) {
       this.publish({ busy: "idle", error: errorMessage(error) });
       return false;
