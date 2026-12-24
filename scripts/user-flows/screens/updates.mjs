@@ -278,10 +278,21 @@ export const screens = {
     await app.sees("Continue download");
     return app.picture();
   },
-  "installer-not-started": failedUpdate({
-    download_update: () => 100,
-    install_update: fail("Could not start the update installer. Try again."),
-  }),
+  "installer-not-started": async (c) => {
+    let finish;
+    const downloaded = new Promise((resolve) => (finish = resolve));
+    const app = await installing(c, {
+      answers: {
+        download_update: () => downloaded,
+        install_update: fail("Could not start the update installer. Try again."),
+      },
+    });
+    await received(app, 100);
+    await app.send({ event: "Finished" });
+    finish(100);
+    await app.sees("Update check failed");
+    return app.picture();
+  },
 
   // First start of the new version
   "new-home": homeScreen({ version: NEW, answers: used }),
