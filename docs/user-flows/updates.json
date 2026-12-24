@@ -712,18 +712,18 @@
       "code": ["src-tauri/src/portable_updates.rs"]
     },
     {
-      "id": "portable-two-copies",
+      "id": "portable-old-window",
       "stage": "portable",
       "title": {
-        "en": "Two copies run at once",
-        "zh": "新旧两个同时开着"
+        "en": "The old version comes back",
+        "zh": "出来的还是旧版"
       },
       "note": {
-        "en": "The old copy still holds the shortcuts, so they do not work in the new one. Only this page says so. Home just shows no shortcut on its buttons.",
-        "zh": "快捷键还被旧版占着，新版里用不了。只有这一页会说明，首页只是按钮上不显示快捷键。"
+        "en": "While the old copy runs, opening the new one only brings back the old window. About asks the user to quit the old copy first.",
+        "zh": "旧版还开着时，打开新版只会叫出旧版的窗口。「关于」里写了要先退出旧版。"
       },
       "shot": "app",
-      "code": ["src-tauri/src/translation_shortcuts.rs", "src/ui/shortcut-settings.ts"]
+      "code": ["src-tauri/src/main_window.rs", "src/ui/update-state.ts"]
     },
     {
       "id": "store-available",
@@ -1551,7 +1551,7 @@
     },
     {
       "from": "update-tray",
-      "to": "portable-two-copies",
+      "to": "portable-old-window",
       "kind": "problem",
       "when": {
         "en": "Portable version: opens the new copy while the old one is in the tray",
@@ -1559,12 +1559,12 @@
       }
     },
     {
-      "from": "portable-two-copies",
+      "from": "portable-old-window",
       "to": "new-home",
       "kind": "link",
       "when": {
-        "en": "Quits both copies and opens the new one",
-        "zh": "两个都退出，再打开新版"
+        "en": "Clicks Quit in the tray menu, then opens the new copy",
+        "zh": "在托盘菜单点「退出」，再打开新版"
       }
     },
     {
