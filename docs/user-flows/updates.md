@@ -37,9 +37,9 @@ flowchart TB
     home_still_live["Home still says that translation is on"]
     cannot_stop["The translation does not stop"]
     home_during_download["Home during the download"]
-    mirror_download["Starting again from the mirror"]
+    mirror_download["Going on from the mirror"]
     quit_during_download["Quitting during the download"]
-    download_failed["The download fails"]
+    download_failed["The download stops"]
     installer_not_started["The installer does not open"]
     msi_remove["Remove the old MSI version?"]
     msi_permission["Permission for the change"]
@@ -123,7 +123,7 @@ flowchart TB
   mirror_download -->|"The download reaches 100%"| installing
   mirror_download -->|"The mirror fails too"| download_failed
   quit_during_download -->|"Opens the app again"| old_home
-  download_failed -->|"Clicks Try again"| checking
+  download_failed -->|"Clicks Continue download"| downloading
   installing -->|"The app came from the MSI package"| msi_remove
   msi_remove -->|"Clicks Yes"| msi_permission
   msi_remove -->|"Clicks No"| update_installer
@@ -197,9 +197,9 @@ flowchart TB
 | `home-still-live` | Home still says that translation is on | 首页还写着「字幕翻译已开启」 | app | The translation ended when the download began, and the island left the video. Home keeps this text until the app closes for the installation, or after a failed download until the user clicks Stop translation. |
 | `cannot-stop` | The translation does not stop | 翻译停不下来 | app | The app waits up to two seconds for the capture to end. Nothing is downloaded. The page calls this a failed check. |
 | `home-during-download` | Home during the download | 下载时的首页 | app | The dot is gone and Home does not mention the download. The user can start a translation, but the app still closes when the download ends. |
-| `mirror-download` | Starting again from the mirror | 换镜像从头下载 | app | GitHub could not deliver the package, so the same version comes from the mirror. The part from GitHub is not used: the percentage falls back to the start, and the page gives no reason. |
+| `mirror-download` | Going on from the mirror | 换镜像接着下 | app | GitHub could not deliver the package, so the rest of the same version comes from the mirror. The percentage goes on from where it stopped. The page does not name the source. |
 | `quit-during-download` | Quitting during the download | 下载到一半退出应用 | none | The part that was downloaded is lost. The old version opens next time, without the dot until the next automatic check. |
-| `download-failed` | The download fails | 下载失败 | app | The title says that the check failed, but it was the download: no source could deliver a package with a correct signature. In the Chinese app the reason is in English. Try again only checks again, and the next download starts from zero. |
+| `download-failed` | The download stops | 下到一半断了 | app | No source could deliver the rest. The page shows how much is here, and the app keeps it until it closes. If nothing arrived at all, or the finished package had a wrong signature, no percentage shows and the button says Try again. |
 | `installer-not-started` | The installer does not open | 安装程序打不开 | app | Windows or an antivirus blocked it, or the disk is too full to write it. The old version stays open. The page still says that the check failed. |
 | `msi-remove` | Remove the old MSI version? | 要不要移除旧的 MSI 版 | mockup | Windows asks before the installer continues. Yes removes only the program: settings and the engine stay. After No, the installer goes on and the old version stays installed as well. |
 | `msi-permission` | Permission for the change | 再问一次权限 | mockup | The MSI version was installed for all users, so Windows wants permission. Later updates do not ask. |
