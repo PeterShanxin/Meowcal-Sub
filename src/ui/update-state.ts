@@ -111,7 +111,9 @@ export function deriveUpdatePresentation(
     case "portableAvailable":
       return {
         headline: t("Version {version} is available", { version: status.version }),
-        detail: t("Download the ZIP, extract it to a new folder, and open Meowcal Sub from there."),
+        detail: t(
+          "Download the ZIP, extract it to a new folder, quit Meowcal Sub, and open the new copy.",
+        ),
         action: "install",
         actionLabel: t("Download portable ZIP"),
         actionDisabled: false,

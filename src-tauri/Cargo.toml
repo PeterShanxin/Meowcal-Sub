@@ -57,6 +57,7 @@ tauri-plugin-updater = { version = "2", default-features = false, features = [
     "zip",
 ] }
 tauri-plugin-process = "2"  # Restart into the freshly installed version
+tauri-plugin-single-instance = "2"  # A second start brings the running window back instead of opening a second app
 
 # --- Serialization ---
 # Converts Rust structs to/from JSON (for sending data between Rust and JavaScript)

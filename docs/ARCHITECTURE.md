@@ -451,6 +451,26 @@ The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#build-modes-and-user-data) maps each
 development and packaging command to the data it uses.
 
+### One running copy and the tray
+
+`tauri-plugin-single-instance` runs before any other setup. Its lock is a named
+mutex made from the Tauri identifier, so each distribution runs once and does not
+block another one. A second start asks the first to call `main_window::reveal`
+and exits. `reveal` shows, restores and focuses Home, or the setup window until
+the first setup ends. The tray uses the same function. The app releases the lock
+when it restarts or hands over to the update installer. On a normal exit it does
+so after it saves the window geometry and before it stops the engine. The browser
+development backend (`--http-only`) takes no lock.
+
+Closing Home hides it. The first close keeps it open and sends `explain-tray`,
+which opens the tray explanation in `ui/tray-notice.ts`. `trayExplained` in
+`config.json` records it before the message is sent, so a page that does not
+answer cannot hold the window open. Only the native side writes this field.
+
+The tray sends **Select Area** and **Settings** to Home as `tray-request`.
+`ui/tray-controller.ts` stops a running session, then starts one with a drawn
+area. When Home cannot start a session, the controller calls `show_main_window`.
+
 ### Interface language
 
 `AppConfig.uiLanguage` stores `system` (the default for old and new profiles),
@@ -522,7 +542,7 @@ identifiers and storage locations remain independent of the display name.
 | Tauri commands               | `src-tauri/src/commands.rs`                                                                                                                                                                                                                    | Thin adapters only; application services own behavior                                                                                                                                                            |
 | Browser routes               | `src-tauri/src/http_server.rs`, `http_port.rs`                                                                                                                                                                                                 | Adapter parity with supported Tauri contracts; explicit `501` for native-only behavior. `http_port.rs` owns the listening port so verification can take a free one instead of requiring 3001                     |
 | Application state            | `src-tauri/src/app_state.rs`                                                                                                                                                                                                                   | One owner for shared session state, including the session's `AreaSet` and the region/monitor/DPI invariants; holds the session's `AreaSet`                                                                       |
-| App/window lifecycle         | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                                                       | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                                             |
+| App/window lifecycle         | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `main_window.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                                                       | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                                             |
 | Persisted configuration      | `src-tauri/src/config.rs`, `capture_region.rs`, `settings_service.rs`                                                                                                                                                                          | One versioned config service owns defaults, validation, migration, and writes                                                                                                                                    |
 | Capture and OCR              | `capture/`, `capture_areas.rs` and `capture_areas/` (`AreaSet`), `capture_lane.rs`, `capture_scan.rs`, `capture_area_commands.rs`, `ocr/` (product policy), `core/src/ocr/` (native recognition), `ocr_language_packs.rs` (Windows pack setup) | Separate capture/OCR services; pipeline orchestrator owns sequencing                                                                                                                                             |
 | Subtitle lifecycle           | `subtitle_queue.rs`, `subtitle_queue/{observation,reread}.rs`, `subtitle_timing.rs`                                                                                                                                                            | One owner for cue identity, FIFO work and readable presentation                                                                                                                                                  |

@@ -64,6 +64,7 @@
     "src/ui/settings-writer.ts",
     "src/ui/shortcut-controller.ts",
     "src/ui/shortcut-settings.ts",
+    "src/ui/tray-controller.ts",
     "src/ui/display-controller.ts",
     "src/ui/capture-border-hint.ts",
     "src/ui/feature-tour-state.ts",

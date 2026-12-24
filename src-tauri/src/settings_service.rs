@@ -308,6 +308,7 @@ pub(crate) fn merge_home_settings(
         updated.target_language.clone_from(&live.target_language);
     }
     updated.ui_language = live.ui_language;
+    updated.tray_explained = live.tray_explained;
     updated.translation_shortcuts = live.translation_shortcuts.clone();
     let Some(fields) = edited_overlay_fields else {
         // Direct POST /api/settings accepts a full config without Home edit metadata.

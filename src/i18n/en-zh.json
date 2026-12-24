@@ -306,7 +306,7 @@
   "An update is available": "有新版本",
   "Install the update from Microsoft Store.": "请在 Microsoft Store 中安装更新。",
   "Download portable ZIP": "下载便携版 ZIP",
-  "Download the ZIP, extract it to a new folder, and open Meowcal Sub from there.": "下载 ZIP，解压到新文件夹，然后从该文件夹打开妙影。",
+  "Download the ZIP, extract it to a new folder, quit Meowcal Sub, and open the new copy.": "下载 ZIP，解压到新文件夹，退出现在的妙影，再打开新版。",
   "Could not check for portable updates. Try again.": "无法检查便携版更新，请重试。",
   "Could not open the portable download. Try again.": "无法打开便携版下载，请重试。",
   "Open Microsoft Store": "打开 Microsoft Store",
@@ -325,6 +325,10 @@
   "Downloading {version}…": "正在下载 {version}…",
   "Download size unknown; this may take a moment.": "下载大小未知，可能需要一些时间。",
   "{percent}% downloaded": "已下载 {percent}%",
+  "Version {version} is not fully downloaded": "{version} 还没下完",
+  "{percent}% is here. Check your connection, then go on from there.": "已经下好 {percent}%。检查网络后，接着下就行。",
+  "Check your connection and try again.": "请检查网络，再试一次。",
+  "Continue download": "继续下载",
   "Downloading…": "正在下载…",
   "Installing {version}…": "正在安装 {version}…",
   "Meowcal Sub will close and reopen on its own.": "Meowcal Sub · 妙影将自动关闭并重新打开。",
@@ -757,8 +761,9 @@
   "Areas you add yourself, and found areas you move or resize, are yours. Meowcal no longer resizes or removes them.": "你自己加的区域，还有你移动、缩放过的区域，妙影都不会再调整，也不会拿走。",
   "On or off, any time": "随时开关",
   "Finding subtitles automatically is off by default and marked Beta. Turn it on now, or switch it any time in Settings.": "自动寻找字幕默认关闭，目前是测试版。现在就能打开，以后也可以在设置里开关。",
-  "Version {version} is not fully downloaded": "{version} 还没下完",
-  "{percent}% is here. Check your connection, then go on from there.": "已经下好 {percent}%。检查网络后，接着下就行。",
-  "Check your connection and try again.": "请检查网络，再试一次。",
-  "Continue download": "继续下载"
+  "Meowcal Sub keeps running": "妙影会留在后台",
+  "To open this window again, click the Meowcal Sub icon at the right end of the taskbar. It may be behind the ^ arrow.": "想再打开窗口，点任务栏右边的妙影图标就行。它可能收在「^」箭头里。",
+  "To close the app completely, right-click the icon and choose Quit.": "想完全退出，右键点这个图标，选「退出」。",
+  "Quit Meowcal Sub": "退出妙影",
+  "Keep running": "留在后台"
 }
