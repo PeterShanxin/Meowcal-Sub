@@ -364,7 +364,7 @@ describe("AppController settings persistence", () => {
 
     await expect(update(controller)).resolves.toBeUndefined();
 
-    expect(snapshots.at(-1)?.settingsSave).toEqual({
+    expect(snapshots.at(-1)?.settingsSave).toMatchObject({
       kind: "error",
       message: "settings unavailable",
     });
@@ -432,7 +432,7 @@ describe("AppController settings persistence", () => {
     expect(controller.current().settingsSave).toEqual({ kind: "saving" });
     await vi.advanceTimersByTimeAsync(250);
 
-    expect(snapshots.at(-1)?.settingsSave).toEqual({
+    expect(snapshots.at(-1)?.settingsSave).toMatchObject({
       kind: "error",
       message: "appearance unavailable",
     });
@@ -481,6 +481,37 @@ describe("AppController settings persistence", () => {
     });
     expect(invoke).toHaveBeenCalledWith("save_settings", expect.anything());
     expect(invoke).not.toHaveBeenCalledWith("start_translation");
+  });
+
+  it("starts with the settings on screen when only their file cannot be written", async () => {
+    const error = "SETTINGS_NOT_SAVED: Failed to replace config.json";
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "save_settings") throw error;
+      if (["get_engine_status", "refresh_engine_status"].includes(command))
+        return { phase: "ready" };
+      return undefined;
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    await controller.setNames({ keepNames: false });
+    invoke.mockClear();
+
+    await controller.start();
+
+    expect(controller.current()).toMatchObject({
+      running: true,
+      busy: "idle",
+      error: null,
+      settingsSave: {
+        kind: "error",
+        names: ["Keep names consistent", "Subtitle area"],
+        inUse: true,
+      },
+    });
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual(
+      expect.arrayContaining(["save_settings", "start_translation"]),
+    );
+    controller.dispose();
   });
 
   it("prewarms only after explicit area confirmation", async () => {
@@ -1527,7 +1558,10 @@ describe("settings write recovery", () => {
       .mockResolvedValue(undefined);
     const { controller } = createController(invoke);
     await controller.setNames({ keepNames: false });
-    expect(controller.current().settingsSave).toEqual({ kind: "error", message: "disk full" });
+    expect(controller.current().settingsSave).toMatchObject({
+      kind: "error",
+      message: "disk full",
+    });
     expect(controller.current().settings.translation.keepNames).toBe(false);
     await controller.saveSettings();
     expect(controller.current().settingsSave).toEqual({ kind: "idle" });

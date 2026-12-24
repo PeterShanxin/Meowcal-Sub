@@ -31,7 +31,7 @@ flowchart TB
     style_opacity["No background at all"]
     style_cover["The translation over the original"]
     save_failed["A change cannot be saved"]
-    start_unsaved["Translation does not start either"]
+    start_unsaved["Translation starts anyway"]
   end
   subgraph sections_stage["General and Translation"]
     general["Settings: General"]
@@ -122,11 +122,11 @@ flowchart TB
   style_size -->|"Picks a color"| style_color
   style_color -->|"Clicks Light"| style_light
   style_size -.->|"The settings file cannot be written"| save_failed
-  save_failed -.->|"Goes to Home and clicks Use last areas"| start_unsaved
+  save_failed -->|"Goes to Home and clicks Use last areas"| start_unsaved
   style_light -->|"Drags Background opacity to 0"| style_opacity
   style_position -->|"Picks Over the subtitle area, then translates"| style_cover
   save_failed -->|"Clicks Retry save, and it works"| style_size
-  start_unsaved -->|"Closes the message"| save_failed
+  start_unsaved -->|"Stops the translation"| save_failed
   style_opacity -->|"Drags it back"| style_light
   style_cover -->|"Opens Subtitle style again"| style_position
   style_position ==>|"Clicks Settings"| general
@@ -249,8 +249,8 @@ flowchart TB
 | `style-position` | Where subtitles first appear | 翻译浮窗初始位置 | app | Below, above or over the original subtitles. A plate that the user has dragged stays where it is. |
 | `style-opacity` | No background at all | 背景全透明 | app | At 0% only the text is left. The default is 78%. |
 | `style-cover` | The translation over the original | 译文放在原字幕上 | app | A shorter translation leaves the ends of the original visible. Works only while the overlay is hidden from recordings. With Show overlay in recordings and streams on, the translation goes below instead. |
-| `save-failed` | A change cannot be saved | 更改存不下来 | app | Almost every setting shows this message. Shortcuts, statistics and the cloud AI key have their own. The change stays on the screen but is lost when the app closes. |
-| `start-unsaved` | Translation does not start either | 翻译也开始不了 | app | Every start saves the settings first, and stops if that fails. The message shows the technical reason. After the user closes it, Retry save comes back. |
+| `save-failed` | A change cannot be saved | 更改存不下来 | app | The message names each setting that is not saved. Shortcuts, statistics and the cloud AI key have their own message. The app uses the change until it closes. After that, the change may be gone. |
+| `start-unsaved` | Translation starts anyway | 翻译照常开始 | app | Every start saves the settings again. If that still fails, translation uses the settings on the screen, and the message stays on Home. A new subtitle area that is not saved is named too. |
 | `general` | Settings: General | 设置：通用 | app | Every change is saved at once, without a message. Reduce motion turns off slides and fades. The same option in Windows does this too. |
 | `translation` | Settings: Translation | 设置：翻译 | app | The profile, automatic finding, what to translate, names and recordings. Changes count from the next start of a translation. Only a switch to or from the CPU, and turning off the cloud AI, work at once. |
 | `find-on` | Finding subtitles is on | 打开自动寻找字幕 | app | Home now starts without a box to draw. The limit below can be changed only while this is on. |

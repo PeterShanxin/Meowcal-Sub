@@ -10,6 +10,7 @@ import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
 import { dismissalKey } from "./recognition";
+import { unsavedMessage } from "./unsaved-settings";
 import { FIND_SETTING_SELECTOR } from "./find-subtitles-settings";
 import { settingsActions } from "./settings-actions";
 import { renderAccelerationOffer } from "./acceleration-offer";
@@ -286,16 +287,17 @@ export class MeowcalApp extends LitElement {
       ? describeError(error)
       : {
           text: unsaved
-            ? t("Changes aren’t saved. Retry to keep your settings.")
+            ? unsavedMessage(settingsSave.names, settingsSave.inUse)
             : t(notice ?? "", this.snapshot.noticeParameters),
           action: null,
         };
     // A notice published while work is still running describes that work.
     const working = !error && this.snapshot.busy !== "idle";
     const failed = Boolean(error || unsaved);
+    const tone = !failed ? "notice" : unsaved && settingsSave.inUse ? "warning" : "error";
     const glyph = failed ? icon("alert") : working ? icon("spinner", "spin") : icon("check-circle");
     return html`
-      <div class=${failed ? "toast error" : "toast notice"} role=${failed ? "alert" : "status"}>
+      <div class="toast ${tone}" role=${failed ? "alert" : "status"}>
         ${glyph} ${renderToastMessage(message.text, this.snapshot)}
         ${failed ? html`<button type="button" class="link-button feedback-error" @click=${() => this.showFeedback(true)}>${t("Report error")}</button>` : nothing}
         ${

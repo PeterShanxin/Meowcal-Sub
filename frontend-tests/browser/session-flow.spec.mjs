@@ -85,6 +85,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
               hasSavedArea: !!app.region,
             };
           if (command === "save_settings") app.pointerDisplay = "display-b";
+          if (command === "save_settings" && app.saveError) throw app.saveError;
           if (command === "get_display_context")
             return {
               multipleDisplays: false,
@@ -790,3 +791,22 @@ for (const outcome of [
     },
   );
 }
+
+test("a settings file that cannot be written does not stop a translation", async ({ page }) => {
+  await openMain(page);
+  await page.evaluate(() => {
+    window.sessionTest.saveError = "SETTINGS_NOT_SAVED: Failed to replace config.json";
+  });
+  await page.getByRole("button", { name: "Subtitle style" }).click();
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Not saved: Background.");
+
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: "Use last areas" }).click();
+  await expect(page.getByRole("button", { name: "Stop translation" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Not saved: Background.");
+
+  await page.evaluate(() => (window.sessionTest.saveError = null));
+  await page.getByRole("button", { name: "Retry save" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

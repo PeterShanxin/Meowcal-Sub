@@ -590,6 +590,10 @@ Shared contracts have one owner before parallel decomposition begins:
   durable write and publication. Settings and capture updates use
   `config_save::update_live` on blocking workers; capture state is published
   before releasing that lock so a settings save reads the committed selection.
+  The settings form, the selected area and the last session's areas use
+  `config_save::apply_live` instead: they stay in effect for this run when the
+  file cannot be written. `save_settings` then reports `SETTINGS_NOT_SAVED`,
+  Home names the edits that are not in the file, and a start goes on.
 - Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
   adds its `updates` surface in the main window. A command or event

@@ -195,6 +195,7 @@ export class AppController {
   async setLanguage(...change: LanguageChange): Promise<void> {
     if (this.snapshot.running || this.snapshot.settingsRead === "error") return;
     const settings = applyLanguageSelection(this.snapshot.settings, ...change);
+    this.settingsWriter.noteEdit(this.snapshot.settings, settings);
     this.publish({ settings, notice: null });
     await this.settingsWriter.save(settings, false).catch(() => {});
   }
@@ -227,6 +228,7 @@ export class AppController {
       if (this.disposed) return false;
       if (result.requestId !== requestId)
         throw new Error("Area selection result did not match the request.");
+      if (result.region) this.settingsWriter.noteNames(["Subtitle area"]);
       this.publish({
         busy: "idle",
         ...(result.region ? { region: result.region, error: null, captureWarning: null } : {}),
@@ -252,11 +254,9 @@ export class AppController {
     await installFromHome(this, pack);
   }
   async openSetup(): Promise<void> {
-    try {
-      await window.TauriBridge.invoke("open_engine_wizard");
-    } catch (error) {
-      this.publish({ error: errorMessage(error) });
-    }
+    await window.TauriBridge.invoke("open_engine_wizard").catch((error) =>
+      this.publish({ error: errorMessage(error) }),
+    );
   }
   async refresh(): Promise<void> {
     void refreshLanguageCatalog(this, true);
@@ -319,6 +319,7 @@ export class AppController {
   private async editSettings(edit: (settings: AppSettings) => void): Promise<void> {
     const settings = structuredClone(this.snapshot.settings);
     edit(settings);
+    this.settingsWriter.noteEdit(this.snapshot.settings, settings);
     this.publish({ settings });
     await this.saveSettings(true).catch(() => {});
   }
