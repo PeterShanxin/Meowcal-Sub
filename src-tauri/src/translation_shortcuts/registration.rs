@@ -3,10 +3,14 @@ use super::{registration_error, Chord, IDS, LPARAM};
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Bindings {
     keys: [Option<(i32, Chord)>; 2],
-    pub(super) errors: [Option<&'static str>; 2],
+    failures: [Option<(Chord, &'static str)>; 2],
 }
 
 impl Bindings {
+    pub(super) fn error(&self, index: usize) -> Option<&'static str> {
+        self.failures[index].map(|(_, error)| error)
+    }
+
     pub(super) fn active(&self, index: usize) -> bool {
         self.keys[index].is_some()
     }
@@ -37,12 +41,14 @@ impl Bindings {
                 continue;
             }
             let Some(id) = free.next() else {
-                next.errors[index] = Some("SHORTCUT_UNAVAILABLE");
+                next.failures[index] = Some((chord, "SHORTCUT_UNAVAILABLE"));
                 continue;
             };
             match register(id, chord) {
                 Ok(()) => next.keys[index] = Some((id, chord)),
-                Err(code) => next.errors[index] = Some(registration_error(IDS[index], code)),
+                Err(code) => {
+                    next.failures[index] = Some((chord, registration_error(IDS[index], code)))
+                }
             }
         }
         next
@@ -54,11 +60,19 @@ impl Bindings {
         enabling: bool,
         release: impl FnMut(i32),
     ) -> Result<Self, &'static str> {
-        if let Some(error) = next.errors.into_iter().flatten().next() {
-            if !enabling || next.keys.iter().all(Option::is_none) {
-                next.release_except(self, release);
-                return Err(error);
+        if enabling && next.keys.iter().any(Option::is_some) {
+            return Ok(next);
+        }
+        for (previous, failure) in self.failures.into_iter().zip(next.failures) {
+            let Some((chord, error)) = failure else {
+                continue;
+            };
+            // A conflict belongs to a particular combination on a particular action.
+            if previous.is_some_and(|(old, _)| old == chord) {
+                continue;
             }
+            next.release_except(self, release);
+            return Err(error);
         }
         Ok(next)
     }

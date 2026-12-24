@@ -103,7 +103,7 @@ fn occupied_saved_key_keeps_select_registered() {
             Ok(())
         }
     });
-    assert_eq!(native.errors, [None, Some("SAVED_SHORTCUT_IN_USE")]);
+    assert_eq!(native.error(1), Some("SAVED_SHORTCUT_IN_USE"));
     assert_eq!(native.action(SELECT_ID, message(b'R')), Some(0));
     assert_eq!(native.action(SELECT_ID, message(b'T')), None);
     assert_eq!(native.action(SAVED_ID, message(b'T')), None);
@@ -120,7 +120,7 @@ fn occupied_select_key_allows_saved_key_and_disable_releases_it() {
         }
     });
     let next = current.check(next, true, |_| unreachable!()).unwrap();
-    assert_eq!(next.errors, [Some("SELECT_SHORTCUT_IN_USE"), None]);
+    assert_eq!(next.error(0), Some("SELECT_SHORTCUT_IN_USE"));
     assert_eq!(next.action(SAVED_ID, message(b'T')), Some(1));
     assert_eq!(next.action(SELECT_ID, message(b'T')), None);
     current.finish(next, true, |_| unreachable!());
@@ -193,9 +193,69 @@ fn restore_commits_only_after_save_and_rollback_keeps_all_original_ids() {
 
 #[test]
 fn swapped_keys_reuse_registrations_and_route_by_current_action() {
-    let current = Bindings::default().reserve(defaults(), |_, _| Ok(()));
+    let mut current = Bindings::default().reserve(defaults(), |_, _| Ok(()));
     let [select, saved] = defaults().unwrap();
     let swapped = current.reserve(Some([saved, select]), |_, _| unreachable!());
-    assert_eq!(swapped.action(SAVED_ID, message(b'T')), Some(0));
-    assert_eq!(swapped.action(SELECT_ID, message(b'R')), Some(1));
+    let swapped = current.check(swapped, false, |_| unreachable!()).unwrap();
+    current.finish(swapped, true, |_| unreachable!());
+    assert_eq!(current.action(SAVED_ID, message(b'T')), Some(0));
+    assert_eq!(current.action(SELECT_ID, message(b'R')), Some(1));
+}
+
+fn edit_with_conflict(blocked: usize) {
+    let mut pair = defaults().unwrap();
+    let taken = pair[blocked];
+    let working = 1 - blocked;
+    let register = |_, chord| {
+        if chord == taken {
+            Err(ERROR_HOTKEY_ALREADY_REGISTERED.to_hresult())
+        } else {
+            Ok(())
+        }
+    };
+    let mut current = Bindings::default().reserve(Some(pair), register);
+    let error = current.error(blocked);
+    pair[working] = Chord::parse("Ctrl+Alt+X").unwrap();
+    let next = current.reserve(Some(pair), register);
+    let mut released = vec![];
+    let next = current.check(next, false, |id| released.push(id)).unwrap();
+    assert!(released.is_empty());
+    current.finish(next, true, |id| released.push(id));
+    assert_eq!(released, [IDS[working]]);
+    assert_eq!(current.error(blocked), error);
+    assert_eq!(current.error(working), None);
+    assert!(!current.active(blocked));
+    assert!(current.matches(working, message(b'X')));
+
+    // Swapping would put the occupied combination on the working action.
+    let swapped = current.reserve(Some([pair[1], pair[0]]), register);
+    assert_eq!(
+        current.check(swapped, false, |_| unreachable!()),
+        Err(registration_error(
+            IDS[working],
+            ERROR_HOTKEY_ALREADY_REGISTERED.to_hresult()
+        ))
+    );
+
+    // A new conflict on either field must still reject that edit.
+    for changed in [working, blocked] {
+        let mut rejected = pair;
+        rejected[changed] = Chord::parse("Alt+9").unwrap();
+        let occupied = ERROR_HOTKEY_ALREADY_REGISTERED.to_hresult();
+        let next = current.reserve(Some(rejected), |_, _| Err(occupied));
+        assert_eq!(
+            current.check(next, false, |_| unreachable!()),
+            Err(registration_error(IDS[changed], occupied))
+        );
+    }
+}
+
+#[test]
+fn edit_select_while_saved_is_taken() {
+    edit_with_conflict(1);
+}
+
+#[test]
+fn edit_saved_while_select_is_taken() {
+    edit_with_conflict(0);
 }

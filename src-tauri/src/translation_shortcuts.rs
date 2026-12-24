@@ -232,8 +232,8 @@ fn status(app: &AppHandle, state: &AppState) -> ShortcutStatus {
         config,
         select_active: native.registered.active(0),
         saved_active: native.registered.active(1),
-        select_error: native.registered.errors[0],
-        saved_error: native.registered.errors[1],
+        select_error: native.registered.error(0),
+        saved_error: native.registered.error(1),
         error: native.error,
     }
 }
