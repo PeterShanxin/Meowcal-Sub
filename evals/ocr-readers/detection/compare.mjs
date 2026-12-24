@@ -18,7 +18,7 @@ function load(path) {
   const rows = readFileSync(path, "utf8").trim().split(/\r?\n/).map(JSON.parse);
   const expected = [];
   for (const tag of ["en", "zh", "ja"]) {
-    for (const [group, count] of [["warmup", 1], ["ordinary", 80], ["changing", 32]]) {
+    for (const [group, count] of [["warmup", 1], ["ordinary", 80], ["changing", 32], ["outside", 24]]) {
       for (let tick = 0; tick < count; tick++) expected.push([tag, group, tick]);
     }
   }
@@ -47,7 +47,7 @@ const [, , before, after] = process.argv;
 const baseline = load(before);
 const candidate = load(after);
 const report = {};
-for (const group of ["ordinary", "changing"]) {
+for (const group of ["ordinary", "changing", "outside"]) {
   const a = baseline.filter((r) => r.group === group);
   const b = candidate.filter((r) => r.group === group);
   const lost = [];
@@ -65,7 +65,8 @@ for (const group of ["ordinary", "changing"]) {
   const result = stats(b);
   assert(base.cpuMs > 0 && result.cpuMs > 0);
   const ratio = result.cpuMs / base.cpuMs;
-  const pass = !lost.length && result.edits <= base.edits && ratio <= (group === "ordinary" ? 0.7 : 1.05);
+  const pass = !lost.length && result.edits <= base.edits &&
+    (group === "outside" || ratio <= (group === "ordinary" ? 0.7 : 1.05));
   report[group] = { base, result, cpuChangePercent: 100 * (ratio - 1), lost, changed, pass };
   if (!pass) process.exitCode = 1;
 }

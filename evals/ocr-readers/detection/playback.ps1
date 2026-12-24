@@ -41,7 +41,6 @@ function New-Scene($tick, $lines, $style, $opacity) {
         $dc.DrawRectangle([Windows.Media.Brushes]::Black, $null,
             [Windows.Rect]::new($x,($height*0.65),8,$height))
     }
-    $dc.PushOpacity($opacity)
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $text = [Windows.Media.FormattedText]::new($lines[$i], [cultureinfo]::GetCultureInfo($tag),
             'LeftToRight', [Windows.Media.Typeface]::new($font), $size, [Windows.Media.Brushes]::White, 1.0)
@@ -52,6 +51,8 @@ function New-Scene($tick, $lines, $style, $opacity) {
         $x = [math]::Round($width*$cx - $box.Width/2)
         $y = [math]::Round($height*$cy - $box.Height/2)
         if ($box.IsEmpty -or $x -lt 0 -or $x+$box.Width -gt $width) { throw 'Invalid text bounds' }
+        # In a two-line fade the original bottom line stays fully visible.
+        $dc.PushOpacity($(if ($i -eq 0) { $opacity } else { 1 }))
         $dc.PushTransform([Windows.Media.TranslateTransform]::new(($x-$box.X),($y-$box.Y)))
         if ($style -ne 'plain') {
             $pen = [Windows.Media.Pen]::new([Windows.Media.Brushes]::Black, 5)
@@ -60,8 +61,8 @@ function New-Scene($tick, $lines, $style, $opacity) {
         }
         $dc.DrawGeometry([Windows.Media.Brushes]::White, $null, $shape)
         $dc.Pop()
+        $dc.Pop()
     }
-    $dc.Pop()
     $dc.Close()
     $bitmap = [Windows.Media.Imaging.RenderTargetBitmap]::new($width,$height,96,96,[Windows.Media.PixelFormats]::Pbgra32)
     $bitmap.Render($visual)
@@ -71,7 +72,8 @@ function New-Scene($tick, $lines, $style, $opacity) {
 }
 
 function Measure-Scene($group, $tick, $lines, $style = 'outline', $opacity = 1) {
-    $pixels = New-Scene $tick $lines $style $opacity
+    $motion = if ($group -eq 'outside') { 3 + $tick % 2 } else { $tick }
+    $pixels = New-Scene $motion $lines $style $opacity
     $digest = [Convert]::ToBase64String($hash.ComputeHash($pixels))
     $reader.Refresh()
     $start = $reader.TotalProcessorTime
@@ -126,6 +128,17 @@ try {
         $changes = @($a,$b,$c,$d,$short,$long,$fade,$name)
         for ($t = 0; $t -lt 32; $t++) {
             Measure-Scene changing $t @($changes[$t % $changes.Length])
+        }
+        # Score these probes separately so they cannot improve the CPU average.
+        $probe = 0
+        foreach ($opacity in 0.25,0.4,0.5,0.65,0.8,1.0) {
+            foreach ($style in 'outline','plain') {
+                $null = Invoke-ReadRequest ocrInitialize @{engine='ppOcrV6'; maxThreads=4}
+                Measure-Scene outside $probe @($a) $style
+                $probe++
+                Measure-Scene outside $probe @($d,$a) $style $opacity
+                $probe++
+            }
         }
         $log.Flush()
         Write-Host "Finished $tag"

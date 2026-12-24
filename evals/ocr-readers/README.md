@@ -19,7 +19,9 @@ them. The three warmups are separate. Windows process CPU time covers all
 Core threads. Its coarse ticks make the mean across a run more useful than
 individual readings. Repeat in reverse order to check drift.
 
-The comparison requires identical input hashes, at least 30% lower ordinary
+Another 36 pairs add an upper line at six opacities over an unchanged line.
+These probes count only toward accuracy. The comparison requires identical
+input hashes, at least 30% lower ordinary
 mean CPU time and at most 5% higher changing mean CPU time. Neither sequence
 may add character edits (Unicode NFC, including spaces and line breaks) or
 lose a baseline line on any read. A line matches when fewer than half its
