@@ -343,8 +343,8 @@
         "zh": "交给安装程序"
       },
       "note": {
-        "en": "The app checks the signature of the package, then opens the installer and closes itself.",
-        "zh": "核对安装包的签名，然后打开安装程序，自己关掉。"
+        "en": "The signature has passed verification. The app closes once the installer starts.",
+        "zh": "更新包签名已通过验证。安装程序启动后，应用会退出。"
       },
       "shot": "app",
       "code": ["src/ui/update-controller.ts", "src-tauri/src/update_download.rs"]
@@ -426,11 +426,25 @@
         "zh": "下载中断"
       },
       "note": {
-        "en": "The app keeps the partial download until it closes. If nothing arrived, Try again starts a new check. If verification fails, the app discards the package and offers a new check.",
-        "zh": "应用会保留已下载的部分，直到退出。如果没有收到任何数据，点「重试」会重新检查更新。验证失败时，应用会丢弃更新包，提示重新检查更新。"
+        "en": "The app keeps the partial download until it closes. If nothing arrived, Try again starts a new check.",
+        "zh": "应用会保留已下载的部分，直到退出。如果没有收到任何数据，点「重试」会重新检查更新。"
       },
       "shot": "app",
       "code": ["src-tauri/src/update_download.rs", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "verification-failed",
+      "stage": "install",
+      "title": {
+        "en": "Update verification failed",
+        "zh": "更新验证失败"
+      },
+      "note": {
+        "en": "The app discards the package without running it. Check for updates starts a new check.",
+        "zh": "应用已丢弃更新包，未运行安装程序。点「检查更新」可重新检查。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/update_download.rs", "src/scripts/update-sources.js"]
     },
     {
       "id": "installer-not-started",
@@ -879,8 +893,8 @@
       "to": "installing",
       "kind": "main",
       "when": {
-        "en": "The download reaches 100%",
-        "zh": "下载到 100%"
+        "en": "The package passes signature verification",
+        "zh": "更新包签名验证通过"
       }
     },
     {
@@ -888,8 +902,8 @@
       "to": "update-installer",
       "kind": "main",
       "when": {
-        "en": "The signature is correct",
-        "zh": "签名没问题"
+        "en": "The installer starts",
+        "zh": "安装程序启动"
       }
     },
     {
@@ -1221,8 +1235,8 @@
       "to": "installing",
       "kind": "link",
       "when": {
-        "en": "The download reaches 100%",
-        "zh": "下载到 100%"
+        "en": "The package passes signature verification",
+        "zh": "更新包签名验证通过"
       }
     },
     {
@@ -1245,11 +1259,29 @@
     },
     {
       "from": "download-failed",
-      "to": "downloading",
+      "to": "preparing",
       "kind": "link",
       "when": {
         "en": "Clicks Continue download",
         "zh": "点「继续下载」"
+      }
+    },
+    {
+      "from": "downloading",
+      "to": "verification-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The signature fails verification and no other source succeeds",
+        "zh": "签名验证失败，其他来源也未能提供有效的更新包"
+      }
+    },
+    {
+      "from": "verification-failed",
+      "to": "checking",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check for updates",
+        "zh": "点「检查更新」"
       }
     },
     {

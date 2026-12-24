@@ -168,9 +168,9 @@ async function cutOff(c, mirror) {
   return app;
 }
 
-const failedUpdate = (answers) => async (c) => {
+const failedUpdate = (headline, answers) => async (c) => {
   const app = await installing(c, { answers });
-  await app.sees("Update preparation failed");
+  await app.sees(headline);
   return app.picture();
 };
 
@@ -255,7 +255,7 @@ export const screens = {
     await app.sees("Preparing update…");
     return app.picture();
   },
-  "cannot-stop": failedUpdate({
+  "cannot-stop": failedUpdate("Update preparation failed", {
     ...translating,
     prepare_for_update: fail("Capture is still stopping. Please retry Stop."),
   }),
@@ -276,6 +276,10 @@ export const screens = {
     await app.sees("Continue download");
     return app.picture();
   },
+  "verification-failed": failedUpdate("Update verification failed", {
+    check_mirror_update: () => release(2),
+    download_update: fail("UPDATE_UNVERIFIED"),
+  }),
   "installer-not-started": async (c) => {
     let finish;
     const downloaded = new Promise((resolve) => (finish = resolve));

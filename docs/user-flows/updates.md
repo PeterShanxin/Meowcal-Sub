@@ -40,6 +40,7 @@ flowchart TB
     mirror_download["Going on from the mirror"]
     quit_during_download["Quitting during the download"]
     download_failed["The download stops"]
+    verification_failed["Update verification failed"]
     installer_not_started["The installer does not open"]
     msi_remove["Remove the old MSI version?"]
     msi_permission["Permission for the change"]
@@ -81,8 +82,8 @@ flowchart TB
   notes_more ==>|"Clicks Download and install"| preparing
   preparing ==>|"Preparation succeeds"| connecting
   connecting ==>|"The first data arrives"| downloading
-  downloading ==>|"The download reaches 100%"| installing
-  installing ==>|"The signature is correct"| update_installer
+  downloading ==>|"The package passes signature verification"| installing
+  installing ==>|"The installer starts"| update_installer
   update_installer ==>|"A few seconds later"| new_home
   new_home ==>|"Clicks Use last areas or presses Ctrl+Alt+T"| new_preparing
   new_preparing ==>|"The model is loaded and a subtitle is read"| new_translation
@@ -119,10 +120,12 @@ flowchart TB
   downloading -.->|"The PC stays offline, or no source works"| download_failed
   downloading -->|"Closes the window"| update_tray
   home_during_download -->|"The download ends"| installing
-  mirror_download -->|"The download reaches 100%"| installing
+  mirror_download -->|"The package passes signature verification"| installing
   mirror_download -->|"The mirror fails too"| download_failed
   quit_during_download -->|"Opens the app again"| old_home
-  download_failed -->|"Clicks Continue download"| downloading
+  download_failed -->|"Clicks Continue download"| preparing
+  downloading -.->|"The signature fails verification and no other source succeeds"| verification_failed
+  verification_failed -->|"Clicks Check for updates"| checking
   installing -->|"The app came from the MSI package"| msi_remove
   msi_remove -->|"Clicks Yes"| msi_permission
   msi_remove -->|"Clicks No"| update_installer
@@ -192,13 +195,14 @@ flowchart TB
 | `preparing` | Preparing the update | 正在准备更新 | app | The app ends any active translation and stops the engine, even if no translation is running. |
 | `connecting` | The download is about to start | 准备下载 | app | The app waits for the download to start. The button is disabled and there is no way to cancel. |
 | `downloading` | Downloading the update | 正在下载 | app | If the connection stalls or drops, the number just stands still. The app connects again by itself, at the latest after 30 seconds without data, and goes on from the same place. Three tries in a row without data end the download from this source. |
-| `installing` | Handing over to the installer | 交给安装程序 | app | The app checks the signature of the package, then opens the installer and closes itself. |
+| `installing` | Handing over to the installer | 交给安装程序 | app | The signature has passed verification. The app closes once the installer starts. |
 | `update-installer` | The installer runs by itself | 安装程序自己跑 | mockup | The app window is gone. The installer has no pages to click through, and it does not ask for administrator rights. |
 | `cannot-stop` | The translation does not stop | 翻译停不下来 | app | If capture does not stop within two seconds, preparation fails before the download starts. Retry installation repeats preparation. |
 | `home-during-download` | Home during the download | 下载时的首页 | app | Home no longer shows a live translation after preparation. The user can start another translation, but the app still closes when the download ends. |
 | `mirror-download` | Going on from the mirror | 从镜像继续下载 | app | GitHub could not deliver the package, so the rest of the same version comes from the mirror. The percentage goes on from where it stopped. The page does not name the source. |
 | `quit-during-download` | Quitting during the download | 下载到一半退出应用 | none | The part that was downloaded is lost. The old version opens next time, without the dot until the next automatic check. |
-| `download-failed` | The download stops | 下载中断 | app | The app keeps the partial download until it closes. If nothing arrived, Try again starts a new check. If verification fails, the app discards the package and offers a new check. |
+| `download-failed` | The download stops | 下载中断 | app | The app keeps the partial download until it closes. If nothing arrived, Try again starts a new check. |
+| `verification-failed` | Update verification failed | 更新验证失败 | app | The app discards the package without running it. Check for updates starts a new check. |
 | `installer-not-started` | The installer does not open | 安装程序打不开 | app | The old version stays open. Retry installation downloads and verifies the package again. |
 | `msi-remove` | Remove the old MSI version? | 要不要移除旧的 MSI 版 | mockup | Windows asks before the installer continues. Yes removes only the program: settings and the engine stay. After No, the installer goes on and the old version stays installed as well. |
 | `msi-permission` | Permission for the change | 再问一次权限 | mockup | The MSI version was installed for all users, so Windows wants permission. Later updates do not ask. |
