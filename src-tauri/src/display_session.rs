@@ -19,6 +19,8 @@ pub struct DisplayContext {
     pub last_areas: bool,
     /// Windows draws a border around a running capture that Meowcal cannot hide.
     pub capture_border: bool,
+    /// Set when this run started from a backup or from defaults.
+    pub settings_recovery: Option<crate::config_store::notice::RecoveryNotice>,
 }
 
 /// Tauri does not expose WM_DISPLAYCHANGE. Detect idle hotplug as well as
@@ -62,6 +64,7 @@ pub async fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext
         region,
         last_areas,
         capture_border: crate::capture::border_shown(),
+        settings_recovery: crate::config_store::notice::current(),
     })
 }
 

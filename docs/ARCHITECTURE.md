@@ -445,6 +445,12 @@ and exports them behind its own credential. See the
 [schema](../services/feedback/USAGE_SCHEMA.md) and
 [operations guide](../services/feedback/README.md#usage-statistics-unreleased).
 
+A start that could not read `config.json` uses the backup, or defaults without
+one. `config_store/notice.rs` keeps what happened for that run, and
+`get_display_context` hands it to Home as `settingsRecovery`. A normal start and
+a first run report `null`. While a settings file exists that could not be read
+and nothing stands in for it, the session saves nothing (`Provenance::Undecided`).
+
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.

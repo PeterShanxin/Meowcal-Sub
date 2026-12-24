@@ -1,5 +1,5 @@
 use super::*;
-use crate::config_save::write_atomic;
+use crate::config_save::{save_to, write_atomic, Provenance};
 use crate::engine_config::ManagedLocalRuntimeConfig;
 #[cfg(target_os = "windows")]
 use std::os::windows::fs::OpenOptionsExt;
@@ -166,6 +166,30 @@ fn a_locked_config_is_left_on_disk() {
     );
 }
 
+// With no backup either, the file may still be good: the session runs on
+// defaults and a later launch gets the real settings back.
+#[test]
+fn a_locked_config_without_a_backup_is_left_on_disk() {
+    let dir = temp_dir("locked-no-backup");
+    let path = dir.join("config.json");
+    write_atomic(&path, &registered()).unwrap();
+
+    let recovery = {
+        let _lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .expect("exclusive handle");
+        load_durable(&path).1
+    };
+
+    assert!(matches!(recovery, Recovery::DefaultsUntilReadable(_)));
+    assert!(!quarantine_path(&path).exists());
+    let (config, recovery) = load_durable(&path);
+    assert_eq!(recovery, Recovery::None);
+    assert!(config.translation.local_engine.managed_runtime.is_some());
+}
+
 // Losing the config is bad; losing the evidence of what was lost is worse.
 #[test]
 fn an_unusable_config_is_quarantined_rather_than_overwritten() {
@@ -277,24 +301,51 @@ fn a_corrupt_config_is_not_quarantined_against_a_locked_backup() {
     load_durable(&path); // establishes the backup
     fs::write(&path, "{ truncated").unwrap();
 
-    let recovery = {
-        let _lock = std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(0)
-            .open(backup_path(&path))
-            .expect("exclusive handle on the backup");
-        load_durable(&path).1
-    };
+    let recovery = with_locked(&backup_path(&path), || load_durable(&path).1);
 
-    assert!(matches!(
-        recovery,
-        Recovery::Defaulted {
-            quarantined: false,
-            ..
-        }
-    ));
+    assert!(matches!(recovery, Recovery::DefaultsUntilReadable(_)));
     assert!(
         path.is_file(),
         "the corrupt config must be left for a later launch"
     );
+}
+
+#[cfg(windows)]
+fn with_locked<T>(file: &Path, run: impl FnOnce() -> T) -> T {
+    let _lock = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(file)
+        .expect("exclusive handle");
+    run()
+}
+
+// Defaults saved over a missing or damaged config used to read as clean
+// settings one start later, and that start replaced the backup with them.
+#[cfg(windows)]
+#[test]
+fn a_locked_backup_survives_a_session_on_defaults() {
+    for damaged in [false, true] {
+        let dir = temp_dir(&format!("undecided-survives-{damaged}"));
+        let path = dir.join("config.json");
+        write_atomic(&backup_path(&path), &registered()).unwrap();
+        if damaged {
+            fs::write(&path, "{ truncated").unwrap();
+        }
+
+        let (config, recovery) = with_locked(&backup_path(&path), || load_durable(&path));
+        assert!(matches!(recovery, Recovery::DefaultsUntilReadable(_)));
+        assert!(save_to(&path, &config, Provenance::Undecided).is_err());
+
+        let (config, _) = load_durable(&path);
+        assert!(config.translation.local_engine.managed_runtime.is_some());
+    }
+}
+
+#[test]
+fn a_missing_config_with_a_damaged_backup_is_not_a_first_run() {
+    let dir = temp_dir("missing-damaged-backup");
+    let path = dir.join("config.json");
+    fs::write(backup_path(&path), "{ truncated").unwrap();
+    assert!(matches!(load_durable(&path).1, Recovery::Defaulted { .. }));
 }

@@ -196,6 +196,8 @@ export interface UiSnapshot {
   captureBorder?: boolean;
   /** The last session left subtitle areas on this display that a new one can use. */
   lastAreas?: boolean;
+  /** Set when this run started from a backup of the settings or from defaults. */
+  settingsRecovery?: import("./settings-recovery-state").SettingsRecovery | null;
   readerSession?: SessionRecognition & { sourceLanguage: string };
   /** The last Windows recognizer install that did not leave the language usable. */
   recognitionInstall?: import("./recognition").RecognitionInstall;
