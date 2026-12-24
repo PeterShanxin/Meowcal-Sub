@@ -792,7 +792,7 @@
       },
       "note": {
         "en": "The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. After 15 seconds without a line, the island offers Redraw area if there is just one drawn area and automatic finding is off.",
-        "zh": "妙影没有暂停按钮。影片暂停在一句字幕上，自己框的区域会一直留着译文。只有一个自己框的区域，且自动找字幕已关闭时，15 秒没有字幕，翻译岛就会提供「重画选区」。"
+        "zh": "妙影没有暂停按钮。影片暂停在一句字幕上，自己框的区域会一直留着译文。只有一个自己框的区域，且自动找字幕已关闭时，15 秒没有字幕，翻译岛就会提供「重画字幕区域」。"
       },
       "shot": "app",
       "code": ["src/scripts/translation-island.ts", "src-tauri/src/subtitle_activity.rs"]
@@ -816,7 +816,7 @@
       "stage": "change",
       "title": {
         "en": "Redraw area",
-        "zh": "重画选区"
+        "zh": "重画字幕区域"
       },
       "note": {
         "en": "Draw a box around the subtitles in their new place. Reading continues there as soon as the user lets go.",
@@ -834,7 +834,7 @@
       },
       "note": {
         "en": "An area stays in place when the video goes full screen or its window moves. With one drawn area and automatic finding off, after 15 seconds without a line the island asks if the subtitles moved and offers Redraw area.",
-        "zh": "视频切到全屏或窗口挪了位置，区域还在原处。只有一个自己框的区域，且自动找字幕已关闭时，15 秒没有字幕，翻译岛就会问「字幕换位置了？」并提供「重画选区」。"
+        "zh": "视频切到全屏或窗口挪了位置，区域还在原处。只有一个自己框的区域，且自动找字幕已关闭时，15 秒没有字幕，翻译岛就会问「字幕位置是否已更改？」并提供「重画字幕区域」。"
       },
       "shot": "app",
       "code": ["src/scripts/capture-frames.ts", "src-tauri/src/capture_areas.rs"]
@@ -1972,7 +1972,7 @@
       "kind": "option",
       "when": {
         "en": "Clicks Redraw area",
-        "zh": "点击重画选区"
+        "zh": "点击重画字幕区域"
       }
     },
     {
@@ -1981,7 +1981,7 @@
       "kind": "link",
       "when": {
         "en": "Clicks Redraw area",
-        "zh": "点击重画选区"
+        "zh": "点击重画字幕区域"
       }
     },
     {

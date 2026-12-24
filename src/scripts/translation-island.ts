@@ -113,7 +113,8 @@ export class TranslationIsland {
       : undefined;
   }
 
-  suggest(value: AreaSuggestion, now: number) {
+  suggest(value: AreaSuggestion, now: number, sessionId = this.session?.sessionId) {
+    if (sessionId !== this.session?.sessionId) return;
     if (
       value.kind === "quietArea" &&
       this.areaCount !== null &&

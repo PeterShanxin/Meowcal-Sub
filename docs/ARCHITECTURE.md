@@ -889,7 +889,8 @@ Shared contracts have one owner before parallel decomposition begins:
   areas are removed without a prompt. Only a drawn area gets
   `capture-area-suggestion` `quietArea`; `repeatedDelete` follows the user's
   removals. The overlay window gets both, and the island shows them
-  through `island-suggestions.ts`, never a dialog. Accepting `repeatedDelete`
+  through `island-suggestions.ts`, never a dialog. Each suggestion carries the
+  session ID so a reused area ID cannot revive an old question. Accepting `repeatedDelete`
   sends `ignoreSpot`.
   With automatic finding off, the waiting face offers **Redraw area** after
   the only drawn area has translated a line and then gone quiet. The island

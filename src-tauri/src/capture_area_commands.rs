@@ -73,7 +73,18 @@ pub enum AreaSuggestion {
 }
 
 pub(crate) fn suggest(app: &AppHandle, suggestion: AreaSuggestion) {
-    if let Err(error) = app.emit_to("overlay", "capture-area-suggestion", suggestion) {
+    #[derive(Clone, Serialize)]
+    struct Prompt {
+        #[serde(rename = "sessionId")]
+        session_id: u64,
+        #[serde(flatten)]
+        suggestion: AreaSuggestion,
+    }
+    let prompt = Prompt {
+        session_id: app.state::<AppState>().pipeline_clock.current_session(),
+        suggestion,
+    };
+    if let Err(error) = app.emit_to("overlay", "capture-area-suggestion", prompt) {
         warn!(%error, "Could not send the area suggestion");
     }
 }

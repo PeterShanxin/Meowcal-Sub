@@ -285,6 +285,16 @@ describe("area suggestions and empty states", () => {
   const quiet = { kind: "quietArea", id: 3 } as const;
   const area = { id: 3, plate: 3, origin: "drawn", x: 10, y: 20, width: 300, height: 60 } as const;
 
+  it("ignores a question from an earlier session with the same area id", () => {
+    const island = started();
+    island.areas(1, false, 0, [area]);
+    island.replace({ ...session, sessionId: 2 });
+    island.suggest(quiet, 1, 1);
+    expect(island.view(1).kind).toBe("waiting");
+    island.suggest(quiet, 2, 2);
+    expect(island.view(2).kind).toBe("suggestion");
+  });
+
   it("offers redraw only after this drawn area translated a line and went quiet", () => {
     const island = started();
     island.areas(1, false, 0, [area]);

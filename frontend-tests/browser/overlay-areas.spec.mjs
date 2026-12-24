@@ -219,7 +219,7 @@ test("silent area offers Redraw", async ({ page }) => {
     overlay.line(1, 400, undefined, 1, "我们到了。");
     overlay.emit("subtitle-activity", { sessionId: 1, captureId: 2, state: "waiting" });
   });
-  const redraw = page.getByRole("button", { name: "重画选区" });
+  const redraw = page.getByRole("button", { name: "重画字幕区域" });
   await expect(redraw).toBeVisible();
   await redraw.click();
   await expect(page.locator("#area-draw")).toBeVisible();
