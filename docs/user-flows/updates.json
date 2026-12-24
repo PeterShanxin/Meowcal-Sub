@@ -396,11 +396,11 @@
       "stage": "install",
       "title": {
         "en": "Going on from the mirror",
-        "zh": "换镜像接着下"
+        "zh": "从镜像继续下载"
       },
       "note": {
         "en": "GitHub could not deliver the package, so the rest of the same version comes from the mirror. The percentage goes on from where it stopped. The page does not name the source.",
-        "zh": "GitHub 那边下不来，同一版剩下的部分就从镜像接着下，百分比也接着走。页面不说换了下载源。"
+        "zh": "GitHub 无法继续下载时，同一版本的剩余部分改从镜像下载，百分比不会归零。页面不提示更换了下载源。"
       },
       "shot": "app",
       "code": ["src/scripts/update-sources.js", "src-tauri/src/update_download/transfer.rs"]
@@ -423,11 +423,11 @@
       "stage": "install",
       "title": {
         "en": "The download stops",
-        "zh": "下到一半断了"
+        "zh": "下载中断"
       },
       "note": {
         "en": "No source could deliver the rest. The page shows how much is here, and the app keeps it until it closes. If nothing arrived at all, or the finished package had a wrong signature, no percentage shows and the button says Try again.",
-        "zh": "两个下载源都下不动了。页面写着已经下好多少，关掉应用之前都留着。如果一点都没下到，或者下完签名不对，就不写百分比，按钮是「重试」。"
+        "zh": "两个下载源都无法继续。页面显示已下载的百分比，这部分在关闭应用前一直保留。如果没有收到任何数据，或下载完成后签名不正确，则不显示百分比，按钮为「重试」。"
       },
       "shot": "app",
       "code": ["src-tauri/src/update_download.rs", "src/ui/update-state.ts"]
