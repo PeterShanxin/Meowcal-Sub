@@ -374,6 +374,10 @@ changes, translation stops and the overlay hides. Reconnecting does not resume
 capture; start again. After a restart, **Use last areas** appears only when the
 same screen, bounds, and scaling are still present and Home is on that screen.
 
+**Unreleased.** A message over the video explains why translation stopped.
+Choose **Select area** to draw a new area on that screen. Close the message
+with **×** or wait 10 seconds. Home also shows the reason.
+
 ## App language
 
 In **Settings → General → App language**, choose **System default**,

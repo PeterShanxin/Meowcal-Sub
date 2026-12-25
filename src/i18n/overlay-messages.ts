@@ -197,6 +197,10 @@ export const overlayMessages = {
     en: "Couldn’t close the selector. Try again.",
     "zh-CN": "无法关闭选区窗口，请重试。",
   },
+  "overlay.displayStopped": {
+    en: "Translation stopped because the screen changed.",
+    "zh-CN": "屏幕已变化，翻译已停止。",
+  },
   "selector.displayChanged": {
     en: "The display changed. Select the subtitle area again.",
     "zh-CN": "显示器已变更，请重新选择字幕区域。",

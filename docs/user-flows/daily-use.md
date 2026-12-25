@@ -74,6 +74,7 @@ flowchart TB
     film_moved["The next film does not fit the area"]
     video_other_screen["The video goes to the other screen"]
     screen_changed["The screen is unplugged or changed"]
+    screen_changed_home["The reason in Home"]
     area_drag["Moving the area"]
     area_fits["The area fits again"]
     no_areas["No area left"]
@@ -206,7 +207,9 @@ flowchart TB
   film_moved -->|"Stops, then draws a new box"| farewell
   film_moved -->|"Automatic finding is on"| found
   video_other_screen -->|"Presses Ctrl+Alt+T and starts there again"| home_stopped
-  screen_changed -->|"Clicks Select subtitle area"| box_draw
+  screen_changed -->|"Clicks Select area"| box_draw
+  screen_changed -->|"Opens Home"| screen_changed_home
+  screen_changed_home -->|"Clicks Select subtitle area"| box_draw
   area_drag -->|"Clicks × on the frame instead"| no_areas
   no_areas -->|"Clicks Add a subtitle area"| add_area
   no_areas -->|"Automatic finding is on"| finding
@@ -283,7 +286,8 @@ flowchart TB
 | `quiet-area` | Remove this area? | 要移除这个区域吗？ | app | Asked once for an area of the user that shows no text for 90 seconds. Without an answer the question leaves after 12 seconds, and the area stays. |
 | `film-moved` | The next film does not fit the area | 下一部片子和框对不上 | app | An area is a fixed place on the screen and does not follow the video. The same happens when the video goes full screen or its window moves. The island only says that it waits. |
 | `video-other-screen` | The video goes to the other screen | 视频挪到另一块屏幕 | app | The session stays on the screen where it started, also when the app window moves over. To follow the video, the user stops and starts again on the other screen. |
-| `screen-changed` | The screen is unplugged or changed | 屏幕拔掉或改了分辨率 | app | Translation stops, and the island leaves without a word. Only Home gives the reason, so nothing shows while the window is closed. In the Chinese interface, the reason is in English. |
+| `screen-changed` | The screen is unplugged or changed | 屏幕拔掉或改了分辨率 | app | Translation stops. A message over the video explains why and offers Select area to draw a new box on this screen. Click × or wait 10 seconds to close it. Home also gives the reason. |
+| `screen-changed-home` | The reason in Home | 首页说明原因 | app | Home explains in the app’s language that the display changed and asks the user to select the subtitle area again. |
 | `area-drag` | Moving the area | 把区域挪过去 | app | A drag just inside the outline moves the area. A drag on the edge or a corner resizes it. |
 | `area-fits` | The area fits again | 又对上了 | app | Reading goes on at the new place at once, without a stop. Use last areas remembers this place. |
 | `no-areas` | No area left | 一个区域都没有了 | app | The session goes on without an area, and the island moves to the top of the screen. With automatic finding on, the app starts to look again instead. |

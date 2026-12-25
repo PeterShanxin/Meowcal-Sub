@@ -31,6 +31,9 @@ export class ShortcutController {
       window.TauriBridge.event.listen("translation-shortcut-invoked", (event) => {
         if (!listeners.disposed) void this.run(event.payload);
       }),
+      window.TauriBridge.event.listen("display-reselect", ({ payload }) => {
+        if (!listeners.disposed) void this.session.start("drawn", payload as ShortcutMonitor);
+      }),
     ]);
     if (!ready) return false;
     const shortcuts = await this.read();
