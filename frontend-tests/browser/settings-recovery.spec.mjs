@@ -3,7 +3,7 @@ import { defaultSettings } from "../../src/ui/settings-defaults.ts";
 
 const DAMAGED = "C:\\Users\\viewer\\AppData\\Roaming\\com.meowcal.sub\\config.corrupt.json";
 
-async function openHome(page, settingsRecovery, canRestart = true) {
+async function openHome(page, settingsRecovery) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/ocr/languages", (route) =>
     route.fulfill({ json: ["zh-Hans-CN", "en-US"] }),
@@ -14,19 +14,19 @@ async function openHome(page, settingsRecovery, canRestart = true) {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Select subtitle area" })).toBeEnabled();
   await page.evaluate(
-    ([recovery, canRestart]) => {
+    (recovery) => {
       window.calls = [];
       window.TauriBridge.invoke = async (command, args) => {
         window.calls.push([command, args]);
         return null;
       };
-      if (canRestart)
-        window.TauriBridge.updates = { restart: async () => window.calls.push(["restart"]) };
+      // Every native build has this surface, also one that cannot restart itself.
+      window.TauriBridge.updates = { restart: async () => window.calls.push(["restart"]) };
       // From here on the areas tour is due, and must wait for the notice.
       localStorage.setItem("meowcal.translatedOnce.v1", "1");
       document.querySelector("meowcal-app").controller.publish({ settingsRecovery: recovery });
     },
-    [settingsRecovery, canRestart],
+    settingsRecovery && { canRestart: true, ...settingsRecovery },
   );
 }
 
@@ -65,7 +65,7 @@ test("a restored file says which copy is in use and shows the damaged one", asyn
 test("closing the notice lets the tour open, and it does not come back in this run", async ({
   page,
 }) => {
-  const recovery = { kind: "inUse", backupSavedAtMs: null, damagedFile: null };
+  const recovery = { kind: "inUse", backupSavedAtMs: null, damagedFile: null, canRestart: true };
   await openHome(page, recovery);
   await notice(page).getByRole("button", { name: "Reopen Meowcal" }).click();
   expect(await calls(page)).toContainEqual(["restart"]);
@@ -99,9 +99,16 @@ test("default settings offer Setup, and opening it closes the notice", async ({ 
 });
 
 test("a copy that cannot restart itself offers to quit", async ({ page }) => {
-  await openHome(page, { kind: "inUse", backupSavedAtMs: null, damagedFile: null }, false);
+  await openHome(page, {
+    kind: "inUse",
+    backupSavedAtMs: null,
+    damagedFile: null,
+    canRestart: false,
+  });
   await notice(page).getByRole("button", { name: "Quit Meowcal" }).click();
-  expect((await calls(page)).map(([command]) => command)).toContain("quit_initial_setup");
+  const commands = (await calls(page)).map(([command]) => command);
+  expect(commands).toContain("quit_initial_setup");
+  expect(commands).not.toContain("restart");
 });
 
 test("a button that fails says so", async ({ page }) => {

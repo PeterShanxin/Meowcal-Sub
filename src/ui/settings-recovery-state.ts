@@ -8,6 +8,8 @@ export interface SettingsRecovery {
   /** When the copy in use was saved; `null` when there was none and defaults stand in. */
   backupSavedAtMs: number | null;
   damagedFile: string | null;
+  /** False in the Microsoft Store and portable versions, which cannot restart themselves. */
+  canRestart: boolean;
 }
 
 /** Kept for one run of the app, so a page reload does not bring a closed notice back. */
@@ -16,6 +18,18 @@ export const DISMISSED_KEY = "meowcal.settingsRecoveryDismissed";
 export function pendingSettingsRecovery(snapshot: UiSnapshot): SettingsRecovery | null {
   const recovery = snapshot.settingsRecovery;
   return recovery && sessionStorage.getItem(DISMISSED_KEY) !== "1" ? recovery : null;
+}
+
+/** What helps when the file was in use at startup: this run cannot save, a new one may. */
+export function reopenAction({ canRestart }: Pick<SettingsRecovery, "canRestart">): {
+  label: string;
+  run: () => Promise<unknown>;
+} {
+  // `TauriBridge.updates` exists in every native build, so it cannot decide this.
+  const { updates } = window.TauriBridge;
+  return canRestart && updates
+    ? { label: t("Reopen Meowcal"), run: () => updates.restart() }
+    : { label: t("Quit Meowcal"), run: () => window.TauriBridge.invoke("quit_initial_setup") };
 }
 
 function savedAt(ms: number): string {

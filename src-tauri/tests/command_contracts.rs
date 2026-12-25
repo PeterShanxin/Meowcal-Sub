@@ -194,6 +194,7 @@ fn display_context_uses_camel_case_and_monitor_local_geometry() {
             kind: RecoveryKind::InUse,
             backup_saved_at_ms: Some(1_700_000_000_000),
             damaged_file: None,
+            can_restart: false,
         }),
     })
     .expect("serialize display context");
@@ -203,7 +204,7 @@ fn display_context_uses_camel_case_and_monitor_local_geometry() {
         "region": { "x": 100, "y": 200, "width": 600, "height": 80 },
         "lastAreas": true, "captureBorder": true,
         "settingsRecovery": { "kind": "inUse", "backupSavedAtMs": 1_700_000_000_000_u64,
-            "damagedFile": null } })
+            "damagedFile": null, "canRestart": false } })
     );
 }
 

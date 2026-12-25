@@ -6,6 +6,7 @@ import {
   DISMISSED_KEY,
   pendingSettingsRecovery,
   recoveryText,
+  reopenAction,
   type SettingsRecovery,
 } from "../../src/ui/settings-recovery-state";
 import { SETUP_DONE_KEY } from "../../src/ui/setup-plan";
@@ -41,6 +42,7 @@ const recovery = (patch: Partial<SettingsRecovery> = {}): SettingsRecovery => ({
   kind: "restored",
   backupSavedAtMs: new Date(2026, 11, 20, 21, 14).getTime(),
   damagedFile: null,
+  canRestart: true,
   ...patch,
 });
 const snapshot = (settingsRecovery?: SettingsRecovery | null) =>
@@ -92,4 +94,22 @@ it("tells a file in use, a missing backup and lost settings apart", () => {
   for (const text of texts.slice(0, 2)) expect(text).toContain("原文件未改动");
   expect(texts[3]).toContain("已恢复默认设置");
   expect(new Set(texts).size).toBe(4);
+});
+
+it("offers to quit where the app cannot restart itself, although the page has the restart script", async () => {
+  setUiLanguage("en");
+  const invoke = vi.fn(async () => undefined);
+  const restart = vi.fn(async () => undefined);
+  vi.stubGlobal("window", { TauriBridge: { invoke, updates: { restart } } });
+
+  const reopen = reopenAction(recovery({ kind: "inUse" }));
+  expect(reopen.label).toBe("Reopen Meowcal");
+  await reopen.run();
+  expect(restart).toHaveBeenCalledOnce();
+
+  const quit = reopenAction(recovery({ kind: "inUse", canRestart: false }));
+  expect(quit.label).toBe("Quit Meowcal");
+  await quit.run();
+  expect(restart).toHaveBeenCalledOnce();
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("quit_initial_setup");
 });

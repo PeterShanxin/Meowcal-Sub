@@ -232,6 +232,7 @@ describe("deriveHomePresentation", () => {
       kind: "defaults",
       backupSavedAtMs: null,
       damagedFile: null,
+      canRestart: true,
     } as const;
     expect(description({ settingsRecovery })).toBe("");
     vi.stubGlobal("sessionStorage", { getItem: () => "1" });
