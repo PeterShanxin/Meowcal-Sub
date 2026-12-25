@@ -250,7 +250,7 @@ pub(crate) fn adapters() -> Vec<String> {
 }
 
 #[cfg(target_os = "windows")]
-fn adapter_flag(
+pub(crate) fn adapter_flag(
     adapter: &windows::Win32::Graphics::DXCore::IDXCoreAdapter,
     property: windows::Win32::Graphics::DXCore::DXCoreAdapterProperty,
 ) -> Option<bool> {

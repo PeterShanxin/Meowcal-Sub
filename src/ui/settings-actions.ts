@@ -20,12 +20,14 @@ export function settingsActions(controller: AppController, host: SettingsHost): 
     onLogLevel: (level) => void controller.setLogLevel(level),
     onTranslationShortcuts: (config) => void controller.shortcuts.save(config),
     onRecognition: (value) => void controller.setRecognitionPreset(value),
+    onGpuDetection: (gpuDetection) => void controller.setRecognition({ gpuDetection }),
     onOcrEngine: (engine) => void controller.setRecognition({ engine }),
     onProfile: (profile) => void controller.setRecognition(profiles[profile]),
     onNames: (patch) => void controller.setNames(patch),
     onTranslateAllOcrText: (enabled) => void controller.setTranslateAllOcrText(enabled),
     onFindSubtitles: (enabled) => void controller.updatePreference("findSubtitles", enabled),
     onAutoAreaLimit: (limit) => void controller.updatePreference("autoAreaLimit", limit),
+    onSuggestNewPlace: (enabled) => void controller.updatePreference("suggestNewPlace", enabled),
     onShowTour: (event) => host.showTour(event),
     onAutomatic: (action) => void controller.automatic.run(action),
     onRepair: () => host.openRepair(),
@@ -35,7 +37,7 @@ export function settingsActions(controller: AppController, host: SettingsHost): 
     onDiagnostics: (showDiagnostics) => void controller.updateOverlay({ showDiagnostics }),
     onCheckUpdates: () => void controller.checkForUpdates(),
     onInstallUpdate: () => void controller.installUpdate(),
-    onCpuOnly: (enabled) => void controller.setCpuOnly(enabled),
+    onCpuOnly: (enabled) => void controller.setRecognition({ cpuOnly: enabled }),
     onAppearance: (appearance) => {
       void controller.updatePreference("appearance", appearance);
       void window.TauriBridge.event.emit(APPEARANCE_EVENT, appearance);

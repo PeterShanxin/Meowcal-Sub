@@ -17,7 +17,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 mod axis;
 mod settle;
-pub(crate) use settle::{settle, watch};
+pub(crate) use settle::{found_any, lost, settle, watch};
 use tokio::sync::watch;
 use tracing::{debug, info, warn};
 

@@ -35,7 +35,10 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
       failStartup: false,
       shortcuts: {
         config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
-        active: true,
+        selectActive: true,
+        savedActive: true,
+        selectError: null,
+        savedError: null,
         error: null,
       },
       sessionId: 0,
@@ -70,10 +73,20 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
             });
           }
           if (command === "get_settings") return { autoCheckUpdates: false, findSubtitles: false };
-          if (command === "get_translation_shortcuts") return app.shortcuts;
+          if (command === "get_translation_shortcuts")
+            return window.partialShortcuts ?? app.shortcuts;
           if (command === "set_translation_shortcuts") {
             if (args.config.selectArea === "Alt+8") throw "SELECT_SHORTCUT_IN_USE";
-            app.shortcuts = { config: args.config, active: args.config.enabled, error: null };
+            if (app.defaultTaken && args.config.startSaved === "Ctrl+Alt+T")
+              throw "SAVED_SHORTCUT_IN_USE";
+            app.shortcuts = {
+              config: args.config,
+              selectActive: args.config.enabled,
+              savedActive: args.config.enabled,
+              selectError: null,
+              savedError: null,
+              error: null,
+            };
             return app.shortcuts;
           }
           if (command === "get_subtitle_languages") return window.testCatalog;
@@ -85,6 +98,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
               hasSavedArea: !!app.region,
             };
           if (command === "save_settings") app.pointerDisplay = "display-b";
+          if (command === "save_settings" && app.saveError) throw app.saveError;
           if (command === "get_display_context")
             return {
               multipleDisplays: false,
@@ -129,6 +143,12 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
               app.emit("translation-interrupted", { sessionId: app.sessionId });
             }
           }
+          if (command === "check_repair")
+            return {
+              translation: { state: app.repairState ?? "failed" },
+              recognition: { state: "healthy" },
+              acceleration: { state: "healthy" },
+            };
           if (command === "stop_translation") app.running = false;
         },
       },
@@ -712,6 +732,36 @@ test("Select Area in the tray menu draws a new area over a running session", asy
   await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
 });
 
+test("Home and Settings identify the single available shortcut", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.partialShortcuts = {
+      config: { enabled: true, selectArea: "Alt+7", startSaved: "Alt+6" },
+      selectActive: false,
+      savedActive: true,
+      selectError: "SELECT_SHORTCUT_IN_USE",
+      savedError: null,
+      error: null,
+    };
+  });
+  await openMain(page);
+  await expect(page.getByRole("button", { name: "Use last areas", exact: true })).toHaveAttribute(
+    "aria-keyshortcuts",
+    "Alt+6",
+  );
+  await expect(
+    page.getByRole("button", { name: "Select subtitle area", exact: true }),
+  ).not.toHaveAttribute("aria-keyshortcuts", /./);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Shortcuts", exact: true }).click();
+  await expect(
+    page.getByRole("textbox", { name: "Select subtitle area" }),
+  ).toHaveAccessibleDescription(/Alt\+7 is already in use/);
+  await expect(page.getByRole("alert")).toHaveText("Alt+7 is already in use.");
+  await expect(
+    page.getByRole("textbox", { name: "Start with saved area" }),
+  ).toHaveAccessibleDescription(/Shortcut active/);
+});
+
 test("the shortcuts can be remapped and disabled without replacing an occupied binding", async ({
   page,
 }) => {
@@ -725,13 +775,39 @@ test("the shortcuts can be remapped and disabled without replacing an occupied b
   await expect(page.getByText("Press a new shortcut", { exact: true }).first()).toBeHidden();
   await input.click();
   await expect(page.getByText("Press a new shortcut", { exact: true }).first()).toBeVisible();
+  for (const key of ["Control", "Shift", "Alt", "Escape", "Tab"]) {
+    await input.press(key);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  }
+  await input.press("F12");
+  await expect(page.getByRole("alert")).toContainText("F1–F11");
+  await expect(input).toHaveValue("Ctrl+Alt+R");
+  const restore = page.getByRole("button", { name: "Restore defaults" });
+  await expect(restore).toHaveCount(0);
   await input.press("Alt+8");
-  await expect(page.getByRole("alert")).toContainText("already in use");
+  await expect(page.getByRole("alert")).toContainText("Alt+8 is already in use");
   await expect(input).toHaveValue("Ctrl+Alt+R");
   await input.press("Alt+7");
   await expect(input).toHaveValue("Alt+7");
   await page.getByRole("heading", { name: "Global shortcuts" }).click();
   await expect(page.getByText("Press a new shortcut", { exact: true }).first()).toBeHidden();
+  const saved = page.getByRole("textbox", { name: "Start with saved area" });
+  await saved.press("Alt+6");
+  await expect(saved).toHaveValue("Alt+6");
+  await page.evaluate(() => {
+    window.sessionTest.defaultTaken = true;
+  });
+  await restore.click();
+  await expect(page.getByRole("alert")).toContainText("Ctrl+Alt+T is already in use");
+  await expect(input).toHaveValue("Alt+7");
+  await expect(saved).toHaveValue("Alt+6");
+  await page.evaluate(() => {
+    window.sessionTest.defaultTaken = false;
+  });
+  await restore.click();
+  await expect(restore).toHaveCount(0);
+  await expect(input).toHaveValue("Ctrl+Alt+R");
+  await expect(saved).toHaveValue("Ctrl+Alt+T");
   await page.getByRole("switch", { name: /Enable global shortcuts/ }).uncheck();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(
@@ -813,9 +889,15 @@ for (const outcome of [
       );
       if (outcome.includes("failure")) {
         await expect(island.getByRole("alert")).toContainText(
-          outcome === "warm failure" ? "Model unavailable" : "The display changed.",
+          outcome === "warm failure"
+            ? "Translation couldn’t start."
+            : "The subtitle area is unavailable.",
         );
-        await expect(island.getByRole("button", { name: "Exit to Home" })).toBeEnabled();
+        await expect(
+          island.getByRole("button", {
+            name: outcome === "warm failure" ? "Try again" : "Select area",
+          }),
+        ).toBeEnabled();
       } else if (outcome === "cancel") await expect(island).toBeHidden();
       else await expect(island).toHaveAttribute("data-state", "waiting");
       const calls = await page.evaluate(
@@ -826,3 +908,108 @@ for (const outcome of [
     },
   );
 }
+
+test("a settings file that cannot be written does not stop a translation", async ({ page }) => {
+  await openMain(page);
+  await page.evaluate(() => {
+    window.sessionTest.saveError = "SETTINGS_NOT_SAVED: Failed to replace config.json";
+  });
+  await page.getByRole("button", { name: "Subtitle style" }).click();
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Not saved: Background.");
+
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: "Use last areas" }).click();
+  await expect(page.getByRole("button", { name: "Stop translation" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Not saved: Background.");
+
+  await page.evaluate(() => (window.sessionTest.saveError = null));
+  await page.getByRole("button", { name: "Retry save" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+async function failStart(page, reason = "CORE_ENGINE_START_FAILED: ENGINE_START_FAILED: closed") {
+  await openMain(page);
+  await page.evaluate((message) => (window.sessionTest.startError = message), reason);
+  await page.getByRole("button", { name: "Use last areas" }).click();
+  const alert = page.locator(".toast.error");
+  await expect(alert).toBeVisible();
+  return alert;
+}
+
+test("hides raw start codes", async ({ page }) => {
+  const alert = await failStart(page);
+  await expect(alert.locator(".support-message-text")).toHaveText(
+    "The translation engine couldn’t start.",
+  );
+  await expect(alert.locator(".support-code")).toHaveText("ENGINE_START_FAILED");
+});
+
+test("keeps start failure on Exit to Home", async ({ page }) => {
+  const alert = await failStart(page);
+  await page.evaluate(() => window.sessionTest.emit("translation-exited", { returnHome: true }));
+  await expect(alert).toBeVisible();
+  await expect(page.locator(".toast.notice")).toHaveCount(0);
+  await alert.getByRole("button", { name: "Check & Repair" }).click();
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  await expect(dialog).toContainText("Check failed");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(alert).toBeVisible();
+  await page.evaluate(() => {
+    window.sessionTest.repairState = "restored";
+    window.sessionTest.emit("check-repair-requested");
+  });
+  await expect(dialog).toContainText("Repaired");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(alert).toHaveCount(0);
+});
+
+test("retry uses the failed start’s areas and clears only on success", async ({ page }) => {
+  const alert = await failStart(page, "UNEXPECTED: C:/private/line https://private.invalid");
+  await expect(alert.locator(".support-message-text")).toHaveText("Translation couldn’t start.");
+  await page.evaluate(() => {
+    window.sessionTest.startError = null;
+  });
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: "Stop translation" })).toBeEnabled();
+  await expect(alert).toHaveCount(0);
+});
+
+test("the island’s language action opens the picker for the matching failure", async ({ page }) => {
+  const alert = await failStart(page, "INVALID_LANGUAGE_PAIR");
+  await page.evaluate(() => {
+    const app = window.sessionTest;
+    app.emit("translation-exited", { returnHome: true });
+    app.emit(
+      "start-recovery-requested",
+      app.calls.find((c) => c.command === "start_translation").args.requestId,
+    );
+  });
+  await expect(page.locator(".language-panel:popover-open input")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await alert.getByRole("button", { name: "Dismiss" }).click();
+  await expect(alert).toHaveCount(0);
+});
+
+test("cancelling area selection keeps the original start failure", async ({ page }) => {
+  const alert = await failStart(page, "This selection has expired. Open the area selector again.");
+  await alert.getByRole("button", { name: "Select area" }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.sessionTest.selection?.startTranslation))
+    .toBe(true);
+  await page.evaluate(() => window.sessionTest.confirm(null, false));
+  await expect(alert).toContainText("The subtitle area is unavailable.");
+});
+
+test("the reader action downloads the failed source pack", async ({ page }) => {
+  const alert = await failStart(page, "packCorrupt");
+  await alert.getByRole("button", { name: "Download reader again" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.sessionTest.calls.filter((c) => c.command === "install_source_pack").length,
+      ),
+    )
+    .toBe(1);
+  await expect(alert).toHaveCount(0);
+});

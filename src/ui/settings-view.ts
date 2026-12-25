@@ -2,6 +2,7 @@ import { t, getUiLanguage, type UiLanguage } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { LogLevel, NameCloudConfig, NamesPatch, OcrEngine, UiSnapshot } from "./contracts";
 import { icon } from "./icons";
+import { gpuDetectionRow } from "./acceleration-row";
 import { isUpdateAvailable } from "./update-state";
 import { renderLogging } from "./logging-view";
 import { renderShortcutSettings, type ShortcutConfig } from "./shortcut-settings";
@@ -10,6 +11,7 @@ import type { AppearancePreferences } from "./theme";
 import { renderThemeSettings } from "./theme-settings-view";
 import { renderAbout } from "./about-view";
 import { renderHelp } from "./help-view";
+import { settingsReadReason } from "./home-state";
 import { renderEngine } from "./engine-settings-view";
 import "./usage-statistics";
 import "./name-cloud";
@@ -34,6 +36,7 @@ export interface SettingsActions extends FindSubtitlesActions {
   onRecognition(value: Recognition): void;
   onAutomatic?(action: import("./automatic-profile").AutomaticAction): void;
   onOcrEngine(engine: OcrEngine): void;
+  onGpuDetection(enabled: boolean): void;
   onProfile(profile: Profile): void;
   onNames(patch: NamesPatch): void;
   onTranslateAllOcrText(enabled: boolean): void;
@@ -148,12 +151,7 @@ function renderAdvanced(snapshot: UiSnapshot, actions: SettingsActions): Templat
             <option value="windows">Windows OCR</option>
           </select>
         </label>
-        ${switchRow(
-          t("Run the engine on CPU only"),
-          t("Try this if translations come out garbled or your PC stalls"),
-          snapshot.settings.translation.localEngine.cpuOnly,
-          actions.onCpuOnly,
-        )}
+        ${gpuDetectionRow(ocr.gpuDetection, snapshot.settings.translation.localEngine.cpuOnly, actions.onGpuDetection)}
         ${
           ocr.engine === "windows"
             ? html`<label class="list-row">
@@ -185,11 +183,14 @@ function renderGeneral(snapshot: UiSnapshot, actions: SettingsActions): Template
       <label class="list-row">
         <span
           ><strong>${t("App language")}</strong
-          ><small>${t("Applies immediately. Subtitle languages stay unchanged.")}</small></span
+          ><small id="app-language-detail"
+            >${settingsReadReason(snapshot) || t("Applies immediately. Subtitle languages stay unchanged.")}</small
+          ></span
         >
         <select
           class="select compact"
           aria-label=${t("App language")}
+          aria-describedby=${snapshot.settingsRead !== "ready" ? "app-language-detail" : nothing}
           ?disabled=${snapshot.busy === "loading"}
           .value=${getUiLanguage()}
           @change=${(event: Event) => actions.onUiLanguage((event.target as HTMLSelectElement).value as UiLanguage)}
@@ -225,9 +226,7 @@ function renderNames(snapshot: UiSnapshot, actions: SettingsActions): TemplateRe
         cloud
           ? switchRow(
               t("Improve name recognition with cloud AI"),
-              t(
-                "Finds more names with your own API key. While on, recent text it reads goes to that provider.",
-              ),
+              t("With a saved key, sends recent text to your provider."),
               nameCloud.enabled,
               (enabled) => actions.onNames({ nameCloud: { ...nameCloud, enabled } }),
               undefined,
@@ -286,7 +285,13 @@ function renderSection(
 ): TemplateResult {
   const locked = snapshot.settingsRead !== "ready";
   const controls = (content: TemplateResult) =>
-    html`<fieldset class="settings-controls" ?disabled=${locked}>${content}</fieldset>`;
+    html`<fieldset
+      class="settings-controls"
+      aria-describedby=${locked ? (section === "general" ? "app-language-detail" : "settings-lock") : nothing}
+      ?disabled=${locked}
+    >
+      ${content}
+    </fieldset>`;
   switch (section) {
     case "general":
       return controls(renderGeneral(snapshot, actions));
@@ -336,6 +341,7 @@ export function renderSettings(
           ${renderSettingsNav(sections, shown, isUpdateAvailable(snapshot.update), actions.onSection)}
         </div>
         <section class="settings-pane" aria-label=${sectionLabel(shown)}>
+          ${snapshot.settingsRead !== "ready" && shown !== "privacy" && shown !== "general" ? html`<p id="settings-lock">${settingsReadReason(snapshot)}</p>` : nothing}
           ${renderSection(snapshot, shown, actions)}
         </section>
       </div>

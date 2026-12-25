@@ -66,6 +66,7 @@ export interface SessionRecognition {
   reason: string | null;
 }
 export interface OcrConfig {
+  gpuDetection: boolean;
   choice?: ReaderProfile | "default" | "unknown";
   confidenceThreshold: number;
   preprocessingEnabled: boolean;
@@ -155,6 +156,8 @@ export interface AppSettings {
   findSubtitles: boolean;
   /** Most subtitle areas opened automatically; `0` is no limit. */
   autoAreaLimit: number;
+  /** Offer the place the subtitles moved to, while finding is off. */
+  suggestNewPlace: boolean;
   minimizeToTray: boolean;
   appearance: AppearancePreferences;
   autoCheckUpdates?: boolean;
@@ -164,11 +167,17 @@ export interface AppSettings {
 
 /** Settings the UI saves on their own, one value at a time. */
 export type PreferenceKey =
-  "minimizeToTray" | "autoCheckUpdates" | "appearance" | "findSubtitles" | "autoAreaLimit";
+  | "minimizeToTray"
+  | "autoCheckUpdates"
+  | "appearance"
+  | "findSubtitles"
+  | "autoAreaLimit"
+  | "suggestNewPlace";
 
 export interface EngineStatus {
   phase?: string;
   serviceRunning?: boolean;
+  acceleration?: "cpu" | "gpu" | "npu";
   message?: string;
   supportCode?: string;
   installed?: boolean;
@@ -201,6 +210,13 @@ export interface UiSnapshot {
   recognitionInstall?: import("./recognition").RecognitionInstall;
   /** What Core is doing while Start waits for the engine, such as an Automatic trial. */
   startStep?: string;
+  startFailure?: {
+    message: string;
+    requestId?: string;
+    areas: StartAreas;
+    monitor?: import("./shortcut-controller").ShortcutMonitor;
+    source: string;
+  };
   developerMode: boolean;
   update: UpdateStatus;
   /** `null` until the app reports its own version, and always so in browser mode. */
@@ -208,9 +224,10 @@ export interface UiSnapshot {
   /** True when this copy came from the MSI package, whose first update asks Windows twice. */
   installedFromMsi?: boolean;
   automatic?: import("./automatic-profile").AutomaticStatus | null;
+  automaticFailure?: import("./automatic-profile").AutomaticFailure;
   accelerationOffer?: number;
   shortcuts?: import("./shortcut-settings").ShortcutStatus;
-  shortcutError?: string | null;
+  shortcutError?: import("./shortcut-settings").ShortcutFailure | null;
   shortcutSaving?: boolean;
 }
 

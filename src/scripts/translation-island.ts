@@ -1,6 +1,8 @@
+import { IslandRecovery, type RecoveryEvent } from "./island-recovery";
 import type { OcrEngine } from "../ui/contracts";
 import { samePair, type LanguagePair } from "../ui/languages";
 import { position, shouldAccept, type PipelinePosition } from "./pipeline-update";
+import { sameRect, type Area, type AreaSuggestion } from "./area-layout";
 export type Session = {
   sessionId: number;
   sourceLanguage: string;
@@ -11,6 +13,7 @@ export type Session = {
 };
 type Position = { sessionId: number; captureId: number };
 type Line = Position & {
+  areaId?: number;
   updateId?: number;
   displayState: string;
   totalMs?: number;
@@ -21,13 +24,9 @@ type Line = Position & {
 export type Acceleration = "cpu" | "gpu" | "npu";
 const ACCELERATIONS: readonly string[] = ["cpu", "gpu", "npu"];
 
-/** Something Meowcal noticed about an area that the user may want to act on. */
-export type AreaSuggestion =
-  | { kind: "repeatedDelete"; region: { x: number; y: number; width: number; height: number } }
-  | { kind: "quietArea"; id: number };
-
 const LATENCY_WINDOW = 5;
-/** A suggestion leaves on its own; it never waits for an answer. */
+/** A suggestion leaves on its own; it never waits for an answer. Only the new place of
+ * moved subtitles stays, because nothing is translated until the area follows. */
 const SUGGESTION_MS = 12_000;
 /** Slow lines among the last LATENCY_WINDOW that turn the island into a notice. */
 const SLOW_LINES = 2;
@@ -36,9 +35,6 @@ const PAIR_MS = 2400;
  * backend looks less often too, and a spinner that never stops keeps the
  * whole overlay redrawing. */
 const EAGER_MS = 30_000;
-function hasRecoveryFailure(line: { warnings?: string[] }) {
-  return line.warnings?.includes("local_engine: engine_recovery_failed") ?? false;
-}
 
 export class TranslationIsland {
   private visible = false;
@@ -53,7 +49,7 @@ export class TranslationIsland {
   private hasLine = false;
   private waiting = false;
   private captureFailed: false | "capture" | "recognition" = false;
-  private engineStopped = false;
+  private recovery = new IslandRecovery();
   private interrupted = false;
   private totals: number[] = [];
   private slowness: boolean[] = [];
@@ -62,6 +58,7 @@ export class TranslationIsland {
   private panelFaded = false;
   private changed = false;
   private areaCount: number | null = null;
+  private drawn: Area[] = [];
   private autoFind = false;
   private emptySince: number | undefined;
   private suggestion?: { value: AreaSuggestion; until: number };
@@ -79,7 +76,9 @@ export class TranslationIsland {
   /** Subtitle style opens wherever the island shows its gear. */
   openStyle(now: number) {
     const kind = this.view(now).kind;
-    if (["started", "controls", "slow", "waiting", "finding", "noAreas"].includes(kind))
+    if (
+      ["started", "controls", "slow", "waiting", "finding", "noAreas", "recovering"].includes(kind)
+    )
       this.panel = "style";
   }
 
@@ -88,15 +87,41 @@ export class TranslationIsland {
   }
 
   /** How many subtitle areas the session has, and whether Meowcal looks for more. */
-  areas(count: number, autoFind: boolean, now: number) {
+  areas(count: number, autoFind: boolean, now: number, drawn: Area[] = []) {
     this.areaCount = count;
+    for (const old of this.drawn) {
+      const next = drawn.find((area) => area.id === old.id);
+      if (next && sameRect(old, next)) continue;
+      this.resumeArea(old.id);
+    }
+    this.drawn = drawn;
+    if (autoFind) this.withdrawMoved();
     this.autoFind = autoFind;
     this.emptySince = count === 0 && autoFind ? (this.emptySince ?? now) : undefined;
-    if (this.suggestion?.value.kind === "quietArea" && count === 0) this.suggestion = undefined;
+    if (count === 0 && this.suggestion?.value.kind === "quietArea") this.dismissSuggestion();
   }
 
-  suggest(value: AreaSuggestion, now: number) {
-    if (this.session && !this.interrupted) this.suggestion = { value, until: now + SUGGESTION_MS };
+  suggest(value: AreaSuggestion, now: number, sessionId = this.session?.sessionId) {
+    if (sessionId !== this.session?.sessionId) return;
+    if (
+      value.kind !== "repeatedDelete" &&
+      this.areaCount !== null &&
+      !this.drawn.some((area) => area.id === value.id)
+    )
+      return;
+    const until = value.kind === "movedArea" ? Infinity : now + SUGGESTION_MS;
+    if (this.session && !this.interrupted) this.suggestion = { value, until };
+  }
+
+  private resumeArea(id: number) {
+    const question = this.suggestion?.value;
+    if (question && question.kind !== "repeatedDelete" && question.id === id)
+      this.dismissSuggestion();
+  }
+
+  /** Nobody looks for the moved subtitles any more, so their place is not asked about. */
+  withdrawMoved() {
+    if (this.suggestion?.value.kind === "movedArea") this.dismissSuggestion();
   }
 
   dismissSuggestion() {
@@ -124,6 +149,10 @@ export class TranslationIsland {
     return { sourceLanguage, targetLanguage };
   }
 
+  get sessionId() {
+    return this.session?.sessionId;
+  }
+
   get targetLanguage() {
     return this.session?.targetLanguage;
   }
@@ -134,12 +163,14 @@ export class TranslationIsland {
     this.session = session;
     this.latestActivity = -1;
     this.latestLine = null;
+    this.dismissSuggestion();
     this.totals = [];
     this.slowness = [];
     this.acceleration = undefined;
     // A switch from the waiting face still needs its first new subtitle.
     this.hasLine = this.hasLine && !this.waiting;
-    this.waiting = this.captureFailed = this.engineStopped = false;
+    this.waiting = this.captureFailed = false;
+    this.recovery.reset();
     this.changed = true;
     return true;
   }
@@ -193,7 +224,8 @@ export class TranslationIsland {
     this.hasLine = false;
     this.latestActivity = -1;
     this.latestLine = null;
-    this.waiting = this.captureFailed = this.engineStopped = this.interrupted = false;
+    this.waiting = this.captureFailed = this.interrupted = false;
+    this.recovery.reset();
     this.totals = [];
     this.slowness = [];
     this.acceleration = undefined;
@@ -201,8 +233,9 @@ export class TranslationIsland {
   }
 
   prepare(requestId: string, now: number) {
-    if (!this.visible) return;
+    if (!this.visible || this.session) return false;
     this.notice = { kind: "preparing", requestId, since: now };
+    return true;
   }
 
   fail(requestId: string, message: string) {
@@ -224,6 +257,11 @@ export class TranslationIsland {
     this.emptySince = this.areaCount === 0 && this.autoFind ? now : undefined;
   }
 
+  engine(event: RecoveryEvent, render: () => void) {
+    if (this.session?.sessionId === event.sessionId && !this.interrupted)
+      this.recovery.update(event.state, render);
+  }
+
   translation(line: Line) {
     if (
       !this.session ||
@@ -234,8 +272,10 @@ export class TranslationIsland {
     )
       return false;
     this.latestLine = position(line) ?? this.latestLine;
+    this.recovery.line(line);
     if (line.displayState === "translated") {
-      this.engineStopped = false;
+      const id = line.areaId ?? (this.areaCount === 1 ? this.drawn[0]?.id : undefined);
+      if (id !== undefined) this.resumeArea(id);
       this.hasLine = true;
       if (typeof line.totalMs === "number" && Number.isFinite(line.totalMs) && line.totalMs >= 0) {
         this.totals.push(line.totalMs);
@@ -245,8 +285,6 @@ export class TranslationIsland {
         this.acceleration = line.acceleration as Acceleration;
       this.noteSpeed(line.slow === true);
     } else if (line.displayState === "engineSlow") this.noteSpeed(true);
-    else if (line.displayState === "stopped") this.engineStopped = false;
-    if (hasRecoveryFailure(line)) this.engineStopped = true;
     return true;
   }
 
@@ -266,6 +304,8 @@ export class TranslationIsland {
       return;
     this.latestActivity = report.captureId;
     this.waiting = report.state === "waiting";
+    if (!this.waiting && this.areaCount === 1 && this.suggestion?.value.kind === "quietArea")
+      this.dismissSuggestion();
     this.captureFailed = false;
   }
 
@@ -299,7 +339,8 @@ export class TranslationIsland {
     if (!this.session) return { kind: "hidden" } as const;
     if (this.captureFailed === "recognition") return { kind: "interrupted", repair: true } as const;
     if (this.interrupted || this.captureFailed) return { kind: "interrupted" } as const;
-    if (this.engineStopped) return { kind: "engineStopped" } as const;
+    if (this.recovery.kind === "engineStopped") return { kind: "engineStopped" } as const;
+    if (this.recovery.kind && (!this.panel || faded)) return { kind: "recovering" } as const;
     if (this.panel === "style" && !faded) return { kind: "style" } as const;
     const remaining = this.startedAt + PAIR_MS - now;
     if (remaining > 0)
@@ -319,7 +360,11 @@ export class TranslationIsland {
       return {
         kind: "suggestion",
         suggestion: this.suggestion.value,
-        nextTick: this.suggestion.until - now,
+        redrawId:
+          this.suggestion.value.kind !== "repeatedDelete" && !this.autoFind
+            ? this.suggestion.value.id
+            : undefined,
+        nextTick: Number.isFinite(this.suggestion.until) ? this.suggestion.until - now : undefined,
       } as const;
     // With no area there is nothing to wait at, so say what is going on.
     if (this.areaCount === 0) {

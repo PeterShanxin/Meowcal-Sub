@@ -48,6 +48,8 @@ pub struct AppConfig {
     /// Most areas Meowcal shows on its own in one session. `0` means no limit
     /// of its own; `capture_areas::MAX_AREAS` still holds.
     pub auto_area_limit: u32,
+    /// Look for subtitles that left the only area, while finding is off.
+    pub suggest_new_place: bool,
     /// The areas and plate positions of the last session.
     pub last_areas: Option<crate::saved_areas::SavedAreas>,
 
@@ -126,6 +128,9 @@ pub struct TranslationConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct OcrConfig {
+    /// Let the embedded reader use DirectX for supported multi-area layouts.
+    pub gpu_detection: bool,
+
     /// Retained only so existing settings files still deserialize; nothing reads
     /// it. Windows OCR publishes no confidence. See `ValidationStrictness`.
     #[serde(default = "default_confidence_threshold")]
@@ -322,6 +327,7 @@ impl Default for AppConfig {
             last_capture_monitor: None,
             find_subtitles: false,
             auto_area_limit: 2,
+            suggest_new_place: true,
             last_areas: None,
             window_preferences: WindowPreferences::default(),
             minimize_to_tray: true,
@@ -352,6 +358,7 @@ impl Default for TranslationConfig {
 impl Default for OcrConfig {
     fn default() -> Self {
         Self {
+            gpu_detection: false,
             confidence_threshold: default_confidence_threshold(),
             preprocessing_enabled: default_preprocessing_enabled(),
             grayscale: default_grayscale(),

@@ -79,8 +79,12 @@ impl PipelineClock {
             && self.capture_id.load(Ordering::SeqCst) == token.capture_id
     }
 
+    pub fn current_session(&self) -> u64 {
+        self.session_id.load(Ordering::SeqCst)
+    }
+
     pub fn is_session_current(&self, session_id: u64) -> bool {
-        self.session_id.load(Ordering::SeqCst) == session_id
+        self.current_session() == session_id
     }
 
     pub fn interrupt_unexpected_exit(&self, session_id: u64, stop_requested: bool) -> bool {
