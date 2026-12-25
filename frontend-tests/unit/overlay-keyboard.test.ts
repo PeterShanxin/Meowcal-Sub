@@ -46,7 +46,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function keyboard() {
-  const face = { querySelectorAll: () => [gear] } as unknown as HTMLElement;
+  const face = {
+    querySelectorAll: () => [gear],
+    contains: (element: unknown) => element === gear,
+  } as unknown as HTMLElement;
   return setupOverlayKeyboard(face, vi.fn());
 }
 
@@ -59,4 +62,17 @@ it("takes the focus only when the shortcut is meant for the overlay", () => {
   expect(attributes.size).toBe(0);
   shortcut("focus");
   expect(page.activeElement === gear).toBe(true);
+});
+
+it("moves the focus to a subtitle only for the keyboard, not after a click on the island", () => {
+  const { shortcut, focusAction } = keyboard();
+  gear.shown = false;
+  focusAction();
+  expect(plate.focus).not.toHaveBeenCalled();
+  gear.shown = true;
+  focusAction();
+  expect(gear.focus).toHaveBeenCalledOnce();
+  gear.shown = false;
+  shortcut("focus");
+  expect(plate.focus).toHaveBeenCalledOnce();
 });
