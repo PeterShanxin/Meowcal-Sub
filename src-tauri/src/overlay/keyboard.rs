@@ -1,5 +1,6 @@
 use std::cell::Cell;
 use tauri::{AppHandle, Emitter, Listener, Manager};
+use tokio::sync::Mutex;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
@@ -68,15 +69,29 @@ pub(super) fn listen(app: &AppHandle, hwnd: HWND) {
     });
 }
 
-/// Consume Select while the overlay shows a session. Never wait for a transition on the UI thread.
-/// A lost display hides the overlay before the session leaves its slot, so Home opens the selector.
-pub(crate) fn select(app: &AppHandle) -> bool {
-    let state = app.state::<AppState>();
-    match state.session_lifecycle.control.try_lock().as_deref() {
-        Ok(Preparation::Idle) => return false,
-        Ok(Preparation::Opening(_)) | Err(_) => return true,
-        _ => {}
+/// Who answers the select shortcut.
+#[derive(Debug, PartialEq)]
+enum Select {
+    Island,
+    Home,
+    Nobody,
+}
+
+/// A lost display hides the overlay first, and its cleanup then holds the transition for
+/// up to two seconds. So a hidden overlay leaves Select to Home before the lock is asked.
+fn route(visible: bool, control: &Mutex<Preparation>) -> Select {
+    if !visible {
+        return Select::Home;
     }
+    match control.try_lock().as_deref() {
+        Err(_) | Ok(Preparation::Opening(_)) => Select::Nobody,
+        Ok(Preparation::Idle) => Select::Home,
+        Ok(_) => Select::Island,
+    }
+}
+
+/// Whether the overlay consumed Select. Never waits for a transition on the UI thread.
+pub(crate) fn select(app: &AppHandle) -> bool {
     let Some(window) = app.get_webview_window("overlay") else {
         return false;
     };
@@ -85,10 +100,13 @@ pub(crate) fn select(app: &AppHandle) -> bool {
     };
     let hwnd = HWND(hwnd.0);
     // SAFETY: This query accepts a window that may already have closed.
-    if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
-        return false;
+    let visible = unsafe { IsWindowVisible(hwnd) }.as_bool();
+    let state = app.state::<AppState>();
+    match route(visible, &state.session_lifecycle.control) {
+        Select::Island => enter(&window, hwnd),
+        Select::Home => return false,
+        Select::Nobody => {}
     }
-    enter(&window, hwnd);
     true
 }
 
@@ -123,6 +141,27 @@ fn enter(window: &tauri::WebviewWindow, overlay: HWND) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{active_session::ActiveSession, config::AppConfig, ocr::ReaderStatus};
+
+    fn running(session_id: u64) -> Preparation {
+        Preparation::Running(ActiveSession::new(
+            session_id,
+            None,
+            AppConfig::default(),
+            ReaderStatus::fixture(),
+        ))
+    }
+
+    #[test]
+    fn home_answers_select_while_a_lost_display_is_cleaned_up() {
+        let control = Mutex::new(running(1));
+        assert_eq!(route(true, &control), Select::Island);
+
+        // The display watch holds the transition until the capture loop has ended.
+        let _cleanup = control.try_lock().unwrap();
+        assert_eq!(route(false, &control), Select::Home);
+        assert_eq!(route(true, &control), Select::Nobody);
+    }
 
     #[test]
     fn deactivation_discards_the_return_window() {

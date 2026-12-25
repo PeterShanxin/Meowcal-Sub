@@ -1176,7 +1176,8 @@ Shared contracts have one owner before parallel decomposition begins:
   While a session runs, the saved-area shortcut invokes Home's stop action and
   is ignored while stopping. While the overlay is visible, the hotkey
   handler activates the overlay for Select and sends it
-  `translation-shortcut-invoked`. The island takes focus first, then the plates.
+  `translation-shortcut-invoked`. While it is hidden, Select goes to Home, also
+  during the cleanup after a lost display. The island takes focus first, then the plates.
   Esc outside a panel or leaving the session emits `overlay-return-focus`.
   `overlay/keyboard.rs` restores the previous window only while the overlay
   remains foreground and the window still belongs to the same process and thread.
