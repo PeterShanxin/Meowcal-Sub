@@ -59,4 +59,6 @@ pub struct Banding {
     pub included: Vec<BandGroup>,
     pub dropped: Vec<DroppedBand>,
     pub decisions: Vec<BandDecision>,
+    /// Lines left out of `included` because they stand beside the dialogue.
+    pub standing: Vec<usize>,
 }

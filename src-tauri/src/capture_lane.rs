@@ -183,11 +183,7 @@ impl Lane {
             tick.started,
             tick.captured_at,
         );
-        let mut text = if result.is_empty() {
-            observed_text.clone()
-        } else {
-            result.text.trim().to_string()
-        };
+        let mut text = cue_text(&result, &self.band_filter, &observed_text);
         // The scan read the line this area was found by in full, so it is
         // translated at once: by the time the area has read it twice for
         // itself, a short line has left the screen. The area's own reads of
@@ -285,6 +281,17 @@ impl Lane {
     }
 }
 
+/// The text a reading is known by. When nothing in it may be translated, what
+/// it showed still tells whether the line on screen is there. A sign beside
+/// that line was left out of the cue, so it is left out here too.
+fn cue_text(kept: &OcrResult, filter: &BandFilter, observed: &str) -> String {
+    if kept.is_empty() {
+        filter.beside_standing().unwrap_or(observed).to_string()
+    } else {
+        kept.text.trim().to_string()
+    }
+}
+
 pub(crate) struct Observed {
     pub saw_text: bool,
     pub new_line: Option<String>,
@@ -371,3 +378,7 @@ fn directx_layout(mut crops: impl ExactSizeIterator<Item = CaptureRegion>) -> bo
 #[cfg(test)]
 #[path = "capture_lane_layout_tests.rs"]
 mod layout_tests;
+
+#[cfg(test)]
+#[path = "capture_lane/standing_tests.rs"]
+mod standing_tests;

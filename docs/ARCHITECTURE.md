@@ -1213,6 +1213,8 @@ when three readings in a row lack it. Other words read twice in its place end it
 in either case. The row then holds its place if all of its text does or if the
 dialogue alone does, so standing text can no longer mute a line and never makes
 the scatter rule stricter.
+Standing text is also left out of a reading that is only compared with the
+active cue, so a line paused beside a sign keeps its translation.
 Confirmed dialogue is not rejected for changing rapidly or for changing a
 number. Two identical changed
 readings also release a static anchor after a pause; a single changed reading

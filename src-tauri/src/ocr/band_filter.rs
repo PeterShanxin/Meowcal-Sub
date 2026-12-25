@@ -22,6 +22,7 @@ pub struct BandFilter {
     started: Instant,
     held_lines: usize,
     confirming: bool,
+    beside_standing: Option<String>,
 }
 
 impl BandFilter {
@@ -32,6 +33,7 @@ impl BandFilter {
             started: Instant::now(),
             held_lines: 0,
             confirming: false,
+            beside_standing: None,
         }
     }
 
@@ -49,6 +51,12 @@ impl BandFilter {
 
     pub(crate) fn needs_confirmation(&self) -> bool {
         self.confirming
+    }
+
+    /// The last frame's text without the watermarks and signs that stand beside
+    /// the dialogue, when it had both.
+    pub(crate) fn beside_standing(&self) -> Option<&str> {
+        self.beside_standing.as_deref()
     }
 
     /// Why the last frame produced nothing, in the capture loop's own words.
@@ -98,6 +106,7 @@ impl BandFilter {
     ) -> OcrResult {
         self.held_lines = 0;
         self.confirming = false;
+        self.beside_standing = None;
         if !eligibility.requires_subtitle_shape() {
             self.tracker = None;
             return result;
@@ -130,6 +139,14 @@ impl BandFilter {
             );
         }
 
+        if !banding.standing.is_empty() {
+            let rest = (result.lines.iter().enumerate())
+                .filter(|(index, _)| !banding.standing.contains(index))
+                .map(|(_, line)| line.clone())
+                .collect();
+            let rest = OcrResult::new(rest);
+            self.beside_standing = (!rest.is_empty()).then(|| rest.text.trim().to_string());
+        }
         self.held_lines = banding.dropped.iter().map(|band| band.lines).sum();
         for band in &banding.dropped {
             if banding.included.is_empty() && band.verdict == super::band_verdict::Verdict::Glimpsed
