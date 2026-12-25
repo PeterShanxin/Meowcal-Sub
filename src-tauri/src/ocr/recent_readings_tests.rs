@@ -27,6 +27,29 @@ fn directx_needs_a_saved_opt_in_and_a_matching_current_layout() {
 
 const WORKER: (u32, u8) = (31, 2);
 
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn detection_identity_follows_the_area_session_language_and_reader() {
+    let mut first = CaptureOcr::new(&TranslationConfig::default());
+    let mut second = CaptureOcr::new(&TranslationConfig::default());
+    let now = Instant::now();
+    insert(&mut first, &strip(1), now, "one");
+    insert(&mut second, &strip(1), now, "two");
+    let id = first.mode.subtitle_area.unwrap();
+    assert_ne!(Some(id), second.mode.subtitle_area);
+    insert(&mut first, &strip(2), now, "one");
+    assert_eq!(first.mode.subtitle_area, Some(id));
+    assert_eq!(first.mode.reading("ja").subtitle_area, None);
+    first.reset();
+    insert(&mut first, &strip(1), now, "moved");
+    let moved = first.mode.subtitle_area.unwrap();
+    assert_ne!(moved, id);
+    first.lookup(Some((32, 2)), &strip(1), now);
+    assert_ne!(first.mode.subtitle_area, Some(moved));
+    first.lookup(None, &strip(1), now);
+    assert_eq!(first.mode.subtitle_area, None);
+}
+
 fn strip(value: u8) -> CaptureResult {
     CaptureResult::new(vec![value; 8], 2, 1)
 }

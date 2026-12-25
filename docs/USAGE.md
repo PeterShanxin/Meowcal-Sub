@@ -80,10 +80,12 @@ screenshot without opening the technical details.
    display language when the app can translate into it. The first one is empty:
    choose the language of the subtitles to continue. You can change both later
    on Home.
-3. **Review the downloads** lists each item with its size before anything
-   downloads, and asks for agreement to the model terms:
+3. **Review the downloads** says what each item is for and how large it is before
+   anything downloads, and asks for agreement to the model terms. **Model license
+   and usage terms** opens with a short summary, and the full terms follow:
    - the **translation engine**, included with the app, so nothing downloads;
-   - the **translation model**, about 1.13 GB;
+   - the **AI translation model**, about 1.13 GB. Expand it to see which
+     model it is;
    - **Snapdragon NPU acceleration** on a compatible Snapdragon PC, installed
      with the engine. If it fails, the row says so and translation still works;
    - Expand **Built-in subtitle languages** to see which languages the app
@@ -96,9 +98,15 @@ screenshot without opening the technical details.
 
    A Core that does not report sizes shows the model as "about 1.13 GB".
 
-4. **Installing** shows each item's own progress and time remaining. If setup
-   stops, finished items stay installed and **Try again** continues from there.
-5. **Ready to watch** shows a sample translation that ran on this PC.
+4. **Installing** shows one bar for the whole setup, and how far each download is.
+   After the downloads, **Speed test on this PC** finds the fastest way to
+   translate, which keeps the translation in step with the video. If setup stops,
+   finished items stay installed and **Try again** continues from there.
+5. **Setup is done** shows a sample translation that ran on this PC. Next, open
+   your video and draw a box around its subtitles, as described below.
+
+When a step still needs an answer, the text next to **Continue** or **Install**
+says which one. Pressing the button moves the focus there.
 
 A previously configured installation shows only the completion screen; Core
 still verifies assets when starting the engine. After the model terms are
@@ -401,6 +409,8 @@ If the capture screen disconnects, or its position, resolution, or scaling
 changes, translation stops and the overlay hides. Reconnecting does not resume
 capture; start again. After a restart, **Use last areas** appears only when the
 same screen, bounds, and scaling are still present and Home is on that screen.
+**Unreleased:** an area saved before 0.9.1 also appears there if you have one
+screen and its scaling is the same.
 
 **Unreleased.** A message over the video explains why translation stopped.
 Choose **Select area** to draw a new area on that screen. Close the message
@@ -441,6 +451,18 @@ For a direct installation, enter `%APPDATA%\com.meowcal.sub` in File Explorer
 to find `config.json` and its backup, `config.bak.json`. If you redirected
 the folder or either file to another drive, check that the drive is available
 and the destination is writable before retrying.
+
+**Unreleased — recovered settings.** If the app could not read `config.json` at
+startup, Home says so once, with the date of the copy it uses:
+
+- A damaged file: the app restores the copy and keeps the damaged file as
+  `config.corrupt.json`. **Show the damaged file** opens its folder.
+- A file that cannot be opened, for example because another program is using it:
+  the file stays unchanged and this run saves no settings. Choose **Reopen
+  Meowcal** to try again. The Microsoft Store and portable versions show **Quit
+  Meowcal** instead; open the app again yourself.
+- A damaged file and no usable copy: the app starts with its default settings.
+  **Set up again** opens Setup.
 
 Settings can be edited once the saved
 profile loads. If reading fails, choose **Try again** to recover the saved
@@ -634,9 +656,21 @@ island shows **Translation engine is recovering…** until the engine recovers o
 | the window the way you left it: in front if it was in front, otherwise behind                         |
 | other windows, minimized or in the tray.                                                              |
 
+**Unreleased.** With automatic checks on, Meowcal Sub checks again after
+24 hours, even in the tray. If the PC was asleep, it checks after waking.
+About remembers an available update across restarts. **Download and install**
+checks again before downloading a remembered update. Turning automatic checks
+off keeps the update visible.
+
 In the unreleased version, a download that the network cuts off keeps the part
 it already has. Choose **Continue download** to go on from there. The part is
 kept until you close Meowcal Sub.
+
+**Unreleased.** If an update fails, Settings names the step and offers a retry.
+If signature verification fails, the app discards the package. Check for updates
+again. If the installer cannot start, **Retry installation** downloads and verifies
+the package again. If restart fails, the update may already be installed. Quit
+Meowcal Sub and reopen it.
 
 The Microsoft Store edition uses the same automatic and manual
 checks. When the Store has an update for your installation, select **Open

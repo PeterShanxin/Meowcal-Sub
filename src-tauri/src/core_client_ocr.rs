@@ -139,6 +139,11 @@ fn frame_request(
 /// Recheck the reader and the current translation state after queueing.
 /// Older Core versions reject unknown frame fields.
 pub(super) fn route(mut request: Request, process: &super::Transport) -> Request {
+    if !process.subtitle_areas && !request.payload.is_empty() {
+        if let Some(params) = request.params.as_object_mut() {
+            params.remove("subtitleArea");
+        }
+    }
     if request.directx_layout
         && process.directx_detector
         && !process.cpu_only
@@ -161,6 +166,44 @@ pub(super) fn route(mut request: Request, process: &super::Transport) -> Request
         request.params["directxLayout"] = true.into();
     }
     request
+}
+
+#[cfg(test)]
+#[test]
+fn only_negotiated_readers_receive_subtitle_areas() -> Result<(), String> {
+    let params = OcrRecognizeParams {
+        engine: meowcal_core::ocr::Engine::PpOcrV6,
+        subtitle_area: Some(17),
+        width: 1024,
+        height: 150,
+        stride: 4096,
+        timeout_ms: 1000,
+        ..Default::default()
+    };
+    for capable in [false, true] {
+        let mut process = super::transport::tests::fixture("layout")?;
+        super::HelloResult {
+            version: super::CORE_VERSION.into(),
+            api: super::API_VERSION,
+            capabilities: capable
+                .then(|| meowcal_core::protocol::SUBTITLE_AREA.into())
+                .into_iter()
+                .collect(),
+        }
+        .configure(&mut process);
+        let request = frame_request(params.clone(), vec![7; 4096 * 150], false)?;
+        let sent = process
+            .request(
+                "ocrRecognizeBgra",
+                request,
+                Duration::from_secs(5),
+                None,
+                None,
+            )
+            .map_err(|error| format!("{error:?}"))?;
+        assert_eq!(sent.get("subtitleArea"), capable.then_some(&json!(17)));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

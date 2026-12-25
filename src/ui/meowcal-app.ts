@@ -195,6 +195,7 @@ export class MeowcalApp extends LitElement {
         this.requestUpdate();
       },
       onHintAcknowledged: () => this.requestUpdate(),
+      onError: (error) => this.controller.publish({ error }),
       onStartSaved: () => void this.controller.start("last"),
       onChooseFinding: (event) => this.chooseFinding(event),
       onReport: () => this.showFeedback(true),

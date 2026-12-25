@@ -3,6 +3,7 @@ mod diagnostics;
 #[path = "core_client_exit.rs"]
 mod exit;
 
+use exit::terminate_child;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Stdio};
@@ -35,6 +36,7 @@ pub(super) struct Transport {
     diagnostics: Option<std::thread::JoinHandle<()>>,
     /// The CPU preference at process launch.
     pub(super) cpu_only: bool,
+    pub(super) subtitle_areas: bool,
     pub(super) directx_detector: bool,
     pub(super) automatic_profile: bool,
     pub(super) install_activity: bool,
@@ -147,6 +149,7 @@ impl Transport {
             kill_switch,
             diagnostics: Some(diagnostics),
             cpu_only: false,
+            subtitle_areas: false,
             directx_detector: false,
             automatic_profile: false,
             install_activity: false,
@@ -388,11 +391,6 @@ fn read_frame<R: BufRead>(reader: &mut R) -> Result<Option<Vec<u8>>, String> {
             return Ok(Some(frame));
         }
     }
-}
-
-fn terminate_child(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
 }
 
 #[cfg(test)]

@@ -63,8 +63,8 @@
         "zh": "旧版的首页"
       },
       "note": {
-        "en": "Two seconds after the app has started, it asks for a new version, at most once in 24 hours. The page shows neither the check nor a failed check. An update found earlier is forgotten when the app closes.",
-        "zh": "应用启动好两秒后会问一次有没有新版，24 小时内最多一次。检查中、检查失败，页面上都看不出来。之前查到的新版，关掉应用就不记得了。"
+        "en": "Two seconds after startup, the app checks if 24 hours have passed since the last check. Automatic checks and failures are silent.",
+        "zh": "应用启动两秒后，若距上次检查已满 24 小时，则自动检查更新。检查过程和失败时均不提示。"
       },
       "shot": "app",
       "code": ["src/ui/update-controller.ts", "src/ui/update-state.ts"]
@@ -105,8 +105,8 @@
         "zh": "「更新」，还没检查时"
       },
       "note": {
-        "en": "Updates is a group on the About page, below the version number. If the automatic check has found an answer since the app opened, it already shows here.",
-        "zh": "「更新」在「关于」页里，版本号下面。这次打开应用后自动检查过、也查到了结果的话，这里会直接显示。"
+        "en": "Updates appears below the version number. About shows a remembered update until that version or a newer one is installed, or a check finds no update.",
+        "zh": "「更新」位于版本号下方。已发现的更新会保留到安装该版本或更高版本，或再次检查确认无更新为止。"
       },
       "shot": "app",
       "code": ["src/ui/update-settings-view.ts", "src/ui/about-view.ts"]
@@ -147,11 +147,11 @@
         "zh": "检查失败"
       },
       "note": {
-        "en": "Offline, or GitHub and the mirror both failed. The page shows the technical message for GitHub. When the automatic check fails, nothing shows and the next one waits 24 hours.",
-        "zh": "断网，或者 GitHub 和镜像都连不上。页面显示的是连 GitHub 时的英文技术信息。自动检查失败时什么也不显示，下次自动检查要等 24 小时。"
+        "en": "If neither source answers, the page offers another check. Automatic checks fail silently and wait 24 hours before trying again.",
+        "zh": "两个来源都没有回应时，页面会提示重试。自动检查失败时不提示，24 小时后才能再次自动检查。"
       },
       "shot": "app",
-      "code": ["src/ui/update-controller.ts", "src/ui/error-copy.ts"]
+      "code": ["src/ui/update-controller.ts", "src/ui/update-state.ts"]
     },
     {
       "id": "auto-off",
@@ -189,8 +189,8 @@
         "zh": "窗口关了，应用在托盘里"
       },
       "note": {
-        "en": "× only hides the window. The icon and its menu say nothing about updates, and an app that stays in the tray for days does not check again. A running download goes on.",
-        "zh": "点 × 只是把窗口藏起来。托盘图标和菜单不提更新，一直挂在托盘里几天也不会再检查。正在下载的更新会继续。"
+        "en": "Closing the window keeps the app in the tray. Daily checks continue without opening a window or interrupting translation or downloads.",
+        "zh": "关闭窗口后，应用留在系统托盘中，仍会每天检查更新。检查不会打开窗口，也不会中断翻译或下载。"
       },
       "shot": "mockup",
       "code": ["src-tauri/src/tray.rs", "src-tauri/src/window_lifecycle.rs"]
@@ -287,11 +287,25 @@
         "zh": "没有更新摘要"
       },
       "note": {
-        "en": "The release came without a summary that the app can read. The link to the full notes stays.",
-        "zh": "这次发布没有应用能读的摘要，只剩完整说明的链接。"
+        "en": "A remembered update or a release without a summary still links to the full notes. Download and install checks a remembered update again before proceeding.",
+        "zh": "重启后保留的更新或没有摘要的版本仍提供完整说明链接。点「下载并安装」时，应用会先重新检查保留的更新。"
       },
       "shot": "app",
       "code": ["src/ui/update-notes-view.ts", "src/ui/update-notes.ts"]
+    },
+    {
+      "id": "preparing",
+      "stage": "install",
+      "title": {
+        "en": "Preparing the update",
+        "zh": "正在准备更新"
+      },
+      "note": {
+        "en": "The app ends any active translation and stops the engine, even if no translation is running.",
+        "zh": "应用会结束正在进行的翻译。即使没有在翻译，也会停止引擎。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/update_handoff.rs", "src/ui/update-controller.ts"]
     },
     {
       "id": "connecting",
@@ -301,8 +315,8 @@
         "zh": "准备下载"
       },
       "note": {
-        "en": "The app first ends a running translation and stops the engine. The button is gray, and there is no way to cancel.",
-        "zh": "应用先停掉正在进行的翻译和引擎。按钮变灰，没有取消。"
+        "en": "The app waits for the download to start. The button is disabled and there is no way to cancel.",
+        "zh": "应用正在等待下载开始。按钮已禁用，无法取消。"
       },
       "shot": "app",
       "code": ["src/ui/update-controller.ts", "src-tauri/src/update_handoff.rs"]
@@ -329,8 +343,8 @@
         "zh": "交给安装程序"
       },
       "note": {
-        "en": "The app checks the signature of the package, then opens the installer and closes itself.",
-        "zh": "核对安装包的签名，然后打开安装程序，自己关掉。"
+        "en": "The signature has passed verification. The app closes once the installer starts.",
+        "zh": "更新包签名已通过验证。安装程序启动后，应用会退出。"
       },
       "shot": "app",
       "code": ["src/ui/update-controller.ts", "src-tauri/src/update_download.rs"]
@@ -350,20 +364,6 @@
       "code": ["src-tauri/tauri.conf.json"]
     },
     {
-      "id": "home-still-live",
-      "stage": "install",
-      "title": {
-        "en": "Home still says that translation is on",
-        "zh": "首页还写着「字幕翻译已开启」"
-      },
-      "note": {
-        "en": "The translation ended when the download began, and the island left the video. Home keeps this text until the app closes for the installation, or after a failed download until the user clicks Stop translation.",
-        "zh": "一开始下载，翻译就停了，翻译岛也从视频上消失。首页的字一直到应用关掉去安装都不变；如果下载失败，要等用户点「停止翻译」才变。"
-      },
-      "shot": "app",
-      "code": ["src-tauri/src/update_handoff.rs", "src/ui/session-status-controller.ts"]
-    },
-    {
       "id": "cannot-stop",
       "stage": "install",
       "title": {
@@ -371,8 +371,8 @@
         "zh": "翻译停不下来"
       },
       "note": {
-        "en": "The app waits up to two seconds for the capture to end. Nothing is downloaded. The page calls this a failed check.",
-        "zh": "应用最多等两秒让截取结束，没停下来就不下载。页面写的是「更新检查失败」。"
+        "en": "If capture does not stop within two seconds, preparation fails before the download starts. Retry installation repeats preparation.",
+        "zh": "截取未能在两秒内停止时，更新准备失败，下载尚未开始。点「重试安装」会重新准备更新。"
       },
       "shot": "app",
       "code": ["src-tauri/src/update_handoff.rs", "src-tauri/src/session_lifecycle.rs"]
@@ -385,8 +385,8 @@
         "zh": "下载时的首页"
       },
       "note": {
-        "en": "The dot is gone and Home does not mention the download. The user can start a translation, but the app still closes when the download ends.",
-        "zh": "点不见了，首页也不提正在下载。这时能开始翻译，但下载一完，应用照样会关掉。"
+        "en": "Home no longer shows a live translation after preparation. The user can start another translation, but the app still closes when the download ends.",
+        "zh": "准备完成后，首页不再显示「字幕翻译已开启」。此时可以重新开始翻译，但下载完成后应用仍会关闭。"
       },
       "shot": "app",
       "code": ["src/ui/meowcal-app.ts", "src/ui/update-state.ts"]
@@ -413,8 +413,8 @@
         "zh": "下载到一半退出应用"
       },
       "note": {
-        "en": "The part that was downloaded is lost. The old version opens next time, without the dot until the next automatic check.",
-        "zh": "已经下好的部分不保留。下次打开还是旧版，要等下一次自动检查才会再出现那个点。"
+        "en": "The partial download is lost. The old version opens with the update indicator still on Settings.",
+        "zh": "已下载的部分不保留。再次打开旧版时，「设置」仍显示更新标记。"
       },
       "code": ["src-tauri/src/update_download.rs"]
     },
@@ -426,11 +426,25 @@
         "zh": "下载中断"
       },
       "note": {
-        "en": "No source could deliver the rest. The page shows how much is here, and the app keeps it until it closes. If nothing arrived at all, or the finished package had a wrong signature, no percentage shows and the button says Try again.",
-        "zh": "两个下载源都无法继续。页面显示已下载的百分比，这部分在关闭应用前一直保留。如果没有收到任何数据，或下载完成后签名不正确，则不显示百分比，按钮为「重试」。"
+        "en": "The app keeps the partial download until it closes. If nothing arrived, Try again starts a new check.",
+        "zh": "应用会保留已下载的部分，直到退出。如果没有收到任何数据，点「重试」会重新检查更新。"
       },
       "shot": "app",
       "code": ["src-tauri/src/update_download.rs", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "verification-failed",
+      "stage": "install",
+      "title": {
+        "en": "Update verification failed",
+        "zh": "更新验证失败"
+      },
+      "note": {
+        "en": "The app discards the package without running it. Check for updates starts a new check.",
+        "zh": "应用已丢弃更新包，未运行安装程序。点「检查更新」可重新检查。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/update_download.rs", "src/scripts/update-sources.js"]
     },
     {
       "id": "installer-not-started",
@@ -440,8 +454,8 @@
         "zh": "安装程序打不开"
       },
       "note": {
-        "en": "Windows or an antivirus blocked it, or the disk is too full to write it. The old version stays open. The page still says that the check failed.",
-        "zh": "被 Windows 或杀毒软件拦住，或者磁盘满了写不下。旧版还开着，页面写的仍然是「更新检查失败」。"
+        "en": "The old version stays open. Retry installation downloads and verifies the package again.",
+        "zh": "旧版仍然开着。点「重试安装」会重新下载并验证更新包。"
       },
       "shot": "app",
       "code": ["src-tauri/src/update_download.rs", "src/ui/update-state.ts"]
@@ -691,8 +705,8 @@
         "zh": "浏览器打不开"
       },
       "note": {
-        "en": "No browser took the address. The page calls this a failed check.",
-        "zh": "没有浏览器接手这个链接。页面写的是「更新检查失败」。"
+        "en": "Check the default browser. Open download page tries the same release again.",
+        "zh": "请检查默认浏览器。点「打开下载页面」会重试打开同一版本的页面。"
       },
       "shot": "app",
       "code": ["src-tauri/src/portable_updates.rs", "src/ui/update-state.ts"]
@@ -761,8 +775,8 @@
         "zh": "商店打不开"
       },
       "note": {
-        "en": "The page calls this a failed check. The update can still be installed from the Store itself.",
-        "zh": "页面写的是「更新检查失败」。自己打开商店，还是可以更新。"
+        "en": "Try opening Microsoft Store again or open it from Start.",
+        "zh": "可以重试打开 Microsoft Store，也可以从开始菜单打开。"
       },
       "shot": "app",
       "code": ["src-tauri/src/store_updates.rs", "src/ui/update-controller.ts"]
@@ -849,11 +863,20 @@
     },
     {
       "from": "notes-more",
-      "to": "connecting",
+      "to": "preparing",
       "kind": "main",
       "when": {
         "en": "Clicks Download and install",
         "zh": "点「下载并安装」"
+      }
+    },
+    {
+      "from": "preparing",
+      "to": "connecting",
+      "kind": "main",
+      "when": {
+        "en": "Preparation succeeds",
+        "zh": "准备完成"
       }
     },
     {
@@ -870,8 +893,8 @@
       "to": "installing",
       "kind": "main",
       "when": {
-        "en": "The download reaches 100%",
-        "zh": "下载到 100%"
+        "en": "The package passes signature verification",
+        "zh": "更新包签名验证通过"
       }
     },
     {
@@ -879,8 +902,8 @@
       "to": "update-installer",
       "kind": "main",
       "when": {
-        "en": "The signature is correct",
-        "zh": "签名没问题"
+        "en": "The installer starts",
+        "zh": "安装程序启动"
       }
     },
     {
@@ -1020,11 +1043,11 @@
     },
     {
       "from": "home-dot",
-      "to": "old-home",
+      "to": "no-notes",
       "kind": "link",
       "when": {
-        "en": "Ignores it, quits, and opens the app again that day",
-        "zh": "不管它，退出后当天再打开"
+        "en": "Reopens the app that day and goes to About",
+        "zh": "当天重启应用并打开「关于」"
       }
     },
     {
@@ -1092,7 +1115,7 @@
     },
     {
       "from": "skipped-versions",
-      "to": "connecting",
+      "to": "preparing",
       "kind": "link",
       "when": {
         "en": "Clicks Download and install",
@@ -1101,7 +1124,7 @@
     },
     {
       "from": "msi-note",
-      "to": "connecting",
+      "to": "preparing",
       "kind": "link",
       "when": {
         "en": "Clicks Download and install",
@@ -1110,7 +1133,7 @@
     },
     {
       "from": "no-notes",
-      "to": "connecting",
+      "to": "preparing",
       "kind": "link",
       "when": {
         "en": "Clicks Download and install",
@@ -1119,7 +1142,7 @@
     },
     {
       "from": "long-notes",
-      "to": "connecting",
+      "to": "preparing",
       "kind": "link",
       "when": {
         "en": "Clicks Download and install",
@@ -1136,16 +1159,7 @@
       }
     },
     {
-      "from": "connecting",
-      "to": "home-still-live",
-      "kind": "option",
-      "when": {
-        "en": "A translation was running, and the user opens Home",
-        "zh": "本来在翻译，这时回首页看"
-      }
-    },
-    {
-      "from": "connecting",
+      "from": "preparing",
       "to": "cannot-stop",
       "kind": "problem",
       "when": {
@@ -1155,20 +1169,11 @@
     },
     {
       "from": "cannot-stop",
-      "to": "checking",
+      "to": "preparing",
       "kind": "link",
       "when": {
-        "en": "Clicks Try again",
-        "zh": "点「重试」"
-      }
-    },
-    {
-      "from": "home-still-live",
-      "to": "installing",
-      "kind": "link",
-      "when": {
-        "en": "The download ends",
-        "zh": "下载完成"
+        "en": "Clicks Retry installation",
+        "zh": "点「重试安装」"
       }
     },
     {
@@ -1230,8 +1235,8 @@
       "to": "installing",
       "kind": "link",
       "when": {
-        "en": "The download reaches 100%",
-        "zh": "下载到 100%"
+        "en": "The package passes signature verification",
+        "zh": "更新包签名验证通过"
       }
     },
     {
@@ -1245,7 +1250,7 @@
     },
     {
       "from": "quit-during-download",
-      "to": "old-home",
+      "to": "home-dot",
       "kind": "link",
       "when": {
         "en": "Opens the app again",
@@ -1254,11 +1259,29 @@
     },
     {
       "from": "download-failed",
-      "to": "downloading",
+      "to": "preparing",
       "kind": "link",
       "when": {
         "en": "Clicks Continue download",
         "zh": "点「继续下载」"
+      }
+    },
+    {
+      "from": "downloading",
+      "to": "verification-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The signature fails verification and no other source succeeds",
+        "zh": "签名验证失败，其他来源也未能提供有效的更新包"
+      }
+    },
+    {
+      "from": "verification-failed",
+      "to": "checking",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check for updates",
+        "zh": "点「检查更新」"
       }
     },
     {
@@ -1308,11 +1331,11 @@
     },
     {
       "from": "installer-not-started",
-      "to": "checking",
+      "to": "preparing",
       "kind": "link",
       "when": {
-        "en": "Clicks Try again",
-        "zh": "点「重试」"
+        "en": "Clicks Retry installation",
+        "zh": "点「重试安装」"
       }
     },
     {
@@ -1524,11 +1547,11 @@
     },
     {
       "from": "portable-open-failed",
-      "to": "portable-available",
+      "to": "update-zip",
       "kind": "link",
       "when": {
-        "en": "Clicks Try again",
-        "zh": "点「重试」"
+        "en": "Clicks Open download page",
+        "zh": "点「打开下载页面」"
       }
     },
     {
@@ -1605,11 +1628,11 @@
     },
     {
       "from": "store-open-failed",
-      "to": "store-available",
+      "to": "update-store-page",
       "kind": "link",
       "when": {
-        "en": "Clicks Try again",
-        "zh": "点「重试」"
+        "en": "Clicks Open Microsoft Store",
+        "zh": "点「打开 Microsoft Store」"
       }
     },
     {
@@ -1659,7 +1682,7 @@
     },
     {
       "from": "about-available",
-      "to": "connecting",
+      "to": "preparing",
       "kind": "link",
       "when": {
         "en": "Clicks Download and install",

@@ -71,9 +71,14 @@ that warmup and checks the current execution policy again.
 On native startup the main window remains hidden until the frontend confirms
 completed setup. When Core reports an engine already registered by the app,
 setup offers a completion screen instead of another download. Initial setup
-completion is recorded when the user opens the app; cancelling it exits the app. The
-wizard displays recognized Core progress events without treating the install's
-interleaved download and verification operations as a linear checklist.
+completion is recorded when the user opens the app; cancelling it exits the app.
+`src/ui/setup-lines.ts` reads the progress lines that Core sends. Each one updates
+the item it is about and one bar for the whole install (`src/ui/setup-overall.ts`).
+Downloads fill the bar by size, and the checks, the speed test, and the sample
+translation each have a fixed share. A measured download sets the bar exactly,
+so a file that starts again moves it back. Every other step only moves it forward.
+The line above the bar names the current step, or says that a download has stalled.
+The bar stays below 100% until the completion page opens.
 The wizard keeps the latest 200 output lines for copying setup diagnostics.
 When setup stops, the wizard shows the reason code that starts the Core or app
 error, and text from `src/ui/setup-failure.ts`. The rest of the error appears
@@ -90,7 +95,9 @@ finished downloads.
 While the stored pair is still the one from `AppConfig::default()`, first-time
 setup shows an empty subtitle language and the Windows display language as the
 translation (`preferDisplayLanguage`). Setup saves the pair when the install
-starts, so an empty language never reaches the saved settings.
+starts, so an empty language never reaches the saved settings. While a step
+misses an answer, its main button stays focusable with `aria-disabled`, names what
+is missing, and moves the focus there when pressed.
 
 Area selection returns both the saved region and the user's start intent. A
 save-only confirmation persists the region without starting a session; exiting
@@ -129,6 +136,13 @@ OCR runs in a separate Core process from inference. Each application retains
 its capture and preprocessing pipeline, including Sub 1's frame budgets and
 line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
+
+On x64, `CaptureOcr` gives each embedded CPU subtitle area a fresh ID when
+its recent readings reset. With the [Core](../core/README.md) capability
+`ocrSubtitleArea`, unchanged strokes can reuse detection boxes for up to
+three reads within one second. Core checks for new text across the whole
+area and recognizes the current picture. Pixel-identical pictures still use
+the app's existing one-second reading cache.
 
 The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
 requires `translation.ocr.gpuDetection` (default `false`, including upgrades).
@@ -455,11 +469,23 @@ and exports them behind its own credential. See the
 [schema](../services/feedback/USAGE_SCHEMA.md) and
 [operations guide](../services/feedback/README.md#usage-statistics-unreleased).
 
+A start that could not read `config.json` uses the backup, or defaults without
+one. `config_store/notice.rs` keeps what happened for that run, and
+`get_display_context` hands it to Home as `settingsRecovery`. A normal start and
+a first run report `null`. While a settings file exists that could not be read
+and nothing stands in for it, the session saves nothing (`Provenance::Undecided`).
+
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#build-modes-and-user-data) maps each
 development and packaging command to the data it uses.
+
+A renamed setting keeps reading its old name through a serde alias. A choice that
+this version does not know, such as one from a newer version, falls back to that
+setting's default (`config/known_value.rs`). `config_history_tests.rs` loads the
+[settings files of earlier releases](../src-tauri/tests/fixtures/settings/README.md)
+and fails when a setting is lost or a new one has no example there.
 
 ### One running copy and the tray
 
@@ -727,7 +753,18 @@ Shared contracts have one owner before parallel decomposition begins:
   still transitions to `error` on preparation failure.
 - Product version: `src-tauri/tauri.conf.json` is the product version record.
   `package.json` and `src-tauri/Cargo.toml` are synchronized mirrors.
-- Update checks: `ui/update-controller.ts` owns an 18-second metadata deadline
+- Update checks: After setup, Home checks eligibility after two seconds and on
+  each native `update-check-tick` from `main.rs` (once a minute, including in
+  the tray). The first tick after sleep uses wall time. A completed check,
+  including a manual or failed check, starts the next 24-hour wait.
+  Turning checks off cancels the automatic request and discards late results.
+  Checks never replace a live offer, an installation or a failed install.
+  A later check that succeeds replaces a failed one.
+  `ui/update-memory.ts` keeps only the offered version in WebView local storage
+  per channel. The Store reports only availability, so its marker expires when
+  the running version changes. About restores a newer offer without a native
+  handle. Install joins or starts a live check before handoff.
+  `ui/update-controller.ts` owns an 18-second metadata deadline
   and gives each source 8 seconds. The GitHub feed is checked first. When that
   check or the installer download fails, `update_mirror.rs` checks the mirror
   manifest at `dl.shanxin.dev` (written by `mirror-release.yml`), and the bridge
@@ -740,7 +777,12 @@ Shared contracts have one owner before parallel decomposition begins:
   kept. After a failed download, the controller keeps the update and shows
   **Continue download**; a next try starts at the mirror once the mirror has offered
   the update. If nothing arrived, or a source refuses the file, the action is a
-  new check instead.
+  new check instead. A rejected signature discards the package and any saved
+  part. If the other source also fails, verification takes precedence over a
+  connection error. Settings offers a fresh check. Preparation and installer
+  startup retries reuse the release metadata and download verified bytes anew.
+  Home marks translation stopped as soon as preparation succeeds. Restart and
+  page opening retries repeat only that step.
   Manual checks join an existing automatic check's remaining deadline. Late
   results cannot replace a retry, and unused update resources are closed.
   Download and installation do not use the metadata deadline.

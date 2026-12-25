@@ -14,7 +14,7 @@ import { switchRow } from "./switch-row";
 export function renderUpdates(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   const update = deriveUpdatePresentation(snapshot.update, snapshot.appVersion);
   const hasUpdate = isUpdateAvailable(snapshot.update);
-  const runUpdate = update.action === "install" ? actions.onInstallUpdate : actions.onCheckUpdates;
+  const runUpdate = update.action === "check" ? actions.onCheckUpdates : actions.onInstallUpdate;
   // The update feed carries only the setup installer, which removes an MSI
   // installation first, so Windows asks twice the one time this happens.
   const fromMsi = hasUpdate && update.action === "install" && snapshot.installedFromMsi === true;
@@ -55,7 +55,7 @@ export function renderUpdates(snapshot: UiSnapshot, actions: SettingsActions): T
       >
         ${switchRow(
           t("Automatically check for updates"),
-          t("At most once a day, after startup"),
+          t("Once a day, including in the system tray"),
           snapshot.settings.autoCheckUpdates !== false,
           actions.onAutoCheckUpdates,
         )}
