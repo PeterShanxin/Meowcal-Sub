@@ -1,4 +1,38 @@
 export const overlayMessages = {
+  "start.storage": {
+    en: "Couldn’t access the translation engine’s files.",
+    "zh-CN": "无法访问翻译引擎文件。",
+  },
+  "start.connection": {
+    en: "The translation service didn’t respond.",
+    "zh-CN": "翻译服务未响应。",
+  },
+  "start.failed": { en: "Translation couldn’t start.", "zh-CN": "无法启动翻译。" },
+  "start.engine": { en: "The translation engine couldn’t start.", "zh-CN": "翻译引擎启动失败。" },
+  "start.timeout": {
+    en: "The translation engine took too long to start.",
+    "zh-CN": "翻译引擎启动超时。",
+  },
+  "start.files": {
+    en: "The translation engine’s files are missing or damaged.",
+    "zh-CN": "翻译引擎文件缺失或损坏。",
+  },
+  "start.busy": {
+    en: "The translation engine is busy. Try again shortly.",
+    "zh-CN": "翻译引擎正忙，请稍后重试。",
+  },
+  "start.area": { en: "The subtitle area is unavailable.", "zh-CN": "字幕区域不可用。" },
+  "start.select": { en: "Couldn’t open the area selector.", "zh-CN": "无法打开选区工具。" },
+  "start.overlay": { en: "Couldn’t open the subtitle overlay.", "zh-CN": "无法打开字幕浮层。" },
+  "start.settings": {
+    en: "Couldn’t save the translation settings.",
+    "zh-CN": "无法保存翻译设置。",
+  },
+  "start.running": { en: "Translation is already running.", "zh-CN": "翻译已在运行。" },
+  "start.stopping": { en: "The previous session is still closing.", "zh-CN": "上次翻译尚未结束。" },
+  "start.catalog": { en: "Couldn’t load the language list.", "zh-CN": "无法加载语言列表。" },
+  "start.choose": { en: "Choose language", "zh-CN": "选择语言" },
+  "start.download": { en: "Download reader", "zh-CN": "下载识别器" },
   SESSION_CHANGED: {
     en: "The translation session changed. Reopen the language picker.",
     "zh-CN": "翻译会话已更改，请重新打开语言选择器。",
@@ -121,6 +155,10 @@ export const overlayMessages = {
   "overlay.dark": { en: "Dark", "zh-CN": "深色" },
   "overlay.light": { en: "Light", "zh-CN": "浅色" },
   "overlay.interrupted": { en: "Translation is interrupted.", "zh-CN": "翻译已中断。" },
+  "overlay.recovering": {
+    en: "Translation engine is recovering…",
+    "zh-CN": "翻译引擎正在恢复…",
+  },
   "overlay.engineStopped": { en: "Translation engine stopped.", "zh-CN": "翻译引擎已停止。" },
   "overlay.slow": {
     en: "Translation is slow. Closing other apps helps.",
@@ -196,6 +234,10 @@ export const overlayMessages = {
   "selector.closeFailed": {
     en: "Couldn’t close the selector. Try again.",
     "zh-CN": "无法关闭选区窗口，请重试。",
+  },
+  "overlay.displayStopped": {
+    en: "Translation stopped because the screen changed.",
+    "zh-CN": "屏幕已变化，翻译已停止。",
   },
   "selector.displayChanged": {
     en: "The display changed. Select the subtitle area again.",

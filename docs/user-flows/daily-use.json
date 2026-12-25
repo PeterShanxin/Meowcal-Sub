@@ -171,12 +171,12 @@
       "id": "no-shortcuts",
       "stage": "open",
       "title": {
-        "en": "Home without the shortcut keys",
-        "zh": "首页上没有快捷键"
+        "en": "Home shows the working shortcut",
+        "zh": "首页显示可用的快捷键"
       },
       "note": {
-        "en": "When another app uses one of the two combinations, both are off. Home looks the same when the user turned them off, and names no reason.",
-        "zh": "只要有一个组合被别的软件占了，两个都用不了。用户自己关掉快捷键时，首页也是这个样子，不会写原因。"
+        "en": "Another app uses Ctrl+Alt+T. Home still shows Ctrl+Alt+R for selecting an area.",
+        "zh": "Ctrl+Alt+T 已被其他应用占用。首页仍显示选择字幕区域的快捷键 Ctrl+Alt+R。"
       },
       "shot": "app",
       "code": ["src-tauri/src/translation_shortcuts.rs", "src/ui/home-view.ts"]
@@ -189,8 +189,8 @@
         "zh": "快捷键被占用"
       },
       "note": {
-        "en": "The message names the action, not the app that uses the keys. A new combination that is also in use brings the same message and is not saved.",
-        "zh": "提示只说是哪个操作的快捷键，不说是哪个软件占了。新换的组合要是也被占用，会出同样的提示，不会保存。"
+        "en": "Settings identifies the occupied combination and the active shortcut. Either can be changed independently.",
+        "zh": "设置页标明被占用和可用的快捷键。两个快捷键均可单独更改。"
       },
       "shot": "app",
       "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
@@ -427,8 +427,8 @@
         "zh": "找到并翻译"
       },
       "note": {
-        "en": "A dashed frame marks an area that the app found. It goes away if its first line stays for 15 seconds, and later after a minute without a new line, also when the film is paused. Once the user moves its translation, it stays.",
-        "zh": "虚线框是妙影自己找到的。第一句停了 15 秒没换，区域就会消失；换过句子以后，要一分钟没有新字幕才消失，影片暂停时也一样。译文挪过位置的，不会自己消失。"
+        "en": "A dashed frame marks an area that the app found. If the first line stays on screen for 15 seconds, the area goes away. Once the line changes, the area stays when the film is paused. It goes away after 60 seconds without readable text or 10 minutes without a new line. Once the user moves its translation, it stays.",
+        "zh": "虚线框是妙影自己找到的。第一句一直显示，15 秒后区域就会消失。换过句子以后，影片暂停时区域还在。60 秒读不到文字，或 10 分钟没有新字幕，区域才会消失。译文挪过位置的，不会自己消失。"
       },
       "shot": "app",
       "code": ["src-tauri/src/capture_lane/settle.rs", "src-tauri/src/capture_areas/found.rs"]
@@ -483,8 +483,8 @@
         "zh": "只剩译文"
       },
       "note": {
-        "en": "The frame and the island fade. They come back when the pointer comes near the area or onto the translation. Clicks anywhere else reach the player.",
-        "zh": "外框和翻译岛都淡出了。鼠标靠近字幕区域或移到译文上，它们会回来。点别的地方，都会点到播放器。"
+        "en": "The frame and the island fade. They come back when the pointer comes near the area or onto the translation, or when the user presses Ctrl+Alt+R. Clicks anywhere else reach the player.",
+        "zh": "外框和翻译岛都淡出了。鼠标靠近字幕区域、移到译文上，或按 Ctrl+Alt+R，它们就会回来。点别的地方，都会点到播放器。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay.js", "src/scripts/capture-frames.ts"]
@@ -553,8 +553,8 @@
         "zh": "看片时的首页"
       },
       "note": {
-        "en": "The languages are locked. × only hides the window, and the translation goes on. In any app, Ctrl+Alt+T stops it, and Ctrl+Alt+R does nothing.",
-        "zh": "语言换不了。点 × 只是收起窗口，翻译照常。在任何软件里按 Ctrl+Alt+T 都能停止，按 Ctrl+Alt+R 没有反应。"
+        "en": "The languages are locked. × only hides the window, and the translation goes on. In any app, Ctrl+Alt+T stops translation and Ctrl+Alt+R moves keyboard focus to the island.",
+        "zh": "语言换不了。点 × 只是收起窗口，翻译照常。在任何软件里按 Ctrl+Alt+T 停止翻译，按 Ctrl+Alt+R 把键盘焦点移到翻译岛。"
       },
       "shot": "app",
       "code": ["src/ui/home-state.ts", "src/ui/shortcut-controller.ts"]
@@ -567,8 +567,8 @@
         "zh": "区域太大，译文放在里面"
       },
       "note": {
-        "en": "The island has no room outside the area, so it never shows, not even to load or to report a problem. Home and Ctrl+Alt+T still stop the translation. When the user drags the frame smaller, the island comes back.",
-        "zh": "区域外面放不下翻译岛，所以它一直不出现，加载和出错时也看不到提示。要停止翻译，可以用首页或 Ctrl+Alt+T。把外框拖小，翻译岛就回来了。"
+        "en": "With no room outside the area, the island moves inside it, first to the upper right, clear of the translation. When the user drags the frame smaller, the island goes back outside.",
+        "zh": "区域外放不下时，翻译岛会移到区域内，优先在右上角，并避开译文。把外框拖小，翻译岛就回到外面。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay-geometry.js", "src/scripts/plate-placement.ts"]
@@ -595,11 +595,11 @@
         "zh": "用键盘操作翻译岛"
       },
       "note": {
-        "en": "Alt+Tab does not reach the overlay, so the user first clicks the island or the translation. Then Tab moves through the buttons and brings a faded island back.",
-        "zh": "用 Alt+Tab 切不到浮窗，要先点一下翻译岛或译文。之后按 Tab 换按钮，淡出的翻译岛也会回来。"
+        "en": "During translation, Ctrl+Alt+R brings the island back and puts keyboard focus on its first button. Tab moves through the buttons and on to the translation. Esc returns to the previous window.",
+        "zh": "翻译时按 Ctrl+Alt+R，翻译岛会重新出现，键盘焦点落在第一个按钮上。按 Tab 依次切换按钮，再切到译文。按 Esc 回到上一个窗口。"
       },
       "shot": "app",
-      "code": ["src/scripts/overlay-island.js", "src-tauri/src/overlay/window_focus.rs"]
+      "code": ["src/scripts/overlay-keyboard.ts", "src-tauri/src/overlay/keyboard.rs"]
     },
     {
       "id": "found-frame",
@@ -665,8 +665,8 @@
         "zh": "用方向键移动"
       },
       "note": {
-        "en": "Shift makes each step five times as long. The place is saved when the keys rest.",
-        "zh": "按住 Shift，每一步是平时的五倍。松手后自动保存位置。"
+        "en": "Press Ctrl+Alt+R, then Tab to the translation. Move it with the arrow keys. Shift makes each step five times as long. The place is saved when the keys rest. Esc returns to the previous window.",
+        "zh": "按 Ctrl+Alt+R，再按 Tab 切到译文。用方向键移动，按住 Shift，每一步是平时的五倍。松手后自动保存位置。按 Esc 回到上一个窗口。"
       },
       "shot": "app",
       "code": ["src/scripts/subtitle-plate-gestures.ts"]
@@ -847,11 +847,25 @@
         "zh": "屏幕拔掉或改了分辨率"
       },
       "note": {
-        "en": "Translation stops, and the island leaves without a word. Only Home gives the reason, so nothing shows while the window is closed. In the Chinese interface, the reason is in English.",
-        "zh": "翻译直接停止，翻译岛一声不响就没了。原因只写在首页，窗口关着就看不到，而且中文界面里这句原因是英文。"
+        "en": "Translation stops. A message over the video explains why and offers Select area to draw a new box on this screen. Click × or wait 10 seconds to close it. Home also gives the reason.",
+        "zh": "翻译停止。视频上方的提示会说明原因，点「选择区域」就能在这块屏幕上重新框选。点 × 或等 10 秒，提示就会消失。首页也会说明原因。"
       },
       "shot": "app",
-      "code": ["src-tauri/src/display_session.rs", "src/ui/display-controller.ts"]
+      "code": ["src/scripts/display-notice.ts", "src-tauri/src/overlay/display_notice.rs"]
+    },
+    {
+      "id": "screen-changed-home",
+      "stage": "change",
+      "title": {
+        "en": "The reason in Home",
+        "zh": "首页说明原因"
+      },
+      "note": {
+        "en": "Home explains in the app’s language that the display changed and asks the user to select the subtitle area again.",
+        "zh": "首页用界面语言说明显示器已变更，请用户重新选择字幕区域。"
+      },
+      "shot": "app",
+      "code": ["src/ui/display-controller.ts", "src/ui/error-copy.ts"]
     },
     {
       "id": "area-drag",
@@ -1192,8 +1206,8 @@
       "to": "no-shortcuts",
       "kind": "link",
       "when": {
-        "en": "Returns to Home",
-        "zh": "回到首页"
+        "en": "Turns shortcuts back on and returns to Home",
+        "zh": "重新启用快捷键并返回首页"
       }
     },
     {
@@ -1516,8 +1530,8 @@
       "to": "finding",
       "kind": "link",
       "when": {
-        "en": "The film is paused, or a minute passes without a new line",
-        "zh": "影片暂停了，或者一分钟没有新字幕"
+        "en": "The first line stays for 15 seconds, or later there is no readable text for 60 seconds or no new line for 10 minutes",
+        "zh": "第一句一直显示了 15 秒，或换过句子后 60 秒读不到文字，或 10 分钟没有新字幕"
       }
     },
     {
@@ -1696,8 +1710,8 @@
       "to": "island-keyboard",
       "kind": "option",
       "when": {
-        "en": "Clicks the translation and presses Tab",
-        "zh": "点一下译文，再按 Tab"
+        "en": "Presses Ctrl+Alt+R",
+        "zh": "按 Ctrl+Alt+R"
       }
     },
     {
@@ -1725,6 +1739,24 @@
       "when": {
         "en": "Points near the area",
         "zh": "鼠标靠近字幕区域"
+      }
+    },
+    {
+      "from": "island-keyboard",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc to return to the previous window",
+        "zh": "按 Esc 回到上一个窗口"
+      }
+    },
+    {
+      "from": "island-keyboard",
+      "to": "plate-keyboard",
+      "kind": "link",
+      "when": {
+        "en": "Tabs to the translation and uses the arrow keys",
+        "zh": "按 Tab 切到译文，再用方向键移动"
       }
     },
     {
@@ -2062,6 +2094,24 @@
     },
     {
       "from": "screen-changed",
+      "to": "box-draw",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Select area",
+        "zh": "点「选择区域」"
+      }
+    },
+    {
+      "from": "screen-changed",
+      "to": "screen-changed-home",
+      "kind": "option",
+      "when": {
+        "en": "Opens Home",
+        "zh": "打开首页"
+      }
+    },
+    {
+      "from": "screen-changed-home",
       "to": "box-draw",
       "kind": "link",
       "when": {

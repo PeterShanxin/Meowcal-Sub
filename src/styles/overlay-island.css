@@ -1,3 +1,25 @@
+body.display-stopped > :not(#display-notice) {
+  display: none !important;
+}
+#display-notice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  top: 8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 18px;
+  border-radius: 20px;
+}
+#display-notice .dismiss {
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 6px;
+}
+#display-notice,
 #translation-island {
   position: fixed;
   contain: layout paint;
@@ -326,4 +348,9 @@
   to {
     transform: scaleX(0);
   }
+}
+[data-overlay-keyboard] #display-notice button:focus,
+[data-overlay-keyboard] .island-face button:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
