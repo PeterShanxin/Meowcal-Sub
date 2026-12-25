@@ -22,7 +22,10 @@ fn pp_ocr_threads() -> u8 {
 #[derive(Clone, Copy)]
 enum FrameKind {
     General,
-    Subtitle { directx_layout: bool },
+    Subtitle {
+        directx_layout: bool,
+        area: Option<u64>,
+    },
 }
 
 /// A recognizer in Core's OCR process: Windows OCR for one language, or the
@@ -122,12 +125,16 @@ impl CoreOcr {
         width: u32,
         height: u32,
         directx_layout: bool,
+        area: Option<u64>,
     ) -> Result<OcrResult, OcrError> {
         self.recognize_unprocessed(
             image_data,
             width,
             height,
-            FrameKind::Subtitle { directx_layout },
+            FrameKind::Subtitle {
+                directx_layout,
+                area,
+            },
         )
         .await
     }
@@ -193,6 +200,10 @@ impl CoreOcr {
         let evidence = crate::logging_settings::verbose().then(|| image_data.clone());
         let result = core_client::ocr_recognize(
             OcrRecognizeParams {
+                subtitle_area: match kind {
+                    FrameKind::Subtitle { area, .. } => area,
+                    FrameKind::General => None,
+                },
                 engine: self.engine,
                 recognizer: self.recognizer.clone(),
                 language: self.language.clone(),
@@ -206,7 +217,8 @@ impl CoreOcr {
             matches!(
                 kind,
                 FrameKind::Subtitle {
-                    directx_layout: true
+                    directx_layout: true,
+                    ..
                 }
             ),
         )

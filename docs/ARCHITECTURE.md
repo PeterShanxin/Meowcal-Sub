@@ -137,6 +137,13 @@ its capture and preprocessing pipeline, including Sub 1's frame budgets and
 line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
+On x64, `CaptureOcr` gives each embedded CPU subtitle area a fresh ID when
+its recent readings reset. With the [Core](../core/README.md) capability
+`ocrSubtitleArea`, unchanged strokes can reuse detection boxes for up to
+three reads within one second. Core checks for new text across the whole
+area and recognizes the current picture. Pixel-identical pictures still use
+the app's existing one-second reading cache.
+
 The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
 requires `translation.ocr.gpuDetection` (default `false`, including upgrades).
 Sub 1 snapshots it at capture start. It does not change the translation

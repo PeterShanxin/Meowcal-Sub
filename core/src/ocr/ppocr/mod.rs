@@ -21,6 +21,8 @@ pub(crate) mod directx;
 mod image;
 mod pack;
 mod recognize;
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod subtitle;
 
 use super::{frame_bytes, LineBox, LineConfidence, NativeResult, OcrError, PP_OCR_MAX_THREADS};
 use detect::TextBox;

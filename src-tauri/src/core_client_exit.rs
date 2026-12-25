@@ -3,6 +3,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+pub(super) fn terminate_child(child: &mut std::process::Child) {
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 impl Transport {
     /// Stopping Core closes its stdout too, and the reader can report that
     /// before the request loop sees the deadline or cancellation. Name the
