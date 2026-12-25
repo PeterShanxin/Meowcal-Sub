@@ -401,6 +401,8 @@ If the capture screen disconnects, or its position, resolution, or scaling
 changes, translation stops and the overlay hides. Reconnecting does not resume
 capture; start again. After a restart, **Use last areas** appears only when the
 same screen, bounds, and scaling are still present and Home is on that screen.
+**Unreleased:** an area saved before 0.9.1 also appears there if you have one
+screen and its scaling is the same.
 
 **Unreleased.** A message over the video explains why translation stopped.
 Choose **Select area** to draw a new area on that screen. Close the message

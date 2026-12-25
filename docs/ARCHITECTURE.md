@@ -461,6 +461,12 @@ The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#build-modes-and-user-data) maps each
 development and packaging command to the data it uses.
 
+A renamed setting keeps reading its old name through a serde alias. A choice that
+this version does not know, such as one from a newer version, falls back to that
+setting's default (`config/known_value.rs`). `config_history_tests.rs` loads the
+[settings files of earlier releases](../src-tauri/tests/fixtures/settings/README.md)
+and fails when a setting is lost or a new one has no example there.
+
 ### One running copy and the tray
 
 `tauri-plugin-single-instance` runs before any other setup. Its lock is a named
