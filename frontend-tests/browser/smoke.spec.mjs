@@ -173,6 +173,10 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
   await expect(autoCheckInput).not.toBeChecked();
   await autoCheckInput.click();
   await expect(autoCheckInput).toBeChecked();
+  // The saves run one after the other. Leaving the page before the last one keeps the switch off for later tests.
+  await page.waitForFunction(
+    () => document.querySelector("meowcal-app").snapshot.settingsSave.kind === "idle",
+  );
 
   // Settings nav indicator appears when update is available and clears when not
   await expect(
