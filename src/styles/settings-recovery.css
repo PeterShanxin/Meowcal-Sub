@@ -66,4 +66,10 @@
   .settings-recovery ~ .session-panel {
     margin-top: 18px;
   }
+
+  /* The longest greeting stays on one line, so the main button keeps its place. */
+  .settings-recovery + .home-title h1 {
+    font-size: 20px;
+    line-height: 24px;
+  }
 }
