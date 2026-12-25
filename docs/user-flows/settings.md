@@ -240,7 +240,7 @@ flowchart TB
 | `reader-download` | Downloading the reader from Home | 在首页下载识别器 | app | Home shows no percentage and no Cancel. Settings, Engine shows both. |
 | `reader-failed` | The reader cannot be downloaded | 识别器下载失败 | app | The message names both download sites. The install button stays on Home. |
 | `reader-waits` | Home waits for the reader | 首页等着装识别器 | app | Translation cannot start in this language until the reader is installed. Another language works at once. |
-| `swap-blocked` | The languages cannot be swapped | 不能互换 | app | The swap button is grey because no reader can read the translation language. The reason shows only when the pointer rests on it. |
+| `swap-blocked` | The languages cannot be swapped | 不能互换 | app | The target language has no subtitle reader. Hover over Swap languages or focus it with Tab to see why only swapping is unavailable. |
 | `settings-unreadable` | The settings did not load in time | 设置没有及时读出来 | app | The app was not ready after five seconds. The languages on the screen are defaults, not the saved ones. Home, Subtitle style and most settings stay locked. |
 | `style` | Subtitle style | 字幕样式 | app | The preview uses the translation language. The button at the end of the page restores the defaults of this page only, at once and without asking. |
 | `style-size` | Larger text | 把字调大 | app | 20 to 48 px, 28 by default. The preview changes while the slider moves. |
@@ -263,7 +263,7 @@ flowchart TB
 | `windows-failed` | The language pack is not ready | 语言包还不能用 | app | The line stays until the next try. It has other words when Windows needs a restart, or when the user said No. |
 | `advanced` | Advanced opened | 展开「高级」 | app | Windows OCR changes the profile to Custom and adds Recognition quality. GPU text detection starts off. Only supported PP-OCRv6 layouts can use it. CPU compatibility mode in Engine takes priority. |
 | `recordings` | The overlay in recordings | 让录屏录到浮窗 | app | Counts from the next start. Subtitles can then no longer be placed over a subtitle area. |
-| `cloud-on` | Cloud AI for names (Beta) | 用云 AI 认名称（测试版） | app | Off by default. The line under the switch says that text leaves the PC, and no question follows. Without a saved key nothing is sent, and the page does not say so. |
+| `cloud-on` | Cloud AI for names (Beta) | 用云 AI 认名称（测试版） | app | Off by default. The line under the switch says that text leaves the PC, and no question follows. Without a saved key, nothing is sent. The key field says cloud AI is inactive. |
 | `cloud-connected` | The key works | 密钥可用 | app | Check sends one made-up sentence. The key is kept by Windows, not in the settings file. Each provider has its own key. |
 | `cloud-refused` | The provider refuses | 服务商拒绝了 | app | The message does not say which of the two is wrong. A limit, a bad address and no connection each have their own line. |
 | `shortcuts` | Settings: Shortcuts | 设置：快捷键 | app | They work everywhere in Windows, but not while this Settings window is in front. |
@@ -304,5 +304,5 @@ flowchart TB
 | `island-style` | Subtitle style on the island | 在翻译岛上改样式 | app | Size, color, background and opacity, on the real subtitle. The position is only in Subtitle style. If a change cannot be saved, nothing says so, and it is gone the next time the app opens. |
 | `island-languages` | Languages on the island | 在翻译岛上换语言 | app | A pick applies at once and is saved for Home too. The last subtitle disappears until the next one is read. If the new pair cannot be saved, the translation stops. |
 | `island-failed` | The new language cannot be read | 换的语言读不了 | app | Russian has no reader on this PC, so the old languages go on. The island has no install button. The user has to stop the translation, then install the reader on Home or in Settings, Engine. |
-| `home-running` | Home while translating | 翻译时的首页 | app | The languages are locked here. The page does not say that the island can change them. |
-| `settings-running` | Engine settings while translating | 翻译时的引擎设置 | app | Recalibrate, Check & Repair and the packs are grey, and the page does not say why. The other sections still work, but most changes in Translation count from the next start. |
+| `home-running` | Home while translating | 翻译时的首页 | app | Home directs you to the language pair on the translation island to change languages. |
+| `settings-running` | Engine settings while translating | 翻译时的引擎设置 | app | Recalibrate, Check & Repair and the Recognition languages heading say to stop translation first. Each pack keeps its status, size and license. The other sections still work, but most changes in Translation count from the next start. |

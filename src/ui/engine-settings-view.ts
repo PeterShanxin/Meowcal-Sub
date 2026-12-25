@@ -5,7 +5,7 @@ import { ref } from "lit/directives/ref.js";
 import { morphWidth } from "./motion";
 import type { UiSnapshot } from "./contracts";
 import { icon } from "./icons";
-import { backendUnavailablePhase } from "./home-state";
+import { backendUnavailablePhase, operationReason, settingsReadReason } from "./home-state";
 import { cpuCompatibilityRow } from "./acceleration-row";
 import { renderAutomaticSettings } from "./automatic-settings-view";
 import type { SettingsActions } from "./settings-view";
@@ -68,18 +68,32 @@ function testLabel({ busy, notice, noticeParameters }: UiSnapshot): TemplateResu
 
 export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   const engine = engineRow(snapshot);
+  const preparing = ["preparing", "busy"].includes(snapshot.engine?.phase ?? "");
+  const repairDisabled = snapshot.running || snapshot.busy !== "idle" || preparing;
+  const testing =
+    snapshot.notice === "Running a private sample translation…" && snapshot.busy === "saving";
+  const testDisabled =
+    snapshot.settingsRead !== "ready" || !engine.canTest || snapshot.busy !== "idle";
+  const detail =
+    operationReason(snapshot) ||
+    (snapshot.running && t("Stop translation to check and repair the engine.")) ||
+    (engine.canTest && settingsReadReason(snapshot)) ||
+    engine.chip;
   return html`
     <div class="list">
       <div class="list-row">
-        <span><strong>${t("Translation engine")}</strong><small>${engine.chip}</small></span>
+        <span
+          ><strong>${t("Translation engine")}</strong
+          ><small id="engine-detail">${detail}</small></span
+        >
         <span class="row-end">
           <button
             class="secondary-button engine-test"
             type="button"
             aria-label=${t("Test")}
-            title=${engine.canTest ? nothing : t("Available once the engine is ready")}
+            aria-describedby=${testDisabled && !testing ? "engine-detail" : nothing}
             @click=${actions.onTest}
-            ?disabled=${snapshot.settingsRead !== "ready" || !engine.canTest || snapshot.busy !== "idle"}
+            ?disabled=${testDisabled}
             ${ref(morphWidth)}
           >
             ${testLabel(snapshot)}
@@ -88,13 +102,18 @@ export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): Te
             class=${engine.actionIsPrimary ? "primary-button compact" : "secondary-button"}
             type="button"
             @click=${actions.onRepair}
-            ?disabled=${snapshot.running || snapshot.busy !== "idle" || ["preparing", "busy"].includes(snapshot.engine?.phase ?? "")}
+            aria-describedby=${repairDisabled ? "engine-detail" : nothing}
+            ?disabled=${repairDisabled}
           >
             ${icon("wrench")}${t("Check & Repair")}
           </button>
         </span>
       </div>
-      <fieldset class="settings-controls" ?disabled=${snapshot.settingsRead !== "ready"}>
+      <fieldset
+        class="settings-controls"
+        aria-describedby=${snapshot.settingsRead !== "ready" ? "settings-lock" : nothing}
+        ?disabled=${snapshot.settingsRead !== "ready"}
+      >
         ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
         ${cpuCompatibilityRow(snapshot.settings.translation.localEngine.cpuOnly, actions.onCpuOnly)}
       </fieldset>

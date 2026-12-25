@@ -203,8 +203,8 @@
         "zh": "不能互换"
       },
       "note": {
-        "en": "The swap button is grey because no reader can read the translation language. The reason shows only when the pointer rests on it.",
-        "zh": "译文语言没有对应的识别器，互换按钮就是灰的。鼠标停在上面才会显示原因。"
+        "en": "The target language has no subtitle reader. Hover over Swap languages or focus it with Tab to see why only swapping is unavailable.",
+        "zh": "目标语言没有对应的字幕识别器。悬停或按 Tab 键聚焦「互换语言」可查看原因，翻译不受影响。"
       },
       "shot": "app",
       "code": ["src/ui/language-pair-picker.ts"]
@@ -525,8 +525,8 @@
         "zh": "用云 AI 认名称（测试版）"
       },
       "note": {
-        "en": "Off by default. The line under the switch says that text leaves the PC, and no question follows. Without a saved key nothing is sent, and the page does not say so.",
-        "zh": "默认关闭。开关下面那行写着文字会发出去，打开时不会再问。没存密钥就什么都不会发，页面也不会提醒。"
+        "en": "Off by default. The line under the switch says that text leaves the PC, and no question follows. Without a saved key, nothing is sent. The key field says cloud AI is inactive.",
+        "zh": "默认关闭。开关下面那行写着文字会发出去，打开时不会再问。未保存密钥时不会发送文字，密钥栏会提示云 AI 未生效。"
       },
       "shot": "app",
       "code": ["src/ui/name-cloud.ts", "src-tauri/src/llm/name_rendering.rs"]
@@ -1099,8 +1099,8 @@
         "zh": "翻译时的首页"
       },
       "note": {
-        "en": "The languages are locked here. The page does not say that the island can change them.",
-        "zh": "这里不能改语言。页面上也没说可以在翻译岛上改。"
+        "en": "Home directs you to the language pair on the translation island to change languages.",
+        "zh": "首页提示可在翻译岛更改语言。"
       },
       "shot": "app",
       "code": ["src/ui/home-state.ts", "src/ui/home-view.ts"]
@@ -1113,8 +1113,8 @@
         "zh": "翻译时的引擎设置"
       },
       "note": {
-        "en": "Recalibrate, Check & Repair and the packs are grey, and the page does not say why. The other sections still work, but most changes in Translation count from the next start.",
-        "zh": "「重新校准」「检查与修复」和识别包都是灰的，页面没说原因。其他几页照样能改，不过「翻译」页的改动大多要下次开始才生效。"
+        "en": "Recalibrate, Check & Repair and the Recognition languages heading say to stop translation first. Each pack keeps its status, size and license. The other sections still work, but most changes in Translation count from the next start.",
+        "zh": "「重新校准」「检查与修复」和「识别语言」标题下方提示先停止翻译。各识别包仍显示状态、大小和许可。其他几页照样能改，不过「翻译」页的改动大多要下次开始才生效。"
       },
       "shot": "app",
       "code": ["src/ui/engine-settings-view.ts", "src/ui/recognition-pack-view.ts"]

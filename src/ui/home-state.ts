@@ -224,3 +224,28 @@ export function describeFallback(reader: string, reason: string): string {
   const why = fallbackReasons[reason] ?? fallbackReasons.readerUnavailable;
   return t("Reading with {reader} because {reason}.", { reader: t(name), reason: t(why) });
 }
+
+export function settingsReadReason(snapshot: UiSnapshot) {
+  if (snapshot.settingsRead === "error")
+    return t("Couldn’t load settings. Check the app connection and try again.");
+  return snapshot.settingsRead === "loading" ? t("Loading settings…") : "";
+}
+
+/** Long operations publish progress even when they share the saving state. */
+export function operationReason(snapshot: UiSnapshot): string {
+  switch (snapshot.busy) {
+    case "loading":
+      return t("Loading settings…");
+    case "starting":
+    case "warming":
+      return snapshot.startStep || t("Starting translation");
+    case "stopping":
+      return t("Stopping…");
+    case "selecting":
+      return t("Confirm in the selector…");
+    case "saving":
+      return snapshot.notice ? t(snapshot.notice, snapshot.noticeParameters) : "";
+    default:
+      return "";
+  }
+}

@@ -5,7 +5,7 @@ import { visibleSupportCode } from "./error-copy";
 
 import { forSettings, upgradeHint, packLabel } from "./recognition";
 import { icon } from "./icons";
-import { isSessionLocked } from "./home-state";
+import { isSessionLocked, operationReason, settingsReadReason } from "./home-state";
 import type { LitElement } from "lit";
 import type { AppController } from "./app-controller";
 import { showModalFrom } from "./motion";
@@ -135,6 +135,24 @@ export function renderHome(
   const hint = snapshot.running
     ? upgradeHint(settings.sourceLanguage, snapshot.readerSession)
     : undefined;
+  const readReason = settingsReadReason(snapshot);
+  const languageReason =
+    readReason ||
+    (!languages.length
+      ? t("The subtitle language list is unavailable.")
+      : snapshot.running && snapshot.busy !== "stopping"
+        ? t("To change languages, select the language pair on the translation island.")
+        : locked
+          ? presentation.description || operationReason(snapshot)
+          : "");
+  const actionReason =
+    presentation.actionDisabled && snapshot.busy === "saving" ? operationReason(snapshot) : "";
+  const description = languageReason || (actionReason ? "" : presentation.description);
+  const actionDescription = actionReason
+    ? "operation-reason"
+    : (readReason && presentation.action !== "stop") || (presentation.actionDisabled && description)
+      ? "home-description"
+      : nothing;
   const collision = applyLanguageSelection(settings, "target", settings.sourceLanguage);
 
   return html`
@@ -151,9 +169,10 @@ export function renderHome(
           </h1>
         </div>
         <div class="home-description-slot">
+          ${actionReason ? html`<p class="home-description" id="operation-reason">${actionReason}</p>` : nothing}
           ${
-            presentation.description
-              ? html`<p class="home-description">${presentation.description}</p>`
+            description
+              ? html`<p class="home-description" id="home-description">${description}</p>`
               : nothing
           }
         </div>
@@ -163,6 +182,8 @@ export function renderHome(
             .sources=${sourceLanguages}
             .targets=${languages}
             .blockedTarget=${isSourceLanguage(collision.sourceLanguage) ? "" : settings.sourceLanguage}
+            .describedBy=${languageReason ? "home-description" : ""}
+            swap-hint-id="swap-reason"
             .onSwap=${actions.onSwap}
             .source=${settings.sourceLanguage}
             .target=${settings.targetLanguage}
@@ -176,6 +197,7 @@ export function renderHome(
                 <button
                   type="button"
                   class="link-button"
+                  aria-describedby=${snapshot.busy !== "idle" ? actionDescription : nothing}
                   ?disabled=${snapshot.busy !== "idle"}
                   @click=${actions.onInstallReader}
                 >
@@ -192,6 +214,7 @@ export function renderHome(
             class="primary-button home-action"
             type="button"
             @click=${actions.onPrimary}
+            aria-describedby=${actionDescription}
             aria-keyshortcuts=${primaryShortcut?.replace("Ctrl+", "Control+") ?? nothing}
             ?disabled=${presentation.actionDisabled || (snapshot.settingsRead !== "ready" && presentation.action !== "stop")}
           >
@@ -204,6 +227,7 @@ export function renderHome(
               ? html`<button
                   class="primary-button home-last-action"
                   type="button"
+                  aria-describedby=${actionDescription}
                   @click=${actions.onStartSaved}
                   aria-keyshortcuts=${savedShortcut?.replace("Ctrl+", "Control+") ?? nothing}
                   ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}

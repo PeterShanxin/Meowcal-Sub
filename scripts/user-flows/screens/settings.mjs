@@ -357,7 +357,12 @@ export const screens = {
     await app.page.locator(".toast.error").waitFor();
     return app.picture();
   },
-  "swap-blocked": usedHome({ settings: { targetLanguage: "vi" } }),
+  "swap-blocked": async (c) => {
+    const app = await used(c, { settings: { targetLanguage: "vi" } });
+    await app.page.locator(".language-swap").hover();
+    await app.page.getByRole("tooltip").waitFor();
+    return app.picture();
+  },
   "settings-unreadable": async (c) => {
     const late = fail("Application startup timed out while loading settings");
     const app = await used(c, {
@@ -538,7 +543,7 @@ export const screens = {
   },
   "snapdragon-download": async (c) => {
     const app = await measuring(c, snapdragon, downloadButton, "Acceleration 1/2: 42% (ETA: 35s)");
-    await app.page.getByText("42%").waitFor();
+    await app.page.locator(".toast").getByText("42%").waitFor();
     return app.picture();
   },
   "snapdragon-failed": async (c) => {
@@ -576,7 +581,11 @@ export const screens = {
     return app.picture();
   },
   "pack-download": async (c) => {
-    const { app, russian: pack } = await packs(c, {
+    const {
+      app,
+      list,
+      russian: pack,
+    } = await packs(c, {
       answers: { install_recognition_pack: () => PENDING },
     });
     await pack.getByRole("button").click();
@@ -586,7 +595,7 @@ export const screens = {
       line: "Recognition pack: 40% (ETA: 12s)",
     });
     await pack.locator('progress[value="40"]').waitFor();
-    await centre(app, pack);
+    await toTop(app, list);
     return app.picture();
   },
   "pack-installed": async (c) => {

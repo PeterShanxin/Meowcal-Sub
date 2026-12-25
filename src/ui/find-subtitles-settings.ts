@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { t } from "../i18n";
 import type { UiSnapshot } from "./contracts";
 import { autoAreaLimitChoices, normalizeAutoAreaLimit } from "./auto-area-limit";
@@ -33,9 +33,13 @@ export function renderFindSubtitles(
         t("Beta"),
       )}
       <div class="list-row">
-        <strong>${label}</strong>
+        <span
+          ><strong>${label}</strong>
+          ${findSubtitles ? nothing : html`<small id="area-limit-reason">${t("Turn on Find subtitles automatically to set the limit.")}</small>`}</span
+        >
         <meowcal-choice-menu
           .label=${label}
+          .describedBy=${findSubtitles ? "" : "area-limit-reason"}
           .value=${String(normalizeAutoAreaLimit(autoAreaLimit))}
           .choices=${autoAreaLimitChoices()}
           ?disabled=${!findSubtitles}
