@@ -166,6 +166,8 @@ You can translate into Arabic, Persian, Urdu and Uyghur. They remain unavailable
 
 **Unreleased · coloured subtitles with Windows OCR.** Windows OCR reads coloured subtitles even when the subtitle area also holds a white watermark or sign. It ignores such text once it has stayed unchanged for about six seconds, so the first lines of a session can be missed. If other white text in the same script keeps changing inside the area, draw the area tightly around the subtitles or use **PP-OCRv6**.
 
+**Unreleased — failed starts.** The island and Home explain why translation couldn’t start and offer the same action. For example, **Check & Repair** opens the check on Home. The message stays on Home until translation starts, the repair succeeds or you dismiss it.
+
 If Start cannot open a reader, Home says why. Install the Windows recognition language it names, or open **Check & Repair** when the reader cannot start. If the selected engine cannot read the source language, choose **Automatic** or another source language.
 
 **Unreleased · 22 subtitle sources.** The built-in reader handles Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese. In Automatic, Korean uses the downloaded Korean reader when available. If the pack is missing, damaged or cannot start, the app tries Windows OCR. Compatibility uses Windows OCR. Kazakh and Mongolian share a Cyrillic reader download. Russian and Ukrainian share another. Tamil and Thai each have their own download. [x64 reader results](evidence/2026-12-12-ocr-reader-intervals-x64.md) · [Korean comparison](evidence/2026-12-12-korean-reader-comparison.md)

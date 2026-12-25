@@ -542,14 +542,14 @@
       "stage": "start",
       "title": {
         "en": "Translation cannot start",
-        "zh": "还是开始不了"
+        "zh": "翻译启动失败"
       },
       "note": {
-        "en": "The island shows the engine’s own error in English. The same happens when the engine is not ready within 90 seconds. The only button leads to Home, not to the repair.",
-        "zh": "翻译岛直接给出引擎的英文错误。90 秒还没就绪也是这样。唯一的按钮是回首页，不是去修复。"
+        "en": "The island explains that the engine failed to start or took too long. Check & Repair opens the check on Home.",
+        "zh": "翻译岛提示翻译引擎启动失败或超时。点击「检查与修复」即可返回首页开始检查。"
       },
       "shot": "app",
-      "code": ["src/scripts/overlay-island.js", "src/ui/error-copy.ts"]
+      "code": ["src/scripts/overlay-island.js", "src/ui/repair-next-step.ts"]
     },
     {
       "id": "start-damaged",
@@ -559,39 +559,39 @@
         "zh": "引擎文件损坏"
       },
       "note": {
-        "en": "For this cause the island has a plain sentence, and its button opens the repair.",
-        "zh": "这种原因有一句看得懂的话，按钮也会直接打开修复。"
+        "en": "The island identifies missing or damaged engine files and offers Check & Repair.",
+        "zh": "翻译岛提示引擎文件缺失或损坏，并提供「检查与修复」。"
       },
       "shot": "app",
-      "code": ["src/scripts/overlay-island.js", "src/ui/error-copy.ts"]
+      "code": ["src/scripts/overlay-island.js", "src/ui/repair-next-step.ts"]
     },
     {
       "id": "start-reader",
       "stage": "start",
       "title": {
         "en": "The reader cannot start",
-        "zh": "识别器启动不了"
+        "zh": "识别器启动失败"
       },
       "note": {
-        "en": "No reader for this language could be opened. The button leads to Home, not to the repair.",
-        "zh": "这种语言的识别器都打不开。按钮是回首页，不是去修复。"
+        "en": "The reader could not start. Check & Repair checks text recognition on Home.",
+        "zh": "识别器启动失败。点击「检查与修复」即可在首页检查文字识别功能。"
       },
       "shot": "app",
-      "code": ["src/ui/error-copy.ts", "src-tauri/src/session_languages.rs"]
+      "code": ["src/ui/repair-next-step.ts", "src-tauri/src/session_languages.rs"]
     },
     {
       "id": "start-pack",
       "stage": "start",
       "title": {
         "en": "The downloaded reader is damaged",
-        "zh": "下载的识别器坏了"
+        "zh": "下载的识别器损坏"
       },
       "note": {
-        "en": "For languages with only one reader, such as Russian. The download button is only in this message, and Exit to Home on the island removes it.",
-        "zh": "只有一种识别器的语言会这样，比如俄语。重新下载的按钮只在这条提示里，点了翻译岛的「退出并返回首页」就没了。"
+        "en": "Download reader again is available on the island and on Home. It replaces the damaged reader.",
+        "zh": "在翻译岛或首页点击「重新下载识别器」，即可替换损坏的识别器。"
       },
       "shot": "app",
-      "code": ["src/ui/error-copy.ts", "src/ui/recognition.ts"]
+      "code": ["src/ui/repair-next-step.ts", "src/ui/recognition.ts"]
     },
     {
       "id": "home-start-error",
@@ -601,8 +601,8 @@
         "zh": "首页上的同一个错误"
       },
       "note": {
-        "en": "Home shows it behind the video, with Report error. It stays only while the island’s button is not used. If a large box leaves no room for the island, this is the only message.",
-        "zh": "首页在视频后面也会显示，还带着「报告错误」。点了翻译岛的按钮，它就没了。选区太大、放不下翻译岛时，只有这里有提示。"
+        "en": "Home offers the same action and a way to report the error, even when the island does not fit on screen.",
+        "zh": "首页提供相同的操作和「报告错误」入口。即使屏幕没有足够空间显示翻译岛，仍可在首页处理。"
       },
       "shot": "app",
       "code": ["src/ui/meowcal-app.ts", "src/ui/translation-preparation.ts"]
@@ -611,15 +611,15 @@
       "id": "home-after",
       "stage": "start",
       "title": {
-        "en": "Back on Home, the error is gone",
-        "zh": "回到首页，错误不见了"
+        "en": "Home keeps the start failure",
+        "zh": "首页保留启动失败提示"
       },
       "note": {
-        "en": "Leaving clears the error, its code and Report error. Feedback is the speech bubble at the top right.",
-        "zh": "退出后，错误、代码和「报告错误」都清掉了。反馈入口是右上角的对话气泡图标。"
+        "en": "Home keeps the message and action until a start or repair succeeds or you dismiss the message.",
+        "zh": "首页保留失败提示和操作按钮，直至翻译启动成功、修复成功或手动关闭提示。"
       },
       "shot": "app",
-      "code": ["src/ui/session-status-controller.ts", "src/ui/meowcal-titlebar.ts"]
+      "code": ["src/ui/session-status-controller.ts", "src/ui/meowcal-app.ts"]
     },
     {
       "id": "settings-about",
@@ -1126,8 +1126,8 @@
       "to": "home-after",
       "kind": "main",
       "when": {
-        "en": "Clicks Exit to Home",
-        "zh": "点「退出并返回首页」"
+        "en": "Closes Check & Repair without fixing the problem",
+        "zh": "问题尚未解决时关闭「检查与修复」"
       }
     },
     {
@@ -1810,17 +1810,17 @@
       "to": "repair-running",
       "kind": "link",
       "when": {
-        "en": "Clicks Exit and repair",
-        "zh": "点「退出并修复」"
+        "en": "Clicks Check & Repair",
+        "zh": "点击「检查与修复」"
       }
     },
     {
       "from": "start-reader",
-      "to": "home-after",
+      "to": "repair-running",
       "kind": "link",
       "when": {
-        "en": "Clicks Exit to Home",
-        "zh": "点「退出并返回首页」"
+        "en": "Clicks Check & Repair",
+        "zh": "点击「检查与修复」"
       }
     },
     {

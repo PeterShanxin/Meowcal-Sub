@@ -715,7 +715,10 @@ export const screens = {
   "home-after": async (c) => {
     const app = await startFails(c, `CORE_ENGINE_START_FAILED: ${ENGINE_CLOSED}`);
     await app.emit("translation-exited", { returnHome: true });
-    await app.page.locator(".toast.notice").waitFor();
+    await app.page
+      .locator(".toast.error")
+      .getByRole("button", { name: app.say("Check & Repair") })
+      .waitFor();
     return app.picture();
   },
   "settings-about": async (c) => {

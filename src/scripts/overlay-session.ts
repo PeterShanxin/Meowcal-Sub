@@ -1,4 +1,5 @@
-import { describeError } from "../ui/error-copy";
+import { t } from "../i18n";
+import { startFailure } from "../ui/repair-next-step";
 import type { TauriBridgeApi } from "../ui/contracts";
 import type { RecoveryEvent } from "./island-recovery";
 import type { AreasSnapshot } from "./area-layout";
@@ -82,10 +83,24 @@ export async function listenOverlaySession(
   });
 }
 
-export function needsRepair(view: { kind: string; message?: string; repair?: boolean }) {
+type ExitView = { kind: string; message?: string; repair?: boolean; requestId?: string };
+
+export function needsRepair(view: ExitView) {
   return (
     view.repair === true ||
     view.kind === "engineStopped" ||
-    (view.kind === "failed" && describeError(view.message).action?.kind === "repair")
+    (view.kind === "failed" && startFailure(view.message ?? "").action.kind === "repair")
   );
+}
+
+export function exitLabel(view: ExitView) {
+  return t(needsRepair(view) ? "overlay.exitAndRepair" : "overlay.home");
+}
+
+export async function exitTranslation(bridge: TauriBridgeApi, view: ExitView, returnHome: boolean) {
+  const repair = returnHome && needsRepair(view);
+  await bridge.invoke("exit_translation", { returnHome, ...(repair ? { openRepair: true } : {}) });
+  // Home owns the start intent and the current language. Send only the request it should recover.
+  if (returnHome && !repair && view.kind === "failed")
+    await bridge.event.emit("start-recovery-requested", view.requestId);
 }

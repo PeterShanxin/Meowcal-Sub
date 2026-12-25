@@ -64,6 +64,7 @@ export class SessionStatusController {
     this.retiredSession = Math.max(this.retiredSession, session.sessionId - 1);
     this.publish({
       running: true,
+      startFailure: undefined,
       readerSession: { ...session.recognition, sourceLanguage: session.sourceLanguage },
     });
   }
@@ -150,7 +151,7 @@ export class SessionStatusController {
           error,
           captureWarning: null,
           readerSession: undefined,
-          notice: error ? null : "Translation stopped",
+          notice: error || snapshot.startFailure ? null : "Translation stopped",
         });
       }),
     ]);

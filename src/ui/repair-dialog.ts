@@ -120,7 +120,12 @@ export class RepairDialog extends LitElement {
           ?.filter((pack) => ["needsDownload", "failed"].includes(pack.state))
           .map((pack) => pack.id),
       );
-      this.dispatchEvent(new CustomEvent("repair-complete", { detail: damaged }));
+      const success =
+        !damaged.size &&
+        [report.translation, report.recognition].every((row) =>
+          ["healthy", "restored"].includes(row.state),
+        );
+      this.dispatchEvent(new CustomEvent("repair-complete", { detail: { damaged, success } }));
     } catch (error) {
       const detail = errorMessage(error);
       if (detail === "TRANSLATION_ACTIVE")

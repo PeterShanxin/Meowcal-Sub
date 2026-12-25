@@ -794,9 +794,9 @@ test("long startup errors keep the recovery action outside a full-width crop", a
   }, details);
   const island = page.locator("#translation-island");
   const alert = island.getByRole("alert");
-  await expect(alert).toHaveText(details.trim());
-  expect(await alert.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  await expect(island.getByRole("button", { name: "Exit to Home" })).toBeInViewport({ ratio: 1 });
+  await expect(alert).toHaveText("Translation couldn’t start.");
+  expect(await alert.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false);
+  await expect(island.getByRole("button", { name: "Try again" })).toBeInViewport({ ratio: 1 });
   const box = await island.boundingBox();
   expect(box.y + box.height).toBeLessThan(330);
 });
@@ -915,8 +915,8 @@ for (const failed of [false, true]) {
       await page.reload();
       const island = page.locator("#translation-island");
       if (failed) {
-        await expect(island.getByRole("alert")).toContainText("Model unavailable");
-        await expect(island.getByRole("button", { name: "Exit to Home" })).toBeEnabled();
+        await expect(island.getByRole("alert")).toContainText("Translation couldn’t start.");
+        await expect(island.getByRole("button", { name: "Try again" })).toBeEnabled();
       } else {
         await expect(island.getByRole("timer")).toHaveText(/^[78] s$/);
         await island.getByRole("button", { name: "Cancel" }).click();

@@ -202,6 +202,13 @@ export interface UiSnapshot {
   recognitionInstall?: import("./recognition").RecognitionInstall;
   /** What Core is doing while Start waits for the engine, such as an Automatic trial. */
   startStep?: string;
+  startFailure?: {
+    message: string;
+    requestId?: string;
+    areas: StartAreas;
+    monitor?: import("./shortcut-controller").ShortcutMonitor;
+    source: string;
+  };
   developerMode: boolean;
   update: UpdateStatus;
   /** `null` until the app reports its own version, and always so in browser mode. */

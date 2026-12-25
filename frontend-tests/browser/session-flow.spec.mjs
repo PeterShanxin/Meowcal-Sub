@@ -143,6 +143,12 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
               app.emit("translation-interrupted", { sessionId: app.sessionId });
             }
           }
+          if (command === "check_repair")
+            return {
+              translation: { state: app.repairState ?? "failed" },
+              recognition: { state: "healthy" },
+              acceleration: { state: "healthy" },
+            };
           if (command === "stop_translation") app.running = false;
         },
       },
@@ -883,9 +889,15 @@ for (const outcome of [
       );
       if (outcome.includes("failure")) {
         await expect(island.getByRole("alert")).toContainText(
-          outcome === "warm failure" ? "Model unavailable" : "The display changed.",
+          outcome === "warm failure"
+            ? "Translation couldn’t start."
+            : "The subtitle area is unavailable.",
         );
-        await expect(island.getByRole("button", { name: "Exit to Home" })).toBeEnabled();
+        await expect(
+          island.getByRole("button", {
+            name: outcome === "warm failure" ? "Try again" : "Select area",
+          }),
+        ).toBeEnabled();
       } else if (outcome === "cancel") await expect(island).toBeHidden();
       else await expect(island).toHaveAttribute("data-state", "waiting");
       const calls = await page.evaluate(
@@ -914,4 +926,90 @@ test("a settings file that cannot be written does not stop a translation", async
   await page.evaluate(() => (window.sessionTest.saveError = null));
   await page.getByRole("button", { name: "Retry save" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+async function failStart(page, reason = "CORE_ENGINE_START_FAILED: ENGINE_START_FAILED: closed") {
+  await openMain(page);
+  await page.evaluate((message) => (window.sessionTest.startError = message), reason);
+  await page.getByRole("button", { name: "Use last areas" }).click();
+  const alert = page.locator(".toast.error");
+  await expect(alert).toBeVisible();
+  return alert;
+}
+
+test("hides raw start codes", async ({ page }) => {
+  const alert = await failStart(page);
+  await expect(alert.locator(".support-message-text")).toHaveText(
+    "The translation engine couldn’t start.",
+  );
+  await expect(alert.locator(".support-code")).toHaveText("ENGINE_START_FAILED");
+});
+
+test("keeps start failure on Exit to Home", async ({ page }) => {
+  const alert = await failStart(page);
+  await page.evaluate(() => window.sessionTest.emit("translation-exited", { returnHome: true }));
+  await expect(alert).toBeVisible();
+  await expect(page.locator(".toast.notice")).toHaveCount(0);
+  await alert.getByRole("button", { name: "Check & Repair" }).click();
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  await expect(dialog).toContainText("Check failed");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(alert).toBeVisible();
+  await page.evaluate(() => {
+    window.sessionTest.repairState = "restored";
+    window.sessionTest.emit("check-repair-requested");
+  });
+  await expect(dialog).toContainText("Repaired");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(alert).toHaveCount(0);
+});
+
+test("retry uses the failed start’s areas and clears only on success", async ({ page }) => {
+  const alert = await failStart(page, "UNEXPECTED: C:/private/line https://private.invalid");
+  await expect(alert.locator(".support-message-text")).toHaveText("Translation couldn’t start.");
+  await page.evaluate(() => {
+    window.sessionTest.startError = null;
+  });
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: "Stop translation" })).toBeEnabled();
+  await expect(alert).toHaveCount(0);
+});
+
+test("the island’s language action opens the picker for the matching failure", async ({ page }) => {
+  const alert = await failStart(page, "INVALID_LANGUAGE_PAIR");
+  await page.evaluate(() => {
+    const app = window.sessionTest;
+    app.emit("translation-exited", { returnHome: true });
+    app.emit(
+      "start-recovery-requested",
+      app.calls.find((c) => c.command === "start_translation").args.requestId,
+    );
+  });
+  await expect(page.locator(".language-panel:popover-open input")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await alert.getByRole("button", { name: "Dismiss" }).click();
+  await expect(alert).toHaveCount(0);
+});
+
+test("cancelling area selection keeps the original start failure", async ({ page }) => {
+  const alert = await failStart(page, "This selection has expired. Open the area selector again.");
+  await alert.getByRole("button", { name: "Select area" }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.sessionTest.selection?.startTranslation))
+    .toBe(true);
+  await page.evaluate(() => window.sessionTest.confirm(null, false));
+  await expect(alert).toContainText("The subtitle area is unavailable.");
+});
+
+test("the reader action downloads the failed source pack", async ({ page }) => {
+  const alert = await failStart(page, "packCorrupt");
+  await alert.getByRole("button", { name: "Download reader again" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.sessionTest.calls.filter((c) => c.command === "install_source_pack").length,
+      ),
+    )
+    .toBe(1);
+  await expect(alert).toHaveCount(0);
 });

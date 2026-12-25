@@ -1,5 +1,11 @@
 import { t, messages, getLocale } from "../i18n";
-export type MessageAction = "selectRegion" | "repair" | "reinstallReader";
+export type MessageAction =
+  | "selectRegion"
+  | "repair"
+  | "reinstallReader"
+  | "chooseLanguage"
+  | "retryStart"
+  | "installLanguage";
 
 export interface MessagePresentation {
   text: string;
