@@ -567,8 +567,8 @@
         "zh": "区域太大，译文放在里面"
       },
       "note": {
-        "en": "The island has no room outside the area, so it never shows, not even to load or to report a problem. Home and Ctrl+Alt+T still stop the translation. When the user drags the frame smaller, the island comes back.",
-        "zh": "区域外面放不下翻译岛，所以它一直不出现，加载和出错时也看不到提示。要停止翻译，可以用首页或 Ctrl+Alt+T。把外框拖小，翻译岛就回来了。"
+        "en": "With no room outside the area, the island moves inside it, first to the upper right, clear of the translation. When the user drags the frame smaller, the island goes back outside.",
+        "zh": "区域外放不下时，翻译岛会移到区域内，优先在右上角，并避开译文。把外框拖小，翻译岛就回到外面。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay-geometry.js", "src/scripts/plate-placement.ts"]
