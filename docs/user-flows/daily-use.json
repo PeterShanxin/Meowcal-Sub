@@ -427,8 +427,8 @@
         "zh": "找到并翻译"
       },
       "note": {
-        "en": "A dashed frame marks an area that the app found. It goes away if its first line stays for 15 seconds, and later after a minute without a new line, also when the film is paused. Once the user moves its translation, it stays.",
-        "zh": "虚线框是妙影自己找到的。第一句停了 15 秒没换，区域就会消失；换过句子以后，要一分钟没有新字幕才消失，影片暂停时也一样。译文挪过位置的，不会自己消失。"
+        "en": "A dashed frame marks an area that the app found. If the first line stays on screen for 15 seconds, the area goes away. Once the line changes, the area stays when the film is paused. It goes away after 60 seconds without readable text or 10 minutes without a new line. Once the user moves its translation, it stays.",
+        "zh": "虚线框是妙影自己找到的。第一句一直显示，15 秒后区域就会消失。换过句子以后，影片暂停时区域还在。60 秒读不到文字，或 10 分钟没有新字幕，区域才会消失。译文挪过位置的，不会自己消失。"
       },
       "shot": "app",
       "code": ["src-tauri/src/capture_lane/settle.rs", "src-tauri/src/capture_areas/found.rs"]
@@ -1530,8 +1530,8 @@
       "to": "finding",
       "kind": "link",
       "when": {
-        "en": "The film is paused, or a minute passes without a new line",
-        "zh": "影片暂停了，或者一分钟没有新字幕"
+        "en": "The first line stays for 15 seconds, or later there is no readable text for 60 seconds or no new line for 10 minutes",
+        "zh": "第一句一直显示了 15 秒，或换过句子后 60 秒读不到文字，或 10 分钟没有新字幕"
       }
     },
     {

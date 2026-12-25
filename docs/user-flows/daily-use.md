@@ -146,7 +146,7 @@ flowchart TB
   finding -.->|"30 seconds pass"| finding_slow
   finding -->|"Clicks Add a subtitle area"| add_area
   found -->|"Keeps watching"| faded
-  found -->|"The film is paused, or a minute passes without a new line"| finding
+  found -->|"The first line stays for 15 seconds, or later there is no readable text for 60 seconds or no new line for 10 minutes"| finding
   finding_slow -->|"A subtitle appears"| found
   reading -->|"Clicks the language pair"| island_languages
   reading -->|"Clicks Subtitle style"| island_style
@@ -258,7 +258,7 @@ flowchart TB
 | `last-areas` | The last areas are back | 上次的区域回来了 | app | Nothing to draw. The areas, the places of the translations and the joined ones are as the last session left them. |
 | `home-starting` | Home while translation starts | 启动时的首页 | app | The languages and the button are locked until the start ends. Only × on the island cancels it. |
 | `finding` | Looking for subtitles | 正在寻找字幕 | app | The app looks over the whole screen for text in the script of the original language. The island waits at the top. |
-| `found` | Found and translated | 找到并翻译 | app | A dashed frame marks an area that the app found. It goes away if its first line stays for 15 seconds, and later after a minute without a new line, also when the film is paused. Once the user moves its translation, it stays. |
+| `found` | Found and translated | 找到并翻译 | app | A dashed frame marks an area that the app found. If the first line stays on screen for 15 seconds, the area goes away. Once the line changes, the area stays when the film is paused. It goes away after 60 seconds without readable text or 10 minutes without a new line. Once the user moves its translation, it stays. |
 | `finding-slow` | Nothing found after 30 seconds | 30 秒还没找到 | app | The spinner stops and the text stays the same. The app goes on looking, less often. |
 | `started` | Translation starts | 翻译开始 | app | The language pair shows for about two seconds. Then the island waits for the first subtitle. |
 | `reading` | The film with its translation | 边看边翻 | app | The island holds the language pair, the speed, and buttons to add an area, change the style and exit. It cannot be dragged: it follows the lowest area. |

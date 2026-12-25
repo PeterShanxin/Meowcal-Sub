@@ -293,6 +293,12 @@ rest of the session. If a drawn area reads no text at all for about 90 seconds, 
 island asks **No subtitles here for a while. Remove this area?** once. Choose
 **Remove**, or **Not now** to keep it. The island never opens a dialog for either.
 
+**Unreleased · pausing a video.** Once a found area has shown two different
+subtitles, pausing on a readable line keeps its translation. The area now goes
+after 60 seconds without readable text or 10 minutes without a new line,
+whichever comes first. It can still give way to another subtitle. Pausing on
+the very first line still looks like a title, so the 15-second rule applies.
+
 **What finding looks at.** Meowcal Sub looks for text in the source language's
 writing system that changes the way subtitles do, or a short centred line low on the
 screen. It never reads its own windows. Changing text from other apps in the same
