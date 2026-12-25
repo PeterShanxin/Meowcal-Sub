@@ -1095,7 +1095,7 @@ Shared contracts have one owner before parallel decomposition begins:
   Shortcut events reuse the same Home selection and readiness controller but
   resolve and validate the display under the pointer, not the Home window.
   While a session runs, the saved-area shortcut invokes Home's stop action and
-  is ignored while stopping. During preparation or translation, the hotkey
+  is ignored while stopping. While the overlay is visible, the hotkey
   handler activates the overlay for Select and sends it
   `translation-shortcut-invoked`. The island takes focus first, then the plates.
   Esc outside a panel or leaving the session emits `overlay-return-focus`.
