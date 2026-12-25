@@ -184,8 +184,11 @@ export class AppController {
     this.listeners.dispose();
   }
 
+  /** While work runs, its notice also explains the controls that wait for it. */
+  private finishedNotice = (): Partial<UiSnapshot> =>
+    this.snapshot.busy === "idle" ? { notice: null } : {};
   setScreen(screen: AppScreen): void {
-    this.publish({ screen, notice: null });
+    this.publish({ screen, ...this.finishedNotice() });
     if (screen === "settings") void this.automatic.refresh();
   }
   async setUiLanguage(value: UiLanguage): Promise<void> {
@@ -198,7 +201,7 @@ export class AppController {
     if (this.snapshot.running || this.snapshot.settingsRead === "error") return;
     const settings = applyLanguageSelection(this.snapshot.settings, ...change);
     this.settingsWriter.noteEdit(this.snapshot.settings, settings);
-    this.publish({ settings, notice: null });
+    this.publish({ settings, ...this.finishedNotice() });
     await this.settingsWriter.save(settings, false).catch(() => {});
   }
   async selectRegion(): Promise<void> {

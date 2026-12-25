@@ -162,3 +162,10 @@ test("the reader offer explains a pending download", async ({ page }) => {
     /Downloading subtitle reader/,
   );
 });
+
+test("a running download still explains the engine page after a page change", async ({ page }) => {
+  await show(page, null, { busy: "saving", notice: "Downloading subtitle reader…" });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
+  await explained(page.locator(".engine-test"), /Downloading subtitle reader/);
+});
