@@ -123,6 +123,14 @@ export const overlayMessages = {
     "zh-CN": "这个区域好一阵没字幕了，要移除吗？",
   },
   "overlay.suggest.quietArea.yes": { en: "Remove", "zh-CN": "移除" },
+  "overlay.suggest.movedArea": {
+    en: "Did the subtitles move?",
+    "zh-CN": "字幕位置是否已更改？",
+  },
+  "overlay.suggest.missedArea": { en: "Subtitles found elsewhere", "zh-CN": "在别处检测到字幕" },
+  "overlay.suggest.movedArea.yes": { en: "Use this place", "zh-CN": "使用此位置" },
+  "overlay.redrawQuestion": { en: "No subtitles here for a while", "zh-CN": "长时间未检测到字幕" },
+  "overlay.redraw": { en: "Redraw", "zh-CN": "重新框选" },
   "overlay.suggest.dismiss": { en: "Not now", "zh-CN": "先不用" },
   "overlay.tip": { en: "Tip:", "zh-CN": "小提示：" },
   "overlay.doubleClickTip": {

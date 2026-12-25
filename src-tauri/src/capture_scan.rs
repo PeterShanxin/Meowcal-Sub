@@ -189,19 +189,19 @@ impl Scan {
         self.pending = Some(pending);
     }
 
-    /// Add the subtitle areas a finished read shows to the session. A read
-    /// that failed is handed back for the session's reader to recover from.
+    /// The subtitle places a finished read shows. A read that failed is
+    /// handed back for the session's reader to recover from.
     pub(crate) fn collect(
         &mut self,
         app: &tauri::AppHandle,
         shown: &Shown,
-    ) -> Option<crate::ocr::OcrError> {
+    ) -> Result<Vec<Candidate>, crate::ocr::OcrError> {
         use tokio::sync::oneshot::error::TryRecvError;
         let read = match self.pending.as_mut().map(|pending| pending.try_recv()) {
-            None | Some(Err(TryRecvError::Empty)) => return None,
+            None | Some(Err(TryRecvError::Empty)) => return Ok(Vec::new()),
             Some(Err(TryRecvError::Closed)) => {
                 self.pending = None;
-                return None;
+                return Ok(Vec::new());
             }
             Some(Ok(read)) => read,
         };
@@ -209,12 +209,12 @@ impl Scan {
         self.bands = read.bands;
         if let Some((error, what)) = read.failure {
             tracing::warn!("⚠️ {}: {}", what, error);
-            return Some(error);
+            return Err(error);
         }
         // The scout is shown the screen once every band has been read again,
         // so it counts scans the way it would with whole frames.
         if !read.whole {
-            return None;
+            return Ok(Vec::new());
         }
         let lines = self.bands.lines();
         let state = tauri::Manager::state::<crate::app_state::AppState>(app);
@@ -230,21 +230,11 @@ impl Scan {
         };
         let windows = crate::capture_shown::OwnWindows::on(app, &self.monitor);
         let shown = (!hidden).then_some(shown);
-        let candidates = self.observe(lines, read.width, shown, &own, &windows, read.at);
-        let mut areas = lock_or_recover(&state.areas);
-        for candidate in candidates {
-            let region = windows.above_taskbar(candidate.region);
-            match areas.offer_found(region, &candidate.text, candidate.lively, read.at) {
-                Some(id) => tracing::info!(
-                    area = id,
-                    lively = candidate.lively,
-                    ?region,
-                    "Subtitle area found"
-                ),
-                None => drop(areas.fit_found(region, candidate.settled)),
-            }
+        let mut candidates = self.observe(lines, read.width, shown, &own, &windows, read.at);
+        for candidate in &mut candidates {
+            candidate.region = windows.above_taskbar(candidate.region);
         }
-        None
+        Ok(candidates)
     }
 
     /// Hand the scout the lines of a frame `width` pixels wide.
@@ -288,11 +278,18 @@ struct Read {
 
 /// Whether a line's middle is on one of Meowcal's own surfaces.
 fn covers(surface: &CaptureRegion, line: &ScoutLine) -> bool {
-    let (x, y) = (line.x + line.width / 2.0, line.y + line.height / 2.0);
-    x >= surface.x as f32
-        && x <= (surface.x + surface.width) as f32
-        && y >= surface.y as f32
-        && y <= (surface.y + surface.height) as f32
+    holds(
+        surface,
+        line.x + line.width / 2.0,
+        line.y + line.height / 2.0,
+    )
+}
+
+pub(crate) fn holds(place: &CaptureRegion, x: f32, y: f32) -> bool {
+    x >= place.x as f32
+        && x <= (place.x + place.width) as f32
+        && y >= place.y as f32
+        && y <= (place.y + place.height) as f32
 }
 
 /// The monitor's size in the logical pixels areas are measured in.

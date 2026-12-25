@@ -8,6 +8,7 @@ import { switchRow } from "./switch-row";
 export interface FindSubtitlesActions {
   onFindSubtitles(enabled: boolean): void;
   onAutoAreaLimit(limit: number): void;
+  onSuggestNewPlace(enabled: boolean): void;
   onShowTour(event: Event): void;
 }
 
@@ -18,7 +19,7 @@ export function renderFindSubtitles(
   snapshot: UiSnapshot,
   actions: FindSubtitlesActions,
 ): TemplateResult {
-  const { findSubtitles, autoAreaLimit } = snapshot.settings;
+  const { findSubtitles, autoAreaLimit, suggestNewPlace } = snapshot.settings;
   const label = t("Stop finding at this many areas");
   return html`
     <h2 class="group-label">${t("Finding subtitles")}</h2>
@@ -46,6 +47,16 @@ export function renderFindSubtitles(
           .onPick=${(value: string) => actions.onAutoAreaLimit(Number(value))}
         ></meowcal-choice-menu>
       </div>
+      ${switchRow(
+        t("Moved subtitle alerts"),
+        findSubtitles
+          ? t("Not needed while Find subtitles automatically is on.")
+          : t("When your area stays without subtitles, shows where they are now"),
+        suggestNewPlace,
+        actions.onSuggestNewPlace,
+        undefined,
+        findSubtitles,
+      )}
     </div>
     <p class="support-line">
       <button type="button" class="link-button" @click=${actions.onShowTour}>

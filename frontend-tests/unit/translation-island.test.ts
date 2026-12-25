@@ -354,6 +354,61 @@ it("samples a damped spring with strictly increasing times and a settled endpoin
 
 describe("area suggestions and empty states", () => {
   const quiet = { kind: "quietArea", id: 3 } as const;
+  const area = { id: 3, plate: 3, origin: "drawn", x: 10, y: 20, width: 300, height: 60 } as const;
+
+  it("ignores a question from an earlier session with the same area id", () => {
+    const island = started();
+    island.areas(1, false, 0, [area]);
+    island.replace({ ...session, sessionId: 2 });
+    island.suggest(quiet, 1, 1);
+    expect(island.view(1).kind).toBe("waiting");
+    island.suggest(quiet, 2, 2);
+    expect(island.view(2).kind).toBe("suggestion");
+  });
+
+  it("offers the subtitles' new place until they return, however long it takes", () => {
+    const moved = {
+      kind: "movedArea",
+      id: 3,
+      region: { x: 40, y: 50, width: 300, height: 60 },
+      read: true,
+    } as const;
+    const island = started();
+    island.areas(1, false, 0, [area]);
+    island.suggest(moved, 1);
+    const offer = { kind: "suggestion", suggestion: moved, redrawId: 3, nextTick: undefined };
+    expect(island.view(600_000)).toEqual(offer);
+    // Text that is no subtitle may still be read in the old area.
+    island.activity({ sessionId: 1, captureId: 2, state: "active" });
+    expect(island.view(600_001)).toEqual(offer);
+    island.translation({ ...line(3, 200), areaId: 3 });
+    expect(island.view(600_002).kind).toBe("controls");
+
+    island.suggest(moved, 600_003);
+    island.areas(1, false, 600_004, [{ ...area, x: 500 }]);
+    expect(island.view(600_004).kind).toBe("controls");
+    island.suggest(moved, 600_005);
+    island.areas(1, true, 600_006, [{ ...area, x: 500 }]);
+    expect(island.view(600_006).kind).toBe("controls");
+    island.areas(1, false, 600_007, [{ ...area, x: 500 }]);
+    island.suggest(moved, 600_008);
+    island.withdrawMoved();
+    expect(island.view(600_008).kind).toBe("controls");
+  });
+
+  it("clears a quiet question only when its own subtitles return", () => {
+    const island = started();
+    island.areas(2, false, 0, [area]);
+    island.suggest(quiet, 1);
+    island.translation({ ...line(2, 200), areaId: 1 });
+    expect(island.view(2)).toMatchObject({ kind: "suggestion", redrawId: 3 });
+    island.translation({ ...line(3, 200), areaId: 3 });
+    expect(island.view(3).kind).toBe("controls");
+    island.areas(1, false, 4, [area]);
+    island.suggest(quiet, 5);
+    island.activity({ sessionId: 1, captureId: 6, state: "active" });
+    expect(island.view(6).kind).toBe("controls");
+  });
 
   it("opens subtitle style from the gear while there are no areas", () => {
     for (const autoFind of [true, false]) {
@@ -399,7 +454,11 @@ describe("area suggestions and empty states", () => {
   it("shows a suggestion until it expires", () => {
     const island = started();
     island.suggest(quiet, 100);
-    expect(island.view(100)).toEqual({ kind: "suggestion", suggestion: quiet, nextTick: 12_000 });
+    expect(island.view(100)).toMatchObject({
+      kind: "suggestion",
+      suggestion: quiet,
+      nextTick: 12_000,
+    });
     expect(island.view(5100)).toMatchObject({ kind: "suggestion", nextTick: 7000 });
     expect(island.view(12_100).kind).toBe("waiting");
   });

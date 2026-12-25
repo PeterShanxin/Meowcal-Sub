@@ -63,6 +63,15 @@ body.display-stopped > :not(#display-notice) {
   align-items: center;
   gap: 6px;
 }
+/* Three answers may not fit beside the question on a narrow screen. */
+.island-face[data-kind="suggestion"] .island-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.island-face[data-kind="suggestion"] .island-message {
+  margin-right: 6px;
+  text-wrap: balance;
+}
 .island-face:is(
     [data-kind="controls"],
     [data-kind="waiting"],

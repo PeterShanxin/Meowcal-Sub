@@ -66,6 +66,7 @@ export const defaultSettings: AppSettings = {
   },
   findSubtitles: false,
   autoAreaLimit: AUTO_AREA_LIMIT_DEFAULT,
+  suggestNewPlace: true,
   minimizeToTray: true,
   appearance: defaultAppearance,
   autoCheckUpdates: true,

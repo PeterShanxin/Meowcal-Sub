@@ -68,7 +68,8 @@ pub(super) fn listen(app: &AppHandle, hwnd: HWND) {
     });
 }
 
-/// Consume Select during a session. Never wait for a transition on the UI thread.
+/// Consume Select while the overlay shows a session. Never wait for a transition on the UI thread.
+/// A lost display hides the overlay before the session leaves its slot, so Home opens the selector.
 pub(crate) fn select(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
     match state.session_lifecycle.control.try_lock().as_deref() {
@@ -76,20 +77,24 @@ pub(crate) fn select(app: &AppHandle) -> bool {
         Ok(Preparation::Opening(_)) | Err(_) => return true,
         _ => {}
     }
-    if let Some(window) = app.get_webview_window("overlay") {
-        if let Ok(hwnd) = window.hwnd() {
-            enter(&window, HWND(hwnd.0));
-        }
+    let Some(window) = app.get_webview_window("overlay") else {
+        return false;
+    };
+    let Ok(hwnd) = window.hwnd() else {
+        return false;
+    };
+    let hwnd = HWND(hwnd.0);
+    // SAFETY: This query accepts a window that may already have closed.
+    if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
+        return false;
     }
+    enter(&window, hwnd);
     true
 }
 
 fn enter(window: &tauri::WebviewWindow, overlay: HWND) {
     // SAFETY: WM_HOTKEY runs on the owner thread of both app windows.
     unsafe {
-        if !IsWindowVisible(overlay).as_bool() {
-            return;
-        }
         let current = GetForegroundWindow();
         if current != overlay {
             let Some(previous) = Destination::read(current) else {
