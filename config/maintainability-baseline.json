@@ -9,6 +9,7 @@
     "statements": 88
   },
   "frontendCoverageScope": [
+    "src/scripts/display-notice.ts",
     "src/scripts/ocr-language-tags.js",
     "src/scripts/overlay-appearance.js",
     "src/scripts/overlay-diagnostics.js",

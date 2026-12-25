@@ -75,7 +75,9 @@ export async function setupDisplayNotice(
 
   select.onclick = () => void close(true);
   dismiss.onclick = () => void close();
-  window.addEventListener("keydown", (event) => {
+  // Hiding the overlay gives the player the keyboard, and a browser leaves full
+  // screen when it sees Escape released.
+  window.addEventListener("keyup", (event) => {
     if (event.key === "Escape" && active) void close();
   });
   await bridge.event.listen("display-invalidated", () => {
