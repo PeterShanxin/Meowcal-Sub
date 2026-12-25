@@ -116,7 +116,8 @@ impl Finder {
             own.iter()
                 .chain(lanes.iter().map(|lane| &lane.region))
                 .any(|place| holds(place, x, y))
-                || windows.covers(x, y)
+                // Behind the film a window hides nothing.
+                || (windows.covers(x, y) && windows.shows(x, y))
         };
         self.motion
             .look(&frame.data, (frame.width, frame.height), ignored, now);
