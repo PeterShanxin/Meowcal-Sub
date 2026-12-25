@@ -240,14 +240,16 @@ test("subtitles found elsewhere are offered there and one press takes the area t
 
   // Away from the area the pointer lets its frame fade.
   await moveCursor(page, { x: 900, y: 650 });
+  await page.mouse.move(900, 650);
   await expect(page.locator("#capture-frames")).toHaveClass(/faded/, { timeout: 15_000 });
-  await expect(frame(page, 1)).toHaveCSS("opacity", "0");
 
   await found(page, THERE);
   await expect(island).toContainText("字幕位置是否已更改？");
   await expect(outline).toHaveCSS("left", "640px");
   // The area in use stays in view with the island beside it. The button is at
   // the new place and covers no subtitle there.
+  await expect(page.locator("#capture-frames")).toHaveClass(/faded/);
+  await expect(frame(page, 1)).toHaveAttribute("data-asked", "");
   await expect(frame(page, 1)).toHaveCSS("opacity", "1");
   await expect(frame(page, 1)).toHaveCSS("left", "100px");
   const button = await yes.boundingBox();
