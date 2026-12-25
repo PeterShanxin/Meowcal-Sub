@@ -77,7 +77,8 @@ label.list-row:has(.switch:disabled) {
   background: var(--surface-hover);
 }
 
-.acceleration-row [popover] {
+.acceleration-row [popover],
+.swap-hint {
   position: fixed;
   position-anchor: --acceleration-row;
   inset: auto;
@@ -323,4 +324,18 @@ label.list-row:has(.switch:disabled) {
 
 .shortcut-note[role="alert"] {
   font-weight: 600;
+}
+
+.shortcut-feedback {
+  grid-column: 1 / -1;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.shortcut-invalid {
+  display: none;
+}
+
+.shortcut-field:has([aria-invalid="true"]) ~ .shortcut-invalid {
+  display: block;
 }

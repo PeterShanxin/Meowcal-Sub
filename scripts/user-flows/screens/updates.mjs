@@ -17,7 +17,7 @@ import {
   tourPage,
   translated,
 } from "../app-states.mjs";
-import { fail, PENDING, repositoryRoot } from "../native-app.mjs";
+import { defaultShortcuts, fail, PENDING, repositoryRoot, shortcutStatus } from "../native-app.mjs";
 import { UPDATE } from "../sketches/updates.mjs";
 
 export { sketches } from "../sketches/updates.mjs";
@@ -395,15 +395,15 @@ export const screens = {
       version: NEW,
       identifier: PORTABLE,
       answers: {
-        get_translation_shortcuts: () => ({
-          config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
-          active: false,
-          error: "SELECT_SHORTCUT_IN_USE",
-        }),
+        get_translation_shortcuts: () =>
+          shortcutStatus(defaultShortcuts, {
+            selectError: "SELECT_SHORTCUT_IN_USE",
+            savedError: "SAVED_SHORTCUT_IN_USE",
+          }),
       },
     });
     await openSection(app, "Shortcuts");
-    await app.page.locator(".shortcut-note").scrollIntoViewIfNeeded();
+    await app.page.getByRole("alert").last().scrollIntoViewIfNeeded();
     return app.picture();
   },
 

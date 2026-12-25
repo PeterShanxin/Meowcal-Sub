@@ -13,7 +13,7 @@ import {
   SESSION,
   translated,
 } from "../app-states.mjs";
-import { fail, PENDING } from "../native-app.mjs";
+import { defaultShortcuts, fail, PENDING, shortcutStatus } from "../native-app.mjs";
 import { DESKTOP, film, LINE, overFilm, REGION } from "../scene.mjs";
 
 export { sketches } from "../sketches/daily-use.mjs";
@@ -85,15 +85,10 @@ const RUNNING = {
   feedback_preview: () => PENDING,
 };
 
-const SHORTCUTS = { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" };
-/** Another app holds Ctrl+Alt+T, so neither shortcut is registered. */
 const SHORTCUT_TAKEN = {
-  get_translation_shortcuts: () => ({
-    config: SHORTCUTS,
-    active: false,
-    error: "SAVED_SHORTCUT_IN_USE",
-  }),
-  set_translation_shortcuts: ({ config }) => ({ config, active: config.enabled, error: null }),
+  get_translation_shortcuts: () =>
+    shortcutStatus(defaultShortcuts, { savedError: "SAVED_SHORTCUT_IN_USE" }),
+  set_translation_shortcuts: ({ config }) => shortcutStatus(config),
 };
 async function shortcutSettings(c, answers) {
   const app = await dailyHome(c, { answers });
@@ -194,6 +189,14 @@ async function goesQuiet(app) {
 
 const fades = (app) => app.page.locator("#capture-frames.faded").waitFor();
 
+async function keyboardIsland(c) {
+  const app = await watching(c);
+  await fades(app);
+  await app.emit("translation-shortcut-invoked", "select");
+  await app.page.locator("#island-pair:focus").waitFor();
+  return app;
+}
+
 /** Moves the pointer. The overlay asks Windows for its place, too. */
 async function pointAt(app, { x, y }, options) {
   await app.page.evaluate(
@@ -266,6 +269,16 @@ async function misplaced(c) {
   await app.page.locator(".capture-frame[data-near]").waitFor();
   return app;
 }
+/** A minute later the app has found the subtitles of the next film. */
+async function placeFound(c) {
+  const app = await watching(c);
+  await goesQuiet(app);
+  await fades(app);
+  const region = { ...REGION, ...NEW_PLACE };
+  await app.emit("capture-area-suggestion", { kind: "movedArea", id: 1, region, read: true });
+  await islandShows(app, "suggestion");
+  return app;
+}
 const shifted = (share) => ({
   x: REGION.x + 200 + (NEW_PLACE.x - REGION.x) * share,
   y: REGION.y + 3 + (NEW_PLACE.y - REGION.y) * share,
@@ -318,13 +331,13 @@ export const screens = {
     const field = app.page.locator(".shortcut-input").last();
     await field.click();
     await field.press("Control+Alt+Y");
-    await app.page.locator(".shortcut-note").waitFor({ state: "detached" });
+    await app.page.getByRole("alert").waitFor({ state: "hidden" });
     return app.picture();
   },
   "shortcuts-off": async (c) => {
     const app = await shortcutSettings(c, SHORTCUT_TAKEN);
     await app.page.locator("input.switch").click();
-    await app.page.locator(".shortcut-note").waitFor({ state: "detached" });
+    await app.page.getByRole("alert").waitFor({ state: "hidden" });
     return app.picture();
   },
 
@@ -461,7 +474,7 @@ export const screens = {
       areas: [{ id: 1, plate: 1, origin: "drawn", ...ALMOST_ALL }],
       pins: [],
     });
-    await app.page.locator("#translation-island").waitFor({ state: "hidden" });
+    await app.page.locator("#translation-island").waitFor({ state: "visible" });
     return onFilm(c, app);
   },
   "engine-stopped": async (c) => {
@@ -483,11 +496,8 @@ export const screens = {
     return onFilm(c, app);
   },
   "island-keyboard": async (c) => {
-    const app = await watching(c);
-    await fades(app);
-    await app.page.keyboard.press("Tab");
-    await app.page.keyboard.press("Tab");
-    await app.page.locator("#translation-island button:focus-visible").waitFor();
+    const app = await keyboardIsland(c);
+    await app.page.locator("#translation-island button:focus").waitFor();
     return onFilm(c, app);
   },
   "found-frame": async (c) => {
@@ -517,7 +527,7 @@ export const screens = {
   },
   "plate-moved": async (c) => onFilm(c, await movedPlate(c)),
   "plate-keyboard": async (c) => {
-    const app = await watching(c);
+    const app = await keyboardIsland(c);
     const plate = app.page.locator(".subtitle-container:focus");
     for (let stop = 0; stop < 12 && !(await plate.count()); stop += 1)
       await app.page.keyboard.press("Tab");
@@ -582,12 +592,19 @@ export const screens = {
     return onFilm(c, app, "");
   },
   "quiet-area": async (c) => {
-    const app = await watching(c);
+    const app = await watching(c, { autoFind: true });
     await goesQuiet(app);
     await fades(app);
     await app.emit("capture-area-suggestion", { kind: "quietArea", id: 1 });
     await islandShows(app, "suggestion");
     return onFilm(c, app, "");
+  },
+  "found-place": async (c) => overNextFilm(c, await placeFound(c)),
+  redraw: async (c) => {
+    const app = await placeFound(c);
+    await click(app, "#island-redraw");
+    await app.page.locator("#area-draw:not([hidden])").waitFor();
+    return overNextFilm(c, app);
   },
   "film-moved": async (c) => overNextFilm(c, await misplaced(c)),
   "area-drag": async (c) => {
@@ -611,6 +628,21 @@ export const screens = {
     return onFilm(c, app, LINE.original, { video: null });
   },
   "screen-changed": async (c) => {
+    const app = await watching(c, {
+      answers: {
+        set_display_notice: () => ({
+          deviceId: "display-1",
+          bounds: { x: 0, y: 0, ...DESKTOP },
+          scaleFactor: 1,
+        }),
+      },
+    });
+    await app.emit("overlay-visibility", false);
+    await app.emit("display-invalidated", DISPLAY_CHANGED);
+    await app.page.locator("#display-notice button:enabled").first().waitFor();
+    return onFilm(c, app);
+  },
+  "screen-changed-home": async (c) => {
     const app = await dailyHome(c, { answers: RUNNING });
     await app.listens("display-invalidated");
     await app.emit("display-invalidated", DISPLAY_CHANGED);

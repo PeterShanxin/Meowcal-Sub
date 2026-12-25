@@ -231,7 +231,7 @@ test("guided engine setup has one install action and no infrastructure choices",
   await page.getByRole("option", { name: "Japanese", exact: true }).click();
   await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByRole("heading", { name: "Review the downloads" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Downloads" })).toContainText("Translation model");
+  await expect(page.getByRole("list", { name: "Downloads" })).toContainText("AI translation model");
   const consent = page.getByRole("checkbox", { name: /I agree to the model license/ });
   await expect(consent).not.toBeChecked();
   await expect(page.getByText(/Not affiliated with/)).toBeVisible();

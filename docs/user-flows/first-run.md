@@ -39,8 +39,8 @@ flowchart TB
     verify["Checking the download"]
     engine_check["Trying the engine"]
     engine_measure["Testing the speed"]
-    all_done["All done, still working"]
-    ready["Ready to watch"]
+    all_done["The last checks"]
+    ready["Setup is done"]
     waiting_data["The download stalls"]
     backup_source["Switching to the backup source"]
     pack_download["Downloading a subtitle pack"]
@@ -211,24 +211,24 @@ flowchart TB
 | `store` | Microsoft Store | 微软商店 | mockup | The Store version has no SmartScreen warning and no installer pages. New versions arrive after certification. |
 | `portable` | Portable ZIP | 便携版 ZIP | mockup | The user extracts the ZIP and opens Meowcal Sub.exe. SmartScreen can stop it too. |
 | `welcome` | Welcome | 欢迎 | app | Setup says what it will do. Home stays hidden until setup is complete. |
-| `languages` | Languages, as first shown | 语言，刚打开时 | app | The translation language starts as the Windows language. The original language is empty, and Continue waits until the user picks it. |
+| `languages` | Languages, as first shown | 语言，刚打开时 | app | The translation language starts as the Windows language. The original language is an empty slot with a dashed frame. Until the user picks it, Continue says so, and pressing it moves there. |
 | `language-list` | Picking the original language | 选原字幕语言 | app | 22 languages. Search also matches Chinese names. |
-| `downloads` | What will be downloaded | 要下载什么 | app | Install stays disabled until the user agrees to the model terms. |
+| `downloads` | What will be downloaded | 要下载什么 | app | Each row says what the download is for. Until the user agrees to the model terms, Install says so, and pressing it moves to the box to tick. |
 | `settings-unavailable` | Settings cannot be read | 读不到设置 | app | The only way on is Try again. Cancel closes the app. |
 | `core-missing` | An antivirus removed Core | 内核被杀毒软件删了 | app | Core also supplies the languages, so Setup finds this at once and tells the user to install the app again. Try again cannot bring the file back. |
 | `closed` | The app closes | 应用直接退出 | none | Cancel, Cancel setup and the window’s × all close the app during first setup. Downloaded data stays. The next start opens Welcome again. |
-| `terms` | Model terms opened | 展开模型条款 | app | The license text is in English and scrolls inside the page. |
+| `terms` | Model terms opened | 展开模型条款 | app | A short summary comes first. The full license text below it is in English and scrolls inside the page. |
 | `packs` | Extra subtitle packs opened | 展开额外字幕包 | app | Packs for languages that the built-in reader cannot read. |
 | `pack-needed` | The chosen language needs a pack | 选的语言需要字幕包 | app | For Russian, Thai, Korean and some others, the pack is ticked in advance. |
 | `snapdragon` | Snapdragon PC | 骁龙电脑 | app | An NPU download is added to the list. Translation works without it. |
-| `engine` | Unpacking the engine | 解压引擎 | app | The engine ships with the app, so nothing is downloaded yet. |
+| `engine` | Unpacking the engine | 解压引擎 | app | The engine ships with the app, so nothing is downloaded yet. One bar above the list covers the whole installation. |
 | `model` | Downloading the model | 下载模型 | app | 1.13 GB. This is the longest wait of the first run. |
 | `verify` | Checking the download | 校验下载 | app | Core compares the whole file with its published checksum. |
 | `engine-check` | Trying the engine | 试运行引擎 | app | Core loads the model for the first time. |
 | `engine-measure` | Testing the speed | 测速 | app | Core tries the processor and the graphics card, keeps the faster one, and saves the result. It takes 45 seconds at most. |
-| `all-done` | All done, still working | 全部完成，但还没结束 | app | Every row says Done while the app starts the engine and runs a sample translation. Nothing on the page says so. |
-| `ready` | Ready to watch | 可以开始观看了 | app | Shows a sample translated on this PC, and asks to share usage statistics. |
-| `waiting-data` | The download stalls | 下载卡住 | app | No data has arrived for a while. The percentage goes away. |
+| `all-done` | The last checks | 最后的检查 | app | Every row says Done while the app starts the engine and runs a sample translation. The bar is not full yet and says what is being done. |
+| `ready` | Setup is done | 安装完成 | app | Says the next step: open the video and draw a box around its subtitles. Shows a sample translated on this PC, and asks to share usage statistics. |
+| `waiting-data` | The download stalls | 下载卡住 | app | No data has arrived for a while. The line above the bar says that it is waiting, and the bar stays where it is. |
 | `backup-source` | Switching to the backup source | 换备用下载源 | app | Hugging Face cannot be reached or is much slower, so Core uses ModelScope. |
 | `pack-download` | Downloading a subtitle pack | 下载字幕包 | app | Packs come after the model. |
 | `npu-skipped` | NPU acceleration unavailable | NPU 加速装不上 | app | The model is already installed. Setup goes on without the NPU files. |
@@ -240,7 +240,7 @@ flowchart TB
 | `pack-failed` | A subtitle pack fails | 字幕包下载失败 | app | The model is already installed. The user can retry or skip this pack. |
 | `engine-failed` | The engine does not start | 引擎启动不了 | app | The engine answered during the installation, but does not start again. If it already fails during the installation, the page shows only the general sentence. |
 | `sample-failed` | The sample translation fails | 示例翻译失败 | app | The engine runs but returns no usable translation. |
-| `home` | Home | 首页 | app | The first screen after setup. It offers both ways to start: draw an area, or try automatic finding. |
+| `home` | Home | 首页 | app | The first screen after setup. Until an area is chosen, it repeats the next step from Setup, unless automatic finding is on. It offers both ways to start: draw an area, or try automatic finding. |
 | `tour-find-1` | Finding tour, page 1: automatic finding | 自动找字幕介绍，第 1 页 | app | Opens the first time the user asks for automatic finding, or by itself after the areas tour, once. Later the link goes straight to the setting. |
 | `tour-find-2` | Finding tour, page 2: wrong guesses | 自动找字幕介绍，第 2 页：认错了会自己走 | app | Explains found areas that go away. |
 | `tour-find-3` | Finding tour, page 3: your own areas | 自动找字幕介绍，第 3 页：动过就归你 | app | Explains areas the user has changed. |

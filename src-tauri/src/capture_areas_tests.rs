@@ -17,6 +17,44 @@ fn bottom() -> CaptureRegion {
 }
 
 #[test]
+fn redraw_keeps_the_id_and_releases_only_its_own_plate() {
+    let mut set = AreaSet::default();
+    let id = set.add_drawn(bottom()).unwrap();
+    let other = set.add_drawn(rect(100, 50, 300, 60)).unwrap();
+    set.pin(id, Some((20, 30))).unwrap();
+    set.pin(other, Some((40, 50))).unwrap();
+    let target = rect(500, 300, 500, 90);
+    set.redraw(id, target).unwrap();
+    let snapshot = set.snapshot();
+    assert_eq!(snapshot.areas.len(), 2);
+    assert_eq!(snapshot.areas[0].id, id);
+    assert_eq!(snapshot.areas[0].region, target);
+    assert_eq!(snapshot.pins.len(), 1);
+    assert_eq!(snapshot.pins[0].plate, other);
+    assert_eq!(snapshot.areas[0].plate, id);
+
+    set.merge(id, other).unwrap();
+    set.redraw(id, bottom()).unwrap();
+    let shared = set.snapshot();
+    assert_eq!(shared.pins, snapshot.pins);
+    assert_eq!(shared.areas[1], snapshot.areas[1]);
+    assert_ne!(shared.areas[0].plate, other);
+}
+
+#[test]
+fn rejected_redraw_keeps_the_area_and_pin() {
+    let mut set = finding();
+    let id = set.add_drawn(bottom()).unwrap();
+    set.pin(id, Some((20, 30))).unwrap();
+    assert_eq!(set.redraw(id, bottom()), Err(AreaError::Invalid));
+    set.set_auto_find(false);
+    let before = set.snapshot();
+    assert_eq!(set.redraw(id, rect(0, 0, 5, 5)), Err(AreaError::Invalid));
+    assert_eq!(set.redraw(99, bottom()), Err(AreaError::NotFound));
+    assert_eq!(set.snapshot(), before);
+}
+
+#[test]
 fn a_new_session_starts_without_the_previous_sessions_areas() {
     let mut set = finding();
     set.add_drawn(bottom()).unwrap();
