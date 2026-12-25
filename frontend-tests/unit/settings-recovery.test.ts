@@ -103,13 +103,21 @@ it("offers to quit where the app cannot restart itself, although the page has th
   vi.stubGlobal("window", { TauriBridge: { invoke, updates: { restart } } });
 
   const reopen = reopenAction(recovery({ kind: "inUse" }));
-  expect(reopen.label).toBe("Reopen Meowcal");
-  await reopen.run();
+  expect(reopen?.label).toBe("Reopen Meowcal");
+  await reopen?.run();
   expect(restart).toHaveBeenCalledOnce();
 
   const quit = reopenAction(recovery({ kind: "inUse", canRestart: false }));
-  expect(quit.label).toBe("Quit Meowcal");
-  await quit.run();
+  expect(quit?.label).toBe("Quit Meowcal");
+  await quit?.run();
   expect(restart).toHaveBeenCalledOnce();
   expect(invoke).toHaveBeenCalledExactlyOnceWith("quit_initial_setup");
+});
+
+it("offers to reopen only when this run cannot save", () => {
+  vi.stubGlobal("window", { TauriBridge: { invoke: vi.fn() } });
+  expect(reopenAction(recovery({ kind: "inUse" }))).not.toBeNull();
+  // These runs save over the file they recovered, so Retry save can work.
+  for (const other of [null, undefined, recovery(), recovery({ kind: "defaults" })])
+    expect(reopenAction(other)).toBeNull();
 });

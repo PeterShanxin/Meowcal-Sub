@@ -111,6 +111,32 @@ test("a copy that cannot restart itself offers to quit", async ({ page }) => {
   expect(commands).not.toContain("restart");
 });
 
+test("a change in a run that cannot save offers to reopen, and does not hide later messages", async ({
+  page,
+}) => {
+  await openHome(page, { kind: "inUse", backupSavedAtMs: null, damagedFile: null });
+  await page.evaluate(() => {
+    window.TauriBridge.invoke = async (command) => {
+      if (command === "save_settings") throw "SETTINGS_NOT_SAVED: config.json is left alone";
+      return null;
+    };
+  });
+  await page.getByRole("button", { name: "Subtitle style", exact: true }).click();
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("Not saved: Background.");
+  await expect(toast.getByRole("button", { name: "Retry save" })).toHaveCount(0);
+  await toast.getByRole("button", { name: "Reopen Meowcal" }).click();
+  expect(await calls(page)).toContainEqual(["restart"]);
+
+  await toast.getByRole("button", { name: "Dismiss" }).click();
+  await expect(toast).toHaveCount(0);
+  await page.evaluate(() =>
+    document.querySelector("meowcal-app").controller.publish({ notice: "Translation stopped" }),
+  );
+  await expect(toast).toContainText("Translation stopped");
+});
+
 test("a button that fails says so", async ({ page }) => {
   await openHome(page, { kind: "restored", backupSavedAtMs: null, damagedFile: DAMAGED });
   await page.evaluate(() => {

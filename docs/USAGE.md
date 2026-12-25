@@ -462,7 +462,8 @@ startup, Home says so once, with the date of the copy it uses:
 - A file that cannot be opened, for example because another program is using it:
   the file stays unchanged and this run saves no settings. Choose **Reopen
   Meowcal** to try again. The Microsoft Store and portable versions show **Quit
-  Meowcal** instead; open the app again yourself.
+  Meowcal** instead; open the app again yourself. If you change a setting in such
+  a run, the message has the same button instead of **Retry save**.
 - A damaged file and no usable copy: the app starts with its default settings.
   **Set up again** opens Setup.
 

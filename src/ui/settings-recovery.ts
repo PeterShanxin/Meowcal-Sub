@@ -25,7 +25,7 @@ export function renderSettingsRecovery(
     document.querySelector<HTMLElement>("#home-title")?.focus();
     onClose();
   };
-  const reopen = recovery.kind === "inUse" ? reopenAction(recovery) : null;
+  const reopen = reopenAction(recovery);
   const button = (label: string, action: () => Promise<unknown>) =>
     html`<button
       type="button"

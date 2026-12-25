@@ -478,6 +478,9 @@ a first run report `null`. `canRestart` is false in the Store and portable
 builds: they leave the process plugin out, but Tauri still injects its page
 script, so the page cannot tell. While a settings file exists that could not be read
 and nothing stands in for it, the session saves nothing (`Provenance::Undecided`).
+A session on the backup of a file it could not open saves nothing either once that
+file can be read again. In both cases a failed save on Home offers to reopen the app
+instead of **Retry save**, and can be dismissed.
 
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads

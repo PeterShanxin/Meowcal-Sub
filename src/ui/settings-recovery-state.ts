@@ -21,13 +21,13 @@ export function pendingSettingsRecovery(snapshot: UiSnapshot): SettingsRecovery 
 }
 
 /** What helps when the file was in use at startup: this run cannot save, a new one may. */
-export function reopenAction({ canRestart }: Pick<SettingsRecovery, "canRestart">): {
-  label: string;
-  run: () => Promise<unknown>;
-} {
+export function reopenAction(
+  recovery: SettingsRecovery | null | undefined,
+): { label: string; run: () => Promise<unknown> } | null {
+  if (recovery?.kind !== "inUse") return null;
   // `TauriBridge.updates` exists in every native build, so it cannot decide this.
   const { updates } = window.TauriBridge;
-  return canRestart && updates
+  return recovery.canRestart && updates
     ? { label: t("Reopen Meowcal"), run: () => updates.restart() }
     : { label: t("Quit Meowcal"), run: () => window.TauriBridge.invoke("quit_initial_setup") };
 }
