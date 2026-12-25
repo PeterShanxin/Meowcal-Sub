@@ -781,8 +781,10 @@ Shared contracts have one owner before parallel decomposition begins:
   `fail_translation_preparation(requestId, message)` publishes
   `overlay-preparation-failed` only while that request still owns the slot.
   Rust hides the native overlay immediately if the renderer is stale or failure
-  delivery fails. A crop with no room for a recovery button folds the overlay via
-  `dismiss_preparation_failure(requestId)`. Home retains the original error.
+  delivery fails. Home retains the original error. If no outside position fits,
+  the island moves inside the area, preferring the upper right and avoiding
+  visible plates. Only the automatic scan filters overlay surfaces. An area's
+  own reader can see the island when the overlay is included in screen capture.
   After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
   of the current region and face under the same lock, including the session ID
   and languages for a running capture. A page that already received live visibility
