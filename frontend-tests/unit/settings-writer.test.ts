@@ -7,6 +7,41 @@ import { acceptSavedUiLanguage, getLocale, previewUiLanguage } from "../../src/i
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SettingsWriter", () => {
+  it("names a pair that the island could not save, keeps older reminders, and retries both", async () => {
+    let locked = true;
+    const invoke = vi.fn(async () => {
+      if (locked) throw "SETTINGS_NOT_SAVED: Failed to replace config.json";
+    });
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const states: SettingsSaveState[] = [];
+    const writer = new SettingsWriter((state) => states.push(state));
+    writer.noteNames(["Text size"]);
+    await writer.save(defaultSettings);
+    const pair = { ...defaultSettings, sourceLanguage: "fr-FR", targetLanguage: "de-DE" };
+    writer.pairChanged(false, { settingsRead: "ready", settings: pair });
+    await vi.waitFor(() =>
+      expect(states.at(-1)).toMatchObject({
+        kind: "error",
+        names: ["Text size", "Languages"],
+        inUse: true,
+      }),
+    );
+    expect(invoke).toHaveBeenLastCalledWith("save_settings", {
+      settings: pair,
+      preserveLanguages: true,
+    });
+    locked = false;
+    await writer.retry();
+    expect(states.at(-1)).toEqual({ kind: "idle" });
+  });
+  it("saves nothing over settings that Home has not read yet", () => {
+    const invoke = vi.fn();
+    vi.stubGlobal("window", { TauriBridge: { invoke } });
+    const writer = new SettingsWriter(() => {});
+    writer.pairChanged(false, { settingsRead: "loading", settings: defaultSettings });
+    writer.pairChanged(false, { settingsRead: "error", settings: defaultSettings });
+    expect(invoke).not.toHaveBeenCalled();
+  });
   it("keeps the latest preview during queued saves and retries a failed dedicated language write", async () => {
     let fail = true;
     const writes: string[] = [];
@@ -380,7 +415,7 @@ describe("SettingsWriter", () => {
     writer.noteEdit(defaultSettings, edited);
     await writer.save(edited, false);
     expect(states.at(-1)).toMatchObject({ names: ["Languages"] });
-    writer.discardPairEdit();
+    writer.pairChanged(true, { settingsRead: "ready", settings: edited });
     expect(states.at(-1)).toEqual({ kind: "idle" });
   });
 

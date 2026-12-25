@@ -97,7 +97,9 @@ export class AppController {
     this.publish({ busy: "loading", error: null });
     const browserMode = window.TauriBridge.isBrowserMode();
     const packs = this.safeInvoke<string[]>("get_ocr_languages", []);
-    const pair = await this.sessionStatus.listenPair(this.settingsWriter.discardPairEdit);
+    const pair = await this.sessionStatus.listenPair((saved) =>
+      this.settingsWriter.pairChanged(saved, this.snapshot),
+    );
     if (!this.listeners.add(pair.unlisten)) return;
     const [settings, languages, engine, region, running] = await Promise.all([
       this.safeInvoke<Partial<AppSettings> | null>("get_settings", null),

@@ -1071,8 +1071,8 @@
         "zh": "在翻译岛上换语言"
       },
       "note": {
-        "en": "A pick applies at once and is saved for Home too. The last subtitle disappears until the next one is read. If the new pair cannot be saved, the translation stops.",
-        "zh": "选了马上换，首页也会一起记住。旧的译文会消失，等读到下一句再出来。新语言要是存不下来，翻译就断了。"
+        "en": "A pick applies at once and is saved for Home too. The last subtitle disappears until the next one is read. If the new pair cannot be saved, the translation goes on and Home says so.",
+        "zh": "选了马上换，首页也会一起记住。旧的译文会消失，等读到下一句再出来。新语言要是存不下来，翻译照样继续，首页会提醒。"
       },
       "shot": "app",
       "code": ["src/scripts/island-language-picker.ts", "src-tauri/src/session_languages.rs"]

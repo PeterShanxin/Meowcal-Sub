@@ -2,7 +2,7 @@
 use crate::active_session::{ActiveSession, StartedSession};
 use crate::app_state::AppState;
 use crate::config::{save_config, AppConfig};
-use crate::config_save::update_live;
+use crate::config_save::apply_live;
 use crate::language_catalog::{self, Catalog, Language};
 use crate::ocr::ReaderPlan;
 use crate::overlay::preparation::Preparation;
@@ -22,6 +22,15 @@ pub enum LanguageChangeError {
     LanguageNotifyFailed(String),
 }
 use LanguageChangeError::*;
+
+/// What `session-languages-changed` carries.
+#[derive(Serialize)]
+struct LanguagesChanged<'a> {
+    #[serde(flatten)]
+    session: &'a StartedSession,
+    /// False while the new pair is in use but not in the settings file.
+    saved: bool,
+}
 
 fn running<'a>(
     pending: &'a Preparation,
@@ -150,7 +159,7 @@ fn persist_pair(
     target: String,
     persist: impl FnOnce(&AppConfig) -> Result<(), String>,
 ) -> Result<(), String> {
-    update_live(
+    apply_live(
         config,
         |next| {
             next.source_language = source;
@@ -158,7 +167,7 @@ fn persist_pair(
         },
         persist,
     )
-    .map(|_| ())
+    .1
 }
 
 #[tauri::command]
@@ -201,15 +210,17 @@ pub async fn change_translation_languages(
             return Err(SessionChanged);
         }
         let saving = app.clone();
-        tauri::async_runtime::spawn_blocking(move || {
+        let written = tauri::async_runtime::spawn_blocking(move || {
             let state = saving.state::<AppState>();
             persist_pair(&state.config, source_language, target_language, |next| {
                 save_config(&saving, next)
             })
         })
         .await
-        .map_err(|e| LanguageSaveFailed(e.to_string()))?
-        .map_err(LanguageSaveFailed)?;
+        .map_err(|e| LanguageSaveFailed(e.to_string()))?;
+        if let Err(error) = &written {
+            tracing::warn!("The new languages are in use for this run but not saved: {error}");
+        }
         let active = ActiveSession::new(
             state.pipeline_clock.begin_session(),
             previous.request_id,
@@ -217,7 +228,11 @@ pub async fn change_translation_languages(
             ocr.status.clone(),
         );
         let session = active.info();
-        app.emit("session-languages-changed", &session)
+        let changed = LanguagesChanged {
+            session: &session,
+            saved: written.is_ok(),
+        };
+        app.emit("session-languages-changed", &changed)
             .map_err(|e| LanguageNotifyFailed(e.to_string()))?;
         *pending = Preparation::Running(active);
         crate::capture_loop::launch(

@@ -651,14 +651,16 @@ Shared contracts have one owner before parallel decomposition begins:
   submit settings but cannot invent defaults, migrations, or readiness rules.
   Live read-modify-write saves hold the `AppState.config` lock through the
   durable write and publication, on blocking workers. The settings form, the
-  selected area and the last session's areas use `config_save::apply_live`: they
-  stay in effect for this run when the file cannot be written. `save_settings`
+  selected area, the last session's areas and a language change on the island use
+  `config_save::apply_live`: they stay in effect for this run when the file
+  cannot be written. `save_settings`
   then reports `SETTINGS_NOT_SAVED`, Home names the edits that are not in the
   file, and a start goes on. Other saves use `config_save::update_live`, which
   publishes only what was written. Every save writes the whole config, so Home
-  drops its reminder when the overlay reports `overlay-edit-saved` or a new
-  language pair. Capture state is published before releasing the lock so a
-  settings save reads the committed selection.
+  drops its reminder when the overlay reports `overlay-edit-saved` or a saved
+  language pair. After a pair that was not saved, Home saves the settings again, so
+  a second failure names the languages too. Capture state is published before
+  releasing the lock so a settings save reads the committed selection.
 - Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
   adds its `updates` surface in the main window. A command or event
@@ -872,7 +874,8 @@ Shared contracts have one owner before parallel decomposition begins:
   session ID and opens the exact recognizer before stopping capture. After the
   old task exits, it persists both languages under the config lock and announces
   `session-languages-changed` before starting a fresh capture loop on the same
-  monitor. The replacement uses the settings captured at Start, changing only
+  monitor. If the file cannot be written, the event says `saved: false` and the
+  translation goes on. The replacement uses the settings captured at Start, changing only
   its language pair. The picker only chooses languages; readers are installed in Settings.
   Update handoff and display queries wait for the lifecycle transition to finish.
   The new ID, translator, queue and context retire earlier lines. Core
