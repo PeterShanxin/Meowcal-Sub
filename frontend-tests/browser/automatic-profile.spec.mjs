@@ -100,7 +100,7 @@ test("a saved GPU choice never overrides the reported CPU or fills in a missing 
   await page.evaluate(() =>
     document.querySelector("meowcal-app").controller.publish({ running: true }),
   );
-  await expect(row).toHaveText("Saved choice: GPU");
+  await expect(row).toHaveText("Stop translation to change acceleration settings.");
   await expect(alert).toContainText("Translation is running.");
   await page.evaluate(() => {
     document.querySelector("meowcal-app").controller.publish({ running: false });
@@ -121,7 +121,7 @@ for (const failStart of [false, true]) {
     await page.getByRole("button", { name: "Download and translate" }).click();
     const alert = page.locator(".toast.error");
     if (failStart) {
-      await expect(alert).toContainText("The display changed.");
+      await expect(alert).toContainText("The subtitle area is unavailable.");
       await expect(alert).not.toContainText("download failed");
     } else {
       await expect(alert).toContainText("Acceleration download failed.");
