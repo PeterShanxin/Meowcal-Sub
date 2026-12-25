@@ -20,6 +20,9 @@ import {
 
 export type { UpdateCheckIntent } from "./update-state";
 
+/** The native tick comes once a minute, so a longer gap is no ordinary delay. */
+const MISSED_TICKS_MS = 2 * 60_000;
+
 class UpdateCheckTimeout extends Error {}
 class UpdateCheckCancelled extends Error {}
 
@@ -165,6 +168,7 @@ export class UpdateController {
         throw new UpdateCheckCancelled();
       }
       attempt.answered = true;
+      this.unanswered.count = 0;
       this.failed = false;
       this.replacePending(update);
       this.remembered = false;
@@ -237,8 +241,10 @@ export class UpdateController {
       return null;
     if (!shouldCheckForUpdatesAutomatically(settings, clock())) return null;
     const { count, atMs } = this.unanswered;
-    const waited = clock() - atMs;
-    if (count > 0 && waited >= 0 && waited < updateRetryDelayMs(count)) return null;
+    const late = count > 0 ? clock() - atMs - updateRetryDelayMs(count) : 0;
+    if (late < 0 && clock() >= atMs) return null;
+    // Ticks were missed, so the PC slept. Its network may need a moment again.
+    if (late > MISSED_TICKS_MS) this.unanswered.count = 0;
     return this.runAutomatic(clock);
   }
 
@@ -247,9 +253,9 @@ export class UpdateController {
     const attempt = this.inFlightCheck;
     await checking;
     if (this.disposed || !attempt || attempt.cancelled) return null;
-    const count = attempt.answered ? 0 : this.unanswered.count + 1;
-    this.unanswered = { count, atMs: clock() };
-    return attempt.answered ? clock() : null;
+    if (attempt.answered) return clock();
+    this.unanswered = { count: this.unanswered.count + 1, atMs: clock() };
+    return null;
   }
 
   /** The Store installs its own updates, and a portable copy downloads its ZIP in the browser. */

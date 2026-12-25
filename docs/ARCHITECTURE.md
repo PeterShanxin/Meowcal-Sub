@@ -760,7 +760,8 @@ Shared contracts have one owner before parallel decomposition begins:
   the tray). The first tick after sleep uses wall time. A check that a
   source answered, also a manual one, starts the next 24-hour wait. An automatic
   check that no source answered is tried again after 30 seconds, then 5, 15 and
-  60 minutes, and every hour after that until one answers.
+  60 minutes, and every hour after that until one answers. After sleep the waits
+  start over.
   Turning checks off cancels the automatic request and discards late results.
   Checks never replace a live offer, an installation or a failed install.
   A later check that succeeds replaces a failed one.

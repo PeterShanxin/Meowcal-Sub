@@ -376,6 +376,31 @@ describe("update check deadline", () => {
     expect((await nextCheck()).waited).toBe(0);
   });
 
+  it.each([
+    ["the PC slept", (now: number) => now + 8 * 3_600_000, false],
+    ["a manual check was answered", (now: number) => now, true],
+  ])("starts with the short wait again after %s", async (_name, later, manual) => {
+    let now = 1_700_000_000_000;
+    const check = vi.fn().mockRejectedValue(new Error("network"));
+    const { controller } = harness(check);
+    const due = { lastUpdateCheckTimeMs: now - 86_400_000 };
+    for (const minutes of [0, 1, 5, 15]) {
+      now += minutes * 60_000;
+      await controller.checkAutomatic(due, () => now);
+    }
+    expect(check).toHaveBeenCalledTimes(4);
+    if (manual) {
+      check.mockResolvedValueOnce(null);
+      await controller.check("manual");
+    }
+    check.mockClear();
+    now = later(now);
+    await controller.checkAutomatic(due, () => now);
+    now += 60_000;
+    await controller.checkAutomatic(due, () => now);
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
   it("does not record cancelled automatic checks as completed", async () => {
     const { controller } = harness(vi.fn(() => new Promise(() => {})));
     const checking = controller.checkAutomatic({});
