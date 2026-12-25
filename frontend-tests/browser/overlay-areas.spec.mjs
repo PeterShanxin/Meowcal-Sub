@@ -238,6 +238,9 @@ test("subtitles found elsewhere are offered there and one press takes the area t
   await expect(yes).toBeHidden();
   await expect(outline).toBeHidden();
 
+  // Away from the area the pointer lets its frame fade.
+  await moveCursor(page, { x: 900, y: 650 });
+  await expect(frame(page, 1)).not.toHaveAttribute("data-near", "");
   await page.evaluate(() => document.getElementById("capture-frames").classList.add("faded"));
   await expect(frame(page, 1)).toHaveCSS("opacity", "0");
 
