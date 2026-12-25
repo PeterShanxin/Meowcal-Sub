@@ -242,6 +242,8 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    a line or a clear when the reading rules below allow it.
 5. **Stop.** Stop, an area edit that moves an area's pixels, or display loss invalidates the session or
    translation generation; see `session_lifecycle.rs` and `display_session.rs`.
+   After a display loss, a new selection or start waits for the lost session to end
+   (`AppState::running_unless_lost`), and a selection takes the notice away.
 
 On confirm or cancel, `entries/selector.ts` waits for the bars' exit animations
 to finish or cancel, with a one-second limit for stalled animations. Reduced

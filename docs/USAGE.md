@@ -413,8 +413,8 @@ same screen, bounds, and scaling are still present and Home is on that screen.
 screen and its scaling is the same.
 
 **Unreleased.** A message over the video explains why translation stopped.
-Choose **Select area** to draw a new area on that screen. Close the message
-with **×** or wait 10 seconds. Home also shows the reason.
+Choose **Select area**, or press your select shortcut, to draw a new area on that
+screen. Close the message with **×** or wait 10 seconds. Home also shows the reason.
 
 ## App language
 
