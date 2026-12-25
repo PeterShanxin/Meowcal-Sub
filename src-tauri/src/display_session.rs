@@ -55,7 +55,7 @@ pub async fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext
     let current = display_monitor::current(app)?;
     let running = state.settled_running().await;
     let region = lock_or_recover(&state.capture).visible_region(&current, running, &monitors);
-    let last_areas = crate::saved_areas::SavedAreas::of_settings(&lock_or_recover(&state.config))
+    let last_areas = saved_areas(state)
         .is_some_and(|saved| saved.monitor == current && saved.monitor.is_present(&monitors));
     Ok(DisplayContext {
         multiple_displays: monitors.len() > 1,
@@ -63,6 +63,11 @@ pub async fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext
         last_areas,
         capture_border: crate::capture::border_shown(),
     })
+}
+
+fn saved_areas(state: &AppState) -> Option<crate::saved_areas::SavedAreas> {
+    let selected = state.current_capture_selection();
+    crate::saved_areas::SavedAreas::available(&lock_or_recover(&state.config), selected)
 }
 
 pub async fn region_for_action(
@@ -97,9 +102,7 @@ pub async fn get_translation_shortcut_target(
     }
     state.startup_gate.wait_until_ready().await?;
     let monitor = display_monitor::under_cursor(&app)?;
-    let has_saved_area =
-        crate::saved_areas::SavedAreas::of_settings(&lock_or_recover(&state.config))
-            .is_some_and(|saved| saved.monitor == monitor);
+    let has_saved_area = saved_areas(&state).is_some_and(|saved| saved.monitor == monitor);
     Ok(ShortcutTarget {
         monitor,
         has_saved_area,
@@ -119,13 +122,8 @@ pub fn for_start(
         None => display_monitor::current(app)?,
     };
     let monitors = display_monitor::available(app)?;
-    let (find_subtitles, saved) = {
-        let config = lock_or_recover(&state.config);
-        (
-            config.find_subtitles,
-            crate::saved_areas::SavedAreas::of_settings(&config),
-        )
-    };
+    let find_subtitles = lock_or_recover(&state.config).find_subtitles;
+    let saved = saved_areas(state);
     // A start that does not say, such as the shortcut, follows the setting.
     let areas = areas.unwrap_or(if find_subtitles {
         StartAreas::Find
@@ -264,17 +262,16 @@ pub async fn set_region(
             return Err(TargetError::ExpiredSelection.to_string());
         }
     };
-    persist(app, &selection).await.inspect_err(|_| {
-        tracing::warn!("Area selection failed: persist settings");
-    })
+    keep(app, &selection).await
 }
 
-async fn persist(app: &AppHandle, selection: &CaptureSelection) -> Result<(), String> {
+/// Use the area now, and in later runs once it is on disk.
+async fn keep(app: &AppHandle, selection: &CaptureSelection) -> Result<(), String> {
     let app = app.clone();
     let selection = selection.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        crate::config_save::update_live(
+        let (_, written) = crate::config_save::apply_live(
             &state.config,
             |config| {
                 config.last_capture_region = Some(selection.region);
@@ -282,15 +279,16 @@ async fn persist(app: &AppHandle, selection: &CaptureSelection) -> Result<(), St
                 config.last_capture_monitor = Some(selection.monitor.clone());
             },
             |config| {
-                crate::config::save_config(&app, config)?;
                 state.set_capture_selection(selection.clone());
-                Ok(())
+                crate::config::save_config(&app, config)
             },
-        )
-        .map(|_| ())
+        );
+        if let Err(error) = written {
+            tracing::warn!(%error, "The selected area is in use but was not saved");
+        }
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }
 
 /// Independent from OCR/inference awaits, so a lost display cannot leave a

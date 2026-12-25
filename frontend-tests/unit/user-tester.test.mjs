@@ -414,15 +414,33 @@ describe("the areas of a session", () => {
     for (let count = 1; count < 6; count += 1) areas.edit({ kind: "add", region: other });
     refuses({ kind: "add", region: other }, "AREA_LIMIT");
   });
-  it("ask once about the user's area after 90 quiet seconds", () => {
+  it("ask once about one of the user's areas after 90 quiet seconds", () => {
     const areas = begin();
-    expect(areas.pass(45, [1]).question).toBeNull();
-    expect(areas.pass(45, []).question).toBeNull();
+    areas.edit({ kind: "add", region: other });
+    expect(areas.pass(45, [1, 2]).question).toBeNull();
+    expect(areas.pass(45, [2]).question).toBeNull();
     expect(areas.hidden()).toBeDefined();
-    expect(areas.pass(45, []).question).toEqual({ kind: "quietArea", id: 1 });
-    expect(areas.pass(45, []).question).toBeNull();
-    areas.edit({ kind: "adjust", id: 1, region: other });
+    expect(areas.pass(45, [2]).question).toEqual({ kind: "quietArea", id: 1 });
+    expect(areas.pass(45, [2]).question).toBeNull();
+    areas.edit({ kind: "adjust", id: 1, region: { ...other, y: other.y + 80 } });
     expect(areas.hidden()).toBeUndefined();
+  });
+  it("offer the user's only area the place of the lines once, and never its removal", () => {
+    const areas = begin();
+    areas.pass(45, []);
+    expect(areas.moved(other)).toBeNull();
+    expect(areas.pass(45, []).question).toBeNull();
+    expect(areas.moved(other)).toEqual({ kind: "movedArea", id: 1, region: other, read: false });
+    expect(areas.moved(other)).toBeNull();
+    areas.edit({ kind: "redraw", id: 1, region: other });
+    expect(areas.list).toMatchObject([other]);
+    expect(areas.hidden()).toBeUndefined();
+  });
+  it("redraws a drawn area and releases its pinned translation", () => {
+    const areas = begin();
+    areas.edit({ kind: "pin", plate: 1, x: 10, y: 20 });
+    areas.edit({ kind: "redraw", id: 1, region: other });
+    expect(areas.snapshot()).toMatchObject({ areas: [{ id: 1, ...other }], pins: [] });
   });
   it("that the app found go by themselves, and stay away where the user removed one", () => {
     const areas = new SubtitleAreas();
@@ -522,6 +540,7 @@ describe("the native stand-in", () => {
       frontend: { catalog: [{ tag: "ko", readers: [reader] }], sampleTranslations: {} },
       settings: {
         sourceLanguage: "ja",
+        suggestNewPlace: true,
         targetLanguage: "zh-CN",
         translation: { localEngine: {} },
       },
@@ -715,7 +734,7 @@ describe("the native stand-in", () => {
     expect(last(events, "capture-area-suggestion")).toBeUndefined();
     await native.wait();
     await native.afterWait();
-    expect(last(events, "capture-area-suggestion")).toEqual({ kind: "quietArea", id: 1 });
+    expect(last(events, "capture-area-suggestion")).toMatchObject({ kind: "movedArea", id: 1 });
     const [x, y, right, bottom] = boxAround(native.place());
     const region = { x, y, width: right - x, height: bottom - y };
     await edit({ kind: "add", region });

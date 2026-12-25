@@ -27,6 +27,7 @@ export function settingsActions(controller: AppController, host: SettingsHost): 
     onTranslateAllOcrText: (enabled) => void controller.setTranslateAllOcrText(enabled),
     onFindSubtitles: (enabled) => void controller.updatePreference("findSubtitles", enabled),
     onAutoAreaLimit: (limit) => void controller.updatePreference("autoAreaLimit", limit),
+    onSuggestNewPlace: (enabled) => void controller.updatePreference("suggestNewPlace", enabled),
     onShowTour: (event) => host.showTour(event),
     onAutomatic: (action) => void controller.automatic.run(action),
     onRepair: () => host.openRepair(),
@@ -36,7 +37,7 @@ export function settingsActions(controller: AppController, host: SettingsHost): 
     onDiagnostics: (showDiagnostics) => void controller.updateOverlay({ showDiagnostics }),
     onCheckUpdates: () => void controller.checkForUpdates(),
     onInstallUpdate: () => void controller.installUpdate(),
-    onCpuOnly: (enabled) => void controller.setCpuOnly(enabled),
+    onCpuOnly: (enabled) => void controller.setRecognition({ cpuOnly: enabled }),
     onAppearance: (appearance) => {
       void controller.updatePreference("appearance", appearance);
       void window.TauriBridge.event.emit(APPEARANCE_EVENT, appearance);

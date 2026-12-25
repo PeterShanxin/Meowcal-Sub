@@ -111,6 +111,13 @@ export async function openOverlay(
               origin: "drawn",
               plate: this.nextId++,
             });
+          if (edit.kind === "redraw") {
+            const area = next.areas.find((a) => a.id === edit.id);
+            Object.assign(area, edit.region);
+            if (next.areas.some((a) => a !== area && a.plate === area.plate))
+              area.plate = this.nextId++;
+            else next.pins = next.pins.filter((pin) => pin.plate !== area.plate);
+          }
           if (edit.kind === "adjust")
             Object.assign(
               next.areas.find((a) => a.id === edit.id),
@@ -152,6 +159,10 @@ export async function openOverlay(
         core: {
           async invoke(command, args) {
             window.overlayTest.calls.push({ command, args });
+            if (command === "set_display_notice") {
+              if (!args.visible) return window.hideNotice?.();
+              return window.noticeMonitor ? window.noticeMonitor() : monitor;
+            }
             if (command === "get_capture_areas")
               return structuredClone(window.overlayTest.snapshot);
             if (command === "edit_capture_areas") return window.overlayTest.edit(args.edit);

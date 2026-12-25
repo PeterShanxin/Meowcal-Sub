@@ -29,6 +29,10 @@ pub enum AreaEdit {
         id: AreaId,
         region: CaptureRegion,
     },
+    Redraw {
+        id: AreaId,
+        region: CaptureRegion,
+    },
     Remove {
         id: AreaId,
     },
@@ -66,11 +70,36 @@ pub enum AreaSuggestion {
     RepeatedDelete { region: CaptureRegion },
     /// An area the user drew has shown no subtitles for a long time.
     QuietArea { id: AreaId },
+    /// The subtitles the user's only area no longer has are at `region`.
+    /// `read` is false when that area never had one.
+    MovedArea {
+        id: AreaId,
+        region: CaptureRegion,
+        read: bool,
+    },
 }
 
 pub(crate) fn suggest(app: &AppHandle, suggestion: AreaSuggestion) {
-    if let Err(error) = app.emit_to("overlay", "capture-area-suggestion", suggestion) {
+    #[derive(Clone, Serialize)]
+    struct Prompt {
+        #[serde(rename = "sessionId")]
+        session_id: u64,
+        #[serde(flatten)]
+        suggestion: AreaSuggestion,
+    }
+    let prompt = Prompt {
+        session_id: app.state::<AppState>().pipeline_clock.current_session(),
+        suggestion,
+    };
+    if let Err(error) = app.emit_to("overlay", "capture-area-suggestion", prompt) {
         warn!(%error, "Could not send the area suggestion");
+    }
+}
+
+/// Take back the offer of a new place, once the user turned the alerts off.
+pub(crate) fn withdraw(app: &AppHandle) {
+    if let Err(error) = app.emit_to("overlay", "moved-area-withdrawn", ()) {
+        warn!(%error, "Could not withdraw the area suggestion");
     }
 }
 
@@ -152,6 +181,7 @@ fn apply(
     match edit {
         AreaEdit::Add { region } => areas.add_drawn(inside(region)?).map(|_| None),
         AreaEdit::Adjust { id, region } => areas.adjust(id, inside(region)?).map(|()| None),
+        AreaEdit::Redraw { id, region } => areas.redraw(id, inside(region)?).map(|()| None),
         AreaEdit::Remove { id } => areas.remove(id, now).map(|removal| {
             removal.repeated.then_some(AreaSuggestion::RepeatedDelete {
                 region: removal.region,
@@ -182,21 +212,23 @@ pub(crate) async fn remember(app: &AppHandle, anchor: &CaptureSelection, snapsho
     let saving = tauri::async_runtime::spawn_blocking(move || {
         let state = saver.state::<AppState>();
         if lock_or_recover(&state.config).last_areas.as_ref() == Some(&saved) {
-            return Ok(false);
+            return false;
         }
-        crate::config_save::update_live(
+        let (_, written) = crate::config_save::apply_live(
             &state.config,
             |config| config.last_areas = Some(saved.clone()),
             |config| crate::config::save_config(&saver, config),
-        )
-        .map(|_| true)
+        );
+        if let Err(error) = written {
+            warn!(%error, "Could not save the subtitle areas");
+        }
+        true
     })
     .await;
     match saving {
-        // Home offers the saved areas, and may be open while this is saved.
-        Ok(Ok(true)) => drop(app.emit("display-context-changed", ())),
-        Ok(Ok(false)) => {}
-        Ok(Err(error)) => warn!(%error, "Could not save the subtitle areas"),
+        // Home offers these areas, and may be open while this is saved.
+        Ok(true) => drop(app.emit("display-context-changed", ())),
+        Ok(false) => {}
         Err(error) => warn!(%error, "Could not save the subtitle areas"),
     }
 }

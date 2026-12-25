@@ -328,23 +328,37 @@ test("a failed GitHub download installs the same version from the mirror", async
       mirrorCheck,
       downloadFrom("mirror"),
       { command: "install_update", source: "mirror", packageRid: 107 },
+      { command: "close", source: "mirror" },
       { command: "close", source: "github" },
     ],
   });
 });
 
-test("a failed mirror download after a failed GitHub download reports the mirror's error", async ({
+test("when both downloads fail, the next try starts at the mirror and then asks GitHub", async ({
   page,
 }) => {
   await installUpdaterStub(page, { github: "downloadFails", mirror: "downloadFails" });
-  const outcome = await checkAndInstall(page);
-  expect(outcome.error).toBe("Could not download the update from mirror.");
+  const outcome = await page.evaluate(async () => {
+    const update = await window.TauriBridge.updates.check({ timeout: 8_000 });
+    const errors = [];
+    for (let attempt = 0; attempt < 2; attempt += 1)
+      await update.install(() => {}).catch((error) => errors.push(error.message));
+    await update.close();
+    return { errors, calls: window.updateCalls };
+  });
+  expect(outcome.errors).toEqual([
+    "Could not download the update from mirror.",
+    "Could not download the update from github.",
+  ]);
   expect(outcome.calls).toEqual([
     githubCheck,
     downloadFrom("github"),
     mirrorCheck,
     downloadFrom("mirror"),
+    downloadFrom("mirror"),
+    downloadFrom("github"),
     { command: "close", source: "mirror" },
+    { command: "close", source: "github" },
   ]);
 });
 

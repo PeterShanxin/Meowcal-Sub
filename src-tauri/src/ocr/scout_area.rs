@@ -69,3 +69,22 @@ pub(super) fn usual_place(track: &Track, width: f32, height: f32) -> bool {
         && track.widest <= USUAL_WIDTH * width
         && track.line_height / height >= 0.02
 }
+
+/// Whether the lines of a track are set the way subtitles are: up to three at
+/// a time, around one middle and on one row. A list or a caption keeps a left
+/// edge instead, and credits that roll by do not keep a row.
+pub(super) fn set_as_subtitles(track: &Track) -> bool {
+    let spread = |place: fn(&[f32; 4]) -> f32| {
+        let places = track.spans.iter().map(|(_, span)| place(span));
+        places.clone().fold(f32::MIN, f32::max) - places.fold(f32::MAX, f32::min)
+    };
+    let line = track.line_height;
+    // A second line moves the top edge or the bottom one, never both.
+    let same_row = spread(|span| span[2]).min(spread(|span| span[3])) <= 0.75 * line;
+    let same_middle = spread(|span| (span[0] + span[1]) / 2.0) <= line;
+    track.max_lines <= 3
+        && track.own_middle().is_some()
+        && track.spans.len() > 1
+        && same_row
+        && same_middle
+}

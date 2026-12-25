@@ -42,6 +42,8 @@ pub async fn install_ocr_language(
 pub struct LocalEngineStatus {
     pub cli_available: bool,
     pub service_running: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub acceleration: Option<String>,
     pub service_url: Option<String>,
     pub models: Vec<String>,
     /// Model configured in settings (None = Auto).
@@ -59,6 +61,7 @@ fn local_engine_status_from_snapshot(snapshot: EngineStatusSnapshot) -> LocalEng
     LocalEngineStatus {
         cli_available: snapshot.cli_available,
         service_running: snapshot.service_running,
+        acceleration: snapshot.acceleration,
         service_url: snapshot.service_url,
         models: snapshot.models,
         configured_model: snapshot.configured_model,

@@ -5,11 +5,13 @@ import { customElement, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
-import { describeError, type MessageAction, type MessagePresentation } from "./error-copy";
+import { runMessageAction } from "./message-action";
+import { describeError } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
 import { dismissalKey } from "./recognition";
+import { toastMessage } from "./toast-message";
 import { FIND_SETTING_SELECTOR } from "./find-subtitles-settings";
 import { settingsActions } from "./settings-actions";
 import { renderAccelerationOffer } from "./acceleration-offer";
@@ -65,6 +67,7 @@ export class MeowcalApp extends LitElement {
     },
     undefined,
     () => this.openRepair(),
+    () => void runMessageAction(this, this.controller, () => this.openRepair()),
   );
   private focusRefresh = () => void this.controller.refresh();
 
@@ -158,18 +161,6 @@ export class MeowcalApp extends LitElement {
     if (!this.snapshot.running) this.openRepair();
   }
 
-  private async reinstallReader(): Promise<void> {
-    if (this.snapshot.running) await this.controller.stop();
-    if (!this.snapshot.running) await this.controller.installOcr(true);
-  }
-
-  private runMessageAction(action: MessageAction): void {
-    this.controller.dismissMessage();
-    if (action === "selectRegion") void this.controller.selectRegion();
-    else if (action === "reinstallReader") void this.reinstallReader();
-    else void this.stopAndRepair();
-  }
-
   private renderScreen() {
     const snapshot = this.snapshot;
     if (snapshot.screen === "appearance") {
@@ -234,10 +225,10 @@ export class MeowcalApp extends LitElement {
     `;
   }
 
-  private showFeedback(reportError: boolean): void {
+  private showFeedback(reportError: boolean, repairCode?: string): void {
     this.editingFeedback = true;
-    const fault = reportError ? this.fault : null;
-    const code = reportError ? (fault?.code ?? "APP_ERROR") : null;
+    const fault = reportError && !repairCode ? this.fault : null;
+    const code = reportError ? (repairCode ?? fault?.code ?? "APP_ERROR") : null;
     void this.querySelector<FeedbackDialog>("meowcal-feedback")?.open(
       code,
       fault?.preview ?? requestPreview(code, fault?.token),
@@ -266,7 +257,7 @@ export class MeowcalApp extends LitElement {
   }
 
   private renderMessage() {
-    const { error, notice, settingsRead, settingsSave } = this.snapshot;
+    const { error, settingsRead, settingsSave } = this.snapshot;
     if (!error && settingsRead === "error") {
       return html`<div class="toast error" role="alert">
         ${icon("alert")}
@@ -284,23 +275,17 @@ export class MeowcalApp extends LitElement {
       </div>`;
     }
     const unsaved = !error && settingsSave.kind === "error";
-    if (!error && !notice && !unsaved) return nothing;
-    const message: MessagePresentation = error
-      ? describeError(error)
-      : {
-          text: unsaved
-            ? t("Changes aren’t saved. Retry to keep your settings.")
-            : t(notice ?? "", this.snapshot.noticeParameters),
-          action: null,
-        };
+    const message = toastMessage(this.snapshot);
+    if (!message) return nothing;
     // A notice published while work is still running describes that work.
     const working = !error && this.snapshot.busy !== "idle";
-    const failed = Boolean(error || unsaved);
+    const failed = Boolean(error || unsaved || message.action);
+    const tone = !failed ? "notice" : unsaved && settingsSave.inUse ? "warning" : "error";
     const glyph = failed ? icon("alert") : working ? icon("spinner", "spin") : icon("check-circle");
     return html`
-      <div class=${failed ? "toast error" : "toast notice"} role=${failed ? "alert" : "status"}>
+      <div class="toast ${tone}" role=${failed ? "alert" : "status"}>
         ${glyph} ${renderToastMessage(message.text, this.snapshot)}
-        ${failed ? html`<button type="button" class="link-button feedback-error" @click=${() => this.showFeedback(true)}>${t("Report error")}</button>` : nothing}
+        ${error || unsaved ? html`<button type="button" class="link-button feedback-error" @click=${() => this.showFeedback(true)}>${t("Report error")}</button>` : nothing}
         ${
           unsaved
             ? html`<button
@@ -318,7 +303,7 @@ export class MeowcalApp extends LitElement {
             ? html`<button
                 type="button"
                 class="link-button"
-                @click=${() => this.runMessageAction(message.action!.kind)}
+                @click=${() => void runMessageAction(this, this.controller, () => this.openRepair(), message.action!.kind)}
               >
                 ${message.action.kind === "repair" && this.snapshot.running ? t("Stop and repair") : t(message.action.label)}
               </button>`
@@ -369,11 +354,16 @@ export class MeowcalApp extends LitElement {
         .snapshot=${this.snapshot}
         .installRecognitionLanguage=${() => this.controller.installRecognitionLanguage()}
         .refreshAutomatic=${() => this.controller.automatic.refresh()}
-        @repair-complete=${(event: CustomEvent<Set<string>>) => {
+        @repair-complete=${(event: CustomEvent<{ damaged: Set<string>; success: boolean }>) => {
           this.focusRefresh();
-          this.controller.publish({ damagedPacks: event.detail });
+          this.controller.publish({
+            damagedPacks: event.detail.damaged,
+            automaticFailure: undefined,
+            ...(event.detail.success && { startFailure: undefined }),
+          });
         }}
         @setup-needed=${() => void this.controller.openSetup()}
+        @report-problem=${(event: CustomEvent<string>) => this.showFeedback(true, event.detail)}
       ></meowcal-repair>
       <meowcal-feature-tour
         .finding=${this.snapshot.settings.findSubtitles}
