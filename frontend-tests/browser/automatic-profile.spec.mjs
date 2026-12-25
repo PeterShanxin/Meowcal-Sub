@@ -121,7 +121,7 @@ for (const failStart of [false, true]) {
     await page.getByRole("button", { name: "Download and translate" }).click();
     const alert = page.locator(".toast.error");
     if (failStart) {
-      await expect(alert).toContainText("The display changed.");
+      await expect(alert).toContainText("The subtitle area is unavailable.");
       await expect(alert).not.toContainText("download failed");
     } else {
       await expect(alert).toContainText("Acceleration download failed.");
