@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PendingUpdate, TauriBridgeApi, UiSnapshot } from "../../src/ui/contracts";
 import { UpdateController } from "../../src/ui/update-controller";
+import { deriveUpdatePresentation } from "../../src/ui/update-state";
 
 function harness(updates?: TauriBridgeApi["updates"], invoke = vi.fn().mockResolvedValue(null)) {
   const patches: Array<Partial<UiSnapshot>> = [];
@@ -498,9 +499,99 @@ describe("installing", () => {
     expect(restart).toHaveBeenCalledOnce();
   });
 
-  it("reports a failed download instead of leaving the screen mid-progress", async () => {
+  it("keeps an interrupted download and goes on from it at the next try", async () => {
+    let tries = 0;
     const update = pending({
-      install: vi.fn().mockRejectedValue(new Error("signature verification failed")),
+      install: vi.fn(async (onProgress: (event: never) => void) => {
+        const emit = onProgress as unknown as (event: unknown) => void;
+        if (++tries === 1) {
+          emit({ event: "Started", data: { contentLength: 100, received: 0 } });
+          emit({ event: "Progress", data: { chunkLength: 42 } });
+          emit({ event: "Started", data: { contentLength: 100, received: 42 } });
+          throw "Could not download the update.";
+        }
+        emit({ event: "Started", data: { contentLength: 100, received: 42 } });
+        emit({ event: "Progress", data: { chunkLength: 58 } });
+        emit({ event: "Finished" });
+      }),
+    });
+    const check = vi.fn().mockResolvedValue(update);
+    const { controller, patches } = harness({ currentVersion: vi.fn(), check, restart: vi.fn() });
+
+    await controller.check();
+    await controller.install();
+    expect(patches.at(-1)?.update).toMatchObject({ kind: "interrupted", percent: 42 });
+    expect(update.close).not.toHaveBeenCalled();
+
+    patches.length = 0;
+    await controller.install();
+    const percentages = patches.map(({ update: status }) =>
+      status?.kind === "downloading" ? status.percent : status?.kind,
+    );
+    expect(percentages).toEqual([42, 42, 100, "installing", "installing"]);
+    expect(check).toHaveBeenCalledOnce();
+    expect(update.close).toHaveBeenCalledOnce();
+  });
+
+  it("does not go back to downloading when the last event follows the failure", async () => {
+    let late!: (event: unknown) => void;
+    const update = pending({
+      install: vi.fn(async (onProgress: (event: never) => void) => {
+        late = onProgress as unknown as (event: unknown) => void;
+        late({ event: "Started", data: { contentLength: 1000, received: 0 } });
+        late({ event: "Progress", data: { chunkLength: 998 } });
+        throw "Could not download the update.";
+      }),
+    });
+    const check = vi.fn().mockResolvedValue(update);
+    const { controller, patches } = harness({ currentVersion: vi.fn(), check, restart: vi.fn() });
+    await controller.check();
+    await controller.install();
+    // 99.8% is not a whole file.
+    expect(patches.at(-1)?.update).toMatchObject({ kind: "interrupted", percent: 99 });
+
+    late({ event: "Started", data: { contentLength: 1000, received: 640 } });
+    expect(patches.at(-1)?.update).toMatchObject({ kind: "interrupted", percent: 64 });
+  });
+
+  it("offers a new check when nothing arrived or the source refuses the file", async () => {
+    const cases = [
+      { received: 0, message: "Could not download the update.", label: "Try again" },
+      {
+        received: 64,
+        message: "This update can no longer be downloaded. Check for updates again.",
+        label: "Check for updates",
+      },
+    ];
+    for (const { received, message, label } of cases) {
+      const update = pending({
+        install: vi.fn(async (onProgress: (event: never) => void) => {
+          (onProgress as unknown as (event: unknown) => void)({
+            event: "Started",
+            data: { contentLength: 100, received },
+          });
+          throw message;
+        }),
+      });
+      const check = vi.fn().mockResolvedValue(update);
+      const { controller, patches } = harness({ currentVersion: vi.fn(), check, restart: vi.fn() });
+      await controller.check();
+      await controller.install();
+      const shown = deriveUpdatePresentation(patches.at(-1)!.update!, "0.6.6");
+      expect(shown).toMatchObject({ action: "check", actionLabel: label, actionDisabled: false });
+
+      await controller.check();
+      expect(update.close).toHaveBeenCalled();
+      expect(patches.at(-1)?.update).toMatchObject({ kind: "available" });
+    }
+  });
+
+  it("does not claim a kept part when the download is complete but cannot be installed", async () => {
+    const update = pending({
+      install: vi.fn(async (onProgress: (event: never) => void) => {
+        (onProgress as unknown as (event: unknown) => void)({ event: "Finished" });
+        throw "Could not start the update installer. Try again.";
+      }),
     });
     const { controller, patches } = harness({
       currentVersion: vi.fn(),
@@ -513,8 +604,9 @@ describe("installing", () => {
 
     expect(patches.at(-1)?.update).toEqual({
       kind: "error",
-      message: "signature verification failed",
+      message: "Could not start the update installer. Try again.",
     });
+    expect(update.close).toHaveBeenCalledOnce();
   });
 });
 

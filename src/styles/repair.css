@@ -109,3 +109,8 @@
   min-height: var(--control-sm);
   white-space: normal;
 }
+
+/* The report stays apart from the actions that can fix the problem. */
+.repair-report {
+  margin-inline-end: auto;
+}

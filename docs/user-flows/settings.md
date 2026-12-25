@@ -31,7 +31,7 @@ flowchart TB
     style_opacity["No background at all"]
     style_cover["The translation over the original"]
     save_failed["A change cannot be saved"]
-    start_unsaved["Translation does not start either"]
+    start_unsaved["Translation starts anyway"]
   end
   subgraph sections_stage["General and Translation"]
     general["Settings: General"]
@@ -56,10 +56,10 @@ flowchart TB
     engine["Settings: Engine"]
     packs["Recognition languages"]
     shortcuts_off["Shortcuts turned off"]
-    shortcut_ignored["The keys are not accepted"]
+    shortcut_ignored["Unsupported shortcut"]
     shortcut_duplicate["Both actions have the same keys"]
     shortcut_taken["Another program uses these keys"]
-    shortcut_lost["A saved shortcut is taken at the start"]
+    shortcut_lost["One shortcut is taken at startup"]
     engine_tested["Test"]
     calibrating["Measuring the speed again"]
     snapdragon["Snapdragon PC without the NPU files"]
@@ -122,11 +122,11 @@ flowchart TB
   style_size -->|"Picks a color"| style_color
   style_color -->|"Clicks Light"| style_light
   style_size -.->|"The settings file cannot be written"| save_failed
-  save_failed -.->|"Goes to Home and clicks Use last areas"| start_unsaved
+  save_failed -->|"Goes to Home and clicks Use last areas"| start_unsaved
   style_light -->|"Drags Background opacity to 0"| style_opacity
   style_position -->|"Picks Over the subtitle area, then translates"| style_cover
   save_failed -->|"Clicks Retry save, and it works"| style_size
-  start_unsaved -->|"Closes the message"| save_failed
+  start_unsaved -->|"Stops the translation"| save_failed
   style_opacity -->|"Drags it back"| style_light
   style_cover -->|"Opens Subtitle style again"| style_position
   style_position ==>|"Clicks Settings"| general
@@ -249,8 +249,8 @@ flowchart TB
 | `style-position` | Where subtitles first appear | 翻译浮窗初始位置 | app | Below, above or over the original subtitles. A plate that the user has dragged stays where it is. |
 | `style-opacity` | No background at all | 背景全透明 | app | At 0% only the text is left. The default is 78%. |
 | `style-cover` | The translation over the original | 译文放在原字幕上 | app | A shorter translation leaves the ends of the original visible. Works only while the overlay is hidden from recordings. With Show overlay in recordings and streams on, the translation goes below instead. |
-| `save-failed` | A change cannot be saved | 更改存不下来 | app | Almost every setting shows this message. Shortcuts, statistics and the cloud AI key have their own. The change stays on the screen but is lost when the app closes. |
-| `start-unsaved` | Translation does not start either | 翻译也开始不了 | app | Every start saves the settings first, and stops if that fails. The message shows the technical reason. After the user closes it, Retry save comes back. |
+| `save-failed` | A change cannot be saved | 更改存不下来 | app | The message names each setting that is not saved. Shortcuts, statistics and the cloud AI key have their own message. The app uses the change until it closes. After that, the change may be gone. |
+| `start-unsaved` | Translation starts anyway | 翻译照常开始 | app | Every start saves the settings again. If that still fails, translation uses the settings on the screen, and the message stays on Home. A new subtitle area that is not saved is named too. |
 | `general` | Settings: General | 设置：通用 | app | Every change is saved at once, without a message. Reduce motion turns off slides and fades. The same option in Windows does this too. |
 | `translation` | Settings: Translation | 设置：翻译 | app | The profile, automatic finding, what to translate, names and recordings. Changes count from the next start of a translation. Only a switch to or from the CPU, and turning off the cloud AI, work at once. |
 | `find-on` | Finding subtitles is on | 打开自动寻找字幕 | app | Home now starts without a box to draw. The limit below can be changed only while this is on. |
@@ -261,20 +261,20 @@ flowchart TB
 | `windows-language` | Windows OCR has no French yet | Windows OCR 还没有法语 | app | Compatibility needs a Windows language pack for the original subtitles. Automatic does not need one for French. |
 | `settings-uac` | Windows asks for permission | Windows 要求授权 | mockup | After Yes, a PowerShell window shows the installation and closes by itself. Home waits. |
 | `windows-failed` | The language pack is not ready | 语言包还不能用 | app | The line stays until the next try. It has other words when Windows needs a restart, or when the user said No. |
-| `advanced` | Advanced opened | 展开「高级」 | app | Picking Windows OCR here changes the profile above to Custom and adds Recognition quality. CPU only alone leaves the profile name at Automatic. |
+| `advanced` | Advanced opened | 展开「高级」 | app | Windows OCR changes the profile to Custom and adds Recognition quality. GPU text detection starts off. Only supported PP-OCRv6 layouts can use it. CPU compatibility mode in Engine takes priority. |
 | `recordings` | The overlay in recordings | 让录屏录到浮窗 | app | Counts from the next start. Subtitles can then no longer be placed over a subtitle area. |
 | `cloud-on` | Cloud AI for names (Beta) | 用云 AI 认名称（测试版） | app | Off by default. The line under the switch says that text leaves the PC, and no question follows. Without a saved key nothing is sent, and the page does not say so. |
 | `cloud-connected` | The key works | 密钥可用 | app | Check sends one made-up sentence. The key is kept by Windows, not in the settings file. Each provider has its own key. |
 | `cloud-refused` | The provider refuses | 服务商拒绝了 | app | The message does not say which of the two is wrong. A limit, a bad address and no connection each have their own line. |
 | `shortcuts` | Settings: Shortcuts | 设置：快捷键 | app | They work everywhere in Windows, but not while this Settings window is in front. |
-| `shortcut-new` | A new shortcut | 换好快捷键 | app | It works at once, and Home shows it on the button. |
-| `engine` | Settings: Engine | 设置：引擎 | app | Shows the state of the engine and which hardware won the speed test. The size and the folder of the model are not shown. |
+| `shortcut-new` | A new shortcut | 换好快捷键 | app | Home shows the new shortcut immediately. Restore defaults resets both combinations if they are available. |
+| `engine` | Settings: Engine | 设置：引擎 | app | Check the engine and the hardware selected by calibration. CPU compatibility mode restarts the engine on the CPU and pauses GPU text detection. |
 | `packs` | Recognition languages | 识别语言 | app | The five packs that can be downloaded. If the current original language still needs one, that pack comes first. |
 | `shortcuts-off` | Shortcuts turned off | 关掉快捷键 | app | Both stop working, and Home no longer shows them. The keys are kept for later. |
-| `shortcut-ignored` | The keys are not accepted | 按的键不算数 | app | The field needs Ctrl or Alt with a letter, a number or F1 to F11. Other keys do nothing, and no message says so. |
+| `shortcut-ignored` | Unsupported shortcut | 不支持的快捷键 | app | The field shows which keys are allowed. The saved shortcut stays unchanged. |
 | `shortcut-duplicate` | Both actions have the same keys | 两个操作用了同一组键 | app | Nothing is saved. The old shortcuts still work. |
-| `shortcut-taken` | Another program uses these keys | 被别的程序占用 | app | The old shortcut stays and works. The message does not name the other program. |
-| `shortcut-lost` | A saved shortcut is taken at the start | 打开时发现快捷键被占 | app | Another program took one of them first, so both stop working. Only this page says why. Home just shows no keys. |
+| `shortcut-taken` | Another program uses these keys | 被别的程序占用 | app | Settings names the combination already in use. The previous shortcut still works. |
+| `shortcut-lost` | One shortcut is taken at startup | 启动时一个快捷键被占用 | app | Settings marks Ctrl+Alt+T as taken. Ctrl+Alt+R still works and can be changed independently. |
 | `engine-tested` | Test | 测试引擎 | app | Translates one sample sentence. The button shows the time for four seconds. If the test fails, a message gives the reason. |
 | `calibrating` | Measuring the speed again | 重新测速 | app | Tries the processor and the graphics card again. There is no Cancel, and no translation can start until it ends. If it fails, the message has a tick too. |
 | `snapdragon` | Snapdragon PC without the NPU files | 骁龙电脑，还没装加速组件 | app | Only a Snapdragon PC shows the download. Translation works without it. |

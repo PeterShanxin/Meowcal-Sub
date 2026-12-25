@@ -66,6 +66,7 @@ export interface SessionRecognition {
   reason: string | null;
 }
 export interface OcrConfig {
+  gpuDetection: boolean;
   choice?: ReaderProfile | "default" | "unknown";
   confidenceThreshold: number;
   preprocessingEnabled: boolean;
@@ -210,7 +211,7 @@ export interface UiSnapshot {
   automatic?: import("./automatic-profile").AutomaticStatus | null;
   accelerationOffer?: number;
   shortcuts?: import("./shortcut-settings").ShortcutStatus;
-  shortcutError?: string | null;
+  shortcutError?: import("./shortcut-settings").ShortcutFailure | null;
   shortcutSaving?: boolean;
 }
 

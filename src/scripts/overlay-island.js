@@ -26,6 +26,7 @@ function setText(element, value) {
 export async function setupIsland({
   frame,
   onInteraction,
+  displayNotice,
   getRegion,
   refreshHitTest,
   scheduleFade,
@@ -46,9 +47,9 @@ export async function setupIsland({
     home = find("#island-home");
   // The island follows the lowest subtitle area, or the area a suggestion is
   // about; with none it waits at the top.
-  const place = (size) => {
+  const place = (size, panel) => {
     const region = suggestedArea(model, areas) ?? getRegion();
-    return region ? anchor(surface, region, size) : anchorTop(surface, size);
+    return region ? anchor(surface, region, size, areas, panel) : anchorTop(surface, size);
   };
   const message = find(".island-message"),
     target = find(".island-target"),
@@ -137,7 +138,7 @@ export async function setupIsland({
     );
   }
 
-  let hitFrame, dismissedFailure, plateLanguage;
+  let hitFrame, plateLanguage;
   function trackMorph() {
     void refreshHitTest();
     if (resize?.playState === "running") hitFrame = requestAnimationFrame(trackMorph);
@@ -178,30 +179,16 @@ export async function setupIsland({
       if ((kind === "picker" || kind === "style") && getRegion()) {
         const r = getRegion();
         if (Math.max(r.x, innerWidth - r.x - r.width) < face.offsetWidth + 22) {
-          face.style.maxHeight = `${Math.max(42, r.y - 18, innerHeight - r.y - r.height - 22)}px`;
+          const space = Math.max(r.y - 18, innerHeight - r.y - r.height - 22);
+          if (space >= 42) face.style.maxHeight = `${space}px`;
         }
       }
       fitSlowNotice();
       next = { width: face.offsetWidth, height: face.offsetHeight };
-      if (!place(next)) {
-        // A panel that cannot be placed gives way to the controls that opened it.
-        if (kind === "style" && getRegion()) {
-          model.closePanel();
-          return render();
-        }
-        resize?.cancel();
-        surface.hidden = true;
-        surface.dataset.state = "hidden";
-        if (getRegion() && kind === "failed" && dismissedFailure !== view.requestId) {
-          dismissedFailure = view.requestId;
-          void bridge
-            .invoke("dismiss_preparation_failure", { requestId: view.requestId })
-            .catch(console.warn);
-        }
-        previous = "hidden";
-        size = dot;
-        return;
-      }
+      place(
+        next,
+        kind === "picker" || kind === "style" || face.classList.contains("stacked") ? face : null,
+      );
     }
     if (old) {
       old.inert = true;
@@ -303,7 +290,7 @@ export async function setupIsland({
     if (event.key === "Tab") revealControls();
   });
   const handlers = {
-    "overlay-exit-requested": () => leave(),
+    "overlay-exit-requested": () => displayNotice.dismiss() || leave(),
     "translation-shortcut-invoked": keyboard.shortcut,
     "overlay-focus-lost": () => {
       keyboard.clear();
@@ -375,6 +362,7 @@ export async function setupIsland({
     visibility(visible) {
       exitError = null;
       if (!visible) keyboard.release();
+      displayNotice.visibility(!visible && !exiting ? model.sessionId : undefined);
       model.visibility(visible);
       // A control left in focus would show its tooltip over the next session.
       if (!visible && face.contains(document.activeElement)) document.activeElement.blur();

@@ -54,6 +54,43 @@ async fn picks_bind_to_the_running_generation_and_wait_for_its_cleanup() {
     assert!(running(&pending, &state, first).is_err());
 }
 
+#[tokio::test]
+async fn reload_after_a_failed_language_save_replays_the_interrupted_session() {
+    use crate::capture_target::{CaptureMonitor, CaptureSelection};
+    use crate::config::CaptureRegion;
+
+    let state = AppState::default();
+    let monitor = CaptureMonitor {
+        device_id: "screen".into(),
+        bounds: CaptureRegion::new(0, 0, 800, 600),
+        scale_factor: 1.0,
+    };
+    state.begin_areas(CaptureSelection::whole(monitor).unwrap(), &[], &[], false);
+    let id = state.pipeline_clock.begin_session();
+    let mut pending = state.session_lifecycle.control.lock().await;
+    *pending = Preparation::Running(ActiveSession::new(
+        id,
+        None,
+        AppConfig::default(),
+        crate::ocr::ReaderStatus::fixture(),
+    ));
+
+    state.stop_capture().await.unwrap();
+    assert!(
+        persist_pair(&state.config, "fr-FR".into(), "de-DE".into(), |_| {
+            Err("disk full".into())
+        })
+        .is_err()
+    );
+    drop(pending);
+
+    let pending = state.session_lifecycle.control.lock().await;
+    let snapshot = pending.replay(&state).unwrap();
+    assert_eq!(snapshot["event"], "overlay-session-started");
+    assert_eq!(snapshot["payload"]["sessionId"], id);
+    assert_eq!(snapshot["interrupted"], true);
+}
+
 #[test]
 fn pair_save_preserves_model_and_publishes_only_after_disk_accepts_both_languages() {
     use crate::config_save::{save_to, Provenance};

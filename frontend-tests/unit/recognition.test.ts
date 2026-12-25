@@ -10,7 +10,7 @@ import {
   describeInstall,
   installRecognitionLanguage,
 } from "../../src/ui/recognition";
-import { defaultSettings } from "../../src/ui/settings-defaults";
+import { defaultSettings, mergeSettings, recognitionPresets } from "../../src/ui/settings-defaults";
 
 vi.stubGlobal("window", {
   OcrLanguageTags: {
@@ -25,6 +25,24 @@ function settings() {
 describe("recognition profiles", () => {
   it("starts new installs on the automatic profile", () => {
     expect(profileOf(settings())).toBe("automatic");
+  });
+
+  it("keeps GPU detection opt-in across upgrades and independent of translation", () => {
+    const old = settings();
+    expect(old.translation.ocr.gpuDetection).toBe(false);
+    Reflect.deleteProperty(old.translation.ocr, "gpuDetection");
+    const upgraded = mergeSettings(old);
+    expect(upgraded.translation.ocr.gpuDetection).toBe(false);
+    const translation = structuredClone(upgraded.translation.localEngine);
+    applyRecognition(upgraded, { gpuDetection: true });
+    expect(upgraded.translation.localEngine).toEqual(translation);
+    expect(profileOf(upgraded)).toBe("automatic");
+    applyRecognition(upgraded, profiles.compatibility);
+    Object.assign(upgraded.translation.ocr, recognitionPresets.fast);
+    expect(mergeSettings(upgraded).translation.ocr.gpuDetection).toBe(true);
+    applyRecognition(upgraded, { gpuDetection: false });
+    expect(upgraded.translation.localEngine.cpuOnly).toBe(true);
+    expect(profileOf(upgraded)).toBe("compatibility");
   });
 
   it("sets the recognizer and the translation device together", () => {

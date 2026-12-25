@@ -329,25 +329,25 @@
         "zh": "更改存不下来"
       },
       "note": {
-        "en": "Almost every setting shows this message. Shortcuts, statistics and the cloud AI key have their own. The change stays on the screen but is lost when the app closes.",
-        "zh": "几乎所有设置存不下来都是这条提示，快捷键、使用统计和云 AI 密钥有各自的提示。画面上还是改过的样子，关掉应用就没了。"
+        "en": "The message names each setting that is not saved. Shortcuts, statistics and the cloud AI key have their own message. The app uses the change until it closes. After that, the change may be gone.",
+        "zh": "提示会列出未保存的设置。快捷键、使用统计和云 AI 密钥有各自的提示。改动本次仍然生效，关闭应用后可能恢复原设置。"
       },
       "shot": "app",
-      "code": ["src/ui/settings-writer.ts", "src/ui/meowcal-app.ts"]
+      "code": ["src/ui/settings-writer.ts", "src/ui/unsaved-settings.ts"]
     },
     {
       "id": "start-unsaved",
       "stage": "style",
       "title": {
-        "en": "Translation does not start either",
-        "zh": "翻译也开始不了"
+        "en": "Translation starts anyway",
+        "zh": "翻译照常开始"
       },
       "note": {
-        "en": "Every start saves the settings first, and stops if that fails. The message shows the technical reason. After the user closes it, Retry save comes back.",
-        "zh": "每次开始翻译都会先存一次设置，存不下来就停在这里。提示里是技术原因。关掉这条，「重新保存」又会出来。"
+        "en": "Every start saves the settings again. If that still fails, translation uses the settings on the screen, and the message stays on Home. A new subtitle area that is not saved is named too.",
+        "zh": "每次开始翻译都会重新保存设置。仍然失败时，按当前显示的设置翻译，首页保留提示。新选的字幕区域未保存时，也会列出。"
       },
       "shot": "app",
-      "code": ["src/ui/translation-preparation.ts", "src/ui/settings-writer.ts"]
+      "code": ["src/ui/settings-writer.ts", "src-tauri/src/settings_service.rs"]
     },
     {
       "id": "general",
@@ -497,11 +497,11 @@
         "zh": "展开「高级」"
       },
       "note": {
-        "en": "Picking Windows OCR here changes the profile above to Custom and adds Recognition quality. CPU only alone leaves the profile name at Automatic.",
-        "zh": "在这里选 Windows OCR，上面的方案会变成「自定义」，还会多出「识别质量」。只打开「仅使用 CPU 运行引擎」的话，方案仍然写着「自动」。"
+        "en": "Windows OCR changes the profile to Custom and adds Recognition quality. GPU text detection starts off. Only supported PP-OCRv6 layouts can use it. CPU compatibility mode in Engine takes priority.",
+        "zh": "选 Windows OCR 会切到「自定义」并显示「识别质量」。「GPU 文字检测加速」默认关闭，仅在 PP-OCRv6 和支持的布局下生效。「引擎」中的 CPU 兼容模式优先。"
       },
       "shot": "app",
-      "code": ["src/ui/settings-view.ts", "src/ui/recognition.ts"]
+      "code": ["src/ui/settings-view.ts", "src/ui/recognition.ts", "src/ui/acceleration-row.ts"]
     },
     {
       "id": "recordings",
@@ -581,8 +581,8 @@
         "zh": "换好快捷键"
       },
       "note": {
-        "en": "It works at once, and Home shows it on the button.",
-        "zh": "马上能用，首页的按钮上也会显示。"
+        "en": "Home shows the new shortcut immediately. Restore defaults resets both combinations if they are available.",
+        "zh": "首页立即显示新快捷键。默认组合键均可用时，选择「恢复默认」可重置两个快捷键。"
       },
       "shot": "app",
       "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
@@ -595,11 +595,11 @@
         "zh": "设置：引擎"
       },
       "note": {
-        "en": "Shows the state of the engine and which hardware won the speed test. The size and the folder of the model are not shown.",
-        "zh": "能看到引擎的状态，还有测速后用的是哪种硬件。模型多大、放在哪里，这里没写。"
+        "en": "Check the engine and the hardware selected by calibration. CPU compatibility mode restarts the engine on the CPU and pauses GPU text detection.",
+        "zh": "查看引擎状态和测速后选中的硬件。「CPU 兼容模式」让引擎改用 CPU 重启，暂停 GPU 文字检测。"
       },
       "shot": "app",
-      "code": ["src/ui/engine-settings-view.ts", "src/ui/automatic-settings-view.ts"]
+      "code": ["src/ui/engine-settings-view.ts", "src/ui/automatic-settings-view.ts", "src/ui/acceleration-row.ts"]
     },
     {
       "id": "packs",
@@ -633,12 +633,12 @@
       "id": "shortcut-ignored",
       "stage": "engine",
       "title": {
-        "en": "The keys are not accepted",
-        "zh": "按的键不算数"
+        "en": "Unsupported shortcut",
+        "zh": "不支持的快捷键"
       },
       "note": {
-        "en": "The field needs Ctrl or Alt with a letter, a number or F1 to F11. Other keys do nothing, and no message says so.",
-        "zh": "要用 Ctrl 或 Alt，再加字母、数字或 F1 到 F11。按别的没反应，也没有提示。"
+        "en": "The field shows which keys are allowed. The saved shortcut stays unchanged.",
+        "zh": "输入框下方显示支持的组合键，原快捷键保持不变。"
       },
       "shot": "app",
       "code": ["src/ui/shortcut-settings.ts"]
@@ -665,8 +665,8 @@
         "zh": "被别的程序占用"
       },
       "note": {
-        "en": "The old shortcut stays and works. The message does not name the other program.",
-        "zh": "原来的快捷键还在，也能用。提示里没说是被谁占的。"
+        "en": "Settings names the combination already in use. The previous shortcut still works.",
+        "zh": "设置页标明被占用的组合键，原快捷键仍可用。"
       },
       "shot": "app",
       "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
@@ -675,12 +675,12 @@
       "id": "shortcut-lost",
       "stage": "engine",
       "title": {
-        "en": "A saved shortcut is taken at the start",
-        "zh": "打开时发现快捷键被占"
+        "en": "One shortcut is taken at startup",
+        "zh": "启动时一个快捷键被占用"
       },
       "note": {
-        "en": "Another program took one of them first, so both stop working. Only this page says why. Home just shows no keys.",
-        "zh": "有一个被别的程序先占了，两个就都用不了。原因只写在这一页，首页上只是不显示快捷键。"
+        "en": "Settings marks Ctrl+Alt+T as taken. Ctrl+Alt+R still works and can be changed independently.",
+        "zh": "设置页显示 Ctrl+Alt+T 已被占用。Ctrl+Alt+R 仍可用，也可单独更改。"
       },
       "shot": "app",
       "code": ["src-tauri/src/translation_shortcuts.rs", "src/ui/shortcut-settings.ts"]
@@ -1358,7 +1358,7 @@
     {
       "from": "save-failed",
       "to": "start-unsaved",
-      "kind": "problem",
+      "kind": "option",
       "when": {
         "en": "Goes to Home and clicks Use last areas",
         "zh": "回首页点「使用上次区域」"
@@ -1396,8 +1396,8 @@
       "to": "save-failed",
       "kind": "link",
       "when": {
-        "en": "Closes the message",
-        "zh": "关掉提示"
+        "en": "Stops the translation",
+        "zh": "停止翻译"
       }
     },
     {

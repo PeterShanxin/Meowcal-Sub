@@ -18,7 +18,10 @@ use crate::sync_utils::lock_or_recover;
 const SUBCLASS_ID: usize = 1;
 const SELECT_ID: i32 = 0x5170;
 const SAVED_ID: i32 = 0x5171;
-const IDS: [i32; 2] = [SELECT_ID, SAVED_ID];
+const IDS: [i32; 4] = [SELECT_ID, SAVED_ID, 0x5172, 0x5173];
+
+mod registration;
+use registration::Bindings;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -103,7 +106,7 @@ pub struct ShortcutRuntime(Mutex<NativeStatus>);
 #[derive(Default)]
 struct NativeStatus {
     attached: bool,
-    registered: Option<[Chord; 2]>,
+    registered: Bindings,
     error: Option<&'static str>,
 }
 
@@ -111,7 +114,10 @@ struct NativeStatus {
 #[serde(rename_all = "camelCase")]
 pub struct ShortcutStatus {
     config: TranslationShortcuts,
-    active: bool,
+    select_active: bool,
+    saved_active: bool,
+    select_error: Option<&'static str>,
+    saved_error: Option<&'static str>,
     error: Option<&'static str>,
 }
 
@@ -125,11 +131,9 @@ fn hwnd(app: &AppHandle) -> Result<HWND, &'static str> {
         .map_err(|_| "SHORTCUT_UNAVAILABLE")
 }
 
-fn unregister(hwnd: HWND) {
-    for id in IDS {
-        // SAFETY: Registration and cleanup run on the owner window's thread.
-        let _ = unsafe { UnregisterHotKey(Some(hwnd), id) };
-    }
+fn unregister(hwnd: HWND, id: i32) {
+    // SAFETY: Registration and cleanup run on the owner window's thread.
+    let _ = unsafe { UnregisterHotKey(Some(hwnd), id) };
 }
 
 fn registration_error(id: i32, code: windows::core::HRESULT) -> &'static str {
@@ -143,83 +147,25 @@ fn registration_error(id: i32, code: windows::core::HRESULT) -> &'static str {
     }
 }
 
-fn register(hwnd: HWND, bindings: [Chord; 2]) -> Result<(), &'static str> {
-    for (id, chord) in IDS.into_iter().zip(bindings) {
-        // SAFETY: hwnd is the live Home HWND, and this is its owning thread.
-        if let Err(error) = unsafe {
-            RegisterHotKey(
-                Some(hwnd),
-                id,
-                HOT_KEY_MODIFIERS(chord.modifiers | MOD_NOREPEAT.0),
-                chord.key,
-            )
-        } {
-            let code = error.code();
-            tracing::warn!(
-                action = if id == SELECT_ID {
-                    "select"
-                } else {
-                    "continue"
-                },
-                hresult = format_args!("0x{:08X}", code.0 as u32),
-                "Could not register global shortcut"
-            );
-            unregister(hwnd);
-            return Err(registration_error(id, code));
-        }
+fn register(hwnd: HWND, id: i32, chord: Chord) -> Result<(), windows::core::HRESULT> {
+    // SAFETY: hwnd is the live Home HWND, and this is its owning thread.
+    unsafe {
+        RegisterHotKey(
+            Some(hwnd),
+            id,
+            HOT_KEY_MODIFIERS(chord.modifiers | MOD_NOREPEAT.0),
+            chord.key,
+        )
     }
-    Ok(())
-}
-
-fn apply(
-    app: &AppHandle,
-    config: &TranslationShortcuts,
-    keep_working_pair: bool,
-) -> Result<(), &'static str> {
-    let requested = requested(config)?;
-    let runtime = app.state::<ShortcutRuntime>();
-    let mut native = lock_or_recover(&runtime.0);
-    if !native.attached {
-        return Err("SHORTCUT_UNAVAILABLE");
-    }
-    if native.registered == requested {
-        native.error = None;
-        return Ok(());
-    }
-
-    let hwnd = hwnd(app)?;
-    native.replace(
-        requested,
-        keep_working_pair,
-        || unregister(hwnd),
-        |bindings| register(hwnd, bindings),
-    )
-}
-
-impl NativeStatus {
-    fn replace(
-        &mut self,
-        requested: Option<[Chord; 2]>,
-        keep_working_pair: bool,
-        unregister: impl FnOnce(),
-        register: impl Fn([Chord; 2]) -> Result<(), &'static str>,
-    ) -> Result<(), &'static str> {
-        let previous = self.registered.take();
-        if previous.is_some() {
-            unregister();
-        }
-        if let Some(bindings) = requested {
-            if let Err(error) = register(bindings) {
-                self.registered =
-                    previous.filter(|bindings| keep_working_pair && register(*bindings).is_ok());
-                self.error = self.registered.is_none().then_some(error);
-                return Err(error);
-            }
-        }
-        self.registered = requested;
-        self.error = None;
-        Ok(())
-    }
+    .map_err(|error| {
+        let code = error.code();
+        tracing::warn!(
+            id,
+            hresult = format_args!("0x{:08X}", code.0 as u32),
+            "Could not register global shortcut"
+        );
+        code
+    })
 }
 
 unsafe extern "system" fn on_message(
@@ -231,23 +177,19 @@ unsafe extern "system" fn on_message(
     data: usize,
 ) -> LRESULT {
     if message == WM_NCDESTROY {
-        unregister(hwnd);
+        for key in IDS {
+            unregister(hwnd, key);
+        }
         // SAFETY: The app pointer was transferred when this subclass was installed.
         let _ = unsafe { RemoveWindowSubclass(hwnd, Some(on_message), id) };
         let app = unsafe { Box::from_raw(data as *mut AppHandle) };
         *lock_or_recover(&app.state::<ShortcutRuntime>().0) = NativeStatus::default();
-    } else if message == WM_HOTKEY {
-        let index = match wparam.0 {
-            value if value == SELECT_ID as usize => Some(0),
-            value if value == SAVED_ID as usize => Some(1),
-            _ => None,
-        };
-        if let Some(index) = index {
-            // SAFETY: The subclass owns this pointer until WM_NCDESTROY.
-            let app = unsafe { &*(data as *const AppHandle) };
-            let active = lock_or_recover(&app.state::<ShortcutRuntime>().0)
-                .registered
-                .is_some_and(|bindings| bindings[index].matches_message(lparam));
+    } else if message == WM_HOTKEY && IDS.iter().any(|key| *key as usize == wparam.0) {
+        // SAFETY: The subclass owns this pointer until WM_NCDESTROY.
+        let app = unsafe { &*(data as *const AppHandle) };
+        let bindings = lock_or_recover(&app.state::<ShortcutRuntime>().0).registered;
+        if let Some(index) = bindings.index(wparam.0 as i32) {
+            let active = bindings.matches(index, lparam);
             if active && crate::window_startup::main_startup_allowed() {
                 #[cfg(windows)]
                 if index == 0 && crate::overlay::window_focus::keyboard::select(app) {
@@ -256,8 +198,8 @@ unsafe extern "system" fn on_message(
                 let action = if index == 0 { "select" } else { "continue" };
                 let _ = app.emit_to("main", "translation-shortcut-invoked", action);
             }
-            return LRESULT(0);
         }
+        return LRESULT(0);
     }
     // SAFETY: Forward the original message to the next handler.
     unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
@@ -276,7 +218,10 @@ pub fn setup(app: &AppHandle, config: &TranslationShortcuts) {
             return Err("SHORTCUT_UNAVAILABLE");
         }
         lock_or_recover(&app.state::<ShortcutRuntime>().0).attached = true;
-        apply(app, config, false)
+        let bindings =
+            Bindings::default().reserve(requested(config)?, |id, chord| register(hwnd, id, chord));
+        lock_or_recover(&app.state::<ShortcutRuntime>().0).registered = bindings;
+        Ok(())
     };
     if let Err(error) = setup() {
         lock_or_recover(&app.state::<ShortcutRuntime>().0).error = Some(error);
@@ -289,7 +234,10 @@ fn status(app: &AppHandle, state: &AppState) -> ShortcutStatus {
     let native = lock_or_recover(&runtime.0);
     ShortcutStatus {
         config,
-        active: native.registered.is_some(),
+        select_active: native.registered.active(0),
+        saved_active: native.registered.active(1),
+        select_error: native.registered.error(0),
+        saved_error: native.registered.error(1),
         error: native.error,
     }
 }
@@ -313,15 +261,24 @@ pub async fn get_translation_shortcuts(
     Ok(status(&app, &state))
 }
 
-async fn apply_from_command(
+async fn on_home<T: Send + 'static>(
     app: &AppHandle,
-    config: TranslationShortcuts,
-    keep_working_pair: bool,
-) -> Result<(), String> {
+    change: impl FnOnce(HWND, &mut Bindings) -> Result<T, &'static str> + Send + 'static,
+) -> Result<T, String> {
     let (send, receive) = tokio::sync::oneshot::channel();
     let handle = app.clone();
     app.run_on_main_thread(move || {
-        let _ = send.send(apply(&handle, &config, keep_working_pair));
+        let result = hwnd(&handle).and_then(|hwnd| {
+            let runtime = handle.state::<ShortcutRuntime>();
+            let mut native = lock_or_recover(&runtime.0);
+            if !native.attached {
+                return Err("SHORTCUT_UNAVAILABLE");
+            }
+            let value = change(hwnd, &mut native.registered)?;
+            native.error = None;
+            Ok(value)
+        });
+        let _ = send.send(result);
     })
     .map_err(|_| "SHORTCUT_UNAVAILABLE".to_string())?;
     receive
@@ -339,10 +296,14 @@ pub async fn set_translation_shortcuts(
 ) -> Result<ShortcutStatus, String> {
     require_home(&window)?;
     state.startup_gate.wait_until_ready().await?;
-    requested(&config).map_err(str::to_string)?;
+    let pair = requested(&config).map_err(str::to_string)?;
     let _save = state.settings_save.lock().await;
-    let previous = lock_or_recover(&state.config).translation_shortcuts.clone();
-    apply_from_command(&app, config.clone(), true).await?;
+    let enabling = config.enabled && !lock_or_recover(&state.config).translation_shortcuts.enabled;
+    let candidate = on_home(&app, move |hwnd, current| {
+        let next = current.reserve(pair, |id, chord| register(hwnd, id, chord));
+        current.check(next, enabling, |id| unregister(hwnd, id))
+    })
+    .await?;
     let save_handle = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let state = save_handle.state::<AppState>();
@@ -353,8 +314,13 @@ pub async fn set_translation_shortcuts(
         )
     })
     .await;
-    if !matches!(result, Ok(Ok(_))) {
-        let _ = apply_from_command(&app, previous, false).await;
+    let saved = matches!(result, Ok(Ok(_)));
+    on_home(&app, move |hwnd, current| {
+        current.finish(candidate, saved, |id| unregister(hwnd, id));
+        Ok(())
+    })
+    .await?;
+    if !saved {
         return Err("SHORTCUT_SAVE_FAILED".into());
     }
     Ok(status(&app, &state))

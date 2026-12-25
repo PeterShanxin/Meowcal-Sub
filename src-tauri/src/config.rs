@@ -123,6 +123,9 @@ pub struct TranslationConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct OcrConfig {
+    /// Let the embedded reader use DirectX for supported multi-area layouts.
+    pub gpu_detection: bool,
+
     /// Retained only so existing settings files still deserialize; nothing reads
     /// it. Windows OCR publishes no confidence. See `ValidationStrictness`.
     #[serde(default = "default_confidence_threshold")]
@@ -346,6 +349,7 @@ impl Default for TranslationConfig {
 impl Default for OcrConfig {
     fn default() -> Self {
         Self {
+            gpu_detection: false,
             confidence_threshold: default_confidence_threshold(),
             preprocessing_enabled: default_preprocessing_enabled(),
             grayscale: default_grayscale(),

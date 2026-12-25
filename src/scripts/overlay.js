@@ -1,3 +1,5 @@
+import { createClickThrough } from "./overlay-click-through";
+import { setupDisplayNotice } from "./display-notice";
 import { setupIsland } from "./overlay-island";
 import { setupSubtitlePlates } from "./subtitle-plate";
 import { setupCaptureFrames } from "./capture-frames";
@@ -52,10 +54,8 @@ const overlayState = {
     scaleFactor: 1,
     physicalOrigin: { x: 0, y: 0 },
     scaleFactorUpdatedAt: 0,
-    isClickThrough: null,
     isHoveringInteractive: false,
     forceInteractiveUntil: 0,
-    clickThroughEnabled: true,
 };
 
 // Timers whose lifetime is overlay state, not page lifetime.
@@ -103,19 +103,7 @@ async function getScaleFactor() {
     return refreshScaleFactor();
 }
 
-async function setOverlayClickThrough(ignore) {
-    if (!overlayState.clickThroughEnabled) return;
-    if (overlayState.isClickThrough === ignore) return;
-    if (!window.TauriBridge.isTauri) return;
-
-    try {
-        await window.TauriBridge.invoke('set_overlay_click_through', { ignore });
-        overlayState.isClickThrough = ignore;
-    } catch (e) {
-        console.warn('Failed to set overlay click-through:', e);
-        overlayState.clickThroughEnabled = false;
-    }
-}
+const { set: setOverlayClickThrough, reset: resetClickThrough } = createClickThrough();
 
 function cancelClickThrough() {
     overlayState.forceInteractiveUntil = Date.now() + 500;
@@ -176,6 +164,7 @@ async function updateClickThroughState() {
         // plates and the island take the pointer; the video keeps the rest.
         const origin = overlayState.physicalOrigin;
         const point = { x: (cursor.x - origin.x) / scaleFactor, y: (cursor.y - origin.y) / scaleFactor };
+        if (!overlayState.isVisible) return;
         const root = document.getElementById('capture-frames');
         const adjustable = island?.canAdjustRegion() && controlsActive(root) && !root.classList.contains('entering');
         const isNear = frames.near(point);
@@ -289,7 +278,18 @@ async function initOverlay() {
     });
     new MutationObserver(() => plates.render()).observe(captureFrame, { attributes: true, attributeFilter: ['class'] });
 
+    // Capture and the notice take turns polling the pointer.
+    const displayNotice = await setupDisplayNotice(
+        poll => {
+            resetClickThrough();
+            if (!poll) return stopClickThroughMonitor();
+            overlayTimers.interval(CLICK_THROUGH_TIMER, () => poll().catch(console.warn), CLICK_THROUGH_POLL_MS);
+        },
+        () => window.__TAURI__.window.cursorPosition(),
+        setOverlayClickThrough,
+    );
     island = await setupIsland({
+        displayNotice,
         frame: captureFrame,
         onInteraction: () => { setHoveringState(true); void updateClickThroughState(); },
         getRegion: homeRegion,
@@ -429,7 +429,7 @@ async function setupEventListeners(elements) {
                 overlayTimers.cancel(HIDE_CLEANUP_TIMER);
                 // The window is re-shown here, so the cached click-through state
                 // can no longer be trusted to match what the OS window has.
-                overlayState.isClickThrough = null;
+                resetClickThrough();
                 await refreshScaleFactor();
                 if (!overlayState.isVisible) return;
                 // Ensure the capture frame is visible immediately (it may still be faded from a previous session)
