@@ -378,6 +378,7 @@ export async function setupIsland({
       }
       if (!visible && exiting && !returnHome && !prefersReducedMotion() && !surface.hidden) {
         resize?.cancel();
+        paintAreas({ kind: "hidden" });
         const current = (farewell = playFarewell(surface, face, note, place));
         void current.done.then(() => farewell === current && endFarewell());
       }

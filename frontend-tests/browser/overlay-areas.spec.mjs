@@ -344,6 +344,18 @@ test("the offer leaves with the island when the frame has faded", async ({ page 
   expect(await edits(page)).toEqual([]);
 });
 
+test("the offer leaves before the island says goodbye", async ({ page }) => {
+  await openOverlay(page, LOWER);
+  await found(page, THERE);
+  await expect(page.locator("#area-proposal")).toBeVisible();
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-exit-requested");
+    window.overlayTest.emit("overlay-visibility", false);
+  });
+  await expect(page.locator(".island-farewell")).toBeVisible();
+  await expect(page.locator("#area-proposal")).toBeHidden({ timeout: 500 });
+});
+
 test("a redrawn plate starts above the box when Subtitle style says above", async ({ page }) => {
   await openOverlay(page, LOWER);
   await page.evaluate(() => {
