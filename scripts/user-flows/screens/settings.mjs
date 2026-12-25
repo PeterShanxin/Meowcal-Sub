@@ -151,10 +151,11 @@ const row = (app, key) => app.page.locator(".list-row").filter({ hasText: app.sa
 
 /** Turns on a switch and brings its row to the middle of the page. */
 async function turnOn(app, key) {
-  const control = row(app, key).locator("input.switch");
-  await control.click();
-  await app.page.locator("input.switch:checked").first().waitFor();
-  await centre(app, control);
+  // Another row can name this one in its own text.
+  const setting = row(app, key).first();
+  await setting.locator("input.switch").click();
+  await setting.locator("input.switch:checked").waitFor();
+  await centre(app, setting);
 }
 
 /** Settings after `chord` was pressed in the field for selecting an area. */

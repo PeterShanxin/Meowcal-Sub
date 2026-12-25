@@ -45,6 +45,8 @@ pub struct AppConfig {
     /// Most areas Meowcal shows on its own in one session. `0` means no limit
     /// of its own; `capture_areas::MAX_AREAS` still holds.
     pub auto_area_limit: u32,
+    /// Look for subtitles that left the only area, while finding is off.
+    pub suggest_new_place: bool,
     /// The areas and plate positions of the last session.
     pub last_areas: Option<crate::saved_areas::SavedAreas>,
 
@@ -319,6 +321,7 @@ impl Default for AppConfig {
             last_capture_monitor: None,
             find_subtitles: false,
             auto_area_limit: 2,
+            suggest_new_place: true,
             last_areas: None,
             window_preferences: WindowPreferences::default(),
             minimize_to_tray: true,

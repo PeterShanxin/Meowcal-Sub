@@ -115,9 +115,19 @@ test("the area limit explains how to enable it", async ({ page }) => {
   await show(page, "translation");
   const limit = page.locator("[data-setting=find-subtitles] button.choice-trigger");
   await explained(limit, /Turn on Find subtitles automatically/);
-  await page.locator("[data-setting=find-subtitles] input").check();
+  await page.getByRole("switch", { name: /^Find subtitles automatically/ }).check();
   await expect(limit).toBeEnabled();
   await expect(limit).toHaveAccessibleDescription("");
+});
+
+test("alerts about moved subtitles step aside for automatic finding", async ({ page }) => {
+  await show(page, "translation");
+  const alerts = page.getByRole("switch", { name: /^Moved subtitle alerts/ });
+  await expect(alerts).toBeEnabled();
+  await expect(alerts).toBeChecked();
+  await page.getByRole("switch", { name: /^Find subtitles automatically/ }).check();
+  await expect(alerts).toBeDisabled();
+  await expect(alerts).toHaveAccessibleName(/Not needed while Find subtitles automatically is on/);
 });
 
 for (const side of ["source", "target", "swap"]) {

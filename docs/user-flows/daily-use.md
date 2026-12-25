@@ -71,7 +71,9 @@ flowchart TB
   subgraph change_stage["The next film"]
     quiet["No subtitles for a while"]
     quiet_area["Remove this area?"]
+    redraw["Redraw"]
     film_moved["The next film does not fit the area"]
+    found_place["Did the subtitles move?"]
     video_other_screen["The video goes to the other screen"]
     screen_changed["The screen is unplugged or changed"]
     screen_changed_home["The reason in Home"]
@@ -197,10 +199,15 @@ flowchart TB
   all_frames -->|"Clicks the button again, or waits"| faded
   six_areas -->|"Removes an area with ×"| all_frames
   quiet ==>|"Opens the next film in a smaller window"| film_moved
+  found_place -->|"Clicks Use this place"| area_fits
+  film_moved -->|"The film plays for about a minute"| found_place
+  found_place -->|"Clicks Redraw"| redraw
+  found_place -->|"Clicks ×"| film_moved
+  redraw -->|"Draws the new box"| area_fits
   film_moved ==>|"Drags the outline of the area"| area_drag
   area_drag ==>|"Lets go over the subtitles"| area_fits
   area_fits ==>|"The film ends: clicks Exit translation"| farewell
-  quiet -->|"90 seconds without text"| quiet_area
+  quiet -->|"Automatic finding is on and the area has no text for 90 seconds"| quiet_area
   quiet -->|"The next subtitle appears"| faded
   quiet_area -->|"Clicks Remove"| no_areas
   quiet_area -->|"Clicks × or waits"| quiet
@@ -284,9 +291,11 @@ flowchart TB
 | `joined` | One place, two lines | 合成一块 | app | The line of the upper area comes first. The button above it shows the two apart again. |
 | `all-frames` | The frames of all areas | 显示所有区域 | app | A solid frame is an area of the user, a dashed one was found by the app. A found area that is moved or resized belongs to the user from then on. After × on a found area, the app leaves that place alone for a minute. |
 | `six-areas` | Six areas are the limit | 最多六个区域 | app | The add button stays, and a seventh box can be drawn. On release it disappears, and nothing names the limit. |
-| `quiet` | No subtitles for a while | 好一阵没有字幕 | app | The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. Without a subtitle, this shows after 15 seconds and stays until the next one. |
-| `quiet-area` | Remove this area? | 要移除这个区域吗？ | app | Asked once for an area of the user that shows no text for 90 seconds. Without an answer the question leaves after 12 seconds, and the area stays. |
-| `film-moved` | The next film does not fit the area | 下一部片子和框对不上 | app | An area is a fixed place on the screen and does not follow the video. The same happens when the video goes full screen or its window moves. The island only says that it waits. |
+| `quiet` | No subtitles for a while | 好一阵没有字幕 | app | The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. A film without dialogue and a paused film need no answer, so the island only waits. |
+| `quiet-area` | Remove this area? | 要移除这个区域吗？ | app | With automatic finding on, the app asks once after 90 seconds without text in a drawn area. Without an answer the question leaves after 12 seconds, and the area stays. |
+| `redraw` | Redraw | 重新框选 | app | Draw a box around the subtitles in their new place. Reading continues there as soon as the user lets go. |
+| `film-moved` | The next film does not fit the area | 下一部片子和框对不上 | app | An area stays in place when the video goes full screen or its window moves. With one drawn area and automatic finding off, the app looks for the subtitles after a minute without a new line, and only while the picture moves. |
+| `found-place` | Did the subtitles move? | 字幕位置是否已更改？ | app | The area in use keeps its frame. The app saw several different lines at another place and marks its corners. Nothing moves until the user clicks. If the old area never read a subtitle, the island says Subtitles found elsewhere. The offer leaves by itself when the old area reads a subtitle again. |
 | `video-other-screen` | The video goes to the other screen | 视频挪到另一块屏幕 | app | The session stays on the screen where it started, also when the app window moves over. To follow the video, the user stops and starts again on the other screen. |
 | `screen-changed` | The screen is unplugged or changed | 屏幕拔掉或改了分辨率 | app | Translation stops. A message over the video explains why and offers Select area to draw a new box on this screen. Click × or wait 10 seconds to close it. Home also gives the reason. |
 | `screen-changed-home` | The reason in Home | 首页说明原因 | app | Home explains in the app’s language that the display changed and asks the user to select the subtitle area again. |

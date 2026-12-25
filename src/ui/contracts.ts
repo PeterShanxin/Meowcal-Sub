@@ -156,6 +156,8 @@ export interface AppSettings {
   findSubtitles: boolean;
   /** Most subtitle areas opened automatically; `0` is no limit. */
   autoAreaLimit: number;
+  /** Offer the place the subtitles moved to, while finding is off. */
+  suggestNewPlace: boolean;
   minimizeToTray: boolean;
   appearance: AppearancePreferences;
   autoCheckUpdates?: boolean;
@@ -165,7 +167,12 @@ export interface AppSettings {
 
 /** Settings the UI saves on their own, one value at a time. */
 export type PreferenceKey =
-  "minimizeToTray" | "autoCheckUpdates" | "appearance" | "findSubtitles" | "autoAreaLimit";
+  | "minimizeToTray"
+  | "autoCheckUpdates"
+  | "appearance"
+  | "findSubtitles"
+  | "autoAreaLimit"
+  | "suggestNewPlace";
 
 export interface EngineStatus {
   phase?: string;

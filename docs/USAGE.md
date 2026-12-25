@@ -292,12 +292,27 @@ asks **Stop finding subtitles here?**; **Stop here** ignores that place for the
 rest of the session. If a drawn area reads no text at all for about 90 seconds, the
 island asks **No subtitles here for a while. Remove this area?** once. Choose
 **Remove**, or **Not now** to keep it. The island never opens a dialog for either.
+Your only area is not asked about while automatic finding is off.
+
+**Unreleased · subtitles that moved.** With automatic finding off and one area of
+your own, Meowcal Sub notices when the subtitles are somewhere else, for example
+after a full-screen switch or in the next film. After a minute without a new
+subtitle, and only while the picture moves, it looks over the screen. Once it has
+seen several different lines at another place, it marks the corners of that place
+and asks **Did the subtitles move?** (**Subtitles found elsewhere** if your area
+never read one). Your area keeps its full frame. Choose **Use this place** at the
+new place to take your area there. On the island, **Redraw** lets you draw it
+yourself and **×** leaves it. Nothing changes until you choose. A paused video and
+a scene without dialogue bring no question. To turn this off, use **Settings →
+Translation → Finding subtitles → Moved subtitle alerts**.
 
 **Unreleased · pausing a video.** Once a found area has shown two different
 subtitles, pausing on a readable line keeps its translation. The area now goes
 after 60 seconds without readable text or 10 minutes without a new line,
-whichever comes first. It can still give way to another subtitle. Pausing on
-the very first line still looks like a title, so the 15-second rule applies.
+whichever comes first. It can still give way to another subtitle. While the
+picture stands still, this time stops, so a video paused on its very first line
+keeps its area too. Text that has not changed for 60 seconds while the picture
+moves is a title or a watermark, and its area goes.
 
 **What finding looks at.** Meowcal Sub looks for text in the source language's
 writing system that changes the way subtitles do, or a short centred line low on the
@@ -490,7 +505,7 @@ No extra download is required.
 ### Home
 
 | Status                               | Meaning                                                                  | What to do                                                        |
-| ------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | **Getting things ready**             | The app checks the engine, recognition, and last areas.                  | Wait.                                                             |
 | **Set up private translation**       | The engine is not installed.                                             | Choose **Set up translation**.                                    |
 | **Warming up translation**           | The engine is loading or checking its model.                             | Wait; you can start when it is ready.                             |
@@ -538,7 +553,7 @@ translated and shown; the app no longer drops it after five seconds.
 The current release shows these messages.
 
 | Overlay shows                   | Meaning                                                                                                                     | What to do                                                                       |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | A translated line               | The latest subtitle that finished translating.                                                                              | Nothing.                                                                         |
 | **Preparing translation…**      | The engine is still warming up or recovering.                                                                               | Wait.                                                                            |
 | **Waiting for subtitles…**      | Recognition works, but the areas have shown no text for 15 seconds.                                                         | Check that subtitles are visible on screen. The notice clears when text returns. |
@@ -576,8 +591,9 @@ island shows **Translation engine is recovering…** until the engine recovers o
   **Unreleased.** Spaces and most punctuation inside a line do not either, and a
   garbled reading no longer replaces a good line unless it stays for a second.
 - **Screen changes.** Moving or resizing the video does not move a drawn area;
-  drag it to the new place or remove it. Found areas are dropped and found
-  again. Each area is read on its own, so a quiet area does not clear another
+  drag it to the new place or remove it. With one area, Meowcal Sub can offer the
+  new place (unreleased, see above). Found areas are dropped and found again.
+  Each area is read on its own, so a quiet area does not clear another
   area's line.
 - **Credits and signs.** Text inside a subtitle area, including watermarks and
   names in the credits, can be translated. Remove an area that picks up other text

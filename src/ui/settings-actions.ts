@@ -27,6 +27,7 @@ export function settingsActions(controller: AppController, host: SettingsHost): 
     onTranslateAllOcrText: (enabled) => void controller.setTranslateAllOcrText(enabled),
     onFindSubtitles: (enabled) => void controller.updatePreference("findSubtitles", enabled),
     onAutoAreaLimit: (limit) => void controller.updatePreference("autoAreaLimit", limit),
+    onSuggestNewPlace: (enabled) => void controller.updatePreference("suggestNewPlace", enabled),
     onShowTour: (event) => host.showTour(event),
     onAutomatic: (action) => void controller.automatic.run(action),
     onRepair: () => host.openRepair(),

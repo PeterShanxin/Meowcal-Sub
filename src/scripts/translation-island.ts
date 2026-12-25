@@ -2,6 +2,7 @@ import { IslandRecovery, type RecoveryEvent } from "./island-recovery";
 import type { OcrEngine } from "../ui/contracts";
 import { samePair, type LanguagePair } from "../ui/languages";
 import { position, shouldAccept, type PipelinePosition } from "./pipeline-update";
+import { sameRect, type Area, type AreaSuggestion } from "./area-layout";
 export type Session = {
   sessionId: number;
   sourceLanguage: string;
@@ -12,6 +13,7 @@ export type Session = {
 };
 type Position = { sessionId: number; captureId: number };
 type Line = Position & {
+  areaId?: number;
   updateId?: number;
   displayState: string;
   totalMs?: number;
@@ -22,13 +24,9 @@ type Line = Position & {
 export type Acceleration = "cpu" | "gpu" | "npu";
 const ACCELERATIONS: readonly string[] = ["cpu", "gpu", "npu"];
 
-/** Something Meowcal noticed about an area that the user may want to act on. */
-export type AreaSuggestion =
-  | { kind: "repeatedDelete"; region: { x: number; y: number; width: number; height: number } }
-  | { kind: "quietArea"; id: number };
-
 const LATENCY_WINDOW = 5;
-/** A suggestion leaves on its own; it never waits for an answer. */
+/** A suggestion leaves on its own; it never waits for an answer. Only the new place of
+ * moved subtitles stays, because nothing is translated until the area follows. */
 const SUGGESTION_MS = 12_000;
 /** Slow lines among the last LATENCY_WINDOW that turn the island into a notice. */
 const SLOW_LINES = 2;
@@ -60,6 +58,7 @@ export class TranslationIsland {
   private panelFaded = false;
   private changed = false;
   private areaCount: number | null = null;
+  private drawn: Area[] = [];
   private autoFind = false;
   private emptySince: number | undefined;
   private suggestion?: { value: AreaSuggestion; until: number };
@@ -88,15 +87,41 @@ export class TranslationIsland {
   }
 
   /** How many subtitle areas the session has, and whether Meowcal looks for more. */
-  areas(count: number, autoFind: boolean, now: number) {
+  areas(count: number, autoFind: boolean, now: number, drawn: Area[] = []) {
     this.areaCount = count;
+    for (const old of this.drawn) {
+      const next = drawn.find((area) => area.id === old.id);
+      if (next && sameRect(old, next)) continue;
+      this.resumeArea(old.id);
+    }
+    this.drawn = drawn;
+    if (autoFind) this.withdrawMoved();
     this.autoFind = autoFind;
     this.emptySince = count === 0 && autoFind ? (this.emptySince ?? now) : undefined;
-    if (this.suggestion?.value.kind === "quietArea" && count === 0) this.suggestion = undefined;
+    if (count === 0 && this.suggestion?.value.kind === "quietArea") this.dismissSuggestion();
   }
 
-  suggest(value: AreaSuggestion, now: number) {
-    if (this.session && !this.interrupted) this.suggestion = { value, until: now + SUGGESTION_MS };
+  suggest(value: AreaSuggestion, now: number, sessionId = this.session?.sessionId) {
+    if (sessionId !== this.session?.sessionId) return;
+    if (
+      value.kind !== "repeatedDelete" &&
+      this.areaCount !== null &&
+      !this.drawn.some((area) => area.id === value.id)
+    )
+      return;
+    const until = value.kind === "movedArea" ? Infinity : now + SUGGESTION_MS;
+    if (this.session && !this.interrupted) this.suggestion = { value, until };
+  }
+
+  private resumeArea(id: number) {
+    const question = this.suggestion?.value;
+    if (question && question.kind !== "repeatedDelete" && question.id === id)
+      this.dismissSuggestion();
+  }
+
+  /** Nobody looks for the moved subtitles any more, so their place is not asked about. */
+  withdrawMoved() {
+    if (this.suggestion?.value.kind === "movedArea") this.dismissSuggestion();
   }
 
   dismissSuggestion() {
@@ -138,6 +163,7 @@ export class TranslationIsland {
     this.session = session;
     this.latestActivity = -1;
     this.latestLine = null;
+    this.dismissSuggestion();
     this.totals = [];
     this.slowness = [];
     this.acceleration = undefined;
@@ -248,6 +274,8 @@ export class TranslationIsland {
     this.latestLine = position(line) ?? this.latestLine;
     this.recovery.line(line);
     if (line.displayState === "translated") {
+      const id = line.areaId ?? (this.areaCount === 1 ? this.drawn[0]?.id : undefined);
+      if (id !== undefined) this.resumeArea(id);
       this.hasLine = true;
       if (typeof line.totalMs === "number" && Number.isFinite(line.totalMs) && line.totalMs >= 0) {
         this.totals.push(line.totalMs);
@@ -276,6 +304,8 @@ export class TranslationIsland {
       return;
     this.latestActivity = report.captureId;
     this.waiting = report.state === "waiting";
+    if (!this.waiting && this.areaCount === 1 && this.suggestion?.value.kind === "quietArea")
+      this.dismissSuggestion();
     this.captureFailed = false;
   }
 
@@ -330,7 +360,11 @@ export class TranslationIsland {
       return {
         kind: "suggestion",
         suggestion: this.suggestion.value,
-        nextTick: this.suggestion.until - now,
+        redrawId:
+          this.suggestion.value.kind !== "repeatedDelete" && !this.autoFind
+            ? this.suggestion.value.id
+            : undefined,
+        nextTick: Number.isFinite(this.suggestion.until) ? this.suggestion.until - now : undefined,
       } as const;
     // With no area there is nothing to wait at, so say what is going on.
     if (this.areaCount === 0) {
