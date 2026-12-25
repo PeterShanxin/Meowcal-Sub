@@ -9,6 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::app_state::AppState;
 use crate::overlay::preparation::Preparation;
+use crate::pipeline_session::PipelineClock;
 
 // The hotkey, activation messages and return all run on the HWND owner thread.
 thread_local! {
@@ -79,14 +80,19 @@ enum Select {
 
 /// A lost display hides the overlay first, and its cleanup then holds the transition for
 /// up to two seconds. So a hidden overlay leaves Select to Home before the lock is asked.
-fn route(visible: bool, control: &Mutex<Preparation>) -> Select {
+/// A message about a start or session that has ended does too: Home starts again, and the
+/// player keeps the keyboard.
+fn route(visible: bool, control: &Mutex<Preparation>, clock: &PipelineClock) -> Select {
     if !visible {
         return Select::Home;
     }
     match control.try_lock().as_deref() {
         Err(_) | Ok(Preparation::Opening(_)) => Select::Nobody,
-        Ok(Preparation::Idle) => Select::Home,
-        Ok(_) => Select::Island,
+        Ok(Preparation::Warming { .. }) => Select::Island,
+        Ok(Preparation::Running(session)) if clock.is_session_current(session.session_id) => {
+            Select::Island
+        }
+        Ok(_) => Select::Home,
     }
 }
 
@@ -102,7 +108,11 @@ pub(crate) fn select(app: &AppHandle) -> bool {
     // SAFETY: This query accepts a window that may already have closed.
     let visible = unsafe { IsWindowVisible(hwnd) }.as_bool();
     let state = app.state::<AppState>();
-    match route(visible, &state.session_lifecycle.control) {
+    match route(
+        visible,
+        &state.session_lifecycle.control,
+        &state.pipeline_clock,
+    ) {
         Select::Island => enter(&window, hwnd),
         Select::Home => return false,
         Select::Nobody => {}
@@ -129,9 +139,10 @@ fn enter(window: &tauri::WebviewWindow, overlay: HWND) {
         forget();
         return;
     }
+    // Home listens for this event too, and Tauri does not keep it to one window.
     if window.as_ref().set_focus().is_err()
         || window
-            .emit_to("overlay", "translation-shortcut-invoked", "select")
+            .emit_to("overlay", "translation-shortcut-invoked", "focus")
             .is_err()
     {
         restore(overlay);
@@ -154,13 +165,29 @@ mod tests {
 
     #[test]
     fn home_answers_select_while_a_lost_display_is_cleaned_up() {
-        let control = Mutex::new(running(1));
-        assert_eq!(route(true, &control), Select::Island);
+        let clock = PipelineClock::default();
+        let control = Mutex::new(running(clock.begin_session()));
+        assert_eq!(route(true, &control, &clock), Select::Island);
 
         // The display watch holds the transition until the capture loop has ended.
         let _cleanup = control.try_lock().unwrap();
-        assert_eq!(route(false, &control), Select::Home);
-        assert_eq!(route(true, &control), Select::Nobody);
+        assert_eq!(route(false, &control, &clock), Select::Home);
+        assert_eq!(route(true, &control, &clock), Select::Nobody);
+    }
+
+    #[test]
+    fn home_answers_select_over_a_message_about_an_ended_session() {
+        let clock = PipelineClock::default();
+        let session = clock.begin_session();
+        let control = Mutex::new(running(session));
+        assert!(clock.interrupt_unexpected_exit(session, false));
+        assert_eq!(route(true, &control, &clock), Select::Home);
+
+        let failed = Mutex::new(Preparation::Failed {
+            id: "start".into(),
+            message: "ENGINE_START_FAILED".into(),
+        });
+        assert_eq!(route(true, &failed, &clock), Select::Home);
     }
 
     #[test]

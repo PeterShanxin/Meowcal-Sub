@@ -44,7 +44,8 @@ export function setupOverlayKeyboard(face: HTMLElement, reveal: () => void) {
   });
 
   function shortcut(action: unknown) {
-    if (action !== "select") return;
+    // The actions meant for Home arrive here too.
+    if (action !== "focus") return;
     body.setAttribute("data-overlay-keyboard", "");
     reveal();
     focusAction();

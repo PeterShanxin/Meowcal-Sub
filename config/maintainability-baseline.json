@@ -80,6 +80,7 @@
     "src/scripts/area-layout.ts",
     "src/scripts/plate-placement.ts",
     "src/scripts/translation-island.ts",
+    "src/scripts/overlay-keyboard.ts",
     "src/scripts/overlay-session.ts",
     "src/scripts/subtitle-announcer.ts",
     "src/ui/subtitle-text.ts",

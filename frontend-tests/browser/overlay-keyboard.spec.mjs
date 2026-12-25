@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { clickThrough, moveCursor, openOverlay, test } from "./overlay-fixture.mjs";
 
 const select = (page) =>
-  page.evaluate(() => window.overlayTest.emit("translation-shortcut-invoked", "select"));
+  page.evaluate(() => window.overlayTest.emit("translation-shortcut-invoked", "focus"));
 const returns = (page) =>
   page.evaluate(
     () => window.overlayTest.events.filter((e) => e.name === "overlay-return-focus").length,
