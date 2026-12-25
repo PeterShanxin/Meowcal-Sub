@@ -260,7 +260,7 @@ for (const [locale, reason] of [
     await page.keyboard.press("Escape");
     const swap = page.locator(".language-swap");
     await expect(swap).toBeDisabled();
-    await expect(page.locator(".home-description")).toHaveCount(0);
+    await expect(page.locator(".home-description").filter({ hasText: reason })).toHaveCount(0);
     await expect(swap).toHaveAccessibleDescription(reason);
     const tip = page.getByRole("tooltip");
     await expect(tip).toHaveCount(0);

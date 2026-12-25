@@ -71,9 +71,14 @@ that warmup and checks the current execution policy again.
 On native startup the main window remains hidden until the frontend confirms
 completed setup. When Core reports an engine already registered by the app,
 setup offers a completion screen instead of another download. Initial setup
-completion is recorded when the user opens the app; cancelling it exits the app. The
-wizard displays recognized Core progress events without treating the install's
-interleaved download and verification operations as a linear checklist.
+completion is recorded when the user opens the app; cancelling it exits the app.
+`src/ui/setup-lines.ts` reads the progress lines that Core sends. Each one updates
+the item it is about and one bar for the whole install (`src/ui/setup-overall.ts`).
+Downloads fill the bar by size, and the checks, the speed test, and the sample
+translation each have a fixed share. A measured download sets the bar exactly,
+so a file that starts again moves it back. Every other step only moves it forward.
+The line above the bar names the current step, or says that a download has stalled.
+The bar stays below 100% until the completion page opens.
 The wizard keeps the latest 200 output lines for copying setup diagnostics.
 When setup stops, the wizard shows the reason code that starts the Core or app
 error, and text from `src/ui/setup-failure.ts`. The rest of the error appears
@@ -90,7 +95,9 @@ finished downloads.
 While the stored pair is still the one from `AppConfig::default()`, first-time
 setup shows an empty subtitle language and the Windows display language as the
 translation (`preferDisplayLanguage`). Setup saves the pair when the install
-starts, so an empty language never reaches the saved settings.
+starts, so an empty language never reaches the saved settings. While a step
+misses an answer, its main button stays focusable with `aria-disabled`, names what
+is missing, and moves the focus there when pressed.
 
 Area selection returns both the saved region and the user's start intent. A
 save-only confirmation persists the region without starting a session; exiting

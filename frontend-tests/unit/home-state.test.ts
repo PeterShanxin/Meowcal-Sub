@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { UiSnapshot } from "../../src/ui/contracts";
 import { homeGreeting } from "../../src/ui/home-greeting";
-import { deriveHomePresentation, describeFallback, isSessionLocked } from "../../src/ui/home-state";
+import {
+  deriveHomePresentation,
+  describeFallback,
+  firstSessionText,
+  isSessionLocked,
+} from "../../src/ui/home-state";
 
 vi.stubGlobal("window", {
   OcrLanguageTags: {
@@ -208,10 +213,20 @@ describe("deriveHomePresentation", () => {
         action: "start",
         statusLabel: "Ready",
         title: homeGreeting(),
-        description: "",
       });
     },
   );
+
+  it("says how to begin until an area was chosen", () => {
+    const settings = { ...snapshot().settings, findSubtitles: false };
+    const description = (patch: Partial<UiSnapshot>) =>
+      deriveHomePresentation(snapshot({ region: null, settings, ...patch })).description;
+    expect(description({})).toBe("Open your video, then draw a box around its subtitles.");
+    expect(description({ region: snapshot().region })).toBe("");
+    expect(description({ lastAreas: true })).toBe("");
+    expect(description({ settings: snapshot().settings })).toBe("");
+    expect(firstSessionText(true)).toContain("Start translation");
+  });
 });
 
 describe("Home capture warnings", () => {

@@ -82,7 +82,7 @@ test("setup navigation never claims OCR installation or translation readiness of
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Install recognition" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Set up", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Ready to watch" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Setup is done" })).toHaveCount(0);
   await expect(page.locator(".status-chip.tone-success")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Welcome to Meowcal Sub" })).toBeVisible();
 });

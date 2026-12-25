@@ -53,7 +53,7 @@ const failures = [
   },
 ];
 
-const threeItems = {
+const withAcceleration = {
   modelBytes: 1_133_080_512,
   runtimeBundled: true,
   runtimeBytes: null,
@@ -188,14 +188,14 @@ for (const size of [
   { width: 560, height: 430 },
 ]) {
   for (const allReaders of [false, true]) {
-    const items = allReaders ? "every item" : "three items";
+    const items = allReaders ? "every item" : "the required items";
     test(`Setup shows the failure and both buttons at ${size.width}x${size.height} with ${items}`, async ({
       page,
     }) => {
-      await failSetup(page, { ...longest, downloads: threeItems, allReaders, size });
+      await failSetup(page, { ...longest, downloads: withAcceleration, allReaders, size });
       const box = page.locator(".error-box");
       await expect(box).toContainText("need you to sign in");
-      await expect(page.locator(".setup-item")).toHaveCount(allReaders ? 8 : 3);
+      await expect(page.locator(".setup-item")).toHaveCount(allReaders ? 9 : 4);
       await expect(box.getByRole("button", { name: "Try again" })).toBeInViewport({ ratio: 1 });
       await expect(box.getByRole("button", { name: "Copy details" })).toBeInViewport({ ratio: 1 });
     });
@@ -252,7 +252,7 @@ test("trying again reinstalls engine files that are damaged after the install", 
   await expect(box).toContainText("files are damaged. Try again to replace them.");
   await expect(box.locator(".support-code")).toHaveText("CORE_ASSETS_UNVERIFIED");
   await box.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { name: "Ready to watch" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Setup is done" })).toBeVisible();
   expect(await page.evaluate(() => window.installs)).toBe(2);
 });
 

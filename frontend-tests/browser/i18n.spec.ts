@@ -102,17 +102,17 @@ test("setup failures and in-flight progress relocalize, while sample text stays 
       error: null;
       items: unknown[];
       rows: Record<string, unknown>;
+      overall: unknown;
     };
     setup.working = true;
     setup.error = null;
-    setup.items = [
-      { id: "model", name: "Translation model", detail: "", bytes: 1, required: true },
-    ];
-    setup.rows = { model: { state: "active", percent: 65, line: "Model: 65%" } };
+    setup.items = [{ id: "model", name: "AI translation model", detail: "", bytes: 1 }];
+    setup.rows = { model: { state: "active", line: "Model: 65%" } };
+    setup.overall = { phase: "model", percent: 50 };
   });
-  await expect(page.getByRole("status")).toContainText("Downloading model: 65%");
+  await expect(page.getByRole("status")).toHaveText("Downloading the AI translation model…");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "zh-CN"));
-  await expect(page.getByRole("status")).toContainText("正在下载模型：65%");
+  await expect(page.getByRole("status")).toHaveText("正在下载翻译模型…");
   await page.evaluate(() => {
     const setup = document.querySelector("meowcal-setup") as unknown as {
       step: string;
@@ -127,12 +127,12 @@ test("setup failures and in-flight progress relocalize, while sample text stays 
     setup.sampleSource = "Keep this original subtitle.";
     setup.sample = { translatedText: "保留这条翻译字幕。" };
   });
-  await expect(page.locator(".setup-sample small")).toHaveText("Keep this original subtitle.");
-  await expect(page.locator(".setup-sample span")).toHaveText("保留这条翻译字幕。");
+  await expect(page.locator(".setup-sample p").first()).toHaveText("Keep this original subtitle.");
+  await expect(page.locator(".setup-sample strong")).toHaveText("保留这条翻译字幕。");
   await page.evaluate(() => window.TauriBridge.event.emit("ui-language-changed", "en"));
-  await expect(page.getByRole("heading", { name: "Ready to watch", exact: true })).toBeVisible();
-  await expect(page.locator(".setup-sample small")).toHaveText("Keep this original subtitle.");
-  await expect(page.locator(".setup-sample span")).toHaveText("保留这条翻译字幕。");
+  await expect(page.getByRole("heading", { name: "Setup is done", exact: true })).toBeVisible();
+  await expect(page.locator(".setup-sample p").first()).toHaveText("Keep this original subtitle.");
+  await expect(page.locator(".setup-sample strong")).toHaveText("保留这条翻译字幕。");
 });
 
 for (const locale of ["en", "zh-CN"]) {

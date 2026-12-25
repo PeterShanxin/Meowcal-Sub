@@ -171,7 +171,7 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
   ).toBeEnabled();
   await expect(page.locator(".status-pill, .home-screen .dot, .support-line")).toHaveCount(0);
   await expect(page.locator("#home-title")).not.toBeEmpty();
-  await expect(page.locator(".home-description")).toHaveCount(0);
+  await expect(page.locator(".home-description")).toHaveCount(region ? 0 : 1);
   await expect(page.getByText("Select subtitle area to start")).toHaveCount(0);
 }
 
