@@ -99,7 +99,7 @@ flowchart TB
   old_home -->|"Closes the window with ×"| update_tray
   update_tray -->|"Clicks Show Window"| old_home
   home_dot -->|"A translation is running"| dot_while_translating
-  home_dot -->|"Ignores it, quits, and opens the app again that day"| old_home
+  home_dot -->|"Reopens the app that day and goes to About"| no_notes
   dot_while_translating -->|"Clicks Settings"| settings_dot
   about_available -->|"The app is more than one version old"| skipped_versions
   about_available -->|"The app came from the MSI package"| msi_note
@@ -122,7 +122,7 @@ flowchart TB
   home_during_download -->|"The download ends"| installing
   mirror_download -->|"The package passes signature verification"| installing
   mirror_download -->|"The mirror fails too"| download_failed
-  quit_during_download -->|"Opens the app again"| old_home
+  quit_during_download -->|"Opens the app again"| home_dot
   download_failed -->|"Clicks Continue download"| preparing
   downloading -.->|"The signature fails verification and no other source succeeds"| verification_failed
   verification_failed -->|"Clicks Check for updates"| checking
@@ -175,23 +175,23 @@ flowchart TB
 
 | Node | Screen | Screen in Chinese | Picture | What the user sees |
 | --- | --- | --- | --- | --- |
-| `old-home` | Home of the old version | 旧版的首页 | app | Two seconds after the app has started, it asks for a new version, at most once in 24 hours. The page shows neither the check nor a failed check. An update found earlier is forgotten when the app closes. |
+| `old-home` | Home of the old version | 旧版的首页 | app | Two seconds after startup, the app checks if 24 hours have passed since the last check. Automatic checks and failures are silent. |
 | `home-dot` | A dot on Settings | 「设置」上多了一个点 | app | The dot is the only sign of the new version. No message or window opens, and nothing is downloaded. |
 | `settings-dot` | The dot leads to About | 点跟到了「关于」 | app | Settings opens on the section that was open last, or on General. The dot is now on About as well. |
-| `about-idle` | Updates before a check | 「更新」，还没检查时 | app | Updates is a group on the About page, below the version number. If the automatic check has found an answer since the app opened, it already shows here. |
+| `about-idle` | Updates before a check | 「更新」，还没检查时 | app | Updates appears below the version number. About shows a remembered update until that version or a newer one is installed, or a check finds no update. |
 | `checking` | Checking for updates | 正在检查更新 | app | The app asks GitHub for up to 8 seconds, then the mirror dl.shanxin.dev for up to 8 seconds. The page does not name the source. |
 | `up-to-date` | Up to date | 已经是最新 | app | The button changes to Check again. The user can check as often as they like. |
 | `check-failed` | The check fails | 检查失败 | app | If neither source answers, the page offers another check. Automatic checks fail silently and wait 24 hours before trying again. |
 | `auto-off` | Automatic check off | 关掉自动检查 | app | The choice is saved at once. The app then looks for a new version only when the user clicks the button. |
 | `dot-while-translating` | The dot during a translation | 正在翻译时发现新版 | app | The translation goes on. The island and the video show nothing about the update. |
-| `update-tray` | The window is closed, the app is in the tray | 窗口关了，应用在托盘里 | mockup | × only hides the window. The icon and its menu say nothing about updates, and an app that stays in the tray for days does not check again. A running download goes on. |
+| `update-tray` | The window is closed, the app is in the tray | 窗口关了，应用在托盘里 | mockup | Closing the window keeps the app in the tray. Daily checks continue without opening a window or interrupting translation or downloads. |
 | `about-available` | The new version in About | 「关于」里的新版本 | app | Up to three changes show under the button. The notes come with the check, in English only, also when the app is in Chinese. |
 | `notes-more` | All changes of this version | 展开这一版的全部变化 | app | The rest of the first items, then the fixes. The button stays at the top of the page. |
 | `update-release-page` | The release page on GitHub | GitHub 上的发布页 | mockup | Opens in the browser, for this version only. The page has a link to the Chinese notes. Without access to GitHub it does not open. |
 | `long-notes` | A big release | 变化很多的一版 | app | The details list everything that did not fit above, so the page becomes long. The whole page scrolls. |
 | `skipped-versions` | More than one version behind | 隔了不止一版 | app | The app goes straight to the newest version. Only the notes of that version show, and nothing says that others were skipped. |
 | `msi-note` | Installed from the MSI package | 当初用 MSI 装的 | app | One more line, only for this update: Windows will ask twice. |
-| `no-notes` | No summary | 没有更新摘要 | app | The release came without a summary that the app can read. The link to the full notes stays. |
+| `no-notes` | No summary | 没有更新摘要 | app | A remembered update or a release without a summary still links to the full notes. Download and install checks a remembered update again before proceeding. |
 | `preparing` | Preparing the update | 正在准备更新 | app | The app ends any active translation and stops the engine, even if no translation is running. |
 | `connecting` | The download is about to start | 准备下载 | app | The app waits for the download to start. The button is disabled and there is no way to cancel. |
 | `downloading` | Downloading the update | 正在下载 | app | If the connection stalls or drops, the number just stands still. The app connects again by itself, at the latest after 30 seconds without data, and goes on from the same place. Three tries in a row without data end the download from this source. |
@@ -200,7 +200,7 @@ flowchart TB
 | `cannot-stop` | The translation does not stop | 翻译停不下来 | app | If capture does not stop within two seconds, preparation fails before the download starts. Retry installation repeats preparation. |
 | `home-during-download` | Home during the download | 下载时的首页 | app | Home no longer shows a live translation after preparation. The user can start another translation, but the app still closes when the download ends. |
 | `mirror-download` | Going on from the mirror | 从镜像继续下载 | app | GitHub could not deliver the package, so the rest of the same version comes from the mirror. The percentage goes on from where it stopped. The page does not name the source. |
-| `quit-during-download` | Quitting during the download | 下载到一半退出应用 | none | The part that was downloaded is lost. The old version opens next time, without the dot until the next automatic check. |
+| `quit-during-download` | Quitting during the download | 下载到一半退出应用 | none | The partial download is lost. The old version opens with the update indicator still on Settings. |
 | `download-failed` | The download stops | 下载中断 | app | The app keeps the partial download until it closes. If nothing arrived, Try again starts a new check. |
 | `verification-failed` | Update verification failed | 更新验证失败 | app | The app discards the package without running it. Check for updates starts a new check. |
 | `installer-not-started` | The installer does not open | 安装程序打不开 | app | The old version stays open. Retry installation downloads and verifies the package again. |

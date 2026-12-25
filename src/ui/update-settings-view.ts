@@ -55,7 +55,7 @@ export function renderUpdates(snapshot: UiSnapshot, actions: SettingsActions): T
       >
         ${switchRow(
           t("Automatically check for updates"),
-          t("At most once a day, after startup"),
+          t("Once a day, including in the system tray"),
           snapshot.settings.autoCheckUpdates !== false,
           actions.onAutoCheckUpdates,
         )}

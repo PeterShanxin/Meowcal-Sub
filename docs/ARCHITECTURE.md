@@ -740,7 +740,18 @@ Shared contracts have one owner before parallel decomposition begins:
   still transitions to `error` on preparation failure.
 - Product version: `src-tauri/tauri.conf.json` is the product version record.
   `package.json` and `src-tauri/Cargo.toml` are synchronized mirrors.
-- Update checks: `ui/update-controller.ts` owns an 18-second metadata deadline
+- Update checks: After setup, Home checks eligibility after two seconds and on
+  each native `update-check-tick` from `main.rs` (once a minute, including in
+  the tray). The first tick after sleep uses wall time. A completed check,
+  including a manual or failed check, starts the next 24-hour wait.
+  Turning checks off cancels the automatic request and discards late results.
+  Checks never replace a live offer, an installation or a failed install.
+  A later check that succeeds replaces a failed one.
+  `ui/update-memory.ts` keeps only the offered version in WebView local storage
+  per channel. The Store reports only availability, so its marker expires when
+  the running version changes. About restores a newer offer without a native
+  handle. Install joins or starts a live check before handoff.
+  `ui/update-controller.ts` owns an 18-second metadata deadline
   and gives each source 8 seconds. The GitHub feed is checked first. When that
   check or the installer download fails, `update_mirror.rs` checks the mirror
   manifest at `dl.shanxin.dev` (written by `mirror-release.yml`), and the bridge

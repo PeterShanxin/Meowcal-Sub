@@ -228,9 +228,18 @@ export const screens = {
     answers: { "plugin:updater|check": () => release(1, "0.18.2") },
   }),
   "msi-note": news({ answers: { installed_from_msi: () => true } }),
-  "no-notes": news({
-    answers: { "plugin:updater|check": () => ({ rid: 1, version: NEW, body: "" }) },
-  }),
+  "no-notes": async (c) => {
+    const app = await openAbout(
+      await checkedToday(c, {
+        answers: { "plugin:updater|check": () => release(1) },
+      }),
+    );
+    await app.press("Check for updates");
+    await app.page.locator(".update-available-row").waitFor();
+    await app.page.reload();
+    await app.page.locator(".app-nav .nav-indicator").waitFor();
+    return (await openNews(app)).picture();
+  },
 
   // Download and install
   connecting: async (c) => {

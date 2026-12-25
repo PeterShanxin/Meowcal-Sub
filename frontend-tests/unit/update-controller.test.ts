@@ -160,6 +160,111 @@ describe("initial state", () => {
   });
 });
 
+describe("remembered updates", () => {
+  function restartHarness() {
+    vi.useFakeTimers();
+    const values = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    });
+    const check = vi.fn();
+    const start = async (version = "1.9.0") => {
+      const app = harness({ currentVersion: async () => version, check, restart: vi.fn() });
+      return { ...app, state: await app.controller.initialState() };
+    };
+    return { start, check, values };
+  }
+
+  it("restores the newer version and joins a live check before installation", async () => {
+    const { start, check } = restartHarness();
+    const old = pending({ version: "1.10.0" });
+    const live = pending({ version: "1.10.1" });
+    check.mockResolvedValueOnce(old).mockResolvedValueOnce(live);
+    const first = await start();
+    await first.controller.check();
+    first.controller.dispose();
+    const next = await start();
+    expect(next.state.update).toEqual({ kind: "available", version: old.version, notes: null });
+    expect(check).toHaveBeenCalledOnce();
+    const due = next.controller.checkAutomatic({});
+    await next.controller.install();
+    await due;
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(old.install).not.toHaveBeenCalled();
+    expect(live.install).toHaveBeenCalledOnce();
+  });
+
+  it("checks on Install and clears a withdrawn offer without preparing a download", async () => {
+    const { start, check } = restartHarness();
+    check.mockResolvedValueOnce(pending({ version: "2.0.0" })).mockResolvedValueOnce(null);
+    await (await start()).controller.check();
+    const next = await start();
+    await next.controller.install();
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(next.patches.at(-1)?.update?.kind).toBe("upToDate");
+    expect(next.invoke).not.toHaveBeenCalledWith("prepare_for_update", undefined);
+    expect((await start()).state.update.kind).toBe("idle");
+  });
+
+  it("retains the offer offline and installs only after a successful live check", async () => {
+    const { start, check } = restartHarness();
+    const live = pending({ version: "2.0.0" });
+    check
+      .mockResolvedValueOnce(pending({ version: live.version }))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(live);
+    await (await start()).controller.check();
+    const next = await start();
+    await next.controller.checkAutomatic({});
+    expect(next.patches).toEqual([]);
+    expect((await start()).state.update.kind).toBe("available");
+    await next.controller.install();
+    expect(check).toHaveBeenCalledTimes(3);
+    expect(live.install).toHaveBeenCalledOnce();
+  });
+
+  it.each(["portable", "store"])(
+    "confirms the %s offer through its own channel",
+    async (channel) => {
+      restartHarness();
+      const check = vi.fn();
+      const invoke = vi.fn().mockResolvedValue(channel === "store" ? true : "1.10.0");
+      async function open(version: string) {
+        const { controller } = harness(
+          { currentVersion: vi.fn(), check, restart: vi.fn() },
+          invoke,
+        );
+        window.TauriBridge.appIdentifier = async () => "com.meowcal.sub." + channel;
+        window.TauriBridge.appVersion = async () => version;
+        return { controller, state: await controller.initialState() };
+      }
+      await (await open("1.9.0")).controller.check();
+      const next = await open("1.9.0");
+      expect(next.state.update.kind).toBe(channel + "Available");
+      await next.controller.install();
+      expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+        "check_" + channel + "_update",
+        "check_" + channel + "_update",
+        channel === "store" ? "open_store_listing" : "open_portable_update",
+      ]);
+      expect(check).not.toHaveBeenCalled();
+      expect((await open("1.10.0")).state.update.kind).toBe(channel === "store" ? "store" : "idle");
+    },
+  );
+
+  it.each(["1.10.0", "1.11.0", "2.0.0"])("forgets the offer permanently on %s", async (version) => {
+    const { start, check, values } = restartHarness();
+    check.mockResolvedValueOnce(pending({ version: "1.10.0" }));
+    await (await start()).controller.check();
+    expect(values.size).toBe(1);
+    expect((await start(version)).state.update.kind).toBe("idle");
+    expect(values.size).toBe(0);
+    expect((await start()).state.update.kind).toBe("idle");
+  });
+});
+
 describe("Store checks", () => {
   async function storeHarness() {
     const githubCheck = vi.fn().mockResolvedValue(pending());
@@ -304,7 +409,7 @@ describe("automatic checking", () => {
     expect(patches.map((p) => p.update?.kind)).toEqual(["upToDate"]);
   });
 
-  it("fails quietly on network error without publishing error or clearing pending update", async () => {
+  it("does not recheck a pending update", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const update = pending();
     const check = vi
@@ -316,10 +421,11 @@ describe("automatic checking", () => {
     await controller.check("automatic");
     expect(patches.at(-1)?.update?.kind).toBe("available");
 
-    // Second check automatically fails quietly
+    // A second lookup would fail.
     await controller.check("automatic");
     expect(patches.some((p) => p.update?.kind === "error")).toBe(false);
-    expect(warnSpy).toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(check).toHaveBeenCalledOnce();
 
     // The pending update was kept intact and can still be installed
     await controller.install();

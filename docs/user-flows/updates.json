@@ -63,8 +63,8 @@
         "zh": "旧版的首页"
       },
       "note": {
-        "en": "Two seconds after the app has started, it asks for a new version, at most once in 24 hours. The page shows neither the check nor a failed check. An update found earlier is forgotten when the app closes.",
-        "zh": "应用启动好两秒后会问一次有没有新版，24 小时内最多一次。检查中、检查失败，页面上都看不出来。之前查到的新版，关掉应用就不记得了。"
+        "en": "Two seconds after startup, the app checks if 24 hours have passed since the last check. Automatic checks and failures are silent.",
+        "zh": "应用启动两秒后，若距上次检查已满 24 小时，则自动检查更新。检查过程和失败时均不提示。"
       },
       "shot": "app",
       "code": ["src/ui/update-controller.ts", "src/ui/update-state.ts"]
@@ -105,8 +105,8 @@
         "zh": "「更新」，还没检查时"
       },
       "note": {
-        "en": "Updates is a group on the About page, below the version number. If the automatic check has found an answer since the app opened, it already shows here.",
-        "zh": "「更新」在「关于」页里，版本号下面。这次打开应用后自动检查过、也查到了结果的话，这里会直接显示。"
+        "en": "Updates appears below the version number. About shows a remembered update until that version or a newer one is installed, or a check finds no update.",
+        "zh": "「更新」位于版本号下方。已发现的更新会保留到安装该版本或更高版本，或再次检查确认无更新为止。"
       },
       "shot": "app",
       "code": ["src/ui/update-settings-view.ts", "src/ui/about-view.ts"]
@@ -189,8 +189,8 @@
         "zh": "窗口关了，应用在托盘里"
       },
       "note": {
-        "en": "× only hides the window. The icon and its menu say nothing about updates, and an app that stays in the tray for days does not check again. A running download goes on.",
-        "zh": "点 × 只是把窗口藏起来。托盘图标和菜单不提更新，一直挂在托盘里几天也不会再检查。正在下载的更新会继续。"
+        "en": "Closing the window keeps the app in the tray. Daily checks continue without opening a window or interrupting translation or downloads.",
+        "zh": "关闭窗口后，应用留在系统托盘中，仍会每天检查更新。检查不会打开窗口，也不会中断翻译或下载。"
       },
       "shot": "mockup",
       "code": ["src-tauri/src/tray.rs", "src-tauri/src/window_lifecycle.rs"]
@@ -287,8 +287,8 @@
         "zh": "没有更新摘要"
       },
       "note": {
-        "en": "The release came without a summary that the app can read. The link to the full notes stays.",
-        "zh": "这次发布没有应用能读的摘要，只剩完整说明的链接。"
+        "en": "A remembered update or a release without a summary still links to the full notes. Download and install checks a remembered update again before proceeding.",
+        "zh": "重启后保留的更新或没有摘要的版本仍提供完整说明链接。点「下载并安装」时，应用会先重新检查保留的更新。"
       },
       "shot": "app",
       "code": ["src/ui/update-notes-view.ts", "src/ui/update-notes.ts"]
@@ -413,8 +413,8 @@
         "zh": "下载到一半退出应用"
       },
       "note": {
-        "en": "The part that was downloaded is lost. The old version opens next time, without the dot until the next automatic check.",
-        "zh": "已经下好的部分不保留。下次打开还是旧版，要等下一次自动检查才会再出现那个点。"
+        "en": "The partial download is lost. The old version opens with the update indicator still on Settings.",
+        "zh": "已下载的部分不保留。再次打开旧版时，「设置」仍显示更新标记。"
       },
       "code": ["src-tauri/src/update_download.rs"]
     },
@@ -1043,11 +1043,11 @@
     },
     {
       "from": "home-dot",
-      "to": "old-home",
+      "to": "no-notes",
       "kind": "link",
       "when": {
-        "en": "Ignores it, quits, and opens the app again that day",
-        "zh": "不管它，退出后当天再打开"
+        "en": "Reopens the app that day and goes to About",
+        "zh": "当天重启应用并打开「关于」"
       }
     },
     {
@@ -1250,7 +1250,7 @@
     },
     {
       "from": "quit-during-download",
-      "to": "old-home",
+      "to": "home-dot",
       "kind": "link",
       "when": {
         "en": "Opens the app again",
