@@ -364,7 +364,7 @@ describe("AppController settings persistence", () => {
 
     await expect(update(controller)).resolves.toBeUndefined();
 
-    expect(snapshots.at(-1)?.settingsSave).toEqual({
+    expect(snapshots.at(-1)?.settingsSave).toMatchObject({
       kind: "error",
       message: "settings unavailable",
     });
@@ -377,7 +377,7 @@ describe("AppController settings persistence", () => {
 
     expect(controller.current().settings.translation.localEngine.cpuOnly).toBe(false);
 
-    await controller.setCpuOnly(true);
+    await controller.setRecognition({ cpuOnly: true });
 
     expect(snapshots.at(-1)?.settings.translation.localEngine.cpuOnly).toBe(true);
     expect(invoke).toHaveBeenCalledWith("save_settings", {
@@ -432,7 +432,7 @@ describe("AppController settings persistence", () => {
     expect(controller.current().settingsSave).toEqual({ kind: "saving" });
     await vi.advanceTimersByTimeAsync(250);
 
-    expect(snapshots.at(-1)?.settingsSave).toEqual({
+    expect(snapshots.at(-1)?.settingsSave).toMatchObject({
       kind: "error",
       message: "appearance unavailable",
     });
@@ -483,6 +483,56 @@ describe("AppController settings persistence", () => {
     expect(invoke).not.toHaveBeenCalledWith("start_translation");
   });
 
+  it("starts with the settings on screen when only their file cannot be written", async () => {
+    const error = "SETTINGS_NOT_SAVED: Failed to replace config.json";
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "save_settings") throw error;
+      if (["get_engine_status", "refresh_engine_status"].includes(command))
+        return { phase: "ready" };
+      return undefined;
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    await controller.setNames({ keepNames: false });
+    invoke.mockClear();
+
+    await controller.start();
+
+    expect(controller.current()).toMatchObject({
+      running: true,
+      busy: "idle",
+      error: null,
+      settingsSave: {
+        kind: "error",
+        names: ["Keep names consistent", "Subtitle area"],
+        inUse: true,
+      },
+    });
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual(
+      expect.arrayContaining(["save_settings", "start_translation"]),
+    );
+    controller.dispose();
+  });
+
+  it.each([
+    ["Select area", (controller: AppController) => controller.selectRegion()],
+    ["Save and exit after Start", (controller: AppController) => controller.start()],
+  ])("saves an area that is confirmed without a start, and names it: %s", async (_name, select) => {
+    const region = { x: 10, y: 800, width: 1200, height: 120 };
+    const invoke = vi.fn(async (command: string, args?: { requestId: string }) => {
+      if (command === "request_area_selection") return { requestId: args!.requestId, region };
+      if (command === "save_settings") throw "SETTINGS_NOT_SAVED: disk full";
+      return undefined;
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    await select(controller);
+    await vi.waitFor(() =>
+      expect(controller.current().settingsSave).toMatchObject({ names: ["Subtitle area"] }),
+    );
+    controller.dispose();
+  });
+
   it("prewarms only after explicit area confirmation", async () => {
     const region = { x: 10, y: 800, width: 1200, height: 120 };
     let confirm!: (value: unknown) => void;
@@ -524,7 +574,7 @@ describe("AppController settings persistence", () => {
       state === "browser",
     );
     await controller.initialize();
-    if (state === "saving") void controller.setCpuOnly(true);
+    if (state === "saving") void controller.setRecognition({ cpuOnly: true });
     await controller.selectRegion();
     expect(invoke).not.toHaveBeenCalledWith("make_engine_ready");
     controller.dispose();
@@ -1527,7 +1577,10 @@ describe("settings write recovery", () => {
       .mockResolvedValue(undefined);
     const { controller } = createController(invoke);
     await controller.setNames({ keepNames: false });
-    expect(controller.current().settingsSave).toEqual({ kind: "error", message: "disk full" });
+    expect(controller.current().settingsSave).toMatchObject({
+      kind: "error",
+      message: "disk full",
+    });
     expect(controller.current().settings.translation.keepNames).toBe(false);
     await controller.saveSettings();
     expect(controller.current().settingsSave).toEqual({ kind: "idle" });
@@ -1544,7 +1597,7 @@ describe("settings write recovery", () => {
     const invoke = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
     const { controller } = createController(invoke);
     const first = controller.setNames({ keepNames: false });
-    const second = controller.setCpuOnly(true);
+    const second = controller.setRecognition({ cpuOnly: true });
     await Promise.resolve();
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(controller.current().settingsSave).toEqual({ kind: "saving" });

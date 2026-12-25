@@ -1,10 +1,10 @@
 import { normalizePreference } from "../i18n";
 import { AUTO_AREA_LIMIT_DEFAULT, normalizeAutoAreaLimit } from "./auto-area-limit";
-import type { AppSettings, OcrConfig } from "./contracts";
+import type { AppSettings, OcrConfig, UiSnapshot } from "./contracts";
 import { ensureDistinctLanguagePair } from "./languages";
 import { defaultAppearance, normalizeAppearance } from "./theme";
 
-type RecognitionPreset = Omit<OcrConfig, "engine">;
+type RecognitionPreset = Omit<OcrConfig, "engine" | "gpuDetection">;
 
 const balanced: RecognitionPreset = {
   confidenceThreshold: 0.5,
@@ -17,9 +17,9 @@ const balanced: RecognitionPreset = {
   validationStrictness: "moderate",
 };
 
-export const defaultOcr: OcrConfig = { ...balanced, engine: "ppOcrV6" };
+export const defaultOcr: OcrConfig = { ...balanced, engine: "ppOcrV6", gpuDetection: false };
 
-/** Quality presets leave the engine choice alone. */
+/** Quality presets leave the reader and its hardware preferences alone. */
 export const recognitionPresets = {
   fast: { ...balanced, preprocessingEnabled: false, validationStrictness: "permissive" },
   balanced,
@@ -99,4 +99,24 @@ export function mergeSettings(value: Partial<AppSettings> | null): AppSettings {
       ocr: { ...defaultOcr, ...(value.translation?.ocr ?? {}) },
     },
   });
+}
+
+export function initialSnapshot(): UiSnapshot {
+  return {
+    settingsRead: "loading",
+    settingsSave: { kind: "idle" },
+    screen: "home",
+    busy: "loading",
+    settings: structuredClone(defaultSettings),
+    region: null,
+    engine: null,
+    ocrLanguages: new Set(),
+    running: false,
+    error: null,
+    notice: null,
+    captureWarning: null,
+    developerMode: localStorage.getItem("meowcal.developerMode") === "true",
+    update: { kind: "idle" },
+    appVersion: null,
+  };
 }

@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 /// The session settings are fixed. Only the physical layout changes on an area edit.
 #[derive(Debug, Clone, Copy)]
 pub struct RecognitionMode {
+    gpu_detection: bool,
     directx_layout: bool,
     pub white_glyphs_first: bool,
     pub multi_pass: bool,
@@ -30,6 +31,7 @@ pub struct RecognitionMode {
 impl RecognitionMode {
     pub fn from_config(config: &TranslationConfig) -> Self {
         Self {
+            gpu_detection: config.ocr.gpu_detection && !config.local_engine.cpu_only,
             directx_layout: false,
             script: None,
             white_glyphs_first: !config.translate_all_ocr_text,
@@ -185,7 +187,7 @@ struct Reading {
 
 impl CaptureOcr {
     pub(crate) fn set_directx_layout(&mut self, supported: bool) {
-        self.mode.directx_layout = supported;
+        self.mode.directx_layout = self.mode.gpu_detection && supported;
     }
 
     #[cfg(test)]
@@ -354,6 +356,7 @@ mod tests {
             grayscale: false,
             contrast_enhancement: false,
             binarize: false,
+            gpu_detection: false,
             directx_layout: false,
             script: None,
         }

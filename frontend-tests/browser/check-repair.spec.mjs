@@ -223,3 +223,64 @@ test("installing a recognition language in Repair updates the language list used
     0,
   );
 });
+
+test("a failed repair says the next step and hands the problem to feedback", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.isBrowserMode = () => false;
+    window.previewed = [];
+    const busy = "CORE_ASSETS_BUSY: another Core process is using the installation";
+    const answers = [
+      { translation: { state: "failed", detail: busy }, recognition: { state: "healthy" } },
+      {
+        translation: { state: "failed", detail: "ENGINE_START_FAILED: closed" },
+        recognition: { state: "healthy" },
+      },
+      new Error("CORE_REQUEST_TIMEOUT: no answer"),
+      {
+        translation: { state: "failed", detail: "CORE_NOT_REGISTERED" },
+        recognition: { state: "failed", detail: "CORE_NOT_REGISTERED" },
+      },
+    ];
+    bridge.invoke = (method, params) => {
+      if (method === "feedback_preview") {
+        window.previewed.push(params.faultCode);
+        return Promise.resolve(null);
+      }
+      if (method !== "check_repair") return invoke(method, params);
+      const answer = answers.shift();
+      return answer instanceof Error
+        ? Promise.reject(answer)
+        : Promise.resolve({ acceleration: { state: "unchecked" }, ...answer });
+    };
+  });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
+  await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  const again = dialog.getByRole("button", { name: "Try again" });
+  await expect(dialog.getByRole("status")).toHaveText(
+    "Another Meowcal app is using the engine. Close it or restart this PC.",
+  );
+  await again.click();
+  const restart = "Restart this PC and check again. If it still fails, report the problem.";
+  await expect(dialog.getByRole("status")).toHaveText(restart);
+  // The check itself can fail too.
+  await again.click();
+  await expect(dialog.getByRole("alert")).toHaveText(restart);
+  await again.click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "App files are missing or changed. Reinstall Meowcal Sub.",
+  );
+  // Another try cannot bring the app's own files back.
+  await expect(again).toHaveCount(0);
+
+  await page.evaluate(() => (window.previewed = []));
+  await dialog.getByRole("button", { name: "Report this problem" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("meowcal-feedback .feedback-dialog")).toBeVisible();
+  expect(await page.evaluate(() => window.previewed)).toEqual(["CORE_NOT_REGISTERED"]);
+});

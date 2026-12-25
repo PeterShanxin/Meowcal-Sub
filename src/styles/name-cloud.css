@@ -34,8 +34,15 @@ meowcal-name-cloud > .list-row {
   opacity: 0.55;
 }
 
+form.name-cloud-key {
+  row-gap: 4px;
+}
+
 .name-cloud-key > small {
   grid-column: 1 / -1;
+}
+
+.name-cloud-key > small[role="alert"] {
   color: var(--danger);
 }
 

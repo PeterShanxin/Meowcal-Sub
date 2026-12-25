@@ -131,13 +131,19 @@ line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
 The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
-is automatic for supported Sub 1 x64 sessions unless disabled. The App checks the
+requires `translation.ocr.gpuDetection` (default `false`, including upgrades).
+Sub 1 snapshots it at capture start. It does not change the translation
+device, reader profile or quality preset. The App checks the
 physical crops of all active lanes after each layout change. Only a reader
-that advertises `ocrLayoutDirectX` can receive the optional `directxLayout`
+that advertises `ocrLayoutDirectXOptIn` can receive the optional `directxLayout`
 frame hint. Only the exact mixed pair or four matching physical areas listed
 in the Core guide qualify. One session owns at most three bindings.
-The App checks CPU preference and GPU translation readiness
-again before writing the request. A scan never inherits the hint.
+The App checks CPU compatibility mode, recovery locks, translation readiness
+and the thread budget again before writing the request. Automatic CPU
+translation keeps two reader threads and GPU translation keeps four.
+Only an eligible Windows x64 or ARM64 device with a matching adapter ID
+and current memory budget can start the detector. The first detected text
+for each binding must match RTen's regions before GPU results take over. A scan never inherits the hint.
 RTen handles the first frame, changed sizes, preparation and failures. A
 worker timeout discards the binding. A late map cannot enter another frame.
 
@@ -163,6 +169,8 @@ Settings and Home share one pack operation. The app reports progress on
 `recognition-pack` and releases the dedicated Core process after completion
 or cancellation. Check & Repair checks the active reader after Core checks
 the packs and preserves both findings. A download requires explicit consent.
+After a failure, `repair-next-step.ts` turns the first known cause into the
+user's next step; it shares the texts of Setup's failures.
 [Pack storage and API](../core/README.md#recognition-pack-storage-and-repair)
 
 ## Live pipeline
@@ -251,7 +259,7 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Core `ready`                                                                              | 110 s in Core                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `READY_TIMEOUT`; the app discards that Core process.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Core `complete`                                                                           | `timeoutMs` 1–90000                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Error reply; the app's own deadline is shorter.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Update metadata check                                                                     | 8 s per source, 18 s overall                                                                                                                                                                                                                                                                                                                                                                                                                                                            | GitHub, then the mirror; the check fails when both do. Download and installation have no such deadline.                                                                                                                                                                                                                                                                                                                                                                              |
-| Update package download (`update_download.rs`)                                            | 20 s to connect, 30 s without data; no overall deadline. Gives up after 3 requests in a row that add no bytes, or 12 in all                                                                                                                                                                                                                                                                                                                                                             | A dropped or quiet connection resumes from the last byte with `Range` and `If-Range`; a server that answers with the whole file restarts the count. When GitHub gives up, the bridge downloads the same version from the mirror. The release signature is verified before the package is kept.                                                                                                                                                                                       |
+| Update package download (`update_download.rs`)                                            | 20 s to connect, 30 s without data; no overall deadline. Gives up after 3 requests in a row that add no bytes, or 12 in all                                                                                                                                                                                                                                                                                                                                                             | A dropped or quiet connection resumes from the last byte with `Range` and `If-Range`; a server that answers with the whole file restarts the count. What arrived stays in memory with its release signature. When GitHub gives up, the bridge goes on at the mirror, and a later try goes on too, if the signature and the size match. The release signature is verified over the whole package before it is kept. A joined package that fails is downloaded again from zero.        |
 | Core model download (unreleased)                                                          | 8 s to connect; 20 s without data; no wall-clock limit while bytes arrive; 1 attempt on the first source and 2 on the other, not counting attempts that added at least 1/1000 of the file                                                                                                                                                                                                                                                                                               | Probe pinned Hugging Face and ModelScope sources concurrently (up to 512 KiB and 8 s each). Prefer the mirror if the primary is unavailable or the mirror predicts a finish at least 20% sooner, factoring in each source’s resumable bytes. During the transfer, a 20 s window under 128 KiB/s repeats that comparison with the other source, up to four moves in all. Write one source at a time. Do not combine partials. Verify size and SHA-256 before promoting the candidate. |
 | App install transport (unreleased)                                                        | 5 min without transfer for Core advertising install activity; old Core retains its existing 30 min limit                                                                                                                                                                                                                                                                                                                                                                                | Renew only on bytes Core writes or verifies, including optional acceleration. Downloader retries, engine start and the sample translation keep separate bounds. A close of Core output after the app stopped Core reports the timeout or cancellation, not `CORE_STDOUT_EOF`.                                                                                                                                                                                                        |
 | Core runtime provisioning                                                                 | Packaged Core (unreleased) uses its verified base runtime in the package; source builds without it use 20 s to connect, 45 s without data, up to 3 attempts, not counting those that added 1/1000 of the file                                                                                                                                                                                                                                                                           | Setup verifies the runtime archive before extraction. Only the source-build download path needs GitHub; optional accelerator downloads are unchanged.                                                                                                                                                                                                                                                                                                                                |
@@ -542,7 +550,7 @@ identifiers and storage locations remain independent of the display name.
 | Tauri commands               | `src-tauri/src/commands.rs`                                                                                                                                                                                                                    | Thin adapters only; application services own behavior                                                                                                                                                            |
 | Browser routes               | `src-tauri/src/http_server.rs`, `http_port.rs`                                                                                                                                                                                                 | Adapter parity with supported Tauri contracts; explicit `501` for native-only behavior. `http_port.rs` owns the listening port so verification can take a free one instead of requiring 3001                     |
 | Application state            | `src-tauri/src/app_state.rs`                                                                                                                                                                                                                   | One owner for shared session state, including the session's `AreaSet` and the region/monitor/DPI invariants; holds the session's `AreaSet`                                                                       |
-| App/window lifecycle         | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `main_window.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                                                       | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                                             |
+| App/window lifecycle         | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `main_window.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                                     | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                                             |
 | Persisted configuration      | `src-tauri/src/config.rs`, `capture_region.rs`, `settings_service.rs`                                                                                                                                                                          | One versioned config service owns defaults, validation, migration, and writes                                                                                                                                    |
 | Capture and OCR              | `capture/`, `capture_areas.rs` and `capture_areas/` (`AreaSet`), `capture_lane.rs`, `capture_scan.rs`, `capture_area_commands.rs`, `ocr/` (product policy), `core/src/ocr/` (native recognition), `ocr_language_packs.rs` (Windows pack setup) | Separate capture/OCR services; pipeline orchestrator owns sequencing                                                                                                                                             |
 | Subtitle lifecycle           | `subtitle_queue.rs`, `subtitle_queue/{observation,reread}.rs`, `subtitle_timing.rs`                                                                                                                                                            | One owner for cue identity, FIFO work and readable presentation                                                                                                                                                  |
@@ -607,9 +615,15 @@ Shared contracts have one owner before parallel decomposition begins:
 - Configuration: Rust `config` is canonical. Frontend code may present or
   submit settings but cannot invent defaults, migrations, or readiness rules.
   Live read-modify-write saves hold the `AppState.config` lock through the
-  durable write and publication. Settings and capture updates use
-  `config_save::update_live` on blocking workers; capture state is published
-  before releasing that lock so a settings save reads the committed selection.
+  durable write and publication, on blocking workers. The settings form, the
+  selected area and the last session's areas use `config_save::apply_live`: they
+  stay in effect for this run when the file cannot be written. `save_settings`
+  then reports `SETTINGS_NOT_SAVED`, Home names the edits that are not in the
+  file, and a start goes on. Other saves use `config_save::update_live`, which
+  publishes only what was written. Every save writes the whole config, so Home
+  drops its reminder when the overlay reports `overlay-edit-saved` or a new
+  language pair. Capture state is published before releasing the lock so a
+  settings save reads the committed selection.
 - Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
   adds its `updates` surface in the main window. A command or event
@@ -671,7 +685,11 @@ Shared contracts have one owner before parallel decomposition begins:
   [x64](evidence/2026-12-18-nuc-core.md) measurements.
 - First setup may provision the optional component on eligible Qualcomm devices.
   Returning users can accept it or skip at Start. Manual download and
-  recalibration live in Settings. Both consumers use the same GGUF, and
+  recalibration live in Settings. After either action, `AutomaticProfile` refreshes
+  engine status and rereads the profile on failure. It times one sample only
+  after a successful manual action with no active session. Start skips this
+  sample and keeps optional component failures separate from Start errors.
+  Both consumers use the same GGUF, and
   Sub 2 keeps its own BGE process and matching pipeline. The prior NPU path has
   [hardware qualification and native subtitle measurements](evidence/2026-12-05-snapdragon-automatic.md).
 - Inference correctness: Core's `inference_health` owns bounded response receipts
@@ -715,8 +733,12 @@ Shared contracts have one owner before parallel decomposition begins:
   Both feeds carry the same signatures, verified against the same public key.
   `update_download.rs` downloads the package instead of the updater plugin,
   which would apply the check's timeout to the whole transfer, and resumes an
-  interrupted transfer; `install_update` runs the installer on the verified
-  bytes `download_update` kept.
+  interrupted transfer, also at the other source and at the next try;
+  `install_update` runs the installer on the verified bytes `download_update`
+  kept. After a failed download, the controller keeps the update and shows
+  **Continue download**; a next try starts at the mirror once the mirror has offered
+  the update. If nothing arrived, or a source refuses the file, the action is a
+  new check instead.
   Manual checks join an existing automatic check's remaining deadline. Late
   results cannot replace a retry, and unused update resources are closed.
   Download and installation do not use the metadata deadline.
@@ -763,13 +785,29 @@ Shared contracts have one owner before parallel decomposition begins:
   `fail_translation_preparation(requestId, message)` publishes
   `overlay-preparation-failed` only while that request still owns the slot.
   Rust hides the native overlay immediately if the renderer is stale or failure
-  delivery fails. A crop with no room for a recovery button folds the overlay via
-  `dismiss_preparation_failure(requestId)`. Home retains the original error.
+  delivery fails. If no outside position fits, the island moves inside the area,
+  preferring the upper right and avoiding visible plates. Only the automatic scan
+  filters overlay surfaces. An area's own reader can see the island when the
+  overlay is included in screen capture. Home retains the failed start separately
+  from capture errors.
+  `ui/repair-next-step.ts` gives both windows the same localized message and action.
+  After exit, the island uses `check-repair-requested` for repair or sends
+  `start-recovery-requested` with the request ID for Home to run the matching
+  action. Acting on or dismissing the failure on Home folds the overlay through
+  `dismiss_preparation_failure(requestId)`. A successful start, successful repair
+  or dismissal clears the failure.
   After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
   of the current region and face under the same lock, including the session ID
-  and languages for a running capture. A page that already received live visibility
+  and languages for a running capture. For a current session the snapshot also
+  includes an active or failed engine recovery, never `ready`. The island applies
+  it after restoring the session and buffered lines, with the usual one-second
+  delay for active recovery. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
+- During a session, `engine-recovery` sends the overlay the session ID and
+  `engine_recovering`, `ready`, or `engine_recovery_failed` independently of cues.
+  The island waits one second before showing recovery. Success clears the
+  notice and failure replaces it with the stopped state. Subtitle expiry is unchanged.
 - Running language changes: the compact and waiting faces open the island picker. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's
@@ -822,8 +860,15 @@ Shared contracts have one owner before parallel decomposition begins:
   session-scoped probe detects identity/bounds/DPI changes independently of OCR
   and inference; capture also checks the target and native overlay bounds before
   and after each frame. A moved overlay stops capture instead of reading another screen.
-  Display loss invalidates in-flight work, stops capture and hides the overlay,
-  then requires a new selection. Reconnection does not restart translation.
+  Display loss invalidates in-flight work, stops capture, hides the overlay and
+  emits `display-invalidated`. Home localizes the reason. The overlay hides all
+  session content and calls `set_display_notice` for the stopped session only.
+  It retries placement up to 12 times at 250 ms intervals on the pointer screen
+  or the first available screen. The notice closes after 10 seconds or on dismissal.
+  **Select area** waits for the native window to hide and the desktop to repaint
+  before sending `display-reselect` to Home. The selector then takes its snapshot
+  on the screen that showed the notice.
+  Reconnection does not restart translation.
   Saved areas require matching screen identity, bounds, DPI and current Home
   monitor; legacy areas restore only on a single-display desktop.
   An app-owned one-second topology watch updates Home after idle hotplug and
@@ -1041,14 +1086,22 @@ Shared contracts have one owner before parallel decomposition begins:
   Native close requests invoke the same guarded exit action, preserving the
   overlay renderer for the next session.
 - Global translation shortcuts: the Home HWND owns both registrations and
-  releases them on destruction. A failed edit restores the last registered
-  pair where possible; saving other settings cannot overwrite the pair.
+  releases them on destruction. Startup and enable register each key independently.
+  Home checks the registration ID and chord and advertises only active keys.
+  Edits and restores reserve new keys before saving and release the old keys
+  only after a successful write. Other settings cannot overwrite the pair.
   New configurations default to Ctrl+Alt+R and Ctrl+Alt+T. Saved bindings
   and the enable switch are preserved.
   Shortcut events reuse the same Home selection and readiness controller but
   resolve and validate the display under the pointer, not the Home window.
   While a session runs, the saved-area shortcut invokes Home's stop action and
-  is ignored while stopping; the select shortcut does nothing.
+  is ignored while stopping. During preparation or translation, the hotkey
+  handler activates the overlay for Select and sends it
+  `translation-shortcut-invoked`. The island takes focus first, then the plates.
+  Esc outside a panel or leaving the session emits `overlay-return-focus`.
+  `overlay/keyboard.rs` restores the previous window only while the overlay
+  remains foreground and the window still belongs to the same process and thread.
+  Deactivation clears the saved window.
 - Subtitle evaluation: `subtitle_eval.rs` and
   `evals/subtitle-eval-v1.json` own the deterministic validator contract and
   opt-in live engine gate. Reports exclude source and translated text while

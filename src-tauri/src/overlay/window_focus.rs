@@ -8,6 +8,9 @@
 //! when deciding whether a monitor-sized window occludes the video behind it.
 
 #[cfg(windows)]
+#[path = "keyboard.rs"]
+pub(crate) mod keyboard;
+#[cfg(windows)]
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 #[cfg(windows)]
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
@@ -27,10 +30,10 @@ pub fn setup(app: &tauri::AppHandle) {
     #[cfg(windows)]
     {
         // SAFETY: Tauri setup runs on the HWND's owner thread.
-        let result = window
-            .hwnd()
-            .map_err(|e| e.to_string())
-            .and_then(|hwnd| unsafe { install_switcher_policy(HWND(hwnd.0)) });
+        let result = window.hwnd().map_err(|e| e.to_string()).and_then(|hwnd| {
+            keyboard::listen(app, HWND(hwnd.0));
+            unsafe { install_switcher_policy(HWND(hwnd.0)) }
+        });
         if let Err(error) = result {
             tracing::warn!(%error, "Could not keep the overlay out of the window switcher");
         }
@@ -38,7 +41,9 @@ pub fn setup(app: &tauri::AppHandle) {
 
     let target = window.clone();
     window.on_window_event(move |event| {
-        if matches!(event, tauri::WindowEvent::Focused(false)) {
+        // The WebView reports a loss of focus for moves inside this window too,
+        // such as the one the keyboard shortcut makes. Only a real switch away counts.
+        if matches!(event, tauri::WindowEvent::Focused(false)) && !in_foreground(&target) {
             let _ = target.emit_to("overlay", "overlay-focus-lost", ());
         }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -48,6 +53,20 @@ pub fn setup(app: &tauri::AppHandle) {
             let _ = target.emit("overlay-exit-requested", ());
         }
     });
+}
+
+#[cfg(windows)]
+fn in_foreground(window: &tauri::WebviewWindow) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    // SAFETY: The query takes no arguments and only its value is compared.
+    window
+        .hwnd()
+        .is_ok_and(|hwnd| hwnd.0 == unsafe { GetForegroundWindow() }.0)
+}
+
+#[cfg(not(windows))]
+fn in_foreground(_window: &tauri::WebviewWindow) -> bool {
+    false
 }
 
 #[cfg(windows)]
@@ -74,7 +93,9 @@ unsafe extern "system" fn keep_tool_window(
     id: usize,
     _: usize,
 ) -> LRESULT {
-    if message == WM_STYLECHANGING && wparam.0 as i32 == GWL_EXSTYLE.0 {
+    if message == windows::Win32::UI::WindowsAndMessaging::WM_ACTIVATE && wparam.0 & 0xffff == 0 {
+        keyboard::forget();
+    } else if message == WM_STYLECHANGING && wparam.0 as i32 == GWL_EXSTYLE.0 {
         // SAFETY: Win32 supplies a writable STYLESTRUCT for this message.
         let styles = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
         // Tao rebuilds the extended style from its own flags before show and

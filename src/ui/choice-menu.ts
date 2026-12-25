@@ -22,6 +22,7 @@ let nextId = 0;
 @customElement("meowcal-choice-menu")
 export class ChoiceMenu extends LitElement {
   @property() label = "";
+  @property() describedBy = "";
   @property() value = "";
   @property({ attribute: false }) choices: readonly MenuChoice[] = [];
   @property({ type: Boolean }) disabled = false;
@@ -143,6 +144,7 @@ export class ChoiceMenu extends LitElement {
         aria-expanded=${String(this.expanded)}
         aria-controls=${this.listId}
         aria-label=${`${this.label}: ${current?.name ?? ""}`}
+        aria-describedby=${this.describedBy || nothing}
         ?disabled=${this.disabled}
         @keydown=${this.triggerKey}
         @click=${() => (this.expanded ? this.close(true) : this.open())}

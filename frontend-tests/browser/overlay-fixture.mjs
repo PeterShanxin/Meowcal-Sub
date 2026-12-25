@@ -152,6 +152,10 @@ export async function openOverlay(
         core: {
           async invoke(command, args) {
             window.overlayTest.calls.push({ command, args });
+            if (command === "set_display_notice") {
+              if (!args.visible) return window.hideNotice?.();
+              return window.noticeMonitor ? window.noticeMonitor() : monitor;
+            }
             if (command === "get_capture_areas")
               return structuredClone(window.overlayTest.snapshot);
             if (command === "edit_capture_areas") return window.overlayTest.edit(args.edit);

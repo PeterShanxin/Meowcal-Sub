@@ -191,6 +191,13 @@ export class NameCloud extends LitElement {
         }
       </div>`;
     }
+    const missing = this.keySaved === false;
+    const hint = this.needsAddress()
+      ? t("Cloud AI is inactive. Enter an address and save an API key.")
+      : t("Cloud AI is inactive. Save an API key to use it.");
+    const description = [missing && "name-cloud-key-hint", this.keyFailed && "name-cloud-key-error"]
+      .filter(Boolean)
+      .join(" ");
     return html`<form class="list-row name-cloud-key" @submit=${this.saveKey}>
       <label for="name-cloud-key"><strong>${label}</strong></label>
       <span class="row-end">
@@ -201,17 +208,19 @@ export class NameCloud extends LitElement {
           type="password"
           autocomplete="off"
           spellcheck="false"
-          aria-describedby=${this.keyFailed ? "name-cloud-key-error" : nothing}
+          aria-describedby=${description || nothing}
           ?disabled=${this.working || this.keySaved === undefined || this.needsAddress()}
         />
         <button
           type="submit"
           class="secondary-button"
+          aria-describedby=${missing && this.needsAddress() ? "name-cloud-key-hint" : nothing}
           ?disabled=${this.working || this.needsAddress()}
         >
           ${t("Save")}
         </button>
       </span>
+      ${missing ? html`<small id="name-cloud-key-hint">${hint}</small>` : nothing}
       ${
         this.keyFailed
           ? html`<small id="name-cloud-key-error" role="alert"

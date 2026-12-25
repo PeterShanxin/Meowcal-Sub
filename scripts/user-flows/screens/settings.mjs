@@ -12,7 +12,7 @@ import {
   session,
   translated,
 } from "../app-states.mjs";
-import { fail, PENDING } from "../native-app.mjs";
+import { defaultShortcuts as KEYS, fail, PENDING, shortcutStatus } from "../native-app.mjs";
 import { REGION } from "../scene.mjs";
 
 export { sketches } from "../sketches/settings.mjs";
@@ -26,7 +26,6 @@ const NO_HOST =
 const OFFLINE = `CORE_ENGINE_DOWNLOAD_REQUEST: ${["www.modelscope.cn", "huggingface.co"]
   .map((host) => `ENGINE_DOWNLOAD_REQUEST: Recognition pack from ${host}: ${NO_HOST}`)
   .join("; ")}`;
-const KEYS = { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" };
 
 /** What Core measured on this PC. */
 const profile = (changes) => ({
@@ -126,13 +125,13 @@ async function unsaved(c, answers) {
     answers: {
       ...REPORT,
       save_settings: fail(
-        `Failed to save settings: Failed to replace config.json in the app data folder: ${denied} (os error 5)`,
+        `SETTINGS_NOT_SAVED: Failed to replace config.json in the app data folder: ${denied} (os error 5)`,
       ),
       ...answers,
     },
   });
   await styleSlider(app, 0).fill("40");
-  await app.sees("Changes aren’t saved. Retry to keep your settings.");
+  await app.page.locator(".toast.warning").waitFor();
   return app;
 }
 const styleSlider = (app, index) => app.page.locator(".appearance-page .slider").nth(index);
@@ -163,11 +162,11 @@ async function pressShortcut(c, chord, answer) {
   let config = KEYS;
   const app = await settings(c, "Shortcuts", {
     answers: {
-      get_translation_shortcuts: () => ({ config, active: true, error: null }),
+      get_translation_shortcuts: () => shortcutStatus(config),
       set_translation_shortcuts: ({ config: next }) => {
         answer?.();
         config = next;
-        return { config, active: true, error: null };
+        return shortcutStatus(config);
       },
     },
   });
@@ -178,7 +177,7 @@ async function pressShortcut(c, chord, answer) {
 
 const shortcutError = (chord, code) => async (c) => {
   const app = await pressShortcut(c, chord, fail(code));
-  await app.page.locator(".shortcut-note").waitFor();
+  await app.page.getByRole("alert").waitFor();
   return app.picture();
 };
 
@@ -358,7 +357,12 @@ export const screens = {
     await app.page.locator(".toast.error").waitFor();
     return app.picture();
   },
-  "swap-blocked": usedHome({ settings: { targetLanguage: "vi" } }),
+  "swap-blocked": async (c) => {
+    const app = await used(c, { settings: { targetLanguage: "vi" } });
+    await app.page.locator(".language-swap").hover();
+    await app.page.getByRole("tooltip").waitFor();
+    return app.picture();
+  },
   "settings-unreadable": async (c) => {
     const late = fail("Application startup timed out while loading settings");
     const app = await used(c, {
@@ -411,10 +415,10 @@ export const screens = {
   },
   "save-failed": async (c) => (await unsaved(c)).picture(),
   "start-unsaved": async (c) => {
-    const app = await unsaved(c, { fail_translation_preparation: () => true });
+    const app = await unsaved(c);
     await app.press("Home");
     await app.page.locator(".home-last-action").click();
-    await app.page.locator(".toast.error", { hasText: "config.json" }).waitFor();
+    await app.sees("Subtitles are live");
     await restPointer(app);
     return app.picture();
   },
@@ -494,23 +498,20 @@ export const screens = {
   },
   "shortcuts-off": section("Shortcuts", {
     answers: {
-      get_translation_shortcuts: () => ({
-        config: { ...KEYS, enabled: false },
-        active: false,
-        error: null,
-      }),
+      get_translation_shortcuts: () => shortcutStatus({ ...KEYS, enabled: false }),
     },
   }),
-  "shortcut-ignored": async (c) => (await pressShortcut(c, "s")).picture(),
+  "shortcut-ignored": async (c) => {
+    const app = await pressShortcut(c, "s");
+    await app.page.getByRole("alert").waitFor();
+    return app.picture();
+  },
   "shortcut-duplicate": shortcutError("Control+Alt+t", "DUPLICATE_SHORTCUT"),
   "shortcut-taken": shortcutError("Control+Alt+a", "SELECT_SHORTCUT_IN_USE"),
   "shortcut-lost": section("Shortcuts", {
     answers: {
-      get_translation_shortcuts: () => ({
-        config: KEYS,
-        active: false,
-        error: "SAVED_SHORTCUT_IN_USE",
-      }),
+      get_translation_shortcuts: () =>
+        shortcutStatus(KEYS, { savedError: "SAVED_SHORTCUT_IN_USE" }),
     },
   }),
   engine: async (c) => (await packs(c)).app.picture(),
@@ -542,7 +543,7 @@ export const screens = {
   },
   "snapdragon-download": async (c) => {
     const app = await measuring(c, snapdragon, downloadButton, "Acceleration 1/2: 42% (ETA: 35s)");
-    await app.page.getByText("42%").waitFor();
+    await app.page.locator(".toast").getByText("42%").waitFor();
     return app.picture();
   },
   "snapdragon-failed": async (c) => {
@@ -555,7 +556,7 @@ export const screens = {
       },
     });
     await app.page.getByRole("button", { name: downloadButton(app) }).click();
-    await app.sees("Using the available translation engine");
+    await app.page.getByRole("alert").waitFor();
     return app.picture();
   },
   "engine-cpu-locked": async (c) => {
@@ -580,7 +581,11 @@ export const screens = {
     return app.picture();
   },
   "pack-download": async (c) => {
-    const { app, russian: pack } = await packs(c, {
+    const {
+      app,
+      list,
+      russian: pack,
+    } = await packs(c, {
       answers: { install_recognition_pack: () => PENDING },
     });
     await pack.getByRole("button").click();
@@ -590,7 +595,7 @@ export const screens = {
       line: "Recognition pack: 40% (ETA: 12s)",
     });
     await pack.locator('progress[value="40"]').waitFor();
-    await centre(app, pack);
+    await toTop(app, list);
     return app.picture();
   },
   "pack-installed": async (c) => {
@@ -711,11 +716,7 @@ export const screens = {
   "home-changed": usedHome({
     settings: { sourceLanguage: "fr-FR", findSubtitles: true },
     answers: {
-      get_translation_shortcuts: () => ({
-        config: { ...KEYS, selectArea: "Ctrl+Alt+S" },
-        active: true,
-        error: null,
-      }),
+      get_translation_shortcuts: () => shortcutStatus({ ...KEYS, selectArea: "Ctrl+Alt+S" }),
     },
   }),
 
