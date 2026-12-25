@@ -220,6 +220,11 @@ async function installUpdaterStub(page, { github, mirror, mirrorVersion = "0.9.1
                 ? null
                 : { rid: 7, version: mirrorVersion, body: "Fixes" };
             }
+            if (command === "check_update") {
+              record({ command, args });
+              if (github === "fails") throw "error sending request for url";
+              return github === "current" ? null : { rid: 3, version: "0.9.1", body: "Fixes" };
+            }
             const source = sources[args.rid];
             if (command === "download_update") {
               record({ command, source, channel: args.onEvent instanceof Channel });
@@ -234,15 +239,9 @@ async function installUpdaterStub(page, { github, mirror, mirrorVersion = "0.9.1
             return undefined;
           },
         },
-        updater: {
-          Update,
-          async check(options) {
-            record({ command: "check", args: options });
-            if (github === "fails") throw new Error("error sending request for url");
-            if (github === "current") return null;
-            return new Update({ rid: 3, version: "0.9.1", body: "Fixes" });
-          },
-        },
+        // The plugin's own check finds updates that hide the app before Windows
+        // has accepted the installer, so the bridge must not use it.
+        updater: { Update },
       };
     },
     { github, mirror, mirrorVersion },
@@ -262,14 +261,14 @@ async function checkAndInstall(page) {
         await update.close();
       }
     } catch (error) {
-      outcome.error = error.message;
+      outcome.error = error.message ?? error;
     }
     outcome.calls = window.updateCalls;
     return outcome;
   });
 }
 
-const githubCheck = { command: "check", args: { timeout: 8_000 } };
+const githubCheck = { command: "check_update", args: { timeoutMs: 8_000 } };
 const mirrorCheck = { command: "check_mirror_update", args: { timeoutMs: 8_000 } };
 const downloadFrom = (source) => ({ command: "download_update", source, channel: true });
 
@@ -412,7 +411,7 @@ test("a failed fallback cannot turn a rejected signature into a connection error
   });
   expect(result.error).toBe("UPDATE_UNVERIFIED");
   expect(result.calls.map((call) => call.command)).toEqual([
-    "check",
+    "check_update",
     "download_update",
     "check_mirror_update",
     "download_update",

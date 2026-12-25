@@ -95,8 +95,8 @@ function defaultAnswers(frontend, locale, settings) {
     get_translation_shortcuts: () => shortcutStatus(defaultShortcuts),
     is_translation_running: () => false,
     installed_from_msi: () => false,
-    // The updater plugin's own command. Null means that this version is the latest.
-    "plugin:updater|check": () => null,
+    // Null means that this version is the latest.
+    check_update: () => null,
     record_update_check: () => null,
     record_automatic_update_check: () => null,
     show_main_after_setup: () => null,
@@ -159,13 +159,7 @@ function installNativeSide({ version, identifier, storage }) {
       getIdentifier: async () => identifier,
       getVersion: async () => version,
     },
-    updater: {
-      Update,
-      check: async (options) => {
-        const metadata = await invoke("plugin:updater|check", options);
-        return metadata && new Update(metadata);
-      },
-    },
+    updater: { Update },
     event: {
       listen: async (name, callback) => {
         listeners.set(name, [...(listeners.get(name) ?? []), callback]);

@@ -322,6 +322,40 @@ test("the offer goes away by itself when the area reads a subtitle again", async
   await expect(page.locator("#island-suggest-yes")).toBeHidden();
 });
 
+test("the offer leaves with the island when the frame has faded", async ({ page }) => {
+  await openOverlay(page, LOWER);
+  await say(page, 1, "We are here", 2);
+  await moveCursor(page, { x: 900, y: 650 });
+  await page.mouse.move(900, 650);
+  await expect(page.locator("#capture-frames")).toHaveClass(/faded/, { timeout: 15_000 });
+  const island = page.locator("#translation-island");
+  const outline = page.locator("#area-proposal");
+  for (const answer of [
+    () => page.evaluate(() => window.overlayTest.emit("moved-area-withdrawn")),
+    () => say(page, 1, "Back again", 3),
+  ]) {
+    await found(page, THERE);
+    await expect(outline).toBeVisible();
+    await answer();
+    await expect(island).toHaveAttribute("data-state", "hidden");
+    await expect(outline).toBeHidden();
+    await expect(frame(page, 1)).not.toHaveAttribute("data-asked", "");
+  }
+  expect(await edits(page)).toEqual([]);
+});
+
+test("the offer leaves before the island says goodbye", async ({ page }) => {
+  await openOverlay(page, LOWER);
+  await found(page, THERE);
+  await expect(page.locator("#area-proposal")).toBeVisible();
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-exit-requested");
+    window.overlayTest.emit("overlay-visibility", false);
+  });
+  await expect(page.locator(".island-farewell")).toBeVisible();
+  await expect(page.locator("#area-proposal")).toBeHidden({ timeout: 500 });
+});
+
 test("a redrawn plate starts above the box when Subtitle style says above", async ({ page }) => {
   await openOverlay(page, LOWER);
   await page.evaluate(() => {

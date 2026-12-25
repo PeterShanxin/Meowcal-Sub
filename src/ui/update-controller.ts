@@ -12,12 +12,16 @@ import {
   NO_DOWNLOAD,
   type DownloadProgress,
   shouldCheckForUpdatesAutomatically,
+  updateRetryDelayMs,
   UPDATE_CHECK_TIMEOUT_MS,
   type AutoUpdateCheckSettings,
   type UpdateCheckIntent,
 } from "./update-state";
 
 export type { UpdateCheckIntent } from "./update-state";
+
+/** The native tick comes once a minute, so a longer gap is no ordinary delay. */
+const MISSED_TICKS_MS = 2 * 60_000;
 
 class UpdateCheckTimeout extends Error {}
 class UpdateCheckCancelled extends Error {}
@@ -30,6 +34,7 @@ interface ActiveCheck {
   startedAt: number;
   expired: boolean;
   cancelled: boolean;
+  answered: boolean;
   promise: Promise<void>;
   cancel(): void;
 }
@@ -47,12 +52,14 @@ export class UpdateController {
   private applying = false;
   private restartPending = false;
   private installAttempt = 0;
+  /** Automatic checks in a row that no source answered, and when the last one ended. */
+  private unanswered = { count: 0, atMs: 0 };
   /** How much of the pending update an interrupted download holds. */
   private heldPercent: number | null = null;
 
   constructor(
     private readonly publish: (patch: Partial<UiSnapshot>) => void,
-    private readonly completed?: () => void,
+    private readonly answered?: () => void,
   ) {}
 
   private static message(error: unknown): string {
@@ -113,6 +120,7 @@ export class UpdateController {
       startedAt: performance.now(),
       expired: false,
       cancelled: false,
+      answered: false,
       promise: Promise.resolve(),
       cancel: () => {},
     };
@@ -159,6 +167,8 @@ export class UpdateController {
         this.close(update);
         throw new UpdateCheckCancelled();
       }
+      attempt.answered = true;
+      this.unanswered.count = 0;
       this.failed = false;
       this.replacePending(update);
       this.remembered = false;
@@ -190,7 +200,7 @@ export class UpdateController {
     } finally {
       clearTimeout(timer);
       if (this.inFlightCheck === attempt) this.inFlightCheck = null;
-      if (!attempt.cancelled) this.completed?.();
+      if (attempt.answered) this.answered?.();
     }
   }
 
@@ -230,6 +240,11 @@ export class UpdateController {
     )
       return null;
     if (!shouldCheckForUpdatesAutomatically(settings, clock())) return null;
+    const { count, atMs } = this.unanswered;
+    const late = count > 0 ? clock() - atMs - updateRetryDelayMs(count) : 0;
+    if (late < 0 && clock() >= atMs) return null;
+    // Ticks were missed, so the PC slept. Its network may need a moment again.
+    if (late > MISSED_TICKS_MS) this.unanswered.count = 0;
     return this.runAutomatic(clock);
   }
 
@@ -237,7 +252,10 @@ export class UpdateController {
     const checking = this.check("automatic");
     const attempt = this.inFlightCheck;
     await checking;
-    return this.disposed || !attempt || attempt.cancelled ? null : clock();
+    if (this.disposed || !attempt || attempt.cancelled) return null;
+    if (attempt.answered) return clock();
+    this.unanswered = { count: this.unanswered.count + 1, atMs: clock() };
+    return null;
   }
 
   /** The Store installs its own updates, and a portable copy downloads its ZIP in the browser. */

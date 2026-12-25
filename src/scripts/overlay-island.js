@@ -74,8 +74,8 @@ export async function setupIsland({
   const paintPanels = [
     setupLanguagePicker(face, model, render, changedLanguages),
     setupStylePanel(face, model, render, subtitleStyle),
-    setupAreaActions(face, model, areas, render),
   ];
+  const paintAreas = setupAreaActions(face, model, areas, render);
   // Too narrow for one line, the latency goes first, then the notice takes its own row.
   function fitSlowNotice() {
     face.classList.remove("narrow", "stack");
@@ -170,6 +170,8 @@ export async function setupIsland({
         : null;
     const old = changed && !surface.hidden && !face.hidden && !still ? face.cloneNode(true) : null;
     face.hidden = kind === "hidden";
+    // The marks on the areas lie outside the face, so they also leave when it hides.
+    paintAreas(view);
     let next = dot;
     if (!face.hidden) {
       paint(view);
@@ -376,6 +378,7 @@ export async function setupIsland({
       }
       if (!visible && exiting && !returnHome && !prefersReducedMotion() && !surface.hidden) {
         resize?.cancel();
+        paintAreas({ kind: "hidden" });
         const current = (farewell = playFarewell(surface, face, note, place));
         void current.done.then(() => farewell === current && endFarewell());
       }

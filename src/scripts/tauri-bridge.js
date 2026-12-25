@@ -53,6 +53,7 @@
         'record_automatic_update_check',
         'check_store_update',
         'check_portable_update',
+        'check_update',
         'check_mirror_update',
         'download_update',
         'install_update',

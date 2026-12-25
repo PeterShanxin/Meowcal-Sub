@@ -147,8 +147,8 @@
         "zh": "检查失败"
       },
       "note": {
-        "en": "If neither source answers, the page offers another check. Automatic checks fail silently and wait 24 hours before trying again.",
-        "zh": "两个来源都没有回应时，页面会提示重试。自动检查失败时不提示，24 小时后才能再次自动检查。"
+        "en": "If neither source answers, the page offers another check. An automatic check fails silently and tries again: after 30 seconds, then 5, 15 and 60 minutes, then every hour.",
+        "zh": "两个来源都没有回应时，页面会提示重试。自动检查失败时不提示，会在 30 秒、5 分钟、15 分钟、1 小时后重试，之后每小时一次。"
       },
       "shot": "app",
       "code": ["src/ui/update-controller.ts", "src/ui/update-state.ts"]
@@ -458,7 +458,7 @@
         "zh": "旧版仍然开着。点「重试安装」会重新下载并验证更新包。"
       },
       "shot": "app",
-      "code": ["src-tauri/src/update_download.rs", "src/ui/update-state.ts"]
+      "code": ["src-tauri/src/update_handoff.rs", "src/ui/update-state.ts"]
     },
     {
       "id": "msi-remove",
