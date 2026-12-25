@@ -43,9 +43,10 @@ pub struct Candidate {
     pub region: CaptureRegion,
     /// The text at this place has changed while the scout watched.
     pub lively: bool,
-    /// The place has been watched long enough to know how much room its
-    /// lines need.
+    /// The place was watched long enough to know the room its lines need.
     pub settled: bool,
+    /// Its lines share a middle, not a left edge as a list or a menu does.
+    pub centred: bool,
     /// What it reads now.
     pub text: String,
 }
@@ -327,6 +328,7 @@ impl Scout {
                     region,
                     lively: track.lively(),
                     settled: track.settled(),
+                    centred: track.own_middle().is_some(),
                     text: track.last_text.join(" "),
                 },
             ));

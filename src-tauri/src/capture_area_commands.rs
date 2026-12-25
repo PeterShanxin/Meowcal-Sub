@@ -70,6 +70,13 @@ pub enum AreaSuggestion {
     RepeatedDelete { region: CaptureRegion },
     /// An area the user drew has shown no subtitles for a long time.
     QuietArea { id: AreaId },
+    /// The subtitles the user's only area no longer has are at `region`.
+    /// `read` is false when that area never had one.
+    MovedArea {
+        id: AreaId,
+        region: CaptureRegion,
+        read: bool,
+    },
 }
 
 pub(crate) fn suggest(app: &AppHandle, suggestion: AreaSuggestion) {
