@@ -16,20 +16,64 @@
   margin-left: -10px;
 }
 
-.wizard-footer .primary-button {
+.wizard-footer > :last-child {
   grid-column: -2 / -1;
   justify-self: end;
 }
 
+/* The main button, after what the step still needs before the button works. */
+.wizard-action {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--type-label);
+  line-height: 1.35;
+  text-align: right;
+  text-wrap: balance;
+}
+
+.wizard-action .primary-button {
+  flex: none;
+}
+
 /* The wizard's forward action is the one main action of its screen. */
-.wizard-footer .primary-button.compact:not(:disabled) {
+.wizard-footer .primary-button.compact:not(:disabled, [aria-disabled="true"]) {
   color: var(--primary-ink);
   background: var(--primary-fill);
   border-color: transparent;
 }
 
-.wizard-footer .primary-button.compact:hover:not(:disabled) {
+.wizard-footer .primary-button.compact:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--primary-fill-hover);
+}
+
+.wizard-footer .primary-button.compact[aria-disabled="true"] {
+  color: var(--text-3);
+  background: transparent;
+  border-color: var(--line);
+}
+
+@media (forced-colors: active) {
+  .wizard-footer .primary-button.compact[aria-disabled="true"] {
+    color: GrayText;
+    border-color: GrayText;
+  }
+}
+
+/* Where a press on the waiting button leads. Focus moved by a mouse shows no ring. */
+[data-asked] .language-unset:focus,
+[data-asked].model-consent input:focus {
+  outline: 2px solid var(--focus);
+}
+
+[data-asked] .language-unset:focus {
+  outline-offset: -3px;
+}
+
+[data-asked].model-consent input:focus {
+  outline-offset: 2px;
 }
 
 .step-indicator {
@@ -77,6 +121,10 @@
 
   .step-indicator {
     display: none;
+  }
+
+  .wizard-action {
+    gap: 8px;
   }
 
   .wizard-footer .primary-button {

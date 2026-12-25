@@ -17,7 +17,7 @@
     windows_subsystem = "windows"
 )]
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tracing::info;
 
 // Import our custom modules
@@ -137,6 +137,7 @@ fn main() {
             commands::make_engine_ready,
             // Overlay commands
             meowcal_sub::overlay::commands::exit_translation,
+            meowcal_sub::overlay::display_notice::set_display_notice,
             meowcal_sub::overlay::commands::set_overlay_click_through,
             meowcal_sub::overlay::settings::get_subtitle_plate,
             meowcal_sub::capture_area_commands::get_capture_areas,
@@ -215,6 +216,16 @@ fn main() {
             app.state::<AppState>().startup_gate.mark_ready();
             meowcal_sub::runtime_diagnostics::usage::start(app.handle());
 
+            // Home stays loaded in the tray, where WebView timers can be throttled.
+            // Sleep between ticks so a resume never replays missed intervals.
+            let updates = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                    let _ = updates.emit_to("main", "update-check-tick", ());
+                }
+            });
+
             // Overlay liveness listeners: the frontend announces readiness and
             // heartbeats; the timestamps drive bounded recovery in
             // `overlay::liveness`.
@@ -240,7 +251,6 @@ fn main() {
                         | tauri::WindowEvent::ScaleFactorChanged { .. }
                 )
             {
-                use tauri::Emitter;
                 let _ = window.emit("display-context-changed", ());
             }
             match event {

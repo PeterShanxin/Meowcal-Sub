@@ -11,6 +11,10 @@ const cannotWrite = "Couldn’t save files. Check your account permissions and s
 const engineStart = "The translation engine didn’t start. Try again, or restart this PC.";
 
 const engineDamaged = "The translation engine’s files are damaged. Try again to replace them.";
+const sampleFailed = "The first translation test failed. Try again, or copy the details for help.";
+const coreStopped = "Setup’s background program stopped. Try again to continue.";
+const coreSilent = "Setup stopped responding. Try again to continue.";
+const unknownPc = "Couldn’t confirm that this PC can run the engine. Copy the details for help.";
 const reinstall = "App files are missing or changed. Reinstall Meowcal Sub.";
 
 /** Codes whose cause and next step need nothing else from the message. */
@@ -38,15 +42,9 @@ const reasons: ReadonlyArray<[RegExp, string]> = [
     /^(?:ENGINE_START_(?:FAILED|TIMEOUT)|ENGINE_ERROR|ENGINE_NOT_READY|ENGINE_PROCESS_LIFETIME_.+|ENGINE_PORT_SELECTION|CORE_START_FAILED|CORE_READY_TIMEOUT)$/,
     engineStart,
   ],
-  [
-    /^(?:ENGINE_SAMPLE_TRANSLATION_FAILED|CORE_INFERENCE_FAILED)$/,
-    "The first translation test failed. Try again, or copy the details for help.",
-  ],
-  [
-    /^CORE_(?:STDOUT_EOF|STDOUT_READ|STDIN_WRITE|READER_STOPPED)$/,
-    "Setup’s background program stopped. Try again to continue.",
-  ],
-  [/^CORE_REQUEST_TIMEOUT$/, "Setup stopped responding. Try again to continue."],
+  [/^(?:ENGINE_SAMPLE_TRANSLATION_FAILED|CORE_INFERENCE_FAILED)$/, sampleFailed],
+  [/^CORE_(?:STDOUT_EOF|STDOUT_READ|STDIN_WRITE|READER_STOPPED)$/, coreStopped],
+  [/^CORE_REQUEST_TIMEOUT$/, coreSilent],
   // The app logs why it could not use the installed Core; Setup sees only NOT_REGISTERED.
   [/^CORE_(?:NOT_REGISTERED|VERSION_MISMATCH|API_MISMATCH|INCOMPATIBLE|HELLO_INVALID)$/, reinstall],
 ];
@@ -129,7 +127,7 @@ function requirementText(message: string): string {
     });
   return /network storage/.test(message)
     ? t("Can’t install on a network drive. Use a Windows account stored on this PC.")
-    : t("Couldn’t confirm that this PC can run the engine. Copy the details for help.");
+    : t(unknownPc);
 }
 
 /** The cause Windows gave for a file operation that failed. */
@@ -152,4 +150,19 @@ export function setupFailureText(code: string, message: string, stage = ""): str
     fileText(code, message) ??
     t(reasonFor(code) ?? reasonFor(stage) ?? copyDetails)
   );
+}
+
+/** What failed and how to fix it, or undefined when only the failed step is known. */
+export function failureCause(code: string, message: string): string | undefined {
+  const text = setupFailureText(code, message);
+  const stepOnly = [
+    copyDetails,
+    engineStart,
+    sampleFailed,
+    coreStopped,
+    coreSilent,
+    unknownPc,
+    "Couldn’t finish this action. Try again.",
+  ];
+  return stepOnly.some((step) => t(step) === text) ? undefined : text;
 }

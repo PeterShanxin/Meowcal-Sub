@@ -476,6 +476,8 @@ export const screens = {
   "line-missing": async (c) => {
     const app = await watching(c);
     await lineMissing(app, c, "not_ready");
+    await app.emit("engine-recovery", { sessionId: SESSION.sessionId, state: "engine_recovering" });
+    await islandShows(app, "recovering");
     return onFilm(c, app, NEXT_LINE);
   },
   "engine-stopped": async (c) => onFilm(c, await engineStopped(c), NEXT_LINE),
@@ -663,14 +665,15 @@ export const screens = {
     const app = await atSettings(c, "Translation", {
       answers: {
         save_settings: fail(
-          "Failed to save settings: config.json became readable again, so this session's fallback copy was not written over it",
+          "SETTINGS_NOT_SAVED: config.json became readable again, so this session's fallback copy was not written over it",
         ),
       },
     });
     const changed = app.page.getByRole("switch", { name: app.say("Translate any text") });
     await changed.click();
     await changed.evaluate((el) => el.scrollIntoView({ block: "center" }));
-    return errorToast(app);
+    await app.page.locator(".toast.warning").waitFor();
+    return app.picture();
   },
   "setup-failed": async (c) => {
     const error =
@@ -712,7 +715,10 @@ export const screens = {
   "home-after": async (c) => {
     const app = await startFails(c, `CORE_ENGINE_START_FAILED: ${ENGINE_CLOSED}`);
     await app.emit("translation-exited", { returnHome: true });
-    await app.page.locator(".toast.notice").waitFor();
+    await app.page
+      .locator(".toast.error")
+      .getByRole("button", { name: app.say("Check & Repair") })
+      .waitFor();
     return app.picture();
   },
   "settings-about": async (c) => {

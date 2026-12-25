@@ -24,6 +24,9 @@ fn registered() -> AppConfig {
     config
 }
 
+#[path = "config_history_tests.rs"]
+mod history_tests;
+
 // The distinction the whole module turns on.
 #[test]
 fn a_missing_config_is_a_first_run_not_a_failure() {

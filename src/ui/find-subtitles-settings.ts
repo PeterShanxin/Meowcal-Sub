@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { t } from "../i18n";
 import type { UiSnapshot } from "./contracts";
 import { autoAreaLimitChoices, normalizeAutoAreaLimit } from "./auto-area-limit";
@@ -8,6 +8,7 @@ import { switchRow } from "./switch-row";
 export interface FindSubtitlesActions {
   onFindSubtitles(enabled: boolean): void;
   onAutoAreaLimit(limit: number): void;
+  onSuggestNewPlace(enabled: boolean): void;
   onShowTour(event: Event): void;
 }
 
@@ -18,7 +19,7 @@ export function renderFindSubtitles(
   snapshot: UiSnapshot,
   actions: FindSubtitlesActions,
 ): TemplateResult {
-  const { findSubtitles, autoAreaLimit } = snapshot.settings;
+  const { findSubtitles, autoAreaLimit, suggestNewPlace } = snapshot.settings;
   const label = t("Stop finding at this many areas");
   return html`
     <h2 class="group-label">${t("Finding subtitles")}</h2>
@@ -33,15 +34,29 @@ export function renderFindSubtitles(
         t("Beta"),
       )}
       <div class="list-row">
-        <strong>${label}</strong>
+        <span
+          ><strong>${label}</strong>
+          ${findSubtitles ? nothing : html`<small id="area-limit-reason">${t("Turn on Find subtitles automatically to set the limit.")}</small>`}</span
+        >
         <meowcal-choice-menu
           .label=${label}
+          .describedBy=${findSubtitles ? "" : "area-limit-reason"}
           .value=${String(normalizeAutoAreaLimit(autoAreaLimit))}
           .choices=${autoAreaLimitChoices()}
           ?disabled=${!findSubtitles}
           .onPick=${(value: string) => actions.onAutoAreaLimit(Number(value))}
         ></meowcal-choice-menu>
       </div>
+      ${switchRow(
+        t("Moved subtitle alerts"),
+        findSubtitles
+          ? t("Not needed while Find subtitles automatically is on.")
+          : t("When your area stays without subtitles, shows where they are now"),
+        suggestNewPlace,
+        actions.onSuggestNewPlace,
+        undefined,
+        findSubtitles,
+      )}
     </div>
     <p class="support-line">
       <button type="button" class="link-button" @click=${actions.onShowTour}>

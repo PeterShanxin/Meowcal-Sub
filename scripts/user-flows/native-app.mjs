@@ -47,6 +47,23 @@ const MONITOR = {
   scaleFactor: 1,
 };
 
+export const defaultShortcuts = {
+  enabled: true,
+  selectArea: "Ctrl+Alt+R",
+  startSaved: "Ctrl+Alt+T",
+};
+
+export function shortcutStatus(config, { selectError = null, savedError = null } = {}) {
+  return {
+    config,
+    selectActive: config.enabled && !selectError,
+    savedActive: config.enabled && !savedError,
+    selectError,
+    savedError,
+    error: null,
+  };
+}
+
 // What a PC answers on a first run. A screen overrides only what it is about.
 function defaultAnswers(frontend, locale, settings) {
   return {
@@ -75,11 +92,7 @@ function defaultAnswers(frontend, locale, settings) {
       lastAreas: false,
       captureBorder: false,
     }),
-    get_translation_shortcuts: () => ({
-      config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
-      active: true,
-      error: null,
-    }),
+    get_translation_shortcuts: () => shortcutStatus(defaultShortcuts),
     is_translation_running: () => false,
     installed_from_msi: () => false,
     // The updater plugin's own command. Null means that this version is the latest.

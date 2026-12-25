@@ -70,11 +70,11 @@
         "zh": "有一句没翻出来"
       },
       "note": {
-        "en": "The engine closed, and the app starts it again in the background. Nothing on the screen says so. A line that takes too long, and a translation that the app rejects, look the same.",
-        "zh": "引擎关掉了，应用在后台重新启动它，画面上没有提示。翻译超时，或者译文不合格被应用丢掉，看起来也是这样。"
+        "en": "After one second of recovery, the island shows “Translation engine is recovering…” until the engine is ready or recovery fails.",
+        "zh": "恢复持续一秒后，翻译岛会显示「翻译引擎正在恢复…」，直至恢复成功或失败。"
       },
       "shot": "app",
-      "code": ["src-tauri/src/llm/display_state.rs", "src-tauri/src/core_client_recovery.rs"]
+      "code": ["src/scripts/island-recovery.ts", "src-tauri/src/pipeline_status.rs"]
     },
     {
       "id": "engine-stopped",
@@ -84,8 +84,8 @@
         "zh": "引擎没能恢复"
       },
       "note": {
-        "en": "The app tries again after 30, 60 and 120 seconds, then every 5 minutes, while there are subtitles. The message goes away with the next translated line. Home still says “Subtitles are live” and has no Report error.",
-        "zh": "只要还有字幕，应用会在 30 秒、60 秒、120 秒后再试，之后每 5 分钟试一次。翻出下一句，这条提示就消失。首页仍然写着「字幕翻译已开启」，也没有「报告错误」。"
+        "en": "The app tries again after 30, 60 and 120 seconds, then every 5 minutes, while there are subtitles. The notice clears when the engine is ready or a translation arrives. Home still says “Subtitles are live” and has no Report error.",
+        "zh": "只要还有字幕，应用会在 30 秒、60 秒、120 秒后再试，之后每 5 分钟试一次。翻译引擎就绪或收到译文后，提示消失。首页仍然写着「字幕翻译已开启」，也没有「报告错误」。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay-island.js", "src-tauri/src/core_client_recovery.rs"]
@@ -224,8 +224,8 @@
         "zh": "显示器变了"
       },
       "note": {
-        "en": "A screen was unplugged, or its size or scaling changed. The overlay closes at once, and the box is gone. The app window does not come to the front, and the reason is always in English.",
-        "zh": "拔掉了显示器，或者改了分辨率、缩放。浮窗马上关闭，选区也没了。妙影窗口不会自己跳到前面，原因也只有英文。"
+        "en": "A screen was unplugged, or its size or scaling changed. Translation stops. A message over the video offers Select area for 10 seconds. Home stays where it was and gives the reason in the app’s language.",
+        "zh": "拔掉了显示器，或者改了分辨率、缩放。翻译停止。视频上方的提示会显示 10 秒，可以点「选择区域」。首页不会自己跳到前面，会用界面语言说明原因。"
       },
       "shot": "app",
       "code": ["src-tauri/src/display_session.rs", "src/ui/display-controller.ts"]
@@ -336,8 +336,8 @@
         "zh": "下载失败"
       },
       "note": {
-        "en": "Retry download continues from the part that has already arrived. The reason is under Technical details. The same text also appears when the download worked, but the engine still does not start.",
-        "zh": "点「重试下载」会接着已下载的部分继续。原因在「技术详情」里。文件下好了、引擎却启动不了时，写的也是这句「下载失败」。"
+        "en": "The text names the download sources. Retry download continues from the part that has already arrived.",
+        "zh": "提示会列出失败的下载源。点「重试下载」会从已下载的部分继续。"
       },
       "shot": "app",
       "code": ["src/ui/repair-dialog.ts"]
@@ -378,8 +378,8 @@
         "zh": "问题还在"
       },
       "note": {
-        "en": "The files are fine, but the engine still does not start. The window has Try again and Close, and no way to feedback.",
-        "zh": "文件没问题，引擎还是启动不了。窗口里只有「重试」和「关闭」，没有反馈入口。"
+        "en": "The files are fine, but the engine still does not start. The line above the list says what to do: restart the PC and check again. Report this problem opens the feedback form with the diagnostics, and nothing is sent before the user sends it.",
+        "zh": "文件没问题，引擎还是启动不了。列表上方给出下一步：重启电脑后再次检查。「报告问题」会打开反馈表单，带上诊断信息，用户自己点发送才会发出去。"
       },
       "shot": "app",
       "code": ["src/ui/repair-dialog.ts", "core/src/check_repair.rs"]
@@ -406,8 +406,8 @@
         "zh": "另一个妙影占用了引擎"
       },
       "note": {
-        "en": "The app can be opened twice. While the other copy uses the engine, the files cannot be replaced. The check waits 10 seconds, then gives up. The reason is only in the English details.",
-        "zh": "妙影可以同时开两个。另一个还在用引擎时，文件换不了。检查会等 10 秒，等不到就放弃。原因只写在英文详情里。"
+        "en": "The installed and the portable version can be open together, and they share the engine. While the other one uses it, the files cannot be replaced. The check waits 10 seconds, then says to close the other app.",
+        "zh": "安装版和便携版可以同时开着，共用一个引擎。另一个还在用引擎时，文件无法替换。检查等待 10 秒后，会提示先关闭另一个应用。"
       },
       "shot": "app",
       "code": ["core/src/storage.rs", "src/ui/repair-dialog.ts"]
@@ -420,8 +420,8 @@
         "zh": "应用自带的内核不见了"
       },
       "note": {
-        "en": "For example, an antivirus removed it. Neither the check nor Try again can bring it back. The app must be installed again, and this window does not say so.",
-        "zh": "比如被杀毒软件删了。检查和重试都找不回来，要重新安装妙影，但窗口里没有写。"
+        "en": "For example, an antivirus removed it. A check cannot bring it back, so the window says to install the app again and has no Try again.",
+        "zh": "比如被杀毒软件删了。检查无法恢复它，所以窗口提示重新安装，不再显示「重试」。"
       },
       "shot": "app",
       "code": ["src-tauri/src/check_repair.rs", "src-tauri/src/core_client_config.rs"]
@@ -517,8 +517,8 @@
         "zh": "改动没保存"
       },
       "note": {
-        "en": "The page shows the new value, but the app keeps the old one. While saving fails, translation cannot start either. If the settings file was locked when the app started, only opening the app again helps.",
-        "zh": "页面上显示的是新值，应用实际还按旧的来。只要存不进去，翻译也开始不了。如果启动时设置文件正被占用，只有重启应用才行。"
+        "en": "The message names the change. The new value is in use now, and translation starts with it, but it can be gone after the app closes. If the settings file was locked when the app started, only opening the app again helps.",
+        "zh": "提示会列出未保存的设置。新值立即生效，翻译可以正常开始，但关闭应用后可能恢复原设置。如果启动时设置文件正被占用，需要重启应用。"
       },
       "shot": "app",
       "code": ["src/ui/settings-writer.ts", "src-tauri/src/config_save.rs"]
@@ -542,14 +542,14 @@
       "stage": "start",
       "title": {
         "en": "Translation cannot start",
-        "zh": "还是开始不了"
+        "zh": "翻译启动失败"
       },
       "note": {
-        "en": "The island shows the engine’s own error in English. The same happens when the engine is not ready within 90 seconds. The only button leads to Home, not to the repair.",
-        "zh": "翻译岛直接给出引擎的英文错误。90 秒还没就绪也是这样。唯一的按钮是回首页，不是去修复。"
+        "en": "The island explains that the engine failed to start or took too long. Check & Repair opens the check on Home.",
+        "zh": "翻译岛提示翻译引擎启动失败或超时。点击「检查与修复」即可返回首页开始检查。"
       },
       "shot": "app",
-      "code": ["src/scripts/overlay-island.js", "src/ui/error-copy.ts"]
+      "code": ["src/scripts/overlay-island.js", "src/ui/repair-next-step.ts"]
     },
     {
       "id": "start-damaged",
@@ -559,39 +559,39 @@
         "zh": "引擎文件损坏"
       },
       "note": {
-        "en": "For this cause the island has a plain sentence, and its button opens the repair.",
-        "zh": "这种原因有一句看得懂的话，按钮也会直接打开修复。"
+        "en": "The island identifies missing or damaged engine files and offers Check & Repair.",
+        "zh": "翻译岛提示引擎文件缺失或损坏，并提供「检查与修复」。"
       },
       "shot": "app",
-      "code": ["src/scripts/overlay-island.js", "src/ui/error-copy.ts"]
+      "code": ["src/scripts/overlay-island.js", "src/ui/repair-next-step.ts"]
     },
     {
       "id": "start-reader",
       "stage": "start",
       "title": {
         "en": "The reader cannot start",
-        "zh": "识别器启动不了"
+        "zh": "识别器启动失败"
       },
       "note": {
-        "en": "No reader for this language could be opened. The button leads to Home, not to the repair.",
-        "zh": "这种语言的识别器都打不开。按钮是回首页，不是去修复。"
+        "en": "The reader could not start. Check & Repair checks text recognition on Home.",
+        "zh": "识别器启动失败。点击「检查与修复」即可在首页检查文字识别功能。"
       },
       "shot": "app",
-      "code": ["src/ui/error-copy.ts", "src-tauri/src/session_languages.rs"]
+      "code": ["src/ui/repair-next-step.ts", "src-tauri/src/session_languages.rs"]
     },
     {
       "id": "start-pack",
       "stage": "start",
       "title": {
         "en": "The downloaded reader is damaged",
-        "zh": "下载的识别器坏了"
+        "zh": "下载的识别器损坏"
       },
       "note": {
-        "en": "For languages with only one reader, such as Russian. The download button is only in this message, and Exit to Home on the island removes it.",
-        "zh": "只有一种识别器的语言会这样，比如俄语。重新下载的按钮只在这条提示里，点了翻译岛的「退出并返回首页」就没了。"
+        "en": "Download reader again is available on the island and on Home. It replaces the damaged reader.",
+        "zh": "在翻译岛或首页点击「重新下载识别器」，即可替换损坏的识别器。"
       },
       "shot": "app",
-      "code": ["src/ui/error-copy.ts", "src/ui/recognition.ts"]
+      "code": ["src/ui/repair-next-step.ts", "src/ui/recognition.ts"]
     },
     {
       "id": "home-start-error",
@@ -601,8 +601,8 @@
         "zh": "首页上的同一个错误"
       },
       "note": {
-        "en": "Home shows it behind the video, with Report error. It stays only while the island’s button is not used. If a large box leaves no room for the island, this is the only message.",
-        "zh": "首页在视频后面也会显示，还带着「报告错误」。点了翻译岛的按钮，它就没了。选区太大、放不下翻译岛时，只有这里有提示。"
+        "en": "Home offers the same action and a way to report the error, even when the island does not fit on screen.",
+        "zh": "首页提供相同的操作和「报告错误」入口。即使屏幕没有足够空间显示翻译岛，仍可在首页处理。"
       },
       "shot": "app",
       "code": ["src/ui/meowcal-app.ts", "src/ui/translation-preparation.ts"]
@@ -611,15 +611,15 @@
       "id": "home-after",
       "stage": "start",
       "title": {
-        "en": "Back on Home, the error is gone",
-        "zh": "回到首页，错误不见了"
+        "en": "Home keeps the start failure",
+        "zh": "首页保留启动失败提示"
       },
       "note": {
-        "en": "Leaving clears the error, its code and Report error. Feedback is the speech bubble at the top right.",
-        "zh": "退出后，错误、代码和「报告错误」都清掉了。反馈入口是右上角的对话气泡图标。"
+        "en": "Home keeps the message and action until a start or repair succeeds or you dismiss the message.",
+        "zh": "首页保留失败提示和操作按钮，直至翻译启动成功、修复成功或手动关闭提示。"
       },
       "shot": "app",
-      "code": ["src/ui/session-status-controller.ts", "src/ui/meowcal-titlebar.ts"]
+      "code": ["src/ui/session-status-controller.ts", "src/ui/meowcal-app.ts"]
     },
     {
       "id": "settings-about",
@@ -1126,8 +1126,8 @@
       "to": "home-after",
       "kind": "main",
       "when": {
-        "en": "Clicks Exit to Home",
-        "zh": "点「退出并返回首页」"
+        "en": "Closes Check & Repair without fixing the problem",
+        "zh": "问题尚未解决时关闭「检查与修复」"
       }
     },
     {
@@ -1564,6 +1564,15 @@
     },
     {
       "from": "repair-problem",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report this problem",
+        "zh": "点「报告问题」"
+      }
+    },
+    {
+      "from": "repair-problem",
       "to": "repair-details",
       "kind": "option",
       "when": {
@@ -1801,17 +1810,17 @@
       "to": "repair-running",
       "kind": "link",
       "when": {
-        "en": "Clicks Exit and repair",
-        "zh": "点「退出并修复」"
+        "en": "Clicks Check & Repair",
+        "zh": "点击「检查与修复」"
       }
     },
     {
       "from": "start-reader",
-      "to": "home-after",
+      "to": "repair-running",
       "kind": "link",
       "when": {
-        "en": "Clicks Exit to Home",
-        "zh": "点「退出并返回首页」"
+        "en": "Clicks Check & Repair",
+        "zh": "点击「检查与修复」"
       }
     },
     {
