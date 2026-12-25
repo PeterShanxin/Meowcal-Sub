@@ -17,7 +17,10 @@ const windowDoes = (page, action) =>
 export async function startAgain(start) {
   const second = start();
   const exited = once(second, "exit");
-  const code = await Promise.race([exited.then(([value]) => value), delay(20000, "running")]);
+  const code = await Promise.race([
+    exited.then(([value]) => value),
+    delay(20000, "running", { ref: false }),
+  ]);
   if (code === "running") second.kill();
   assert.equal(code, 0, "A second start must hand over and exit");
 }

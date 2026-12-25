@@ -58,7 +58,10 @@ export async function verifyUpdateInstaller(page, { app, start, output, port, te
     refuse("/remove:d", "*S-1-1-0");
     const exited = once(app, "exit");
     await retry.click();
-    const code = await Promise.race([exited.then(([value]) => value), delay(60000, "running")]);
+    const code = await Promise.race([
+      exited.then(([value]) => value),
+      delay(60000, "running", { ref: false }),
+    ]);
     assert.equal(code, 0, "Starting the installer must end the app");
   } finally {
     server.close();
