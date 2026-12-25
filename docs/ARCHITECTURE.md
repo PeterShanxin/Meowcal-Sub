@@ -950,7 +950,8 @@ Shared contracts have one owner before parallel decomposition begins:
   covered screen says nothing. Only while the film plays does the ordinary scan
   run for `capture_seek.rs`. It offers a place outside the area once, when
   `LINES` different lines were read there, one was seen replacing another and
-  they share a middle, which the lines of a menu or a list of titles do not:
+  they are set as subtitles are (`ocr/scout_area.rs`): around one middle and on
+  one row, unlike a list of titles or credits that roll by:
   `capture-area-suggestion` `movedArea`, with the place and whether the area
   ever read a line. The area keeps its frame in view with the island beside it;
   `#area-proposal` marks the corners of the new place and holds the button that

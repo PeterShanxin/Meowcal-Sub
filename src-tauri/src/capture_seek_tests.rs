@@ -27,7 +27,7 @@ fn at(region: CaptureRegion, text: &str) -> Vec<Candidate> {
         region,
         lively: true,
         settled: false,
-        centred: true,
+        subtitle_like: true,
         text: text.into(),
     }]
 }
@@ -147,11 +147,11 @@ fn lines_inside_the_area_or_at_a_refused_spot_are_not_offered() {
 }
 
 #[test]
-fn a_list_with_its_lines_on_one_left_edge_is_not_offered() {
+fn text_that_is_not_set_as_subtitles_is_not_offered() {
     let mut search = Search::begin(true);
     for line in TALK {
         let mut list = at(HIGHER, line);
-        list[0].centred = false;
+        list[0].subtitle_like = false;
         assert_eq!(search.seek.consider(&list, &search.areas, search.now), None);
     }
 }

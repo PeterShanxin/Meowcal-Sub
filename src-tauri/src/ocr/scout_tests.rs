@@ -288,7 +288,7 @@ fn a_subtitle_centred_in_a_window_gets_an_area_centred_on_it() {
     scout.observe(&[about("Stay close and follow me", 380.0)], 0);
     let found = scout.observe(&[about("Did you bring the tickets with you", 520.0)], 2_000);
     assert_eq!(found.len(), 1);
-    assert!(found[0].centred);
+    assert!(found[0].subtitle_like);
     let region = found[0].region;
     assert!((region.x + region.width / 2 - 480).abs() <= 2, "{region:?}");
     assert!(holds(
@@ -308,7 +308,7 @@ fn text_that_keeps_its_left_edge_gets_room_to_its_right() {
         4_000,
     );
     assert_eq!(found.len(), 1);
-    assert!(!found[0].centred);
+    assert!(!found[0].subtitle_like);
     let region = found[0].region;
     assert!(region.x >= 150, "{region:?}");
     assert!(holds(
@@ -381,5 +381,19 @@ fn a_name_called_out_or_a_line_over_a_title_is_a_subtitle_too() {
         let found = scout.observe(std::slice::from_ref(&subtitle), 0);
         assert_eq!(found.len(), 1, "{}", subtitle.text);
         assert!(found[0].region.height < HEIGHT / 3);
+    }
+}
+
+#[test]
+fn credits_that_roll_by_are_not_set_as_subtitles() {
+    let mut scout = Scout::new(WIDTH, HEIGHT);
+    let names = ["Anna Holt", "Tom Ashby and friends", "Clara Voss"];
+    for (scan, name) in (0u8..).zip(names) {
+        let (y, wide) = (
+            700.0 - 45.0 * f32::from(scan),
+            200.0 + 60.0 * f32::from(scan),
+        );
+        let found = scout.observe(&[centred(name, y, wide)], u64::from(scan) * 5_000);
+        assert!(found.iter().all(|place| !place.subtitle_like));
     }
 }

@@ -21,7 +21,7 @@ use crate::config::CaptureRegion;
 mod area;
 #[path = "scout_text.rs"]
 mod text;
-use area::{area_for, usual_place};
+use area::{area_for, set_as_subtitles, usual_place};
 pub(crate) use text::written_in;
 pub use text::{fresh, identity, same_text, Recent};
 use text::{reads_as_words, replaced};
@@ -45,8 +45,8 @@ pub struct Candidate {
     pub lively: bool,
     /// The place was watched long enough to know the room its lines need.
     pub settled: bool,
-    /// Its lines share a middle, not a left edge as a list or a menu does.
-    pub centred: bool,
+    /// Its lines are set the way subtitles are; see `set_as_subtitles`.
+    pub subtitle_like: bool,
     /// What it reads now.
     pub text: String,
 }
@@ -328,7 +328,7 @@ impl Scout {
                     region,
                     lively: track.lively(),
                     settled: track.settled(),
-                    centred: track.own_middle().is_some(),
+                    subtitle_like: set_as_subtitles(track),
                     text: track.last_text.join(" "),
                 },
             ));

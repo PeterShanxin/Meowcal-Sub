@@ -98,7 +98,7 @@ impl Seek {
             }
             let region = candidate.region;
             if *lines < LINES
-                || !(candidate.lively && candidate.centred)
+                || !(candidate.lively && candidate.subtitle_like)
                 || middle_in(region, lost.region)
                 || areas.is_dismissed(region, now)
                 || self
