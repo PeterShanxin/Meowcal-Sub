@@ -246,7 +246,7 @@ fn changed(before: &[Option<u8>], now: &[Option<u8>]) -> Option<f32> {
             changed += u32::from(before.abs_diff(*now) > DRIFT);
         }
     }
-    (seen as f32 >= ENOUGH * (COLUMNS * ROWS) as f32).then(|| changed as f32 / seen as f32)
+    (seen as f32 >= ENOUGH * (COLUMNS * ROWS) as f32).then_some(changed as f32 / seen as f32)
 }
 
 #[cfg(test)]
