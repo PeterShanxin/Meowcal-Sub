@@ -230,6 +230,13 @@ subtitles there; with it off, it opens the area selector.
 screen, like **Use last areas**; if that screen has none, it does the ordinary
 start. Open **Settings** → **Shortcuts** to turn
 them off or focus either field and press a new combination.
+
+**Unreleased.** Use Ctrl or Alt with a letter, a top-row digit or F1–F11.
+If another app has taken a shortcut, Settings identifies it and Home shows
+only the working shortcut. **Restore defaults** appears after a change.
+You can change the working shortcut even if the other is taken. If restoring
+defaults would assign a new combination already in use, neither shortcut changes.
+
 **Unreleased:** while translation is running, the start shortcut stops it.
 Home shows the active shortcut on **Stop translation**.
 
@@ -492,8 +499,10 @@ capture frame and island onto the selected screen while the model loads. After t
 seconds, **Loading the translation model…** shows elapsed time. Choose **Cancel** to
 dismiss the pending start while the engine finishes warming. Reloading Home during
 preparation also dismisses the pending start. If startup fails, the
-island offers **Exit and repair** for recognition or translation failures. Other interruptions offer **Exit to Home**. If the capture area leaves no
-room for that button, the overlay closes and the error remains on Home.
+island offers **Exit and repair** for recognition or translation failures. Other interruptions offer **Exit to Home**.
+If the island cannot fit outside the subtitle areas, it moves inside, starting
+at the upper right and avoiding the translation. If the overlay is visible in
+screen captures, text on the island may be read as subtitles.
 
 When translation starts, the island briefly shows the session’s language pair, then
 **Waiting for subtitles…** until the first translation. The compact controls show the language pair, the hardware translating (**NPU accelerated**, **GPU accelerated**, or **Running on CPU**), and the median time for the last five translated lines.
