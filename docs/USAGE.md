@@ -310,8 +310,10 @@ seen several different lines at another place, it marks the corners of that plac
 and asks **Did the subtitles move?** (**Subtitles found elsewhere** if your area
 never read one). Your area keeps its full frame. Choose **Use this place** at the
 new place to take your area there. On the island, **Redraw** lets you draw it
-yourself and **×** leaves it. Nothing changes until you choose. A paused video and
-a scene without dialogue bring no question. To turn this off, use **Settings →
+yourself and **×** leaves your area as it is; that place is not offered again in this
+session. Nothing changes until you choose. If your area reads a subtitle first, the
+question goes away and can come back after another minute without one. A paused video
+and a scene without dialogue bring no question. To turn this off, use **Settings →
 Translation → Finding subtitles → Moved subtitle alerts**.
 
 **Unreleased · pausing a video.** Once a found area has shown two different

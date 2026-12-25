@@ -989,7 +989,7 @@ Shared contracts have one owner before parallel decomposition begins:
   removals. The overlay window gets both, and the island shows them
   through `island-suggestions.ts`, never a dialog. Each suggestion carries the
   session ID so a reused area ID cannot revive an old question. Accepting `repeatedDelete`
-  sends `ignoreSpot`.
+  sends `ignoreSpot`, and so does refusing `movedArea`.
   With several areas and finding off, `quietArea` also offers **Redraw**.
 - Subtitles that moved: with automatic finding off, the user's only area is
   never asked about. `capture_finder.rs` holds what a session does with a frame
@@ -999,7 +999,7 @@ Shared contracts have one owner before parallel decomposition begins:
   own windows, and tells a film that plays from one that is paused. The pointer,
   a clock and a player's controls change too little to count, and a cut or a
   covered screen says nothing. Only while the film plays does the ordinary scan
-  run for `capture_seek.rs`. It offers a place outside the area once, when
+  run for `capture_seek.rs`. It offers a place outside the area, when
   `LINES` different lines were read there, one was seen replacing another and
   they are set as subtitles are (`ocr/scout_area.rs`): around one middle and on
   one row, unlike a list of titles or credits that roll by:
@@ -1007,8 +1007,9 @@ Shared contracts have one owner before parallel decomposition begins:
   ever read a line. The area keeps its frame in view with the island beside it;
   `#area-proposal` marks the corners of the new place and holds the button that
   accepts it. It stays until the user answers, the area reads a subtitle again,
-  the area is edited or finding is turned on. A place that was offered is not
-  offered again until the area moves. `suggest_new_place` (default on, Settings →
+  the area is edited or finding is turned on. **×** sends `ignoreSpot`, so that
+  place is not offered again in the session. A place that got no answer is offered
+  up to `OFFERS` times (three) until the area moves. `suggest_new_place` (default on, Settings →
   Translation → Finding subtitles → Moved subtitle alerts) turns the looks, the
   scan and the offer off; the session reads it on every tick and takes an open
   offer back with `moved-area-withdrawn`.
