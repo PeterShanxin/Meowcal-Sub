@@ -123,19 +123,20 @@ async function checkHolidays(viewport) {
 /** Nobody there puts each theme to sleep, and the first sign of somebody wakes it. */
 async function checkNap(viewport) {
   const context = await browser.newContext({ viewport });
-  for (const day of ["2026-12-24", "2026-12-30", "2027-02-06"]) {
+  const checkDay = async (day) => {
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`${origin}?holiday=${day}&nap=1`);
     const sky = page.locator("[data-holiday] .sky");
-    await sky.waitFor({ state: "hidden" });
+    // The last flakes fall for about 12 seconds, and the snow under them takes up to 25 to settle.
+    await sky.waitFor({ state: "hidden", timeout: 90_000 });
     await page.screenshot({ path: path.join(screenshots, `asleep-${day}-${viewport.width}.png`) });
     await page.keyboard.press("Shift");
     await sky.waitFor({ state: "visible" });
     assert.deepEqual(errors, [], `Asleep on ${day} at ${viewport.width}px`);
-    await page.close();
-  }
+  };
+  await Promise.all(["2026-12-24", "2026-12-30", "2027-02-06"].map(checkDay));
   await context.close();
 }
 
