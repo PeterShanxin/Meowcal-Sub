@@ -8,7 +8,7 @@
 // The backend's snapshot is the truth. A drag previews locally and then sends
 // one edit; when the edit fails the frames return to the last snapshot.
 import type { CaptureRegion } from "../ui/contracts";
-import { MIN_AREA, bigEnough, drawnRegion, type Area } from "./area-layout";
+import { MIN_AREA, besidePlace, bigEnough, drawnRegion, type Area } from "./area-layout";
 
 type Point = { x: number; y: number };
 type AreaEdit =
@@ -53,6 +53,14 @@ const within = (rect: DOMRect | CaptureRegion, point: Point, pad = 0) => {
   );
 };
 
+const position = (element: HTMLElement, region: CaptureRegion) =>
+  void Object.assign(element.style, {
+    left: `${region.x}px`,
+    top: `${region.y}px`,
+    width: `${region.width}px`,
+    height: `${region.height}px`,
+  });
+
 export function setupCaptureFrames(options: Options) {
   const { root, drawLayer } = options;
   const geometry = () => (window as never as { RegionGeometry: RegionGeometry }).RegionGeometry;
@@ -80,13 +88,10 @@ export function setupCaptureFrames(options: Options) {
   let redrawId: number | undefined;
   const drawBox = drawLayer.querySelector<HTMLElement>(".area-draw-box")!;
 
+  const proposal = document.getElementById("area-proposal")!;
+
   function place(frame: HTMLElement, region: CaptureRegion) {
-    Object.assign(frame.style, {
-      left: `${region.x}px`,
-      top: `${region.y}px`,
-      width: `${region.width}px`,
-      height: `${region.height}px`,
-    });
+    position(frame, region);
     // Near the top edge the remove button has no room above the frame.
     frame.toggleAttribute("data-tools-inside", region.y < 34);
   }
@@ -328,6 +333,21 @@ export function setupCaptureFrames(options: Options) {
       const marked = new Set(ids ?? []);
       for (const [id, frame] of frames) frame.toggleAttribute("data-linked", marked.has(id));
       root.toggleAttribute("data-linking", marked.size > 0);
+    },
+    /** Mark a place that the area `id` could move to, or none. The area keeps
+     * its frame meanwhile, so that the two are told apart. */
+    propose(place: CaptureRegion | null, id?: number) {
+      proposal.hidden = !place || !drawLayer.hidden;
+      for (const [own, frame] of frames)
+        frame.toggleAttribute("data-asked", !proposal.hidden && own === id);
+      const used = id === undefined ? undefined : region(id);
+      if (proposal.hidden || !place || !used) return;
+      position(proposal, place);
+      const button = proposal.querySelector("button")!;
+      const { offsetWidth: width, offsetHeight: height } = button;
+      const spot = besidePlace(place, { width, height }, used, viewport());
+      button.style.left = `${spot.x - place.x}px`;
+      button.style.top = `${spot.y - place.y}px`;
     },
     /** Show every area's frame, to change them, or only the main one again. */
     showAll,

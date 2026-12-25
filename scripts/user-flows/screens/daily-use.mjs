@@ -269,6 +269,16 @@ async function misplaced(c) {
   await app.page.locator(".capture-frame[data-near]").waitFor();
   return app;
 }
+/** A minute later the app has found the subtitles of the next film. */
+async function placeFound(c) {
+  const app = await watching(c);
+  await goesQuiet(app);
+  await fades(app);
+  const region = { ...REGION, ...NEW_PLACE };
+  await app.emit("capture-area-suggestion", { kind: "movedArea", id: 1, region, read: true });
+  await islandShows(app, "suggestion");
+  return app;
+}
 const shifted = (share) => ({
   x: REGION.x + 200 + (NEW_PLACE.x - REGION.x) * share,
   y: REGION.y + 3 + (NEW_PLACE.y - REGION.y) * share,
@@ -589,8 +599,9 @@ export const screens = {
     await islandShows(app, "suggestion");
     return onFilm(c, app, "");
   },
+  "found-place": async (c) => overNextFilm(c, await placeFound(c)),
   redraw: async (c) => {
-    const app = await misplaced(c);
+    const app = await placeFound(c);
     await click(app, "#island-redraw");
     await app.page.locator("#area-draw:not([hidden])").waitFor();
     return overNextFilm(c, app);

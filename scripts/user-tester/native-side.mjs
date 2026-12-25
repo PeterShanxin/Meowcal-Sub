@@ -25,7 +25,7 @@ export const STAND_INS = {
     "The film is already open and playing when the app starts. Its controls do nothing. It goes on by one line for each wait and stands still in between, and it starts again at its first line when a session starts.",
   evening:
     "The two films of an evening are a few lines long and repeat them. The first film ends when one of its lines was translated and its last line is over. The next film then opens in a smaller window at another place.",
-  time: "A question that the app asks after 90 seconds without subtitles comes after two or three waits.",
+  time: "A question that the app asks after a minute or more without subtitles comes after two or three waits.",
   windows:
     "One screen of 1280 × 720 points with a taskbar button. Windows can be moved and maximized, but not resized or snapped. The film stays behind the app's windows. Alt+Tab hides them behind the film or brings them back. Keys with the Windows key do nothing.",
   tray: "In an evening the tray icon is in the taskbar, and a click opens the window. Windows 11 first puts a new icon behind an arrow. A right click and the menu of the icon are not here, and a first run shows no tray icon.",
@@ -444,7 +444,7 @@ export class NativeSide {
   async nextLine() {
     if (this.session?.running) {
       const { went, question } = this.areas.pass(WAIT_SECONDS, this.reading());
-      this.question = question;
+      this.question = question ?? this.movedPlace();
       if (went) await this.publish();
     }
     this.line += 1;
@@ -453,6 +453,15 @@ export class NativeSide {
       this.line = 0;
     }
     await this.read();
+  }
+  /** The area that the app puts around the lines of the film. */
+  around() {
+    const { x, y, width, height } = this.place();
+    return { x: x - 20, y: y - 6, width: width + 40, height: height + 12 };
+  }
+  movedPlace() {
+    const wanted = this.settings.suggestNewPlace && this.subtitle() && this.canReadFilm();
+    return wanted ? this.areas.moved(this.around()) : null;
   }
   /** The areas that can read the film's subtitle now, by id. */
   reading() {
@@ -473,9 +482,8 @@ export class NativeSide {
   }
   async read() {
     if (!this.session?.running) return;
-    const { x, y, width, height } = this.place();
-    const around = { x: x - 20, y: y - 6, width: width + 40, height: height + 12 };
-    if (this.subtitle() && this.canReadFilm() && this.areas.find(around)) await this.publish();
+    if (this.subtitle() && this.canReadFilm() && this.areas.find(this.around()))
+      await this.publish();
     const reading = this.reading();
     for (const area of this.areas.list) {
       const read = reading.includes(area.id);

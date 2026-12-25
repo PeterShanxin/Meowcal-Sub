@@ -791,8 +791,8 @@
         "zh": "好一阵没有字幕"
       },
       "note": {
-        "en": "The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. After 15 seconds without a line, the island offers Redraw area if there is just one drawn area and automatic finding is off.",
-        "zh": "妙影没有暂停按钮。影片暂停在一句字幕上，自己框的区域会一直留着译文。只有一个自己框的区域，且自动找字幕已关闭时，15 秒没有字幕，翻译岛就会提供「重画字幕区域」。"
+        "en": "The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. A film without dialogue and a paused film need no answer, so the island only waits.",
+        "zh": "妙影没有暂停按钮。影片暂停在一句字幕上，自己框的区域会一直留着译文。没有对白或暂停时不用用户做什么，翻译岛只是等着。"
       },
       "shot": "app",
       "code": ["src/scripts/translation-island.ts", "src-tauri/src/subtitle_activity.rs"]
@@ -815,8 +815,8 @@
       "id": "redraw",
       "stage": "change",
       "title": {
-        "en": "Redraw area",
-        "zh": "重画字幕区域"
+        "en": "Redraw",
+        "zh": "重新框选"
       },
       "note": {
         "en": "Draw a box around the subtitles in their new place. Reading continues there as soon as the user lets go.",
@@ -833,11 +833,25 @@
         "zh": "下一部片子和框对不上"
       },
       "note": {
-        "en": "An area stays in place when the video goes full screen or its window moves. With one drawn area and automatic finding off, after 15 seconds without a line the island asks if the subtitles moved and offers Redraw area.",
-        "zh": "视频切到全屏或窗口挪了位置，区域还在原处。只有一个自己框的区域，且自动找字幕已关闭时，15 秒没有字幕，翻译岛就会问「字幕位置是否已更改？」并提供「重画字幕区域」。"
+        "en": "An area stays in place when the video goes full screen or its window moves. With one drawn area and automatic finding off, the app looks for the subtitles after a minute without a new line, and only while the picture moves.",
+        "zh": "视频切到全屏或窗口挪了位置，区域还在原处。只有一个自己框的区域、自动找字幕也关着时，一分钟没有新字幕，画面又在动，妙影才在后台找字幕。"
       },
       "shot": "app",
       "code": ["src/scripts/capture-frames.ts", "src-tauri/src/capture_areas.rs"]
+    },
+    {
+      "id": "found-place",
+      "stage": "change",
+      "title": {
+        "en": "Did the subtitles move?",
+        "zh": "字幕位置是否已更改？"
+      },
+      "note": {
+        "en": "The area in use keeps its frame. The app saw several different lines at another place and marks its corners. Nothing moves until the user clicks. If the old area never read a subtitle, the island says Subtitles found elsewhere. The offer leaves by itself when the old area reads a subtitle again.",
+        "zh": "现在用的框一直在。妙影在别处看到了几句不同的字幕，标出那里的四个角。用户点了才会换过去。现在的框如果从没读到过字幕，翻译岛写的是「在别处检测到字幕」。原位置又有字幕时，提示自己消失。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-suggestions.ts", "src-tauri/src/capture_seek.rs"]
     },
     {
       "id": "video-other-screen",
@@ -1999,21 +2013,39 @@
       }
     },
     {
-      "from": "quiet",
-      "to": "redraw",
-      "kind": "option",
+      "from": "found-place",
+      "to": "area-fits",
+      "kind": "link",
       "when": {
-        "en": "Clicks Redraw area",
-        "zh": "点击重画字幕区域"
+        "en": "Clicks Use this place",
+        "zh": "点「使用此位置」"
       }
     },
     {
       "from": "film-moved",
+      "to": "found-place",
+      "kind": "option",
+      "when": {
+        "en": "The film plays for about a minute",
+        "zh": "影片播放一分钟左右"
+      }
+    },
+    {
+      "from": "found-place",
       "to": "redraw",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Redraw",
+        "zh": "点「重新框选」"
+      }
+    },
+    {
+      "from": "found-place",
+      "to": "film-moved",
       "kind": "link",
       "when": {
-        "en": "Clicks Redraw area",
-        "zh": "点击重画字幕区域"
+        "en": "Clicks ×",
+        "zh": "点 ×"
       }
     },
     {

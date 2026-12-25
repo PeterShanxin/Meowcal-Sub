@@ -14,7 +14,7 @@ export function setupOverlayKeyboard(face: HTMLElement, reveal: () => void) {
       ...document.querySelectorAll<HTMLElement>("#display-notice button:enabled"),
       ...face.querySelectorAll<HTMLElement>("button:enabled"),
       ...document.querySelectorAll<HTMLElement>(
-        ".subtitle-container.visible, .visible .plate-tool:enabled",
+        "#area-proposal button, .subtitle-container.visible, .visible .plate-tool:enabled",
       ),
     ].filter((element) => element.tabIndex >= 0 && element.getClientRects().length);
   }

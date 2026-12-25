@@ -366,23 +366,30 @@ describe("area suggestions and empty states", () => {
     expect(island.view(2).kind).toBe("suggestion");
   });
 
-  it("offers redraw only after this drawn area translated a line and went quiet", () => {
+  it("offers the subtitles' new place until they return, however long it takes", () => {
+    const moved = {
+      kind: "movedArea",
+      id: 3,
+      region: { x: 40, y: 50, width: 300, height: 60 },
+      read: true,
+    } as const;
     const island = started();
     island.areas(1, false, 0, [area]);
-    island.activity({ sessionId: 1, captureId: 1, state: "waiting" });
-    expect(island.view(1)).toMatchObject({ kind: "waiting", redrawId: undefined });
-    island.translation({ ...line(2, 200), areaId: 3 });
-    island.activity({ sessionId: 1, captureId: 3, state: "waiting" });
-    expect(island.view(3)).toMatchObject({ kind: "waiting", redrawId: 3 });
-    island.areas(1, true, 4, [area]);
-    expect(island.view(4)).toMatchObject({ redrawId: undefined });
-    island.areas(2, false, 5, [area]);
-    expect(island.view(5)).toMatchObject({ redrawId: undefined });
-    island.areas(1, false, 6, [area]);
-    island.suggest(quiet, 7);
-    expect(island.view(7)).toMatchObject({ kind: "waiting", redrawId: 3 });
-    island.areas(1, false, 8, [{ ...area, x: 500 }]);
-    expect(island.view(8)).toMatchObject({ kind: "waiting", redrawId: undefined });
+    island.suggest(moved, 1);
+    const offer = { kind: "suggestion", suggestion: moved, redrawId: 3, nextTick: undefined };
+    expect(island.view(600_000)).toEqual(offer);
+    // Text that is no subtitle may still be read in the old area.
+    island.activity({ sessionId: 1, captureId: 2, state: "active" });
+    expect(island.view(600_001)).toEqual(offer);
+    island.translation({ ...line(3, 200), areaId: 3 });
+    expect(island.view(600_002).kind).toBe("controls");
+
+    island.suggest(moved, 600_003);
+    island.areas(1, false, 600_004, [{ ...area, x: 500 }]);
+    expect(island.view(600_004).kind).toBe("controls");
+    island.suggest(moved, 600_005);
+    island.areas(1, true, 600_006, [{ ...area, x: 500 }]);
+    expect(island.view(600_006).kind).toBe("controls");
   });
 
   it("clears a quiet question only when its own subtitles return", () => {

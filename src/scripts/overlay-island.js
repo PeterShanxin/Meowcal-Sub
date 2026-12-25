@@ -1,5 +1,5 @@
 import { setupOverlayKeyboard } from "./overlay-keyboard";
-import { areaMessage, setupAreaActions, suggestedArea } from "./island-suggestions";
+import { suggestionMessage, setupAreaActions, suggestedArea } from "./island-suggestions";
 import { t, subscribeLocale } from "../i18n/index";
 import { startFailure } from "../ui/repair-next-step";
 import { describeError } from "../ui/error-copy";
@@ -121,8 +121,8 @@ export async function setupIsland({
         "aria-label",
         t("overlay.languagePair", { source, target: target.textContent }),
       );
-    } else if (kind === "waiting" || kind === "suggestion") {
-      setText(message, areaMessage(view));
+    } else if (kind === "suggestion") {
+      setText(message, suggestionMessage(view));
     } else if (kind !== "controls" && kind !== "picker") {
       setText(message, failure?.text ?? t(`overlay.${kind}`));
     }
@@ -160,12 +160,7 @@ export async function setupIsland({
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;
     const changed = previous !== kind;
-    const still =
-      prefersReducedMotion() ||
-      view.redrawId !== undefined ||
-      face.hasAttribute("data-redraw") ||
-      kind === "recovering" ||
-      previous === "recovering";
+    const still = prefersReducedMotion() || kind === "recovering" || previous === "recovering";
 
     if (kind === "hidden" && !changed) return;
     const from = surface.hidden ? dot : surface.getBoundingClientRect();
@@ -363,7 +358,10 @@ export async function setupIsland({
       render();
     },
     canAdjustRegion: () => model.canAdjustRegion(),
-    hit: (x, y) => !surface.hidden && surface.contains(document.elementFromPoint(x, y)),
+    hit(x, y) {
+      const element = document.elementFromPoint(x, y);
+      return Boolean(element?.closest("#translation-island, #area-proposal button"));
+    },
     visibility(visible) {
       exitError = null;
       if (!visible) keyboard.release();

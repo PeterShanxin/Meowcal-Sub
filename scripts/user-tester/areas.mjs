@@ -8,6 +8,10 @@ const MAX_AREAS = 6;
 const MIN_SIDE = 24;
 /** Seconds without text after which the app asks about the user's area, or drops its own. */
 const DRAWN_QUIET = 90;
+/** Seconds without text after which the app looks for the lines of the user's only area, and
+ * how long it takes to see three of them. */
+const LOST = 60;
+const SEEN = 15;
 const FOUND_QUIET = 60;
 const WRONG_GUESS = 20;
 /** How long a found area must be silent to make room for a new subtitle. */
@@ -177,7 +181,9 @@ export class SubtitleAreas {
       told.blank = reading.includes(area.id) ? 0 : told.blank + seconds;
       this.told.set(area.id, told);
       if (area.origin === "drawn") {
-        if (told.blank < DRAWN_QUIET || told.asked) continue;
+        // The user's only area is never worth removing. See `moved`.
+        const alone = this.list.length === 1 && !this.autoFind;
+        if (told.blank < DRAWN_QUIET || told.asked || alone) continue;
         told.asked = true;
         question = { kind: "quietArea", id: area.id };
       } else if (told.blank >= (told.lines ? FOUND_QUIET : WRONG_GUESS) && !this.isKept(area)) {
@@ -188,6 +194,16 @@ export class SubtitleAreas {
       }
     }
     return { went, question };
+  }
+
+  /** The offer to take the user's only area to `region`, where the lines are now. */
+  moved(region) {
+    const [area, ...others] = this.list;
+    if (!area || others.length || this.autoFind || area.origin !== "drawn") return null;
+    const told = this.about(area);
+    if (told.blank < LOST + SEEN || told.asked) return null;
+    this.told.set(area.id, { ...told, asked: true });
+    return { kind: "movedArea", id: area.id, region, read: told.lines > 0 };
   }
 
   /**

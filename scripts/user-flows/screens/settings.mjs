@@ -153,7 +153,7 @@ const row = (app, key) => app.page.locator(".list-row").filter({ hasText: app.sa
 async function turnOn(app, key) {
   const control = row(app, key).locator("input.switch");
   await control.click();
-  await app.page.locator("input.switch:checked").first().waitFor();
+  await row(app, key).locator("input.switch:checked").waitFor();
   await centre(app, control);
 }
 

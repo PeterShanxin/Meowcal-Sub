@@ -76,7 +76,7 @@ function syncFrameScaleTokens(scaleFactor) {
 }
 
 // INTERACTION MANAGEMENT (Smart click-through)
-const KEYBOARD_REVEAL_SELECTOR = '#translation-island:not([data-state="picker"]) :focus-visible, .language-panel:popover-open input:focus, [data-overlay-keyboard] #translation-island :focus, .subtitle-container:focus-visible, .plate-tool:focus-visible, .frame-remove:focus-visible';
+const KEYBOARD_REVEAL_SELECTOR = '#translation-island:not([data-state="picker"]) :focus-visible, #area-proposal :focus-visible, .language-panel:popover-open input:focus, [data-overlay-keyboard] #translation-island :focus, .subtitle-container:focus-visible, .plate-tool:focus-visible, .frame-remove:focus-visible';
 
 async function refreshScaleFactor() {
     if (!window.__TAURI__?.window?.getCurrentWindow) return overlayState.scaleFactor || 1;
@@ -299,7 +299,7 @@ async function initOverlay() {
         setSubtitleLanguage: tag => { subtitleLanguage = tag; plates.restyle(); },
         clearPlate: () => plates.clear(),
         subtitleStyle,
-        areas: { draw: id => frames.draw(id), region: id => frames.region(id), edit: editAreas, highlight: ids => frames.highlight(ids), count: () => areas.areas.length, toggleAll: () => frames.showAll(!frames.all()) },
+        areas: { draw: id => frames.draw(id), region: id => frames.region(id), edit: editAreas, highlight: ids => frames.highlight(ids), propose: (region, id) => frames.propose(region, id), count: () => areas.areas.length, toggleAll: () => frames.showAll(!frames.all()) },
     });
 
     await setupEventListeners({
