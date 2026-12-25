@@ -843,6 +843,8 @@ installed engine immediately. To revisit the choice, open **Settings → Engine
 and updates → Automatic acceleration**. Compatibility runs translation on CPU.
 The current release pin determines which controls appear.
 
+**Unreleased — acceleration results.** After **Recalibrate** or **Download acceleration** in **Settings → Engine**, **Automatic acceleration** shows the active processor and, when measured, the time for one sample line. If a step fails, the alert offers **Check & Repair**. If you chose **Download and translate**, translation can still start. Select **Stop and repair** to check the component.
+
 **Unreleased — offer after an upgrade.** If an update arrives without the
 optional runtime on a compatible Snapdragon PC, Start offers it once more for
 that version. The app log records whether the PC qualified, whether the offer

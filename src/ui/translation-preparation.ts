@@ -27,6 +27,23 @@ export function failedStart(
   };
 }
 
+export async function foldFailedStart(requestId?: string) {
+  if (!requestId) return;
+  await window.TauriBridge.invoke("dismiss_preparation_failure", { requestId }).catch(console.warn);
+}
+
+/** An error on top hides a failed start, which stays until its own dismissal. */
+export function clearedMessage(snapshot: UiSnapshot): Partial<UiSnapshot> {
+  const failure = snapshot.error ? undefined : snapshot.startFailure;
+  void foldFailedStart(failure?.requestId);
+  return {
+    error: null,
+    notice: null,
+    automaticFailure: undefined,
+    ...(failure && { startFailure: undefined }),
+  };
+}
+
 function wasCancelled(error: unknown) {
   return (
     typeof error === "object" &&

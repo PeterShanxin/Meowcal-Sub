@@ -170,6 +170,7 @@ export type PreferenceKey =
 export interface EngineStatus {
   phase?: string;
   serviceRunning?: boolean;
+  acceleration?: "cpu" | "gpu" | "npu";
   message?: string;
   supportCode?: string;
   installed?: boolean;
@@ -216,6 +217,7 @@ export interface UiSnapshot {
   /** True when this copy came from the MSI package, whose first update asks Windows twice. */
   installedFromMsi?: boolean;
   automatic?: import("./automatic-profile").AutomaticStatus | null;
+  automaticFailure?: import("./automatic-profile").AutomaticFailure;
   accelerationOffer?: number;
   shortcuts?: import("./shortcut-settings").ShortcutStatus;
   shortcutError?: import("./shortcut-settings").ShortcutFailure | null;

@@ -1,6 +1,11 @@
 import { listenForRepairedPacks } from "./recognition-packs";
 import { AutomaticProfile } from "./automatic-profile";
-import { failedStart, visibleSnapshot, TranslationPreparation } from "./translation-preparation";
+import {
+  clearedMessage,
+  failedStart,
+  visibleSnapshot,
+  TranslationPreparation,
+} from "./translation-preparation";
 import { errorMessage } from "./error-copy";
 import { acceptSavedUiLanguage, previewUiLanguage, type UiLanguage } from "../i18n";
 import type {
@@ -54,7 +59,7 @@ export class AppController {
     () => this.preparation.detach(),
   );
   private displays = new DisplayController(this.listeners, (patch) => this.publish(patch));
-  readonly automatic = new AutomaticProfile(this);
+  readonly automatic = new AutomaticProfile(this, this.engines);
   readonly shortcuts = new ShortcutController(this);
   private updates = new UpdateController((patch) => this.publish(patch));
   private settingsWriter = new SettingsWriter((save) => this.publish({ settingsSave: save }));
@@ -82,12 +87,7 @@ export class AppController {
     }, NOTICE_DURATION_MS);
   }
   dismissMessage(): void {
-    const failure = this.snapshot.error ? undefined : this.snapshot.startFailure;
-    if (failure?.requestId)
-      void window.TauriBridge.invoke("dismiss_preparation_failure", {
-        requestId: failure.requestId,
-      }).catch(console.warn);
-    this.publish({ error: null, notice: null, ...(failure && { startFailure: undefined }) });
+    this.publish(clearedMessage(this.snapshot));
   }
   async initialize(): Promise<void> {
     this.publish({ busy: "loading", error: null });

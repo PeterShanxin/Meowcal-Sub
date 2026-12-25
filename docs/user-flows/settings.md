@@ -276,10 +276,10 @@ flowchart TB
 | `shortcut-taken` | Another program uses these keys | 被别的程序占用 | app | Settings names the combination already in use. The previous shortcut still works. |
 | `shortcut-lost` | One shortcut is taken at startup | 启动时一个快捷键被占用 | app | Settings marks Ctrl+Alt+T as taken. Ctrl+Alt+R still works and can be changed independently. |
 | `engine-tested` | Test | 测试引擎 | app | Translates one sample sentence. The button shows the time for four seconds. If the test fails, a message gives the reason. |
-| `calibrating` | Measuring the speed again | 重新测速 | app | Tries the processor and the graphics card again. There is no Cancel, and no translation can start until it ends. If it fails, the message has a tick too. |
+| `calibrating` | Measuring the speed again | 重新测速 | app | Tries the processor and the graphics card again. There is no Cancel, and no translation can start until it ends. After it, the row says what is in use and the time per line. If it fails, the message says so and offers Check & Repair. |
 | `snapdragon` | Snapdragon PC without the NPU files | 骁龙电脑，还没装加速组件 | app | Only a Snapdragon PC shows the download. Translation works without it. |
 | `snapdragon-download` | Downloading the acceleration files | 下载加速组件 | app | 108 MiB in two files, then a new speed test. There is no Cancel. |
-| `snapdragon-failed` | The acceleration files do not arrive | 加速组件没下成 | app | The message has a tick and does not say that the download failed. The button stays, so the user can try again. |
+| `snapdragon-failed` | The acceleration files do not arrive | 加速组件没下成 | app | The message says that the download failed and offers Check & Repair. The button stays, so the user can try again. |
 | `engine-cpu-locked` | The graphics card is no longer used | 不再用显卡了 | app | The engine failed on the graphics card or the NPU, so it uses the processor until the app is restarted. |
 | `check-repair` | Check & Repair | 检查与修复 | app | Starts to check as soon as it opens. The rest is in the flow Something goes wrong. |
 | `pack-download` | Downloading a pack | 下载识别包 | app | The download goes on when the user leaves the page. Cancel keeps the part that is already here. |

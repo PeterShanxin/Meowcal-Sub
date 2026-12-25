@@ -707,8 +707,8 @@
         "zh": "重新测速"
       },
       "note": {
-        "en": "Tries the processor and the graphics card again. There is no Cancel, and no translation can start until it ends. If it fails, the message has a tick too.",
-        "zh": "把处理器和显卡重新测一遍，不能取消，测完之前开始不了翻译。就算测速失败，提示前面也打着勾。"
+        "en": "Tries the processor and the graphics card again. There is no Cancel, and no translation can start until it ends. After it, the row says what is in use and the time per line. If it fails, the message says so and offers Check & Repair.",
+        "zh": "把处理器和显卡重新测一遍，不能取消，测完之前开始不了翻译。测完会写明正在用什么、每句多久。失败会直说，还能点检查与修复。"
       },
       "shot": "app",
       "code": ["src/ui/automatic-profile.ts", "core/src/automatic_service.rs"]
@@ -749,8 +749,8 @@
         "zh": "加速组件没下成"
       },
       "note": {
-        "en": "The message has a tick and does not say that the download failed. The button stays, so the user can try again.",
-        "zh": "提示前面打着勾，也没说下载失败。按钮还在，可以再试。"
+        "en": "The message says that the download failed and offers Check & Repair. The button stays, so the user can try again.",
+        "zh": "提示会说下载失败，可以点检查与修复。按钮还在，也可以再试。"
       },
       "shot": "app",
       "code": ["src/ui/automatic-profile.ts"]

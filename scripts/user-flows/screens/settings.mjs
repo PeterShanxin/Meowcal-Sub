@@ -551,7 +551,7 @@ export const screens = {
       },
     });
     await app.page.getByRole("button", { name: downloadButton(app) }).click();
-    await app.sees("Using the available translation engine");
+    await app.page.getByRole("alert").waitFor();
     return app.picture();
   },
   "engine-cpu-locked": async (c) => {

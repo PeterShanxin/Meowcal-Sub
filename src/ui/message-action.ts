@@ -2,6 +2,7 @@ import type { LitElement } from "lit";
 import type { AppController } from "./app-controller";
 import type { MessageAction } from "./error-copy";
 import { startFailure } from "./repair-next-step";
+import { foldFailedStart } from "./translation-preparation";
 
 export async function runMessageAction(
   host: LitElement,
@@ -14,10 +15,7 @@ export async function runMessageAction(
   if (failure && (!action || snapshot.error === failure.message)) {
     if (snapshot.busy !== "idle" || snapshot.running) return;
     action = startFailure(failure.message).action.kind;
-    if (failure.requestId)
-      await window.TauriBridge.invoke("dismiss_preparation_failure", {
-        requestId: failure.requestId,
-      }).catch(console.warn);
+    await foldFailedStart(failure.requestId);
     if (controller.current().startFailure !== failure) return;
     controller.setScreen("home");
     if (action === "retryStart") return controller.start(failure.areas, failure.monitor);
