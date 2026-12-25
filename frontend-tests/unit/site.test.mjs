@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -16,6 +16,7 @@ import {
   renderSitemap,
 } from "../../scripts/site/render.mjs";
 import { holidayOn, lunarNewYear } from "../../site/assets/holiday/holiday.js";
+import { idle } from "../../site/assets/holiday/idle.js";
 import worker, { downloadTarget } from "../../scripts/site/worker.js";
 
 const DOWNLOAD = "https://github.com/PeterShanxin/Meowcal-Sub/releases/download";
@@ -78,6 +79,46 @@ describe("the holiday themes", () => {
     expect(on(new Date(new Date(`${start}T00:00:00`) - 1))).toBe(null);
     expect(on(`${end}T23:59:59`)).toBe("lunar");
     expect(on(new Date(new Date(`${end}T23:59:59`).getTime() + 1000))).toBe(null);
+  });
+
+  it("doze off after two minutes without anybody and wake at the first sign", () => {
+    vi.useFakeTimers();
+    const page = new EventTarget();
+    vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
+    vi.stubGlobal("document", page);
+    const seen = [];
+    const abort = new AbortController();
+    const sign = (type, screenX = 0) =>
+      page.dispatchEvent(Object.assign(new Event(type), { screenX, screenY: 0 }));
+    try {
+      idle({
+        after: 120_000,
+        doze: () => seen.push("doze"),
+        stir: () => seen.push("stir"),
+        signal: abort.signal,
+      });
+      vi.advanceTimersByTime(100_000);
+      sign("pointermove", 5);
+      vi.advanceTimersByTime(100_000);
+      expect(seen).toEqual([]);
+      sign("pointermove", 5); // The page moved under a pointer that lies still.
+      vi.advanceTimersByTime(20_000);
+      expect(seen).toEqual(["doze"]);
+      for (const type of ["keydown", "scroll", "wheel", "touchstart", "pointerdown"]) {
+        seen.length = 0;
+        sign(type);
+        vi.advanceTimersByTime(119_999);
+        expect(seen, type).toEqual(["stir"]);
+        vi.advanceTimersByTime(1);
+        expect(seen, type).toEqual(["stir", "doze"]);
+      }
+      abort.abort();
+      sign("keydown");
+      expect(seen.at(-1)).toBe("doze");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 });
 
