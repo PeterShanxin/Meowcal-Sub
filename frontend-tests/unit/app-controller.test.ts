@@ -1073,6 +1073,24 @@ describe("AppController settings persistence", () => {
     controller.dispose();
   });
 
+  it("shows a calibration failure that a failed start had covered", () => {
+    const { controller } = createController(vi.fn().mockResolvedValue(undefined));
+    controller.publish({
+      busy: "idle",
+      startFailure: { message: "initFailed", source: "ja-JP", areas: "drawn" },
+      automaticFailure: "calibrate",
+    });
+    expect(controller.current().error).toBe("initFailed");
+
+    controller.dismissMessage();
+    expect(controller.current()).toMatchObject({ error: null, automaticFailure: "calibrate" });
+    expect(controller.current().startFailure).toBeUndefined();
+
+    controller.dismissMessage();
+    expect(controller.current().automaticFailure).toBeUndefined();
+    controller.dispose();
+  });
+
   it("does not let an earlier notice's timer clear a newer notice early", async () => {
     vi.useFakeTimers();
     const invoke = vi.fn().mockResolvedValue(undefined);

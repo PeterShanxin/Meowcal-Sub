@@ -18,6 +18,8 @@ export function firstRunValues(configRust, storeRust) {
     targetLanguage: read(/target_language: "([^"]+)"/, defaults, "target_language"),
     findSubtitles: read(/find_subtitles: (true|false)/, defaults, "find_subtitles") === "true",
     autoAreaLimit: Number(read(/auto_area_limit: (\d+)/, defaults, "auto_area_limit")),
+    suggestNewPlace:
+      read(/suggest_new_place: (true|false)/, defaults, "suggest_new_place") === "true",
     readerChoice: read(
       /AppConfig::default\(\);\s*new\.translation\.ocr\.choice = [\w:]*ReaderChoice::(\w+)/,
       storeRust,

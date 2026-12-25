@@ -1,6 +1,6 @@
 import { normalizePreference } from "../i18n";
 import { AUTO_AREA_LIMIT_DEFAULT, normalizeAutoAreaLimit } from "./auto-area-limit";
-import type { AppSettings, OcrConfig } from "./contracts";
+import type { AppSettings, OcrConfig, UiSnapshot } from "./contracts";
 import { ensureDistinctLanguagePair } from "./languages";
 import { defaultAppearance, normalizeAppearance } from "./theme";
 
@@ -66,6 +66,7 @@ export const defaultSettings: AppSettings = {
   },
   findSubtitles: false,
   autoAreaLimit: AUTO_AREA_LIMIT_DEFAULT,
+  suggestNewPlace: true,
   minimizeToTray: true,
   appearance: defaultAppearance,
   autoCheckUpdates: true,
@@ -99,4 +100,24 @@ export function mergeSettings(value: Partial<AppSettings> | null): AppSettings {
       ocr: { ...defaultOcr, ...(value.translation?.ocr ?? {}) },
     },
   });
+}
+
+export function initialSnapshot(): UiSnapshot {
+  return {
+    settingsRead: "loading",
+    settingsSave: { kind: "idle" },
+    screen: "home",
+    busy: "loading",
+    settings: structuredClone(defaultSettings),
+    region: null,
+    engine: null,
+    ocrLanguages: new Set(),
+    running: false,
+    error: null,
+    notice: null,
+    captureWarning: null,
+    developerMode: localStorage.getItem("meowcal.developerMode") === "true",
+    update: { kind: "idle" },
+    appVersion: null,
+  };
 }

@@ -23,6 +23,7 @@ export class LanguagePicker extends LitElement {
   @property() value = "";
   @property({ attribute: false }) choices: readonly Choice[] = [];
   @property() blocked = "";
+  @property() describedBy = "";
   @property({ type: Boolean }) disabled = false;
   @property({ attribute: false }) onPick!: (value: string) => void;
 
@@ -208,6 +209,7 @@ export class LanguagePicker extends LitElement {
         aria-haspopup="listbox"
         aria-expanded=${String(this.expanded)}
         aria-controls=${this.listId}
+        aria-describedby=${this.describedBy || nothing}
         ?disabled=${this.disabled}
         @keydown=${this.triggerKey}
         @click=${() => (this.expanded ? this.close(true) : this.open())}

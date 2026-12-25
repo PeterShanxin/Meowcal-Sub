@@ -71,9 +71,14 @@ that warmup and checks the current execution policy again.
 On native startup the main window remains hidden until the frontend confirms
 completed setup. When Core reports an engine already registered by the app,
 setup offers a completion screen instead of another download. Initial setup
-completion is recorded when the user opens the app; cancelling it exits the app. The
-wizard displays recognized Core progress events without treating the install's
-interleaved download and verification operations as a linear checklist.
+completion is recorded when the user opens the app; cancelling it exits the app.
+`src/ui/setup-lines.ts` reads the progress lines that Core sends. Each one updates
+the item it is about and one bar for the whole install (`src/ui/setup-overall.ts`).
+Downloads fill the bar by size, and the checks, the speed test, and the sample
+translation each have a fixed share. A measured download sets the bar exactly,
+so a file that starts again moves it back. Every other step only moves it forward.
+The line above the bar names the current step, or says that a download has stalled.
+The bar stays below 100% until the completion page opens.
 The wizard keeps the latest 200 output lines for copying setup diagnostics.
 When setup stops, the wizard shows the reason code that starts the Core or app
 error, and text from `src/ui/setup-failure.ts`. The rest of the error appears
@@ -90,7 +95,9 @@ finished downloads.
 While the stored pair is still the one from `AppConfig::default()`, first-time
 setup shows an empty subtitle language and the Windows display language as the
 translation (`preferDisplayLanguage`). Setup saves the pair when the install
-starts, so an empty language never reaches the saved settings.
+starts, so an empty language never reaches the saved settings. While a step
+misses an answer, its main button stays focusable with `aria-disabled`, names what
+is missing, and moves the focus there when pressed.
 
 Area selection returns both the saved region and the user's start intent. A
 save-only confirmation persists the region without starting a session; exiting
@@ -267,9 +274,11 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Whole-screen scan (`capture_scan.rs`)                                                     | Every 700 ms during an uninterrupted search without an area, 1.5 s after 30 s; finding off or any area ends that search; with areas, one of five bands at a time, a pass over the screen taking 2 s for the first 20 s of the session, then 5 s Once no further area can be found and every found area is at least 60 s old and showed a new line in the last 20 s, a pass takes 12 s; with no room and only the user's areas, no scan runs (`capture_lane/settle.rs::watch`).          | Runs only while the set's `autoFind` is on. A scan reads a downscaled monitor frame (1024–1600 px wide; 1024 px once an area exists) beside the session, and only the parts of a band that changed (`capture_scan_bands.rs`). Time an area waits behind a band is kept out of the pacer.                                                                                                                                                                                             |
 | Found area reads no line (`WRONG_GUESS_AFTER`)                                            | 20 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area as a wrong guess; the spot is found again only once text is seen changing there.                                                                                                                                                                                                                                                                                                                                                                           |
 | Found area's first line still stands, no new line and no blank moment (`UNCHANGED_AFTER`) | 15 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area as a title, menu or watermark and remembers the lines it read with the spot (up to `GLIMPSES` = 8 spots); the spot is found again when it reads something new. A first line followed by a pause is kept.                                                                                                                                                                                                                                                   |
-| Found area goes quiet (`FOUND_QUIET_AFTER`)                                               | 60 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area unless the user pinned or merged its plate; it can be found again when subtitles return.                                                                                                                                                                                                                                                                                                                                                                   |
+| Found area goes quiet (`FOUND_QUIET_AFTER`)                                               | 60 s without a new line for a single line that cleared. After two distinct lines, 60 s without readable text or 10 min without a new line, whichever comes first; also 60 s with the same text while the film plays.                                                                                                                                                                                                                                                                    | The lane removes the area unless the user pinned or merged its plate. The 10 min limit bounds how long a static credits card or desktop can hold an area after playback ends. A new line there can bring it back.                                                                                                                                                                                                                                                                    |
 | Found area silent while the limit is reached and a subtitle is seen changing elsewhere    | 6 s (`UNPROVEN_GIVES_WAY_AFTER`) if it has shown at most one line, else 15 s (`GIVES_WAY_AFTER`)                                                                                                                                                                                                                                                                                                                                                                                        | The area gives its place to the newly found one.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Drawn area reads no text at all                                                           | 90 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own.                                                                                                                                                                                                                                                                                                                                                                                        |
+| Drawn area reads no text at all                                                           | 90 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own. The only area is left alone while finding is off.                                                                                                                                                                                                                                                                                                                                      |
+| The user's only area reads nothing new, finding off (`LOST_AFTER`)                        | 60 s, then a pass over the screen every 5 s for 60 s of play, 12 s after that; none while the film is paused                                                                                                                                                                                                                                                                                                                                                                            | Three different lines at another place make one `capture-area-suggestion` of kind moved-area. The area moves only when the user accepts.                                                                                                                                                                                                                                                                                                                                             |
+| Film playing or paused (`capture_motion.rs`)                                              | A look every 1 to 2 s; playing after 4 of the last 6 looks changed, paused after 3 that did not                                                                                                                                                                                                                                                                                                                                                                                         | Decides whether to search for moved subtitles. Time does not pass for a found area while the film is paused, apart from the 10 min limit.                                                                                                                                                                                                                                                                                                                                            |
 | Removed spot                                                                              | 60 s, times the number of removals, up to 300 s                                                                                                                                                                                                                                                                                                                                                                                                                                         | The scan does not re-add the spot. A second removal within 300 s emits a repeated-delete suggestion.                                                                                                                                                                                                                                                                                                                                                                                 |
 | Display probe                                                                             | every 250 ms                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A changed or lost capture screen stops the session and hides the overlay.                                                                                                                                                                                                                                                                                                                                                                                                            |
 
@@ -458,6 +467,12 @@ The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#build-modes-and-user-data) maps each
 development and packaging command to the data it uses.
+
+A renamed setting keeps reading its old name through a serde alias. A choice that
+this version does not know, such as one from a newer version, falls back to that
+setting's default (`config/known_value.rs`). `config_history_tests.rs` loads the
+[settings files of earlier releases](../src-tauri/tests/fixtures/settings/README.md)
+and fails when a setting is lost or a new one has no example there.
 
 ### One running copy and the tray
 
@@ -685,7 +700,11 @@ Shared contracts have one owner before parallel decomposition begins:
   [x64](evidence/2026-12-18-nuc-core.md) measurements.
 - First setup may provision the optional component on eligible Qualcomm devices.
   Returning users can accept it or skip at Start. Manual download and
-  recalibration live in Settings. Both consumers use the same GGUF, and
+  recalibration live in Settings. After either action, `AutomaticProfile` refreshes
+  engine status and rereads the profile on failure. It times one sample only
+  after a successful manual action with no active session. Start skips this
+  sample and keeps optional component failures separate from Start errors.
+  Both consumers use the same GGUF, and
   Sub 2 keeps its own BGE process and matching pipeline. The prior NPU path has
   [hardware qualification and native subtitle measurements](evidence/2026-12-05-snapdragon-automatic.md).
 - Inference correctness: Core's `inference_health` owns bounded response receipts
@@ -786,13 +805,29 @@ Shared contracts have one owner before parallel decomposition begins:
   `fail_translation_preparation(requestId, message)` publishes
   `overlay-preparation-failed` only while that request still owns the slot.
   Rust hides the native overlay immediately if the renderer is stale or failure
-  delivery fails. A crop with no room for a recovery button folds the overlay via
-  `dismiss_preparation_failure(requestId)`. Home retains the original error.
+  delivery fails. If no outside position fits, the island moves inside the area,
+  preferring the upper right and avoiding visible plates. Only the automatic scan
+  filters overlay surfaces. An area's own reader can see the island when the
+  overlay is included in screen capture. Home retains the failed start separately
+  from capture errors.
+  `ui/repair-next-step.ts` gives both windows the same localized message and action.
+  After exit, the island uses `check-repair-requested` for repair or sends
+  `start-recovery-requested` with the request ID for Home to run the matching
+  action. Acting on or dismissing the failure on Home folds the overlay through
+  `dismiss_preparation_failure(requestId)`. A successful start, successful repair
+  or dismissal clears the failure.
   After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
   of the current region and face under the same lock, including the session ID
-  and languages for a running capture. A page that already received live visibility
+  and languages for a running capture. For a current session the snapshot also
+  includes an active or failed engine recovery, never `ready`. The island applies
+  it after restoring the session and buffered lines, with the usual one-second
+  delay for active recovery. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
+- During a session, `engine-recovery` sends the overlay the session ID and
+  `engine_recovering`, `ready`, or `engine_recovery_failed` independently of cues.
+  The island waits one second before showing recovery. Success clears the
+  notice and failure replaces it with the stopped state. Subtitle expiry is unchanged.
 - Running language changes: the compact and waiting faces open the island picker. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's
@@ -845,8 +880,15 @@ Shared contracts have one owner before parallel decomposition begins:
   session-scoped probe detects identity/bounds/DPI changes independently of OCR
   and inference; capture also checks the target and native overlay bounds before
   and after each frame. A moved overlay stops capture instead of reading another screen.
-  Display loss invalidates in-flight work, stops capture and hides the overlay,
-  then requires a new selection. Reconnection does not restart translation.
+  Display loss invalidates in-flight work, stops capture, hides the overlay and
+  emits `display-invalidated`. Home localizes the reason. The overlay hides all
+  session content and calls `set_display_notice` for the stopped session only.
+  It retries placement up to 12 times at 250 ms intervals on the pointer screen
+  or the first available screen. The notice closes after 10 seconds or on dismissal.
+  **Select area** waits for the native window to hide and the desktop to repaint
+  before sending `display-reselect` to Home. The selector then takes its snapshot
+  on the screen that showed the notice.
+  Reconnection does not restart translation.
   Saved areas require matching screen identity, bounds, DPI and current Home
   monitor; legacy areas restore only on a single-display desktop.
   An app-owned one-second topology watch updates Home after idle hotplug and
@@ -862,7 +904,7 @@ Shared contracts have one owner before parallel decomposition begins:
   translated from its first line; `AreaSet::snapshot()` returns every area and
   is what the capture loop, the windows and the saved `last_areas` read. The overlay calls
   `get_capture_areas`, and sends every change through `edit_capture_areas`
-  (`add`, `adjust`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
+  (`add`, `adjust`, `redraw`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
   `autoFind`), which only the overlay window may call; the command returns the
   new snapshot and emits `capture-areas-changed` to every window. At most 6
   areas exist, finding stops once `auto_area_limit` areas exist, drawn ones
@@ -912,8 +954,34 @@ Shared contracts have one owner before parallel decomposition begins:
   areas are removed without a prompt. Only a drawn area gets
   `capture-area-suggestion` `quietArea`; `repeatedDelete` follows the user's
   removals. The overlay window gets both, and the island shows them
-  through `island-suggestions.ts`, never a dialog. Accepting `repeatedDelete`
+  through `island-suggestions.ts`, never a dialog. Each suggestion carries the
+  session ID so a reused area ID cannot revive an old question. Accepting `repeatedDelete`
   sends `ignoreSpot`.
+  With several areas and finding off, `quietArea` also offers **Redraw**.
+- Subtitles that moved: with automatic finding off, the user's only area is
+  never asked about. `capture_finder.rs` holds what a session does with a frame
+  of the whole monitor. When the area has read nothing new for `LOST_AFTER`
+  (`capture_lane/settle.rs::lost`), `capture_motion.rs` compares the brightness
+  of a 64 × 36 grid once a second or two, leaving out the areas and Meowcal's
+  own windows, and tells a film that plays from one that is paused. The pointer,
+  a clock and a player's controls change too little to count, and a cut or a
+  covered screen says nothing. Only while the film plays does the ordinary scan
+  run for `capture_seek.rs`. It offers a place outside the area once, when
+  `LINES` different lines were read there, one was seen replacing another and
+  they are set as subtitles are (`ocr/scout_area.rs`): around one middle and on
+  one row, unlike a list of titles or credits that roll by:
+  `capture-area-suggestion` `movedArea`, with the place and whether the area
+  ever read a line. The area keeps its frame in view with the island beside it;
+  `#area-proposal` marks the corners of the new place and holds the button that
+  accepts it. It stays until the user answers, the area reads a subtitle again,
+  the area is edited or finding is turned on. A place that was offered is not
+  offered again until the area moves. `suggest_new_place` (default on, Settings →
+  Translation → Finding subtitles → Moved subtitle alerts) turns the looks, the
+  scan and the offer off; the session reads it on every tick and takes an open
+  offer back with `moved-area-withdrawn`.
+  `redraw` takes the area there, keeps its ID and releases its pin. The next
+  line uses `plateInitialPosition`.
+  A shared plate stays with the other areas.
 - Area configuration: `find_subtitles` (default off, Settings → Translation →
   Finding subtitles, Beta) selects the start intent; `autoAreaLimit`
   (`auto_area_limit`, default 2) stops finding once that many areas exist, drawn
@@ -1064,14 +1132,22 @@ Shared contracts have one owner before parallel decomposition begins:
   Native close requests invoke the same guarded exit action, preserving the
   overlay renderer for the next session.
 - Global translation shortcuts: the Home HWND owns both registrations and
-  releases them on destruction. A failed edit restores the last registered
-  pair where possible; saving other settings cannot overwrite the pair.
+  releases them on destruction. Startup and enable register each key independently.
+  Home checks the registration ID and chord and advertises only active keys.
+  Edits and restores reserve new keys before saving and release the old keys
+  only after a successful write. Other settings cannot overwrite the pair.
   New configurations default to Ctrl+Alt+R and Ctrl+Alt+T. Saved bindings
   and the enable switch are preserved.
   Shortcut events reuse the same Home selection and readiness controller but
   resolve and validate the display under the pointer, not the Home window.
   While a session runs, the saved-area shortcut invokes Home's stop action and
-  is ignored while stopping; the select shortcut does nothing.
+  is ignored while stopping. While the overlay is visible, the hotkey
+  handler activates the overlay for Select and sends it
+  `translation-shortcut-invoked`. The island takes focus first, then the plates.
+  Esc outside a panel or leaving the session emits `overlay-return-focus`.
+  `overlay/keyboard.rs` restores the previous window only while the overlay
+  remains foreground and the window still belongs to the same process and thread.
+  Deactivation clears the saved window.
 - Subtitle evaluation: `subtitle_eval.rs` and
   `evals/subtitle-eval-v1.json` own the deterministic validator contract and
   opt-in live engine gate. Reports exclude source and translated text while
