@@ -13,7 +13,7 @@ import {
   SESSION,
   translated,
 } from "../app-states.mjs";
-import { fail, PENDING } from "../native-app.mjs";
+import { defaultShortcuts, fail, PENDING, shortcutStatus } from "../native-app.mjs";
 import { DESKTOP, film, LINE, overFilm, REGION } from "../scene.mjs";
 
 export { sketches } from "../sketches/daily-use.mjs";
@@ -85,15 +85,10 @@ const RUNNING = {
   feedback_preview: () => PENDING,
 };
 
-const SHORTCUTS = { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" };
-/** Another app holds Ctrl+Alt+T, so neither shortcut is registered. */
 const SHORTCUT_TAKEN = {
-  get_translation_shortcuts: () => ({
-    config: SHORTCUTS,
-    active: false,
-    error: "SAVED_SHORTCUT_IN_USE",
-  }),
-  set_translation_shortcuts: ({ config }) => ({ config, active: config.enabled, error: null }),
+  get_translation_shortcuts: () =>
+    shortcutStatus(defaultShortcuts, { savedError: "SAVED_SHORTCUT_IN_USE" }),
+  set_translation_shortcuts: ({ config }) => shortcutStatus(config),
 };
 async function shortcutSettings(c, answers) {
   const app = await dailyHome(c, { answers });
@@ -318,13 +313,13 @@ export const screens = {
     const field = app.page.locator(".shortcut-input").last();
     await field.click();
     await field.press("Control+Alt+Y");
-    await app.page.locator(".shortcut-note").waitFor({ state: "detached" });
+    await app.page.getByRole("alert").waitFor({ state: "hidden" });
     return app.picture();
   },
   "shortcuts-off": async (c) => {
     const app = await shortcutSettings(c, SHORTCUT_TAKEN);
     await app.page.locator("input.switch").click();
-    await app.page.locator(".shortcut-note").waitFor({ state: "detached" });
+    await app.page.getByRole("alert").waitFor({ state: "hidden" });
     return app.picture();
   },
 

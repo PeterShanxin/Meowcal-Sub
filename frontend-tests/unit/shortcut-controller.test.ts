@@ -12,7 +12,10 @@ const monitor = {
 };
 const keys: ShortcutStatus = {
   config: { enabled: true, selectArea: "Alt+1", startSaved: "Alt+2" },
-  active: true,
+  selectActive: true,
+  savedActive: true,
+  selectError: null,
+  savedError: null,
   error: null,
 };
 
@@ -122,6 +125,24 @@ describe("global shortcut routing", () => {
     expect(app.start).not.toHaveBeenCalled();
   });
 
+  it("ignores only the unavailable action", async () => {
+    const app = setup();
+    await app.controller.listen(app.group);
+    app.snapshot.shortcuts = {
+      ...keys,
+      selectActive: false,
+      selectError: "SELECT_SHORTCUT_IN_USE",
+    };
+    app.trigger("select");
+    expect(app.invoke).not.toHaveBeenCalledWith("get_translation_shortcut_target");
+    app.trigger("continue");
+    await vi.waitFor(() => expect(app.start).toHaveBeenCalledWith("last", monitor));
+    app.snapshot.shortcuts = { ...keys, savedActive: false, savedError: "SAVED_SHORTCUT_IN_USE" };
+    app.snapshot.running = true;
+    app.trigger("continue");
+    expect(app.stopSession).not.toHaveBeenCalled();
+  });
+
   it("stops a running session from the saved-area shortcut only", async () => {
     const app = setup();
     await app.controller.listen(app.group);
@@ -153,7 +174,10 @@ describe("global shortcut routing", () => {
     expect(app.snapshot).toMatchObject({
       shortcuts: keys,
       shortcutSaving: false,
-      shortcutError: "SELECT_SHORTCUT_IN_USE",
+      shortcutError: {
+        code: "SELECT_SHORTCUT_IN_USE",
+        config: { ...keys.config, selectArea: "Alt+8" },
+      },
     });
   });
 });

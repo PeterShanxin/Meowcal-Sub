@@ -17,7 +17,7 @@ flowchart TB
     home_swapped["The two languages swapped"]
     home_find["Home with automatic finding on"]
     other_screen["The window is on another screen"]
-    no_shortcuts["Home without the shortcut keys"]
+    no_shortcuts["Home shows the working shortcut"]
     shortcut_taken["The combination is already in use"]
     shortcut_set["A new combination"]
     shortcuts_off["Shortcuts turned off"]
@@ -109,7 +109,7 @@ flowchart TB
   shortcut_taken -->|"Presses a new combination"| shortcut_set
   shortcut_taken -->|"Turns the switch off"| shortcuts_off
   shortcut_set -->|"Returns to Home"| home
-  shortcuts_off -->|"Returns to Home"| no_shortcuts
+  shortcuts_off -->|"Turns shortcuts back on and returns to Home"| no_shortcuts
   box_last ==>|"Clicks Redraw"| box_draw
   box_draw ==>|"Drags across one line of subtitles"| box_ready
   box_ready ==>|"Clicks Confirm and start"| loading
@@ -235,8 +235,8 @@ flowchart TB
 | `home-swapped` | The two languages swapped | 两种语言互换了 | app | One click exchanges the two languages and saves the pair. |
 | `home-find` | Home with automatic finding on | 首页，已打开自动找字幕 | app | The main button starts without an area. Use last areas stays beside it. |
 | `other-screen` | The window is on another screen | 窗口在另一块屏幕上 | app | The last areas belong to the first screen, so Use last areas goes away. Home does not say why. |
-| `no-shortcuts` | Home without the shortcut keys | 首页上没有快捷键 | app | When another app uses one of the two combinations, both are off. Home looks the same when the user turned them off, and names no reason. |
-| `shortcut-taken` | The combination is already in use | 快捷键被占用 | app | The message names the action, not the app that uses the keys. A new combination that is also in use brings the same message and is not saved. |
+| `no-shortcuts` | Home shows the working shortcut | 首页显示可用的快捷键 | app | Another app uses Ctrl+Alt+T. Home still shows Ctrl+Alt+R for selecting an area. |
+| `shortcut-taken` | The combination is already in use | 快捷键被占用 | app | Settings identifies the occupied combination and the active shortcut. Either can be changed independently. |
 | `shortcut-set` | A new combination | 换一个组合键 | app | The user clicks the field and presses the new keys. Both shortcuts work again at once. |
 | `shortcuts-off` | Shortcuts turned off | 关掉快捷键 | app | Neither shortcut works, in any app. The combinations stay saved. |
 | `box-last` | The selector opens with the last box | 选区打开，上次的框还在 | app | The screen dims over a still picture of all that is on it, also the app window when that covers the video. Areas that were moved during a session do not change this box. |

@@ -230,6 +230,13 @@ subtitles there; with it off, it opens the area selector.
 screen, like **Use last areas**; if that screen has none, it does the ordinary
 start. Open **Settings** → **Shortcuts** to turn
 them off or focus either field and press a new combination.
+
+**Unreleased.** Use Ctrl or Alt with a letter, a top-row digit or F1–F11.
+If another app has taken a shortcut, Settings identifies it and Home shows
+only the working shortcut. **Restore defaults** appears after a change.
+You can change the working shortcut even if the other is taken. If restoring
+defaults would assign a new combination already in use, neither shortcut changes.
+
 **Unreleased:** while translation is running, the start shortcut stops it.
 Home shows the active shortcut on **Stop translation**.
 
