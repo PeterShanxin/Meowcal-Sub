@@ -61,6 +61,7 @@ export class SessionStatusController {
     )
       return;
     this.readerGeneration = session.sessionId;
+    this.retiredSession = Math.max(this.retiredSession, session.sessionId - 1);
     this.publish({
       running: true,
       readerSession: { ...session.recognition, sourceLanguage: session.sourceLanguage },
@@ -91,7 +92,10 @@ export class SessionStatusController {
         } | null;
         if (status?.sessionId !== undefined && status.sessionId <= this.retiredSession) return;
         if (status?.isError) {
-          this.captureError = status.message ?? "Screen capture failed";
+          this.captureError =
+            status.faultCode === "DISPLAY_CHANGED"
+              ? "selector.displayChanged"
+              : (status.message ?? "Screen capture failed");
           const faultCode = [
             "CAPTURE_FAILED",
             "OCR_FAILED",
@@ -178,6 +182,7 @@ export class SessionStatusController {
     ) {
       return;
     }
+    this.retiredSession = Math.max(this.retiredSession, next.sessionId - 1);
     this.latest = { sessionId: next.sessionId, captureId: next.captureId };
     if (this.captureError !== null) {
       if (snapshot.error === this.captureError) this.publish({ error: null });

@@ -224,8 +224,8 @@
         "zh": "显示器变了"
       },
       "note": {
-        "en": "A screen was unplugged, or its size or scaling changed. The overlay closes at once, and the box is gone. The app window does not come to the front, and the reason is always in English.",
-        "zh": "拔掉了显示器，或者改了分辨率、缩放。浮窗马上关闭，选区也没了。妙影窗口不会自己跳到前面，原因也只有英文。"
+        "en": "A screen was unplugged, or its size or scaling changed. Translation stops. A message over the video offers Select area for 10 seconds. Home stays where it was and gives the reason in the app’s language.",
+        "zh": "拔掉了显示器，或者改了分辨率、缩放。翻译停止。视频上方的提示会显示 10 秒，可以点「选择区域」。首页不会自己跳到前面，会用界面语言说明原因。"
       },
       "shot": "app",
       "code": ["src-tauri/src/display_session.rs", "src/ui/display-controller.ts"]

@@ -61,6 +61,18 @@ describe("session status reports", () => {
     expect(app.current().readerSession).toBeUndefined();
   });
 
+  it("ignores a delayed display fault before and after the new reader's first frame", async () => {
+    const app = harness();
+    await app.controller.listen();
+    const fault = { sessionId: 1, isError: true, faultCode: "DISPLAY_CHANGED" };
+    app.emit("overlay-session-started", { sessionId: 2, recognition: { reader: "embedded" } });
+    app.emit("capture-status", fault);
+    expect(app.current().error).toBeNull();
+    app.activity(3, 0);
+    app.emit("capture-status", { ...fault, sessionId: 2 });
+    expect(app.current().error).toBeNull();
+  });
+
   it("keeps healthy activity private without changing Home", async () => {
     const app = harness();
     await app.controller.listen();

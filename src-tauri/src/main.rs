@@ -137,6 +137,7 @@ fn main() {
             commands::make_engine_ready,
             // Overlay commands
             meowcal_sub::overlay::commands::exit_translation,
+            meowcal_sub::overlay::display_notice::set_display_notice,
             meowcal_sub::overlay::commands::set_overlay_click_through,
             meowcal_sub::overlay::settings::get_subtitle_plate,
             meowcal_sub::capture_area_commands::get_capture_areas,

@@ -354,7 +354,6 @@ pub(crate) async fn for_capture(
     Ok(selected)
 }
 
-#[path = "preparation_restore.rs"]
 mod replay;
 pub(crate) use replay::restore;
 
