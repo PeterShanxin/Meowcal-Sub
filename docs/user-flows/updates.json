@@ -458,7 +458,7 @@
         "zh": "旧版仍然开着。点「重试安装」会重新下载并验证更新包。"
       },
       "shot": "app",
-      "code": ["src-tauri/src/update_download.rs", "src/ui/update-state.ts"]
+      "code": ["src-tauri/src/update_handoff.rs", "src/ui/update-state.ts"]
     },
     {
       "id": "msi-remove",

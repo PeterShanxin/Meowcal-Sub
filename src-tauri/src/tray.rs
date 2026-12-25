@@ -73,6 +73,14 @@ pub fn localize(app: &AppHandle, locale: Locale) -> tauri::Result<()> {
     Ok(())
 }
 
+pub fn set_visible(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        if let Err(error) = tray.set_visible(visible) {
+            tracing::warn!(%error, visible, "Could not change the tray icon");
+        }
+    }
+}
+
 /// Build the tray icon and its menu.
 ///
 /// The returned tray handle must stay alive for the tray to exist; binding it
