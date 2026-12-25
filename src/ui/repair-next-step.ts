@@ -178,6 +178,9 @@ export function startFailure(message: string) {
     return failure("start.busy", "retryStart");
   if (/^(CORE_ASSETS_BUSY|ENGINE_FILE_IN_USE)$/.test(code))
     return failure(failureCause(code, message) ?? "start.busy", "retryStart");
+  // An update can need room to set the engine up again at the first start.
+  const space = code === "ENGINE_DISK_SPACE" && failureCause(code, message);
+  if (space) return failure(space, "retryStart");
   if (
     /^(CORE_(STORAGE_|LOCK_|IMPORT_|ARCHIVE_|VERIFY_|RUNTIME_TREE_|SHARE_|STAGING_)|ENGINE_(CREATE_|PROMOTE_|STATE_|ROLLBACK_|REMOVE_STALE_|RUNTIME_BUNDLE_|PREFLIGHT_|DISK_SPACE)|HASH_)/.test(
       code,

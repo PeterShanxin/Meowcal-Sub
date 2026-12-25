@@ -965,6 +965,17 @@ test("hides raw start codes", async ({ page }) => {
   await expect(alert.locator(".support-code")).toHaveText("ENGINE_START_FAILED");
 });
 
+test("a start without enough free space names it and offers another try", async ({ page }) => {
+  const alert = await failStart(
+    page,
+    "CORE_ENGINE_DISK_SPACE: ENGINE_DISK_SPACE: at least 3.0 GB free is required",
+  );
+  await expect(alert.locator(".support-message-text")).toHaveText(
+    "Setup needs at least 3 GB of free space. Free some up, then try again.",
+  );
+  await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
 test("keeps start failure on Exit to Home", async ({ page }) => {
   const alert = await failStart(page);
   await page.evaluate(() => window.sessionTest.emit("translation-exited", { returnHome: true }));
