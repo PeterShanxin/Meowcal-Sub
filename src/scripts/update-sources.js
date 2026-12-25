@@ -61,9 +61,17 @@
             if (!mirrored) throw error;
             source = mirrored;
           }
-          return download(source, onProgress);
+          return download(source, onProgress).catch((fallbackError) => {
+            // A network error at the fallback must not hide a rejected signature.
+            throw error === "UPDATE_UNVERIFIED" ? error : fallbackError;
+          });
         });
-        return core().invoke("install_update", { rid: source.rid, packageRid });
+        // The Finished event can arrive after the command rejection.
+        try {
+          await core().invoke("install_update", { rid: source.rid, packageRid });
+        } catch {
+          throw new Error("UPDATE_INSTALL_FAILED");
+        }
       },
       close: async () => {
         await mirrored?.close().catch(() => {});

@@ -60,7 +60,8 @@ describe("update check deadline", () => {
     const status = patches.at(-1)?.update;
     expect(status).toMatchObject({
       kind: "error",
-      message: expect.stringContaining("update service"),
+      step: "check",
+      errorKind: "timeout",
     });
     expect(deriveUpdatePresentation(status!, "0.9.0")).toMatchObject({
       action: "check",
@@ -166,7 +167,7 @@ describe("update check deadline", () => {
     expect(patches.at(-1)?.update?.kind).toBe("downloading");
     download.resolve();
     await installation;
-    expect(patches.at(-1)?.update?.kind).toBe("installing");
+    expect(patches.at(-1)?.update?.kind).toBe("restarting");
   });
 
   it("cancels a pending check on disposal and releases its late update", async () => {
@@ -212,10 +213,12 @@ describe("update check deadline", () => {
     await controller.check();
     expect(patches.at(-1)?.update).toMatchObject({
       kind: "error",
-      message: expect.not.stringContaining("secret"),
+      step: "check",
+      errorKind: "timeout",
     });
     await controller.check();
     await controller.check();
+    expect(JSON.stringify(patches)).not.toMatch(/secret|private-host/);
     const outcomes = invoke.mock.calls
       .filter(([, args]) => args.event.phase === "finished")
       .map(([, args]) => args.event);

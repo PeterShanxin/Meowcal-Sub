@@ -208,7 +208,7 @@ describe("Store checks", () => {
     expect(patches).toEqual([]);
     await controller.check();
 
-    expect(patches.at(-1)?.update).toEqual({ kind: "error", message });
+    expect(patches.at(-1)?.update).toEqual({ kind: "error", step: "check", errorKind: "unknown" });
     expect(githubCheck).not.toHaveBeenCalled();
   });
 });
@@ -237,7 +237,8 @@ describe("checking", () => {
 
     expect(patches.at(-1)?.update).toEqual({
       kind: "error",
-      message: "endpoint unreachable",
+      step: "check",
+      errorKind: "unknown",
     });
   });
 
@@ -438,8 +439,14 @@ describe("installing", () => {
     expect(update.install).not.toHaveBeenCalled();
     expect(patches.at(-1)?.update).toEqual({
       kind: "error",
-      message: "translation will not stop",
+      step: "prepare",
     });
+    expect(deriveUpdatePresentation(patches.at(-1)!.update!, null).headline).toBe(
+      "Update preparation failed",
+    );
+    invoke.mockResolvedValue(null);
+    await controller.install();
+    expect(update.install).toHaveBeenCalledOnce();
   });
 
   it("turns the plugin's chunk events into a rising percentage", async () => {
@@ -466,7 +473,7 @@ describe("installing", () => {
       .filter((status) => status?.kind === "downloading")
       .map((status) => (status.kind === "downloading" ? status.percent : undefined));
     expect(percentages).toEqual([null, 0, 40, 80]);
-    expect(patches.at(-1)?.update).toEqual({ kind: "installing", version: "0.6.7" });
+    expect(patches.at(-1)?.update).toEqual({ kind: "restarting" });
   });
 
   // The install ends this process, so a UI that still says a session is running
@@ -528,7 +535,7 @@ describe("installing", () => {
     const percentages = patches.map(({ update: status }) =>
       status?.kind === "downloading" ? status.percent : status?.kind,
     );
-    expect(percentages).toEqual([42, 42, 100, "installing", "installing"]);
+    expect(percentages).toEqual(["preparing", 42, 42, 100, "installing", "restarting"]);
     expect(check).toHaveBeenCalledOnce();
     expect(update.close).toHaveBeenCalledOnce();
   });
@@ -604,8 +611,119 @@ describe("installing", () => {
 
     expect(patches.at(-1)?.update).toEqual({
       kind: "error",
-      message: "Could not start the update installer. Try again.",
+      step: "install",
     });
+    expect(deriveUpdatePresentation(patches.at(-1)!.update!, null)).toMatchObject({
+      headline: "Installer failed to start",
+      action: "install",
+      actionLabel: "Retry installation",
+    });
+    expect(update.close).not.toHaveBeenCalled();
+    await controller.install();
+    expect(update.install).toHaveBeenCalledTimes(2);
+    controller.dispose();
+    expect(update.close).toHaveBeenCalledOnce();
+  });
+});
+
+describe("update recovery", () => {
+  it.each(["store", "portable"] as const)(
+    "reopens the same %s page without checking again",
+    async (step) => {
+      const { controller, patches, invoke } = harness();
+      window.TauriBridge.appIdentifier = async () => "com.meowcal.sub." + step;
+      await controller.initialState();
+      invoke
+        .mockResolvedValueOnce(step === "store" ? true : "1.2.3")
+        .mockRejectedValueOnce("private");
+      await controller.check();
+      await controller.install();
+      const status = patches.at(-1)!.update!;
+      expect(status).toEqual({ kind: "error", step });
+      expect(deriveUpdatePresentation(status, null)).toMatchObject({
+        headline:
+          step === "store" ? "Couldn’t open Microsoft Store" : "Couldn’t open the download page",
+        action: "open",
+        actionLabel: step === "store" ? "Open Microsoft Store" : "Open download page",
+      });
+      await controller.install();
+      const open =
+        step === "store"
+          ? ["open_store_listing", undefined]
+          : ["open_portable_update", { version: "1.2.3" }];
+      expect(invoke.mock.calls.slice(1)).toEqual([open, open]);
+      expect(patches.at(-1)?.update?.kind).toBe(step + "Available");
+    },
+  );
+
+  it("keeps the installer failure when Finished arrives late", async () => {
+    let late!: Parameters<PendingUpdate["install"]>[0];
+    const update = pending({
+      install: async (emit) => {
+        late = emit;
+        throw new Error("UPDATE_INSTALL_FAILED");
+      },
+    });
+    const { controller, patches } = harness({
+      currentVersion: vi.fn(),
+      check: vi.fn().mockResolvedValue(update),
+      restart: vi.fn(),
+    });
+    await controller.check();
+    await controller.install();
+    late({ event: "Finished" });
+    expect(patches.at(-1)?.update).toEqual({ kind: "error", step: "install" });
+    expect(patches.some((patch) => patch.running === false)).toBe(true);
+    controller.dispose();
+  });
+
+  it("discards a rejected update and ignores late progress", async () => {
+    let late!: Parameters<PendingUpdate["install"]>[0];
+    const update = pending({
+      install: async (emit) => {
+        late = emit;
+        throw "UPDATE_UNVERIFIED";
+      },
+    });
+    const check = vi.fn().mockResolvedValueOnce(update).mockResolvedValue(null);
+    const restart = vi.fn();
+    const { controller, patches } = harness({ check, currentVersion: vi.fn(), restart });
+    await controller.check();
+    await controller.install();
+    late({ event: "Started", data: { received: 50, contentLength: 100 } });
+    const status = patches.at(-1)!.update!;
+    expect(status).toEqual({ kind: "error", step: "verify" });
+    expect(deriveUpdatePresentation(status, null)).toMatchObject({
+      headline: "Update verification failed",
+      detail: expect.stringContaining("discarded"),
+      action: "check",
+    });
+    expect(update.close).toHaveBeenCalledOnce();
+    await controller.check();
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(restart).not.toHaveBeenCalled();
+  });
+
+  it("retries only the restart after installation", async () => {
+    const update = pending();
+    const restart = vi.fn().mockRejectedValueOnce("private").mockResolvedValue(undefined);
+    const check = vi.fn().mockResolvedValue(update);
+    const { controller, patches, invoke } = harness({ check, currentVersion: vi.fn(), restart });
+    await controller.check();
+    await controller.install();
+    const status = patches.at(-1)!.update!;
+    expect(status).toEqual({ kind: "error", step: "restart" });
+    expect(deriveUpdatePresentation(status, null)).toMatchObject({
+      headline: "Restart failed",
+      detail: expect.stringMatching(/may already be installed.*reopen/),
+      action: "restart",
+      actionLabel: "Retry restart",
+    });
+    await controller.install();
+    expect(restart).toHaveBeenCalledTimes(2);
+    expect(check).toHaveBeenCalledOnce();
+    expect(invoke).toHaveBeenCalledOnce();
+    expect(update.install).toHaveBeenCalledOnce();
     expect(update.close).toHaveBeenCalledOnce();
   });
 });
@@ -652,7 +770,8 @@ describe("in-flight check promotion", () => {
     expect(check).toHaveBeenCalledTimes(1);
     expect(patches.at(-1)?.update).toEqual({
       kind: "error",
-      message: "network failure",
+      step: "check",
+      errorKind: "network",
     });
   });
 

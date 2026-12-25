@@ -753,7 +753,12 @@ Shared contracts have one owner before parallel decomposition begins:
   kept. After a failed download, the controller keeps the update and shows
   **Continue download**; a next try starts at the mirror once the mirror has offered
   the update. If nothing arrived, or a source refuses the file, the action is a
-  new check instead.
+  new check instead. A rejected signature discards the package and any saved
+  part. If the other source also fails, verification takes precedence over a
+  connection error. Settings offers a fresh check. Preparation and installer
+  startup retries reuse the release metadata and download verified bytes anew.
+  Home marks translation stopped as soon as preparation succeeds. Restart and
+  page opening retries repeat only that step.
   Manual checks join an existing automatic check's remaining deadline. Late
   results cannot replace a retry, and unused update resources are closed.
   Download and installation do not use the metadata deadline.

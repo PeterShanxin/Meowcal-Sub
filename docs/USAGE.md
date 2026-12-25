@@ -648,6 +648,12 @@ In the unreleased version, a download that the network cuts off keeps the part
 it already has. Choose **Continue download** to go on from there. The part is
 kept until you close Meowcal Sub.
 
+**Unreleased.** If an update fails, Settings names the step and offers a retry.
+If signature verification fails, the app discards the package. Check for updates
+again. If the installer cannot start, **Retry installation** downloads and verifies
+the package again. If restart fails, the update may already be installed. Quit
+Meowcal Sub and reopen it.
+
 The Microsoft Store edition uses the same automatic and manual
 checks. When the Store has an update for your installation, select **Open
 Microsoft Store** to install it there.
