@@ -5,7 +5,8 @@ import { customElement, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
-import { describeError, type MessageAction } from "./error-copy";
+import { runMessageAction } from "./message-action";
+import { describeError } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
@@ -66,6 +67,7 @@ export class MeowcalApp extends LitElement {
     },
     undefined,
     () => this.openRepair(),
+    () => void runMessageAction(this, this.controller, () => this.openRepair()),
   );
   private focusRefresh = () => void this.controller.refresh();
 
@@ -157,18 +159,6 @@ export class MeowcalApp extends LitElement {
   private async stopAndRepair() {
     if (this.snapshot.running) await this.controller.stop();
     if (!this.snapshot.running) this.openRepair();
-  }
-
-  private async reinstallReader(): Promise<void> {
-    if (this.snapshot.running) await this.controller.stop();
-    if (!this.snapshot.running) await this.controller.installOcr(true);
-  }
-
-  private runMessageAction(action: MessageAction): void {
-    this.controller.dismissMessage();
-    if (action === "selectRegion") void this.controller.selectRegion();
-    else if (action === "reinstallReader") void this.reinstallReader();
-    else void this.stopAndRepair();
   }
 
   private renderScreen() {
@@ -313,7 +303,7 @@ export class MeowcalApp extends LitElement {
             ? html`<button
                 type="button"
                 class="link-button"
-                @click=${() => this.runMessageAction(message.action!.kind)}
+                @click=${() => void runMessageAction(this, this.controller, () => this.openRepair(), message.action!.kind)}
               >
                 ${message.action.kind === "repair" && this.snapshot.running ? t("Stop and repair") : t(message.action.label)}
               </button>`
@@ -364,9 +354,13 @@ export class MeowcalApp extends LitElement {
         .snapshot=${this.snapshot}
         .installRecognitionLanguage=${() => this.controller.installRecognitionLanguage()}
         .refreshAutomatic=${() => this.controller.automatic.refresh()}
-        @repair-complete=${(event: CustomEvent<Set<string>>) => {
+        @repair-complete=${(event: CustomEvent<{ damaged: Set<string>; success: boolean }>) => {
           this.focusRefresh();
-          this.controller.publish({ damagedPacks: event.detail, automaticFailure: undefined });
+          this.controller.publish({
+            damagedPacks: event.detail.damaged,
+            automaticFailure: undefined,
+            ...(event.detail.success && { startFailure: undefined }),
+          });
         }}
         @setup-needed=${() => void this.controller.openSetup()}
         @report-problem=${(event: CustomEvent<string>) => this.showFeedback(true, event.detail)}

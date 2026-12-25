@@ -476,6 +476,8 @@ export const screens = {
   "line-missing": async (c) => {
     const app = await watching(c);
     await lineMissing(app, c, "not_ready");
+    await app.emit("engine-recovery", { sessionId: SESSION.sessionId, state: "engine_recovering" });
+    await islandShows(app, "recovering");
     return onFilm(c, app, NEXT_LINE);
   },
   "engine-stopped": async (c) => onFilm(c, await engineStopped(c), NEXT_LINE),
@@ -713,7 +715,10 @@ export const screens = {
   "home-after": async (c) => {
     const app = await startFails(c, `CORE_ENGINE_START_FAILED: ${ENGINE_CLOSED}`);
     await app.emit("translation-exited", { returnHome: true });
-    await app.page.locator(".toast.notice").waitFor();
+    await app.page
+      .locator(".toast.error")
+      .getByRole("button", { name: app.say("Check & Repair") })
+      .waitFor();
     return app.picture();
   },
   "settings-about": async (c) => {

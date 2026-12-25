@@ -581,8 +581,8 @@
         "zh": "换好快捷键"
       },
       "note": {
-        "en": "It works at once, and Home shows it on the button.",
-        "zh": "马上能用，首页的按钮上也会显示。"
+        "en": "Home shows the new shortcut immediately. Restore defaults resets both combinations if they are available.",
+        "zh": "首页立即显示新快捷键。默认组合键均可用时，选择「恢复默认」可重置两个快捷键。"
       },
       "shot": "app",
       "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
@@ -633,12 +633,12 @@
       "id": "shortcut-ignored",
       "stage": "engine",
       "title": {
-        "en": "The keys are not accepted",
-        "zh": "按的键不算数"
+        "en": "Unsupported shortcut",
+        "zh": "不支持的快捷键"
       },
       "note": {
-        "en": "The field needs Ctrl or Alt with a letter, a number or F1 to F11. Other keys do nothing, and no message says so.",
-        "zh": "要用 Ctrl 或 Alt，再加字母、数字或 F1 到 F11。按别的没反应，也没有提示。"
+        "en": "The field shows which keys are allowed. The saved shortcut stays unchanged.",
+        "zh": "输入框下方显示支持的组合键，原快捷键保持不变。"
       },
       "shot": "app",
       "code": ["src/ui/shortcut-settings.ts"]
@@ -665,8 +665,8 @@
         "zh": "被别的程序占用"
       },
       "note": {
-        "en": "The old shortcut stays and works. The message does not name the other program.",
-        "zh": "原来的快捷键还在，也能用。提示里没说是被谁占的。"
+        "en": "Settings names the combination already in use. The previous shortcut still works.",
+        "zh": "设置页标明被占用的组合键，原快捷键仍可用。"
       },
       "shot": "app",
       "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
@@ -675,12 +675,12 @@
       "id": "shortcut-lost",
       "stage": "engine",
       "title": {
-        "en": "A saved shortcut is taken at the start",
-        "zh": "打开时发现快捷键被占"
+        "en": "One shortcut is taken at startup",
+        "zh": "启动时一个快捷键被占用"
       },
       "note": {
-        "en": "Another program took one of them first, so both stop working. Only this page says why. Home just shows no keys.",
-        "zh": "有一个被别的程序先占了，两个就都用不了。原因只写在这一页，首页上只是不显示快捷键。"
+        "en": "Settings marks Ctrl+Alt+T as taken. Ctrl+Alt+R still works and can be changed independently.",
+        "zh": "设置页显示 Ctrl+Alt+T 已被占用。Ctrl+Alt+R 仍可用，也可单独更改。"
       },
       "shot": "app",
       "code": ["src-tauri/src/translation_shortcuts.rs", "src/ui/shortcut-settings.ts"]

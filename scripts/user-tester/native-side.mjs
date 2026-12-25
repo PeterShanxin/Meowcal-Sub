@@ -68,7 +68,10 @@ const NETWORK_ERROR =
 
 const SHORTCUTS = {
   config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
-  active: true,
+  selectActive: true,
+  savedActive: true,
+  selectError: null,
+  savedError: null,
   error: null,
 };
 /** An area that is new or was moved shows its line after about a second. */
@@ -222,16 +225,21 @@ export class NativeSide {
   }
   on_set_translation_shortcuts({ config }) {
     if (config.selectArea === config.startSaved) throw "DUPLICATE_SHORTCUT";
-    this.shortcuts = { config, active: config.enabled, error: null };
+    this.shortcuts = {
+      ...SHORTCUTS,
+      config,
+      selectActive: config.enabled,
+      savedActive: config.enabled,
+    };
     return this.shortcuts;
   }
   /** What a key means to the app wherever the keyboard is, or undefined. */
   shortcut(key) {
-    const { active, config } = this.shortcuts;
+    const { selectActive, savedActive, config } = this.shortcuts;
     const pressed = key.toLowerCase().replace("control+", "ctrl+");
-    if (!active || !this.homeShown) return undefined;
-    if (pressed === config.selectArea.toLowerCase()) return "select";
-    return pressed === config.startSaved.toLowerCase() ? "continue" : undefined;
+    if (!this.homeShown) return undefined;
+    if (selectActive && pressed === config.selectArea.toLowerCase()) return "select";
+    return savedActive && pressed === config.startSaved.toLowerCase() ? "continue" : undefined;
   }
 
   // Setup

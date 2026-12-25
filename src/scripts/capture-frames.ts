@@ -288,6 +288,7 @@ export function setupCaptureFrames(options: Options) {
   });
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (!drawLayer.hidden || gesture) event.preventDefault();
     if (!drawLayer.hidden) stopDrawing();
     else end(false);
   });
