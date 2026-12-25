@@ -47,7 +47,7 @@ describe("what to do after a repair that failed", () => {
     [
       "the chosen reader cannot read the language",
       ["readerUnavailable"],
-      "所选识别器不支持此语言。请在“设置 > 引擎”中将运行方案设为“自动”。",
+      "所选识别器不支持此语言。请在“设置 > 翻译”中将运行方案设为“自动”。",
       "check",
     ],
     [

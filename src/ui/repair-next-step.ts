@@ -16,7 +16,7 @@ const optionalFailed = "Translation works without acceleration. You can repair i
 
 const readers: Record<string, string> = {
   readerUnavailable:
-    "The selected reader cannot read this language. In Settings > Engine, set Profile to Automatic.",
+    "The selected reader cannot read this language. In Settings > Translation, set Profile to Automatic.",
   packMissing:
     "This language needs its reader. Install it in Settings > Engine > Recognition languages.",
 };
