@@ -117,12 +117,15 @@ test("a button that fails says so", async ({ page }) => {
 
 test("the main button stays in view in the smallest window", async ({ page }) => {
   await page.setViewportSize({ width: 546, height: 422 });
+  // Home picks its greeting at random. This one is the longest.
+  await page.addInitScript(() => (Math.random = () => 0.68));
   await openHome(page, {
     kind: "inUse",
     backupSavedAtMs: Date.UTC(2025, 11, 20, 12),
     damagedFile: null,
   });
   await expect(notice(page)).toBeVisible();
+  await expect(page.locator("#home-title")).toHaveText("You’re here. Might as well watch one.");
   const button = await page.getByRole("button", { name: "Select subtitle area" }).boundingBox();
   const nav = await page.locator(".app-nav").boundingBox();
   expect(button.y + button.height).toBeLessThanOrEqual(nav.y);
