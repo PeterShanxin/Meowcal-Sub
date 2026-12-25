@@ -1099,8 +1099,8 @@
         "zh": "翻译时的首页"
       },
       "note": {
-        "en": "Home directs you to the language pair on the translation island to change languages.",
-        "zh": "首页提示可在翻译岛更改语言。"
+        "en": "Home says to change languages on the translation island, or to stop translation first.",
+        "zh": "首页提示可在翻译岛更改语言，或先停止翻译。"
       },
       "shot": "app",
       "code": ["src/ui/home-state.ts", "src/ui/home-view.ts"]

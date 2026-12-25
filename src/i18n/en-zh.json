@@ -143,7 +143,7 @@
   "Wait for the reader download to finish.": "请等待识别包下载完成。",
   "Wait for reader removal to finish.": "请等待识别包移除完成。",
   "Turn on Find subtitles automatically to set the limit.": "请先开启「自动寻找字幕」再设置上限。",
-  "To change languages, select the language pair on the translation island.": "翻译进行中，可在翻译岛更改语言。",
+  "Change languages on the translation island, or stop translation first.": "可在翻译岛更改语言，或先停止翻译。",
   "The subtitle language list is unavailable.": "字幕语言列表暂不可用。",
   "Test": "测试",
   "Automatically check for updates": "自动检查更新",

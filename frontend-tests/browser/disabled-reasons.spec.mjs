@@ -133,7 +133,7 @@ test("alerts about moved subtitles step aside for automatic finding", async ({ p
 for (const side of ["source", "target", "swap"]) {
   test(side + " explains the language lock", async ({ page }) => {
     await show(page, null, { running: true });
-    await explained(page.locator(".language-" + side), /language pair on the translation island/);
+    await explained(page.locator(".language-" + side), /on the translation island, or stop/);
   });
 }
 
