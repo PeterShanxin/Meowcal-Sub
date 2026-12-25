@@ -14,6 +14,7 @@ type Point = { x: number; y: number };
 type AreaEdit =
   | { kind: "add"; region: CaptureRegion }
   | { kind: "adjust"; id: number; region: CaptureRegion }
+  | { kind: "redraw"; id: number; region: CaptureRegion }
   | { kind: "remove"; id: number };
 interface Options {
   root: HTMLElement;
@@ -76,6 +77,7 @@ export function setupCaptureFrames(options: Options) {
   let gesture: Gesture | null = null;
   let preview: CaptureRegion | null = null;
   let drawStart: Point | null = null;
+  let redrawId: number | undefined;
   const drawBox = drawLayer.querySelector<HTMLElement>(".area-draw-box")!;
 
   function place(frame: HTMLElement, region: CaptureRegion) {
@@ -266,6 +268,7 @@ export function setupCaptureFrames(options: Options) {
 
   function stopDrawing() {
     drawStart = null;
+    redrawId = undefined;
     drawBox.hidden = true;
     drawLayer.hidden = true;
     options.moved();
@@ -280,8 +283,12 @@ export function setupCaptureFrames(options: Options) {
   document.addEventListener("mouseup", (event) => {
     if (drawStart) {
       const box = drawnRegion(drawStart, { x: event.clientX, y: event.clientY }, viewport());
+      const id = redrawId;
       stopDrawing();
-      if (bigEnough(box)) void send({ kind: "add", region: box });
+      if (bigEnough(box))
+        void send(
+          id === undefined ? { kind: "add", region: box } : { kind: "redraw", id, region: box },
+        );
       return;
     }
     end(true);
@@ -304,8 +311,9 @@ export function setupCaptureFrames(options: Options) {
     /** A drag, a resize or a drawing owns the pointer until it ends. */
     busy: () => !!gesture || !drawLayer.hidden,
     drawing: () => !drawLayer.hidden,
-    draw() {
+    draw(id?: number) {
       if (!options.canAdjust()) return;
+      redrawId = id;
       drawLayer.hidden = false;
       drawBox.hidden = true;
       options.interact();

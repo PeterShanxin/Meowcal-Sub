@@ -791,8 +791,8 @@
         "zh": "好一阵没有字幕"
       },
       "note": {
-        "en": "The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. Without a subtitle, this shows after 15 seconds and stays until the next one.",
-        "zh": "妙影没有暂停按钮。影片暂停在一句字幕上，自己框的区域会一直留着译文。画面上没有字幕时，15 秒后变成这样，直到下一句出现。"
+        "en": "The app has no pause button. When the film is paused on a subtitle, the translation of an area of the user stays. After 15 seconds without a line, the island offers Redraw area if there is just one drawn area and automatic finding is off.",
+        "zh": "妙影没有暂停按钮。影片暂停在一句字幕上，自己框的区域会一直留着译文。只有一个自己框的区域，且自动找字幕已关闭时，15 秒没有字幕，翻译岛就会提供「重画字幕区域」。"
       },
       "shot": "app",
       "code": ["src/scripts/translation-island.ts", "src-tauri/src/subtitle_activity.rs"]
@@ -805,11 +805,25 @@
         "zh": "要移除这个区域吗？"
       },
       "note": {
-        "en": "Asked once for an area of the user that shows no text for 90 seconds. Without an answer the question leaves after 12 seconds, and the area stays.",
-        "zh": "用户自己的区域 90 秒没有文字，会问一次。12 秒不理它，问题自己消失，区域还在。"
+        "en": "With automatic finding on, the app asks once after 90 seconds without text in a drawn area. Without an answer the question leaves after 12 seconds, and the area stays.",
+        "zh": "开启自动找字幕后，自己框的区域 90 秒没有文字，妙影会问一次。12 秒不理它，问题自己消失，区域还在。"
       },
       "shot": "app",
       "code": ["src/scripts/island-suggestions.ts", "src-tauri/src/capture_lane/settle.rs"]
+    },
+    {
+      "id": "redraw",
+      "stage": "change",
+      "title": {
+        "en": "Redraw area",
+        "zh": "重画字幕区域"
+      },
+      "note": {
+        "en": "Draw a box around the subtitles in their new place. Reading continues there as soon as the user lets go.",
+        "zh": "在字幕的新位置框住字幕。松开鼠标，妙影就从这里继续读取。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-suggestions.ts", "src/scripts/capture-frames.ts"]
     },
     {
       "id": "film-moved",
@@ -819,8 +833,8 @@
         "zh": "下一部片子和框对不上"
       },
       "note": {
-        "en": "An area is a fixed place on the screen and does not follow the video. The same happens when the video goes full screen or its window moves. The island only says that it waits.",
-        "zh": "区域是屏幕上固定的一块，不会跟着视频走。视频切到全屏，或者窗口挪了位置，也是这样。翻译岛只会说在等字幕。"
+        "en": "An area stays in place when the video goes full screen or its window moves. With one drawn area and automatic finding off, after 15 seconds without a line the island asks if the subtitles moved and offers Redraw area.",
+        "zh": "视频切到全屏或窗口挪了位置，区域还在原处。只有一个自己框的区域，且自动找字幕已关闭时，15 秒没有字幕，翻译岛就会问「字幕位置是否已更改？」并提供「重画字幕区域」。"
       },
       "shot": "app",
       "code": ["src/scripts/capture-frames.ts", "src-tauri/src/capture_areas.rs"]
@@ -1985,6 +1999,33 @@
       }
     },
     {
+      "from": "quiet",
+      "to": "redraw",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Redraw area",
+        "zh": "点击重画字幕区域"
+      }
+    },
+    {
+      "from": "film-moved",
+      "to": "redraw",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Redraw area",
+        "zh": "点击重画字幕区域"
+      }
+    },
+    {
+      "from": "redraw",
+      "to": "area-fits",
+      "kind": "link",
+      "when": {
+        "en": "Draws the new box",
+        "zh": "框好新位置"
+      }
+    },
+    {
       "from": "film-moved",
       "to": "area-drag",
       "kind": "main",
@@ -2016,8 +2057,8 @@
       "to": "quiet-area",
       "kind": "option",
       "when": {
-        "en": "90 seconds without text",
-        "zh": "90 秒没有文字"
+        "en": "Automatic finding is on and the area has no text for 90 seconds",
+        "zh": "开启了自动找字幕，区域 90 秒没有文字"
       }
     },
     {

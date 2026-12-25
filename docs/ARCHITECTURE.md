@@ -884,7 +884,7 @@ Shared contracts have one owner before parallel decomposition begins:
   translated from its first line; `AreaSet::snapshot()` returns every area and
   is what the capture loop, the windows and the saved `last_areas` read. The overlay calls
   `get_capture_areas`, and sends every change through `edit_capture_areas`
-  (`add`, `adjust`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
+  (`add`, `adjust`, `redraw`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
   `autoFind`), which only the overlay window may call; the command returns the
   new snapshot and emits `capture-areas-changed` to every window. At most 6
   areas exist, finding stops once `auto_area_limit` areas exist, drawn ones
@@ -934,8 +934,16 @@ Shared contracts have one owner before parallel decomposition begins:
   areas are removed without a prompt. Only a drawn area gets
   `capture-area-suggestion` `quietArea`; `repeatedDelete` follows the user's
   removals. The overlay window gets both, and the island shows them
-  through `island-suggestions.ts`, never a dialog. Accepting `repeatedDelete`
+  through `island-suggestions.ts`, never a dialog. Each suggestion carries the
+  session ID so a reused area ID cannot revive an old question. Accepting `repeatedDelete`
   sends `ignoreSpot`.
+  With automatic finding off, the waiting face offers **Redraw area** after
+  the only drawn area has translated a line and then gone quiet. The island
+  skips the 90-second question while this offer is active. If the only area
+  has yet to translate a line, the question offers **Redraw area**. With
+  several areas it also offers **Remove** for the quiet area. `redraw` keeps
+  the area ID and releases its pin. The next line uses `plateInitialPosition`.
+  A shared plate stays with the other areas.
 - Area configuration: `find_subtitles` (default off, Settings → Translation →
   Finding subtitles, Beta) selects the start intent; `autoAreaLimit`
   (`auto_area_limit`, default 2) stops finding once that many areas exist, drawn

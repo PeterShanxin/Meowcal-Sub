@@ -63,6 +63,14 @@ body.display-stopped > :not(#display-notice) {
   align-items: center;
   gap: 6px;
 }
+.island-face[data-redraw] .island-row {
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.island-face[data-redraw] .island-message {
+  text-wrap: balance;
+}
 .island-face:is(
     [data-kind="controls"],
     [data-kind="waiting"],

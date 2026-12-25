@@ -2,6 +2,7 @@ import { IslandRecovery, type RecoveryEvent } from "./island-recovery";
 import type { OcrEngine } from "../ui/contracts";
 import { samePair, type LanguagePair } from "../ui/languages";
 import { position, shouldAccept, type PipelinePosition } from "./pipeline-update";
+import { sameRect, type Area } from "./area-layout";
 export type Session = {
   sessionId: number;
   sourceLanguage: string;
@@ -12,6 +13,7 @@ export type Session = {
 };
 type Position = { sessionId: number; captureId: number };
 type Line = Position & {
+  areaId?: number;
   updateId?: number;
   displayState: string;
   totalMs?: number;
@@ -60,6 +62,8 @@ export class TranslationIsland {
   private panelFaded = false;
   private changed = false;
   private areaCount: number | null = null;
+  private drawn: Area[] = [];
+  private read = new Set<number>();
   private autoFind = false;
   private emptySince: number | undefined;
   private suggestion?: { value: AreaSuggestion; until: number };
@@ -88,15 +92,41 @@ export class TranslationIsland {
   }
 
   /** How many subtitle areas the session has, and whether Meowcal looks for more. */
-  areas(count: number, autoFind: boolean, now: number) {
+  areas(count: number, autoFind: boolean, now: number, drawn: Area[] = []) {
     this.areaCount = count;
+    for (const old of this.drawn) {
+      const next = drawn.find((area) => area.id === old.id);
+      if (next && sameRect(old, next)) continue;
+      this.read.delete(old.id);
+      this.resumeArea(old.id);
+    }
+    this.drawn = drawn;
     this.autoFind = autoFind;
     this.emptySince = count === 0 && autoFind ? (this.emptySince ?? now) : undefined;
-    if (this.suggestion?.value.kind === "quietArea" && count === 0) this.suggestion = undefined;
+    if (count === 0 && this.suggestion?.value.kind === "quietArea") this.dismissSuggestion();
   }
 
-  suggest(value: AreaSuggestion, now: number) {
+  private waitingRedraw() {
+    const id = this.drawn[0]?.id;
+    return this.waiting && !this.autoFind && this.areaCount === 1 && this.read.has(id)
+      ? id
+      : undefined;
+  }
+
+  suggest(value: AreaSuggestion, now: number, sessionId = this.session?.sessionId) {
+    if (sessionId !== this.session?.sessionId) return;
+    if (
+      value.kind === "quietArea" &&
+      this.areaCount !== null &&
+      (this.waitingRedraw() === value.id || !this.drawn.some((area) => area.id === value.id))
+    )
+      return;
     if (this.session && !this.interrupted) this.suggestion = { value, until: now + SUGGESTION_MS };
+  }
+
+  private resumeArea(id: number) {
+    const question = this.suggestion?.value;
+    if (question?.kind === "quietArea" && question.id === id) this.dismissSuggestion();
   }
 
   dismissSuggestion() {
@@ -138,6 +168,8 @@ export class TranslationIsland {
     this.session = session;
     this.latestActivity = -1;
     this.latestLine = null;
+    this.read.clear();
+    this.dismissSuggestion();
     this.totals = [];
     this.slowness = [];
     this.acceleration = undefined;
@@ -196,6 +228,7 @@ export class TranslationIsland {
     this.notice = undefined;
     this.session = undefined;
     this.hasLine = false;
+    this.read.clear();
     this.latestActivity = -1;
     this.latestLine = null;
     this.waiting = this.captureFailed = this.interrupted = false;
@@ -248,6 +281,11 @@ export class TranslationIsland {
     this.latestLine = position(line) ?? this.latestLine;
     this.recovery.line(line);
     if (line.displayState === "translated") {
+      const id = line.areaId ?? (this.areaCount === 1 ? this.drawn[0]?.id : undefined);
+      if (id !== undefined) {
+        this.read.add(id);
+        this.resumeArea(id);
+      }
       this.hasLine = true;
       if (typeof line.totalMs === "number" && Number.isFinite(line.totalMs) && line.totalMs >= 0) {
         this.totals.push(line.totalMs);
@@ -276,6 +314,8 @@ export class TranslationIsland {
       return;
     this.latestActivity = report.captureId;
     this.waiting = report.state === "waiting";
+    if (!this.waiting && this.areaCount === 1 && this.suggestion?.value.kind === "quietArea")
+      this.dismissSuggestion();
     this.captureFailed = false;
   }
 
@@ -330,6 +370,10 @@ export class TranslationIsland {
       return {
         kind: "suggestion",
         suggestion: this.suggestion.value,
+        redrawId:
+          this.suggestion.value.kind === "quietArea" && !this.autoFind
+            ? this.suggestion.value.id
+            : undefined,
         nextTick: this.suggestion.until - now,
       } as const;
     // With no area there is nothing to wait at, so say what is going on.
@@ -344,6 +388,7 @@ export class TranslationIsland {
     if (this.waiting || (!this.hasLine && !slow))
       return {
         kind: "waiting",
+        redrawId: this.waitingRedraw(),
         source: this.session.sourceLanguage,
         target: this.session.targetLanguage,
       } as const;

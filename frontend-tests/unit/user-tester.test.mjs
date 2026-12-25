@@ -421,6 +421,12 @@ describe("the areas of a session", () => {
     areas.edit({ kind: "adjust", id: 1, region: other });
     expect(areas.hidden()).toBeUndefined();
   });
+  it("redraws a drawn area and releases its pinned translation", () => {
+    const areas = begin();
+    areas.edit({ kind: "pin", plate: 1, x: 10, y: 20 });
+    areas.edit({ kind: "redraw", id: 1, region: other });
+    expect(areas.snapshot()).toMatchObject({ areas: [{ id: 1, ...other }], pins: [] });
+  });
   it("that the app found go by themselves, and stay away where the user removed one", () => {
     const areas = new SubtitleAreas();
     areas.begin({}, { autoFind: true, limit: 1 });

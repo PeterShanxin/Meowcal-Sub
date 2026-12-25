@@ -1,5 +1,5 @@
 import { setupOverlayKeyboard } from "./overlay-keyboard";
-import { setupAreaActions, suggestedArea } from "./island-suggestions";
+import { areaMessage, setupAreaActions, suggestedArea } from "./island-suggestions";
 import { t, subscribeLocale } from "../i18n/index";
 import { startFailure } from "../ui/repair-next-step";
 import { describeError } from "../ui/error-copy";
@@ -93,7 +93,6 @@ export async function setupIsland({
     const tools =
       ["started", "controls", "waiting", "finding", "noAreas", "recovering"].includes(kind) ||
       (slow && !view.compact);
-    const suggesting = kind === "suggestion";
     face.dataset.kind = kind;
     paintPanels.forEach((paintPanel) => paintPanel(view));
     find(".island-row").hidden = kind === "picker" || kind === "style";
@@ -122,8 +121,8 @@ export async function setupIsland({
         "aria-label",
         t("overlay.languagePair", { source, target: target.textContent }),
       );
-    } else if (suggesting) {
-      setText(message, t(`overlay.suggest.${view.suggestion.kind}`));
+    } else if (kind === "waiting" || kind === "suggestion") {
+      setText(message, areaMessage(view));
     } else if (kind !== "controls" && kind !== "picker") {
       setText(message, failure?.text ?? t(`overlay.${kind}`));
     }
@@ -161,7 +160,12 @@ export async function setupIsland({
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;
     const changed = previous !== kind;
-    const still = prefersReducedMotion() || kind === "recovering" || previous === "recovering";
+    const still =
+      prefersReducedMotion() ||
+      view.redrawId !== undefined ||
+      face.hasAttribute("data-redraw") ||
+      kind === "recovering" ||
+      previous === "recovering";
 
     if (kind === "hidden" && !changed) return;
     const from = surface.hidden ? dot : surface.getBoundingClientRect();
@@ -307,7 +311,7 @@ export async function setupIsland({
       renderPlate();
     },
     "session-languages-changed": changedLanguages,
-    "capture-area-suggestion": (p) => model.suggest(p, performance.now()),
+    "capture-area-suggestion": (p) => model.suggest(p, performance.now(), p.sessionId),
     "capture-status": (p) => model.capture(p.isError, p.sessionId, p.faultCode),
     "subtitle-activity": (p) => model.activity(p),
     "translation-interrupted": (p) => {
@@ -353,8 +357,9 @@ export async function setupIsland({
     },
     reposition: render,
     /** The session's areas changed: how many there are, and whether more are looked for. */
-    areas(count, autoFind) {
-      model.areas(count, autoFind, performance.now());
+    areas(snapshot) {
+      const drawn = snapshot.areas.filter((area) => area.origin === "drawn");
+      model.areas(snapshot.areas.length, snapshot.autoFind, performance.now(), drawn);
       render();
     },
     canAdjustRegion: () => model.canAdjustRegion(),

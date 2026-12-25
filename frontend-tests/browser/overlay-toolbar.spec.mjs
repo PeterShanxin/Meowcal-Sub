@@ -278,7 +278,7 @@ test("waiting persists until source subtitles return and can appear again for a 
       state: "waiting",
     }),
   );
-  await expect(status).toContainText("Waiting for subtitles…");
+  await expect(status).toContainText("Did the subtitles move?");
   await expect(status).not.toHaveClass(/stacked/);
   await page.clock.runFor(20_000);
   await expect(status).toBeVisible();
@@ -291,7 +291,7 @@ test("waiting persists until source subtitles return and can appear again for a 
       state: "waiting",
     }),
   );
-  await expect(status).toContainText("Waiting for subtitles…");
+  await expect(status).toContainText("Did the subtitles move?");
   await expect(status).not.toHaveClass(/stacked/);
   await page.evaluate(() =>
     window.overlayTest.emit("subtitle-activity", {
@@ -318,7 +318,7 @@ test("waiting persists until source subtitles return and can appear again for a 
       state: "waiting",
     }),
   );
-  await expect(status).toContainText("Waiting for subtitles…");
+  await expect(status).toContainText("Did the subtitles move?");
 });
 
 test("normal subtitle gaps and transient diagnostics leave the movie quiet", async ({ page }) => {
@@ -387,7 +387,7 @@ test("normal subtitle gaps and transient diagnostics leave the movie quiet", asy
   await expect(subtitles).toHaveCSS("opacity", "0");
   await expect(page.locator(".subtitle-text")).toHaveText("");
   await expect(page.locator("#translation-island .island-face:not([inert])")).toContainText(
-    "Waiting for subtitles…",
+    "Did the subtitles move?",
   );
   await page.evaluate(() => {
     window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 8, state: "active" });

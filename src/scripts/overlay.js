@@ -299,7 +299,7 @@ async function initOverlay() {
         setSubtitleLanguage: tag => { subtitleLanguage = tag; plates.restyle(); },
         clearPlate: () => plates.clear(),
         subtitleStyle,
-        areas: { draw: () => frames.draw(), region: id => frames.region(id), edit: editAreas, highlight: ids => frames.highlight(ids), count: () => areas.areas.length, toggleAll: () => frames.showAll(!frames.all()) },
+        areas: { draw: id => frames.draw(id), region: id => frames.region(id), edit: editAreas, highlight: ids => frames.highlight(ids), count: () => areas.areas.length, toggleAll: () => frames.showAll(!frames.all()) },
     });
 
     await setupEventListeners({
@@ -324,19 +324,19 @@ async function initOverlay() {
 // Single owner of "the areas changed": every view below shows one snapshot, and
 // updating one alone leaves them apart. A late answer never replaces a newer
 // snapshot; only a new session starts over.
-function applyAreas(snapshot, reset = false) {
+function applyAreas(snapshot, reset = false, redrawn) {
     if (!snapshot || (!reset && snapshot.revision < areas.revision)) return;
     areas = snapshot;
     frames.sync(snapshot.areas.map(area => ({ ...area })), homeArea(snapshot.areas)?.id);
-    plates.sync(snapshot);
+    plates.sync(snapshot, redrawn);
     announcer.keep(snapshot.areas.map(area => area.id));
-    island?.areas(snapshot.areas.length, snapshot.autoFind);
+    island?.areas(snapshot);
     showRegionDiagnostics();
 }
 
 async function editAreas(edit) {
     const snapshot = await window.TauriBridge.invoke('edit_capture_areas', { edit });
-    applyAreas(snapshot);
+    applyAreas(snapshot, false, edit.kind === 'redraw' ? edit.id : undefined);
     return snapshot;
 }
 
