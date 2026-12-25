@@ -240,8 +240,7 @@ test("subtitles found elsewhere are offered there and one press takes the area t
 
   // Away from the area the pointer lets its frame fade.
   await moveCursor(page, { x: 900, y: 650 });
-  await expect(frame(page, 1)).not.toHaveAttribute("data-near", "");
-  await page.evaluate(() => document.getElementById("capture-frames").classList.add("faded"));
+  await expect(page.locator("#capture-frames")).toHaveClass(/faded/, { timeout: 15_000 });
   await expect(frame(page, 1)).toHaveCSS("opacity", "0");
 
   await found(page, THERE);
