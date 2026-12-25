@@ -164,7 +164,7 @@ export function renderShortcutSettings(
             @change=${(e: Event) => save({ ...config, enabled: (e.target as HTMLInputElement).checked })}
           />
         </label>
-        ${row("selectArea", t("Select subtitle area"))}
+        ${row("selectArea", t("Select subtitle area"), t("During translation, press to focus the controls. Esc returns to the previous window."))}
         ${row("startSaved", t("Start with saved area"), t("Press again to stop translation."))}
         ${
           failure

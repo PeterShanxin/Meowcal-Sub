@@ -349,3 +349,8 @@ body.display-stopped > :not(#display-notice) {
     transform: scaleX(0);
   }
 }
+[data-overlay-keyboard] #display-notice button:focus,
+[data-overlay-keyboard] .island-face button:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}

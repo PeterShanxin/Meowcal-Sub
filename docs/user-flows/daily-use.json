@@ -483,8 +483,8 @@
         "zh": "只剩译文"
       },
       "note": {
-        "en": "The frame and the island fade. They come back when the pointer comes near the area or onto the translation. Clicks anywhere else reach the player.",
-        "zh": "外框和翻译岛都淡出了。鼠标靠近字幕区域或移到译文上，它们会回来。点别的地方，都会点到播放器。"
+        "en": "The frame and the island fade. They come back when the pointer comes near the area or onto the translation, or when the user presses Ctrl+Alt+R. Clicks anywhere else reach the player.",
+        "zh": "外框和翻译岛都淡出了。鼠标靠近字幕区域、移到译文上，或按 Ctrl+Alt+R，它们就会回来。点别的地方，都会点到播放器。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay.js", "src/scripts/capture-frames.ts"]
@@ -553,8 +553,8 @@
         "zh": "看片时的首页"
       },
       "note": {
-        "en": "The languages are locked. × only hides the window, and the translation goes on. In any app, Ctrl+Alt+T stops it, and Ctrl+Alt+R does nothing.",
-        "zh": "语言换不了。点 × 只是收起窗口，翻译照常。在任何软件里按 Ctrl+Alt+T 都能停止，按 Ctrl+Alt+R 没有反应。"
+        "en": "The languages are locked. × only hides the window, and the translation goes on. In any app, Ctrl+Alt+T stops translation and Ctrl+Alt+R moves keyboard focus to the island.",
+        "zh": "语言换不了。点 × 只是收起窗口，翻译照常。在任何软件里按 Ctrl+Alt+T 停止翻译，按 Ctrl+Alt+R 把键盘焦点移到翻译岛。"
       },
       "shot": "app",
       "code": ["src/ui/home-state.ts", "src/ui/shortcut-controller.ts"]
@@ -595,11 +595,11 @@
         "zh": "用键盘操作翻译岛"
       },
       "note": {
-        "en": "Alt+Tab does not reach the overlay, so the user first clicks the island or the translation. Then Tab moves through the buttons and brings a faded island back.",
-        "zh": "用 Alt+Tab 切不到浮窗，要先点一下翻译岛或译文。之后按 Tab 换按钮，淡出的翻译岛也会回来。"
+        "en": "During translation, Ctrl+Alt+R brings the island back and puts keyboard focus on its first button. Tab moves through the buttons and on to the translation. Esc returns to the previous window.",
+        "zh": "翻译时按 Ctrl+Alt+R，翻译岛会重新出现，键盘焦点落在第一个按钮上。按 Tab 依次切换按钮，再切到译文。按 Esc 回到上一个窗口。"
       },
       "shot": "app",
-      "code": ["src/scripts/overlay-island.js", "src-tauri/src/overlay/window_focus.rs"]
+      "code": ["src/scripts/overlay-keyboard.ts", "src-tauri/src/overlay/keyboard.rs"]
     },
     {
       "id": "found-frame",
@@ -665,8 +665,8 @@
         "zh": "用方向键移动"
       },
       "note": {
-        "en": "Shift makes each step five times as long. The place is saved when the keys rest.",
-        "zh": "按住 Shift，每一步是平时的五倍。松手后自动保存位置。"
+        "en": "Press Ctrl+Alt+R, then Tab to the translation. Move it with the arrow keys. Shift makes each step five times as long. The place is saved when the keys rest. Esc returns to the previous window.",
+        "zh": "按 Ctrl+Alt+R，再按 Tab 切到译文。用方向键移动，按住 Shift，每一步是平时的五倍。松手后自动保存位置。按 Esc 回到上一个窗口。"
       },
       "shot": "app",
       "code": ["src/scripts/subtitle-plate-gestures.ts"]
@@ -1710,8 +1710,8 @@
       "to": "island-keyboard",
       "kind": "option",
       "when": {
-        "en": "Clicks the translation and presses Tab",
-        "zh": "点一下译文，再按 Tab"
+        "en": "Presses Ctrl+Alt+R",
+        "zh": "按 Ctrl+Alt+R"
       }
     },
     {
@@ -1739,6 +1739,24 @@
       "when": {
         "en": "Points near the area",
         "zh": "鼠标靠近字幕区域"
+      }
+    },
+    {
+      "from": "island-keyboard",
+      "to": "faded",
+      "kind": "link",
+      "when": {
+        "en": "Presses Esc to return to the previous window",
+        "zh": "按 Esc 回到上一个窗口"
+      }
+    },
+    {
+      "from": "island-keyboard",
+      "to": "plate-keyboard",
+      "kind": "link",
+      "when": {
+        "en": "Tabs to the translation and uses the arrow keys",
+        "zh": "按 Tab 切到译文，再用方向键移动"
       }
     },
     {

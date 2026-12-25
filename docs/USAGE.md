@@ -239,6 +239,10 @@ defaults would assign a new combination already in use, neither shortcut changes
 
 **Unreleased:** while translation is running, the start shortcut stops it.
 Home shows the active shortcut on **Stop translation**.
+The select shortcut (Ctrl+Alt+R by default) moves focus to the translation island.
+During preparation, it focuses **Cancel**. Press Tab to reach each control and translation. Use the arrow keys
+to move the focused translation. Esc closes an open panel. With no panel open,
+Esc returns to the previous window.
 
 **Unreleased — subtitle areas.** A session can hold up to 6 subtitle areas. With
 automatic finding on, Meowcal Sub adds areas by itself until the session has as many
