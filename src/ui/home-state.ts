@@ -4,6 +4,7 @@ import { describeCaptureWarning } from "./error-copy";
 import { homeGreeting } from "./home-greeting";
 import { resolveLanguage, sameLanguage } from "./languages";
 import { describeInstall, forSettings, packLabel } from "./recognition";
+import { pendingSettingsRecovery } from "./settings-recovery-state";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
 const missingPhases = new Set(["notInstalled", "notinstalled"]);
@@ -198,8 +199,12 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
     state: "ready",
     statusLabel: t("Ready"),
     title: homeGreeting(),
+    // Recovered settings own the user's attention until their notice is closed.
     description:
-      snapshot.settings.findSubtitles || snapshot.region || snapshot.lastAreas
+      snapshot.settings.findSubtitles ||
+      snapshot.region ||
+      snapshot.lastAreas ||
+      pendingSettingsRecovery(snapshot)
         ? ""
         : firstSessionText(false),
     action: "start",
