@@ -19,8 +19,9 @@ const DRIFT: u8 = 3;
 /// Share of the squares that change in a film, even a small one with one
 /// person talking. A pointer changes a few squares at most.
 const MOVED: f32 = 0.008;
-/// When more than this share changes at once and nothing moves after it,
-/// another window came to the front.
+/// When more than this share changes in one look and nothing moves after it,
+/// another window came to the front. A film that fills the screen changes as
+/// much time and again; there the last change is only its last frame.
 const REPLACED: f32 = 0.6;
 /// The looks a verdict rests on, and how many of them have to have moved. The
 /// controls of a player come and go in two.
@@ -142,10 +143,13 @@ impl Motion {
                 self.resume(now);
                 self.state = State::Playing { since: now };
             }
-        } else if still >= STILL_LOOKS {
-            let last_moved = self.looks.iter().rev().find(moved).copied();
+        } else if still == STILL_LOOKS {
+            // Judged once, while the looks before the last change are at hand.
+            let mut moving = self.looks.iter().rev().skip(still).copied();
+            let last_moved = moving.next();
+            let much_before = moving.any(|(_, share)| share >= REPLACED / 2.0);
             // Something else came to the front, or the film left the screen.
-            if last_moved.is_some_and(|(_, share)| share >= REPLACED) {
+            if !much_before && last_moved.is_some_and(|(_, share)| share >= REPLACED) {
                 self.resume(now);
                 self.state = State::Unknown;
             } else if matches!(self.state, State::Playing { .. }) {

@@ -139,6 +139,30 @@ fn another_window_in_front_is_not_a_pause() {
 }
 
 #[test]
+fn a_film_that_fills_the_screen_can_be_paused_too() {
+    let full = |at: u32| {
+        let mut pixels = screen(0);
+        paint(&mut pixels, (0, 0, SIZE.0, SIZE.1), |x, y| {
+            (((x + at * 23) / 16 * 37 + y / 16 * 61) % 200) as u8
+        });
+        pixels
+    };
+    let mut viewer = Viewer::new();
+    let start = viewer.now;
+    (0..8).for_each(|at| viewer.sees(&full(at)));
+    assert!(viewer.playing());
+    (0..36).for_each(|_| viewer.sees(&full(99)));
+    assert!(!viewer.playing());
+    assert_eq!(viewer.paused(start), 70);
+    // A page that comes to the front ends the pause.
+    let page = vec![230; (SIZE.0 * SIZE.1 * 4) as usize];
+    (0..4).for_each(|_| viewer.sees(&page));
+    let paused = viewer.paused(start);
+    (0..10).for_each(|_| viewer.sees(&page));
+    assert_eq!(viewer.paused(start), paused);
+}
+
+#[test]
 fn subtitles_over_a_still_picture_are_left_out() {
     let mut motion = Motion::default();
     let mut now = Instant::now();
