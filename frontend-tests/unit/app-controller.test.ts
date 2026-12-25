@@ -1073,6 +1073,24 @@ describe("AppController settings persistence", () => {
     controller.dispose();
   });
 
+  it("shows a calibration failure that a failed start had covered", () => {
+    const { controller } = createController(vi.fn().mockResolvedValue(undefined));
+    controller.publish({
+      busy: "idle",
+      startFailure: { message: "initFailed", source: "ja-JP", areas: "drawn" },
+      automaticFailure: "calibrate",
+    });
+    expect(controller.current().error).toBe("initFailed");
+
+    controller.dismissMessage();
+    expect(controller.current()).toMatchObject({ error: null, automaticFailure: "calibrate" });
+    expect(controller.current().startFailure).toBeUndefined();
+
+    controller.dismissMessage();
+    expect(controller.current().automaticFailure).toBeUndefined();
+    controller.dispose();
+  });
+
   it("does not let an earlier notice's timer clear a newer notice early", async () => {
     vi.useFakeTimers();
     const invoke = vi.fn().mockResolvedValue(undefined);
@@ -1271,6 +1289,64 @@ describe("AppController automatic update checks", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("checks once per day while hidden, including the first tick after sleep", async () => {
+    const day = 86_400_000;
+    let now = day;
+    const check = vi.fn().mockResolvedValue(null);
+    const { controller, listeners, storage } = createController(
+      vi.fn().mockResolvedValue(undefined),
+      undefined,
+      false,
+      { currentVersion: async () => "1.0.0", check, restart: vi.fn() },
+      () => now,
+    );
+    storage.getItem.mockReturnValue("true");
+    await controller.initialize();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(check).toHaveBeenCalledOnce();
+    vi.stubGlobal("document", { hidden: true, visibilityState: "hidden" });
+    controller.publish({ running: true });
+    const tick = () => listeners.get("update-check-tick")?.({ payload: null });
+    now += day - 1;
+    await tick();
+    expect(check).toHaveBeenCalledOnce();
+    now++;
+    await Promise.all([tick(), tick()]);
+    expect(check).toHaveBeenCalledTimes(2);
+    now += 3 * day;
+    await tick();
+    await tick();
+    expect(check).toHaveBeenCalledTimes(3);
+    expect(controller.current().running).toBe(true);
+    controller.dispose();
+    expect(listeners.has("update-check-tick")).toBe(false);
+  });
+
+  it("waits a day after an offline check and stops when disabled", async () => {
+    const check = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(null);
+    const { controller, listeners, storage } = createController(
+      vi.fn(async (cmd) => (cmd === "get_settings" ? {} : undefined) as never),
+      undefined,
+      false,
+      { currentVersion: async () => "1.0.0", check, restart: vi.fn() },
+    );
+    storage.getItem.mockReturnValue("true");
+    await controller.initialize();
+    await vi.advanceTimersByTimeAsync(2000);
+    const tick = () => listeners.get("update-check-tick")?.({ payload: null });
+    await tick();
+    expect(check).toHaveBeenCalledOnce();
+    vi.setSystemTime(Date.now() + 86_400_000);
+    await tick();
+    expect(check).toHaveBeenCalledTimes(2);
+    await controller.updatePreference("autoCheckUpdates", false);
+    vi.setSystemTime(Date.now() + 86_400_000);
+    await tick();
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(controller.current().update.kind).toBe("upToDate");
+    controller.dispose();
   });
 
   it("schedules an automatic update check 2 seconds after real desktop launch", async () => {

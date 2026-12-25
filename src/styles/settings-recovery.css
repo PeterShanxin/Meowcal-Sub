@@ -1,0 +1,69 @@
+.settings-recovery {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 20px;
+  padding: 10px 8px 10px 14px;
+  background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--warning) 42%, transparent);
+  border-radius: 14px;
+}
+
+.settings-recovery > .icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warning);
+}
+
+.settings-recovery > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-recovery p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.settings-recovery-actions:empty {
+  display: none;
+}
+
+/* The notice takes the room above the heading, so the buttons under the language
+   pair stay in view in a window of the default size. */
+.home-screen:has(.settings-recovery) {
+  padding-top: max(16px, calc(50vh - 290px));
+}
+
+.settings-recovery + .home-title,
+.settings-recovery ~ .home-description-slot {
+  min-height: 0;
+}
+
+.settings-recovery ~ .session-panel {
+  margin-top: 28px;
+}
+
+@media (max-height: 470px) {
+  .home-screen:has(.settings-recovery) {
+    padding-top: 10px;
+  }
+
+  .settings-recovery {
+    margin-bottom: 10px;
+    padding-block: 8px;
+  }
+
+  .settings-recovery ~ .session-panel {
+    margin-top: 18px;
+  }
+}

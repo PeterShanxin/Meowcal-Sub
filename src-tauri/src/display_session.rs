@@ -19,6 +19,8 @@ pub struct DisplayContext {
     pub last_areas: bool,
     /// Windows draws a border around a running capture that Meowcal cannot hide.
     pub capture_border: bool,
+    /// Set when this run started from a backup or from defaults.
+    pub settings_recovery: Option<crate::config_store::notice::RecoveryNotice>,
 }
 
 /// Tauri does not expose WM_DISPLAYCHANGE. Detect idle hotplug as well as
@@ -55,14 +57,20 @@ pub async fn context(app: &AppHandle, state: &AppState) -> Result<DisplayContext
     let current = display_monitor::current(app)?;
     let running = state.settled_running().await;
     let region = lock_or_recover(&state.capture).visible_region(&current, running, &monitors);
-    let last_areas = crate::saved_areas::SavedAreas::of_settings(&lock_or_recover(&state.config))
+    let last_areas = saved_areas(state)
         .is_some_and(|saved| saved.monitor == current && saved.monitor.is_present(&monitors));
     Ok(DisplayContext {
         multiple_displays: monitors.len() > 1,
         region,
         last_areas,
         capture_border: crate::capture::border_shown(),
+        settings_recovery: crate::config_store::notice::current(),
     })
+}
+
+fn saved_areas(state: &AppState) -> Option<crate::saved_areas::SavedAreas> {
+    let selected = state.current_capture_selection();
+    crate::saved_areas::SavedAreas::available(&lock_or_recover(&state.config), selected)
 }
 
 pub async fn region_for_action(
@@ -97,9 +105,7 @@ pub async fn get_translation_shortcut_target(
     }
     state.startup_gate.wait_until_ready().await?;
     let monitor = display_monitor::under_cursor(&app)?;
-    let has_saved_area =
-        crate::saved_areas::SavedAreas::of_settings(&lock_or_recover(&state.config))
-            .is_some_and(|saved| saved.monitor == monitor);
+    let has_saved_area = saved_areas(&state).is_some_and(|saved| saved.monitor == monitor);
     Ok(ShortcutTarget {
         monitor,
         has_saved_area,
@@ -119,13 +125,8 @@ pub fn for_start(
         None => display_monitor::current(app)?,
     };
     let monitors = display_monitor::available(app)?;
-    let (find_subtitles, saved) = {
-        let config = lock_or_recover(&state.config);
-        (
-            config.find_subtitles,
-            crate::saved_areas::SavedAreas::of_settings(&config),
-        )
-    };
+    let find_subtitles = lock_or_recover(&state.config).find_subtitles;
+    let saved = saved_areas(state);
     // A start that does not say, such as the shortcut, follows the setting.
     let areas = areas.unwrap_or(if find_subtitles {
         StartAreas::Find

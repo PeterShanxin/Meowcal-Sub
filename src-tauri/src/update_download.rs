@@ -29,6 +29,7 @@ const DOWNLOAD_FAILED: &str = "Could not download the update. Check your connect
 /// `update-controller.ts` matches this text: another try at the same address
 /// cannot work, so it offers a new check.
 const DOWNLOAD_REFUSED: &str = "This update can no longer be downloaded. Check for updates again.";
+const UNVERIFIED: &str = "UPDATE_UNVERIFIED";
 const INSTALL_FAILED: &str = "Could not start the update installer. Try again.";
 
 /// What a failed download left, with the release signature of the package it
@@ -111,8 +112,6 @@ pub async fn download_update(
         .to_owned();
     tracing::info!(%host, version = %update.version, "Downloading the update");
     let mut partial = take_partial(&update.signature);
-    // A package that fails verification is treated like a failed download, so
-    // the frontend can still try the other source.
     let result = transfer::fetch_verified(
         &client,
         &update.download_url,
@@ -133,6 +132,9 @@ pub async fn download_update(
     .await;
     let bytes = result.map_err(|error| {
         tracing::warn!(%host, ?error, "The update download failed");
+        if error == transfer::TransferError::Unverified {
+            return UNVERIFIED.to_owned();
+        }
         *lock_or_recover(&KEPT) = Some((update.signature.clone(), partial));
         match error {
             transfer::TransferError::Refused(_) => DOWNLOAD_REFUSED.to_owned(),

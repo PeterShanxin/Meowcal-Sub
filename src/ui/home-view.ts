@@ -5,7 +5,7 @@ import { visibleSupportCode } from "./error-copy";
 
 import { forSettings, upgradeHint, packLabel } from "./recognition";
 import { icon } from "./icons";
-import { isSessionLocked } from "./home-state";
+import { isSessionLocked, operationReason, settingsReadReason } from "./home-state";
 import type { LitElement } from "lit";
 import type { AppController } from "./app-controller";
 import { showModalFrom } from "./motion";
@@ -21,6 +21,8 @@ import "./language-pair-picker";
 import "./usage-statistics";
 import { SETUP_DONE_KEY } from "./setup-plan";
 import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
+import { renderSettingsRecovery } from "./settings-recovery";
+import { pendingSettingsRecovery } from "./settings-recovery-state";
 import type { LanguageSide } from "./language-search";
 
 export function renderToastMessage(text: string, snapshot: UiSnapshot) {
@@ -41,6 +43,7 @@ interface HomeActions {
   onInstallReader(): void;
   onDismissReader(): void;
   onHintAcknowledged(): void;
+  onError(error: string): void;
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
@@ -121,23 +124,44 @@ export function renderHome(
   const starting = presentation.action === "start";
   const finds = snapshot.settings.findSubtitles;
   const hasLastAreas = starting && snapshot.lastAreas === true;
-  const shortcuts = snapshot.shortcuts?.active ? snapshot.shortcuts.config : null;
+  const { shortcuts } = snapshot;
+  const selectShortcut = shortcuts?.selectActive ? shortcuts.config.selectArea : undefined;
+  const savedShortcut = shortcuts?.savedActive ? shortcuts.config.startSaved : undefined;
   const primaryShortcut =
     starting && !selecting
-      ? shortcuts?.selectArea
+      ? selectShortcut
       : presentation.action === "stop"
-        ? shortcuts?.startSaved
+        ? savedShortcut
         : undefined;
 
   const { settings } = snapshot;
   const hint = snapshot.running
     ? upgradeHint(settings.sourceLanguage, snapshot.readerSession)
     : undefined;
+  const readReason = settingsReadReason(snapshot);
+  const languageReason =
+    readReason ||
+    (!languages.length
+      ? t("The subtitle language list is unavailable.")
+      : snapshot.running && snapshot.busy !== "stopping"
+        ? t("To change languages, select the language pair on the translation island.")
+        : locked
+          ? presentation.description || operationReason(snapshot)
+          : "");
+  const actionReason =
+    presentation.actionDisabled && snapshot.busy === "saving" ? operationReason(snapshot) : "";
+  const description = languageReason || (actionReason ? "" : presentation.description);
+  const actionDescription = actionReason
+    ? "operation-reason"
+    : (readReason && presentation.action !== "stop") || (presentation.actionDisabled && description)
+      ? "home-description"
+      : nothing;
   const collision = applyLanguageSelection(settings, "target", settings.sourceLanguage);
 
   return html`
     <main class="screen home-screen" aria-labelledby="home-title" ?inert=${selecting}>
       <div class="home-content">
+        ${renderSettingsRecovery(snapshot, actions.onHintAcknowledged, actions.onError)}
         <div class="home-title">
           <h1
             id="home-title"
@@ -149,9 +173,10 @@ export function renderHome(
           </h1>
         </div>
         <div class="home-description-slot">
+          ${actionReason ? html`<p class="home-description" id="operation-reason">${actionReason}</p>` : nothing}
           ${
-            presentation.description
-              ? html`<p class="home-description">${presentation.description}</p>`
+            description
+              ? html`<p class="home-description" id="home-description">${description}</p>`
               : nothing
           }
         </div>
@@ -161,6 +186,8 @@ export function renderHome(
             .sources=${sourceLanguages}
             .targets=${languages}
             .blockedTarget=${isSourceLanguage(collision.sourceLanguage) ? "" : settings.sourceLanguage}
+            .describedBy=${languageReason ? "home-description" : ""}
+            swap-hint-id="swap-reason"
             .onSwap=${actions.onSwap}
             .source=${settings.sourceLanguage}
             .target=${settings.targetLanguage}
@@ -174,6 +201,7 @@ export function renderHome(
                 <button
                   type="button"
                   class="link-button"
+                  aria-describedby=${snapshot.busy !== "idle" ? actionDescription : nothing}
                   ?disabled=${snapshot.busy !== "idle"}
                   @click=${actions.onInstallReader}
                 >
@@ -190,6 +218,7 @@ export function renderHome(
             class="primary-button home-action"
             type="button"
             @click=${actions.onPrimary}
+            aria-describedby=${actionDescription}
             aria-keyshortcuts=${primaryShortcut?.replace("Ctrl+", "Control+") ?? nothing}
             ?disabled=${presentation.actionDisabled || (snapshot.settingsRead !== "ready" && presentation.action !== "stop")}
           >
@@ -202,12 +231,13 @@ export function renderHome(
               ? html`<button
                   class="primary-button home-last-action"
                   type="button"
+                  aria-describedby=${actionDescription}
                   @click=${actions.onStartSaved}
-                  aria-keyshortcuts=${shortcuts?.startSaved.replace("Ctrl+", "Control+") ?? nothing}
+                  aria-keyshortcuts=${savedShortcut?.replace("Ctrl+", "Control+") ?? nothing}
                   ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}
                 >
                   ${icon("area")}<span>${t("Use last areas")}</span>
-                  ${shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.startSaved}</kbd>` : nothing}
+                  ${savedShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${savedShortcut}</kbd>` : nothing}
                 </button>`
               : nothing
           }
@@ -262,6 +292,7 @@ export function renderHome(
         ${
           presentation.action === "start" &&
           snapshot.busy === "idle" &&
+          !pendingSettingsRecovery(snapshot) &&
           snapshot.settingsRead === "ready" &&
           localStorage.getItem(SETUP_DONE_KEY) === "true"
             ? html`<meowcal-usage surface="home"></meowcal-usage>`

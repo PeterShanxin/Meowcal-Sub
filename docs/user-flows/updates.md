@@ -30,16 +30,17 @@ flowchart TB
     no_notes["No summary"]
   end
   subgraph install_stage["Installer version: download and install"]
+    preparing["Preparing the update"]
     connecting["The download is about to start"]
     downloading["Downloading the update"]
     installing["Handing over to the installer"]
     update_installer["The installer runs by itself"]
-    home_still_live["Home still says that translation is on"]
     cannot_stop["The translation does not stop"]
     home_during_download["Home during the download"]
     mirror_download["Going on from the mirror"]
     quit_during_download["Quitting during the download"]
     download_failed["The download stops"]
+    verification_failed["Update verification failed"]
     installer_not_started["The installer does not open"]
     msi_remove["Remove the old MSI version?"]
     msi_permission["Permission for the change"]
@@ -78,10 +79,11 @@ flowchart TB
   home_dot ==>|"Clicks Settings"| settings_dot
   settings_dot ==>|"Clicks About"| about_available
   about_available ==>|"Opens More about this update"| notes_more
-  notes_more ==>|"Clicks Download and install"| connecting
+  notes_more ==>|"Clicks Download and install"| preparing
+  preparing ==>|"Preparation succeeds"| connecting
   connecting ==>|"The first data arrives"| downloading
-  downloading ==>|"The download reaches 100%"| installing
-  installing ==>|"The signature is correct"| update_installer
+  downloading ==>|"The package passes signature verification"| installing
+  installing ==>|"The installer starts"| update_installer
   update_installer ==>|"A few seconds later"| new_home
   new_home ==>|"Clicks Use last areas or presses Ctrl+Alt+T"| new_preparing
   new_preparing ==>|"The model is loaded and a subtitle is read"| new_translation
@@ -97,7 +99,7 @@ flowchart TB
   old_home -->|"Closes the window with ×"| update_tray
   update_tray -->|"Clicks Show Window"| old_home
   home_dot -->|"A translation is running"| dot_while_translating
-  home_dot -->|"Ignores it, quits, and opens the app again that day"| old_home
+  home_dot -->|"Reopens the app that day and goes to About"| no_notes
   dot_while_translating -->|"Clicks Settings"| settings_dot
   about_available -->|"The app is more than one version old"| skipped_versions
   about_available -->|"The app came from the MSI package"| msi_note
@@ -105,31 +107,31 @@ flowchart TB
   about_available -->|"Leaves it for later and goes to Home"| home_dot
   notes_more -->|"Clicks Full release notes ↗"| update_release_page
   notes_more -->|"The version has many changes"| long_notes
-  skipped_versions -->|"Clicks Download and install"| connecting
-  msi_note -->|"Clicks Download and install"| connecting
-  no_notes -->|"Clicks Download and install"| connecting
-  long_notes -->|"Clicks Download and install"| connecting
+  skipped_versions -->|"Clicks Download and install"| preparing
+  msi_note -->|"Clicks Download and install"| preparing
+  no_notes -->|"Clicks Download and install"| preparing
+  long_notes -->|"Clicks Download and install"| preparing
   update_release_page -->|"Returns to the app"| notes_more
-  connecting -->|"A translation was running, and the user opens Home"| home_still_live
-  connecting -.->|"The capture does not end in time"| cannot_stop
-  cannot_stop -->|"Clicks Try again"| checking
-  home_still_live -->|"The download ends"| installing
+  preparing -.->|"The capture does not end in time"| cannot_stop
+  cannot_stop -->|"Clicks Retry installation"| preparing
   downloading -->|"Clicks Home"| home_during_download
   downloading -->|"GitHub stops answering"| mirror_download
   downloading -->|"Clicks Quit in the tray menu, or the PC shuts down"| quit_during_download
   downloading -.->|"The PC stays offline, or no source works"| download_failed
   downloading -->|"Closes the window"| update_tray
   home_during_download -->|"The download ends"| installing
-  mirror_download -->|"The download reaches 100%"| installing
+  mirror_download -->|"The package passes signature verification"| installing
   mirror_download -->|"The mirror fails too"| download_failed
-  quit_during_download -->|"Opens the app again"| old_home
-  download_failed -->|"Clicks Continue download"| downloading
+  quit_during_download -->|"Opens the app again"| home_dot
+  download_failed -->|"Clicks Continue download"| preparing
+  downloading -.->|"The signature fails verification and no other source succeeds"| verification_failed
+  verification_failed -->|"Clicks Check for updates"| checking
   installing -->|"The app came from the MSI package"| msi_remove
   msi_remove -->|"Clicks Yes"| msi_permission
   msi_remove -->|"Clicks No"| update_installer
   msi_permission -->|"Clicks Yes"| update_installer
   installing -.->|"Windows does not open the installer"| installer_not_started
-  installer_not_started -->|"Clicks Try again"| checking
+  installer_not_started -->|"Clicks Retry installation"| preparing
   update_installer -.->|"A file cannot be replaced"| update_file_locked
   update_file_locked -->|"Clicks Retry"| update_installer
   update_file_locked -->|"Clicks Abort"| app_not_back
@@ -153,7 +155,7 @@ flowchart TB
   update_folder -->|"Opens Meowcal Sub.exe"| update_zip_warning
   update_zip_warning -->|"Clicks More info, then Run anyway"| new_home
   portable_available -.->|"No browser opens"| portable_open_failed
-  portable_open_failed -->|"Clicks Try again"| portable_available
+  portable_open_failed -->|"Clicks Open download page"| update_zip
   checking -.->|"Portable version: GitHub does not answer"| portable_check_failed
   portable_check_failed -->|"Clicks Try again"| checking
   update_tray -.->|"Portable version: opens the new copy while the old one is in the tray"| portable_two_copies
@@ -162,45 +164,46 @@ flowchart TB
   store_available -->|"Clicks Open Microsoft Store"| update_store_page
   update_store_page -->|"Clicks Update, then Open"| new_home
   store_available -.->|"The Store does not open"| store_open_failed
-  store_open_failed -->|"Clicks Try again"| store_available
+  store_open_failed -->|"Clicks Open Microsoft Store"| update_store_page
   about_idle -->|"Store version: the same page"| store_idle
   store_idle -->|"Checks, and the Store has nothing new"| store_none
   store_idle -->|"Checks, and the Store has a new version"| store_available
   store_idle -.->|"The Store does not answer"| store_check_failed
   store_check_failed -->|"Clicks Try again"| store_idle
-  about_available -->|"Clicks Download and install"| connecting
+  about_available -->|"Clicks Download and install"| preparing
 ```
 
 | Node | Screen | Screen in Chinese | Picture | What the user sees |
 | --- | --- | --- | --- | --- |
-| `old-home` | Home of the old version | 旧版的首页 | app | Two seconds after the app has started, it asks for a new version, at most once in 24 hours. The page shows neither the check nor a failed check. An update found earlier is forgotten when the app closes. |
+| `old-home` | Home of the old version | 旧版的首页 | app | Two seconds after startup, the app checks if 24 hours have passed since the last check. Automatic checks and failures are silent. |
 | `home-dot` | A dot on Settings | 「设置」上多了一个点 | app | The dot is the only sign of the new version. No message or window opens, and nothing is downloaded. |
 | `settings-dot` | The dot leads to About | 点跟到了「关于」 | app | Settings opens on the section that was open last, or on General. The dot is now on About as well. |
-| `about-idle` | Updates before a check | 「更新」，还没检查时 | app | Updates is a group on the About page, below the version number. If the automatic check has found an answer since the app opened, it already shows here. |
+| `about-idle` | Updates before a check | 「更新」，还没检查时 | app | Updates appears below the version number. About shows a remembered update until that version or a newer one is installed, or a check finds no update. |
 | `checking` | Checking for updates | 正在检查更新 | app | The app asks GitHub for up to 8 seconds, then the mirror dl.shanxin.dev for up to 8 seconds. The page does not name the source. |
 | `up-to-date` | Up to date | 已经是最新 | app | The button changes to Check again. The user can check as often as they like. |
-| `check-failed` | The check fails | 检查失败 | app | Offline, or GitHub and the mirror both failed. The page shows the technical message for GitHub. When the automatic check fails, nothing shows and the next one waits 24 hours. |
+| `check-failed` | The check fails | 检查失败 | app | If neither source answers, the page offers another check. Automatic checks fail silently and wait 24 hours before trying again. |
 | `auto-off` | Automatic check off | 关掉自动检查 | app | The choice is saved at once. The app then looks for a new version only when the user clicks the button. |
 | `dot-while-translating` | The dot during a translation | 正在翻译时发现新版 | app | The translation goes on. The island and the video show nothing about the update. |
-| `update-tray` | The window is closed, the app is in the tray | 窗口关了，应用在托盘里 | mockup | × only hides the window. The icon and its menu say nothing about updates, and an app that stays in the tray for days does not check again. A running download goes on. |
+| `update-tray` | The window is closed, the app is in the tray | 窗口关了，应用在托盘里 | mockup | Closing the window keeps the app in the tray. Daily checks continue without opening a window or interrupting translation or downloads. |
 | `about-available` | The new version in About | 「关于」里的新版本 | app | Up to three changes show under the button. The notes come with the check, in English only, also when the app is in Chinese. |
 | `notes-more` | All changes of this version | 展开这一版的全部变化 | app | The rest of the first items, then the fixes. The button stays at the top of the page. |
 | `update-release-page` | The release page on GitHub | GitHub 上的发布页 | mockup | Opens in the browser, for this version only. The page has a link to the Chinese notes. Without access to GitHub it does not open. |
 | `long-notes` | A big release | 变化很多的一版 | app | The details list everything that did not fit above, so the page becomes long. The whole page scrolls. |
 | `skipped-versions` | More than one version behind | 隔了不止一版 | app | The app goes straight to the newest version. Only the notes of that version show, and nothing says that others were skipped. |
 | `msi-note` | Installed from the MSI package | 当初用 MSI 装的 | app | One more line, only for this update: Windows will ask twice. |
-| `no-notes` | No summary | 没有更新摘要 | app | The release came without a summary that the app can read. The link to the full notes stays. |
-| `connecting` | The download is about to start | 准备下载 | app | The app first ends a running translation and stops the engine. The button is gray, and there is no way to cancel. |
+| `no-notes` | No summary | 没有更新摘要 | app | A remembered update or a release without a summary still links to the full notes. Download and install checks a remembered update again before proceeding. |
+| `preparing` | Preparing the update | 正在准备更新 | app | The app ends any active translation and stops the engine, even if no translation is running. |
+| `connecting` | The download is about to start | 准备下载 | app | The app waits for the download to start. The button is disabled and there is no way to cancel. |
 | `downloading` | Downloading the update | 正在下载 | app | If the connection stalls or drops, the number just stands still. The app connects again by itself, at the latest after 30 seconds without data, and goes on from the same place. Three tries in a row without data end the download from this source. |
-| `installing` | Handing over to the installer | 交给安装程序 | app | The app checks the signature of the package, then opens the installer and closes itself. |
+| `installing` | Handing over to the installer | 交给安装程序 | app | The signature has passed verification. The app closes once the installer starts. |
 | `update-installer` | The installer runs by itself | 安装程序自己跑 | mockup | The app window is gone. The installer has no pages to click through, and it does not ask for administrator rights. |
-| `home-still-live` | Home still says that translation is on | 首页还写着「字幕翻译已开启」 | app | The translation ended when the download began, and the island left the video. Home keeps this text until the app closes for the installation, or after a failed download until the user clicks Stop translation. |
-| `cannot-stop` | The translation does not stop | 翻译停不下来 | app | The app waits up to two seconds for the capture to end. Nothing is downloaded. The page calls this a failed check. |
-| `home-during-download` | Home during the download | 下载时的首页 | app | The dot is gone and Home does not mention the download. The user can start a translation, but the app still closes when the download ends. |
+| `cannot-stop` | The translation does not stop | 翻译停不下来 | app | If capture does not stop within two seconds, preparation fails before the download starts. Retry installation repeats preparation. |
+| `home-during-download` | Home during the download | 下载时的首页 | app | Home no longer shows a live translation after preparation. The user can start another translation, but the app still closes when the download ends. |
 | `mirror-download` | Going on from the mirror | 从镜像继续下载 | app | GitHub could not deliver the package, so the rest of the same version comes from the mirror. The percentage goes on from where it stopped. The page does not name the source. |
-| `quit-during-download` | Quitting during the download | 下载到一半退出应用 | none | The part that was downloaded is lost. The old version opens next time, without the dot until the next automatic check. |
-| `download-failed` | The download stops | 下载中断 | app | No source could deliver the rest. The page shows how much is here, and the app keeps it until it closes. If nothing arrived at all, or the finished package had a wrong signature, no percentage shows and the button says Try again. |
-| `installer-not-started` | The installer does not open | 安装程序打不开 | app | Windows or an antivirus blocked it, or the disk is too full to write it. The old version stays open. The page still says that the check failed. |
+| `quit-during-download` | Quitting during the download | 下载到一半退出应用 | none | The partial download is lost. The old version opens with the update indicator still on Settings. |
+| `download-failed` | The download stops | 下载中断 | app | The app keeps the partial download until it closes. If nothing arrived, Try again starts a new check. |
+| `verification-failed` | Update verification failed | 更新验证失败 | app | The app discards the package without running it. Check for updates starts a new check. |
+| `installer-not-started` | The installer does not open | 安装程序打不开 | app | The old version stays open. Retry installation downloads and verifies the package again. |
 | `msi-remove` | Remove the old MSI version? | 要不要移除旧的 MSI 版 | mockup | Windows asks before the installer continues. Yes removes only the program: settings and the engine stay. After No, the installer goes on and the old version stays installed as well. |
 | `msi-permission` | Permission for the change | 再问一次权限 | mockup | The MSI version was installed for all users, so Windows wants permission. Later updates do not ask. |
 | `update-file-locked` | A file is in use | 有文件被占用 | mockup | Another program, such as an antivirus, holds a file. Retry works after that program lets go. |
@@ -218,12 +221,12 @@ flowchart TB
 | `update-zip` | The browser downloads the ZIP | 浏览器下载 ZIP | mockup | Straight from GitHub, there is no mirror. The app cannot see the download, so its page stays the same. |
 | `update-folder` | A new folder | 解压到新文件夹 | mockup | The user extracts the ZIP beside the old folder and closes the old version. README.txt says the same, in English. |
 | `update-zip-warning` | Windows warns again | Windows 又弹警告 | mockup | The new Meowcal Sub.exe is unknown to SmartScreen too. Settings and the engine are not in the folder, so the new copy finds them and the old folder can go. |
-| `portable-open-failed` | The browser does not open | 浏览器打不开 | app | No browser took the address. The page calls this a failed check. |
+| `portable-open-failed` | The browser does not open | 浏览器打不开 | app | Check the default browser. Open download page tries the same release again. |
 | `portable-check-failed` | The portable check fails | 便携版检查失败 | app | The portable version asks only GitHub, for up to 8 seconds. There is no mirror to fall back on. |
 | `portable-two-copies` | Two copies run at once | 新旧两个同时开着 | app | The old copy still holds the shortcuts, so they do not work in the new one. Only this page says so. Home just shows no shortcut on its buttons. |
 | `store-available` | A new Store version | 商店版有新版 | app | No version number and no release notes. The dots are the same as in the installer version. |
 | `update-store-page` | The Store page | 商店页面 | mockup | The Store downloads and installs the new version. The app has no part in it and shows no progress. Settings and the engine are kept. |
-| `store-open-failed` | The Store does not open | 商店打不开 | app | The page calls this a failed check. The update can still be installed from the Store itself. |
+| `store-open-failed` | The Store does not open | 商店打不开 | app | Try opening Microsoft Store again or open it from Start. |
 | `store-idle` | Updates in the Store version | 商店版的「更新」 | app | The heading names Microsoft Store. The Store can also update the app by itself. |
 | `store-none` | Nothing new in the Store | 商店里还没有新版 | app | GitHub can already have a newer version. The Store offers it only after certification, and the page does not say so. |
 | `store-check-failed` | The Store does not answer | 商店没有回应 | app | The app waits up to 9 seconds. The automatic check fails without a word here too. |

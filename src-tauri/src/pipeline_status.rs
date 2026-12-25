@@ -2,6 +2,7 @@
 
 use crate::app_state::AppState;
 use crate::capture;
+use crate::core_client::{subscribe_recovery, RecoveryStatus};
 use crate::event_payloads::{
     CaptureStatusPayload, SubtitleActivityPayload, TranslationInterruptedPayload,
 };
@@ -13,10 +14,38 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::watch;
 use tracing::info;
 
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RecoveryNotice {
+    session_id: u64,
+    state: RecoveryStatus,
+}
+
+pub(crate) async fn report_recovery(
+    session_id: u64,
+    mut status: watch::Receiver<RecoveryStatus>,
+    mut stopped: watch::Receiver<bool>,
+    emit: impl Fn(RecoveryNotice),
+) {
+    let mut initial = true;
+    while !*stopped.borrow() {
+        let state = *status.borrow_and_update();
+        if !initial || !matches!(state, RecoveryStatus::Ready) {
+            emit(RecoveryNotice { session_id, state });
+        }
+        initial = false;
+        tokio::select! {
+            _ = stopped.changed() => break,
+            result = status.changed() => if result.is_err() { break },
+        }
+    }
+}
+
 pub(crate) struct SessionStatus {
     app: AppHandle,
     session_id: u64,
     stopped: watch::Receiver<bool>,
+    recovery: tokio::task::JoinHandle<()>,
     activity: SubtitleActivity,
 }
 
@@ -38,7 +67,17 @@ impl SessionStatus {
                 ActivityState::Active,
             ),
         );
+        let overlay = app.clone();
+        let recovery = tokio::spawn(report_recovery(
+            session_id,
+            subscribe_recovery(),
+            stopped.clone(),
+            move |notice| {
+                let _ = overlay.emit_to("overlay", "engine-recovery", notice);
+            },
+        ));
         Self {
+            recovery,
             app,
             session_id,
             stopped,
@@ -81,6 +120,7 @@ impl SessionStatus {
 
 impl Drop for SessionStatus {
     fn drop(&mut self) {
+        self.recovery.abort();
         let state = self.app.state::<AppState>();
         let stopped = *self.stopped.borrow();
         let interrupted = state

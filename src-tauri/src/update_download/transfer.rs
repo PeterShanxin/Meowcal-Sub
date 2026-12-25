@@ -330,7 +330,9 @@ pub async fn fetch_verified(
     let mut spare = Partial::default();
     let result =
         fetch_until_verified(client, url, headers, partial, &mut spare, verify, &mut emit).await;
-    if result.is_err() && spare.bytes.len() > partial.bytes.len() {
+    if matches!(result, Err(TransferError::Unverified)) {
+        *partial = Partial::default();
+    } else if result.is_err() && spare.bytes.len() > partial.bytes.len() {
         *partial = spare;
     }
     emit(match result {

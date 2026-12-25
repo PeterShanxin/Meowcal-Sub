@@ -34,7 +34,7 @@ const MAX_COOLDOWN: Duration = Duration::from_secs(300);
 /// Two deletions of one spot inside this window count as a repeat.
 const REPEAT_WINDOW: Duration = Duration::from_secs(300);
 /// Share of the smaller rectangle that two rectangles must share to be one spot.
-const SAME_SPOT: f64 = 0.5;
+pub(crate) const SAME_SPOT: f64 = 0.5;
 /// Share of the smaller rectangle at which a found area would crowd another.
 const CROWDING: f64 = 0.25;
 
