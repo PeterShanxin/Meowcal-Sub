@@ -1,3 +1,4 @@
+import { setupOverlayKeyboard } from "./overlay-keyboard";
 import { setupAreaActions, suggestedArea } from "./island-suggestions";
 import { t, subscribeLocale } from "../i18n/index";
 import { startFailure } from "../ui/repair-next-step";
@@ -26,6 +27,7 @@ function setText(element, value) {
 export async function setupIsland({
   frame,
   onInteraction,
+  displayNotice,
   getRegion,
   refreshHitTest,
   scheduleFade,
@@ -46,9 +48,9 @@ export async function setupIsland({
     home = find("#island-home");
   // The island follows the lowest subtitle area, or the area a suggestion is
   // about; with none it waits at the top.
-  const place = (size) => {
+  const place = (size, panel) => {
     const region = suggestedArea(model, areas) ?? getRegion();
-    return region ? anchor(surface, region, size) : anchorTop(surface, size);
+    return region ? anchor(surface, region, size, areas, panel) : anchorTop(surface, size);
   };
   const message = find(".island-message"),
     target = find(".island-target"),
@@ -89,7 +91,7 @@ export async function setupIsland({
     // A slow computer keeps the full controls; faded, it shrinks to the notice.
     const slow = kind === "slow";
     const tools =
-      ["started", "controls", "waiting", "finding", "noAreas"].includes(kind) ||
+      ["started", "controls", "waiting", "finding", "noAreas", "recovering"].includes(kind) ||
       (slow && !view.compact);
     const suggesting = kind === "suggestion";
     face.dataset.kind = kind;
@@ -138,7 +140,7 @@ export async function setupIsland({
     );
   }
 
-  let hitFrame, dismissedFailure, plateLanguage;
+  let hitFrame, plateLanguage;
   function trackMorph() {
     void refreshHitTest();
     if (resize?.playState === "running") hitFrame = requestAnimationFrame(trackMorph);
@@ -159,6 +161,7 @@ export async function setupIsland({
     if (view.nextTick) timer = setTimeout(render, Math.ceil(view.nextTick));
     const kind = view.kind;
     const changed = previous !== kind;
+    const still = prefersReducedMotion() || kind === "recovering" || previous === "recovering";
 
     if (kind === "hidden" && !changed) return;
     const from = surface.hidden ? dot : surface.getBoundingClientRect();
@@ -166,10 +169,7 @@ export async function setupIsland({
       previous !== "picker" && document.hasFocus() && face.contains(document.activeElement)
         ? document.activeElement
         : null;
-    const old =
-      changed && !surface.hidden && !face.hidden && !prefersReducedMotion()
-        ? face.cloneNode(true)
-        : null;
+    const old = changed && !surface.hidden && !face.hidden && !still ? face.cloneNode(true) : null;
     face.hidden = kind === "hidden";
     let next = dot;
     if (!face.hidden) {
@@ -179,30 +179,16 @@ export async function setupIsland({
       if ((kind === "picker" || kind === "style") && getRegion()) {
         const r = getRegion();
         if (Math.max(r.x, innerWidth - r.x - r.width) < face.offsetWidth + 22) {
-          face.style.maxHeight = `${Math.max(42, r.y - 18, innerHeight - r.y - r.height - 22)}px`;
+          const space = Math.max(r.y - 18, innerHeight - r.y - r.height - 22);
+          if (space >= 42) face.style.maxHeight = `${space}px`;
         }
       }
       fitSlowNotice();
       next = { width: face.offsetWidth, height: face.offsetHeight };
-      if (!place(next)) {
-        // A panel that cannot be placed gives way to the controls that opened it.
-        if (kind === "style" && getRegion()) {
-          model.closePanel();
-          return render();
-        }
-        resize?.cancel();
-        surface.hidden = true;
-        surface.dataset.state = "hidden";
-        if (getRegion() && kind === "failed" && dismissedFailure !== view.requestId) {
-          dismissedFailure = view.requestId;
-          void bridge
-            .invoke("dismiss_preparation_failure", { requestId: view.requestId })
-            .catch(console.warn);
-        }
-        previous = "hidden";
-        size = dot;
-        return;
-      }
+      place(
+        next,
+        kind === "picker" || kind === "style" || face.classList.contains("stacked") ? face : null,
+      );
     }
     if (old) {
       old.inert = true;
@@ -222,7 +208,7 @@ export async function setupIsland({
         () => old.remove(),
       );
     }
-    if (changed && !face.hidden && !prefersReducedMotion()) {
+    if (changed && !face.hidden && !still) {
       face.getAnimations().forEach((a) => a.cancel());
       face.animate(
         [
@@ -236,7 +222,7 @@ export async function setupIsland({
       cancelAnimationFrame(hitFrame);
       resize?.cancel();
       Object.assign(surface.style, dimensions(next));
-      const motion = islandTiming(prefersReducedMotion(), face.hidden);
+      const motion = islandTiming(still, face.hidden);
       if (motion.duration) {
         resize = surface.animate([dimensions(from), dimensions(next)], motion);
         hitFrame = requestAnimationFrame(trackMorph);
@@ -250,7 +236,7 @@ export async function setupIsland({
     previous = kind;
     surface.dataset.state = kind;
     surface.setAttribute("aria-busy", String(exiting));
-    if (focused && !face.hidden && !focused.getClientRects().length) focusAction();
+    if (focused && !face.hidden && !focused.getClientRects().length) keyboard.focusAction();
   }
 
   function endFarewell() {
@@ -260,12 +246,7 @@ export async function setupIsland({
     surface.dataset.state = "hidden";
   }
 
-  function focusAction() {
-    if (!surface.hidden)
-      [...face.querySelectorAll("button:not(:disabled)")]
-        .find((button) => button.getClientRects().length)
-        ?.focus();
-  }
+  const keyboard = setupOverlayKeyboard(face, revealControls);
   function revealControls() {
     if (
       !frame.classList.contains("visible") ||
@@ -306,8 +287,12 @@ export async function setupIsland({
     if (event.key === "Tab") revealControls();
   });
   const handlers = {
-    "overlay-exit-requested": () => leave(),
-    "overlay-focus-lost": () => model.closePanel(),
+    "overlay-exit-requested": () => displayNotice.dismiss() || leave(),
+    "translation-shortcut-invoked": keyboard.shortcut,
+    "overlay-focus-lost": () => {
+      keyboard.clear();
+      model.closePanel();
+    },
     "overlay-preparing": (p) => {
       if (model.prepare(p.requestId, performance.now() - (p.elapsedMs ?? 0)))
         frame.classList.remove("faded");
@@ -352,14 +337,17 @@ export async function setupIsland({
   window.addEventListener("pagehide", unsubscribe, { once: true });
   return {
     connectSession({ visibility, paintLine, restoreAreas }) {
-      return session.listenOverlaySession(bridge.event, visibility, paintLine, (snapshot) => {
-        restoreAreas(snapshot.areas);
+      const restore = ({ event, payload, areas, interrupted }) => {
+        restoreAreas(areas);
         void visibility(true).catch(console.warn);
-        const { event, payload } = snapshot;
         if (event === "overlay-preparation-failed")
           model.prepare(payload.requestId, performance.now());
         handlers[event](payload);
-        if (snapshot.interrupted) model.interrupt(payload.sessionId);
+        if (interrupted) model.interrupt(payload.sessionId);
+        render();
+      };
+      return session.listenOverlaySession(bridge.event, visibility, paintLine, restore, (event) => {
+        model.engine(event, render);
         render();
       });
     },
@@ -373,6 +361,8 @@ export async function setupIsland({
     hit: (x, y) => !surface.hidden && surface.contains(document.elementFromPoint(x, y)),
     visibility(visible) {
       exitError = null;
+      if (!visible) keyboard.release();
+      displayNotice.visibility(!visible && !exiting ? model.sessionId : undefined);
       model.visibility(visible);
       // A control left in focus would show its tooltip over the next session.
       if (!visible && face.contains(document.activeElement)) document.activeElement.blur();

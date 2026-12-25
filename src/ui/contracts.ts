@@ -218,7 +218,7 @@ export interface UiSnapshot {
   automatic?: import("./automatic-profile").AutomaticStatus | null;
   accelerationOffer?: number;
   shortcuts?: import("./shortcut-settings").ShortcutStatus;
-  shortcutError?: string | null;
+  shortcutError?: import("./shortcut-settings").ShortcutFailure | null;
   shortcutSaving?: boolean;
 }
 

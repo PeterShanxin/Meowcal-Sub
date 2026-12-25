@@ -213,13 +213,10 @@ test("wide top-edge capture keeps the toolbar entirely outside source pixels", a
   expect((await toolbar.boundingBox()).y).toBeGreaterThan(100);
 });
 
-test("capture covering the viewport hides controls and recovers when space is available", async ({
-  page,
-}) => {
+test("controls move back outside when the capture shrinks", async ({ page }) => {
   const { width, height } = page.viewportSize();
   await openOverlay(page, { x: 0, y: 0, width, height });
-  await expect(page.locator("#translation-island")).toBeHidden();
-  await expect(page.locator("#translation-island .island-face:not([inert])")).toBeHidden();
+  await expect(page.locator("#translation-island")).toBeInViewport({ ratio: 1 });
   await page.evaluate(() =>
     window.overlayTest.setAreas([{ id: 1, x: 100, y: 180, width: 350, height: 100 }]),
   );
@@ -856,7 +853,7 @@ test("a reloaded overlay restores the current session and displays updates witho
   await expect(page.locator(".subtitle-text")).toHaveText("Second after reload");
 });
 
-test("the frame fades after preparation even when the crop leaves no room for an island", async ({
+test("the full-screen frame fades while the island waits for the first subtitle", async ({
   page,
 }) => {
   await page.clock.install();
@@ -873,10 +870,16 @@ test("the frame fades after preparation even when the crop leaves no room for an
   await page.evaluate(() => window.overlayTest.start(1, "full"));
   await page.clock.runFor(4300);
   await expect(frames).toHaveClass(/faded/);
+  await expect(page.locator("#translation-island")).toHaveAttribute("data-state", "waiting");
+  await expect(page.locator("#exit-translation-button")).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.overlayTest.line());
+  await page.clock.runFor(500);
   await expect(page.locator("#translation-island")).toBeHidden();
 });
 
-test("a failure with no room for Exit folds the matching preparation", async ({ page }) => {
+test("a full-screen area keeps the startup failure and its exit action visible", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 960, height: 540 });
   await openOverlay(page, { x: 0, y: 0, width: 960, height: 540 }, "en", true, false);
   await page.evaluate(() => {
@@ -886,12 +889,9 @@ test("a failure with no room for Exit folds the matching preparation", async ({ 
       message: "Model unavailable",
     });
   });
-  await expect(page.locator("#capture-frames")).toHaveClass(/hidden/);
-  expect(
-    await page.evaluate(() =>
-      window.overlayTest.calls.filter((c) => c.command === "dismiss_preparation_failure"),
-    ),
-  ).toEqual([{ command: "dismiss_preparation_failure", args: { requestId: "full" } }]);
+  await expect(page.locator("#island-home")).toBeInViewport({ ratio: 1 });
+  await page.locator("#island-home").click();
+  await expect(page.locator("#island-home")).toBeDisabled();
 });
 
 for (const failed of [false, true]) {
@@ -928,4 +928,240 @@ for (const failed of [false, true]) {
       }
     },
   );
+}
+
+test("recovery without a subtitle announces once and gives way to repair", async ({ page }) => {
+  await page.clock.install();
+  await openOverlay(page);
+  await page.clock.fastForward(3000);
+  const island = page.locator("#translation-island");
+  const message = island
+    .getByRole("status")
+    .filter({ hasText: "Translation engine is recovering…" });
+  await page.evaluate(() => {
+    const status = document.querySelector(".island-message");
+    window.announcements = [];
+    new MutationObserver(() => window.announcements.push(status.textContent)).observe(status, {
+      childList: true,
+    });
+    window.overlayTest.emit("engine-recovery", { sessionId: 1, state: "engine_recovering" });
+  });
+  await page.clock.runFor(1100);
+  await expect(message).toBeVisible();
+  await page.evaluate(() => {
+    window.overlayTest.emit("engine-recovery", { sessionId: 1, state: "engine_recovering" });
+    window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 1, state: "waiting" });
+  });
+  await page.clock.runFor(1100);
+  expect(await page.evaluate(() => window.announcements)).toEqual([
+    "Translation engine is recovering…",
+  ]);
+  await page.evaluate(() =>
+    window.overlayTest.emit("engine-recovery", { sessionId: 1, state: "engine_recovery_failed" }),
+  );
+  await expect(message).toHaveCount(0);
+  await expect(island.getByRole("alert")).toHaveText("Translation engine stopped.");
+  await expect(island.getByRole("button", { name: "Exit and repair" })).toBeVisible();
+});
+
+for (const [recovery, expected] of [
+  ["engine_recovering", "recovering"],
+  ["engine_recovery_failed", "engineStopped"],
+  [undefined, "waiting"],
+]) {
+  test(`reload restores the current engine status (${expected}) without a cue`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await openOverlay(page);
+    await page.evaluate((recovery) => {
+      sessionStorage.setItem(
+        "overlayReplay",
+        JSON.stringify({
+          snapshot: {
+            event: "overlay-session-started",
+            payload: {
+              sessionId: 9,
+              sourceLanguage: "ja-JP",
+              targetLanguage: "zh-CN",
+              ocrEngine: "ppOcrV6",
+              recovery,
+            },
+            areas: window.overlayTest.snapshot,
+          },
+        }),
+      );
+    }, recovery);
+    await page.reload();
+    const island = page.locator("#translation-island");
+    await expect(island).toBeVisible();
+    await page.evaluate(() => {
+      window.overlayTest.emit("engine-recovery", { sessionId: 8, state: "engine_recovery_failed" });
+      window.overlayTest.emit("engine-recovery", { sessionId: 8, state: "ready" });
+    });
+    if (expected === "recovering") {
+      await page.clock.runFor(500);
+      expect(await island.getAttribute("data-state")).toBe("started");
+    }
+    await page.clock.runFor(2600);
+    expect(await island.getAttribute("data-state")).toBe(expected);
+  });
+}
+
+test("screen change explains the stop over the film", async ({ page }) => {
+  await openOverlay(page, undefined, "zh-CN");
+  await page.evaluate(() => window.overlayTest.line());
+  await expect(page.locator(".subtitle-text").filter({ hasText: "A subtitle" })).toBeVisible();
+  await loseDisplay(page);
+  await expect(page.getByText("屏幕已变化，翻译已停止。")).toBeVisible();
+  await page.evaluate(() => window.overlayTest.line(2));
+  await expect(page.locator(".subtitle-text").filter({ hasText: "A subtitle" })).toBeHidden();
+  const select = page.getByRole("button", { name: "选择区域" });
+  await expect(select).toBeEnabled();
+  await expect(select).not.toBeFocused();
+  await page.evaluate(() => {
+    window.hideNotice = () => new Promise((resolve) => (window.finishHide = resolve));
+  });
+  await select.focus();
+  await page.keyboard.press("Enter");
+  await expect(select).toBeHidden();
+  expect(
+    await page.evaluate(() => window.overlayTest.events.some((e) => e.name === "display-reselect")),
+  ).toBe(false);
+  await page.evaluate(() => window.finishHide());
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.overlayTest.events.filter((e) => e.name === "display-reselect").length,
+      ),
+    )
+    .toBe(1);
+});
+
+async function loseDisplay(page) {
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", false);
+    window.overlayTest.emit(
+      "display-invalidated",
+      "The display changed. Select the subtitle area again.",
+    );
+  });
+}
+
+test("the notice retries a missing display and uses the new screen origin and scale", async ({
+  page,
+}) => {
+  await openOverlay(page);
+  await page.evaluate(() => {
+    let attempts = 0;
+    window.noticeMonitor = () =>
+      ++attempts === 1
+        ? null
+        : {
+            deviceId: "remaining",
+            bounds: { x: -1920, y: 90, width: 1920, height: 1080 },
+            scaleFactor: 1.5,
+          };
+  });
+  await loseDisplay(page);
+  const select = page.getByRole("button", { name: "Select area", exact: true });
+  await expect(select).toBeEnabled();
+  const box = await select.boundingBox();
+  await page.evaluate(({ x, y }) => {
+    window.overlayTest.cursor = { x: -1920 + (x + 8) * 1.5, y: 90 + (y + 8) * 1.5 };
+  }, box);
+  await expect.poll(() => clickThrough(page)).toBe(false);
+  await moveCursor(page, { x: 0, y: 0 });
+  await expect.poll(() => clickThrough(page)).toBe(true);
+  await select.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.overlayTest.events.find((e) => e.name === "display-reselect")?.payload.deviceId,
+      ),
+    )
+    .toBe("remaining");
+});
+
+test("a new session cancels the notice and its delayed hide", async ({ page }) => {
+  await page.clock.install();
+  await openOverlay(page);
+  await loseDisplay(page);
+  await expect(page.getByRole("button", { name: "Select area", exact: true })).toBeEnabled();
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", true);
+    window.overlayTest.start(2);
+  });
+  await expect(page.locator("#display-notice")).toBeHidden();
+  await page.clock.fastForward(11000);
+  await page.evaluate(() => window.overlayTest.line());
+  await expect(page.locator(".subtitle-text")).toHaveText("A subtitle");
+  expect(
+    await page.evaluate(() =>
+      window.overlayTest.calls.filter((c) => c.command === "set_display_notice" && !c.args.visible),
+    ),
+  ).toEqual([]);
+});
+
+test("a new session cancels a pending display reselection", async ({ page }) => {
+  await openOverlay(page);
+  await loseDisplay(page);
+  await page.evaluate(() => {
+    window.hideNotice = () => new Promise((resolve) => (window.finishHide = resolve));
+  });
+  await page.locator("#display-notice button").first().click();
+  await page.evaluate(() => {
+    window.overlayTest.emit("overlay-visibility", true);
+    window.overlayTest.start(2);
+    window.finishHide();
+  });
+  expect(
+    await page.evaluate(() => window.overlayTest.events.some((e) => e.name === "display-reselect")),
+  ).toBe(false);
+});
+
+test("an Exit already in progress suppresses the display notice", async ({ page }) => {
+  await openOverlay(page);
+  await page.getByRole("button", { name: "Exit translation", exact: true }).click();
+  await loseDisplay(page);
+  await page.evaluate(() => window.overlayTest.pendingExit());
+  await expect(page.locator("#display-notice")).toBeHidden();
+  expect(
+    await page.evaluate(() =>
+      window.overlayTest.calls.some((c) => c.command === "set_display_notice"),
+    ),
+  ).toBe(false);
+});
+
+for (const action of ["timeout", "Escape", "Dismiss"]) {
+  test(`screen change notice closes on ${action} without restarting`, async ({ page }) => {
+    await page.clock.install();
+    await openOverlay(page);
+    await page.evaluate(() =>
+      window.overlayTest.emit("ui-appearance-changed", { theme: "porcelain", reduceMotion: true }),
+    );
+    await loseDisplay(page);
+    const notice = page.locator("#display-notice");
+    await expect(notice).toHaveAttribute("data-theme", "porcelain");
+    await expect(notice).toContainText("Translation stopped because the screen changed.");
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await expect(notice.getByRole("button", { name: "Select area" })).toBeEnabled();
+    if (action === "timeout") await page.clock.fastForward(11000);
+    else if (action === "Escape") await page.keyboard.press("Escape");
+    else await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await expect(notice).toBeHidden();
+    expect(
+      await page.evaluate(() =>
+        window.overlayTest.calls
+          .filter((c) => c.command === "set_display_notice")
+          .map((c) => c.args.visible),
+      ),
+    ).toEqual([true, false]);
+    expect(
+      await page.evaluate(() =>
+        window.overlayTest.events.some((e) => e.name === "display-reselect"),
+      ),
+    ).toBe(false);
+  });
 }

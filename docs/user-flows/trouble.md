@@ -233,8 +233,8 @@ flowchart TB
 | Node | Screen | Screen in Chinese | Picture | What the user sees |
 | --- | --- | --- | --- | --- |
 | `watching` | Translated subtitles | 译文正常 | app | Everything works. The controls fade after a few seconds. |
-| `line-missing` | A line is not translated | 有一句没翻出来 | app | The engine closed, and the app starts it again in the background. Nothing on the screen says so. A line that takes too long, and a translation that the app rejects, look the same. |
-| `engine-stopped` | The engine does not come back | 引擎没能恢复 | app | The app tries again after 30, 60 and 120 seconds, then every 5 minutes, while there are subtitles. The message goes away with the next translated line. Home still says “Subtitles are live” and has no Report error. |
+| `line-missing` | A line is not translated | 有一句没翻出来 | app | After one second of recovery, the island shows “Translation engine is recovering…” until the engine is ready or recovery fails. |
+| `engine-stopped` | The engine does not come back | 引擎没能恢复 | app | The app tries again after 30, 60 and 120 seconds, then every 5 minutes, while there are subtitles. The notice clears when the engine is ready or a translation arrives. Home still says “Subtitles are live” and has no Report error. |
 | `exit-failed` | Leaving does not work | 退不出去 | app | The screen capture has not stopped yet. The button stays, and the user can press it again. |
 | `nothing-read` | The subtitle is not read | 字幕读不出来 | app | Also shown after the start, until the first line is translated. The message is the same for a box in the wrong place, a protected video that comes out black, and a wrong original language. |
 | `fix-language` | Changing the languages on the spot | 当场换语言 | app | A click on the language pair opens the picker. The change applies at once and is kept for the next time. |
@@ -244,7 +244,7 @@ flowchart TB
 | `capture-toast` | The same failure on Home | 首页上的同一个错误 | app | Home has the support code and Report error. The island has neither. The technical text is always in English. |
 | `reader-fallback` | Reading with Windows OCR | 改用 Windows OCR | app | The downloaded reader is damaged or missing, so the app uses the next one. Translation goes on. Only Home says so. |
 | `reader-stopped` | The reader stops answering | 识别器没有反应 | app | Shown after three failed reads in a row, when no other reader is left. The words are the same as for a failed capture, only the button is different. Home says that text recognition is not responding, and has Stop and repair. |
-| `display-changed` | The screen setup changed | 显示器变了 | app | A screen was unplugged, or its size or scaling changed. The overlay closes at once, and the box is gone. The app window does not come to the front, and the reason is always in English. |
+| `display-changed` | The screen setup changed | 显示器变了 | app | A screen was unplugged, or its size or scaling changed. Translation stops. A message over the video offers Select area for 10 seconds. Home stays where it was and gives the reason in the app’s language. |
 | `session-ended` | Translation stopped by itself | 翻译自己停了 | app | The translation task ended with an error of its own. The island says that translation is interrupted, and offers Exit to Home. |
 | `repair-running` | The check runs | 正在检查 | app | Opens by itself and starts at once. It checks the files, the acceleration, a test translation and the reader. Close hides the window, and the check goes on. |
 | `repair-fine` | Everything is fine | 一切正常 | app | Hardware acceleration is optional. Without it, the check still counts as complete. |

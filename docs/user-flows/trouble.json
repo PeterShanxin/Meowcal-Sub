@@ -70,11 +70,11 @@
         "zh": "有一句没翻出来"
       },
       "note": {
-        "en": "The engine closed, and the app starts it again in the background. Nothing on the screen says so. A line that takes too long, and a translation that the app rejects, look the same.",
-        "zh": "引擎关掉了，应用在后台重新启动它，画面上没有提示。翻译超时，或者译文不合格被应用丢掉，看起来也是这样。"
+        "en": "After one second of recovery, the island shows “Translation engine is recovering…” until the engine is ready or recovery fails.",
+        "zh": "恢复持续一秒后，翻译岛会显示「翻译引擎正在恢复…」，直至恢复成功或失败。"
       },
       "shot": "app",
-      "code": ["src-tauri/src/llm/display_state.rs", "src-tauri/src/core_client_recovery.rs"]
+      "code": ["src/scripts/island-recovery.ts", "src-tauri/src/pipeline_status.rs"]
     },
     {
       "id": "engine-stopped",
@@ -84,8 +84,8 @@
         "zh": "引擎没能恢复"
       },
       "note": {
-        "en": "The app tries again after 30, 60 and 120 seconds, then every 5 minutes, while there are subtitles. The message goes away with the next translated line. Home still says “Subtitles are live” and has no Report error.",
-        "zh": "只要还有字幕，应用会在 30 秒、60 秒、120 秒后再试，之后每 5 分钟试一次。翻出下一句，这条提示就消失。首页仍然写着「字幕翻译已开启」，也没有「报告错误」。"
+        "en": "The app tries again after 30, 60 and 120 seconds, then every 5 minutes, while there are subtitles. The notice clears when the engine is ready or a translation arrives. Home still says “Subtitles are live” and has no Report error.",
+        "zh": "只要还有字幕，应用会在 30 秒、60 秒、120 秒后再试，之后每 5 分钟试一次。翻译引擎就绪或收到译文后，提示消失。首页仍然写着「字幕翻译已开启」，也没有「报告错误」。"
       },
       "shot": "app",
       "code": ["src/scripts/overlay-island.js", "src-tauri/src/core_client_recovery.rs"]
@@ -224,8 +224,8 @@
         "zh": "显示器变了"
       },
       "note": {
-        "en": "A screen was unplugged, or its size or scaling changed. The overlay closes at once, and the box is gone. The app window does not come to the front, and the reason is always in English.",
-        "zh": "拔掉了显示器，或者改了分辨率、缩放。浮窗马上关闭，选区也没了。妙影窗口不会自己跳到前面，原因也只有英文。"
+        "en": "A screen was unplugged, or its size or scaling changed. Translation stops. A message over the video offers Select area for 10 seconds. Home stays where it was and gives the reason in the app’s language.",
+        "zh": "拔掉了显示器，或者改了分辨率、缩放。翻译停止。视频上方的提示会显示 10 秒，可以点「选择区域」。首页不会自己跳到前面，会用界面语言说明原因。"
       },
       "shot": "app",
       "code": ["src-tauri/src/display_session.rs", "src/ui/display-controller.ts"]

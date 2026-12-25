@@ -12,6 +12,7 @@ pub use ocr::{ocr_initialize_blocking, ocr_languages_blocking, ocr_recognize, pr
 mod readiness;
 #[path = "core_client_recovery.rs"]
 mod recovery;
+pub(crate) use recovery::{subscribe as subscribe_recovery, RecoveryStatus};
 #[path = "core_client_request.rs"]
 mod request;
 #[path = "core_client_transport.rs"]

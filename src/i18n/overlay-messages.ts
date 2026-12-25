@@ -155,6 +155,10 @@ export const overlayMessages = {
   "overlay.dark": { en: "Dark", "zh-CN": "深色" },
   "overlay.light": { en: "Light", "zh-CN": "浅色" },
   "overlay.interrupted": { en: "Translation is interrupted.", "zh-CN": "翻译已中断。" },
+  "overlay.recovering": {
+    en: "Translation engine is recovering…",
+    "zh-CN": "翻译引擎正在恢复…",
+  },
   "overlay.engineStopped": { en: "Translation engine stopped.", "zh-CN": "翻译引擎已停止。" },
   "overlay.slow": {
     en: "Translation is slow. Closing other apps helps.",
@@ -230,6 +234,10 @@ export const overlayMessages = {
   "selector.closeFailed": {
     en: "Couldn’t close the selector. Try again.",
     "zh-CN": "无法关闭选区窗口，请重试。",
+  },
+  "overlay.displayStopped": {
+    en: "Translation stopped because the screen changed.",
+    "zh-CN": "屏幕已变化，翻译已停止。",
   },
   "selector.displayChanged": {
     en: "The display changed. Select the subtitle area again.",

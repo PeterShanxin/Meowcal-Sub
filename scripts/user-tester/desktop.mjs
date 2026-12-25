@@ -142,6 +142,9 @@ export class Desktop {
     });
     await page.exposeFunction("nativeBroadcast", (event, payload) => {
       if (event === "overlay-ready") this.overlayReady();
+      if (event === "overlay-return-focus" && this.focus === "overlay") {
+        return this.giveKeyboard(this.previousFocus ?? "film");
+      }
       return this.emit(event, payload);
     });
     await page.exposeFunction("nativeCursor", () => this.cursor);
@@ -169,7 +172,10 @@ export class Desktop {
   async giveKeyboard(name) {
     const left = this.focus;
     this.focus = name;
-    if (left === "overlay" && name !== left) await this.emit("overlay-focus-lost", null);
+    if (left === "overlay" && name !== left) {
+      this.previousFocus = undefined;
+      await this.emit("overlay-focus-lost", null);
+    }
   }
   /** App windows in the order they were used, then the two that stay on top. */
   raise(name) {
@@ -348,6 +354,16 @@ export class Desktop {
 
   /** The app acts on its shortcuts itself unless its settings are open in front. */
   async pressShortcut(action) {
+    if (action === "select" && this.native.session && this.visible.includes("overlay")) {
+      if (this.focus !== "overlay") this.previousFocus = this.front() ?? "film";
+      await this.giveKeyboard("overlay");
+      const overlay = this.pages.get("overlay");
+      await overlay.bringToFront();
+      await overlay.evaluate(() =>
+        globalThis.nativeEvent("translation-shortcut-invoked", "select"),
+      );
+      return;
+    }
     await this.pages.get("main").evaluate((focused) => {
       globalThis.document.hasFocus = () => focused;
     }, this.front() === "main");

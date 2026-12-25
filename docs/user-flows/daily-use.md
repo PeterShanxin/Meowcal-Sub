@@ -17,7 +17,7 @@ flowchart TB
     home_swapped["The two languages swapped"]
     home_find["Home with automatic finding on"]
     other_screen["The window is on another screen"]
-    no_shortcuts["Home without the shortcut keys"]
+    no_shortcuts["Home shows the working shortcut"]
     shortcut_taken["The combination is already in use"]
     shortcut_set["A new combination"]
     shortcuts_off["Shortcuts turned off"]
@@ -74,6 +74,7 @@ flowchart TB
     film_moved["The next film does not fit the area"]
     video_other_screen["The video goes to the other screen"]
     screen_changed["The screen is unplugged or changed"]
+    screen_changed_home["The reason in Home"]
     area_drag["Moving the area"]
     area_fits["The area fits again"]
     no_areas["No area left"]
@@ -109,7 +110,7 @@ flowchart TB
   shortcut_taken -->|"Presses a new combination"| shortcut_set
   shortcut_taken -->|"Turns the switch off"| shortcuts_off
   shortcut_set -->|"Returns to Home"| home
-  shortcuts_off -->|"Returns to Home"| no_shortcuts
+  shortcuts_off -->|"Turns shortcuts back on and returns to Home"| no_shortcuts
   box_last ==>|"Clicks Redraw"| box_draw
   box_draw ==>|"Drags across one line of subtitles"| box_ready
   box_ready ==>|"Clicks Confirm and start"| loading
@@ -165,10 +166,12 @@ flowchart TB
   inside_box -->|"Presses Ctrl+Alt+T"| home_stopped
   inside_box -->|"Drags the frame smaller"| reading
   engine_stopped -->|"Clicks Exit and repair, and the repair succeeds"| home
-  faded -->|"Clicks the translation and presses Tab"| island_keyboard
+  faded -->|"Presses Ctrl+Alt+R"| island_keyboard
   faded -->|"Points at the translation of a found area"| found_frame
   found_frame -->|"Shows every subtitle area and removes it, twice"| stop_finding
   faded -->|"Points near the area"| reading
+  island_keyboard -->|"Presses Esc to return to the previous window"| faded
+  island_keyboard -->|"Tabs to the translation and uses the arrow keys"| plate_keyboard
   island_keyboard -->|"Presses Enter on Exit translation"| farewell
   found_frame -->|"Moves the pointer away"| faded
   found_frame -->|"Clicks Show every subtitle area"| all_frames
@@ -206,7 +209,9 @@ flowchart TB
   film_moved -->|"Stops, then draws a new box"| farewell
   film_moved -->|"Automatic finding is on"| found
   video_other_screen -->|"Presses Ctrl+Alt+T and starts there again"| home_stopped
-  screen_changed -->|"Clicks Select subtitle area"| box_draw
+  screen_changed -->|"Clicks Select area"| box_draw
+  screen_changed -->|"Opens Home"| screen_changed_home
+  screen_changed_home -->|"Clicks Select subtitle area"| box_draw
   area_drag -->|"Clicks × on the frame instead"| no_areas
   no_areas -->|"Clicks Add a subtitle area"| add_area
   no_areas -->|"Automatic finding is on"| finding
@@ -235,8 +240,8 @@ flowchart TB
 | `home-swapped` | The two languages swapped | 两种语言互换了 | app | One click exchanges the two languages and saves the pair. |
 | `home-find` | Home with automatic finding on | 首页，已打开自动找字幕 | app | The main button starts without an area. Use last areas stays beside it. |
 | `other-screen` | The window is on another screen | 窗口在另一块屏幕上 | app | The last areas belong to the first screen, so Use last areas goes away. Home does not say why. |
-| `no-shortcuts` | Home without the shortcut keys | 首页上没有快捷键 | app | When another app uses one of the two combinations, both are off. Home looks the same when the user turned them off, and names no reason. |
-| `shortcut-taken` | The combination is already in use | 快捷键被占用 | app | The message names the action, not the app that uses the keys. A new combination that is also in use brings the same message and is not saved. |
+| `no-shortcuts` | Home shows the working shortcut | 首页显示可用的快捷键 | app | Another app uses Ctrl+Alt+T. Home still shows Ctrl+Alt+R for selecting an area. |
+| `shortcut-taken` | The combination is already in use | 快捷键被占用 | app | Settings identifies the occupied combination and the active shortcut. Either can be changed independently. |
 | `shortcut-set` | A new combination | 换一个组合键 | app | The user clicks the field and presses the new keys. Both shortcuts work again at once. |
 | `shortcuts-off` | Shortcuts turned off | 关掉快捷键 | app | Neither shortcut works, in any app. The combinations stay saved. |
 | `box-last` | The selector opens with the last box | 选区打开，上次的框还在 | app | The screen dims over a still picture of all that is on it, also the app window when that covers the video. Areas that were moved during a session do not change this box. |
@@ -257,20 +262,20 @@ flowchart TB
 | `finding-slow` | Nothing found after 30 seconds | 30 秒还没找到 | app | The spinner stops and the text stays the same. The app goes on looking, less often. |
 | `started` | Translation starts | 翻译开始 | app | The language pair shows for about two seconds. Then the island waits for the first subtitle. |
 | `reading` | The film with its translation | 边看边翻 | app | The island holds the language pair, the speed, and buttons to add an area, change the style and exit. It cannot be dragged: it follows the lowest area. |
-| `faded` | Only the translation stays | 只剩译文 | app | The frame and the island fade. They come back when the pointer comes near the area or onto the translation. Clicks anywhere else reach the player. |
+| `faded` | Only the translation stays | 只剩译文 | app | The frame and the island fade. They come back when the pointer comes near the area or onto the translation, or when the user presses Ctrl+Alt+R. Clicks anywhere else reach the player. |
 | `island-languages` | Changing the languages while watching | 边看边换语言 | app | The same two lists and swap button as on Home. |
 | `language-changed` | The new translation language | 换成新语言了 | app | The old line clears, and the subtitle on the screen is translated again into the new language. The new pair is saved for the next session too. |
 | `language-refused` | The language cannot be read yet | 这个语言还读不了 | app | The list also holds languages whose subtitle pack is not installed. The film goes on with the old pair. The pack is installed in the main window, and only after the translation stops. |
 | `island-style` | The subtitle style on the island | 在翻译岛上调样式 | app | The translation changes while the user moves a slider. The Subtitle style page has the same settings, and also the place where a translation starts out. |
-| `home-running` | Home during the film | 看片时的首页 | app | The languages are locked. × only hides the window, and the translation goes on. In any app, Ctrl+Alt+T stops it, and Ctrl+Alt+R does nothing. |
-| `inside-box` | The translation inside a large area | 区域太大，译文放在里面 | app | The island has no room outside the area, so it never shows, not even to load or to report a problem. Home and Ctrl+Alt+T still stop the translation. When the user drags the frame smaller, the island comes back. |
+| `home-running` | Home during the film | 看片时的首页 | app | The languages are locked. × only hides the window, and the translation goes on. In any app, Ctrl+Alt+T stops translation and Ctrl+Alt+R moves keyboard focus to the island. |
+| `inside-box` | The translation inside a large area | 区域太大，译文放在里面 | app | With no room outside the area, the island moves inside it, first to the upper right, clear of the translation. When the user drags the frame smaller, the island goes back outside. |
 | `engine-stopped` | The engine stops | 翻译引擎停了 | app | The last line stays on the screen. The button leaves the translation and opens Check & Repair in the main window. |
-| `island-keyboard` | The island from the keyboard | 用键盘操作翻译岛 | app | Alt+Tab does not reach the overlay, so the user first clicks the island or the translation. Then Tab moves through the buttons and brings a faded island back. |
+| `island-keyboard` | The island from the keyboard | 用键盘操作翻译岛 | app | During translation, Ctrl+Alt+R brings the island back and puts keyboard focus on its first button. Tab moves through the buttons and on to the translation. Esc returns to the previous window. |
 | `found-frame` | The frame of a found area | 看看找到的区域 | app | With several areas, the frame of a found one shows only while the pointer is on its translation. The lowest area is an exception. The frame hides again before the pointer reaches its ×, so Show every subtitle area has to be on to remove it. |
 | `stop-finding` | Stop finding here? | 以后不在这里找了？ | app | Asked when the user removes a found area at the same place twice within five minutes. The question is about that place, but it shows beside the lowest area, for 12 seconds. Stop here counts only until this translation ends. |
 | `plate-drag` | Moving the translation | 拖动译文 | app | The translation can go anywhere on this screen, also over the area, unless the overlay is visible in recordings. The frame of its area lights up during the drag. |
 | `plate-moved` | The translation in its new place | 译文换了位置 | app | Every next line appears here, and Use last areas brings the place back. After a new box, the translation starts below the area again. |
-| `plate-keyboard` | Moving it with the arrow keys | 用方向键移动 | app | Shift makes each step five times as long. The place is saved when the keys rest. |
+| `plate-keyboard` | Moving it with the arrow keys | 用方向键移动 | app | Press Ctrl+Alt+R, then Tab to the translation. Move it with the arrow keys. Shift makes each step five times as long. The place is saved when the keys rest. Esc returns to the previous window. |
 | `plate-reset` | Back below the area | 放回原处 | app | The tip shows at most twice after each start of the app. A double click on the translation does the same as the button. |
 | `add-area` | Adding a second area | 再加一个区域 | app | The film keeps playing below. The area is added when the mouse button is released, with no button to confirm. |
 | `add-too-small` | The second box is too small | 第二个框太小 | app | The outline is dashed. On release the box disappears without a message, and no area is added. |
@@ -283,7 +288,8 @@ flowchart TB
 | `quiet-area` | Remove this area? | 要移除这个区域吗？ | app | Asked once for an area of the user that shows no text for 90 seconds. Without an answer the question leaves after 12 seconds, and the area stays. |
 | `film-moved` | The next film does not fit the area | 下一部片子和框对不上 | app | An area is a fixed place on the screen and does not follow the video. The same happens when the video goes full screen or its window moves. The island only says that it waits. |
 | `video-other-screen` | The video goes to the other screen | 视频挪到另一块屏幕 | app | The session stays on the screen where it started, also when the app window moves over. To follow the video, the user stops and starts again on the other screen. |
-| `screen-changed` | The screen is unplugged or changed | 屏幕拔掉或改了分辨率 | app | Translation stops, and the island leaves without a word. Only Home gives the reason, so nothing shows while the window is closed. In the Chinese interface, the reason is in English. |
+| `screen-changed` | The screen is unplugged or changed | 屏幕拔掉或改了分辨率 | app | Translation stops. A message over the video explains why and offers Select area to draw a new box on this screen. Click × or wait 10 seconds to close it. Home also gives the reason. |
+| `screen-changed-home` | The reason in Home | 首页说明原因 | app | Home explains in the app’s language that the display changed and asks the user to select the subtitle area again. |
 | `area-drag` | Moving the area | 把区域挪过去 | app | A drag just inside the outline moves the area. A drag on the edge or a corner resizes it. |
 | `area-fits` | The area fits again | 又对上了 | app | Reading goes on at the new place at once, without a stop. Use last areas remembers this place. |
 | `no-areas` | No area left | 一个区域都没有了 | app | The session goes on without an area, and the island moves to the top of the screen. With automatic finding on, the app starts to look again instead. |

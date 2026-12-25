@@ -476,6 +476,8 @@ export const screens = {
   "line-missing": async (c) => {
     const app = await watching(c);
     await lineMissing(app, c, "not_ready");
+    await app.emit("engine-recovery", { sessionId: SESSION.sessionId, state: "engine_recovering" });
+    await islandShows(app, "recovering");
     return onFilm(c, app, NEXT_LINE);
   },
   "engine-stopped": async (c) => onFilm(c, await engineStopped(c), NEXT_LINE),

@@ -781,17 +781,29 @@ Shared contracts have one owner before parallel decomposition begins:
   `fail_translation_preparation(requestId, message)` publishes
   `overlay-preparation-failed` only while that request still owns the slot.
   Rust hides the native overlay immediately if the renderer is stale or failure
-  delivery fails. A crop with no room for a recovery button folds the overlay via
-  `dismiss_preparation_failure(requestId)`. Home retains the failed start separately from capture errors.
+  delivery fails. If no outside position fits, the island moves inside the area,
+  preferring the upper right and avoiding visible plates. Only the automatic scan
+  filters overlay surfaces. An area's own reader can see the island when the
+  overlay is included in screen capture. Home retains the failed start separately
+  from capture errors.
   `ui/repair-next-step.ts` gives both windows the same localized message and action.
   After exit, the island uses `check-repair-requested` for repair or sends
   `start-recovery-requested` with the request ID for Home to run the matching
-  action. A successful start, successful repair or dismissal clears the failure.
+  action. Acting on or dismissing the failure on Home folds the overlay through
+  `dismiss_preparation_failure(requestId)`. A successful start, successful repair
+  or dismissal clears the failure.
   After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
   of the current region and face under the same lock, including the session ID
-  and languages for a running capture. A page that already received live visibility
+  and languages for a running capture. For a current session the snapshot also
+  includes an active or failed engine recovery, never `ready`. The island applies
+  it after restoring the session and buffered lines, with the usual one-second
+  delay for active recovery. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
+- During a session, `engine-recovery` sends the overlay the session ID and
+  `engine_recovering`, `ready`, or `engine_recovery_failed` independently of cues.
+  The island waits one second before showing recovery. Success clears the
+  notice and failure replaces it with the stopped state. Subtitle expiry is unchanged.
 - Running language changes: the compact and waiting faces open the island picker. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's
@@ -844,8 +856,15 @@ Shared contracts have one owner before parallel decomposition begins:
   session-scoped probe detects identity/bounds/DPI changes independently of OCR
   and inference; capture also checks the target and native overlay bounds before
   and after each frame. A moved overlay stops capture instead of reading another screen.
-  Display loss invalidates in-flight work, stops capture and hides the overlay,
-  then requires a new selection. Reconnection does not restart translation.
+  Display loss invalidates in-flight work, stops capture, hides the overlay and
+  emits `display-invalidated`. Home localizes the reason. The overlay hides all
+  session content and calls `set_display_notice` for the stopped session only.
+  It retries placement up to 12 times at 250 ms intervals on the pointer screen
+  or the first available screen. The notice closes after 10 seconds or on dismissal.
+  **Select area** waits for the native window to hide and the desktop to repaint
+  before sending `display-reselect` to Home. The selector then takes its snapshot
+  on the screen that showed the notice.
+  Reconnection does not restart translation.
   Saved areas require matching screen identity, bounds, DPI and current Home
   monitor; legacy areas restore only on a single-display desktop.
   An app-owned one-second topology watch updates Home after idle hotplug and
@@ -1063,14 +1082,22 @@ Shared contracts have one owner before parallel decomposition begins:
   Native close requests invoke the same guarded exit action, preserving the
   overlay renderer for the next session.
 - Global translation shortcuts: the Home HWND owns both registrations and
-  releases them on destruction. A failed edit restores the last registered
-  pair where possible; saving other settings cannot overwrite the pair.
+  releases them on destruction. Startup and enable register each key independently.
+  Home checks the registration ID and chord and advertises only active keys.
+  Edits and restores reserve new keys before saving and release the old keys
+  only after a successful write. Other settings cannot overwrite the pair.
   New configurations default to Ctrl+Alt+R and Ctrl+Alt+T. Saved bindings
   and the enable switch are preserved.
   Shortcut events reuse the same Home selection and readiness controller but
   resolve and validate the display under the pointer, not the Home window.
   While a session runs, the saved-area shortcut invokes Home's stop action and
-  is ignored while stopping; the select shortcut does nothing.
+  is ignored while stopping. During preparation or translation, the hotkey
+  handler activates the overlay for Select and sends it
+  `translation-shortcut-invoked`. The island takes focus first, then the plates.
+  Esc outside a panel or leaving the session emits `overlay-return-focus`.
+  `overlay/keyboard.rs` restores the previous window only while the overlay
+  remains foreground and the window still belongs to the same process and thread.
+  Deactivation clears the saved window.
 - Subtitle evaluation: `subtitle_eval.rs` and
   `evals/subtitle-eval-v1.json` own the deterministic validator contract and
   opt-in live engine gate. Reports exclude source and translated text while

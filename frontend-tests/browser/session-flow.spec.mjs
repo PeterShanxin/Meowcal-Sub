@@ -35,7 +35,10 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
       failStartup: false,
       shortcuts: {
         config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
-        active: true,
+        selectActive: true,
+        savedActive: true,
+        selectError: null,
+        savedError: null,
         error: null,
       },
       sessionId: 0,
@@ -70,10 +73,20 @@ async function openMain(page, region = { x: 100, y: 180, width: 350, height: 100
             });
           }
           if (command === "get_settings") return { autoCheckUpdates: false, findSubtitles: false };
-          if (command === "get_translation_shortcuts") return app.shortcuts;
+          if (command === "get_translation_shortcuts")
+            return window.partialShortcuts ?? app.shortcuts;
           if (command === "set_translation_shortcuts") {
             if (args.config.selectArea === "Alt+8") throw "SELECT_SHORTCUT_IN_USE";
-            app.shortcuts = { config: args.config, active: args.config.enabled, error: null };
+            if (app.defaultTaken && args.config.startSaved === "Ctrl+Alt+T")
+              throw "SAVED_SHORTCUT_IN_USE";
+            app.shortcuts = {
+              config: args.config,
+              selectActive: args.config.enabled,
+              savedActive: args.config.enabled,
+              selectError: null,
+              savedError: null,
+              error: null,
+            };
             return app.shortcuts;
           }
           if (command === "get_subtitle_languages") return window.testCatalog;
@@ -719,6 +732,36 @@ test("Select Area in the tray menu draws a new area over a running session", asy
   await expect(page.getByRole("button", { name: "Stop translation", exact: true })).toBeEnabled();
 });
 
+test("Home and Settings identify the single available shortcut", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.partialShortcuts = {
+      config: { enabled: true, selectArea: "Alt+7", startSaved: "Alt+6" },
+      selectActive: false,
+      savedActive: true,
+      selectError: "SELECT_SHORTCUT_IN_USE",
+      savedError: null,
+      error: null,
+    };
+  });
+  await openMain(page);
+  await expect(page.getByRole("button", { name: "Use last areas", exact: true })).toHaveAttribute(
+    "aria-keyshortcuts",
+    "Alt+6",
+  );
+  await expect(
+    page.getByRole("button", { name: "Select subtitle area", exact: true }),
+  ).not.toHaveAttribute("aria-keyshortcuts", /./);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Shortcuts", exact: true }).click();
+  await expect(
+    page.getByRole("textbox", { name: "Select subtitle area" }),
+  ).toHaveAccessibleDescription(/Alt\+7 is already in use/);
+  await expect(page.getByRole("alert")).toHaveText("Alt+7 is already in use.");
+  await expect(
+    page.getByRole("textbox", { name: "Start with saved area" }),
+  ).toHaveAccessibleDescription(/Shortcut active/);
+});
+
 test("the shortcuts can be remapped and disabled without replacing an occupied binding", async ({
   page,
 }) => {
@@ -732,13 +775,39 @@ test("the shortcuts can be remapped and disabled without replacing an occupied b
   await expect(page.getByText("Press a new shortcut", { exact: true }).first()).toBeHidden();
   await input.click();
   await expect(page.getByText("Press a new shortcut", { exact: true }).first()).toBeVisible();
+  for (const key of ["Control", "Shift", "Alt", "Escape", "Tab"]) {
+    await input.press(key);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  }
+  await input.press("F12");
+  await expect(page.getByRole("alert")).toContainText("F1–F11");
+  await expect(input).toHaveValue("Ctrl+Alt+R");
+  const restore = page.getByRole("button", { name: "Restore defaults" });
+  await expect(restore).toHaveCount(0);
   await input.press("Alt+8");
-  await expect(page.getByRole("alert")).toContainText("already in use");
+  await expect(page.getByRole("alert")).toContainText("Alt+8 is already in use");
   await expect(input).toHaveValue("Ctrl+Alt+R");
   await input.press("Alt+7");
   await expect(input).toHaveValue("Alt+7");
   await page.getByRole("heading", { name: "Global shortcuts" }).click();
   await expect(page.getByText("Press a new shortcut", { exact: true }).first()).toBeHidden();
+  const saved = page.getByRole("textbox", { name: "Start with saved area" });
+  await saved.press("Alt+6");
+  await expect(saved).toHaveValue("Alt+6");
+  await page.evaluate(() => {
+    window.sessionTest.defaultTaken = true;
+  });
+  await restore.click();
+  await expect(page.getByRole("alert")).toContainText("Ctrl+Alt+T is already in use");
+  await expect(input).toHaveValue("Alt+7");
+  await expect(saved).toHaveValue("Alt+6");
+  await page.evaluate(() => {
+    window.sessionTest.defaultTaken = false;
+  });
+  await restore.click();
+  await expect(restore).toHaveCount(0);
+  await expect(input).toHaveValue("Ctrl+Alt+R");
+  await expect(saved).toHaveValue("Ctrl+Alt+T");
   await page.getByRole("switch", { name: /Enable global shortcuts/ }).uncheck();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(
