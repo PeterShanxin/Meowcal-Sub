@@ -226,6 +226,16 @@ describe("deriveHomePresentation", () => {
     expect(description({ lastAreas: true })).toBe("");
     expect(description({ settings: snapshot().settings })).toBe("");
     expect(firstSessionText(true)).toContain("Start translation");
+    // The notice about recovered settings comes first.
+    vi.stubGlobal("sessionStorage", { getItem: () => null });
+    const settingsRecovery = {
+      kind: "defaults",
+      backupSavedAtMs: null,
+      damagedFile: null,
+    } as const;
+    expect(description({ settingsRecovery })).toBe("");
+    vi.stubGlobal("sessionStorage", { getItem: () => "1" });
+    expect(description({ settingsRecovery })).toContain("draw a box");
   });
 });
 
