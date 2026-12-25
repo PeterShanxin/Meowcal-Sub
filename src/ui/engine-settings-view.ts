@@ -29,7 +29,7 @@ function engineRow(snapshot: UiSnapshot): EngineRow {
   }
   if (phase === "ready" || phase === "notRunning" || phase === "notrunning") {
     return {
-      chip: t("Ready"),
+      chip: phase === "ready" ? t("Ready") : t("Installed, stopped"),
       actionIsPrimary: false,
       canTest: true,
     };

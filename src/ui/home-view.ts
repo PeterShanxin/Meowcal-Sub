@@ -121,12 +121,14 @@ export function renderHome(
   const starting = presentation.action === "start";
   const finds = snapshot.settings.findSubtitles;
   const hasLastAreas = starting && snapshot.lastAreas === true;
-  const shortcuts = snapshot.shortcuts?.active ? snapshot.shortcuts.config : null;
+  const { shortcuts } = snapshot;
+  const selectShortcut = shortcuts?.selectActive ? shortcuts.config.selectArea : undefined;
+  const savedShortcut = shortcuts?.savedActive ? shortcuts.config.startSaved : undefined;
   const primaryShortcut =
     starting && !selecting
-      ? shortcuts?.selectArea
+      ? selectShortcut
       : presentation.action === "stop"
-        ? shortcuts?.startSaved
+        ? savedShortcut
         : undefined;
 
   const { settings } = snapshot;
@@ -227,11 +229,11 @@ export function renderHome(
                   type="button"
                   aria-describedby=${actionDescription}
                   @click=${actions.onStartSaved}
-                  aria-keyshortcuts=${shortcuts?.startSaved.replace("Ctrl+", "Control+") ?? nothing}
+                  aria-keyshortcuts=${savedShortcut?.replace("Ctrl+", "Control+") ?? nothing}
                   ?disabled=${presentation.actionDisabled || snapshot.settingsRead !== "ready"}
                 >
                   ${icon("area")}<span>${t("Use last areas")}</span>
-                  ${shortcuts ? html`<kbd class="home-shortcut" aria-hidden="true">${shortcuts.startSaved}</kbd>` : nothing}
+                  ${savedShortcut ? html`<kbd class="home-shortcut" aria-hidden="true">${savedShortcut}</kbd>` : nothing}
                 </button>`
               : nothing
           }

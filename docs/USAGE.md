@@ -167,6 +167,8 @@ You can translate into Arabic, Persian, Urdu and Uyghur. They remain unavailable
 
 **Unreleased · coloured subtitles with Windows OCR.** Windows OCR reads coloured subtitles even when the subtitle area also holds a white watermark or sign. It ignores such text once it has stayed unchanged for about six seconds, so the first lines of a session can be missed. If other white text in the same script keeps changing inside the area, draw the area tightly around the subtitles or use **PP-OCRv6**.
 
+**Unreleased — failed starts.** The island and Home explain why translation couldn’t start and offer the same action. For example, **Check & Repair** opens the check on Home. The message stays on Home until translation starts, the repair succeeds or you dismiss it.
+
 If Start cannot open a reader, Home says why. Install the Windows recognition language it names, or open **Check & Repair** when the reader cannot start. If the selected engine cannot read the source language, choose **Automatic** or another source language.
 
 **Unreleased · 22 subtitle sources.** The built-in reader handles Simplified and Traditional Chinese, Japanese, English, Spanish, French, German, Czech, Dutch, Filipino, Indonesian, Italian, Malay, Polish and Portuguese. In Automatic, Korean uses the downloaded Korean reader when available. If the pack is missing, damaged or cannot start, the app tries Windows OCR. Compatibility uses Windows OCR. Kazakh and Mongolian share a Cyrillic reader download. Russian and Ukrainian share another. Tamil and Thai each have their own download. [x64 reader results](evidence/2026-12-12-ocr-reader-intervals-x64.md) · [Korean comparison](evidence/2026-12-12-korean-reader-comparison.md)
@@ -231,8 +233,20 @@ subtitles there; with it off, it opens the area selector.
 screen, like **Use last areas**; if that screen has none, it does the ordinary
 start. Open **Settings** → **Shortcuts** to turn
 them off or focus either field and press a new combination.
+
+**Unreleased.** Use Ctrl or Alt with a letter, a top-row digit or F1–F11.
+If another app has taken a shortcut, Settings identifies it and Home shows
+only the working shortcut. **Restore defaults** appears after a change.
+You can change the working shortcut even if the other is taken. If restoring
+defaults would assign a new combination already in use, neither shortcut changes.
+
 **Unreleased:** while translation is running, the start shortcut stops it.
 Home shows the active shortcut on **Stop translation**.
+The select shortcut (Ctrl+Alt+R by default) moves focus to the translation island,
+or to the translation if the island does not fit. During preparation, it focuses
+**Cancel**. Press Tab to reach each control and translation. Use the arrow keys
+to move the focused translation. Esc closes an open panel. With no panel open,
+Esc returns to the previous window.
 
 **Unreleased — subtitle areas.** A session can hold up to 6 subtitle areas. With
 automatic finding on, Meowcal Sub adds areas by itself until the session has as many
@@ -368,6 +382,10 @@ changes, translation stops and the overlay hides. Reconnecting does not resume
 capture; start again. After a restart, **Use last areas** appears only when the
 same screen, bounds, and scaling are still present and Home is on that screen.
 
+**Unreleased.** A message over the video explains why translation stopped.
+Choose **Select area** to draw a new area on that screen. Close the message
+with **×** or wait 10 seconds. Home also shows the reason.
+
 ## App language
 
 In **Settings → General → App language**, choose **System default**,
@@ -489,8 +507,10 @@ capture frame and island onto the selected screen while the model loads. After t
 seconds, **Loading the translation model…** shows elapsed time. Choose **Cancel** to
 dismiss the pending start while the engine finishes warming. Reloading Home during
 preparation also dismisses the pending start. If startup fails, the
-island offers **Exit and repair** for recognition or translation failures. Other interruptions offer **Exit to Home**. If the capture area leaves no
-room for that button, the overlay closes and the error remains on Home.
+island offers **Exit and repair** for recognition or translation failures. Other interruptions offer **Exit to Home**.
+If the island cannot fit outside the subtitle areas, it moves inside, starting
+at the upper right and avoiding the translation. If the overlay is visible in
+screen captures, text on the island may be read as subtitles.
 
 When translation starts, the island briefly shows the session’s language pair, then
 **Waiting for subtitles…** until the first translation. The compact controls show the language pair, the hardware translating (**NPU accelerated**, **GPU accelerated**, or **Running on CPU**), and the median time for the last five translated lines.
@@ -523,6 +543,9 @@ The current release shows these messages.
 When one translation takes too long or the engine briefly fails, the current
 line stays on screen and the app retries that subtitle while it is still
 visible. Short gaps and successful retries do not show a notice.
+
+**Unreleased · Engine recovery.** If recovery takes more than a second during translation, the
+island shows **Translation engine is recovering…** until the engine recovers or stops.
 
 ## How subtitles are handled
 
@@ -821,6 +844,8 @@ translate** to install and calibrate it, or **Skip and translate** to use the
 installed engine immediately. To revisit the choice, open **Settings → Engine
 and updates → Automatic acceleration**. Compatibility runs translation on CPU.
 The current release pin determines which controls appear.
+
+**Unreleased — acceleration results.** After **Recalibrate** or **Download acceleration** in **Settings → Engine**, **Automatic acceleration** shows the active processor and, when measured, the time for one sample line. If a step fails, the alert offers **Check & Repair**. If you chose **Download and translate**, translation can still start. Select **Stop and repair** to check the component.
 
 **Unreleased — offer after an upgrade.** If an update arrives without the
 optional runtime on a compatible Snapdragon PC, Start offers it once more for

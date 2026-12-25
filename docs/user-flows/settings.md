@@ -56,10 +56,10 @@ flowchart TB
     engine["Settings: Engine"]
     packs["Recognition languages"]
     shortcuts_off["Shortcuts turned off"]
-    shortcut_ignored["The keys are not accepted"]
+    shortcut_ignored["Unsupported shortcut"]
     shortcut_duplicate["Both actions have the same keys"]
     shortcut_taken["Another program uses these keys"]
-    shortcut_lost["A saved shortcut is taken at the start"]
+    shortcut_lost["One shortcut is taken at startup"]
     engine_tested["Test"]
     calibrating["Measuring the speed again"]
     snapdragon["Snapdragon PC without the NPU files"]
@@ -267,19 +267,19 @@ flowchart TB
 | `cloud-connected` | The key works | 密钥可用 | app | Check sends one made-up sentence. The key is kept by Windows, not in the settings file. Each provider has its own key. |
 | `cloud-refused` | The provider refuses | 服务商拒绝了 | app | The message does not say which of the two is wrong. A limit, a bad address and no connection each have their own line. |
 | `shortcuts` | Settings: Shortcuts | 设置：快捷键 | app | They work everywhere in Windows, but not while this Settings window is in front. |
-| `shortcut-new` | A new shortcut | 换好快捷键 | app | It works at once, and Home shows it on the button. |
+| `shortcut-new` | A new shortcut | 换好快捷键 | app | Home shows the new shortcut immediately. Restore defaults resets both combinations if they are available. |
 | `engine` | Settings: Engine | 设置：引擎 | app | Check the engine and the hardware selected by calibration. CPU compatibility mode restarts the engine on the CPU and pauses GPU text detection. |
 | `packs` | Recognition languages | 识别语言 | app | The five packs that can be downloaded. If the current original language still needs one, that pack comes first. |
 | `shortcuts-off` | Shortcuts turned off | 关掉快捷键 | app | Both stop working, and Home no longer shows them. The keys are kept for later. |
-| `shortcut-ignored` | The keys are not accepted | 按的键不算数 | app | The field needs Ctrl or Alt with a letter, a number or F1 to F11. Other keys do nothing, and no message says so. |
+| `shortcut-ignored` | Unsupported shortcut | 不支持的快捷键 | app | The field shows which keys are allowed. The saved shortcut stays unchanged. |
 | `shortcut-duplicate` | Both actions have the same keys | 两个操作用了同一组键 | app | Nothing is saved. The old shortcuts still work. |
-| `shortcut-taken` | Another program uses these keys | 被别的程序占用 | app | The old shortcut stays and works. The message does not name the other program. |
-| `shortcut-lost` | A saved shortcut is taken at the start | 打开时发现快捷键被占 | app | Another program took one of them first, so both stop working. Only this page says why. Home just shows no keys. |
+| `shortcut-taken` | Another program uses these keys | 被别的程序占用 | app | Settings names the combination already in use. The previous shortcut still works. |
+| `shortcut-lost` | One shortcut is taken at startup | 启动时一个快捷键被占用 | app | Settings marks Ctrl+Alt+T as taken. Ctrl+Alt+R still works and can be changed independently. |
 | `engine-tested` | Test | 测试引擎 | app | Translates one sample sentence. The button shows the time for four seconds. If the test fails, a message gives the reason. |
-| `calibrating` | Measuring the speed again | 重新测速 | app | Tries the processor and the graphics card again. There is no Cancel, and no translation can start until it ends. If it fails, the message has a tick too. |
+| `calibrating` | Measuring the speed again | 重新测速 | app | Tries the processor and the graphics card again. There is no Cancel, and no translation can start until it ends. After it, the row says what is in use and the time per line. If it fails, the message says so and offers Check & Repair. |
 | `snapdragon` | Snapdragon PC without the NPU files | 骁龙电脑，还没装加速组件 | app | Only a Snapdragon PC shows the download. Translation works without it. |
 | `snapdragon-download` | Downloading the acceleration files | 下载加速组件 | app | 108 MiB in two files, then a new speed test. There is no Cancel. |
-| `snapdragon-failed` | The acceleration files do not arrive | 加速组件没下成 | app | The message has a tick and does not say that the download failed. The button stays, so the user can try again. |
+| `snapdragon-failed` | The acceleration files do not arrive | 加速组件没下成 | app | The message says that the download failed and offers Check & Repair. The button stays, so the user can try again. |
 | `engine-cpu-locked` | The graphics card is no longer used | 不再用显卡了 | app | The engine failed on the graphics card or the NPU, so it uses the processor until the app is restarted. |
 | `check-repair` | Check & Repair | 检查与修复 | app | Starts to check as soon as it opens. The rest is in the flow Something goes wrong. |
 | `pack-download` | Downloading a pack | 下载识别包 | app | The download goes on when the user leaves the page. Cancel keeps the part that is already here. |

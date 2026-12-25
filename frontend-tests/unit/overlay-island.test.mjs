@@ -16,7 +16,7 @@ it("paints only the latest accepted line after restoring the session", async () 
   const visibility = vi.fn().mockResolvedValue(undefined),
     paint = vi.fn(),
     restore = vi.fn();
-  await listenOverlaySession(events, visibility, paint, restore);
+  await listenOverlaySession(events, visibility, paint, restore, vi.fn());
   const send = (name, payload) => listeners.get(name)({ payload });
   const latest = { sessionId: 3, captureId: 9, displayState: "translated" };
   send("translation-update", { sessionId: 1, captureId: 2 });
@@ -42,6 +42,7 @@ it("replays the latest buffered line of every area, in the order they were sent"
     async () => {},
     paint,
     vi.fn(),
+    vi.fn(),
   );
   const line = (areaId, updateId, sessionId = 4) => ({
     sessionId,
@@ -65,6 +66,7 @@ it("a live visibility change discards buffered lines and overrides replay", asyn
     async () => {},
     paint,
     restore,
+    vi.fn(),
   );
   listeners.get("translation-update")({ payload: { sessionId: 1, captureId: 2 } });
   listeners.get("overlay-visibility")({ payload: false });
@@ -73,4 +75,30 @@ it("a live visibility change discards buffered lines and overrides replay", asyn
   expect(restore).not.toHaveBeenCalled();
   listeners.get("translation-update")({ payload: { sessionId: 2, captureId: 1 } });
   expect(paint).toHaveBeenCalledExactlyOnceWith({ sessionId: 2, captureId: 1 });
+});
+
+it("applies recovery after restoring the session and buffered lines, then accepts live changes", async () => {
+  const listeners = new Map();
+  const restore = vi.fn(),
+    paint = vi.fn(),
+    recovery = vi.fn();
+  await listenOverlaySession(
+    { listen: async (name, listener) => listeners.set(name, listener) },
+    async () => {},
+    paint,
+    restore,
+    recovery,
+  );
+  const send = (name, payload) => listeners.get(name)({ payload });
+  send("engine-recovery", { sessionId: 8, state: "engine_recovery_failed" });
+  send("translation-update", { sessionId: 9, captureId: 1, displayState: "translated" });
+  send("overlay-restored", {
+    event: "overlay-session-started",
+    payload: { sessionId: 9, recovery: "engine_recovering" },
+  });
+  expect(recovery).toHaveBeenCalledExactlyOnceWith({ sessionId: 9, state: "engine_recovering" });
+  expect(restore).toHaveBeenCalledBefore(paint);
+  expect(paint).toHaveBeenCalledBefore(recovery);
+  send("engine-recovery", { sessionId: 9, state: "ready" });
+  expect(recovery).toHaveBeenLastCalledWith({ sessionId: 9, state: "ready" });
 });

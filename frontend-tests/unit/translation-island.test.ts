@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TranslationIsland } from "../../src/scripts/translation-island";
 import { islandTiming, springCurve } from "../../src/scripts/island-motion";
 const session = {
@@ -28,6 +28,69 @@ function started() {
   return island;
 }
 describe("translation island", () => {
+  it("delays recovery once, then clears on readiness or a translated line", () => {
+    vi.useFakeTimers();
+    try {
+      const island = started();
+      const render = vi.fn();
+      const recovering = { sessionId: 1, state: "engine_recovering" } as const;
+      island.engine(recovering, render);
+      vi.advanceTimersByTime(999);
+      expect(island.view(999).kind).toBe("waiting");
+      island.engine(recovering, render);
+      vi.advanceTimersByTime(1);
+      expect(island.view(1000, true).kind).toBe("recovering");
+      expect(render).toHaveBeenCalledTimes(1);
+      island.engine({ sessionId: 1, state: "ready" }, render);
+      expect(island.view(1001).kind).toBe("waiting");
+      island.engine(recovering, render);
+      vi.advanceTimersByTime(1000);
+      island.translation(line(1, 400));
+      expect(island.view(2001).kind).toBe("controls");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the stopped notice until a retry is long enough to show", () => {
+    vi.useFakeTimers();
+    try {
+      const island = started();
+      const render = vi.fn();
+      island.engine({ sessionId: 1, state: "engine_recovery_failed" }, render);
+      island.engine({ sessionId: 1, state: "engine_recovering" }, render);
+      vi.advanceTimersByTime(999);
+      expect(island.view(999).kind).toBe("engineStopped");
+      vi.advanceTimersByTime(1);
+      expect(island.view(1000, true).kind).toBe("recovering");
+      island.engine({ sessionId: 1, state: "ready" }, render);
+      expect(island.view(1001).kind).toBe("waiting");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels a blip and ignores recovery from a replaced session", () => {
+    vi.useFakeTimers();
+    try {
+      const island = started();
+      const render = vi.fn();
+      const recovering = { sessionId: 1, state: "engine_recovering" } as const;
+      island.engine(recovering, render);
+      vi.advanceTimersByTime(500);
+      island.engine({ sessionId: 1, state: "ready" }, render);
+      vi.advanceTimersByTime(1000);
+      expect(island.view(1500).kind).toBe("waiting");
+      island.engine(recovering, render);
+      island.replace({ ...session, sessionId: 2 });
+      island.engine(recovering, render);
+      vi.advanceTimersByTime(1000);
+      expect(render).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows elapsed time until Rust hides the cancelled preparation", () => {
     const island = preparing();
     expect(island.view(3099, true)).toMatchObject({
@@ -42,6 +105,14 @@ describe("translation island", () => {
     island.start(session, 7501);
     expect(island.view(7502).kind).toBe("hidden");
   });
+  it("keeps the replacement session visible when an old preparation arrives", () => {
+    const island = started();
+    island.replace({ ...session, sessionId: 2 });
+    island.prepare("one", 1);
+    island.fail("one", "late");
+    expect(island.view(2).kind).toBe("waiting");
+  });
+
   it("a direct start replaces a pending notice while a stale prepared start cannot", () => {
     const island = preparing();
     island.start({ ...session, requestId: "stale" }, 0);
