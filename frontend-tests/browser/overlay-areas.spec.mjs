@@ -287,6 +287,13 @@ test("the found place can be turned down or drawn by hand instead", async ({ pag
   await expect(outline).toBeHidden();
   await expect(island).toHaveAttribute("data-state", "waiting");
 
+  // Turning the alerts off takes an open question with it.
+  await found(page, THERE, false);
+  await expect(outline).toBeVisible();
+  await page.evaluate(() => window.overlayTest.emit("moved-area-withdrawn"));
+  await expect(outline).toBeHidden();
+  await expect(island).toHaveAttribute("data-state", "waiting");
+
   await found(page, THERE, false);
   const redraw = page.getByRole("button", { name: "Redraw" });
   await redraw.click();

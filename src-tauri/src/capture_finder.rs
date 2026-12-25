@@ -7,7 +7,7 @@
 
 use crate::app_state::AppState;
 use crate::capture::CaptureResult;
-use crate::capture_area_commands::suggest;
+use crate::capture_area_commands::{suggest, withdraw};
 use crate::capture_areas::{AreaSet, AreasSnapshot};
 use crate::capture_lane::{found_any, lost, watch, Lane};
 use crate::capture_motion::Motion;
@@ -82,6 +82,9 @@ impl Finder {
     ) -> Looks {
         let wanted = lock_or_recover(&app.state::<AppState>().config).suggest_new_place;
         let lost = lost(lanes, areas.auto_find, now).filter(|_| wanted);
+        if !wanted && self.seek.asked() {
+            withdraw(app);
+        }
         self.seek.follow(lost, &self.motion, now);
         let seeking = self.seek.watch(now);
         let pace = seeking.unwrap_or_else(|| watch(lanes, areas.full, now));

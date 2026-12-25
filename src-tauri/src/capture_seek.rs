@@ -67,6 +67,11 @@ impl Seek {
         }
     }
 
+    /// Whether the place it found is offered for the area as it is now.
+    pub(crate) fn asked(&self) -> bool {
+        self.asked
+    }
+
     /// Whether the search waits to learn if the film plays.
     pub(crate) fn wants_motion(&self) -> bool {
         self.lost.is_some() && !self.asked

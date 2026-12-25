@@ -120,6 +120,10 @@ fn the_new_place_is_offered_after_three_different_lines_and_once() {
     assert!(!search.seek.wants_motion());
     assert_eq!(search.seek.watch(search.now), None);
     assert_eq!(search.reads(HIGHER, &TALK), None);
+    // The offer stands until there is nothing to look for any more.
+    assert!(search.seek.asked());
+    search.follow(None);
+    assert!(!search.seek.asked());
 }
 
 #[test]

@@ -307,6 +307,7 @@ export async function setupIsland({
     },
     "session-languages-changed": changedLanguages,
     "capture-area-suggestion": (p) => model.suggest(p, performance.now(), p.sessionId),
+    "moved-area-withdrawn": () => model.withdrawMoved(),
     "capture-status": (p) => model.capture(p.isError, p.sessionId, p.faultCode),
     "subtitle-activity": (p) => model.activity(p),
     "translation-interrupted": (p) => {

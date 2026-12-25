@@ -390,6 +390,10 @@ describe("area suggestions and empty states", () => {
     island.suggest(moved, 600_005);
     island.areas(1, true, 600_006, [{ ...area, x: 500 }]);
     expect(island.view(600_006).kind).toBe("controls");
+    island.areas(1, false, 600_007, [{ ...area, x: 500 }]);
+    island.suggest(moved, 600_008);
+    island.withdrawMoved();
+    expect(island.view(600_008).kind).toBe("controls");
   });
 
   it("clears a quiet question only when its own subtitles return", () => {

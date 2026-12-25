@@ -959,7 +959,8 @@ Shared contracts have one owner before parallel decomposition begins:
   the area is edited or finding is turned on. A place that was offered is not
   offered again until the area moves. `suggest_new_place` (default on, Settings →
   Translation → Finding subtitles → Moved subtitle alerts) turns the looks, the
-  scan and the offer off; the session reads it on every tick.
+  scan and the offer off; the session reads it on every tick and takes an open
+  offer back with `moved-area-withdrawn`.
   `redraw` takes the area there, keeps its ID and releases its pin. The next
   line uses `plateInitialPosition`.
   A shared plate stays with the other areas.

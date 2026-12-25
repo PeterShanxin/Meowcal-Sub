@@ -96,6 +96,13 @@ pub(crate) fn suggest(app: &AppHandle, suggestion: AreaSuggestion) {
     }
 }
 
+/// Take back the offer of a new place, once the user turned the alerts off.
+pub(crate) fn withdraw(app: &AppHandle) {
+    if let Err(error) = app.emit_to("overlay", "moved-area-withdrawn", ()) {
+        warn!(%error, "Could not withdraw the area suggestion");
+    }
+}
+
 /// Tell every window what the areas are now.
 pub(crate) fn publish(app: &AppHandle) -> AreasSnapshot {
     let snapshot = lock_or_recover(&app.state::<AppState>().areas).snapshot();

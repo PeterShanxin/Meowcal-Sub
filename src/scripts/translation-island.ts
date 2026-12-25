@@ -95,7 +95,7 @@ export class TranslationIsland {
       this.resumeArea(old.id);
     }
     this.drawn = drawn;
-    if (autoFind && this.suggestion?.value.kind === "movedArea") this.dismissSuggestion();
+    if (autoFind) this.withdrawMoved();
     this.autoFind = autoFind;
     this.emptySince = count === 0 && autoFind ? (this.emptySince ?? now) : undefined;
     if (count === 0 && this.suggestion?.value.kind === "quietArea") this.dismissSuggestion();
@@ -117,6 +117,11 @@ export class TranslationIsland {
     const question = this.suggestion?.value;
     if (question && question.kind !== "repeatedDelete" && question.id === id)
       this.dismissSuggestion();
+  }
+
+  /** Nobody looks for the moved subtitles any more, so their place is not asked about. */
+  withdrawMoved() {
+    if (this.suggestion?.value.kind === "movedArea") this.dismissSuggestion();
   }
 
   dismissSuggestion() {
