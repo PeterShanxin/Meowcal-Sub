@@ -59,14 +59,22 @@ test("select shortcut reaches the island during translation with the pointer out
   expect(await returns(page)).toBe(1);
 });
 
-test("a screen-sized area sends focus straight to the plate when it appears", async ({ page }) => {
+test("a screen-sized area keeps the island and the plate within keyboard reach", async ({
+  page,
+}) => {
   await openOverlay(page, { x: 0, y: 0, ...page.viewportSize() });
-  await select(page);
-  expect(await returns(page)).toBe(1);
   await page.evaluate(() => window.overlayTest.line());
   const plate = page.locator(".subtitle-container.visible");
   await expect(plate).toBeVisible();
+  const pair = page.locator("#island-pair");
+  await expect(pair).toBeVisible();
   await select(page);
+  await expect(pair).toBeFocused();
+  for (const id of ["island-add-area", "settings-button", "exit-translation-button"]) {
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#" + id)).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
   await expect(plate).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect
@@ -82,7 +90,8 @@ test("a screen-sized area sends focus straight to the plate when it appears", as
       timestamp: Date.now(),
     }),
   );
-  await expect.poll(() => returns(page)).toBe(2);
+  await expect(page.locator("#translation-island button:focus")).toBeVisible();
+  expect(await returns(page)).toBe(0);
 });
 
 test("the player gets the focus back only after Escape is released", async ({ page }) => {
