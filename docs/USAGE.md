@@ -657,7 +657,8 @@ island shows **Translation engine is recovering…** until the engine recovers o
 | other windows, minimized or in the tray.                                                              |
 
 **Unreleased.** With automatic checks on, Meowcal Sub checks again after
-24 hours, even in the tray. If the PC was asleep, it checks after waking.
+24 hours, even in the tray. If the PC was asleep, it checks after waking. If the
+network is not ready yet, it tries again shortly.
 About remembers an available update across restarts. **Download and install**
 checks again before downloading a remembered update. Turning automatic checks
 off keeps the update visible.

@@ -346,6 +346,17 @@ function updateFailure(status: Extract<UpdateStatus, { kind: "error" }>): Update
 
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /**
+ * Waits after automatic checks that no source answered. A PC that just woke
+ * often has no network yet, so the first is shorter than the native tick. The
+ * last one repeats, so a source that stays away is not asked every minute.
+ */
+const UPDATE_RETRY_DELAYS_MS = [30, 5 * 60, 15 * 60, 60 * 60].map((s) => s * 1000);
+
+export function updateRetryDelayMs(failures: number): number {
+  return UPDATE_RETRY_DELAYS_MS[Math.min(failures, UPDATE_RETRY_DELAYS_MS.length) - 1];
+}
+
+/**
  * Each update source (GitHub, then the release mirror when GitHub fails) gets
  * this long to answer. The whole check gets both, plus a little for the IPC
  * round trips, so the mirror is still asked when GitHub hangs instead of

@@ -755,8 +755,10 @@ Shared contracts have one owner before parallel decomposition begins:
   `package.json` and `src-tauri/Cargo.toml` are synchronized mirrors.
 - Update checks: After setup, Home checks eligibility after two seconds and on
   each native `update-check-tick` from `main.rs` (once a minute, including in
-  the tray). The first tick after sleep uses wall time. A completed check,
-  including a manual or failed check, starts the next 24-hour wait.
+  the tray). The first tick after sleep uses wall time. A check that a
+  source answered, also a manual one, starts the next 24-hour wait. An automatic
+  check that no source answered is tried again after 30 seconds, then 5, 15 and
+  60 minutes, and every hour after that until one answers.
   Turning checks off cancels the automatic request and discards late results.
   Checks never replace a live offer, an installation or a failed install.
   A later check that succeeds replaces a failed one.

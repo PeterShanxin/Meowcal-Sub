@@ -12,6 +12,7 @@ import {
   NO_DOWNLOAD,
   type DownloadProgress,
   shouldCheckForUpdatesAutomatically,
+  updateRetryDelayMs,
   UPDATE_CHECK_TIMEOUT_MS,
   type AutoUpdateCheckSettings,
   type UpdateCheckIntent,
@@ -30,6 +31,7 @@ interface ActiveCheck {
   startedAt: number;
   expired: boolean;
   cancelled: boolean;
+  answered: boolean;
   promise: Promise<void>;
   cancel(): void;
 }
@@ -47,12 +49,14 @@ export class UpdateController {
   private applying = false;
   private restartPending = false;
   private installAttempt = 0;
+  /** Automatic checks in a row that no source answered, and when the last one ended. */
+  private unanswered = { count: 0, atMs: 0 };
   /** How much of the pending update an interrupted download holds. */
   private heldPercent: number | null = null;
 
   constructor(
     private readonly publish: (patch: Partial<UiSnapshot>) => void,
-    private readonly completed?: () => void,
+    private readonly answered?: () => void,
   ) {}
 
   private static message(error: unknown): string {
@@ -113,6 +117,7 @@ export class UpdateController {
       startedAt: performance.now(),
       expired: false,
       cancelled: false,
+      answered: false,
       promise: Promise.resolve(),
       cancel: () => {},
     };
@@ -159,6 +164,7 @@ export class UpdateController {
         this.close(update);
         throw new UpdateCheckCancelled();
       }
+      attempt.answered = true;
       this.failed = false;
       this.replacePending(update);
       this.remembered = false;
@@ -190,7 +196,7 @@ export class UpdateController {
     } finally {
       clearTimeout(timer);
       if (this.inFlightCheck === attempt) this.inFlightCheck = null;
-      if (!attempt.cancelled) this.completed?.();
+      if (attempt.answered) this.answered?.();
     }
   }
 
@@ -230,6 +236,9 @@ export class UpdateController {
     )
       return null;
     if (!shouldCheckForUpdatesAutomatically(settings, clock())) return null;
+    const { count, atMs } = this.unanswered;
+    const waited = clock() - atMs;
+    if (count > 0 && waited >= 0 && waited < updateRetryDelayMs(count)) return null;
     return this.runAutomatic(clock);
   }
 
@@ -237,7 +246,10 @@ export class UpdateController {
     const checking = this.check("automatic");
     const attempt = this.inFlightCheck;
     await checking;
-    return this.disposed || !attempt || attempt.cancelled ? null : clock();
+    if (this.disposed || !attempt || attempt.cancelled) return null;
+    const count = attempt.answered ? 0 : this.unanswered.count + 1;
+    this.unanswered = { count, atMs: clock() };
+    return attempt.answered ? clock() : null;
   }
 
   /** The Store installs its own updates, and a portable copy downloads its ZIP in the browser. */
