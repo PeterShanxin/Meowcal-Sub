@@ -21,6 +21,8 @@ import "./language-pair-picker";
 import "./usage-statistics";
 import { SETUP_DONE_KEY } from "./setup-plan";
 import { acknowledgeCaptureBorderHint, showsCaptureBorderHint } from "./capture-border-hint";
+import { renderSettingsRecovery } from "./settings-recovery";
+import { pendingSettingsRecovery } from "./settings-recovery-state";
 import type { LanguageSide } from "./language-search";
 
 export function renderToastMessage(text: string, snapshot: UiSnapshot) {
@@ -41,6 +43,7 @@ interface HomeActions {
   onInstallReader(): void;
   onDismissReader(): void;
   onHintAcknowledged(): void;
+  onError(error: string): void;
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
@@ -158,6 +161,7 @@ export function renderHome(
   return html`
     <main class="screen home-screen" aria-labelledby="home-title" ?inert=${selecting}>
       <div class="home-content">
+        ${renderSettingsRecovery(snapshot, actions.onHintAcknowledged, actions.onError)}
         <div class="home-title">
           <h1
             id="home-title"
@@ -288,6 +292,7 @@ export function renderHome(
         ${
           presentation.action === "start" &&
           snapshot.busy === "idle" &&
+          !pendingSettingsRecovery(snapshot) &&
           snapshot.settingsRead === "ready" &&
           localStorage.getItem(SETUP_DONE_KEY) === "true"
             ? html`<meowcal-usage surface="home"></meowcal-usage>`

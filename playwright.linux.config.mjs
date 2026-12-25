@@ -38,6 +38,7 @@ export default defineConfig({
     "browser/update-bridge.spec.mjs",
     "browser/selector.spec.mjs",
     "browser/session-flow.spec.mjs",
+    "browser/settings-recovery.spec.mjs",
     "browser/setup-failure.spec.mjs",
     "browser/subtitle-style.spec.mjs",
   ],

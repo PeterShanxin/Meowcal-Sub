@@ -1,4 +1,5 @@
 import type { UiSnapshot } from "./contracts";
+import { pendingSettingsRecovery } from "./settings-recovery-state";
 import { SETUP_DONE_KEY } from "./setup-plan";
 
 export type TourName = "find" | "areas";
@@ -23,8 +24,8 @@ export function tourSeen(name: TourName): boolean {
 /**
  * The tour Home opens by itself, if one has not been seen yet. The tours are
  * about a session's areas, so they wait until one has shown a translation and
- * Home is idle, in this run or a later one. A session, a pending operation or
- * an error owns the user's attention.
+ * Home is idle, in this run or a later one. A session, a pending operation, an
+ * error or recovered settings own the user's attention.
  */
 export function dueTour(snapshot: UiSnapshot): TourName | null {
   const idle =
@@ -32,6 +33,7 @@ export function dueTour(snapshot: UiSnapshot): TourName | null {
     snapshot.settingsRead === "ready" &&
     !snapshot.running &&
     !snapshot.error &&
+    !pendingSettingsRecovery(snapshot) &&
     snapshot.busy === "idle" &&
     localStorage.getItem(SETUP_DONE_KEY) === "true" &&
     localStorage.getItem(TRANSLATED_KEY) === "1";

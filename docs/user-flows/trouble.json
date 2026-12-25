@@ -504,10 +504,10 @@
         "zh": "设置文件坏了，自动换回备份"
       },
       "note": {
-        "en": "The app puts back its last good copy and keeps the damaged file beside it. If there is no good copy, the settings return to their defaults. The app says nothing in either case.",
-        "zh": "应用换回最近一份好的备份，坏文件留在旁边。没有好的备份，就全部恢复默认。两种情况都没有提示。"
+        "en": "The app puts back its last good copy and keeps the damaged file beside it. If there is no good copy, the settings return to their defaults. Home says once what happened and offers to show the damaged file.",
+        "zh": "应用换回最近一份好的备份，坏文件留在旁边。没有好的备份，就全部恢复默认。首页会提示一次，并可查看损坏文件。"
       },
-      "code": ["src-tauri/src/config_store.rs"]
+      "code": ["src-tauri/src/config_store.rs", "src/ui/settings-recovery.ts"]
     },
     {
       "id": "settings-unsaved",

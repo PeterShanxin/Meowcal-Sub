@@ -29,7 +29,6 @@ use crate::config_store::{backup_path, read_from, sibling, LoadOutcome};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 /// Where this session's config came from.
@@ -41,6 +40,9 @@ pub enum Provenance {
     /// Reconstructed from a backup or from defaults. Usable for the session, but
     /// not evidence of what the user's settings actually are.
     Fallback,
+    /// Defaults, while a settings file that could not be read is still there.
+    /// It may hold the real settings, so nothing is saved.
+    Undecided,
 }
 
 /// Set once per launch by `config_store::load_and_report`, whether the app or
@@ -51,18 +53,14 @@ pub enum Provenance {
 /// through all of them would put the guard's correctness in the hands of each
 /// caller. There is exactly one config per process, so there is exactly one
 /// answer.
-static SESSION_PROVENANCE_IS_FALLBACK: AtomicBool = AtomicBool::new(false);
+static SESSION_PROVENANCE: Mutex<Provenance> = Mutex::new(Provenance::Authoritative);
 
 pub fn remember_provenance(provenance: Provenance) {
-    SESSION_PROVENANCE_IS_FALLBACK.store(provenance == Provenance::Fallback, Ordering::SeqCst);
+    *crate::sync_utils::lock_or_recover(&SESSION_PROVENANCE) = provenance;
 }
 
 pub fn session_provenance() -> Provenance {
-    if SESSION_PROVENANCE_IS_FALLBACK.load(Ordering::SeqCst) {
-        Provenance::Fallback
-    } else {
-        Provenance::Authoritative
-    }
+    *crate::sync_utils::lock_or_recover(&SESSION_PROVENANCE)
 }
 
 /// The exact bytes this process last wrote to each config path.
@@ -149,6 +147,13 @@ pub fn save_or_warn(app: &tauri::AppHandle, config: &AppConfig, what: &str) {
 
 /// The whole save decision, on a path so it can be tested without a Tauri app.
 pub fn save_to(path: &Path, config: &AppConfig, provenance: Provenance) -> Result<(), String> {
+    if provenance == Provenance::Undecided {
+        return Err(
+            "the saved settings could not be read at startup, so the defaults of this \
+             session were not written over them"
+                .to_string(),
+        );
+    }
     let on_disk = read_from(path);
 
     // A file we could not read is not a file we may replace. Its bytes may be

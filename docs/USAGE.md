@@ -452,6 +452,18 @@ to find `config.json` and its backup, `config.bak.json`. If you redirected
 the folder or either file to another drive, check that the drive is available
 and the destination is writable before retrying.
 
+**Unreleased — recovered settings.** If the app could not read `config.json` at
+startup, Home says so once, with the date of the copy it uses:
+
+- A damaged file: the app restores the copy and keeps the damaged file as
+  `config.corrupt.json`. **Show the damaged file** opens its folder.
+- A file that cannot be opened, for example because another program is using it:
+  the file stays unchanged and this run saves no settings. Choose **Reopen
+  Meowcal** to try again. The Microsoft Store and portable versions show **Quit
+  Meowcal** instead; open the app again yourself.
+- A damaged file and no usable copy: the app starts with its default settings.
+  **Set up again** opens Setup.
+
 Settings can be edited once the saved
 profile loads. If reading fails, choose **Try again** to recover the saved
 languages, subtitle style, and other preferences before editing.

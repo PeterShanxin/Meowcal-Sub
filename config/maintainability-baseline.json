@@ -45,6 +45,7 @@
     "src/ui/setup-lines.ts",
     "src/ui/setup-overall.ts",
     "src/ui/setup-progress.ts",
+    "src/ui/settings-recovery-state.ts",
     "src/ui/setup-plan.ts",
     "src/ui/update-controller.ts",
     "src/ui/update-lookup.ts",
