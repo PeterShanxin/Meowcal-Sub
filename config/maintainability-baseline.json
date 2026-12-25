@@ -78,6 +78,7 @@
     "src/scripts/subtitle-announcer.ts",
     "src/ui/subtitle-text.ts",
     "src/scripts/island-motion.ts",
+    "src/scripts/island-recovery.ts",
     "src/ui/translation-preparation.ts",
     "src/ui/session-status-controller.ts",
     "src/i18n/index.ts",

@@ -930,6 +930,84 @@ for (const failed of [false, true]) {
   );
 }
 
+test("recovery without a subtitle announces once and gives way to repair", async ({ page }) => {
+  await page.clock.install();
+  await openOverlay(page);
+  await page.clock.fastForward(3000);
+  const island = page.locator("#translation-island");
+  const message = island
+    .getByRole("status")
+    .filter({ hasText: "Translation engine is recovering…" });
+  await page.evaluate(() => {
+    const status = document.querySelector(".island-message");
+    window.announcements = [];
+    new MutationObserver(() => window.announcements.push(status.textContent)).observe(status, {
+      childList: true,
+    });
+    window.overlayTest.emit("engine-recovery", { sessionId: 1, state: "engine_recovering" });
+  });
+  await page.clock.runFor(1100);
+  await expect(message).toBeVisible();
+  await page.evaluate(() => {
+    window.overlayTest.emit("engine-recovery", { sessionId: 1, state: "engine_recovering" });
+    window.overlayTest.emit("subtitle-activity", { sessionId: 1, captureId: 1, state: "waiting" });
+  });
+  await page.clock.runFor(1100);
+  expect(await page.evaluate(() => window.announcements)).toEqual([
+    "Translation engine is recovering…",
+  ]);
+  await page.evaluate(() =>
+    window.overlayTest.emit("engine-recovery", { sessionId: 1, state: "engine_recovery_failed" }),
+  );
+  await expect(message).toHaveCount(0);
+  await expect(island.getByRole("alert")).toHaveText("Translation engine stopped.");
+  await expect(island.getByRole("button", { name: "Exit and repair" })).toBeVisible();
+});
+
+for (const [recovery, expected] of [
+  ["engine_recovering", "recovering"],
+  ["engine_recovery_failed", "engineStopped"],
+  [undefined, "waiting"],
+]) {
+  test(`reload restores the current engine status (${expected}) without a cue`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await openOverlay(page);
+    await page.evaluate((recovery) => {
+      sessionStorage.setItem(
+        "overlayReplay",
+        JSON.stringify({
+          snapshot: {
+            event: "overlay-session-started",
+            payload: {
+              sessionId: 9,
+              sourceLanguage: "ja-JP",
+              targetLanguage: "zh-CN",
+              ocrEngine: "ppOcrV6",
+              recovery,
+            },
+            areas: window.overlayTest.snapshot,
+          },
+        }),
+      );
+    }, recovery);
+    await page.reload();
+    const island = page.locator("#translation-island");
+    await expect(island).toBeVisible();
+    await page.evaluate(() => {
+      window.overlayTest.emit("engine-recovery", { sessionId: 8, state: "engine_recovery_failed" });
+      window.overlayTest.emit("engine-recovery", { sessionId: 8, state: "ready" });
+    });
+    if (expected === "recovering") {
+      await page.clock.runFor(500);
+      expect(await island.getAttribute("data-state")).toBe("started");
+    }
+    await page.clock.runFor(2600);
+    expect(await island.getAttribute("data-state")).toBe(expected);
+  });
+}
+
 test("screen change explains the stop over the film", async ({ page }) => {
   await openOverlay(page, undefined, "zh-CN");
   await page.evaluate(() => window.overlayTest.line());

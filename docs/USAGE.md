@@ -540,6 +540,9 @@ When one translation takes too long or the engine briefly fails, the current
 line stays on screen and the app retries that subtitle while it is still
 visible. Short gaps and successful retries do not show a notice.
 
+**Unreleased · Engine recovery.** If recovery takes more than a second during translation, the
+island shows **Translation engine is recovering…** until the engine recovers or stops.
+
 ## How subtitles are handled
 
 - **Order.** Each subtitle is translated once and shown in the order it

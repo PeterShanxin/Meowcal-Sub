@@ -787,9 +787,16 @@ Shared contracts have one owner before parallel decomposition begins:
   own reader can see the island when the overlay is included in screen capture.
   After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
   of the current region and face under the same lock, including the session ID
-  and languages for a running capture. A page that already received live visibility
+  and languages for a running capture. For a current session the snapshot also
+  includes an active or failed engine recovery, never `ready`. The island applies
+  it after restoring the session and buffered lines, with the usual one-second
+  delay for active recovery. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
+- During a session, `engine-recovery` sends the overlay the session ID and
+  `engine_recovering`, `ready`, or `engine_recovery_failed` independently of cues.
+  The island waits one second before showing recovery. Success clears the
+  notice and failure replaces it with the stopped state. Subtitle expiry is unchanged.
 - Running language changes: the compact and waiting faces open the island picker. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's

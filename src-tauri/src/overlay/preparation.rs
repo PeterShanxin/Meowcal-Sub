@@ -6,7 +6,7 @@ use crate::capture_target::{CaptureMonitor, CaptureSelection, StartAreas, Target
 use crate::display_session;
 use crate::pipeline_session::PipelineClock;
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::future::Future;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -127,21 +127,6 @@ impl Preparation {
                 self.publish_failure(overlay, id, &message);
                 Err(message.into())
             }
-        }
-    }
-
-    fn face(&self) -> Option<(&'static str, Value)> {
-        match self {
-            Self::Warming { id, since, .. } => Some((
-                "overlay-preparing",
-                json!({"requestId": id, "elapsedMs": since.elapsed().as_millis() as u64}),
-            )),
-            Self::Failed { id, message, .. } => Some((
-                "overlay-preparation-failed",
-                json!({"requestId": id, "message": message}),
-            )),
-            Self::Running(session) => Some(("overlay-session-started", json!(session.info()))),
-            _ => None,
         }
     }
 

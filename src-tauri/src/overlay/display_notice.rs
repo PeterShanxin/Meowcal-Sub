@@ -78,7 +78,9 @@ mod tests {
         assert!(!owns_notice(&state, &pending, id));
         assert!(state.lose_capture_display(id));
         assert!(owns_notice(&state, &pending, id));
-        assert!(pending.replay(&state).is_none());
+        assert!(pending
+            .replay(&state, crate::core_client::RecoveryStatus::Ready)
+            .is_none());
         assert!(!owns_notice(&state, &Preparation::Idle, id));
         assert!(!owns_notice(
             &state,

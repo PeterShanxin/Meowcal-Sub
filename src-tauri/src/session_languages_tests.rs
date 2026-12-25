@@ -85,7 +85,9 @@ async fn reload_after_a_failed_language_save_replays_the_interrupted_session() {
     drop(pending);
 
     let pending = state.session_lifecycle.control.lock().await;
-    let snapshot = pending.replay(&state).unwrap();
+    let snapshot = pending
+        .replay(&state, crate::core_client::RecoveryStatus::Ready)
+        .unwrap();
     assert_eq!(snapshot["event"], "overlay-session-started");
     assert_eq!(snapshot["payload"]["sessionId"], id);
     assert_eq!(snapshot["interrupted"], true);
