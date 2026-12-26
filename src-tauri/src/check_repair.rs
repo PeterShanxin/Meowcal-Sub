@@ -74,7 +74,8 @@ async fn restore_core(app: &AppHandle, progress: core_client::Progress) -> Resul
 pub async fn wizard_restore_core(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let _maintenance = state
         .session_lifecycle
-        .try_lock_for_maintenance(|| state.is_translation_running())?;
+        .try_lock_for_maintenance(|| state.is_translation_running())
+        .map_err(|reason| format!("CORE_INSTALL_BUSY: {reason}"))?;
     state.startup_gate.wait_until_ready().await?;
     let window = app.clone();
     let progress = Arc::new(move |line: String| {

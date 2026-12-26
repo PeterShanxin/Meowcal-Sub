@@ -58,7 +58,7 @@ impl Folder {
     }
 
     fn check(&self) -> Result<(), String> {
-        core_client::validate_reviewed_resource(&self.0.join(PROGRAM), &hash(NEW), &hash(LICENSE))
+        reviewed(&self.0.join(PROGRAM))
     }
 
     fn repair(&self) {
@@ -190,14 +190,15 @@ fn a_failed_write_keeps_the_cause_that_windows_gave() {
 #[test]
 fn the_archive_is_the_pinned_release_on_github_and_on_the_mirror() {
     let (archive, [github, mirror]) = release().unwrap();
+    let lock: serde_json::Value = serde_json::from_str(LOCK).unwrap();
     assert_eq!(archive.sha256.len(), 64);
     assert_eq!(github.host_str(), Some("github.com"));
     assert!(github.path().ends_with(&archive.asset));
     assert_eq!(
         mirror.as_str(),
         format!(
-            "https://dl.shanxin.dev/meowcal-sub/v{}/{}",
-            env!("CARGO_PKG_VERSION"),
+            "https://dl.shanxin.dev/meowcal-sub/core/v{}/{}",
+            lock["coreVersion"].as_str().unwrap(),
             archive.asset
         )
     );
@@ -221,6 +222,62 @@ fn source(status: &'static str, body: Vec<u8>) -> Url {
         }
     });
     url.parse().unwrap()
+}
+
+/// One press on Check & Repair, with these sources in place of the published ones.
+async fn press(
+    folder: &Folder,
+    sources: &[Url],
+    store: &Mutex<Option<Kept>>,
+    verify: fn(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    let program = folder.0.join(PROGRAM);
+    let sha256 = hash(&archive());
+    put_back(program, sources, &sha256, Arc::new(|_| {}), store, verify).await
+}
+
+fn reviewed(program: &Path) -> Result<(), String> {
+    core_client::validate_reviewed_resource(program, &hash(NEW), &hash(LICENSE))
+}
+
+#[tokio::test]
+async fn a_failed_download_leaves_no_trace_and_the_next_try_repairs() {
+    let folder = Folder::new();
+    folder.write(PROGRAM, b"the old program");
+    let store = Mutex::new(None);
+    let offline = [source("404 Not Found", Vec::new())];
+    let error = press(&folder, &offline, &store, reviewed)
+        .await
+        .unwrap_err();
+    assert!(error.starts_with("ENGINE_DOWNLOAD_HTTP"), "{error}");
+    assert!(!folder.0.join(STAGING).exists());
+    assert_eq!(
+        std::fs::read(folder.0.join(PROGRAM)).unwrap(),
+        b"the old program"
+    );
+
+    let online = [source("200 OK", archive())];
+    press(&folder, &online, &store, reviewed).await.unwrap();
+    folder.check().unwrap();
+    assert!(store.lock().unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_program_that_is_taken_away_again_is_put_back_without_another_download() {
+    let folder = Folder::new();
+    folder.write(PROGRAM, b"the old program");
+    let store = Mutex::new(None);
+    let removed = |program: &Path| {
+        std::fs::remove_file(program).unwrap();
+        reviewed(program)
+    };
+    let online = [source("200 OK", archive())];
+    let error = press(&folder, &online, &store, removed).await.unwrap_err();
+    assert!(error.starts_with("CORE_PROGRAM_REMOVED"), "{error}");
+
+    press(&folder, &[], &store, reviewed).await.unwrap();
+    folder.check().unwrap();
+    assert!(store.lock().unwrap().is_none());
 }
 
 async fn fetch(sources: &[Url]) -> (Result<Vec<u8>, String>, Vec<String>) {

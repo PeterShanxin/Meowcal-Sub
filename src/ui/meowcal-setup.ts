@@ -146,9 +146,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
       console.warn("[Meowcal] setup settings unavailable", error);
       const message = errorMessage(error);
       this.coreMissing ||= needsProgram(message);
-      ({ error: this.error, supportCode: this.supportCode } = this.coreMissing
-        ? { error: message, supportCode: setupFailureCode(message) }
-        : loadFailure(message));
+      Object.assign(this, loadFailure(message, this.coreMissing));
     } finally {
       this.loading = false;
     }
@@ -233,6 +231,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
     this.stage = "";
     this.copyState = "idle";
     try {
+      if (this.coreMissing) await this.repairCore();
       await this.saveLanguages();
       const pending = this.items.find(
         ({ id, reader }) => !reader && !["done", "skipped"].includes(this.rows[id].state),
@@ -296,6 +295,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
   private fail(error: string): void {
     this.working = false;
     this.supportCode = setupFailureCode(error, this.stage);
+    this.coreMissing ||= needsProgram(error);
     if (needsEngineInstall(this.supportCode)) this.engineInstalled = false;
     this.rows = failRows(this.rows, this.stage !== "");
     this.error = error || this.supportCode;
@@ -370,6 +370,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
         if (!this.askFor(".model-consent input")) void this.beginInstall();
       },
       retry: () => void this.runInstall(),
+      linkFailed: () => Object.assign(this, { error: "Could not open the link.", supportCode: "" }),
       skipReader: (id: ItemId) => this.skipReader(id),
       copyDetails: () => void this.copyDetails(),
       next: () => this.go(1),

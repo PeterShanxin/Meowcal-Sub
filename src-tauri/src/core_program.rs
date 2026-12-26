@@ -32,13 +32,23 @@ const STAGING: &str = ".repair";
 /// More than the unpacked files of either architecture need.
 const STAGING_BYTES: u64 = 256 * 1024 * 1024;
 
-/// What a failed download left for the next try in this run.
-static KEPT: Mutex<Option<Partial>> = Mutex::new(None);
+/// What a failed try leaves for the next one in this run, so that nothing is
+/// downloaded twice.
+#[derive(Default)]
+struct Kept {
+    partial: Partial,
+    /// The verified archive, when only putting its files in place failed.
+    archive: Option<Vec<u8>>,
+}
+
+static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Lock {
     repository: String,
     tag: String,
+    core_version: String,
     architectures: std::collections::HashMap<String, Archive>,
 }
 
@@ -69,9 +79,9 @@ fn release() -> Result<(Archive, [Url; 2]), String> {
         lock.repository, lock.tag, archive.asset
     ))?;
     let mirror = url(format!(
-        "{}/v{}/{}",
+        "{}/core/v{}/{}",
         crate::update_mirror::MIRROR_BASE_URL,
-        env!("CARGO_PKG_VERSION"),
+        lock.core_version,
         archive.asset
     ))?;
     Ok((archive, [github, mirror]))
@@ -97,6 +107,28 @@ pub async fn restore(program: PathBuf, progress: Progress) -> Result<bool, Strin
     if cfg!(feature = "store") {
         return Err(format!("CORE_PROGRAM_PACKAGED: {reason}"));
     }
+    let (archive, sources) = release()?;
+    put_back(
+        program,
+        &sources,
+        &archive.sha256,
+        progress,
+        &KEPT,
+        core_client::verify_program,
+    )
+    .await?;
+    tracing::info!("The app's own Core was replaced");
+    Ok(true)
+}
+
+async fn put_back(
+    program: PathBuf,
+    sources: &[Url],
+    sha256: &str,
+    progress: Progress,
+    store: &Mutex<Option<Kept>>,
+    verify: impl FnOnce(&Path) -> Result<(), String> + Send + 'static,
+) -> Result<(), String> {
     progress("Repair: program".into());
     let folder = program
         .parent()
@@ -104,22 +136,30 @@ pub async fn restore(program: PathBuf, progress: Progress) -> Result<bool, Strin
         .to_path_buf();
     let reserved = folder.clone();
     blocking(move || reserve(&reserved)).await?;
-    let (archive, sources) = release()?;
-    let mut partial = lock_or_recover(&KEPT).take().unwrap_or_default();
-    let downloaded = download(&sources, &archive.sha256, &mut partial, &progress).await;
-    let bytes = downloaded.inspect_err(|_| *lock_or_recover(&KEPT) = Some(partial))?;
-    blocking(move || {
+    let mut kept = lock_or_recover(store).take().unwrap_or_default();
+    let bytes = match kept.archive.take() {
+        Some(bytes) => bytes,
+        None => download(sources, sha256, &mut kept.partial, &progress)
+            .await
+            .inspect_err(|_| *lock_or_recover(store) = Some(kept))?,
+    };
+    let (bytes, placed) = blocking(move || {
         core_client::restart_owned();
-        let replaced = replace(&folder, &bytes);
+        let placed = replace(&folder, &bytes);
         discard_leftovers(&program);
-        replaced?;
         // Security software can take the new file away as it did the old one.
-        core_client::verify_program(&program)
-            .map_err(|reason| format!("CORE_PROGRAM_REMOVED: {reason}"))
+        let placed = placed.and_then(|()| {
+            verify(&program).map_err(|reason| format!("CORE_PROGRAM_REMOVED: {reason}"))
+        });
+        Ok((bytes, placed))
     })
     .await?;
-    tracing::info!("The app's own Core was replaced");
-    Ok(true)
+    placed.inspect_err(|_| {
+        *lock_or_recover(store) = Some(Kept {
+            archive: Some(bytes),
+            ..Kept::default()
+        });
+    })
 }
 
 /// Removes what a replacement left beside `program`: a file that was still
@@ -146,8 +186,8 @@ fn reserve(folder: &Path) -> Result<(), String> {
         .and_then(|()| std::fs::File::create(&room))
         .and_then(|file| file.set_len(STAGING_BYTES));
     let _ = std::fs::remove_file(&room);
+    let _ = std::fs::remove_dir(&staging);
     made.map_err(|error| {
-        let _ = std::fs::remove_dir(&staging);
         if error.kind() == io::ErrorKind::PermissionDenied {
             format!("CORE_PROGRAM_READ_ONLY: {error}")
         } else {

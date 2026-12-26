@@ -109,12 +109,13 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/contents/config/meowcal-core.lock.json?ref=$tag" \
             -H 'Accept: application/vnd.github.raw+json' > core-lock.json
           core_tag=$(jq -r .tag core-lock.json)
-          node scripts/release-mirror.mjs core --input core-lock.json --output core-sums.txt
+          mkdir mirror-core
+          node scripts/release-mirror.mjs core --input core-lock.json --output mirror-core/SHA256SUMS.txt
           while read -r _ name; do
-            gh release download "$core_tag" --repo "$GITHUB_REPOSITORY" --dir mirror-assets --pattern "$name"
-          done < core-sums.txt
-          (cd mirror-assets && sha256sum --check --strict ../core-sums.txt)
-          cat core-sums.txt >> mirror-assets/SHA256SUMS.txt
+            gh release download "$core_tag" --repo "$GITHUB_REPOSITORY" --dir mirror-core --pattern "$name"
+          done < mirror-core/SHA256SUMS.txt
+          (cd mirror-core && sha256sum --check --strict SHA256SUMS.txt)
+          echo "core_version=$(jq -r .coreVersion core-lock.json)" >> "$GITHUB_OUTPUT"
 
           node scripts/release-mirror.mjs manifest --version "$version" \
             --repo "$GITHUB_REPOSITORY" --input mirror-assets/latest.json \
@@ -143,6 +144,7 @@ jobs:
           R2_ACCOUNT_ID: ${{ vars.RELEASE_MIRROR_R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ vars.RELEASE_MIRROR_R2_BUCKET }}
           VERSION: ${{ steps.release.outputs.version }}
+          CORE_VERSION: ${{ steps.release.outputs.core_version }}
           IS_LATEST: ${{ steps.release.outputs.latest == 'true' }}
           KEY_PREFIX: ${{ steps.release.outputs.key_prefix }}
         run: |
@@ -153,6 +155,8 @@ jobs:
           # Versioned files never change once published, so they cache forever.
           aws s3 cp mirror-assets "$root/v$VERSION/" --recursive --endpoint-url "$endpoint" \
             --cache-control 'public, max-age=31536000, immutable' --only-show-errors
+          aws s3 cp mirror-core "$root/core/v$CORE_VERSION/" --recursive --endpoint-url "$endpoint" \
+            --cache-control 'public, max-age=31536000, immutable' --only-show-errors
 
           if [ "$IS_LATEST" != true ]; then
             exit 0
@@ -161,18 +165,24 @@ jobs:
           aws s3 cp mirror-latest.json "$root/latest.json" --endpoint-url "$endpoint" \
             --content-type application/json --cache-control 'public, max-age=60' --only-show-errors
 
-          # Keep the newest three versions; R2's free tier is 10 GB.
-          aws s3 ls "$root/" --endpoint-url "$endpoint" | awk '$1 == "PRE" { print $2 }' |
-            node scripts/release-mirror.mjs prune --keep 3 --current "$VERSION" > mirror-prune.txt
-          while read -r folder; do
-            echo "Removing $folder from the mirror."
-            aws s3 rm "$root/$folder/" --recursive --endpoint-url "$endpoint" --only-show-errors
-          done < mirror-prune.txt
+          prune() {
+            aws s3 ls "$1/" --endpoint-url "$endpoint" | awk '$1 == "PRE" { print $2 }' |
+              node scripts/release-mirror.mjs prune --keep "$2" --current "$3" > mirror-prune.txt
+            while read -r folder; do
+              echo "Removing $1/$folder."
+              aws s3 rm "$1/$folder/" --recursive --endpoint-url "$endpoint" --only-show-errors
+            done < mirror-prune.txt
+          }
+          # R2's free tier is 10 GB. An installed app repairs itself long after its
+          # own release has left the mirror, so the smaller Core archives stay longer.
+          prune "$root" 3 "$VERSION"
+          prune "$root/core" 10 "$CORE_VERSION"
 
       - name: Check the mirror serves the release
         if: steps.activation.outputs.active == 'true' && steps.release.outputs.latest == 'true'
         env:
           VERSION: ${{ steps.release.outputs.version }}
+          CORE_VERSION: ${{ steps.release.outputs.core_version }}
           BASE_URL: ${{ steps.release.outputs.base_url }}
         run: |
           set -euo pipefail
@@ -183,6 +193,6 @@ jobs:
             exit 1
           fi
           for url in $(jq -r '.platforms[].url' <<< "$manifest") \
-            $(awk -v base="$BASE_URL/v$VERSION/" '{ print base $2 }' core-sums.txt); do
+            $(awk -v base="$BASE_URL/core/v$CORE_VERSION/" '{ print base $2 }' mirror-core/SHA256SUMS.txt); do
             curl --fail --silent --show-error --head --retry 5 --retry-all-errors "$url" > /dev/null
           done

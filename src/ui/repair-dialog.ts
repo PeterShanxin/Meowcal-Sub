@@ -1,7 +1,8 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { getLocale, t } from "../i18n";
+import { t } from "../i18n";
 import { requestAutomaticProfile, type AutomaticStatus } from "./automatic-profile";
+import { appFilesButton } from "./app-files";
 import type { UiSnapshot } from "./contracts";
 import {
   initialRepairProgress,
@@ -41,10 +42,6 @@ const outcomes = {
   failed: "Check failed",
   unchecked: "Could not check",
 } as const;
-
-/** The installer keeps the settings and the model that are already on this PC. */
-const downloadPage = () =>
-  `https://meowcal.shanxin.dev/${getLocale() === "zh-CN" ? "zh-CN/" : ""}#download`;
 
 @customElement("meowcal-repair")
 export class RepairDialog extends LitElement {
@@ -177,15 +174,6 @@ export class RepairDialog extends LitElement {
     return failures.length ? repairStep(failures as RepairFailure[], context) : null;
   }
 
-  private async openLink(link: "download" | "windowsSettings") {
-    try {
-      if (link === "windowsSettings") await window.TauriBridge.invoke("open_store_repair");
-      else await window.TauriBridge.invoke("plugin:opener|open_url", { url: downloadPage() });
-    } catch {
-      this.error = t("Could not open the link.");
-    }
-  }
-
   private reportProblem(code: string) {
     this.querySelector("dialog")?.close();
     this.dispatchEvent(new CustomEvent("report-problem", { detail: code }));
@@ -312,15 +300,8 @@ export class RepairDialog extends LitElement {
               : nothing
           }
           ${
-            step?.open
-              ? html`<button
-                  type="button"
-                  class="primary-button compact"
-                  @click=${() => this.openLink(step.open!)}
-                >
-                  ${t(step.open === "download" ? "Download Meowcal Sub" : "Open Windows Settings")}
-                </button>`
-              : nothing
+            appFilesButton(step?.open, () => (this.error = t("Could not open the link."))) ??
+            nothing
           }
           ${needsDownload || retryDownload ? html`<button type="button" class="primary-button compact" ?disabled=${this.working} @click=${() => this.check(true)}>${t(retryDownload ? "Retry download" : "Download needed files")}</button>` : nothing}
           ${report?.recognition.state === "needsLanguage" ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${this.installLanguage}>${t("Install recognition language")}</button>` : nothing}

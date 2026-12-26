@@ -62,8 +62,9 @@ export async function loadSettings(firstRun: boolean): Promise<AppSettings> {
 /** Replaces the app's own Core, and reports the download in words. */
 export async function restoreCore(report: (label: string) => void): Promise<void> {
   const stop = await window.TauriBridge.event.listen("repair-progress", ({ payload }) => {
-    const percent = /^Repair: program (\d{1,3})%$/.exec(String(payload))?.[1];
+    const [step, percent] = /^Repair: program(?: (\d{1,3})%)?$/.exec(String(payload)) ?? [];
     if (percent) report(t("Downloading engine: {percent}%", { percent }));
+    else if (step) report(t("Downloading engine…"));
   });
   try {
     await window.TauriBridge.invoke("wizard_restore_core");

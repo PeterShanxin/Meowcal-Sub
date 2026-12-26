@@ -256,6 +256,70 @@ test("trying again reinstalls engine files that are damaged after the install", 
   expect(await page.evaluate(() => window.installs)).toBe(2);
 });
 
+test("Setup puts its Core back when it disappears during the install", async ({ page }) => {
+  await openDownloads(page, {});
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    window.calls = [];
+    bridge.invoke = async (method, params) => {
+      if (method === "wizard_install_engine") {
+        window.calls.push(method);
+        if (window.calls.length === 1)
+          throw "CORE_START_FAILED: The system cannot find the file specified. (os error 2)";
+        return;
+      }
+      if (method === "wizard_restore_core") {
+        window.calls.push(method);
+        if (window.calls.length === 2) throw "CORE_PROGRAM_REMOVED: virus (os error 225)";
+        return;
+      }
+      if (method === "wizard_start_service") return;
+      if (method === "refresh_engine_status") return { phase: "ready", serviceRunning: true };
+      if (method === "wizard_test_translation") return { translatedText: "你好" };
+      return invoke(method, params);
+    };
+  });
+  await startInstall(page);
+  const box = page.locator(".error-box");
+  await expect(box).toContainText("files are missing or damaged.");
+  await box.getByRole("button", { name: "Repair" }).click();
+  await expect(box).toContainText("Security software removed the translation engine.");
+  await box.getByRole("button", { name: "Repair" }).click();
+  await expect(page.getByRole("heading", { name: "Setup is done" })).toBeVisible();
+  expect(await page.evaluate(() => window.calls)).toEqual([
+    "wizard_install_engine",
+    "wizard_restore_core",
+    "wizard_restore_core",
+    "wizard_install_engine",
+  ]);
+});
+
+for (const [code, name, call] of [
+  ["CORE_PROGRAM_READ_ONLY", "Download Meowcal Sub", "plugin:opener|open_url"],
+  ["CORE_PROGRAM_PACKAGED", "Open Windows Settings", "open_store_repair"],
+])
+  test(`Setup leads out of the app when it cannot repair itself: ${code}`, async ({ page }) => {
+    await openDownloads(page, {});
+    await page.evaluate((code) => {
+      const bridge = window.TauriBridge;
+      const invoke = bridge.invoke.bind(bridge);
+      window.opened = [];
+      bridge.invoke = async (method, params) => {
+        if (method === "wizard_install_engine") throw "CORE_NOT_REGISTERED";
+        if (method === "wizard_restore_core") throw `${code}: denied`;
+        if (/open_(?:url|store_repair)$/.test(method)) return void window.opened.push(method);
+        return invoke(method, params);
+      };
+    }, code);
+    await startInstall(page);
+    const box = page.locator(".error-box");
+    await box.getByRole("button", { name: "Repair" }).click();
+    await box.getByRole("button", { name }).click();
+    await expect(box.getByRole("button", { name: "Repair" })).toHaveCount(0);
+    expect(await page.evaluate(() => window.opened)).toEqual([call]);
+  });
+
 test("Setup repairs its Core when it cannot run, and goes on", async ({ page }) => {
   await page.route("**/api/**", (route) => route.fulfill({ status: 503, json: {} }));
   // A retry during the first catalog request would share its answer.
@@ -301,6 +365,8 @@ test("Setup repairs its Core when it cannot run, and goes on", async ({ page }) 
   const repair = page.getByRole("button", { name: "Repair", exact: true });
   await repair.click();
   await page.waitForFunction(() => typeof window.finishRepair === "function");
+  await page.evaluate(() => window.repairLine("Repair: program"));
+  await expect(page.getByRole("button", { name: "Downloading engine…" })).toBeDisabled();
   await page.evaluate(() => window.repairLine("Repair: program 40%"));
   await expect(page.getByRole("button", { name: "Downloading engine: 40%" })).toBeDisabled();
   await page.evaluate(() =>

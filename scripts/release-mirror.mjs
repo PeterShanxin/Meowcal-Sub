@@ -22,6 +22,7 @@
 //   node scripts/release-mirror.mjs manifest --version 0.16.0 --repo owner/name \
 //                                            --input latest.json --output out
 //   node scripts/release-mirror.mjs prune    --keep 3 --current 0.16.0 < version-list
+//                                            (the Core folders take the same command)
 //   node scripts/release-mirror.mjs location --output "$GITHUB_OUTPUT"
 // =============================================================================
 

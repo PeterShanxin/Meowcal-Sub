@@ -7,8 +7,10 @@ import {
   needsProgram,
   needsReinstall,
   packageManaged,
+  programGone,
   programRemoved,
   setupFailureCode,
+  type AppFilesLink,
 } from "./setup-failure";
 
 const reinstall = "App files are missing or changed. Reinstall Meowcal Sub.";
@@ -39,8 +41,7 @@ export interface RepairStep {
   code: string;
   /** Another try can help only after a new installation of the app. */
   retry: "check" | "download" | "never";
-  /** Where the user goes when the app cannot repair itself. */
-  open?: "download" | "windowsSettings";
+  open?: AppFilesLink;
 }
 
 export interface RepairContext {
@@ -48,11 +49,6 @@ export interface RepairContext {
   downloading?: boolean;
   /** The check found files that it can download when the user agrees. */
   needsDownload?: boolean;
-}
-
-/** Windows did not find the program, or its security software refused it. */
-function programGone(detail: string, code: string): boolean {
-  return code === "CORE_START_FAILED" && /\(os error (?:[23]|225|226)\)/.test(detail);
 }
 
 /** A repair replaces the program itself, but not the libraries that it loads. */
@@ -67,10 +63,10 @@ function stepFor({ detail = "", optional }: RepairFailure, context: RepairContex
     return { code, text: t(folderProtected), retry: "never", open: "download" };
   if (code === "CORE_PROGRAM_PACKAGED")
     return { code, text: t(packageManaged), retry: "never", open: "windowsSettings" };
+  // The check has just put the program back or found it intact.
+  if (programGone(detail)) return { code, text: t(programRemoved), retry: "check" };
   if (appFileGone(detail, code))
     return { code, text: t(reinstall), retry: "never", open: "download" };
-  // The check has just put the program back or found it intact.
-  if (programGone(detail, code)) return { code, text: t(programRemoved), retry: "check" };
   if (Object.hasOwn(readers, detail)) return { code, text: t(readers[detail]), retry: "check" };
   // This app has already released its own readers.
   if (code === "OCR_PACK_IN_USE") return { code, text: t(otherApp), retry: "check" };
@@ -182,7 +178,6 @@ export function startFailure(message: string) {
   if (needsReinstall(message)) return failure(reinstall, "repair");
   if (
     needsProgram(message) ||
-    programGone(message, code) ||
     needsEngineInstall(code) ||
     /^(CORE_INSTALL_PATHS_MISSING|ENGINE_(ARTIFACT_INTEGRITY|MODEL_INTEGRITY_MISMATCH))$/.test(code)
   )

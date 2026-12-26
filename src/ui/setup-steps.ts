@@ -1,6 +1,7 @@
+import { appFilesButton } from "./app-files";
 import { describeError } from "./error-copy";
 import { firstSessionText } from "./home-state";
-import { setupFailureText, unsupportedPc } from "./setup-failure";
+import { appFilesLink, setupFailureText, unsupportedPc } from "./setup-failure";
 import { t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { AppSettings } from "./contracts";
@@ -34,7 +35,7 @@ export interface SetupView {
   loading: boolean;
   /** What a long load is doing, or empty. */
   loadingLabel: string;
-  /** The app's own Core is missing or damaged, so loading again repairs it. */
+  /** The app's own Core is missing or damaged, so another try repairs it first. */
   coreMissing: boolean;
   working: boolean;
   error: string | null;
@@ -58,6 +59,7 @@ export interface SetupActions {
   retryLoad(): void;
   install(): void;
   retry(): void;
+  linkFailed(): void;
   skipReader(id: ItemId): void;
   copyDetails(): void;
   next(): void;
@@ -226,13 +228,15 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
                   // The reader's row carries Retry and Skip; the engine is already installed.
                   readerFailed
                     ? nothing
-                    : html`<button
+                    : (appFilesButton(appFilesLink(view.supportCode), actions.linkFailed) ??
+                      html`<button
                         class="primary-button compact"
                         type="button"
                         @click=${actions.retry}
                       >
-                        ${icon("redo")}${t("Try again")}
-                      </button>`
+                        ${icon(view.coreMissing ? "wrench" : "redo")}
+                        ${t(view.coreMissing ? "Repair" : "Try again")}
+                      </button>`)
                 }
                 <button class="secondary-button" type="button" @click=${actions.copyDetails}>
                   ${icon(view.copyState === "copied" ? "check" : "copy")}${t(copyLabels[view.copyState])}
@@ -339,22 +343,25 @@ function answerFirst(view: SetupView, label: string, action: () => void): Templa
 
 function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
   if (view.step === "welcome") {
-    return html`<button
-      class="primary-button compact"
-      type="button"
-      ?disabled=${view.loading}
-      @click=${view.settings ? actions.next : actions.retryLoad}
-    >
-      ${view.loading ? view.loadingLabel || t("Checking this PC…") : view.settings ? t("Continue") : t(view.coreMissing ? "Repair" : "Try again")}
-      ${icon(view.loading ? "spinner" : view.settings ? "arrow-right" : view.coreMissing ? "wrench" : "redo", view.loading ? "spin" : "")}
-    </button>`;
+    return (
+      appFilesButton(appFilesLink(view.supportCode), actions.linkFailed) ??
+      html`<button
+        class="primary-button compact"
+        type="button"
+        ?disabled=${view.loading}
+        @click=${view.settings ? actions.next : actions.retryLoad}
+      >
+        ${view.loading ? view.loadingLabel || t("Checking this PC…") : view.settings ? t("Continue") : t(view.coreMissing ? "Repair" : "Try again")}
+        ${icon(view.loading ? "spinner" : view.settings ? "arrow-right" : view.coreMissing ? "wrench" : "redo", view.loading ? "spin" : "")}
+      </button>`
+    );
   }
   if (view.step === "languages") return answerFirst(view, t("Continue"), actions.next);
   if (view.step === "downloads") return answerFirst(view, t("Install"), actions.install);
   if (view.step === "install") {
     return view.working
       ? html`<button class="primary-button compact" type="button" disabled>
-          ${icon("spinner", "spin")}${t("Setting up…")}
+          ${icon("spinner", "spin")}${view.loadingLabel || t("Setting up…")}
         </button>`
       : html`<span></span>`;
   }
