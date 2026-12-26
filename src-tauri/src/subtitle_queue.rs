@@ -28,6 +28,11 @@ pub struct Frame {
     pub sample_ms: u64,
 }
 
+pub enum CueInput {
+    Scan,
+    Area { eligible: bool },
+}
+
 #[derive(Clone)]
 pub struct Job {
     pub cue_id: u64,
@@ -38,6 +43,7 @@ pub struct Job {
 
 struct Active {
     id: u64,
+    awaiting_area: bool,
     key: String,
     text: String,
     started: Instant,
