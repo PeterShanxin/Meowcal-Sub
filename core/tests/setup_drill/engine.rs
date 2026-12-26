@@ -22,6 +22,7 @@ fn optional_calibration_timeout_keeps_the_installed_component() {
     let outcome = drill.install().installed();
     assert!(outcome.said("Automatic trial: 1/2"));
     assert!(!outcome.said(UNAVAILABLE), "{outcome:#?}");
+    assert_eq!(outcome.result.unwrap()["downloads"]["accelerationBytes"], 0);
 }
 
 #[test]
