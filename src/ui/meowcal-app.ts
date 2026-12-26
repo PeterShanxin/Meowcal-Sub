@@ -283,7 +283,7 @@ export class MeowcalApp extends LitElement {
     // Every save of such a run fails, so another try would too.
     const reopen = unsaved ? reopenAction(this.snapshot.settingsRecovery) : null;
     const message = toastMessage(this.snapshot);
-    if (!message) return this.feedback?.renderOutcome() ?? nothing;
+    if (!message) return this.feedback?.renderMessage() ?? nothing;
     // A notice published while work is still running describes that work.
     const working = !error && this.snapshot.busy !== "idle";
     const failed = Boolean(error || unsaved || message.action);
@@ -379,7 +379,7 @@ export class MeowcalApp extends LitElement {
       ></meowcal-feature-tour>
       <meowcal-feedback
         .logLevel=${this.snapshot.settings.logging.level}
-        @feedback-outcome=${() => this.requestUpdate()}
+        @feedback-message=${() => this.requestUpdate()}
         @feedback-resumed=${() => {
           this.editingFeedback = true;
           this.requestUpdate();

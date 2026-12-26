@@ -10,8 +10,17 @@ fn upload_budget_allows_a_full_report_on_a_512_kibibit_uplink() {
     assert!(upload_timeout(max) >= Duration::from_secs((max as u64).div_ceil(64 << 10) + 40));
 }
 
+fn report() -> Report {
+    Report::new(
+        uuid::Uuid::new_v4(),
+        "other".into(),
+        "A title".into(),
+        vec![1],
+    )
+}
+
 async fn send(url: Url) -> Result<Receipt, SendError> {
-    upload(url, Uuid::new_v4(), "other", vec![1], TIMEOUT).await
+    upload(url, &report(), TIMEOUT).await
 }
 
 async fn upload_error(
@@ -109,7 +118,7 @@ async fn a_timeout_after_connecting_is_unconfirmed() {
     let app = Router::new().route("/v3/reports", post(std::future::pending::<()>));
     let (url, server) = serve(app).await;
     let limit = Duration::from_millis(200);
-    let result = upload(url, Uuid::new_v4(), "other", vec![1], limit).await;
+    let result = upload(url, &report(), limit).await;
     assert_eq!(result.err(), Some(PENDING.into()));
     server.abort();
 }

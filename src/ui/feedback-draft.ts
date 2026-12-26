@@ -52,12 +52,19 @@ export class FeedbackDraft {
   }
   dispose() {
     this.disposed = true;
-    const { requestIds } = this.attempts;
+    this.withdraw();
     // Rust holds the diagnostics of a report until it cannot be sent any more.
-    if (requestIds.length > 0)
-      window.TauriBridge.invoke("feedback_release", { requestIds }).catch(() => {});
+    this.tell("feedback_release");
     for (const f of this.files) if (f.url) URL.revokeObjectURL(f.url);
     this.files = [];
+  }
+  /** Do not post this draft after a restart. */
+  withdraw() {
+    this.tell("feedback_withdraw");
+  }
+  private tell(command: string) {
+    const { requestIds } = this.attempts;
+    if (requestIds.length > 0) window.TauriBridge.invoke(command, { requestIds }).catch(() => {});
   }
   remove(f: DraftFile) {
     this.files = this.files.filter((other) => other !== f);
