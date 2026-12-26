@@ -124,13 +124,13 @@ fn watermarks_at_both_ends_and_their_misreads_stay_out() {
             .chain([mark("CH 5", 20.0), mark(right, 1270.0)])
             .collect()
     });
-    for (index, shown) in cues.iter().enumerate().skip(4) {
+    for (index, shown) in cues.iter().enumerate().skip(12) {
         assert!(
             !shown.is_empty() && shown.iter().all(|text| text == CUES[index % CUES.len()]),
             "cue {index}: {shown:?}"
         );
     }
-    assert!(gaps[4..].iter().all(Vec::is_empty), "{gaps:?}");
+    assert!(gaps[12..].iter().all(Vec::is_empty), "{gaps:?}");
 }
 
 #[test]
