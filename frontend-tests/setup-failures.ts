@@ -209,7 +209,7 @@ export const setupFailures: ReadonlyArray<
     "protected app folder",
     "CORE_PROGRAM_READ_ONLY: Access is denied. (os error 5)",
     "CORE_PROGRAM_READ_ONLY",
-    "Can’t change the app’s folder. Reinstall with the .exe installer; your settings and model stay.",
+    "Can’t change the app’s folder. Run the .exe installer; your settings and model stay.",
     "安装目录无法修改。请用 .exe 安装包重新安装，设置和模型会保留。",
   ],
   [
