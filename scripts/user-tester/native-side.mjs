@@ -590,6 +590,7 @@ export const FIXED_ANSWERS = {
   get_active_reader: null,
   set_overlay_surfaces: null,
   feedback_overlay_received: null,
+  feedback_release: null,
   feedback_history_list: [],
   feedback_preview: {
     snapshotId: "1",

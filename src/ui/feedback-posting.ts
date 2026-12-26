@@ -10,6 +10,8 @@ export interface Attempt {
 /** Equal content keeps one request ID, so sending it again cannot create a second issue. */
 export class Attempts {
   private known = new Map<string, Attempt>();
+  /** Every ID given out, also for refused or edited content. */
+  readonly requestIds: string[] = [];
 
   of(parts: unknown[]): Attempt {
     const content = JSON.stringify(parts);
@@ -17,6 +19,7 @@ export class Attempts {
     if (!attempt) {
       attempt = { requestId: crypto.randomUUID(), unconfirmed: false };
       this.known.set(content, attempt);
+      this.requestIds.push(attempt.requestId);
     }
     return attempt;
   }

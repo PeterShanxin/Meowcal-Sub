@@ -76,6 +76,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             meowcal_sub::feedback::feedback_preview,
             meowcal_sub::feedback::feedback_overlay_received,
+            meowcal_sub::feedback::snapshots::feedback_release,
             meowcal_sub::feedback_send::feedback_send,
             meowcal_sub::runtime_diagnostics::usage::usage_status,
             meowcal_sub::runtime_diagnostics::usage::usage_choose,

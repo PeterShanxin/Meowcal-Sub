@@ -91,6 +91,7 @@ declare global {
     feedbackOpened: string[];
     feedbackCopied: string[];
     feedbackRemoved: number[];
+    feedbackReleased: string[];
     feedbackAnswer?: () => void;
   }
 }
@@ -126,6 +127,7 @@ async function start(
       window.feedbackOpened = [];
       window.feedbackCopied = [];
       window.feedbackRemoved = [];
+      window.feedbackReleased = [];
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
         value: {
@@ -164,6 +166,10 @@ async function start(
           window.feedbackRemoved.push(issueNumber);
           records = records.filter((row) => row.issueNumber !== issueNumber);
           return records as T;
+        }
+        if (command === "feedback_release") {
+          window.feedbackReleased.push(...(args as { requestIds: string[] }).requestIds);
+          return undefined as T;
         }
         if (command === "feedback_send") {
           const buffer = args as ArrayBuffer,
@@ -940,6 +946,7 @@ test("a confirmed report goes on after its form closed and creates one issue", a
   expect(requests).toEqual(Array(6).fill(requests[0]));
   expect(requests[0].header.publicReport).toMatchObject({ title: "Moonrise at the observatory" });
 
+  expect(await page.evaluate(() => window.feedbackReleased)).toEqual([]);
   await outcome(page).getByRole("button", { name: "View" }).click();
   await expect(outcome(page)).toHaveCount(0);
   await expect(dialog(page).locator(".feedback-receipt")).toContainText("Posted as issue #482");
@@ -990,7 +997,12 @@ test("a dismissed failure clears its report", async ({ page }) => {
   await postInBackground(page);
   await page.clock.runFor(2000);
   await expect(outcome(page)).toContainText("Your feedback could not be posted.");
+  const released = () => page.evaluate(() => window.feedbackReleased);
+  // The report can still be sent again until its message is dismissed.
+  expect(await released()).toEqual([]);
   await outcome(page).getByRole("button", { name: "Dismiss" }).click();
+  const [sent] = await page.evaluate(() => window.feedbackRequests);
+  expect(await released()).toEqual([sent.header.requestId]);
   await expect(outcome(page)).toHaveCount(0);
   await openFeedback(page);
   await expect(dialog(page).getByLabel("Issue title")).toHaveValue("");

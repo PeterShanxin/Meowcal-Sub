@@ -52,6 +52,10 @@ export class FeedbackDraft {
   }
   dispose() {
     this.disposed = true;
+    const { requestIds } = this.attempts;
+    // Rust holds the diagnostics of a report until it cannot be sent any more.
+    if (requestIds.length > 0)
+      window.TauriBridge.invoke("feedback_release", { requestIds }).catch(() => {});
     for (const f of this.files) if (f.url) URL.revokeObjectURL(f.url);
     this.files = [];
   }

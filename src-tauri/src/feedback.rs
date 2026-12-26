@@ -4,12 +4,14 @@ pub mod history;
 mod repair_codes;
 pub(crate) mod runtime;
 pub(crate) mod session_log;
+pub mod snapshots;
 pub(crate) mod trace;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
-use std::collections::{HashSet, VecDeque};
-use std::sync::{Arc, LazyLock, Mutex};
+use snapshots::PREVIEWS;
+use std::collections::HashSet;
+use std::sync::Arc;
 use trace::{Frame, Stage};
 
 #[derive(Clone, Serialize)]
@@ -133,42 +135,6 @@ impl Preview {
     }
 }
 
-#[derive(Default)]
-struct Snapshots {
-    fault: VecDeque<Arc<Preview>>,
-    general: VecDeque<Arc<Preview>>,
-    /// A report can be tried again after its form closed, while others open.
-    sent: VecDeque<Arc<Preview>>,
-}
-
-impl Snapshots {
-    fn save(&mut self, preview: Arc<Preview>, fault: bool) {
-        // A fault stays actionable while the user opens unrelated general reports.
-        let lane = if fault {
-            &mut self.fault
-        } else {
-            &mut self.general
-        };
-        if lane.len() == 4 {
-            lane.pop_front();
-        }
-        lane.push_back(preview);
-    }
-    /// The snapshot for a report that is being sent.
-    fn get(&mut self, id: &str) -> Option<Arc<Preview>> {
-        let mut known = self.sent.iter().chain(&self.general).chain(&self.fault);
-        let preview = Arc::clone(known.find(|p| p.snapshot_id == id)?);
-        self.sent.retain(|p| p.snapshot_id != id);
-        if self.sent.len() == 4 {
-            self.sent.pop_front();
-        }
-        self.sent.push_back(Arc::clone(&preview));
-        Some(preview)
-    }
-}
-
-static PREVIEWS: LazyLock<Mutex<Snapshots>> = LazyLock::new(Mutex::default);
-
 pub(crate) fn require_main(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() == "main" {
         Ok(())
@@ -236,12 +202,14 @@ pub async fn feedback_preview(
     .map_err(|_| "FEEDBACK_PREVIEW_FAILED".into())
 }
 
+/// The chosen materials of the report `request_id`, which keeps its snapshot until it is released.
 pub(crate) fn selected_files(
+    request_id: uuid::Uuid,
     snapshot_id: &str,
     material_ids: &[String],
 ) -> Result<Vec<(String, Vec<u8>)>, String> {
     let preview = crate::sync_utils::lock_or_recover(&PREVIEWS)
-        .get(snapshot_id)
+        .hold(request_id, snapshot_id)
         .ok_or("FEEDBACK_PREVIEW_EXPIRED")?;
     preview.files(material_ids)
 }
@@ -286,31 +254,6 @@ mod tests {
     }
 
     use super::*;
-    #[test]
-    fn unrelated_reports_cannot_evict_the_current_fault() {
-        let mut cache = Snapshots::default();
-        let fault = Arc::new(Preview::from_frame(Some(error_frame("APP_ERROR"))));
-        cache.save(Arc::clone(&fault), true);
-        for _ in 0..9 {
-            cache.save(Arc::new(Preview::from_frame(None)), false);
-        }
-        assert!(Arc::ptr_eq(&fault, &cache.get(&fault.snapshot_id).unwrap()));
-        assert_eq!(cache.general.len(), 4);
-    }
-
-    #[test]
-    fn a_report_that_is_being_sent_keeps_its_snapshot() {
-        let mut cache = Snapshots::default();
-        let sent = Arc::new(Preview::from_frame(None));
-        cache.save(Arc::clone(&sent), false);
-        cache.get(&sent.snapshot_id).unwrap();
-        for _ in 0..9 {
-            cache.save(Arc::new(Preview::from_frame(None)), false);
-        }
-        assert!(Arc::ptr_eq(&sent, &cache.get(&sent.snapshot_id).unwrap()));
-        assert_eq!(cache.sent.len(), 1);
-    }
-
     #[test]
     fn a_verbose_frame_exports_only_what_the_preview_shows() {
         let mut scene = Frame::application_error("translation", "TRANSLATION_FAILED");

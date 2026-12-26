@@ -113,6 +113,7 @@ function defaultAnswers(frontend, locale, settings) {
     set_overlay_surfaces: () => null,
     set_overlay_click_through: () => null,
     feedback_overlay_received: () => null,
+    feedback_release: () => null,
   };
 }
 
