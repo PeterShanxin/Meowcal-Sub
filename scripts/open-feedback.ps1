@@ -117,6 +117,15 @@ try {
     $expectedStage = [IO.Path]::GetFullPath((Join-Path $tempRoot $stageName))
     $actual = (Resolve-Path -LiteralPath $stage).ProviderPath
     if ($actual -eq $expectedStage -and [IO.Path]::GetFileName($actual) -eq $stageName) {
-        Remove-Item -LiteralPath $actual -Recurse -Force
+        # Windows can hold a program file for a moment after it exits.
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                Remove-Item -LiteralPath $actual -Recurse -Force
+                break
+            } catch {
+                if ($attempt -eq 10) { throw }
+                Start-Sleep -Milliseconds 200
+            }
+        }
     }
 }

@@ -99,7 +99,9 @@ class Stub {
         }
         if (mode == "oversize") {
             var block = new byte[65536];
-            for (int i = 0; i <= 256; i++) output.Write(block, 0, block.Length);
+            try {
+                for (int i = 0; i <= 256; i++) output.Write(block, 0, block.Length);
+            } catch (IOException) { return 1; } // The reader closes the pipe at its limit.
             return 0;
         }
         var stream = new MemoryStream();
@@ -181,6 +183,15 @@ class Stub {
     Write-Host 'PASS failed move preserves the other file and removes partial output.'
 
     $env:FEEDBACK_STUB_MODE = ''
+    # Windows can hold a program file for a moment after it exits.
+    $hold = Set-PSBreakpoint -Script $openFeedback -Variable expectedStage -Mode Write -Action {
+        $lock = [IO.File]::Open((Join-Path $stage 'age/age.exe'), 'Open', 'Read', 'None')
+        $null = Start-ThreadJob { Start-Sleep -Milliseconds 500; ($using:lock).Dispose() }
+    }
+    try { $null = & $openFeedback 184 } finally { Remove-PSBreakpoint -Breakpoint $hold }
+    Assert-Cleanup
+    Write-Host 'PASS cleanup waits for a program file that is still in use.'
+
     $originalDirectory = [Environment]::CurrentDirectory
     Push-Location Env:
     try {
