@@ -25,6 +25,24 @@ fn read(tracker: &mut BandTracker, text: &str, at: u64) -> bool {
         .is_empty()
 }
 
+/// A watermark that four lines of dialogue came and went under.
+fn stand(tracker: &mut BandTracker, watermark: &str) {
+    for at in (0..45_000).step_by(250) {
+        let row = |y| LineBox {
+            x: 400.0,
+            y,
+            width: 500.0,
+            height: 40.0,
+        };
+        let line = DIALOGUE[at as usize / 4_000 % DIALOGUE.len()];
+        tracker.observe(
+            &[watermark.to_owned(), line.to_owned()],
+            &[row(1000.0), row(1200.0)],
+            at,
+        );
+    }
+}
+
 #[test]
 fn every_equal_width_cue_survives_two_minutes() {
     for interval in [125, 250, 500, 900] {
@@ -117,9 +135,7 @@ fn static_text_and_transient_ocr_noise_do_not_periodically_recover() {
 fn a_static_watermark_stays_suppressed_after_a_brief_ocr_dropout() {
     let mut tracker = BandTracker::new(1832.0, 250);
     let watermark = "MEOWCAL LABORATORY DEMO";
-    for at in (0..45_000).step_by(250) {
-        read(&mut tracker, watermark, at);
-    }
+    stand(&mut tracker, watermark);
     assert!(!read(&mut tracker, watermark, 45_000));
 
     for at in [45_250, 45_500, 45_750] {
@@ -140,9 +156,7 @@ fn a_static_watermark_stays_suppressed_after_a_brief_ocr_dropout() {
 fn a_transient_static_watermark_variant_stays_suppressed_after_an_ocr_dropout() {
     let mut tracker = BandTracker::new(1832.0, 250);
     let watermark = "MEOWCAL LABORATORY DEMO";
-    for at in (0..45_000).step_by(250) {
-        read(&mut tracker, watermark, at);
-    }
+    stand(&mut tracker, watermark);
     for at in [45_000, 45_250, 45_500] {
         tracker.observe(&[], &[], at);
     }
@@ -159,9 +173,7 @@ fn a_transient_static_watermark_variant_stays_suppressed_after_an_ocr_dropout() 
 fn a_last_frame_misread_does_not_erase_static_watermark_identity() {
     let mut tracker = BandTracker::new(1832.0, 250);
     let watermark = "MEOWCAL LABORATORY DEMO";
-    for at in (0..45_000).step_by(250) {
-        read(&mut tracker, watermark, at);
-    }
+    stand(&mut tracker, watermark);
     assert!(!read(&mut tracker, "UNRELATED TRANSIENT TEXT", 45_000));
     for at in [45_250, 45_500, 45_750] {
         tracker.observe(&[], &[], at);
