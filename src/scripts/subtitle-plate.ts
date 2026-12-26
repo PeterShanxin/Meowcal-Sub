@@ -5,10 +5,11 @@
 // backend's snapshot. This module draws the plates and turns drags, buttons
 // and keys into edits of that snapshot.
 import type { CaptureMonitor, CaptureRegion } from "../ui/contracts";
-import { homeArea, keepPins, plateGroups, withPin } from "./area-layout";
+import { homeArea, plateGroups, sameRect, withPin } from "./area-layout";
 import type { AreasSnapshot, InitialPosition } from "./area-layout";
 import { placePlate } from "./plate-placement";
 import {
+  preparePlateSnapshot,
   wirePlate,
   type Plate,
   type PlateEdit,
@@ -106,7 +107,7 @@ export function setupSubtitlePlates(options: Options) {
     const scale = monitor?.scaleFactor ?? devicePixelRatio;
     const tipSpot = (rect: CaptureRegion) =>
       captureExcluded ? rect : outsideCapture(rect, crops, viewport(), scale);
-    const { placed, covers } = placePlate({
+    const { placed, covers, settled } = placePlate({
       pin,
       home,
       height: height || Math.round(parseFloat(getComputedStyle(plate.root).fontSize) * 1.4 + 54),
@@ -117,6 +118,7 @@ export function setupSubtitlePlates(options: Options) {
       captureExcluded,
       mode: options.initialPosition(),
       gap: options.gap,
+      settled: plate.settled,
     });
     if (covers) plate.root.style.minHeight = home.height + "px";
     plate.placed = placed;
@@ -141,6 +143,9 @@ export function setupSubtitlePlates(options: Options) {
       plate.root.style.top = placed.y + "px";
     }
     const painted = visible && !!placed;
+    // An area in the hand also blocks its old spot, so the side is not final.
+    const still = snapshot.areas.some((area) => sameRect(area, home));
+    if (painted) plate.settled = still ? settled : undefined;
     plate.root.style.visibility = !placed ? "hidden" : "";
     plate.reset.hidden = !pinOf(plate.id) || !painted;
     plate.split.hidden = plate.areas.length < 2 || !painted;
@@ -288,10 +293,11 @@ export function setupSubtitlePlates(options: Options) {
     restyle() {
       for (const line of host.querySelectorAll<HTMLElement>(".subtitle-text"))
         options.styleLine(line);
+      for (const plate of plates.values()) plate.settled = undefined;
       render();
     },
-    sync(next: AreasSnapshot) {
-      snapshot = keepPins(next, snapshot, (id) => !!plates.get(id)?.keyTimer);
+    sync(next: AreasSnapshot, redrawn?: number) {
+      snapshot = preparePlateSnapshot(next, snapshot, plates, text, redrawn);
       const groups = plateGroups(next.areas);
       for (const plate of [...plates.values()]) if (!groups.has(plate.id)) drop(plate);
       for (const id of [...text.keys()])
@@ -363,6 +369,7 @@ export function setupSubtitlePlates(options: Options) {
         plate.gesture = null;
         plate.draft = null;
         plate.root.removeAttribute("data-moving");
+        plate.settled = undefined;
         endGlide(plate);
         clearTimeout(plate.grace);
         plate.grace = 0;

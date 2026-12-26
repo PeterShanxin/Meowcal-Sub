@@ -34,6 +34,7 @@ pub struct OverlayConfig {
     pub plate_opacity: u8,
 
     /// Where a subtitle plate starts out until the user drags it.
+    #[serde(deserialize_with = "crate::config::known_value::or_default")]
     pub plate_initial_position: PlatePosition,
 
     pub show_in_screen_capture: bool,
@@ -109,6 +110,9 @@ pub enum OverlayEdit {
     FontSize {
         value: u32,
     },
+    TextColor {
+        value: String,
+    },
     LightBackground {
         value: bool,
     },
@@ -127,6 +131,7 @@ impl OverlayEdit {
                 config.subtitle_plate.pin = preferences.pin.clone();
             }
             Self::FontSize { value } => config.font_size = *value,
+            Self::TextColor { value } => config.text_color.clone_from(value),
             Self::LightBackground { value } => config.light_background = *value,
             Self::PlateOpacity { value } => config.plate_opacity = (*value).min(100),
             Self::ScreenCaptureVisibility { value } => config.show_in_screen_capture = *value,
@@ -239,6 +244,24 @@ mod tests {
             assert_eq!(config.plate_opacity, stored);
         }
         assert_eq!(serde_json::to_value(&config).unwrap()["plateOpacity"], 100);
+    }
+
+    #[test]
+    fn a_text_color_edit_keeps_the_rest_of_the_style() {
+        let mut config = OverlayConfig {
+            light_background: true,
+            plate_opacity: 20,
+            ..OverlayConfig::default()
+        };
+        let edit: OverlayEdit = serde_json::from_value(serde_json::json!({
+            "kind": "textColor",
+            "value": "#FFE27A"
+        }))
+        .unwrap();
+        edit.apply(&mut config);
+        assert_eq!(config.text_color, "#FFE27A");
+        assert!(config.light_background);
+        assert_eq!(config.plate_opacity, 20);
     }
 
     #[test]

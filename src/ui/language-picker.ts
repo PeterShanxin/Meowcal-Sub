@@ -23,6 +23,7 @@ export class LanguagePicker extends LitElement {
   @property() value = "";
   @property({ attribute: false }) choices: readonly Choice[] = [];
   @property() blocked = "";
+  @property() describedBy = "";
   @property({ type: Boolean }) disabled = false;
   @property({ attribute: false }) onPick!: (value: string) => void;
 
@@ -204,16 +205,19 @@ export class LanguagePicker extends LitElement {
     return html`
       <button
         type="button"
-        class=${`language-trigger language-${this.side}`}
+        class=${`language-trigger language-${this.side}${this.value ? "" : " language-unset"}`}
         aria-haspopup="listbox"
         aria-expanded=${String(this.expanded)}
         aria-controls=${this.listId}
+        aria-describedby=${this.describedBy || nothing}
         ?disabled=${this.disabled}
         @keydown=${this.triggerKey}
         @click=${() => (this.expanded ? this.close(true) : this.open())}
       >
         <span class="language-caption">${this.label}</span>
-        <span class="language-name">${languageLabel(this.value)}</span>
+        <span class="language-name"
+          >${this.value ? languageLabel(this.value) : t("Choose a language")}</span
+        >
         ${icon("chevron-down")}
       </button>
       <div class="language-panel" popover="manual" aria-hidden=${String(!this.expanded)}>

@@ -91,6 +91,7 @@ bash scripts/verify-linux.sh
 The command installs the locked npm graph and pinned Playwright Chromium, then
 fails on any failing check. It needs package-registry/browser-download access,
 but no model downloads, Windows services, release credentials, or display server.
+The first-setup fault drill runs against a server on this machine only.
 Missing tools/development headers and browser dependencies are errors, not skips.
 Use `backend` or `frontend` as the optional argument for focused iteration; only
 the default `all` run covers the complete Linux target. `docs` runs only the

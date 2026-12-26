@@ -12,6 +12,7 @@ pub use ocr::{ocr_initialize_blocking, ocr_languages_blocking, ocr_recognize, pr
 mod readiness;
 #[path = "core_client_recovery.rs"]
 mod recovery;
+pub(crate) use recovery::{subscribe as subscribe_recovery, RecoveryStatus};
 #[path = "core_client_request.rs"]
 mod request;
 #[path = "core_client_transport.rs"]
@@ -264,11 +265,7 @@ fn spawn_initialized(
         clear_kill(kill_slot);
         return Err(format!("CORE_INCOMPATIBLE: expected version {CORE_VERSION}, API {API_VERSION}, and required capabilities"));
     }
-    process.automatic_profile = hello.capabilities.iter().any(|c| c == "automaticProfile");
-    process.install_activity = hello
-        .capabilities
-        .iter()
-        .any(|value| value == meowcal_core::protocol::INSTALL_ACTIVITY_CAPABILITY);
+    hello.configure(&mut process);
     Ok(process)
 }
 
@@ -397,4 +394,4 @@ mod readiness_tests;
 
 #[cfg(test)]
 #[path = "core_client_tests.rs"]
-mod tests;
+pub(crate) mod tests;

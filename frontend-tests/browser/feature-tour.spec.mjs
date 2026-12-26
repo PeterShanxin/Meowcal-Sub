@@ -17,25 +17,159 @@ async function openHome(page, seen = []) {
   await page.goto("/");
 }
 
-test("an update that brings both tours shows them one after the other", async ({ page }) => {
+const areas = "meowcal.featureTour.subtitleAreas.v1";
+const finding = "meowcal.featureTour.findSubtitles.v1";
+const tourOf = (page) => page.locator("dialog.feature-tour");
+const tryFinding = (page) => page.getByRole("button", { name: "Try automatic finding (Beta)" });
+const findingSwitch = (page) => page.getByRole("switch", { name: /^Find subtitles automatically/ });
+
+const emit = (page, name, payload) =>
+  page.evaluate(([event, body]) => window.TauriBridge.event.emit(event, body), [name, payload]);
+/** A session that is still running and has shown its first translated line. */
+async function translateOneLine(page) {
+  await expect(tryFinding(page)).toBeVisible();
+  await emit(page, "overlay-session-started", {
+    sessionId: 1,
+    sourceLanguage: "en-US",
+    targetLanguage: "zh-CN",
+    recognition: {
+      profile: "automatic",
+      choiceOrigin: "unknown",
+      reader: "embedded",
+      reason: "packMissing",
+    },
+  });
+  await emit(page, "translation-update", { sessionId: 1, displayState: "translated" });
+}
+const stopTranslating = (page, returnHome = true) =>
+  emit(page, "translation-exited", { returnHome });
+async function endTranslatedSession(page) {
+  await translateOneLine(page);
+  await stopTranslating(page);
+}
+
+test("Home opens without a tour before the first translation", async ({ page }) => {
   await openHome(page);
-  const tour = page.locator("dialog.feature-tour");
+  await expect(tryFinding(page)).toBeVisible();
+  await expect(tourOf(page)).toBeHidden();
+});
+
+test("after a translated session the two tours follow each other, once", async ({ page }) => {
+  await openHome(page);
+  await endTranslatedSession(page);
+  const tour = tourOf(page);
   await expect(tour.getByRole("heading")).toHaveText("Subtitles in two places? Add an area");
+  await expect(tour.getByRole("button", { name: "Next" })).toBeFocused();
   await tour.getByRole("button", { name: "Skip" }).click();
   await expect(tour.getByRole("heading")).toContainText("Let Meowcal find the subtitles");
-  await expect(tour).toBeVisible();
+  await expect(tour.getByRole("button", { name: "Next" })).toBeFocused();
   await tour.getByRole("button", { name: "Skip" }).click();
   await expect(tour).toBeHidden();
+  await expect(tryFinding(page)).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
+  await expect(tryFinding(page)).toBeVisible();
   await expect(tour).toBeHidden();
 });
 
-test("someone who saw the areas tour on 0.18.0 gets the finding tour next", async ({ page }) => {
-  await openHome(page, ["meowcal.featureTour.subtitleAreas.v1"]);
-  const tour = page.locator("dialog.feature-tour");
-  await expect(tour.getByRole("heading")).toContainText("Let Meowcal find the subtitles");
+const headings = {
+  areas: "Subtitles in two places? Add an area",
+  finding: /Let Meowcal find the subtitles/,
+};
+
+test("an app closed while it still translates shows both tours at the next start", async ({
+  page,
+}) => {
+  await openHome(page);
+  await translateOneLine(page);
+  const tour = tourOf(page);
+  await expect(tour).toBeHidden();
+  await page.reload();
+  await expect(tour.getByRole("heading")).toHaveText(headings.areas);
+  await page.keyboard.press("Escape");
+  await expect(tour.getByRole("heading")).toHaveText(headings.finding);
+});
+
+test("an app closed before it returned to Home shows both tours at the next start", async ({
+  page,
+}) => {
+  await openHome(page);
+  await translateOneLine(page);
+  await page.evaluate(() => document.querySelector("meowcal-app").controller.setScreen("settings"));
+  await stopTranslating(page, false);
+  const tour = tourOf(page);
+  await expect(tour).toBeHidden();
+  await page.reload();
+  await expect(tour.getByRole("heading")).toHaveText(headings.areas);
+  await tour.getByRole("button", { name: "Skip" }).click();
+  await expect(tour.getByRole("heading")).toHaveText(headings.finding);
+});
+
+test("an app closed between the two tours shows only the second at the next start", async ({
+  page,
+}) => {
+  await openHome(page);
+  await endTranslatedSession(page);
+  const tour = tourOf(page);
+  await expect(tour.getByRole("heading")).toHaveText(headings.areas);
+  await tour.getByRole("button", { name: "Skip" }).click();
+  await expect(tour.getByRole("heading")).toHaveText(headings.finding);
+  await page.reload();
+  await expect(tour.getByRole("heading")).toHaveText(headings.finding);
   await tour.getByRole("button", { name: "Skip" }).click();
   await expect(tour).toBeHidden();
+  await page.reload();
+  await expect(tryFinding(page)).toBeVisible();
+  await expect(tour).toBeHidden();
+});
+
+test("the finding tour opened from Home does not come back after a translation", async ({
+  page,
+}) => {
+  await openHome(page, [finding]);
+  await endTranslatedSession(page);
+  const tour = tourOf(page);
+  await expect(tour.getByRole("heading")).toHaveText("Subtitles in two places? Add an area");
+  await tour.getByRole("button", { name: "Skip" }).click();
+  await expect(tour).toBeHidden();
+});
+
+test("someone who saw both tours in an earlier version sees neither again", async ({ page }) => {
+  await openHome(page, [areas, finding]);
+  await endTranslatedSession(page);
+  await expect(tourOf(page)).toBeHidden();
+  await tryFinding(page).click();
+  await expect(findingSwitch(page)).toBeFocused();
+  await expect(tourOf(page)).toBeHidden();
+});
+
+test("trying automatic finding explains it on Home and can turn it on there", async ({ page }) => {
+  await openHome(page);
+  await tryFinding(page).focus();
+  await page.keyboard.press("Enter");
+  const tour = tourOf(page);
+  await expect(tour.getByRole("heading")).toContainText("Let Meowcal find the subtitles");
+  for (let step = 1; step < 4; step += 1) await page.keyboard.press("Enter");
+  await expect(tour.getByText("Step 4 of 4")).toBeVisible();
+  await tour.getByRole("button", { name: "Turn it on" }).click();
+  await expect(tour).toBeHidden();
+  await expect(page.getByRole("button", { name: "Start translation" })).toBeVisible();
+});
+
+test("skipping the finding tour goes on to its setting", async ({ page }) => {
+  await openHome(page);
+  await tryFinding(page).click();
+  await tourOf(page).getByRole("button", { name: "Skip" }).click();
+  await expect(tourOf(page)).toBeHidden();
+  await expect(findingSwitch(page)).toBeFocused();
+  await expect(findingSwitch(page)).not.toBeChecked();
+});
+
+test("closing the finding tour with Escape stays on Home", async ({ page }) => {
+  await openHome(page);
+  await tryFinding(page).click();
+  await expect(tourOf(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tourOf(page)).toBeHidden();
+  await expect(tryFinding(page)).toBeFocused();
 });

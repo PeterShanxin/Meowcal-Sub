@@ -13,6 +13,16 @@ pub(super) struct OcrLanguagesResult {
     pub languages: Vec<String>,
 }
 
+impl HelloResult {
+    pub(super) fn configure(&self, process: &mut super::Transport) {
+        let supports = |name: &str| self.capabilities.iter().any(|c| c == name);
+        process.subtitle_areas = supports(meowcal_core::protocol::SUBTITLE_AREA);
+        process.directx_detector = supports(meowcal_core::protocol::DIRECTX_DETECTOR);
+        process.automatic_profile = supports("automaticProfile");
+        process.install_activity = supports(meowcal_core::protocol::INSTALL_ACTIVITY_CAPABILITY);
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct OcrInitializeResult {
@@ -56,6 +66,8 @@ pub enum StatusPoll {
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OcrRecognizeParams {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subtitle_area: Option<u64>,
     pub engine: meowcal_core::ocr::Engine,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recognizer: Option<String>,
@@ -83,6 +95,8 @@ pub(super) struct Request {
     pub params: serde_json::Value,
     pub payload: Vec<u8>,
     pub cue_deadline: Option<CueDeadline>,
+    // Keep this local until the receiving Core has completed hello.
+    pub directx_layout: bool,
 }
 
 /// A completion's cue deadline and the timeout it was configured with, kept
@@ -99,6 +113,7 @@ impl From<serde_json::Value> for Request {
             params,
             payload: Vec::new(),
             cue_deadline: None,
+            directx_layout: false,
         }
     }
 }
@@ -144,6 +159,7 @@ impl Request {
             params: serde_json::json!(params),
             payload,
             cue_deadline: None,
+            directx_layout: false,
         })
     }
 }

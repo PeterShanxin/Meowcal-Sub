@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+pub const SUBTITLE_AREA: &str = "ocrSubtitleArea";
 pub const API_VERSION: u32 = 1;
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const MAX_FRAME_BYTES: usize = 256 * 1024;
@@ -17,6 +18,27 @@ pub fn has_install_transfer(message: &str) -> bool {
         .strip_prefix(INSTALL_TRANSFER_PREFIX)
         .and_then(|bytes| bytes.parse::<usize>().ok())
         .is_some_and(|bytes| bytes != 0)
+}
+
+/// Optional per-frame routing for the embedded reader. Never required by API 1.
+// A pre-switch client must not request acceleration automatically.
+pub const DIRECTX_DETECTOR: &str = "ocrLayoutDirectXOptIn";
+pub const FOUR_AREA_FRAME: (u32, u32) = (1024, 150);
+
+/// Physical crops from the two-area playback checks. The caller must also
+/// check the complete active layout. Never scale the selection to qualify.
+pub fn directx_pair(a: (u32, u32), b: (u32, u32)) -> bool {
+    matches!(
+        (a, b),
+        ((960, 120 | 160), (1152, 150)) | ((1152, 150), (960, 120 | 160))
+    )
+}
+
+pub fn directx_frame(width: u32, height: u32) -> bool {
+    matches!(
+        (width, height),
+        FOUR_AREA_FRAME | (960, 120 | 160) | (1152, 150)
+    )
 }
 
 pub const READY_BUDGET: std::time::Duration = std::time::Duration::from_secs(110);
@@ -45,6 +67,7 @@ pub fn capabilities() -> Vec<&'static str> {
         ])
         .chain(cfg!(feature = "ppocr").then_some(crate::ocr::PP_OCR_CAPABILITY))
         .chain(cfg!(feature = "ppocr").then_some("ocrRecognizerPacks"))
+        .chain(cfg!(all(feature = "ppocr", target_arch = "x86_64")).then_some(SUBTITLE_AREA))
         .collect()
 }
 

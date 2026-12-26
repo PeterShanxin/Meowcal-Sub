@@ -40,8 +40,9 @@ async function verifyCodeLayout(page, surface, name, testInfo) {
   const badge = surface.locator(".support-code-badge");
   const measure = () =>
     badge.evaluate((chip) => {
-      const row = chip.closest(".support-message");
-      const text = row.querySelector(".support-message-text");
+      // The code stands beside the text, or beside the buttons of a failed install.
+      const row = chip.closest(".support-message, .error-actions");
+      const text = row.querySelector(".support-message-text, button");
       const range = document.createRange();
       range.selectNodeContents(text);
       const line = range.getBoundingClientRect();
@@ -86,7 +87,7 @@ test("Setup shows the exact known code and keeps the unknown fallback", async ({
       if (method === "wizard_install_engine") {
         await bridge.event.emit("wizard-output", { line: "Model: 34%" });
         throw ++attempts === 1
-          ? "CORE_INSTALL_TIMEOUT: Installation exceeded 30 minutes"
+          ? "ENGINE_DOWNLOAD_STREAM"
           : "A path C:\\private\\profile could not be opened";
       }
       return invoke(method, params);
@@ -96,11 +97,11 @@ test("Setup shows the exact known code and keeps the unknown fallback", async ({
   await page.getByRole("button", { name: "Install", exact: true }).click();
   const banner = page.locator(".error-box");
   await expect(banner.locator(".support-code")).toHaveText(
-    baseline ? "ENGINE_SETUP_FAILED" : "CORE_INSTALL_TIMEOUT",
+    baseline ? "ENGINE_SETUP_FAILED" : "ENGINE_DOWNLOAD_STREAM",
   );
-  await expect(page.getByRole("listitem").filter({ hasText: "Translation model" })).toContainText(
-    "Failed",
-  );
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "AI translation model" }),
+  ).toContainText("Failed");
   await screenshot(page.locator(".wizard-body").filter({ has: banner }), "setup", testInfo);
   await verifyCodeLayout(page, banner, "setup", testInfo);
   if (!baseline) {
@@ -183,7 +184,7 @@ for (const [name, command, code, message] of [
     "engine startup",
     "wizard_start_service",
     "CORE_START_FAILED",
-    "The translation engine could not start.",
+    "The translation engine didn’t start.",
   ],
   [
     "first translation",

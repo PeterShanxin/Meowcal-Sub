@@ -17,6 +17,17 @@
   const FONT_SIZE_MIN = 20;
   const FONT_SIZE_MAX = 48;
 
+  // The text colors on offer. Settings keep the dark plate's color; a light
+  // plate shows its darker pair, so changing the plate keeps the choice.
+  const TEXT_COLORS = Object.freeze(
+    [
+      { id: "white", onDark: "#FFFFFF", onLight: "#101820" },
+      { id: "yellow", onDark: "#FFE27A", onLight: "#5E4300" },
+      { id: "blue", onDark: "#8FE3F5", onLight: "#084B62" },
+      { id: "gray", onDark: "#C9CDD4", onLight: "#434B57" },
+    ].map(Object.freeze),
+  );
+
   const DEFAULT_APPEARANCE = Object.freeze({
     fontSize: 28,
     fontFamily: "Segoe UI",
@@ -35,6 +46,21 @@
   function clampPlateOpacity(value) {
     if (!Number.isFinite(value)) return DEFAULT_APPEARANCE.plateOpacity;
     return Math.min(100, Math.max(0, Math.round(value)));
+  }
+
+  // The offered color a setting holds; undefined for one edited in by hand.
+  function textColorOption(textColor) {
+    const stored = String(textColor).toUpperCase();
+    return TEXT_COLORS.find((option) => option.onDark === stored);
+  }
+
+  // The color the letters are painted in. A color edited in by hand has no pair
+  // for the light plate, which shows the standard dark text instead.
+  function subtitleInk({ textColor, lightBackground }) {
+    const option = textColorOption(textColor);
+    if (lightBackground) return (option ?? TEXT_COLORS[0]).onLight;
+    if (option) return option.onDark;
+    return root?.CSS?.supports("color", textColor) === false ? TEXT_COLORS[0].onDark : textColor;
   }
 
   // Startup: a missing or falsy value takes the default, and the two toggles
@@ -89,10 +115,13 @@
     DEFAULT_APPEARANCE,
     FONT_SIZE_MAX,
     FONT_SIZE_MIN,
+    TEXT_COLORS,
     clampFontSize,
     clampPlateOpacity,
     hydrateAppearance,
     patchAppearance,
+    subtitleInk,
+    textColorOption,
   };
   if (typeof module === "object" && module.exports) {
     module.exports = api;

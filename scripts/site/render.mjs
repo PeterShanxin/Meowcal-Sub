@@ -1,16 +1,25 @@
 // Renders product pages and guides as static HTML in each language,
-// plus the sitemap. Pure functions over the copy in content.*.mjs, so the pages
-// can be checked without building images or touching the network.
+// plus the sitemap. Pure functions over the copy in content.*.mjs and one script,
+// so the pages can be checked without building images or touching the network.
 //
-// Every page is complete without JavaScript. Internal links are relative, so the
+// Every page is complete without JavaScript; the one script adds the holiday
+// decoration in assets/holiday/. Internal links are relative, so the
 // output works under any base path; only canonical, hreflang, Open Graph, and
 // sitemap URLs are absolute.
 
+import { readFileSync } from "node:fs";
 import en from "./content.en.mjs";
 import zhCN from "./content.zh-CN.mjs";
 import guidesEn from "./guides.en.mjs";
 import guidesZhCN from "./guides.zh-CN.mjs";
+import { renderWarningSketch } from "./sketch.mjs";
 import { MIRROR_BASE_URL } from "../mirror-location.mjs";
+
+// Stands in the page itself, so the holiday theme is there when the page opens.
+const HOLIDAY_SCRIPT = readFileSync(
+  new URL("../../site/assets/holiday/early.js", import.meta.url),
+  "utf8",
+);
 
 // The canonical home, served from Cloudflare so it loads in mainland China.
 // The GitHub Pages copy carries the same pages and points search engines here.
@@ -153,7 +162,7 @@ function pageContext(pageId, locale, release) {
   const root = "../".repeat(path.split("/").length - 1);
   const values =
     product === "sub1"
-      ? { version: release.version, notes: release.notes }
+      ? { version: release.version, notes: release.notes, store: SUB1_STORE_URL }
       : { version: SUB2_VERSION };
 
   const context = {
@@ -271,18 +280,24 @@ const SECTION_RENDERERS = {
         `<p class="note">${context.rich(section.body)}</p>\n<div class="columns">\n${columns}\n</div>\n</details>`
       );
     }
+    const summary = section.body ? `\n<p class="note">${context.rich(section.body)}</p>` : "";
     return (
-      `<div class="section-head"><h2>${context.text(section.heading)}</h2>\n` +
-      `<p class="note">${context.rich(section.body)}</p></div>\n` +
+      `<div class="section-head"><h2>${context.text(section.heading)}</h2>${summary}</div>\n` +
       `<div class="columns">\n${columns}\n</div>`
     );
   },
 
   faq: (section, context) => {
+    // The id is on the answer, not on the details element: a browser opens a
+    // folded element for a link to something inside it.
+    const answer = (item) =>
+      item.sketch
+        ? `<div id="${item.id}"><p>${context.rich(item.a)}</p>\n${renderWarningSketch(item.sketch, context.text)}\n<p>${context.rich(item.more)}</p></div>`
+        : `<p>${context.rich(item.a)}</p>`;
     const items = section.items
       .map(
         (item, index) =>
-          `<details${index === 0 ? " open" : ""}><summary><h3>${context.text(item.q)}</h3></summary><p>${context.rich(item.a)}</p></details>`,
+          `<details${index === 0 ? " open" : ""}><summary><h3>${context.text(item.q)}</h3></summary>${answer(item)}</details>`,
       )
       .join("\n");
     return `<h2>${context.text(section.heading)}</h2>\n<div class="faq">\n${items}\n</div>`;
@@ -319,9 +334,11 @@ function renderActions(page, context) {
     },
     latest: { href: `${SUB2_REPO}/releases/latest` },
   };
-  const buttons = Object.keys(targets)
-    .filter((key) => page.actions[key])
+  // The copy's own order puts the warning after the installers that cause it.
+  const buttons = Object.keys(page.actions)
+    .filter((key) => key === "warning" || targets[key])
     .map((key) => {
+      if (key === "warning") return `<p class="warning">${context.rich(page.actions.warning)}</p>`;
       const { label, hint, note } = page.actions[key];
       const hintMarkup = hint ? `<span class="hint">${context.text(hint)}</span>` : "";
       const variant = targets[key].primary ? " primary" : "";
@@ -347,6 +364,22 @@ function renderNote(button, note, id, context) {
     `<span class="noted">${button}` +
     `<button class="note-toggle" type="button" popovertarget="${id}" aria-label="${context.text(note.label)}">i</button>` +
     `<span class="note" id="${id}" role="tooltip" popover>${context.text(note.text)}</span></span>`
+  );
+}
+
+/**
+ * The headline of a product. One with passing words reads as its `rest` and
+ * `fixed` parts. The stylesheet draws each word from its attribute, so the
+ * words are not part of the page's text.
+ */
+function renderTagline(tagline, context) {
+  if (typeof tagline === "string") return `<span class="tagline">${context.text(tagline)}</span>`;
+  const words = tagline.words
+    .map((word, index) => `<i style="--turn:${index}" data-word="${context.text(word)}"></i>`)
+    .join("");
+  return (
+    `<span class="tagline"><span class="turning"><span class="rest">${context.text(tagline.rest)}</span>` +
+    `<span class="words" aria-hidden="true">${words}</span></span><span class="fixed">${context.text(tagline.fixed)}</span></span>`
   );
 }
 
@@ -433,6 +466,8 @@ ${otherLocales}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b0c11">
 <link rel="icon" href="${context.asset("assets/favicon.svg")}" type="image/svg+xml">
+<script data-at="${context.asset("assets/holiday/")}">
+${HOLIDAY_SCRIPT}</script>
 <link rel="stylesheet" href="${context.asset("styles.css")}">
 <script type="application/ld+json">
 ${structuredData(page, context, release)}
@@ -487,7 +522,7 @@ ${renderHeader(context)}
 <section class="hero">
 <div class="wrap hero-layout">
 <div class="hero-copy">
-<h1>${context.text(page.name)}<span class="tagline">${context.text(page.tagline)}</span></h1>
+<h1>${context.text(page.name)}${renderTagline(page.tagline, context)}</h1>
 <p class="promise">${context.text(page.promise)}</p>
 <div class="hero-actions">
 <a class="button primary" href="#download">${context.text(copy.downloadLabel)}</a>

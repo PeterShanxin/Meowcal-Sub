@@ -158,10 +158,14 @@ export const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(1);
 /** "5.2 of 11.9 MB · About 12 sec left" while the size and percentage are known. */
 export function transferText(size: number, transfer: PackTransfer) {
   if (transfer.percent === undefined) return t("Starting download…");
-  const text = t("{done} of {total} MB", {
-    done: megabytes((size * transfer.percent) / 100),
-    total: megabytes(size),
-  });
+  const text = transfer.file
+    ? t("File {part} of {total}: {percent}%", { ...transfer.file })
+    : size
+      ? t("{done} of {total} MB", {
+          done: megabytes(transfer.bytes ?? (size * transfer.percent) / 100),
+          total: megabytes(size),
+        })
+      : `${transfer.percent}%`;
   return withEstimate(text, transfer.etaSeconds ?? 0);
 }
 
@@ -174,12 +178,17 @@ export function stallText(transfer: PackTransfer) {
 
 const failures: ReadonlyArray<[RegExp, string]> = [
   [
-    /ENGINE_DOWNLOAD_(?:HTTP|REQUEST|STREAM|INCOMPLETE|CLIENT)|CORE_REQUEST_TIMEOUT/,
+    /ENGINE_DOWNLOAD_(?:HTTP|PAGE|REQUEST|STREAM|RANGE|INCOMPLETE|CLIENT)|CORE_REQUEST_TIMEOUT/,
     "Download failed. Check your connection.",
   ],
   [
     /OCR_PACK_DAMAGED|OCR_PACK_CLASS_MISMATCH/,
     "The reader files failed verification. Try again to download them.",
+  ],
+  [/ENGINE_DISK_SPACE/, "The installation drive is full. Free up some space, then try again."],
+  [
+    /ENGINE_FILE_IN_USE/,
+    "Security software may be using a reader file. Wait a minute, then try again.",
   ],
   [
     /OCR_PACK_STORAGE|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_(?:PARTIAL|REPLACE)/,
@@ -191,8 +200,10 @@ const failures: ReadonlyArray<[RegExp, string]> = [
 
 /** A plain reason for a failed pack action; full diagnostics stay in the details. */
 export function failureText(error: string) {
+  // Later codes belong to an operation or an earlier source, not to this failure.
+  const code = /^\w*/.exec(error)![0];
   return t(
-    failures.find(([pattern]) => pattern.test(error))?.[1] ??
+    failures.find(([pattern]) => pattern.test(code))?.[1] ??
       "Couldn’t finish this action. Try again.",
   );
 }

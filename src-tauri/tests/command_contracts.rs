@@ -6,6 +6,7 @@
 //! visible behavior change, not an extraction.
 
 use meowcal_sub::commands::get_system_info;
+use meowcal_sub::config_store::notice::{RecoveryKind, RecoveryNotice};
 use meowcal_sub::update_diagnostics::UpdateCheckDiagnostic;
 
 #[test]
@@ -45,6 +46,7 @@ fn local_engine_status_keeps_the_ipc_and_http_json() {
         error: Some("fixture".into()),
     };
     let ipc = commands::LocalEngineStatus {
+        acceleration: None,
         cli_available: true,
         service_running: true,
         service_url: Some("http://127.0.0.1:11436".into()),
@@ -87,6 +89,12 @@ fn local_engine_status_keeps_the_ipc_and_http_json() {
     );
     assert_eq!(serde_json::to_string(&ipc).unwrap(), expected);
     assert_eq!(serde_json::to_string(&http).unwrap(), expected);
+    let ready = commands::LocalEngineStatus {
+        phase: LocalEnginePhase::Ready,
+        acceleration: Some("cpu".into()),
+        ..ipc
+    };
+    assert_eq!(serde_json::to_value(ready).unwrap()["acceleration"], "cpu");
 }
 
 #[test]
@@ -182,13 +190,20 @@ fn display_context_uses_camel_case_and_monitor_local_geometry() {
         region: Some(meowcal_sub::config::CaptureRegion::new(100, 200, 600, 80)),
         last_areas: true,
         capture_border: true,
+        settings_recovery: Some(RecoveryNotice {
+            kind: RecoveryKind::InUse,
+            backup_saved_at_ms: Some(1_700_000_000_000),
+            damaged_file: None,
+        }),
     })
     .expect("serialize display context");
     assert_eq!(
         value,
         serde_json::json!({ "multipleDisplays": true,
         "region": { "x": 100, "y": 200, "width": 600, "height": 80 },
-        "lastAreas": true, "captureBorder": true })
+        "lastAreas": true, "captureBorder": true,
+        "settingsRecovery": { "kind": "inUse", "backupSavedAtMs": 1_700_000_000_000_u64,
+            "damagedFile": null } })
     );
 }
 

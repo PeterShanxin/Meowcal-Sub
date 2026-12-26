@@ -40,3 +40,5 @@ runs:
         name: portable-${{ inputs.architecture }}-validation
         path: portable-output/${{ inputs.target }}/release/bundle/portable/*-portable.zip
         if-no-files-found: error
+        # Long enough for hands-on checks on a Windows machine.
+        retention-days: 7

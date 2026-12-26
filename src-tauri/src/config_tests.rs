@@ -18,18 +18,22 @@ fn interface_language_defaults_without_changing_subtitle_languages() {
 }
 
 #[test]
-fn interface_language_accepts_only_supported_preferences() {
+fn interface_language_reads_supported_preferences_and_defaults_the_rest() {
     use crate::ui_language::UiLanguage;
     for (value, expected) in [
         ("system", UiLanguage::System),
         ("en", UiLanguage::English),
         ("zh-CN", UiLanguage::SimplifiedChinese),
+        ("fr", UiLanguage::System),
     ] {
         let config: AppConfig =
             serde_json::from_value(serde_json::json!({"uiLanguage":value})).unwrap();
         assert_eq!(config.ui_language, expected);
     }
-    assert!(serde_json::from_value::<AppConfig>(serde_json::json!({"uiLanguage":"fr"})).is_err());
+    for damaged in [serde_json::json!(null), serde_json::json!(7)] {
+        let config = serde_json::json!({ "uiLanguage": damaged });
+        assert!(serde_json::from_value::<AppConfig>(config).is_err());
+    }
 }
 
 #[test]

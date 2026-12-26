@@ -51,7 +51,22 @@ fn managed_snapshot_uses_core_as_the_status_authority() {
 }
 
 #[test]
+fn only_a_ready_core_report_identifies_the_processor() {
+    let config = managed_config();
+    let mut status = core_status(true, true);
+    assert_eq!(managed_snapshot(&config, status.clone()).acceleration, None);
+    status.acceleration = Some("cpu".into());
+    let ready = managed_snapshot(&config, status.clone());
+    assert_eq!(ready.acceleration.as_deref(), Some("cpu"));
+    let cached = busy_snapshot(&config, Some(status.clone()));
+    assert_eq!(cached.acceleration, None);
+    status.ready = false;
+    assert_eq!(managed_snapshot(&config, status).acceleration, None);
+}
+
+#[test]
 fn a_cpu_start_explains_whether_the_setting_or_a_gpu_failure_caused_it() {
+    let _readiness = crate::core_client::tests::hold_readiness();
     let locked = CoreStatus {
         cpu_locked: true,
         ..core_status(true, true)
@@ -73,6 +88,7 @@ fn a_cpu_start_explains_whether_the_setting_or_a_gpu_failure_caused_it() {
 #[tokio::test]
 async fn http_get_status_ignores_managed_runtime_config() {
     let status = get_status_http(managed_config()).await;
+    assert_eq!(status.acceleration, None);
     assert_ne!(status.notes, "Translation runtime is missing.");
 }
 

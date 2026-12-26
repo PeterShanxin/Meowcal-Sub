@@ -299,25 +299,41 @@ async fn steady_download_can_take_longer_than_the_idle_timeout() {
 }
 
 #[tokio::test]
-async fn wrong_resume_offset_does_not_modify_the_partial_file() {
-    let root = fixture_path("download-offset", "dir");
-    fs::create_dir_all(&root).await.unwrap();
-    let file = root.join("asset.bin");
-    let part = file.with_extension("download.part");
-    fs::write(&part, b"abcd").await.unwrap();
-    let (url, server) = local_download_server(vec![(
+async fn wrong_resume_offset_is_never_appended_and_the_whole_file_is_requested() {
+    let wrong_offset = (
         "bytes=4-",
         "HTTP/1.1 206 Partial Content\r\ncontent-length: 4\r\ncontent-range: bytes 5-8/9",
         "fghi",
-    )]);
-    let error = download_file(&|_| {}, &url, &file, Some(8), ArtifactKind::Model)
-        .await
-        .unwrap_err();
-    server.join().unwrap();
-    assert!(error.starts_with("ENGINE_DOWNLOAD_RANGE:"));
-    assert_eq!(fs::read(&part).await.unwrap(), b"abcd");
-    assert!(!file.exists());
-    fs::remove_dir_all(root).await.unwrap();
+    );
+    for (whole, result, partial) in [
+        (
+            ("", "HTTP/1.1 200 OK\r\ncontent-length: 8", "abcdefgh"),
+            Ok(()),
+            None,
+        ),
+        (
+            ("", "HTTP/1.1 404 Not Found\r\ncontent-length: 0", ""),
+            Err("ENGINE_DOWNLOAD_HTTP"),
+            Some(b"abcd"),
+        ),
+    ] {
+        let root = fixture_path("download-offset", "dir");
+        fs::create_dir_all(&root).await.unwrap();
+        let file = root.join("asset.bin");
+        let part = file.with_extension("download.part");
+        fs::write(&part, b"abcd").await.unwrap();
+        let (url, server) = local_download_server(vec![wrong_offset, whole]);
+        let outcome = download_file(&|_| {}, &url, &file, Some(8), ArtifactKind::Model).await;
+        server.join().unwrap();
+        let code = outcome.map_err(|error| error.split(':').next().unwrap().to_owned());
+        assert_eq!(code, result.map_err(str::to_owned));
+        assert_eq!(
+            fs::read(&part).await.ok().as_deref(),
+            partial.map(|p| &p[..])
+        );
+        assert_eq!(fs::read(&file).await.is_ok(), result.is_ok());
+        fs::remove_dir_all(root).await.unwrap();
+    }
 }
 
 #[tokio::test]

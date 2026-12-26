@@ -33,14 +33,30 @@ export default {
       "Meowcal Sub reads the subtitles already on your screen and translates them on your PC. Free, open-source OCR and AI translation for Windows 10 22H2 and Windows 11 on x64 and ARM64.",
     name: "Meowcal Sub",
     navName: "Meowcal Sub",
-    tagline: "Your go-to for on-screen subtitle translation.",
+    // Reads “Your multilingual subtitle translator”; the words pass once in
+    // place of its first line.
+    tagline: {
+      rest: "Your multilingual ",
+      words: [
+        "Your J-drama",
+        "Your K-drama",
+        "Your telenovela",
+        "Your anime",
+        "Your lecture",
+        "Your livestream",
+      ],
+      fixed: "subtitle translator",
+    },
     promise: "Local translation. No account. No API key.",
-    lead: "Meowcal Sub is a versatile choice for everyday watching on Windows. Draw a box around the subtitles and read the translation in a floating overlay. It works with visible or burned-in text, translates on your PC, and needs no separate subtitle file, account, or API key.",
+    lead: "Draw a box around the subtitles on your screen and read the translation in a floating overlay. It works with visible or burned-in text, translates on your PC, and needs no separate subtitle file, account, or API key.",
     actions: {
       x64: { label: "Download for x64", hint: "Intel or AMD PC" },
       arm64: { label: "Download for ARM64", hint: "Snapdragon or other Windows on ARM PC" },
+      warning:
+        "If Windows shows a warning, choose **More info**, then **Run anyway**. [Why it appears](#windows-warning)",
       store: {
         label: "Get it from Microsoft Store",
+        hint: "No warning, updates automatically",
         note: {
           text: "Updates after Microsoft certification and can trail GitHub",
           label: "About the Store version",
@@ -219,13 +235,29 @@ export default {
             ],
           },
         ],
-        body: `**Windows may show an unknown-publisher warning.** The installers on GitHub are not Authenticode-signed. Download them only from the official repository and compare the file's SHA-256 with the release checksums. [Installation and checksum help](${SUB1_REPO}/blob/main/docs/USAGE.md#installation)`,
       },
       {
         type: "faq",
         id: "faq",
         heading: "Frequently asked questions",
         items: [
+          {
+            id: "windows-warning",
+            q: "Why does Windows warn me when I open the installer?",
+            a: "The installer is not signed with a publisher certificate, so Windows does not know who made it and stops it first. Choose **More info**, then **Run anyway**, and the installer starts.",
+            sketch: {
+              alt: "Two sketches of the Windows warning. In the first, More info is marked. In the second, the app and an unknown publisher are listed, and Run anyway is marked.",
+              caption: "Sketch",
+              title: "Windows protected your PC",
+              body: "Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk.",
+              more: "More info",
+              app: "App: Meowcal.Sub_{version}_x64-setup.exe",
+              publisher: "Publisher: Unknown publisher",
+              run: "Run anyway",
+              refuse: "Don’t run",
+            },
+            more: `Download the installer only from this page or the [GitHub release]({notes}). To confirm that it is the published file, [compare its SHA-256](${SUB1_REPO}/blob/main/docs/USAGE.md#check-a-download). The [Microsoft Store version]({store}) installs without this warning.`,
+          },
           {
             q: "Can Meowcal Sub create subtitles for a video that has none?",
             a: "Meowcal Sub translates visible text. For a video without captions, use a speech-to-text tool first. [Choose a subtitle workflow](@compare).",
@@ -261,7 +293,7 @@ export default {
           },
           {
             name: "Meowcal Sub or Sub 2?",
-            body: "An easy everyday translator, or existing subtitles synced to your video.",
+            body: "Translate whatever you watch, or sync existing subtitles to your video.",
             href: "@compare",
           },
         ],
@@ -436,7 +468,7 @@ export default {
         items: [
           {
             name: "Meowcal Sub",
-            body: "Your versatile everyday subtitle translator. Select the words on screen and read the translation, without finding a subtitle file.",
+            body: "A subtitle translator for everyday watching. Select the words on screen and read the translation, without finding a subtitle file.",
             href: "@sub1",
           },
           {

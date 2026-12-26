@@ -164,6 +164,10 @@ impl EngineManifest {
     }
 
     pub fn shipped() -> Result<Self, ManifestError> {
+        #[cfg(feature = "setup-drill")]
+        if let Some(manifest) = crate::setup_drill::manifest() {
+            return Ok(manifest);
+        }
         Self::parse(SHIPPED_MANIFEST)
     }
 

@@ -30,14 +30,22 @@ export default {
       "Meowcal Sub · 妙影识别屏幕上已有的字幕，在你的电脑上完成 AI 翻译，并悬浮显示译文。免费开源，支持 Windows 10 22H2 和 Windows 11 的 x64 与 ARM64，无需账号或 API 密钥。",
     name: "Meowcal Sub · 妙影",
     navName: "Meowcal Sub · 妙影",
-    tagline: "日常看视频的省心之选。",
+    // Reads “多语言翻译神器”; the words pass once in place of its first line.
+    tagline: {
+      rest: "多语言",
+      words: ["看日剧的", "看韩剧的", "看美剧的", "看番剧的", "看网课的", "看直播的"],
+      fixed: "翻译神器",
+    },
     promise: "本地翻译 · 无需账号 · 无需 API key",
-    lead: "日常看视频，妙影是省心、百搭的字幕翻译工具。圈出画面中的字幕，就能在悬浮窗口里看译文。翻译在本机完成，无需另找字幕文件、注册账号或填写 API key。",
+    lead: "圈出画面里的字幕，悬浮窗口里就能看到译文。翻译在本机完成，无需另找字幕文件、注册账号或填写 API key。",
     actions: {
       x64: { label: "下载 x64 版", hint: "Intel / AMD 电脑" },
       arm64: { label: "下载 ARM64 版", hint: "骁龙或其他 Windows on ARM 电脑" },
+      warning:
+        "Windows 弹警告时，点 **更多信息**，再点 **仍要运行**。[为什么会弹？](#windows-warning)",
       store: {
         label: "从 Microsoft Store 获取",
+        hint: "不弹警告，自动更新",
         note: { text: "通过微软审核后更新，可能晚于 GitHub 版", label: "商店版本说明" },
       },
       meta: "版本 {version} · Windows 10 22H2 和 11 公开测试版 · 以 AGPL-3.0-only 协议免费开源",
@@ -209,13 +217,29 @@ export default {
             ],
           },
         ],
-        body: `**Windows 可能提示“未知发布者”。** GitHub 上的安装包尚未使用 Authenticode 签名。请只从官方仓库下载，并将文件的 SHA-256 与发布页校验文件比对。[安装与校验帮助](${SUB1_REPO}/blob/main/docs/USAGE.zh-CN.md#安装)`,
       },
       {
         type: "faq",
         id: "faq",
         heading: "常见问题",
         items: [
+          {
+            id: "windows-warning",
+            q: "打开安装包时，Windows 为什么弹警告？",
+            a: "安装包没有发布者证书签名，Windows 不认识发布者，所以会先拦下来。点 **更多信息**，再点 **仍要运行**，安装就开始了。",
+            sketch: {
+              alt: "Windows 警告的两张示意图。第一张圈出“更多信息”。第二张列出应用和未知发布者，并圈出“仍要运行”。",
+              caption: "示意图",
+              title: "Windows 已保护你的电脑",
+              body: "Microsoft Defender SmartScreen 阻止了无法识别的应用启动。运行此应用可能会导致你的电脑存在风险。",
+              more: "更多信息",
+              app: "应用：Meowcal.Sub_{version}_x64-setup.exe",
+              publisher: "发布者：未知发布者",
+              run: "仍要运行",
+              refuse: "不运行",
+            },
+            more: `请只从本页或 [GitHub 发布页]({notes})下载安装包。想确认它就是发布的那个文件，可以[核对 SHA-256](${SUB1_REPO}/blob/main/docs/USAGE.zh-CN.md#校验下载)。从[微软商店]({store})安装，不会弹这个警告。`,
+          },
           {
             q: "Meowcal Sub 能为没有字幕的视频生成字幕吗？",
             a: "妙影翻译画面中已有的文字。视频完全没有字幕时，需要先用语音转文字工具生成字幕。也可以查看[字幕工具选择指南](@compare)。",
@@ -251,7 +275,7 @@ export default {
           },
           {
             name: "Sub1、Sub2 怎么选？",
-            body: "省心百搭的随看随译，或让现成好字幕自动跟上视频。",
+            body: "看什么都能随看随译，或让现成好字幕自动跟上视频。",
             href: "@compare",
           },
         ],
@@ -413,7 +437,7 @@ export default {
         items: [
           {
             name: "Meowcal Sub · 妙影",
-            body: "省心百搭的日常字幕翻译。圈出画面里的文字，直接看译文，无需另找字幕文件。",
+            body: "平时看视频用的字幕翻译。圈出画面里的文字，直接看译文，无需另找字幕文件。",
             href: "@sub1",
           },
           {

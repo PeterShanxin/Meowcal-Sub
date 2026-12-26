@@ -71,15 +71,33 @@ that warmup and checks the current execution policy again.
 On native startup the main window remains hidden until the frontend confirms
 completed setup. When Core reports an engine already registered by the app,
 setup offers a completion screen instead of another download. Initial setup
-completion is recorded when the user opens the app; cancelling it exits the app. The
-wizard displays recognized Core progress events without treating the install's
-interleaved download and verification operations as a linear checklist.
+completion is recorded when the user opens the app; cancelling it exits the app.
+`src/ui/setup-lines.ts` reads the progress lines that Core sends. Each one updates
+the item it is about and one bar for the whole install (`src/ui/setup-overall.ts`).
+Downloads fill the bar by size, and the checks, the speed test, and the sample
+translation each have a fixed share. A measured download sets the bar exactly,
+so a file that starts again moves it back. Every other step only moves it forward.
+The line above the bar names the current step, or says that a download has stalled.
+The bar stays below 100% until the completion page opens.
 The wizard keeps the latest 200 output lines for copying setup diagnostics.
+When setup stops, the wizard shows the reason code that starts the Core or app
+error, and text from `src/ui/setup-failure.ts`. The rest of the error appears
+only in the copied diagnostics. A failed engine check marks the translation
+engine, and the downloaded model stays done. If that check finds damaged engine
+files, **Try again** installs them again. When Core cannot run from the app's
+own files, setup says to reinstall the app and shows the code.
 Setup groups missing readers from the source catalog by pack ID. It initially
 selects only the pack needed by the chosen subtitle language. Explicit choices
 override this default. Install freezes the list and downloads one pack at a
 time, routing progress by ID. Retry and Skip resume the list without repeating
 finished downloads.
+
+While the stored pair is still the one from `AppConfig::default()`, first-time
+setup shows an empty subtitle language and the Windows display language as the
+translation (`preferDisplayLanguage`). Setup saves the pair when the install
+starts, so an empty language never reaches the saved settings. While a step
+misses an answer, its main button stays focusable with `aria-disabled`, names what
+is missing, and moves the focus there when pressed.
 
 Area selection returns both the saved region and the user's start intent. A
 save-only confirmation persists the region without starting a session; exiting
@@ -119,6 +137,30 @@ its capture and preprocessing pipeline, including Sub 1's frame budgets and
 line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
+On x64, `CaptureOcr` gives each embedded CPU subtitle area a fresh ID when
+its recent readings reset. With the [Core](../core/README.md) capability
+`ocrSubtitleArea`, unchanged strokes can reuse detection boxes for up to
+three reads within one second. Core checks for new text across the whole
+area and recognizes the current picture. Pixel-identical pictures still use
+the app's existing one-second reading cache.
+
+The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
+requires `translation.ocr.gpuDetection` (default `false`, including upgrades).
+Sub 1 snapshots it at capture start. It does not change the translation
+device, reader profile or quality preset. The App checks the
+physical crops of all active lanes after each layout change. Only a reader
+that advertises `ocrLayoutDirectXOptIn` can receive the optional `directxLayout`
+frame hint. Only the exact mixed pair or four matching physical areas listed
+in the Core guide qualify. One session owns at most three bindings.
+The App checks CPU compatibility mode, recovery locks, translation readiness
+and the thread budget again before writing the request. Automatic CPU
+translation keeps two reader threads and GPU translation keeps four.
+Only an eligible Windows x64 or ARM64 device with a matching adapter ID
+and current memory budget can start the detector. The first detected text
+for each binding must match RTen's regions before GPU results take over. A scan never inherits the hint.
+RTen handles the first frame, changed sizes, preparation and failures. A
+worker timeout discards the binding. A late map cannot enter another frame.
+
 For a recognizer pack with script `Arab`, Core joins detections on each
 horizontal row and returns the rows in logical Unicode order. The pack
 manifest supplies the script. The language registry owns source admission.
@@ -141,6 +183,8 @@ Settings and Home share one pack operation. The app reports progress on
 `recognition-pack` and releases the dedicated Core process after completion
 or cancellation. Check & Repair checks the active reader after Core checks
 the packs and preserves both findings. A download requires explicit consent.
+After a failure, `repair-next-step.ts` turns the first known cause into the
+user's next step; it shares the texts of Setup's failures.
 [Pack storage and API](../core/README.md#recognition-pack-storage-and-repair)
 
 ## Live pipeline
@@ -157,7 +201,9 @@ own lane (`capture_lane.rs`: band filter, translator state, notices;
 `capture_lane/settle.rs`: when an area is shown and when it goes). `capture_loop.rs` coordinates capture and recognition across the lanes,
 and `capture_scan.rs` adds the periodic whole-screen scan that finds areas. `subtitle_queue.rs` and its
 observation module own stable cue identity, pending work, the active source and
-display lifetime. `pipeline_translation.rs` runs one inference worker while
+display lifetime. For cue identity, a missing space between an initial
+English subject pronoun and `can't` does not break confirmation. The translation
+worker receives the original confirming text. `pipeline_translation.rs` runs one inference worker while
 `pipeline_translation/presentation.rs` presents completed cues in FIFO order.
 `TranslationManager`
 owns backend selection, fallback, the session name table, and diagnostics;
@@ -196,6 +242,8 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    a line or a clear when the reading rules below allow it.
 5. **Stop.** Stop, an area edit that moves an area's pixels, or display loss invalidates the session or
    translation generation; see `session_lifecycle.rs` and `display_session.rs`.
+   After a display loss, a new selection or start waits for the lost session to end
+   (`AppState::running_unless_lost`), and a selection takes the notice away.
 
 On confirm or cancel, `entries/selector.ts` waits for the bars' exit animations
 to finish or cancel, with a one-second limit for stalled animations. Reduced
@@ -217,29 +265,31 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 
 ### Timeouts, cancellation, and recovery budgets
 
-| Operation                                                                                 | Budget                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | On expiry or failure                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| One subtitle translation (`pipeline_deadline.rs`)                                         | 5 s per cue on GPU or NPU. On the managed CPU engine the cue waits for the configured `local_engine.timeout_ms` (30 s by default, never under 5 s), and one attempt can spend all of that budget less 400 ms, with or without context. A translated line that took 5 s or more is marked slow: the island shows a notice after two slow lines among the last five, and the session counts `TRANSLATION_SLOW` in its local diagnostics. Other local-engine attempts are capped at 2.5 s. | A completed transient failure can retry within the same budget. On timeout, the cue reports engine slow, the line on screen stays, and the cue may retry while its source is visible. Core cancels its CPU inference HTTP request when the remaining budget expires. On ARM64 CPU, Core prepares a single-threaded slot during a slow request and routes the first completion after timeout to it. Ordinary completions use the multithreaded primary. |
-| OCR frame (`ocrRecognizeBgra`)                                                            | 30 s in Core; the app waits 2 s longer                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `OCR_TIMEOUT` ends that OCR process; the next frame starts a new one. The third consecutive recognition failure emits an error `capture-status`, and the overlay shows **Translation is interrupted.**                                                                                                                                                                                                                                                 |
-| `ocrInitialize`, `ocrLanguages`                                                           | 5 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Error to the caller; the session does not start OCR.                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Recognition pack model transfer (`ocrPackInstall`)                                        | 20 s to connect, 45 s without data, up to 3 attempts                                                                                                                                                                                                                                                                                                                                                                                                                                    | Resumes from a validated byte offset. Only a complete model with the pinned digest becomes available.                                                                                                                                                                                                                                                                                                                                                  |
-| Inference recovery (`recoverInference`, `ready` retry)                                    | 120 s, serialized                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | New and queued translations are skipped while it runs; failure starts the 30/60/120/300 s retry schedule.                                                                                                                                                                                                                                                                                                                                              |
-| Core `ready`                                                                              | 110 s in Core                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `READY_TIMEOUT`; the app discards that Core process.                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Core `complete`                                                                           | `timeoutMs` 1–90000                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Error reply; the app's own deadline is shorter.                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Update metadata check                                                                     | 8 s per source, 18 s overall                                                                                                                                                                                                                                                                                                                                                                                                                                                            | GitHub, then the mirror; the check fails when both do. Download and installation have no such deadline.                                                                                                                                                                                                                                                                                                                                                |
-| Update package download (`update_download.rs`)                                            | 20 s to connect, 30 s without data; no overall deadline. Gives up after 3 requests in a row that add no bytes, or 12 in all                                                                                                                                                                                                                                                                                                                                                             | A dropped or quiet connection resumes from the last byte with `Range` and `If-Range`; a server that answers with the whole file restarts the count. When GitHub gives up, the bridge downloads the same version from the mirror. The release signature is verified before the package is kept.                                                                                                                                                         |
-| Core model download (unreleased)                                                          | 8 s to connect; 20 s without data; no wall-clock limit while bytes arrive; up to 3 attempts                                                                                                                                                                                                                                                                                                                                                                                             | Probe pinned Hugging Face and ModelScope sources concurrently (up to 512 KiB and 8 s each). Prefer the mirror if the primary is unavailable or the mirror predicts a finish at least 20% sooner, factoring in each source’s resumable bytes. Write one source at a time. Do not combine partials. Verify size and SHA-256 before promoting the candidate.                                                                                              |
-| App install transport (unreleased)                                                        | 5 min without transfer for Core advertising install activity; old Core retains its existing 30 min limit                                                                                                                                                                                                                                                                                                                                                                                | Renew only on bytes Core writes or verifies, including optional acceleration. Downloader retries, engine start and the sample translation keep separate bounds. A close of Core output after the app stopped Core reports the timeout or cancellation, not `CORE_STDOUT_EOF`.                                                                                                                                                                                                                                                                                                    |
-| Core runtime provisioning                                                                 | Packaged Core (unreleased) uses its verified base runtime in the package; source builds without it use 20 s to connect, 45 s without data, up to 3 attempts                                                                                                                                                                                                                                                                                                                             | Setup verifies the runtime archive before extraction. Only the source-build download path needs GitHub; optional accelerator downloads are unchanged.                                                                                                                                                                                                                                                                                                  |
-| Healthy empty recognition                                                                 | 15 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The overlay shows **Waiting for subtitles…** until text returns.                                                                                                                                                                                                                                                                                                                                                                                       |
-| Whole-screen scan (`capture_scan.rs`)                                                     | Every 700 ms during an uninterrupted search without an area, 1.5 s after 30 s; finding off or any area ends that search; with areas, one of five bands at a time, a pass over the screen taking 2 s for the first 20 s of the session, then 5 s Once no further area can be found and every found area is at least 60 s old and showed a new line in the last 20 s, a pass takes 12 s; with no room and only the user's areas, no scan runs (`capture_lane/settle.rs::watch`).                                                              | Runs only while the set's `autoFind` is on. A scan reads a downscaled monitor frame (1024–1600 px wide; 1024 px once an area exists) beside the session, and only the parts of a band that changed (`capture_scan_bands.rs`). Time an area waits behind a band is kept out of the pacer.                                                                                                                                                               |
-| Found area reads no line (`WRONG_GUESS_AFTER`)                                            | 20 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area as a wrong guess; the spot is found again only once text is seen changing there.                                                                                                                                                                                                                                                                                                                                             |
-| Found area's first line still stands, no new line and no blank moment (`UNCHANGED_AFTER`) | 15 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area as a title, menu or watermark and remembers the lines it read with the spot (up to `GLIMPSES` = 8 spots); the spot is found again when it reads something new. A first line followed by a pause is kept.                                                                                                                                                                                                                     |
-| Found area goes quiet (`FOUND_QUIET_AFTER`)                                               | 60 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area unless the user pinned or merged its plate; it can be found again when subtitles return.                                                                                                                                                                                                                                                                                                                                     |
-| Found area silent while the limit is reached and a subtitle is seen changing elsewhere    | 6 s (`UNPROVEN_GIVES_WAY_AFTER`) if it has shown at most one line, else 15 s (`GIVES_WAY_AFTER`)                                                                                                                                                                                                                                                                                                                                                                                        | The area gives its place to the newly found one.                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Drawn area reads no text at all                                                           | 90 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own.                                                                                                                                                                                                                                                                                                                                                          |
-| Removed spot                                                                              | 60 s, times the number of removals, up to 300 s                                                                                                                                                                                                                                                                                                                                                                                                                                         | The scan does not re-add the spot. A second removal within 300 s emits a repeated-delete suggestion.                                                                                                                                                                                                                                                                                                                                                   |
-| Display probe                                                                             | every 250 ms                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A changed or lost capture screen stops the session and hides the overlay.                                                                                                                                                                                                                                                                                                                                                                              |
+| Operation                                                                                 | Budget                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | On expiry or failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| One subtitle translation (`pipeline_deadline.rs`)                                         | 5 s per cue on GPU or NPU. On the managed CPU engine the cue waits for the configured `local_engine.timeout_ms` (30 s by default, never under 5 s), and one attempt can spend all of that budget less 400 ms, with or without context. A translated line that took 5 s or more is marked slow: the island shows a notice after two slow lines among the last five, and the session counts `TRANSLATION_SLOW` in its local diagnostics. Other local-engine attempts are capped at 2.5 s. | A completed transient failure can retry within the same budget. On timeout, the cue reports engine slow, the line on screen stays, and the cue may retry while its source is visible. Core cancels its CPU inference HTTP request when the remaining budget expires. On ARM64 CPU, Core prepares a single-threaded slot during a slow request and routes the first completion after timeout to it. Ordinary completions use the multithreaded primary.                               |
+| OCR frame (`ocrRecognizeBgra`)                                                            | 30 s in Core; the app waits 2 s longer                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `OCR_TIMEOUT` ends that OCR process; the next frame starts a new one. The third consecutive recognition failure emits an error `capture-status`, and the overlay shows **Translation is interrupted.**                                                                                                                                                                                                                                                                               |
+| `ocrInitialize`, `ocrLanguages`                                                           | 5 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Error to the caller; the session does not start OCR.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Recognition pack model transfer (`ocrPackInstall`)                                        | 20 s to connect, 45 s without data, up to 3 attempts, not counting those that added 1/1000 of the file                                                                                                                                                                                                                                                                                                                                                                                  | Resumes from a validated byte offset. Only a complete model with the pinned digest becomes available.                                                                                                                                                                                                                                                                                                                                                                                |
+| Inference recovery (`recoverInference`, `ready` retry)                                    | 120 s, serialized                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | New and queued translations are skipped while it runs; failure starts the 30/60/120/300 s retry schedule.                                                                                                                                                                                                                                                                                                                                                                            |
+| Core `ready`                                                                              | 110 s in Core                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `READY_TIMEOUT`; the app discards that Core process.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Core `complete`                                                                           | `timeoutMs` 1–90000                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Error reply; the app's own deadline is shorter.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Update metadata check                                                                     | 8 s per source, 18 s overall                                                                                                                                                                                                                                                                                                                                                                                                                                                            | GitHub, then the mirror; the check fails when both do. Download and installation have no such deadline.                                                                                                                                                                                                                                                                                                                                                                              |
+| Update package download (`update_download.rs`)                                            | 20 s to connect, 30 s without data; no overall deadline. Gives up after 3 requests in a row that add no bytes, or 12 in all                                                                                                                                                                                                                                                                                                                                                             | A dropped or quiet connection resumes from the last byte with `Range` and `If-Range`; a server that answers with the whole file restarts the count. What arrived stays in memory with its release signature. When GitHub gives up, the bridge goes on at the mirror, and a later try goes on too, if the signature and the size match. The release signature is verified over the whole package before it is kept. A joined package that fails is downloaded again from zero.        |
+| Core model download (unreleased)                                                          | 8 s to connect; 20 s without data; no wall-clock limit while bytes arrive; 1 attempt on the first source and 2 on the other, not counting attempts that added at least 1/1000 of the file                                                                                                                                                                                                                                                                                               | Probe pinned Hugging Face and ModelScope sources concurrently (up to 512 KiB and 8 s each). Prefer the mirror if the primary is unavailable or the mirror predicts a finish at least 20% sooner, factoring in each source’s resumable bytes. During the transfer, a 20 s window under 128 KiB/s repeats that comparison with the other source, up to four moves in all. Write one source at a time. Do not combine partials. Verify size and SHA-256 before promoting the candidate. |
+| App install transport (unreleased)                                                        | 5 min without transfer for Core advertising install activity; old Core retains its existing 30 min limit                                                                                                                                                                                                                                                                                                                                                                                | Renew only on bytes Core writes or verifies, including optional acceleration. Downloader retries, engine start and the sample translation keep separate bounds. A close of Core output after the app stopped Core reports the timeout or cancellation, not `CORE_STDOUT_EOF`.                                                                                                                                                                                                        |
+| Core runtime provisioning                                                                 | Packaged Core (unreleased) uses its verified base runtime in the package; source builds without it use 20 s to connect, 45 s without data, up to 3 attempts, not counting those that added 1/1000 of the file                                                                                                                                                                                                                                                                           | Setup verifies the runtime archive before extraction. Only the source-build download path needs GitHub; optional accelerator downloads are unchanged.                                                                                                                                                                                                                                                                                                                                |
+| Healthy empty recognition                                                                 | 15 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The overlay shows **Waiting for subtitles…** until text returns.                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Whole-screen scan (`capture_scan.rs`)                                                     | Every 700 ms during an uninterrupted search without an area, 1.5 s after 30 s; finding off or any area ends that search; with areas, one of five bands at a time, a pass over the screen taking 2 s for the first 20 s of the session, then 5 s Once no further area can be found and every found area is at least 60 s old and showed a new line in the last 20 s, a pass takes 12 s; with no room and only the user's areas, no scan runs (`capture_lane/settle.rs::watch`).          | Runs only while the set's `autoFind` is on. A scan reads a downscaled monitor frame (1024–1600 px wide; 1024 px once an area exists) beside the session, and only the parts of a band that changed (`capture_scan_bands.rs`). Time an area waits behind a band is kept out of the pacer.                                                                                                                                                                                             |
+| Found area reads no line (`WRONG_GUESS_AFTER`)                                            | 20 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area as a wrong guess; the spot is found again only once text is seen changing there.                                                                                                                                                                                                                                                                                                                                                                           |
+| Found area's first line still stands, no new line and no blank moment (`UNCHANGED_AFTER`) | 15 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area as a title, menu or watermark and remembers the lines it read with the spot (up to `GLIMPSES` = 8 spots); the spot is found again when it reads something new. A first line followed by a pause is kept.                                                                                                                                                                                                                                                   |
+| Found area goes quiet (`FOUND_QUIET_AFTER`)                                               | 60 s without a new line for a single line that cleared. After two distinct lines, 60 s without readable text or 10 min without a new line, whichever comes first; also 60 s with the same text while the film plays.                                                                                                                                                                                                                                                                    | The lane removes the area unless the user pinned or merged its plate. The 10 min limit bounds how long a static credits card or desktop can hold an area after playback ends. A new line there can bring it back.                                                                                                                                                                                                                                                                    |
+| Found area silent while the limit is reached and a subtitle is seen changing elsewhere    | 6 s (`UNPROVEN_GIVES_WAY_AFTER`) if it has shown at most one line, else 15 s (`GIVES_WAY_AFTER`)                                                                                                                                                                                                                                                                                                                                                                                        | The area gives its place to the newly found one.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Drawn area reads no text at all                                                           | 90 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own. The only area is left alone while finding is off.                                                                                                                                                                                                                                                                                                                                      |
+| The user's only area reads nothing new, finding off (`LOST_AFTER`)                        | 60 s, then a pass over the screen every 5 s for 60 s of play, 12 s after that; none while the film is paused                                                                                                                                                                                                                                                                                                                                                                            | Three different lines at another place make one `capture-area-suggestion` of kind moved-area. The area moves only when the user accepts.                                                                                                                                                                                                                                                                                                                                             |
+| Film playing or paused (`capture_motion.rs`)                                              | A look every 1 to 2 s; playing after 4 of the last 6 looks changed, paused after 3 that did not                                                                                                                                                                                                                                                                                                                                                                                         | Decides whether to search for moved subtitles. Time does not pass for a found area while the film is paused, apart from the 10 min limit.                                                                                                                                                                                                                                                                                                                                            |
+| Removed spot                                                                              | 60 s, times the number of removals, up to 300 s                                                                                                                                                                                                                                                                                                                                                                                                                                         | The scan does not re-add the spot. A second removal within 300 s emits a repeated-delete suggestion.                                                                                                                                                                                                                                                                                                                                                                                 |
+| Display probe                                                                             | every 250 ms                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A changed or lost capture screen stops the session and hides the overlay.                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Stop waits for the capture task to exit before reporting success. Region
 changes and Stop advance generations instead of waiting for in-flight work;
@@ -423,11 +473,43 @@ and exports them behind its own credential. See the
 [schema](../services/feedback/USAGE_SCHEMA.md) and
 [operations guide](../services/feedback/README.md#usage-statistics-unreleased).
 
+A start that could not read `config.json` uses the backup, or defaults without
+one. `config_store/notice.rs` keeps what happened for that run, and
+`get_display_context` hands it to Home as `settingsRecovery`. A normal start and
+a first run report `null`. While a settings file exists that could not be read
+and nothing stands in for it, the session saves nothing (`Provenance::Undecided`).
+
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#build-modes-and-user-data) maps each
 development and packaging command to the data it uses.
+
+A renamed setting keeps reading its old name through a serde alias. A choice that
+this version does not know, such as one from a newer version, falls back to that
+setting's default (`config/known_value.rs`). `config_history_tests.rs` loads the
+[settings files of earlier releases](../src-tauri/tests/fixtures/settings/README.md)
+and fails when a setting is lost or a new one has no example there.
+
+### One running copy and the tray
+
+`tauri-plugin-single-instance` runs before any other setup. Its lock is a named
+mutex made from the Tauri identifier, so each distribution runs once and does not
+block another one. A second start asks the first to call `main_window::reveal`
+and exits. `reveal` shows, restores and focuses Home, or the setup window until
+the first setup ends. The tray uses the same function. The app releases the lock
+when it restarts or hands over to the update installer. On a normal exit it does
+so after it saves the window geometry and before it stops the engine. The browser
+development backend (`--http-only`) takes no lock.
+
+Closing Home hides it. The first close keeps it open and sends `explain-tray`,
+which opens the tray explanation in `ui/tray-notice.ts`. `trayExplained` in
+`config.json` records it before the message is sent, so a page that does not
+answer cannot hold the window open. Only the native side writes this field.
+
+The tray sends **Select Area** and **Settings** to Home as `tray-request`.
+`ui/tray-controller.ts` stops a running session, then starts one with a drawn
+area. When Home cannot start a session, the controller calls `show_main_window`.
 
 ### Interface language
 
@@ -451,7 +533,16 @@ The `appearance` preference (`{ theme, reduceMotion }`) is persisted by the app
 in `config.json` through the `AppConfig` map for unmodelled fields. The main
 window applies it and emits `ui-appearance-changed`. The overlay uses that event
 to theme the translation island. Subtitle plates use the overlay's style fields,
-including `plateOpacity`.
+including `textColor` and `plateOpacity`.
+
+`textColor` keeps the color for a dark plate. `overlay-appearance.js` owns the
+offered colors and their darker pairs for a light plate, so `lightBackground`
+can change without touching the stored color. A color edited into the file by
+hand is kept and drawn on the dark plate. `styles/plate.css` draws the card and
+the letters in the overlay and in the Subtitle style preview. It derives an
+outline around the letters from `--plate-alpha`: none at 78% and above, solid at
+0%. `subtitle-announcer.ts` speaks each new line once through a live region; the
+plates repaint on every reread and are not live regions themselves.
 
 The plate uses the committed session target. `ui/subtitle-text.ts` resolves its
 catalog tag and script for HTML language, writing direction and Windows font
@@ -491,17 +582,17 @@ identifiers and storage locations remain independent of the display name.
 | Tauri commands               | `src-tauri/src/commands.rs`                                                                                                                                                                                                                    | Thin adapters only; application services own behavior                                                                                                                                                            |
 | Browser routes               | `src-tauri/src/http_server.rs`, `http_port.rs`                                                                                                                                                                                                 | Adapter parity with supported Tauri contracts; explicit `501` for native-only behavior. `http_port.rs` owns the listening port so verification can take a free one instead of requiring 3001                     |
 | Application state            | `src-tauri/src/app_state.rs`                                                                                                                                                                                                                   | One owner for shared session state, including the session's `AreaSet` and the region/monitor/DPI invariants; holds the session's `AreaSet`                                                                       |
-| App/window lifecycle         | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                                                       | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                                             |
+| App/window lifecycle         | `src-tauri/src/main.rs` (composition root), `window_lifecycle.rs`, `main_window.rs`, `tray.rs`, `app_logging.rs`, `selector_window.rs`, `wizard_window.rs`                                                                                     | One lifecycle service owns restore/show ordering, tray, and shutdown                                                                                                                                             |
 | Persisted configuration      | `src-tauri/src/config.rs`, `capture_region.rs`, `settings_service.rs`                                                                                                                                                                          | One versioned config service owns defaults, validation, migration, and writes                                                                                                                                    |
 | Capture and OCR              | `capture/`, `capture_areas.rs` and `capture_areas/` (`AreaSet`), `capture_lane.rs`, `capture_scan.rs`, `capture_area_commands.rs`, `ocr/` (product policy), `core/src/ocr/` (native recognition), `ocr_language_packs.rs` (Windows pack setup) | Separate capture/OCR services; pipeline orchestrator owns sequencing                                                                                                                                             |
-| Subtitle lifecycle           | `subtitle_queue.rs`, `subtitle_queue/observation.rs`, `subtitle_timing.rs`                                                                                                                                                                     | One owner for cue identity, FIFO work and readable presentation                                                                                                                                                  |
+| Subtitle lifecycle           | `subtitle_queue.rs`, `subtitle_queue/{observation,reread}.rs`, `subtitle_timing.rs`                                                                                                                                                            | One owner for cue identity, FIFO work and readable presentation                                                                                                                                                  |
 | Translation eligibility      | `translation_eligibility.rs`                                                                                                                                                                                                                   | One owner for whether the pipeline judges subtitle shape; `ocr::BandFilter` and `ocr_gate` read it, neither decides it                                                                                           |
 | Translation                  | `llm/manager.rs` (selection/fallback/name table), `llm/translation_planner.rs` (context-tier progression), `llm/translation_attempt.rs` (attempt/retry state machine)                                                                          | Pipeline service owns attempts and typed outcomes; validators do not own transport                                                                                                                               |
 | Translation transport        | `core_client` and `llm/core_translation.rs` (managed HY-MT); `llm/transport_http.rs` (compatibility endpoints)                                                                                                                                 | Namespace discovery, endpoint URL assembly, and GET/POST dispatch with 404 fallback; no retry/context/validation policy                                                                                          |
 | Engine runtime               | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/local_engine.rs` (compatibility façade)                                                                                                | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                                             |
 | Compatibility downloads      | `legacy_translate_locally.rs`                                                                                                                                                                                                                  | Kept outside normal-mode adapters; legacy/developer compatibility only                                                                                                                                           |
 | Overlay and selector windows | `overlay/`, `selector_window.rs`, `area_selection.rs`                                                                                                                                                                                          | Tauri owns the native windows; the frontend bridge carries selection and subtitle events.                                                                                                                        |
-| In-app update                | `update_handoff.rs`, `update_download.rs`, `update_window_state.rs`, `ui/update-controller.ts`                                                                                                                                                 | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                                             |
+| In-app update                | `update_check.rs`, `update_handoff.rs`, `update_download.rs`, `update_window_state.rs`, `ui/update-controller.ts`                                                                                                                                                 | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                                             |
 | Main/setup UI                | Lit components and TypeScript controllers                                                                                                                                                                                                      | One reactive snapshot drives Home/setup/settings presentation; bridge adapters stay thin                                                                                                                         |
 | Overlay/selector geometry    | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle and toolbar placement), `selector-geometry.js` (selection rectangle, dim segments, persisted payload)                             | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                                           |
 | Overlay presentation state   | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                                                      | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                                                   |
@@ -556,9 +647,15 @@ Shared contracts have one owner before parallel decomposition begins:
 - Configuration: Rust `config` is canonical. Frontend code may present or
   submit settings but cannot invent defaults, migrations, or readiness rules.
   Live read-modify-write saves hold the `AppState.config` lock through the
-  durable write and publication. Settings and capture updates use
-  `config_save::update_live` on blocking workers; capture state is published
-  before releasing that lock so a settings save reads the committed selection.
+  durable write and publication, on blocking workers. The settings form, the
+  selected area and the last session's areas use `config_save::apply_live`: they
+  stay in effect for this run when the file cannot be written. `save_settings`
+  then reports `SETTINGS_NOT_SAVED`, Home names the edits that are not in the
+  file, and a start goes on. Other saves use `config_save::update_live`, which
+  publishes only what was written. Every save writes the whole config, so Home
+  drops its reminder when the overlay reports `overlay-edit-saved` or a new
+  language pair. Capture state is published before releasing the lock so a
+  settings save reads the committed selection.
 - Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
   adds its `updates` surface in the main window. A command or event
@@ -569,12 +666,16 @@ Shared contracts have one owner before parallel decomposition begins:
   between modules. `get_system_info` is deliberately snake_case there; the rest
   of the surface is camelCase.
 - Engine artifact transfer: `core/src/engine_artifact_io/download.rs` owns
-  HTTP retry, resume, and API 1 download progress. The artifact kind selects
+  HTTP retry, resume, and API 1 download progress. Its `answer.rs` decides whether
+  a response is the requested file before any byte reaches the partial, and `failure.rs` words
+  a failure with its source and cause. The artifact kind selects
   transfer timeouts and retry notices. The parent module owns artifact verification and archive
   extraction.
 - Engine install state: `core/src/engine_install_transaction.rs` owns the versioned
   active/last-known-good record, candidate promotion, interrupted-install
-  recovery, and rollback. `core/src/engine_preflight.rs` owns Windows, RAM, and storage
+  recovery, and rollback. `core/src/installer/saved_model.rs` owns what an
+  unfinished setup leaves for the next one.
+  `core/src/busy_file.rs` waits when another program holds a file. `core/src/engine_preflight.rs` owns Windows, RAM, and storage
   compatibility checks. UI modules never infer readiness from process names,
   ports, or model IDs.
 - Engine execution policy: the embedded manifest selects acceleration per
@@ -599,7 +700,8 @@ Shared contracts have one owner before parallel decomposition begins:
   serializes subtitle translation.
 - Automatic compares CPU, eligible GPU and optional signed Hexagon on authored
   subtitle translations. It persists the choice by model, runtime and device
-  fingerprint. Ordinary starts use the cached choice and verify worker health.
+  fingerprint, which carries over Core updates. Ordinary starts use the cached
+  choice and verify worker health.
   During Start, the app forwards calibration progress to Home through
   `engine-ready-progress`. Core reports trial measurements and cache hits on
   stderr, which the app captures in the session log. Compatibility remains CPU-only. The full selection and fallback contract is
@@ -615,7 +717,11 @@ Shared contracts have one owner before parallel decomposition begins:
   [x64](evidence/2026-12-18-nuc-core.md) measurements.
 - First setup may provision the optional component on eligible Qualcomm devices.
   Returning users can accept it or skip at Start. Manual download and
-  recalibration live in Settings. Both consumers use the same GGUF, and
+  recalibration live in Settings. After either action, `AutomaticProfile` refreshes
+  engine status and rereads the profile on failure. It times one sample only
+  after a successful manual action with no active session. Start skips this
+  sample and keeps optional component failures separate from Start errors.
+  Both consumers use the same GGUF, and
   Sub 2 keeps its own BGE process and matching pipeline. The prior NPU path has
   [hardware qualification and native subtitle measurements](evidence/2026-12-05-snapdragon-automatic.md).
 - Inference correctness: Core's `inference_health` owns bounded response receipts
@@ -651,16 +757,43 @@ Shared contracts have one owner before parallel decomposition begins:
   still transitions to `error` on preparation failure.
 - Product version: `src-tauri/tauri.conf.json` is the product version record.
   `package.json` and `src-tauri/Cargo.toml` are synchronized mirrors.
-- Update checks: `ui/update-controller.ts` owns an 18-second metadata deadline
+- Update checks: After setup, Home checks eligibility after two seconds and on
+  each native `update-check-tick` from `main.rs` (once a minute, including in
+  the tray). The first tick after sleep uses wall time. A check that a
+  source answered, also a manual one, starts the next 24-hour wait. An automatic
+  check that no source answered is tried again after 30 seconds, then 5, 15 and
+  60 minutes, and every hour after that until one answers. After sleep the waits
+  start over.
+  Turning checks off cancels the automatic request and discards late results.
+  Checks never replace a live offer, an installation or a failed install.
+  A later check that succeeds replaces a failed one.
+  `ui/update-memory.ts` keeps only the offered version in WebView local storage
+  per channel. The Store reports only availability, so its marker expires when
+  the running version changes. About restores a newer offer without a native
+  handle. Install joins or starts a live check before handoff.
+  `ui/update-controller.ts` owns an 18-second metadata deadline
   and gives each source 8 seconds. The GitHub feed is checked first. When that
   check or the installer download fails, `update_mirror.rs` checks the mirror
   manifest at `dl.shanxin.dev` (written by `mirror-release.yml`), and the bridge
   installs from it only when it offers the same version after a failed download.
   Both feeds carry the same signatures, verified against the same public key.
+  `update_check.rs` runs both checks instead of the updater plugin's own command,
+  because the plugin closes the windows and gives up the single-instance lock
+  before Windows accepts the installer. `update_handoff.rs` hides only the tray
+  icon there and shows it again when the installer does not start.
   `update_download.rs` downloads the package instead of the updater plugin,
   which would apply the check's timeout to the whole transfer, and resumes an
-  interrupted transfer; `install_update` runs the installer on the verified
-  bytes `download_update` kept.
+  interrupted transfer, also at the other source and at the next try;
+  `install_update` runs the installer on the verified bytes `download_update`
+  kept. After a failed download, the controller keeps the update and shows
+  **Continue download**; a next try starts at the mirror once the mirror has offered
+  the update. If nothing arrived, or a source refuses the file, the action is a
+  new check instead. A rejected signature discards the package and any saved
+  part. If the other source also fails, verification takes precedence over a
+  connection error. Settings offers a fresh check. Preparation and installer
+  startup retries reuse the release metadata and download verified bytes anew.
+  Home marks translation stopped as soon as preparation succeeds. Restart and
+  page opening retries repeat only that step.
   Manual checks join an existing automatic check's remaining deadline. Late
   results cannot replace a retry, and unused update resources are closed.
   Download and installation do not use the metadata deadline.
@@ -707,13 +840,29 @@ Shared contracts have one owner before parallel decomposition begins:
   `fail_translation_preparation(requestId, message)` publishes
   `overlay-preparation-failed` only while that request still owns the slot.
   Rust hides the native overlay immediately if the renderer is stale or failure
-  delivery fails. A crop with no room for a recovery button folds the overlay via
-  `dismiss_preparation_failure(requestId)`. Home retains the original error.
+  delivery fails. If no outside position fits, the island moves inside the area,
+  preferring the upper right and avoiding visible plates. Only the automatic scan
+  filters overlay surfaces. An area's own reader can see the island when the
+  overlay is included in screen capture. Home retains the failed start separately
+  from capture errors.
+  `ui/repair-next-step.ts` gives both windows the same localized message and action.
+  After exit, the island uses `check-repair-requested` for repair or sends
+  `start-recovery-requested` with the request ID for Home to run the matching
+  action. Acting on or dismissing the failure on Home folds the overlay through
+  `dismiss_preparation_failure(requestId)`. A successful start, successful repair
+  or dismissal clears the failure.
   After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
   of the current region and face under the same lock, including the session ID
-  and languages for a running capture. A page that already received live visibility
+  and languages for a running capture. For a current session the snapshot also
+  includes an active or failed engine recovery, never `ready`. The island applies
+  it after restoring the session and buffered lines, with the usual one-second
+  delay for active recovery. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
+- During a session, `engine-recovery` sends the overlay the session ID and
+  `engine_recovering`, `ready`, or `engine_recovery_failed` independently of cues.
+  The island waits one second before showing recovery. Success clears the
+  notice and failure replaces it with the stopped state. Subtitle expiry is unchanged.
 - Running language changes: the compact and waiting faces open the island picker. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's
@@ -766,8 +915,15 @@ Shared contracts have one owner before parallel decomposition begins:
   session-scoped probe detects identity/bounds/DPI changes independently of OCR
   and inference; capture also checks the target and native overlay bounds before
   and after each frame. A moved overlay stops capture instead of reading another screen.
-  Display loss invalidates in-flight work, stops capture and hides the overlay,
-  then requires a new selection. Reconnection does not restart translation.
+  Display loss invalidates in-flight work, stops capture, hides the overlay and
+  emits `display-invalidated`. Home localizes the reason. The overlay hides all
+  session content and calls `set_display_notice` for the stopped session only.
+  It retries placement up to 12 times at 250 ms intervals on the pointer screen
+  or the first available screen. The notice closes after 10 seconds or on dismissal.
+  **Select area** waits for the native window to hide and the desktop to repaint
+  before sending `display-reselect` to Home. The selector then takes its snapshot
+  on the screen that showed the notice.
+  Reconnection does not restart translation.
   Saved areas require matching screen identity, bounds, DPI and current Home
   monitor; legacy areas restore only on a single-display desktop.
   An app-owned one-second topology watch updates Home after idle hotplug and
@@ -783,7 +939,7 @@ Shared contracts have one owner before parallel decomposition begins:
   translated from its first line; `AreaSet::snapshot()` returns every area and
   is what the capture loop, the windows and the saved `last_areas` read. The overlay calls
   `get_capture_areas`, and sends every change through `edit_capture_areas`
-  (`add`, `adjust`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
+  (`add`, `adjust`, `redraw`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
   `autoFind`), which only the overlay window may call; the command returns the
   new snapshot and emits `capture-areas-changed` to every window. At most 6
   areas exist, finding stops once `auto_area_limit` areas exist, drawn ones
@@ -833,17 +989,50 @@ Shared contracts have one owner before parallel decomposition begins:
   areas are removed without a prompt. Only a drawn area gets
   `capture-area-suggestion` `quietArea`; `repeatedDelete` follows the user's
   removals. The overlay window gets both, and the island shows them
-  through `island-suggestions.ts`, never a dialog. Accepting `repeatedDelete`
+  through `island-suggestions.ts`, never a dialog. Each suggestion carries the
+  session ID so a reused area ID cannot revive an old question. Accepting `repeatedDelete`
   sends `ignoreSpot`.
+  With several areas and finding off, `quietArea` also offers **Redraw**.
+- Subtitles that moved: with automatic finding off, the user's only area is
+  never asked about. `capture_finder.rs` holds what a session does with a frame
+  of the whole monitor. When the area has read nothing new for `LOST_AFTER`
+  (`capture_lane/settle.rs::lost`), `capture_motion.rs` compares the brightness
+  of a 64 × 36 grid once a second or two, leaving out the areas and Meowcal's
+  own windows, and tells a film that plays from one that is paused. The pointer,
+  a clock and a player's controls change too little to count, and a cut or a
+  covered screen says nothing. Only while the film plays does the ordinary scan
+  run for `capture_seek.rs`. It offers a place outside the area once, when
+  `LINES` different lines were read there, one was seen replacing another and
+  they are set as subtitles are (`ocr/scout_area.rs`): around one middle and on
+  one row, unlike a list of titles or credits that roll by:
+  `capture-area-suggestion` `movedArea`, with the place and whether the area
+  ever read a line. The area keeps its frame in view with the island beside it;
+  `#area-proposal` marks the corners of the new place and holds the button that
+  accepts it. It stays until the user answers, the area reads a subtitle again,
+  the area is edited or finding is turned on. A place that was offered is not
+  offered again until the area moves. `suggest_new_place` (default on, Settings →
+  Translation → Finding subtitles → Moved subtitle alerts) turns the looks, the
+  scan and the offer off; the session reads it on every tick and takes an open
+  offer back with `moved-area-withdrawn`.
+  `redraw` takes the area there, keeps its ID and releases its pin. The next
+  line uses `plateInitialPosition`.
+  A shared plate stays with the other areas.
 - Area configuration: `find_subtitles` (default off, Settings → Translation →
   Finding subtitles, Beta) selects the start intent; `autoAreaLimit`
   (`auto_area_limit`, default 2) stops finding once that many areas exist, drawn
   ones included. Two introductions
-  (`feature-tour*.ts`), first one of several areas, then one of finding, are each
-  offered once on an idle Home, the second straight after the first closes, and
-  remembered in WebView local
-  storage under `meowcal.featureTour.findSubtitles.v1` and
-  `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists them and opens either again through a `show-tour` event. Their pictures are drawn in CSS
+  (`feature-tour*.ts`) open when they become useful, never by themselves before
+  the first translated line. `SessionStatusController` records that line, a
+  `translation-update` whose `displayState` is `translated`, in WebView local
+  storage under `meowcal.translatedOnce.v1`. An idle Home then offers the tour of
+  several areas and, straight after it closes, the one about finding, in the same
+  run or at the next start. The first press of **Try automatic finding (Beta)** on
+  Home opens the one about finding earlier; later presses go to the setting. Each
+  opens once and is remembered in WebView local storage under
+  `meowcal.featureTour.findSubtitles.v1` and
+  `meowcal.featureTour.subtitleAreas.v1`. Settings → Help (`help-view.ts`) lists
+  them and opens either again through a `show-tour` event. Their pictures are
+  drawn in CSS
   (`feature-tour-scenes.css`, `feature-tour-areas.css`) and stand still under
   reduced motion.
   `last_areas` (`saved_areas.rs`) stores the monitor, the areas with their plate
@@ -865,7 +1054,9 @@ Shared contracts have one owner before parallel decomposition begins:
   (with a line above the plate saying what release does) and buttons into `merge`, `split`, `pin` and `unpin` edits. `area-layout.ts`
   owns plate groups, the initial placement and the drop target for a merge;
   `plate-placement.ts` places each plate: a pinned plate where the user put it,
-  otherwise per `plateInitialPosition`. `cover` applies only when the overlay is
+  otherwise per `plateInitialPosition`. A shown plate stays on its side of the
+  area until it no longer fits there, another plate or area is in the way, the
+  area moves off its old place, or the subtitle style changes. `cover` applies only when the overlay is
   excluded from capture; otherwise it uses `below`, and an unexcluded overlay
   keeps plates out of every area's crop.
 
@@ -976,14 +1167,22 @@ Shared contracts have one owner before parallel decomposition begins:
   Native close requests invoke the same guarded exit action, preserving the
   overlay renderer for the next session.
 - Global translation shortcuts: the Home HWND owns both registrations and
-  releases them on destruction. A failed edit restores the last registered
-  pair where possible; saving other settings cannot overwrite the pair.
+  releases them on destruction. Startup and enable register each key independently.
+  Home checks the registration ID and chord and advertises only active keys.
+  Edits and restores reserve new keys before saving and release the old keys
+  only after a successful write. Other settings cannot overwrite the pair.
   New configurations default to Ctrl+Alt+R and Ctrl+Alt+T. Saved bindings
   and the enable switch are preserved.
   Shortcut events reuse the same Home selection and readiness controller but
   resolve and validate the display under the pointer, not the Home window.
   While a session runs, the saved-area shortcut invokes Home's stop action and
-  is ignored while stopping; the select shortcut does nothing.
+  is ignored while stopping. While the overlay is visible, the hotkey
+  handler activates the overlay for Select and sends it
+  `translation-shortcut-invoked`. The island takes focus first, then the plates.
+  Esc outside a panel or leaving the session emits `overlay-return-focus`.
+  `overlay/keyboard.rs` restores the previous window only while the overlay
+  remains foreground and the window still belongs to the same process and thread.
+  Deactivation clears the saved window.
 - Subtitle evaluation: `subtitle_eval.rs` and
   `evals/subtitle-eval-v1.json` own the deterministic validator contract and
   opt-in live engine gate. Reports exclude source and translated text while
@@ -1029,13 +1228,23 @@ retaining stable cue confirmation and FIFO ordering.
 
 ### Cue identity and FIFO lifecycle
 
-`subtitle_queue.rs` and `subtitle_queue/observation.rs` own one identity per
-subtitle from stable OCR through translation and display.
+`subtitle_queue.rs` and its `observation` and `reread` modules own one identity
+per subtitle from stable OCR through translation and display.
 
 - **Identity key.** Whitespace is collapsed, case is ignored, trailing sentence
   punctuation is removed, curly apostrophes become `'`, and 净/凈/淨 count as one
   character. Digits, word boundaries and every other CJK character change
-  remain significant. There is no fuzzy matching.
+  remain significant.
+- **Rereading.** `subtitle_queue/reread.rs` decides whether a reading with
+  another key is still the active cue. It is when only spacing or sentence
+  punctuation differs. A gap between digits, a point, comma or colon right
+  before a digit, and a mark that ends a clause of up to five characters
+  (`No, more`) still make another line. A reading whose only new words are
+  garbled ones that resemble the words they stand for, with at least 75% of the
+  whole line in common, replaces the active cue only after such readings have
+  gone on for one second. Any other difference, including a shorter
+  reading, is a new line. The confirmation of a new cue still needs two equal
+  keys.
 - **Enqueue.** A new key becomes a cue only after two readings with that key,
   the second captured later and at most two seconds after the first, both
   eligible. The cue is enqueued with its first reading's capture time and text
@@ -1065,8 +1274,8 @@ subtitle from stable OCR through translation and display.
   clears the display; other states keep the current line.
 - **Held-cue retry.** When the active cue's result was engine warming, engine
   slow, or a recoverable engine or transport failure, the cue is enqueued again
-  once 2.5 seconds have passed, provided its source is still on screen and the
-  cue is not already queued. Deterministic output rejection is not retried.
+  with its accepted text once 2.5 seconds have passed, provided its source is
+  still on screen and the cue is not already queued. Deterministic output rejection is not retried.
 - **Invalidation.** A region change resets the queue and advances its
   generation, so late results from older work are dropped. Stop and display
   loss end the session and discard all queued work.

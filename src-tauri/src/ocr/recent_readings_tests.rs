@@ -1,6 +1,54 @@
 use super::*;
 
+#[test]
+fn directx_needs_a_saved_opt_in_and_a_matching_current_layout() {
+    let mut config = TranslationConfig::default();
+    assert!(!config.ocr.gpu_detection);
+    config.ocr = serde_json::from_str(r#"{"engine":"ppOcrV6"}"#).unwrap();
+    let mut upgraded = CaptureOcr::new(&config);
+    upgraded.set_directx_layout(true);
+    assert!(!upgraded.mode.directx_layout);
+
+    config.ocr.gpu_detection = true;
+    let saved = serde_json::to_string(&config).unwrap();
+    let mut restored: TranslationConfig = serde_json::from_str(&saved).unwrap();
+    assert!(!restored.local_engine.cpu_only);
+    let mut reader = CaptureOcr::new(&restored);
+    assert!(!reader.mode.directx_layout);
+    for supported in [true, false, true] {
+        reader.set_directx_layout(supported);
+        assert_eq!(reader.mode.directx_layout, supported);
+    }
+    restored.local_engine.cpu_only = true;
+    let mut forced = CaptureOcr::new(&restored);
+    forced.set_directx_layout(true);
+    assert!(!forced.mode.directx_layout);
+}
+
 const WORKER: (u32, u8) = (31, 2);
+
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn detection_identity_follows_the_area_session_language_and_reader() {
+    let mut first = CaptureOcr::new(&TranslationConfig::default());
+    let mut second = CaptureOcr::new(&TranslationConfig::default());
+    let now = Instant::now();
+    insert(&mut first, &strip(1), now, "one");
+    insert(&mut second, &strip(1), now, "two");
+    let id = first.mode.subtitle_area.unwrap();
+    assert_ne!(Some(id), second.mode.subtitle_area);
+    insert(&mut first, &strip(2), now, "one");
+    assert_eq!(first.mode.subtitle_area, Some(id));
+    assert_eq!(first.mode.reading("ja").subtitle_area, None);
+    first.reset();
+    insert(&mut first, &strip(1), now, "moved");
+    let moved = first.mode.subtitle_area.unwrap();
+    assert_ne!(moved, id);
+    first.lookup(Some((32, 2)), &strip(1), now);
+    assert_ne!(first.mode.subtitle_area, Some(moved));
+    first.lookup(None, &strip(1), now);
+    assert_eq!(first.mode.subtitle_area, None);
+}
 
 fn strip(value: u8) -> CaptureResult {
     CaptureResult::new(vec![value; 8], 2, 1)

@@ -4,9 +4,18 @@ on:
   pull_request:
     branches: [main]
 
+# A new push replaces the previous run instead of building both.
+concurrency:
+  group: store-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   pull-requests: read
+
+# The dependency cache key hashes CARGO_* variables, so this must match test.yml.
+env:
+  CARGO_TERM_COLOR: always
 
 # Documentation-only pull requests skip both builds. A failed classification
 # still builds, so an unknown change set is never treated as documentation.
@@ -45,6 +54,16 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm ci --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      # Restores the debug build outputs that the test_x64 job in test.yml
+      # saved on main. This workflow writes no entry, and the release build
+      # below still compiles everything it ships.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            src-tauri -> target
+            core -> target
+          shared-key: test_x64
+          save-if: false
       - name: Check Store package contracts
         run: |
           npm run version:check
@@ -58,7 +77,7 @@ jobs:
             -Publisher 'CN=Meowcal Sub CI Validation' `
             -PublisherDisplayName 'Meowcal Sub CI Validation' `
             -PackageVersion '1.0.0.0' `
-            -CargoTargetDir "$env:RUNNER_TEMP/store-target" `
+            -CargoTargetDir "$env:GITHUB_WORKSPACE/src-tauri/target" `
             -OutputDirectory "$env:GITHUB_WORKSPACE/store-output"
       - name: Verify empty-cache Core download and CPU translation
         run: node scripts/tests/store-core-smoke.mjs
@@ -70,13 +89,21 @@ jobs:
         with:
           name: store-x64-validation
           path: |
-            store-output/*.msix
             store-output/SHA256.json
             ${{ runner.temp }}/meowcal-store-core-smoke/result.json
             ${{ runner.temp }}/meowcal-store-core-smoke/progress.json
             ${{ runner.temp }}/meowcal-store-core-smoke/stderr.log
             ${{ runner.temp }}/store-wack/**
           if-no-files-found: warn
+          retention-days: 14
+      - name: Keep the package a failed run tested
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: store-x64-failed-package
+          path: store-output/*.msix
+          if-no-files-found: ignore
+          retention-days: 7
 
   arm64-lifecycle:
     needs: scope
@@ -100,8 +127,6 @@ jobs:
       - name: Require native ARM64
         run: |
           if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'Native ARM64 is required.' }
-          $env:CARGO_BUILD_JOBS = [Environment]::ProcessorCount.ToString()
-          "CARGO_BUILD_JOBS=$env:CARGO_BUILD_JOBS" >> $env:GITHUB_ENV
           rustup toolchain install stable --profile minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           rustup default stable
@@ -110,6 +135,16 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm ci --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      # Restores the debug build outputs that the test_arm64 job in test.yml
+      # saved on main. This workflow writes no entry, and the release build
+      # below still compiles everything it ships.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            src-tauri -> target
+            core -> target
+          shared-key: test_arm64
+          save-if: false
       - name: Check Store package contracts
         run: |
           npm run version:check
@@ -126,12 +161,13 @@ jobs:
         run: ./scripts/tests/prepare-store-desktop.ps1 -OutputDirectory "$env:RUNNER_TEMP/store-desktop"
       - name: Build native ARM64 Store Release
         run: |
+          $env:CARGO_BUILD_JOBS = [Environment]::ProcessorCount.ToString()
           ./scripts/build-store.ps1 -Architecture arm64 `
             -PackageName 'MeowcalSub.StoreCITest' `
             -Publisher 'CN=Meowcal Sub CI Validation' `
             -PublisherDisplayName 'Meowcal Sub CI Validation' `
             -PackageVersion '1.0.0.0' `
-            -CargoTargetDir "$env:RUNNER_TEMP/store-target" `
+            -CargoTargetDir "$env:GITHUB_WORKSPACE/src-tauri/target" `
             -OutputDirectory "$env:GITHUB_WORKSPACE/store-output"
       - name: Prepare signed lifecycle fixtures
         run: ./scripts/tests/prepare-store-lifecycle.ps1 -PackageDirectory "$env:GITHUB_WORKSPACE/store-output" -OutputDirectory "$env:RUNNER_TEMP/store-fixtures"
@@ -146,11 +182,20 @@ jobs:
         with:
           name: store-arm64-lifecycle
           path: |
-            store-output/*.msix
             store-output/SHA256.json
             ${{ runner.temp }}/store-desktop/**
             ${{ runner.temp }}/store-desktop-lifecycle/**
             ${{ runner.temp }}/store-lifecycle/**
             ${{ runner.temp }}/store-fixtures/packages.json
-            ${{ runner.temp }}/store-fixtures/*.msix
           if-no-files-found: warn
+          retention-days: 14
+      - name: Keep the packages a failed run tested
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: store-arm64-failed-packages
+          path: |
+            store-output/*.msix
+            ${{ runner.temp }}/store-fixtures/*.msix
+          if-no-files-found: ignore
+          retention-days: 7

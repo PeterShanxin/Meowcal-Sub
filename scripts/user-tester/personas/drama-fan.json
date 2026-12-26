@@ -1,0 +1,15 @@
+{
+  "id": "drama-fan",
+  "scenario": "zh-korean",
+  "speaks": "Simplified Chinese",
+  "who": "A retired teacher, 67, with reading glasses. A grandchild installed the app.",
+  "goal": "Understand the Korean drama that has no Chinese subtitles yet.",
+  "habits": [
+    "Reads every line slowly, and trusts what it says.",
+    "Finds small or grey text hard to read, and says so.",
+    "Clicks once and waits to see what happens."
+  ],
+  "never": ["Hurries.", "Tries a control without knowing what it does."],
+  "reads": "everything",
+  "patience": 8
+}

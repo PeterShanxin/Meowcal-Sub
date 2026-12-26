@@ -1,8 +1,11 @@
+import { createClickThrough } from "./overlay-click-through";
+import { setupDisplayNotice } from "./display-notice";
 import { setupIsland } from "./overlay-island";
 import { setupSubtitlePlates } from "./subtitle-plate";
 import { setupCaptureFrames } from "./capture-frames";
 import { EMPTY_AREAS, homeArea } from "./area-layout";
 import { styleSubtitleText } from "../ui/subtitle-text";
+import { setupSubtitleAnnouncer } from "./subtitle-announcer";
 import { t, subscribeLocale } from "../i18n/index";
 
 // Wait for Tauri to be ready
@@ -15,6 +18,7 @@ const { getTranslationPresentation } = window.TranslationDisplay;
 let island;
 let plates;
 let frames;
+let announcer;
 // The session's subtitle areas, as the backend last reported them.
 let areas = EMPTY_AREAS;
 let subtitleLanguage = '';
@@ -22,7 +26,7 @@ let lastDiagnostics = null;
 const { resolveSubtitleSurface } = window.OverlaySubtitleSurface;
 const { buildDiagnosticsText } = window.OverlayDiagnostics;
 const { frameScaleTokens } = window.OverlayGeometry;
-const { DEFAULT_APPEARANCE, hydrateAppearance, patchAppearance } = window.OverlayAppearance;
+const { DEFAULT_APPEARANCE, hydrateAppearance, patchAppearance, subtitleInk } = window.OverlayAppearance;
 const { createTimerOwner } = window.OverlayTimers;
 
 // Gap between a subtitle area and its plate.
@@ -50,10 +54,8 @@ const overlayState = {
     scaleFactor: 1,
     physicalOrigin: { x: 0, y: 0 },
     scaleFactorUpdatedAt: 0,
-    isClickThrough: null,
     isHoveringInteractive: false,
     forceInteractiveUntil: 0,
-    clickThroughEnabled: true,
 };
 
 // Timers whose lifetime is overlay state, not page lifetime.
@@ -74,7 +76,7 @@ function syncFrameScaleTokens(scaleFactor) {
 }
 
 // INTERACTION MANAGEMENT (Smart click-through)
-const KEYBOARD_REVEAL_SELECTOR = '#translation-island:not([data-state="picker"]) :focus-visible, .language-panel:popover-open input:focus, .plate-tool:focus-visible, .frame-remove:focus-visible';
+const KEYBOARD_REVEAL_SELECTOR = '#translation-island:not([data-state="picker"]) :focus-visible, #area-proposal :focus-visible, .language-panel:popover-open input:focus, [data-overlay-keyboard] #translation-island :focus, .subtitle-container:focus-visible, .plate-tool:focus-visible, .frame-remove:focus-visible';
 
 async function refreshScaleFactor() {
     if (!window.__TAURI__?.window?.getCurrentWindow) return overlayState.scaleFactor || 1;
@@ -101,19 +103,7 @@ async function getScaleFactor() {
     return refreshScaleFactor();
 }
 
-async function setOverlayClickThrough(ignore) {
-    if (!overlayState.clickThroughEnabled) return;
-    if (overlayState.isClickThrough === ignore) return;
-    if (!window.TauriBridge.isTauri) return;
-
-    try {
-        await window.TauriBridge.invoke('set_overlay_click_through', { ignore });
-        overlayState.isClickThrough = ignore;
-    } catch (e) {
-        console.warn('Failed to set overlay click-through:', e);
-        overlayState.clickThroughEnabled = false;
-    }
-}
+const { set: setOverlayClickThrough, reset: resetClickThrough } = createClickThrough();
 
 function cancelClickThrough() {
     overlayState.forceInteractiveUntil = Date.now() + 500;
@@ -174,6 +164,7 @@ async function updateClickThroughState() {
         // plates and the island take the pointer; the video keeps the rest.
         const origin = overlayState.physicalOrigin;
         const point = { x: (cursor.x - origin.x) / scaleFactor, y: (cursor.y - origin.y) / scaleFactor };
+        if (!overlayState.isVisible) return;
         const root = document.getElementById('capture-frames');
         const adjustable = island?.canAdjustRegion() && controlsActive(root) && !root.classList.contains('entering');
         const isNear = frames.near(point);
@@ -254,7 +245,6 @@ async function initOverlay() {
     const captureFrame = document.getElementById('capture-frames');
     const plateHost = document.getElementById('subtitle-plates');
     const debugStatus = document.getElementById('debug-status');
-
     if (debugStatus) { debugStatus.dataset.i18n = 'overlay.settingUp'; debugStatus.textContent = t('overlay.settingUp'); }
 
     await refreshScaleFactor();
@@ -271,6 +261,7 @@ async function initOverlay() {
         reload: reloadAreas,
         label: t,
     });
+    announcer = setupSubtitleAnnouncer(document.getElementById('subtitle-announcer'));
     plates = setupSubtitlePlates({
         host: plateHost,
         tip: document.getElementById('plate-tip'),
@@ -287,7 +278,18 @@ async function initOverlay() {
     });
     new MutationObserver(() => plates.render()).observe(captureFrame, { attributes: true, attributeFilter: ['class'] });
 
+    // Capture and the notice take turns polling the pointer.
+    const displayNotice = await setupDisplayNotice(
+        poll => {
+            resetClickThrough();
+            if (!poll) return stopClickThroughMonitor();
+            overlayTimers.interval(CLICK_THROUGH_TIMER, () => poll().catch(console.warn), CLICK_THROUGH_POLL_MS);
+        },
+        () => window.__TAURI__.window.cursorPosition(),
+        setOverlayClickThrough,
+    );
     island = await setupIsland({
+        displayNotice,
         frame: captureFrame,
         onInteraction: () => { setHoveringState(true); void updateClickThroughState(); },
         getRegion: homeRegion,
@@ -297,7 +299,7 @@ async function initOverlay() {
         setSubtitleLanguage: tag => { subtitleLanguage = tag; plates.restyle(); },
         clearPlate: () => plates.clear(),
         subtitleStyle,
-        areas: { draw: () => frames.draw(), region: id => frames.region(id), edit: editAreas, highlight: ids => frames.highlight(ids), count: () => areas.areas.length, toggleAll: () => frames.showAll(!frames.all()) },
+        areas: { draw: id => frames.draw(id), region: id => frames.region(id), edit: editAreas, highlight: ids => frames.highlight(ids), propose: (region, id) => frames.propose(region, id), count: () => areas.areas.length, toggleAll: () => frames.showAll(!frames.all()) },
     });
 
     await setupEventListeners({
@@ -319,22 +321,22 @@ async function initOverlay() {
 
 // SUBTITLE AREAS
 
-// Single owner of "the areas changed". The frames, the plates, the island and
-// the diagnostics readout are views of one snapshot; updating any of them
-// alone leaves them drawn in different places. A late answer never replaces a
-// newer snapshot; only a new session starts over.
-function applyAreas(snapshot, reset = false) {
+// Single owner of "the areas changed": every view below shows one snapshot, and
+// updating one alone leaves them apart. A late answer never replaces a newer
+// snapshot; only a new session starts over.
+function applyAreas(snapshot, reset = false, redrawn) {
     if (!snapshot || (!reset && snapshot.revision < areas.revision)) return;
     areas = snapshot;
     frames.sync(snapshot.areas.map(area => ({ ...area })), homeArea(snapshot.areas)?.id);
-    plates.sync(snapshot);
-    island?.areas(snapshot.areas.length, snapshot.autoFind);
+    plates.sync(snapshot, redrawn);
+    announcer.keep(snapshot.areas.map(area => area.id));
+    island?.areas(snapshot);
     showRegionDiagnostics();
 }
 
 async function editAreas(edit) {
     const snapshot = await window.TauriBridge.invoke('edit_capture_areas', { edit });
-    applyAreas(snapshot);
+    applyAreas(snapshot, false, edit.kind === 'redraw' ? edit.id : undefined);
     return snapshot;
 }
 
@@ -390,9 +392,11 @@ async function setupEventListeners(elements) {
                 const surface = resolveSubtitleSurface(presentation, translated, plates.current(area));
                 if (surface.mode === 'text') {
                     plates.line(area, surface.showContainer ? translated : '');
+                    announcer.line(area, payload, subtitleLanguage);
                     void window.TauriBridge.invoke('feedback_overlay_received', {sessionId: payload.sessionId, captureId: payload.captureId}).catch(() => {});
                 } else if (surface.mode === 'clear') {
                     plates.line(area, '');
+                    announcer.line(area, { translated: '' }, '');
                 }
             }
             requestAnimationFrame(() => plates.render());
@@ -413,6 +417,7 @@ async function setupEventListeners(elements) {
             island.visibility(visible);
 
             const session = plates.closeSession(!visible);
+            announcer.keep([]);
             if (!visible) frames.cancel();
             if (visible) {
                 // A new session numbers its areas from one again, so the last
@@ -424,7 +429,7 @@ async function setupEventListeners(elements) {
                 overlayTimers.cancel(HIDE_CLEANUP_TIMER);
                 // The window is re-shown here, so the cached click-through state
                 // can no longer be trusted to match what the OS window has.
-                overlayState.isClickThrough = null;
+                resetClickThrough();
                 await refreshScaleFactor();
                 if (!overlayState.isVisible) return;
                 // Ensure the capture frame is visible immediately (it may still be faded from a previous session)
@@ -476,7 +481,6 @@ async function setupEventListeners(elements) {
             const { applied, next } = patchAppearance(overlayState, payload);
             Object.assign(overlayState, next);
 
-            // Apply all styles to subtitle elements
             applyOverlayStyles();
 
             if (typeof payload.plateInitialPosition === 'string') overlayState.plateInitialPosition = payload.plateInitialPosition;
@@ -501,12 +505,8 @@ async function loadOverlaySettings() {
             Object.assign(overlayState, hydrateAppearance(settings.overlay));
             if (typeof settings.overlay.plateInitialPosition === 'string') overlayState.plateInitialPosition = settings.overlay.plateInitialPosition;
 
-            // Apply all styles to subtitle elements
             applyOverlayStyles();
-
-            // Apply diagnostics visibility
             updateDiagnosticsVisibility();
-
         }
     } catch (e) {
         console.error('Failed to load settings:', e);
@@ -515,7 +515,7 @@ async function loadOverlaySettings() {
 
 function styleLine(line) {
     styleSubtitleText(line, subtitleLanguage, overlayState.fontFamily, overlayState.fontSize);
-    line.style.color = overlayState.lightBackground ? '' : overlayState.textColor;
+    line.style.color = subtitleInk(overlayState);
 }
 
 function applyOverlayStyles() {

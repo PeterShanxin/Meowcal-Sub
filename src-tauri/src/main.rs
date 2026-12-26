@@ -17,7 +17,7 @@
     windows_subsystem = "windows"
 )]
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tracing::info;
 
 // Import our custom modules
@@ -61,7 +61,12 @@ fn main() {
     // --- Step 2: Build and run the Tauri app ---
     let (send_config, startup_config) =
         std::sync::mpsc::sync_channel::<Result<meowcal_sub::config::AppConfig, String>>(1);
-    let builder = tauri::Builder::default();
+    // First, so that a second start exits before anything else sets up. Each
+    // distribution has its own identifier and data, so each may run once.
+    let builder =
+        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            meowcal_sub::main_window::second_start(app);
+        }));
     #[cfg(not(any(feature = "store", feature = "portable")))]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -132,6 +137,7 @@ fn main() {
             commands::make_engine_ready,
             // Overlay commands
             meowcal_sub::overlay::commands::exit_translation,
+            meowcal_sub::overlay::display_notice::set_display_notice,
             meowcal_sub::overlay::commands::set_overlay_click_through,
             meowcal_sub::overlay::settings::get_subtitle_plate,
             meowcal_sub::capture_area_commands::get_capture_areas,
@@ -144,6 +150,8 @@ fn main() {
             commands::close_engine_wizard,
             meowcal_sub::window_startup::show_main_after_setup,
             meowcal_sub::window_startup::quit_initial_setup,
+            meowcal_sub::main_window::show_main_window,
+            meowcal_sub::main_window::quit_app,
             commands::wizard_install_engine,
             commands::wizard_start_service,
             commands::wizard_test_translation,
@@ -155,6 +163,7 @@ fn main() {
             meowcal_sub::store_updates::open_store_listing,
             meowcal_sub::portable_updates::check_portable_update,
             meowcal_sub::portable_updates::open_portable_update,
+            meowcal_sub::update_check::check_update,
             meowcal_sub::update_mirror::check_mirror_update,
             meowcal_sub::update_download::download_update,
             meowcal_sub::update_download::install_update,
@@ -208,6 +217,16 @@ fn main() {
             app.state::<AppState>().startup_gate.mark_ready();
             meowcal_sub::runtime_diagnostics::usage::start(app.handle());
 
+            // Home stays loaded in the tray, where WebView timers can be throttled.
+            // Sleep between ticks so a resume never replays missed intervals.
+            let updates = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                    let _ = updates.emit_to("main", "update-check-tick", ());
+                }
+            });
+
             // Overlay liveness listeners: the frontend announces readiness and
             // heartbeats; the timestamps drive bounded recovery in
             // `overlay::liveness`.
@@ -233,7 +252,6 @@ fn main() {
                         | tauri::WindowEvent::ScaleFactorChanged { .. }
                 )
             {
-                use tauri::Emitter;
                 let _ = window.emit("display-context-changed", ());
             }
             match event {
@@ -285,6 +303,9 @@ fn main() {
         if matches!(event, tauri::RunEvent::Exit) {
             meowcal_sub::display_session::stop_topology_watch(&app_handle.state::<AppState>());
             meowcal_sub::window_lifecycle::persist_main_geometry_from_app(app_handle);
+            // Stopping the engine can take seconds. A start in that time must
+            // open the app, not hand over to a copy that is leaving.
+            tauri_plugin_single_instance::destroy(app_handle);
             meowcal_sub::hy_mt_runtime::shutdown_owned();
         }
     });

@@ -40,9 +40,9 @@ function Complete-FreshSetup {
     $wizard = "document.querySelector('meowcal-setup')"
     $button = "document.querySelector('.wizard-footer .primary-button:enabled')"
     $null = Invoke-AppScript "$button.click()"
-    Wait-Check "$wizard.step==='languages' && !!$button"
+    Wait-Check "$wizard.step==='languages'"
     $null = Invoke-AppScript "$wizard.pickLanguage('source','en-US');$wizard.pickLanguage('target','zh-CN')"
-    Wait-Check "$wizard.settings.sourceLanguage==='en-US' && $wizard.settings.targetLanguage==='zh-CN'"
+    Wait-Check "$wizard.settings.sourceLanguage==='en-US' && $wizard.settings.targetLanguage==='zh-CN' && !!$button"
     $null = Invoke-AppScript "$button.click()"
     $result.stage = 'model-terms'
     Wait-Check "$wizard.step==='downloads' && !!document.querySelector('.model-consent input:not(:checked)')"

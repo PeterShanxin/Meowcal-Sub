@@ -265,23 +265,18 @@ body {
        the rest of the area stays click-through. */
     pointer-events: none;
 
-    transition: opacity 0.15s ease;
-
     box-sizing: border-box;
 }
 
+/* Once the line clears, only the card's padding remains. Never fade that empty box. */
+.subtitle-container:where(.visible) {
+    transition: opacity 0.15s ease;
+}
+
+/* plate.css paints the card and the letters. */
 .plate-card {
     position: relative;
-    max-width: 100%;
-    padding: 8px 20px 10px;
-
-    background: var(--plate-dark);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--plate-edge);
-    box-shadow: inset 0 1px 0 var(--plate-sheen);
-
     pointer-events: auto;
-    box-sizing: border-box;
 }
 
 .subtitle-container.hidden .plate-card {
@@ -305,7 +300,7 @@ body {
     box-shadow: 0 0 0 2px #9db8ff, inset 0 1px 0 var(--plate-sheen);
 }
 
-.capture-frames.dragging ~ #subtitle-plates .subtitle-container {
+.capture-frames.dragging ~ #subtitle-plates .subtitle-container.visible {
     transition: opacity 0.3s ease;
 }
 
@@ -318,16 +313,17 @@ body {
     pointer-events: none;
 }
 
-/* The plate carries the contrast, so the text needs no shadow. */
 .subtitle-text {
-    unicode-bidi: isolate;
-    overflow-wrap: anywhere;
-    color: #ffffff;
-    font-size: 28px;
-    font-weight: 500;
-    line-height: 1.4;
-    text-align: center;
     transition: opacity 0.2s ease;
+}
+
+/* New subtitles for a screen reader, out of sight. */
+#subtitle-announcer {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
 }
 
 /* =============================================================================
@@ -393,4 +389,10 @@ body {
 
 .debug-info span {
     display: block;
+}
+
+/* The panel reports state, latency and the raw OCR line on separate rows, so
+   it has to keep the newlines it is given. */
+.debug-info #debug-status {
+    white-space: pre-line;
 }

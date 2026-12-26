@@ -1,0 +1,2295 @@
+{
+  "id": "settings",
+  "title": {
+    "en": "Change settings",
+    "zh": "改设置"
+  },
+  "description": {
+    "en": "From wanting the app to fit better, to Home with the changes in place.",
+    "zh": "从想让妙影更顺手，到带着改好的设置回到首页。"
+  },
+  "start": "home",
+  "goal": "home-changed",
+  "stages": [
+    {
+      "id": "languages",
+      "title": {
+        "en": "Subtitle languages",
+        "zh": "字幕语言"
+      }
+    },
+    {
+      "id": "style",
+      "title": {
+        "en": "Subtitle style",
+        "zh": "字幕样式"
+      }
+    },
+    {
+      "id": "sections",
+      "title": {
+        "en": "General and Translation",
+        "zh": "通用和翻译"
+      }
+    },
+    {
+      "id": "engine",
+      "title": {
+        "en": "Shortcuts and Engine",
+        "zh": "快捷键和引擎"
+      }
+    },
+    {
+      "id": "privacy",
+      "title": {
+        "en": "Privacy, Logs and About",
+        "zh": "隐私、日志和关于"
+      }
+    },
+    {
+      "id": "live",
+      "title": {
+        "en": "While a translation is running",
+        "zh": "正在翻译时"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "home",
+      "stage": "languages",
+      "title": {
+        "en": "Home, used before",
+        "zh": "用过之后的首页"
+      },
+      "note": {
+        "en": "The language pair and the last areas are the ones from the last session. During a translation, the languages cannot be changed on this page.",
+        "zh": "语言和上次的区域都还在。翻译的时候，这一页不能改语言。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts", "src/ui/language-pair-picker.ts"]
+    },
+    {
+      "id": "language-list",
+      "stage": "languages",
+      "title": {
+        "en": "Picking the original language",
+        "zh": "选原字幕语言"
+      },
+      "note": {
+        "en": "22 languages. The last five picks come first, without a heading. Arrow keys and Enter work too.",
+        "zh": "一共 22 种。最近选过的五种排在最前面，但没有标出来。也能用方向键和 Enter 选。"
+      },
+      "shot": "app",
+      "code": ["src/ui/language-picker.ts", "src/ui/language-search.ts"]
+    },
+    {
+      "id": "home-pair",
+      "stage": "languages",
+      "title": {
+        "en": "Home with the new pair",
+        "zh": "换好语言的首页"
+      },
+      "note": {
+        "en": "The pair is saved at once and stays after a restart. The button in the middle swaps the two languages.",
+        "zh": "马上保存，下次打开还是这一对。中间的按钮可以把两种语言对调。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts", "src/ui/languages.ts"]
+    },
+    {
+      "id": "language-search",
+      "stage": "languages",
+      "title": {
+        "en": "Searching the list",
+        "zh": "搜索语言"
+      },
+      "note": {
+        "en": "A letter typed on the closed box opens the search. Chinese, English and native names and codes all match.",
+        "zh": "选框没打开时直接按字母，也会打开搜索。中文名、英文名、原文名和语言代码都认。"
+      },
+      "shot": "app",
+      "code": ["src/ui/language-search.ts", "src/ui/language-picker.ts"]
+    },
+    {
+      "id": "language-none",
+      "stage": "languages",
+      "title": {
+        "en": "No match",
+        "zh": "没有匹配的语言"
+      },
+      "note": {
+        "en": "Vietnamese can be a translation language, but no reader can read it. The list does not say that.",
+        "zh": "越南语能当译文，但没有识别器读得了它的字幕。这里没有说明。"
+      },
+      "shot": "app",
+      "code": ["src/ui/language-picker.ts"]
+    },
+    {
+      "id": "pair-collision",
+      "stage": "languages",
+      "title": {
+        "en": "The other language changes too",
+        "zh": "另一种语言也跟着变了"
+      },
+      "note": {
+        "en": "The user picked the language that was already the translation. The translation becomes English, or Simplified Chinese if the user picked English. No message says so.",
+        "zh": "选了和译文一样的语言，译文就自动换成英语。选的要是英语，就换成简体中文。没有提示。"
+      },
+      "shot": "app",
+      "code": ["src/ui/languages.ts"]
+    },
+    {
+      "id": "reader-offer",
+      "stage": "languages",
+      "title": {
+        "en": "The new language needs a reader",
+        "zh": "换的语言要装识别器"
+      },
+      "note": {
+        "en": "The new language is already saved. The question is only about the download.",
+        "zh": "新语言已经存好了，这里只问要不要下载。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts", "src/ui/recognition.ts"]
+    },
+    {
+      "id": "reader-download",
+      "stage": "languages",
+      "title": {
+        "en": "Downloading the reader from Home",
+        "zh": "在首页下载识别器"
+      },
+      "note": {
+        "en": "Home shows no percentage and no Cancel. Settings, Engine shows both.",
+        "zh": "首页不显示百分比，也没有取消。「设置」里的「引擎」页两样都有。"
+      },
+      "shot": "app",
+      "code": ["src/ui/recognition.ts"]
+    },
+    {
+      "id": "reader-failed",
+      "stage": "languages",
+      "title": {
+        "en": "The reader cannot be downloaded",
+        "zh": "识别器下载失败"
+      },
+      "note": {
+        "en": "The message names both download sites. The install button stays on Home.",
+        "zh": "提示里写着是哪两个下载网站。安装按钮还在首页上。"
+      },
+      "shot": "app",
+      "code": ["src/ui/error-copy.ts", "src/ui/recognition.ts"]
+    },
+    {
+      "id": "reader-waits",
+      "stage": "languages",
+      "title": {
+        "en": "Home waits for the reader",
+        "zh": "首页等着装识别器"
+      },
+      "note": {
+        "en": "Translation cannot start in this language until the reader is installed. Another language works at once.",
+        "zh": "装好之前，这种语言开始不了翻译。换一种语言就能马上用。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts"]
+    },
+    {
+      "id": "swap-blocked",
+      "stage": "languages",
+      "title": {
+        "en": "The languages cannot be swapped",
+        "zh": "不能互换"
+      },
+      "note": {
+        "en": "The target language has no subtitle reader. Hover over Swap languages or focus it with Tab to see why only swapping is unavailable.",
+        "zh": "目标语言没有对应的字幕识别器。悬停或按 Tab 键聚焦「互换语言」可查看原因，翻译不受影响。"
+      },
+      "shot": "app",
+      "code": ["src/ui/language-pair-picker.ts"]
+    },
+    {
+      "id": "settings-unreadable",
+      "stage": "languages",
+      "title": {
+        "en": "The settings did not load in time",
+        "zh": "设置没有及时读出来"
+      },
+      "note": {
+        "en": "The app was not ready after five seconds. The languages on the screen are defaults, not the saved ones. Home, Subtitle style and most settings stay locked.",
+        "zh": "应用五秒内没准备好。画面上的语言是默认值，不是用户存的。首页、字幕样式和大部分设置都先锁着。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-app.ts", "src/ui/settings-feedback.ts"]
+    },
+    {
+      "id": "style",
+      "stage": "style",
+      "title": {
+        "en": "Subtitle style",
+        "zh": "字幕样式"
+      },
+      "note": {
+        "en": "The preview uses the translation language. The button at the end of the page restores the defaults of this page only, at once and without asking.",
+        "zh": "预览用的就是译文语言。页面最下面能恢复默认，点了马上生效，不会再问，也只管这一页。"
+      },
+      "shot": "app",
+      "code": ["src/ui/appearance-view.ts"]
+    },
+    {
+      "id": "style-size",
+      "stage": "style",
+      "title": {
+        "en": "Larger text",
+        "zh": "把字调大"
+      },
+      "note": {
+        "en": "20 to 48 px, 28 by default. The preview changes while the slider moves.",
+        "zh": "20 到 48 px，默认 28。拖动时预览马上跟着变。"
+      },
+      "shot": "app",
+      "code": ["src/ui/appearance-view.ts", "src/scripts/overlay-appearance.js"]
+    },
+    {
+      "id": "style-color",
+      "stage": "style",
+      "title": {
+        "en": "Another text color",
+        "zh": "换文字颜色"
+      },
+      "note": {
+        "en": "White, yellow, blue or gray. Each one has a darker version for the light background.",
+        "zh": "有白、黄、蓝、灰四种，每种都有一个配浅色背景的深色。"
+      },
+      "shot": "app",
+      "code": ["src/ui/ink-choices.ts", "src/scripts/overlay-appearance.js"]
+    },
+    {
+      "id": "style-light",
+      "stage": "style",
+      "title": {
+        "en": "Light background",
+        "zh": "浅色背景"
+      },
+      "note": {
+        "en": "The text turns dark by itself: white becomes black, yellow becomes brown.",
+        "zh": "文字会自动变深：白色变黑色，黄色变棕色。"
+      },
+      "shot": "app",
+      "code": ["src/ui/appearance-view.ts"]
+    },
+    {
+      "id": "style-position",
+      "stage": "style",
+      "title": {
+        "en": "Where subtitles first appear",
+        "zh": "翻译浮窗初始位置"
+      },
+      "note": {
+        "en": "Below, above or over the original subtitles. A plate that the user has dragged stays where it is.",
+        "zh": "可以放在原字幕下方、上方，或者直接盖住。拖动过的译文不受影响。"
+      },
+      "shot": "app",
+      "code": ["src/ui/appearance-view.ts", "src/ui/choice-menu.ts"]
+    },
+    {
+      "id": "style-opacity",
+      "stage": "style",
+      "title": {
+        "en": "No background at all",
+        "zh": "背景全透明"
+      },
+      "note": {
+        "en": "At 0% only the text is left. The default is 78%.",
+        "zh": "调到 0% 就只剩文字。默认是 78%。"
+      },
+      "shot": "app",
+      "code": ["src/ui/appearance-view.ts"]
+    },
+    {
+      "id": "style-cover",
+      "stage": "style",
+      "title": {
+        "en": "The translation over the original",
+        "zh": "译文放在原字幕上"
+      },
+      "note": {
+        "en": "A shorter translation leaves the ends of the original visible. Works only while the overlay is hidden from recordings. With Show overlay in recordings and streams on, the translation goes below instead.",
+        "zh": "译文比较短的话，原字幕两头还会露出来。要浮窗不进录屏才行。打开「在录屏和串流中显示浮窗」后，译文会改放到下方。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/area-layout.ts", "src/scripts/plate-placement.ts"]
+    },
+    {
+      "id": "save-failed",
+      "stage": "style",
+      "title": {
+        "en": "A change cannot be saved",
+        "zh": "更改存不下来"
+      },
+      "note": {
+        "en": "The message names each setting that is not saved. Shortcuts, statistics and the cloud AI key have their own message. The app uses the change until it closes. After that, the change may be gone.",
+        "zh": "提示会列出未保存的设置。快捷键、使用统计和云 AI 密钥有各自的提示。改动本次仍然生效，关闭应用后可能恢复原设置。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-writer.ts", "src/ui/unsaved-settings.ts"]
+    },
+    {
+      "id": "start-unsaved",
+      "stage": "style",
+      "title": {
+        "en": "Translation starts anyway",
+        "zh": "翻译照常开始"
+      },
+      "note": {
+        "en": "Every start saves the settings again. If that still fails, translation uses the settings on the screen, and the message stays on Home. A new subtitle area that is not saved is named too.",
+        "zh": "每次开始翻译都会重新保存设置。仍然失败时，按当前显示的设置翻译，首页保留提示。新选的字幕区域未保存时，也会列出。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-writer.ts", "src-tauri/src/settings_service.rs"]
+    },
+    {
+      "id": "general",
+      "stage": "sections",
+      "title": {
+        "en": "Settings: General",
+        "zh": "设置：通用"
+      },
+      "note": {
+        "en": "Every change is saved at once, without a message. Reduce motion turns off slides and fades. The same option in Windows does this too.",
+        "zh": "改了就存，没有提示。「减少动态效果」会关掉滑动和淡入淡出，Windows 里的同类选项也管用。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-view.ts", "src/ui/theme-settings-view.ts"]
+    },
+    {
+      "id": "translation",
+      "stage": "sections",
+      "title": {
+        "en": "Settings: Translation",
+        "zh": "设置：翻译"
+      },
+      "note": {
+        "en": "The profile, automatic finding, what to translate, names and recordings. Changes count from the next start of a translation. Only a switch to or from the CPU, and turning off the cloud AI, work at once.",
+        "zh": "运行方案、自动找字幕、翻译范围、名称和录屏都在这页。改了要下次开始翻译才生效，只有换成 CPU 或换回来、关掉云 AI 是马上生效。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-view.ts"]
+    },
+    {
+      "id": "find-on",
+      "stage": "sections",
+      "title": {
+        "en": "Finding subtitles is on",
+        "zh": "打开自动寻找字幕"
+      },
+      "note": {
+        "en": "Home now starts without a box to draw. The limit below can be changed only while this is on.",
+        "zh": "以后在首页点开始就行，不用先框。打开了才能改下面的数量。"
+      },
+      "shot": "app",
+      "code": ["src/ui/find-subtitles-settings.ts"]
+    },
+    {
+      "id": "theme",
+      "stage": "sections",
+      "title": {
+        "en": "Another theme",
+        "zh": "换主题"
+      },
+      "note": {
+        "en": "Porcelain. The translation island follows, the subtitles keep their own style. Follow system switches between Porcelain and Midnight.",
+        "zh": "这是「白瓷」。翻译岛会一起变，字幕样式不变。「跟随系统」会在白瓷和午夜之间切换。"
+      },
+      "shot": "app",
+      "code": ["src/ui/theme-settings-view.ts", "src/ui/theme.ts"]
+    },
+    {
+      "id": "app-language",
+      "stage": "sections",
+      "title": {
+        "en": "Another app language",
+        "zh": "换界面语言"
+      },
+      "note": {
+        "en": "The whole window changes at once, and the tray menu too. The subtitle languages stay the same.",
+        "zh": "整个窗口马上变，托盘菜单也一起变。字幕的两种语言不变。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-view.ts", "src-tauri/src/ui_language.rs"]
+    },
+    {
+      "id": "find-limit",
+      "stage": "sections",
+      "title": {
+        "en": "How many areas to find",
+        "zh": "找到几个就停"
+      },
+      "note": {
+        "en": "2 by default, drawn areas included. No limit still stops at 6, the most a session can hold.",
+        "zh": "默认 2 个，自己框的也算。选「不限」最多也只有 6 个，这是一次翻译的上限。"
+      },
+      "shot": "app",
+      "code": ["src/ui/auto-area-limit.ts", "src-tauri/src/capture_areas.rs"]
+    },
+    {
+      "id": "compatibility",
+      "stage": "sections",
+      "title": {
+        "en": "Compatibility profile",
+        "zh": "「兼容」方案"
+      },
+      "note": {
+        "en": "Reads with Windows OCR and translates on the processor. If a translation is running, the model restarts at once, but the reader changes at the next start.",
+        "zh": "用 Windows OCR 识别，用处理器翻译。正在翻译的话，模型会马上重启，识别方式要下次开始才换。"
+      },
+      "shot": "app",
+      "code": ["src/ui/recognition.ts", "src-tauri/src/core_client_config.rs"]
+    },
+    {
+      "id": "windows-language",
+      "stage": "sections",
+      "title": {
+        "en": "Windows OCR has no French yet",
+        "zh": "Windows OCR 还没有法语"
+      },
+      "note": {
+        "en": "Compatibility needs a Windows language pack for the original subtitles. Automatic does not need one for French.",
+        "zh": "「兼容」要靠 Windows 的语言包认原字幕。换回「自动」，法语就不用装。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts"]
+    },
+    {
+      "id": "settings-uac",
+      "stage": "sections",
+      "title": {
+        "en": "Windows asks for permission",
+        "zh": "Windows 要求授权"
+      },
+      "note": {
+        "en": "After Yes, a PowerShell window shows the installation and closes by itself. Home waits.",
+        "zh": "点「是」之后，会出现一个 PowerShell 窗口显示安装过程，装完自己关。首页一直等着。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/src/ocr_language_packs.rs"]
+    },
+    {
+      "id": "windows-failed",
+      "stage": "sections",
+      "title": {
+        "en": "The language pack is not ready",
+        "zh": "语言包还不能用"
+      },
+      "note": {
+        "en": "The line stays until the next try. It has other words when Windows needs a restart, or when the user said No.",
+        "zh": "这行字会留到下次再试。需要重启 Windows，或者用户点了「否」，写的是另外的话。"
+      },
+      "shot": "app",
+      "code": ["src/ui/recognition.ts", "src/ui/home-state.ts"]
+    },
+    {
+      "id": "advanced",
+      "stage": "sections",
+      "title": {
+        "en": "Advanced opened",
+        "zh": "展开「高级」"
+      },
+      "note": {
+        "en": "Windows OCR changes the profile to Custom and adds Recognition quality. GPU text detection starts off. Only supported PP-OCRv6 layouts can use it. CPU compatibility mode in Engine takes priority.",
+        "zh": "选 Windows OCR 会切到「自定义」并显示「识别质量」。「GPU 文字检测加速」默认关闭，仅在 PP-OCRv6 和支持的布局下生效。「引擎」中的 CPU 兼容模式优先。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-view.ts", "src/ui/recognition.ts", "src/ui/acceleration-row.ts"]
+    },
+    {
+      "id": "recordings",
+      "stage": "sections",
+      "title": {
+        "en": "The overlay in recordings",
+        "zh": "让录屏录到浮窗"
+      },
+      "note": {
+        "en": "Counts from the next start. Subtitles can then no longer be placed over a subtitle area.",
+        "zh": "下次开始翻译才生效。之后译文就不能放进字幕区域里了。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-view.ts", "src/scripts/plate-placement.ts"]
+    },
+    {
+      "id": "cloud-on",
+      "stage": "sections",
+      "title": {
+        "en": "Cloud AI for names (Beta)",
+        "zh": "用云 AI 认名称（测试版）"
+      },
+      "note": {
+        "en": "Off by default. The line under the switch says that text leaves the PC, and no question follows. Without a saved key, nothing is sent. The key field says cloud AI is inactive.",
+        "zh": "默认关闭。开关下面那行写着文字会发出去，打开时不会再问。未保存密钥时不会发送文字，密钥栏会提示云 AI 未生效。"
+      },
+      "shot": "app",
+      "code": ["src/ui/name-cloud.ts", "src-tauri/src/llm/name_rendering.rs"]
+    },
+    {
+      "id": "cloud-connected",
+      "stage": "sections",
+      "title": {
+        "en": "The key works",
+        "zh": "密钥可用"
+      },
+      "note": {
+        "en": "Check sends one made-up sentence. The key is kept by Windows, not in the settings file. Each provider has its own key.",
+        "zh": "「检查」只发一句编好的话。密钥由 Windows 保管，不写进设置文件。每个服务商各存各的。"
+      },
+      "shot": "app",
+      "code": ["src/ui/name-cloud.ts", "src-tauri/src/name_cloud/commands.rs"]
+    },
+    {
+      "id": "cloud-refused",
+      "stage": "sections",
+      "title": {
+        "en": "The provider refuses",
+        "zh": "服务商拒绝了"
+      },
+      "note": {
+        "en": "The message does not say which of the two is wrong. A limit, a bad address and no connection each have their own line.",
+        "zh": "没说到底是密钥不对，还是模型名不对。请求太多、地址不对、连不上，各有各的提示。"
+      },
+      "shot": "app",
+      "code": ["src/ui/name-cloud.ts", "src-tauri/src/name_cloud/client.rs"]
+    },
+    {
+      "id": "shortcuts",
+      "stage": "engine",
+      "title": {
+        "en": "Settings: Shortcuts",
+        "zh": "设置：快捷键"
+      },
+      "note": {
+        "en": "They work everywhere in Windows, but not while this Settings window is in front.",
+        "zh": "在 Windows 里哪儿都能按，只有妙影停在「设置」页并且在最前面时不起作用。"
+      },
+      "shot": "app",
+      "code": ["src/ui/shortcut-settings.ts", "src/ui/shortcut-controller.ts"]
+    },
+    {
+      "id": "shortcut-new",
+      "stage": "engine",
+      "title": {
+        "en": "A new shortcut",
+        "zh": "换好快捷键"
+      },
+      "note": {
+        "en": "Home shows the new shortcut immediately. Restore defaults resets both combinations if they are available.",
+        "zh": "首页立即显示新快捷键。默认组合键均可用时，选择「恢复默认」可重置两个快捷键。"
+      },
+      "shot": "app",
+      "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
+    },
+    {
+      "id": "engine",
+      "stage": "engine",
+      "title": {
+        "en": "Settings: Engine",
+        "zh": "设置：引擎"
+      },
+      "note": {
+        "en": "Check the engine and the hardware selected by calibration. CPU compatibility mode restarts the engine on the CPU and pauses GPU text detection.",
+        "zh": "查看引擎状态和测速后选中的硬件。「CPU 兼容模式」让引擎改用 CPU 重启，暂停 GPU 文字检测。"
+      },
+      "shot": "app",
+      "code": ["src/ui/engine-settings-view.ts", "src/ui/automatic-settings-view.ts", "src/ui/acceleration-row.ts"]
+    },
+    {
+      "id": "packs",
+      "stage": "engine",
+      "title": {
+        "en": "Recognition languages",
+        "zh": "识别语言"
+      },
+      "note": {
+        "en": "The five packs that can be downloaded. If the current original language still needs one, that pack comes first.",
+        "zh": "能下载的识别包一共五个。当前原字幕还缺哪个，哪个就排在最前面。"
+      },
+      "shot": "app",
+      "code": ["src/ui/recognition-pack-view.ts", "src/ui/recognition-packs.ts"]
+    },
+    {
+      "id": "shortcuts-off",
+      "stage": "engine",
+      "title": {
+        "en": "Shortcuts turned off",
+        "zh": "关掉快捷键"
+      },
+      "note": {
+        "en": "Both stop working, and Home no longer shows them. The keys are kept for later.",
+        "zh": "两个都不起作用了，首页上也不再显示。组合键会留着，下次打开还是这些。"
+      },
+      "shot": "app",
+      "code": ["src/ui/shortcut-settings.ts"]
+    },
+    {
+      "id": "shortcut-ignored",
+      "stage": "engine",
+      "title": {
+        "en": "Unsupported shortcut",
+        "zh": "不支持的快捷键"
+      },
+      "note": {
+        "en": "The field shows which keys are allowed. The saved shortcut stays unchanged.",
+        "zh": "输入框下方显示支持的组合键，原快捷键保持不变。"
+      },
+      "shot": "app",
+      "code": ["src/ui/shortcut-settings.ts"]
+    },
+    {
+      "id": "shortcut-duplicate",
+      "stage": "engine",
+      "title": {
+        "en": "Both actions have the same keys",
+        "zh": "两个操作用了同一组键"
+      },
+      "note": {
+        "en": "Nothing is saved. The old shortcuts still work.",
+        "zh": "没有保存，原来的快捷键照常能用。"
+      },
+      "shot": "app",
+      "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
+    },
+    {
+      "id": "shortcut-taken",
+      "stage": "engine",
+      "title": {
+        "en": "Another program uses these keys",
+        "zh": "被别的程序占用"
+      },
+      "note": {
+        "en": "Settings names the combination already in use. The previous shortcut still works.",
+        "zh": "设置页标明被占用的组合键，原快捷键仍可用。"
+      },
+      "shot": "app",
+      "code": ["src/ui/shortcut-settings.ts", "src-tauri/src/translation_shortcuts.rs"]
+    },
+    {
+      "id": "shortcut-lost",
+      "stage": "engine",
+      "title": {
+        "en": "One shortcut is taken at startup",
+        "zh": "启动时一个快捷键被占用"
+      },
+      "note": {
+        "en": "Settings marks Ctrl+Alt+T as taken. Ctrl+Alt+R still works and can be changed independently.",
+        "zh": "设置页显示 Ctrl+Alt+T 已被占用。Ctrl+Alt+R 仍可用，也可单独更改。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/translation_shortcuts.rs", "src/ui/shortcut-settings.ts"]
+    },
+    {
+      "id": "engine-tested",
+      "stage": "engine",
+      "title": {
+        "en": "Test",
+        "zh": "测试引擎"
+      },
+      "note": {
+        "en": "Translates one sample sentence. The button shows the time for four seconds. If the test fails, a message gives the reason.",
+        "zh": "翻译一句示例，按钮上会显示四秒钟的用时。失败了会弹出提示，写着原因。"
+      },
+      "shot": "app",
+      "code": ["src/ui/sample-translations.ts", "src/ui/engine-settings-view.ts"]
+    },
+    {
+      "id": "calibrating",
+      "stage": "engine",
+      "title": {
+        "en": "Measuring the speed again",
+        "zh": "重新测速"
+      },
+      "note": {
+        "en": "Tries the processor and the graphics card again. There is no Cancel, and no translation can start until it ends. After it, the row says what is in use and the time per line. If it fails, the message says so and offers Check & Repair.",
+        "zh": "把处理器和显卡重新测一遍，不能取消，测完之前开始不了翻译。测完会写明正在用什么、每句多久。失败会直说，还能点检查与修复。"
+      },
+      "shot": "app",
+      "code": ["src/ui/automatic-profile.ts", "core/src/automatic_service.rs"]
+    },
+    {
+      "id": "snapdragon",
+      "stage": "engine",
+      "title": {
+        "en": "Snapdragon PC without the NPU files",
+        "zh": "骁龙电脑，还没装加速组件"
+      },
+      "note": {
+        "en": "Only a Snapdragon PC shows the download. Translation works without it.",
+        "zh": "只有骁龙电脑才有这个下载按钮。不装也能翻译。"
+      },
+      "shot": "app",
+      "code": ["src/ui/automatic-settings-view.ts", "core/src/snapdragon.rs"]
+    },
+    {
+      "id": "snapdragon-download",
+      "stage": "engine",
+      "title": {
+        "en": "Downloading the acceleration files",
+        "zh": "下载加速组件"
+      },
+      "note": {
+        "en": "108 MiB in two files, then a new speed test. There is no Cancel.",
+        "zh": "两个文件，一共 108 MiB，下完会自动重新测速。不能取消。"
+      },
+      "shot": "app",
+      "code": ["src/ui/automatic-profile.ts", "src/ui/setup-progress.ts"]
+    },
+    {
+      "id": "snapdragon-failed",
+      "stage": "engine",
+      "title": {
+        "en": "The acceleration files do not arrive",
+        "zh": "加速组件没下成"
+      },
+      "note": {
+        "en": "The message says that the download failed and offers Check & Repair. The button stays, so the user can try again.",
+        "zh": "提示会说下载失败，可以点检查与修复。按钮还在，也可以再试。"
+      },
+      "shot": "app",
+      "code": ["src/ui/automatic-profile.ts"]
+    },
+    {
+      "id": "engine-cpu-locked",
+      "stage": "engine",
+      "title": {
+        "en": "The graphics card is no longer used",
+        "zh": "不再用显卡了"
+      },
+      "note": {
+        "en": "The engine failed on the graphics card or the NPU, so it uses the processor until the app is restarted.",
+        "zh": "引擎在显卡或 NPU 上出过错，之后就只用处理器，重启应用才会再试。"
+      },
+      "shot": "app",
+      "code": ["src/ui/automatic-settings-view.ts", "core/src/hy_mt_runtime.rs"]
+    },
+    {
+      "id": "check-repair",
+      "stage": "engine",
+      "title": {
+        "en": "Check & Repair",
+        "zh": "检查与修复"
+      },
+      "note": {
+        "en": "Starts to check as soon as it opens. The rest is in the flow Something goes wrong.",
+        "zh": "一打开就开始检查。后面的步骤在「出错和反馈」那条流程里。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts"]
+    },
+    {
+      "id": "pack-download",
+      "stage": "engine",
+      "title": {
+        "en": "Downloading a pack",
+        "zh": "下载识别包"
+      },
+      "note": {
+        "en": "The download goes on when the user leaves the page. Cancel keeps the part that is already here.",
+        "zh": "离开这一页也会继续下。取消后，已经下好的部分会留着。"
+      },
+      "shot": "app",
+      "code": ["src/ui/recognition-pack-view.ts", "src-tauri/src/recognition_packs.rs"]
+    },
+    {
+      "id": "pack-installed",
+      "stage": "engine",
+      "title": {
+        "en": "The pack is installed",
+        "zh": "识别包装好了"
+      },
+      "note": {
+        "en": "Remove deletes it at once, without a question. Only one pack can be installed or removed at a time.",
+        "zh": "点「移除」会直接删掉，不会再问。一次只能装或删一个。"
+      },
+      "shot": "app",
+      "code": ["src/ui/recognition-pack-view.ts"]
+    },
+    {
+      "id": "pack-failed",
+      "stage": "engine",
+      "title": {
+        "en": "The pack cannot be downloaded",
+        "zh": "识别包下载失败"
+      },
+      "note": {
+        "en": "A full disk, a damaged file and a locked file each have their own sentence here.",
+        "zh": "磁盘满了、文件损坏、文件被占用，这里写的话都不一样。"
+      },
+      "shot": "app",
+      "code": ["src/ui/recognition-packs.ts"]
+    },
+    {
+      "id": "pack-damaged",
+      "stage": "engine",
+      "title": {
+        "en": "A pack is damaged",
+        "zh": "识别包坏了"
+      },
+      "note": {
+        "en": "Shows only after Check & Repair has found it. Before that, the row still says Installed.",
+        "zh": "要先做过「检查与修复」才会显示。在那之前，这一行还写着「已安装」。"
+      },
+      "shot": "app",
+      "code": ["src/ui/recognition-packs.ts", "src/ui/repair-dialog.ts"]
+    },
+    {
+      "id": "packs-unreadable",
+      "stage": "engine",
+      "title": {
+        "en": "The list cannot be read",
+        "zh": "读不到识别包列表"
+      },
+      "note": {
+        "en": "Core did not answer. Packs that are already installed are not affected.",
+        "zh": "内核没有回应。已经装好的包不受影响。"
+      },
+      "shot": "app",
+      "code": ["src/ui/recognition-pack-view.ts"]
+    },
+    {
+      "id": "privacy",
+      "stage": "privacy",
+      "title": {
+        "en": "Settings: Privacy",
+        "zh": "设置：隐私"
+      },
+      "note": {
+        "en": "Sharing is off until the user turns it on here or agreed earlier. Only sessions after that count.",
+        "zh": "在这里打开，或者之前同意过，才会分享。只统计打开之后的翻译。"
+      },
+      "shot": "app",
+      "code": ["src/ui/usage-statistics.ts"]
+    },
+    {
+      "id": "logs",
+      "stage": "privacy",
+      "title": {
+        "en": "Settings: Logs",
+        "zh": "设置：日志"
+      },
+      "note": {
+        "en": "Basic is the default. Off stops new logs. Saved ones go away after 7 days at every level.",
+        "zh": "默认是「基本」。选「关闭」就不再记新的。不管选哪个，已存的都是 7 天后删掉。"
+      },
+      "shot": "app",
+      "code": ["src/ui/logging-view.ts", "src-tauri/src/log_retention.rs"]
+    },
+    {
+      "id": "about",
+      "stage": "privacy",
+      "title": {
+        "en": "Settings: About",
+        "zh": "设置：关于"
+      },
+      "note": {
+        "en": "The version, the updates, feedback and the model terms. No section has a button that resets all settings.",
+        "zh": "版本、更新、反馈和模型条款都在这里。每一页都没有「恢复全部默认」的按钮。"
+      },
+      "shot": "app",
+      "code": ["src/ui/about-view.ts", "src/ui/update-settings-view.ts"]
+    },
+    {
+      "id": "home-changed",
+      "stage": "privacy",
+      "title": {
+        "en": "Home with the changes",
+        "zh": "改好之后的首页"
+      },
+      "note": {
+        "en": "The new language, automatic finding and the new shortcut are all in place. They stay after a restart.",
+        "zh": "新语言、自动找字幕、新快捷键都已经在了，重开应用也还在。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts", "src/ui/home-state.ts"]
+    },
+    {
+      "id": "stats-details",
+      "stage": "privacy",
+      "title": {
+        "en": "Usage details before sharing",
+        "zh": "没分享时看统计详情"
+      },
+      "note": {
+        "en": "Opening this sends nothing. It explains each field.",
+        "zh": "打开看看不会发送任何东西。下面逐项说明会统计什么。"
+      },
+      "shot": "app",
+      "code": ["src/ui/usage-statistics.ts"]
+    },
+    {
+      "id": "stats-summary",
+      "stage": "privacy",
+      "title": {
+        "en": "What will be sent",
+        "zh": "会发送的内容"
+      },
+      "note": {
+        "en": "Sharing is on. This is the exact text of the next summary, sent at most once a day. In a small window this text shrinks to one line, and the user scrolls in it.",
+        "zh": "已经打开分享。这就是下一次要发的原文，一天最多发一次。窗口小的时候，原文只剩一行高，要在里面滚动看。"
+      },
+      "shot": "app",
+      "code": ["src/ui/usage-statistics.ts", "src-tauri/src/runtime_diagnostics/usage.rs"]
+    },
+    {
+      "id": "stats-unavailable",
+      "stage": "privacy",
+      "title": {
+        "en": "Sharing is not available",
+        "zh": "这个版本不能分享"
+      },
+      "note": {
+        "en": "The switch is locked in a build that has no permission to send statistics.",
+        "zh": "没有开通统计的版本，开关是锁住的。"
+      },
+      "shot": "app",
+      "code": ["src/ui/usage-statistics.ts", "src-tauri/src/runtime_diagnostics/usage.rs"]
+    },
+    {
+      "id": "stats-failed",
+      "stage": "privacy",
+      "title": {
+        "en": "The choice is not saved",
+        "zh": "选择没存下来"
+      },
+      "note": {
+        "en": "The switch goes back to where it was.",
+        "zh": "开关会回到原来的位置。"
+      },
+      "shot": "app",
+      "code": ["src/ui/usage-statistics.ts"]
+    },
+    {
+      "id": "logs-verbose",
+      "stage": "privacy",
+      "title": {
+        "en": "Verbose logs",
+        "zh": "详细日志"
+      },
+      "note": {
+        "en": "Saves pictures of the subtitles and the text on this PC. They are sent only if the user adds them to feedback. The change applies at once, with no question.",
+        "zh": "字幕截图和文字都会存在本机，只有在反馈里勾选了才会发出去。选了马上生效，不会再问。"
+      },
+      "shot": "app",
+      "code": ["src/ui/logging-view.ts", "src-tauri/src/logging_settings.rs"]
+    },
+    {
+      "id": "developer",
+      "stage": "privacy",
+      "title": {
+        "en": "Developer mode",
+        "zh": "开发者模式"
+      },
+      "note": {
+        "en": "Anyone can turn it on. Show subtitle diagnostics puts technical text on the video. Turning off Developer mode also turns that off.",
+        "zh": "谁都能打开。「显示字幕诊断信息」会把技术信息显示在视频上，关掉开发者模式时一起关。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-view.ts", "src/scripts/overlay-diagnostics.js"]
+    },
+    {
+      "id": "help",
+      "stage": "privacy",
+      "title": {
+        "en": "Settings: Help",
+        "zh": "设置：帮助"
+      },
+      "note": {
+        "en": "Both tours can be opened again at any time. They are the ones that opened by themselves after the first translation.",
+        "zh": "两个功能介绍随时可以再看，就是第一次翻译完自动弹出的那两个。"
+      },
+      "shot": "app",
+      "code": ["src/ui/help-view.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "terms",
+      "stage": "privacy",
+      "title": {
+        "en": "Model terms opened",
+        "zh": "展开模型条款"
+      },
+      "note": {
+        "en": "The same terms that the user agreed to in setup. The license is in English.",
+        "zh": "就是首次设置时同意过的那份。许可原文是英文。"
+      },
+      "shot": "app",
+      "code": ["src/ui/model-license.ts"]
+    },
+    {
+      "id": "feedback",
+      "stage": "privacy",
+      "title": {
+        "en": "Send feedback",
+        "zh": "发送反馈"
+      },
+      "note": {
+        "en": "The same form opens from the icon in the title bar. The rest is in the flow Something goes wrong.",
+        "zh": "标题栏上的反馈图标打开的也是这个。后面的步骤在「出错和反馈」那条流程里。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-dialog.ts"]
+    },
+    {
+      "id": "live",
+      "stage": "live",
+      "title": {
+        "en": "A translation is running",
+        "zh": "正在翻译"
+      },
+      "note": {
+        "en": "A new style from Subtitle style shows on the video at once. The island also has the style and the languages, so the user need not go back to Home.",
+        "zh": "在「字幕样式」里改，视频上的译文马上变。翻译岛上也能改样式和语言，不用回首页。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "island-style",
+      "stage": "live",
+      "title": {
+        "en": "Subtitle style on the island",
+        "zh": "在翻译岛上改样式"
+      },
+      "note": {
+        "en": "Size, color, background and opacity, on the real subtitle. The position is only in Subtitle style. If a change cannot be saved, nothing says so, and it is gone the next time the app opens.",
+        "zh": "对着真的字幕改大小、颜色、背景和不透明度。初始位置只能在「字幕样式」里改。存不下来的话没有提示，下次打开应用就变回去了。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-style-panel.ts", "src/scripts/overlay.js"]
+    },
+    {
+      "id": "island-languages",
+      "stage": "live",
+      "title": {
+        "en": "Languages on the island",
+        "zh": "在翻译岛上换语言"
+      },
+      "note": {
+        "en": "A pick applies at once and is saved for Home too. The last subtitle disappears until the next one is read. If the new pair cannot be saved, the translation stops.",
+        "zh": "选了马上换，首页也会一起记住。旧的译文会消失，等读到下一句再出来。新语言要是存不下来，翻译就断了。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-language-picker.ts", "src-tauri/src/session_languages.rs"]
+    },
+    {
+      "id": "island-failed",
+      "stage": "live",
+      "title": {
+        "en": "The new language cannot be read",
+        "zh": "换的语言读不了"
+      },
+      "note": {
+        "en": "Russian has no reader on this PC, so the old languages go on. The island has no install button. The user has to stop the translation, then install the reader on Home or in Settings, Engine.",
+        "zh": "这台电脑还没装俄语识别器，继续按原来的语言翻译。翻译岛上装不了，要先停止翻译，再去首页或「设置」里的「引擎」装。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-language-picker.ts", "src/ui/error-copy.ts"]
+    },
+    {
+      "id": "home-running",
+      "stage": "live",
+      "title": {
+        "en": "Home while translating",
+        "zh": "翻译时的首页"
+      },
+      "note": {
+        "en": "Home directs you to the language pair on the translation island to change languages.",
+        "zh": "首页提示可在翻译岛更改语言。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src/ui/home-view.ts"]
+    },
+    {
+      "id": "settings-running",
+      "stage": "live",
+      "title": {
+        "en": "Engine settings while translating",
+        "zh": "翻译时的引擎设置"
+      },
+      "note": {
+        "en": "Recalibrate, Check & Repair and the Recognition languages heading say to stop translation first. Each pack keeps its status, size and license. The other sections still work, but most changes in Translation count from the next start.",
+        "zh": "「重新校准」「检查与修复」和「识别语言」标题下方提示先停止翻译。各识别包仍显示状态、大小和许可。其他几页照样能改，不过「翻译」页的改动大多要下次开始才生效。"
+      },
+      "shot": "app",
+      "code": ["src/ui/engine-settings-view.ts", "src/ui/recognition-pack-view.ts"]
+    }
+  ],
+  "edges": [
+    {
+      "from": "home",
+      "to": "language-list",
+      "kind": "main",
+      "when": {
+        "en": "Clicks the original language",
+        "zh": "点原字幕语言"
+      }
+    },
+    {
+      "from": "language-list",
+      "to": "home-pair",
+      "kind": "main",
+      "when": {
+        "en": "Picks French",
+        "zh": "选法语"
+      }
+    },
+    {
+      "from": "home",
+      "to": "swap-blocked",
+      "kind": "option",
+      "when": {
+        "en": "Has a translation language with no reader",
+        "zh": "译文是没有识别器的语言"
+      }
+    },
+    {
+      "from": "home",
+      "to": "settings-unreadable",
+      "kind": "problem",
+      "when": {
+        "en": "The PC is slow at the start",
+        "zh": "打开应用时电脑太慢"
+      }
+    },
+    {
+      "from": "language-list",
+      "to": "language-search",
+      "kind": "option",
+      "when": {
+        "en": "Types a few letters",
+        "zh": "直接按字母"
+      }
+    },
+    {
+      "from": "language-list",
+      "to": "pair-collision",
+      "kind": "option",
+      "when": {
+        "en": "Picks the language of the translation",
+        "zh": "选了和译文一样的语言"
+      }
+    },
+    {
+      "from": "language-list",
+      "to": "reader-offer",
+      "kind": "option",
+      "when": {
+        "en": "Picks Russian",
+        "zh": "选俄语"
+      }
+    },
+    {
+      "from": "language-list",
+      "to": "language-none",
+      "kind": "problem",
+      "when": {
+        "en": "Searches for Vietnamese",
+        "zh": "搜越南语"
+      }
+    },
+    {
+      "from": "reader-offer",
+      "to": "reader-download",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Install reader",
+        "zh": "点「安装识别器」"
+      }
+    },
+    {
+      "from": "reader-offer",
+      "to": "reader-waits",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Not now",
+        "zh": "点「暂不安装」"
+      }
+    },
+    {
+      "from": "reader-download",
+      "to": "reader-failed",
+      "kind": "problem",
+      "when": {
+        "en": "Both download sites fail",
+        "zh": "两个下载源都连不上"
+      }
+    },
+    {
+      "from": "language-search",
+      "to": "home-pair",
+      "kind": "link",
+      "when": {
+        "en": "Presses Enter",
+        "zh": "按 Enter"
+      }
+    },
+    {
+      "from": "language-none",
+      "to": "language-list",
+      "kind": "link",
+      "when": {
+        "en": "Clears the search",
+        "zh": "清掉搜索的字"
+      }
+    },
+    {
+      "from": "pair-collision",
+      "to": "language-list",
+      "kind": "link",
+      "when": {
+        "en": "Opens a list and picks again",
+        "zh": "再打开列表重新选"
+      }
+    },
+    {
+      "from": "reader-download",
+      "to": "home-pair",
+      "kind": "link",
+      "when": {
+        "en": "The reader is installed",
+        "zh": "识别器装好"
+      }
+    },
+    {
+      "from": "reader-failed",
+      "to": "reader-download",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Install reader again",
+        "zh": "再点「安装识别器」"
+      }
+    },
+    {
+      "from": "reader-waits",
+      "to": "reader-download",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Install reader",
+        "zh": "点「安装识别器」"
+      }
+    },
+    {
+      "from": "swap-blocked",
+      "to": "language-list",
+      "kind": "link",
+      "when": {
+        "en": "Picks another language",
+        "zh": "换一种语言"
+      }
+    },
+    {
+      "from": "settings-unreadable",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again, and it loads",
+        "zh": "点「重试」，读到了"
+      }
+    },
+    {
+      "from": "home-pair",
+      "to": "style",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Subtitle style",
+        "zh": "点「字幕样式」"
+      }
+    },
+    {
+      "from": "style",
+      "to": "style-size",
+      "kind": "main",
+      "when": {
+        "en": "Drags Text size",
+        "zh": "拖「文字大小」"
+      }
+    },
+    {
+      "from": "style-size",
+      "to": "style-light",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Light",
+        "zh": "点「浅色」"
+      }
+    },
+    {
+      "from": "style-light",
+      "to": "style-position",
+      "kind": "main",
+      "when": {
+        "en": "Opens Where subtitles first appear",
+        "zh": "点开「翻译浮窗初始位置」"
+      }
+    },
+    {
+      "from": "style-size",
+      "to": "style-color",
+      "kind": "option",
+      "when": {
+        "en": "Picks a color",
+        "zh": "点一种颜色"
+      }
+    },
+    {
+      "from": "style-color",
+      "to": "style-light",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Light",
+        "zh": "点「浅色」"
+      }
+    },
+    {
+      "from": "style-size",
+      "to": "save-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The settings file cannot be written",
+        "zh": "设置文件写不进去"
+      }
+    },
+    {
+      "from": "save-failed",
+      "to": "start-unsaved",
+      "kind": "option",
+      "when": {
+        "en": "Goes to Home and clicks Use last areas",
+        "zh": "回首页点「使用上次区域」"
+      }
+    },
+    {
+      "from": "style-light",
+      "to": "style-opacity",
+      "kind": "option",
+      "when": {
+        "en": "Drags Background opacity to 0",
+        "zh": "把「背景不透明度」拖到 0"
+      }
+    },
+    {
+      "from": "style-position",
+      "to": "style-cover",
+      "kind": "option",
+      "when": {
+        "en": "Picks Over the subtitle area, then translates",
+        "zh": "选「覆盖字幕区域」，再开始翻译"
+      }
+    },
+    {
+      "from": "save-failed",
+      "to": "style-size",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Retry save, and it works",
+        "zh": "点「重新保存」，存好了"
+      }
+    },
+    {
+      "from": "start-unsaved",
+      "to": "save-failed",
+      "kind": "link",
+      "when": {
+        "en": "Stops the translation",
+        "zh": "停止翻译"
+      }
+    },
+    {
+      "from": "style-opacity",
+      "to": "style-light",
+      "kind": "link",
+      "when": {
+        "en": "Drags it back",
+        "zh": "拖回去"
+      }
+    },
+    {
+      "from": "style-cover",
+      "to": "style-position",
+      "kind": "link",
+      "when": {
+        "en": "Opens Subtitle style again",
+        "zh": "回到「字幕样式」"
+      }
+    },
+    {
+      "from": "style-position",
+      "to": "general",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Settings",
+        "zh": "点「设置」"
+      }
+    },
+    {
+      "from": "general",
+      "to": "translation",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Translation",
+        "zh": "点「翻译」"
+      }
+    },
+    {
+      "from": "translation",
+      "to": "find-on",
+      "kind": "main",
+      "when": {
+        "en": "Turns on Find subtitles automatically",
+        "zh": "打开「自动寻找字幕」"
+      }
+    },
+    {
+      "from": "general",
+      "to": "theme",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Porcelain",
+        "zh": "点「白瓷」"
+      }
+    },
+    {
+      "from": "general",
+      "to": "app-language",
+      "kind": "option",
+      "when": {
+        "en": "Picks the other app language",
+        "zh": "换另一种界面语言"
+      }
+    },
+    {
+      "from": "translation",
+      "to": "compatibility",
+      "kind": "option",
+      "when": {
+        "en": "Sets Profile to Compatibility",
+        "zh": "「运行方案」选「兼容」"
+      }
+    },
+    {
+      "from": "translation",
+      "to": "advanced",
+      "kind": "option",
+      "when": {
+        "en": "Opens Advanced and picks Windows OCR",
+        "zh": "展开「高级」，选 Windows OCR"
+      }
+    },
+    {
+      "from": "translation",
+      "to": "recordings",
+      "kind": "option",
+      "when": {
+        "en": "Turns on Show overlay in recordings and streams",
+        "zh": "打开「在录屏和串流中显示浮窗」"
+      }
+    },
+    {
+      "from": "translation",
+      "to": "cloud-on",
+      "kind": "option",
+      "when": {
+        "en": "Turns on Improve name recognition with cloud AI",
+        "zh": "打开「用云 AI 优化名称识别」"
+      }
+    },
+    {
+      "from": "find-on",
+      "to": "find-limit",
+      "kind": "option",
+      "when": {
+        "en": "Opens Stop finding at this many areas",
+        "zh": "点开「区域到几个就不再自动找」"
+      }
+    },
+    {
+      "from": "compatibility",
+      "to": "windows-language",
+      "kind": "option",
+      "when": {
+        "en": "Returns to Home",
+        "zh": "回到首页"
+      }
+    },
+    {
+      "from": "windows-language",
+      "to": "settings-uac",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Install recognition language",
+        "zh": "点「安装识别语言包」"
+      }
+    },
+    {
+      "from": "settings-uac",
+      "to": "windows-failed",
+      "kind": "problem",
+      "when": {
+        "en": "Windows cannot install it",
+        "zh": "Windows 装不上"
+      }
+    },
+    {
+      "from": "cloud-on",
+      "to": "cloud-connected",
+      "kind": "option",
+      "when": {
+        "en": "Saves a key and clicks Check",
+        "zh": "存好密钥，点「检查」"
+      }
+    },
+    {
+      "from": "cloud-on",
+      "to": "cloud-refused",
+      "kind": "problem",
+      "when": {
+        "en": "The key or the model is wrong",
+        "zh": "密钥或模型不对"
+      }
+    },
+    {
+      "from": "theme",
+      "to": "general",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Midnight",
+        "zh": "点「午夜」"
+      }
+    },
+    {
+      "from": "app-language",
+      "to": "general",
+      "kind": "link",
+      "when": {
+        "en": "Picks the first language again",
+        "zh": "换回原来的语言"
+      }
+    },
+    {
+      "from": "compatibility",
+      "to": "translation",
+      "kind": "link",
+      "when": {
+        "en": "Sets Profile to Automatic",
+        "zh": "「运行方案」选回「自动」"
+      }
+    },
+    {
+      "from": "settings-uac",
+      "to": "home-pair",
+      "kind": "link",
+      "when": {
+        "en": "The language pack is installed",
+        "zh": "语言包装好"
+      }
+    },
+    {
+      "from": "windows-failed",
+      "to": "settings-uac",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Install recognition language again",
+        "zh": "再点「安装识别语言包」"
+      }
+    },
+    {
+      "from": "windows-failed",
+      "to": "translation",
+      "kind": "link",
+      "when": {
+        "en": "Goes back and picks Automatic",
+        "zh": "回去选「自动」"
+      }
+    },
+    {
+      "from": "advanced",
+      "to": "translation",
+      "kind": "link",
+      "when": {
+        "en": "Sets Profile to Automatic",
+        "zh": "「运行方案」选回「自动」"
+      }
+    },
+    {
+      "from": "recordings",
+      "to": "translation",
+      "kind": "link",
+      "when": {
+        "en": "Turns it off",
+        "zh": "关掉开关"
+      }
+    },
+    {
+      "from": "cloud-connected",
+      "to": "translation",
+      "kind": "link",
+      "when": {
+        "en": "Keeps it on",
+        "zh": "保持打开"
+      }
+    },
+    {
+      "from": "cloud-refused",
+      "to": "cloud-on",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Remove and enters another key",
+        "zh": "点「移除」，换一个密钥"
+      }
+    },
+    {
+      "from": "find-limit",
+      "to": "find-on",
+      "kind": "link",
+      "when": {
+        "en": "Picks a number",
+        "zh": "选一个数字"
+      }
+    },
+    {
+      "from": "find-on",
+      "to": "shortcuts",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Shortcuts",
+        "zh": "点「快捷键」"
+      }
+    },
+    {
+      "from": "shortcuts",
+      "to": "shortcut-new",
+      "kind": "main",
+      "when": {
+        "en": "Clicks a field and presses Ctrl+Alt+S",
+        "zh": "点输入框，按 Ctrl+Alt+S"
+      }
+    },
+    {
+      "from": "shortcut-new",
+      "to": "engine",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Engine",
+        "zh": "点「引擎」"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "packs",
+      "kind": "main",
+      "when": {
+        "en": "Scrolls down",
+        "zh": "往下滚"
+      }
+    },
+    {
+      "from": "shortcuts",
+      "to": "shortcuts-off",
+      "kind": "option",
+      "when": {
+        "en": "Turns off Enable global shortcuts",
+        "zh": "关掉「启用全局快捷键」"
+      }
+    },
+    {
+      "from": "shortcuts",
+      "to": "shortcut-ignored",
+      "kind": "problem",
+      "when": {
+        "en": "Presses only a letter",
+        "zh": "只按一个字母"
+      }
+    },
+    {
+      "from": "shortcuts",
+      "to": "shortcut-duplicate",
+      "kind": "problem",
+      "when": {
+        "en": "Presses the keys of the other action",
+        "zh": "按了另一个操作的组合键"
+      }
+    },
+    {
+      "from": "shortcuts",
+      "to": "shortcut-taken",
+      "kind": "problem",
+      "when": {
+        "en": "Presses keys that another program uses",
+        "zh": "按了别的程序在用的组合键"
+      }
+    },
+    {
+      "from": "shortcuts",
+      "to": "shortcut-lost",
+      "kind": "problem",
+      "when": {
+        "en": "The app started after the other program",
+        "zh": "那个程序比妙影先打开"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "engine-tested",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Test",
+        "zh": "点「测试」"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "calibrating",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Recalibrate",
+        "zh": "点「重新校准」"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "check-repair",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Check & Repair",
+        "zh": "点「检查与修复」"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "snapdragon",
+      "kind": "option",
+      "when": {
+        "en": "Has a Snapdragon PC",
+        "zh": "用的是骁龙电脑"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "engine-cpu-locked",
+      "kind": "problem",
+      "when": {
+        "en": "The graphics card failed earlier",
+        "zh": "显卡之前出过错"
+      }
+    },
+    {
+      "from": "snapdragon",
+      "to": "snapdragon-download",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Download acceleration",
+        "zh": "点「下载加速组件」"
+      }
+    },
+    {
+      "from": "snapdragon-download",
+      "to": "snapdragon-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The download fails",
+        "zh": "下载失败"
+      }
+    },
+    {
+      "from": "packs",
+      "to": "pack-download",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Install",
+        "zh": "点「安装」"
+      }
+    },
+    {
+      "from": "pack-download",
+      "to": "pack-installed",
+      "kind": "option",
+      "when": {
+        "en": "The download is complete",
+        "zh": "下载完"
+      }
+    },
+    {
+      "from": "pack-download",
+      "to": "pack-failed",
+      "kind": "problem",
+      "when": {
+        "en": "Both download sites fail",
+        "zh": "两个下载源都连不上"
+      }
+    },
+    {
+      "from": "packs",
+      "to": "pack-damaged",
+      "kind": "problem",
+      "when": {
+        "en": "Check & Repair finds a damaged pack",
+        "zh": "「检查与修复」发现识别包坏了"
+      }
+    },
+    {
+      "from": "packs",
+      "to": "packs-unreadable",
+      "kind": "problem",
+      "when": {
+        "en": "Core does not answer",
+        "zh": "内核没有回应"
+      }
+    },
+    {
+      "from": "shortcuts-off",
+      "to": "shortcuts",
+      "kind": "link",
+      "when": {
+        "en": "Turns them on again",
+        "zh": "重新打开"
+      }
+    },
+    {
+      "from": "shortcut-ignored",
+      "to": "shortcut-new",
+      "kind": "link",
+      "when": {
+        "en": "Adds Ctrl or Alt",
+        "zh": "加上 Ctrl 或 Alt"
+      }
+    },
+    {
+      "from": "shortcut-duplicate",
+      "to": "shortcut-new",
+      "kind": "link",
+      "when": {
+        "en": "Presses other keys",
+        "zh": "换一组键"
+      }
+    },
+    {
+      "from": "shortcut-taken",
+      "to": "shortcut-new",
+      "kind": "link",
+      "when": {
+        "en": "Presses other keys",
+        "zh": "换一组键"
+      }
+    },
+    {
+      "from": "shortcut-lost",
+      "to": "shortcut-new",
+      "kind": "link",
+      "when": {
+        "en": "Presses other keys",
+        "zh": "换一组键"
+      }
+    },
+    {
+      "from": "engine-tested",
+      "to": "engine",
+      "kind": "link",
+      "when": {
+        "en": "Reads the time",
+        "zh": "看完用时"
+      }
+    },
+    {
+      "from": "calibrating",
+      "to": "engine",
+      "kind": "link",
+      "when": {
+        "en": "The test ends",
+        "zh": "测完"
+      }
+    },
+    {
+      "from": "snapdragon-download",
+      "to": "engine",
+      "kind": "link",
+      "when": {
+        "en": "The files are installed",
+        "zh": "组件装好"
+      }
+    },
+    {
+      "from": "snapdragon-failed",
+      "to": "snapdragon-download",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Download acceleration again",
+        "zh": "再点「下载加速组件」"
+      }
+    },
+    {
+      "from": "engine-cpu-locked",
+      "to": "engine",
+      "kind": "link",
+      "when": {
+        "en": "Restarts the app",
+        "zh": "重启应用"
+      }
+    },
+    {
+      "from": "check-repair",
+      "to": "engine",
+      "kind": "link",
+      "when": {
+        "en": "Closes the check",
+        "zh": "关掉检查"
+      }
+    },
+    {
+      "from": "pack-download",
+      "to": "packs",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Cancel",
+        "zh": "点「取消」"
+      }
+    },
+    {
+      "from": "pack-installed",
+      "to": "packs",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Remove",
+        "zh": "点「移除」"
+      }
+    },
+    {
+      "from": "pack-failed",
+      "to": "pack-download",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "pack-damaged",
+      "to": "pack-download",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Repair",
+        "zh": "点「修复」"
+      }
+    },
+    {
+      "from": "packs-unreadable",
+      "to": "packs",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "packs",
+      "to": "privacy",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Privacy",
+        "zh": "点「隐私」"
+      }
+    },
+    {
+      "from": "privacy",
+      "to": "logs",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Logs",
+        "zh": "点「日志」"
+      }
+    },
+    {
+      "from": "logs",
+      "to": "about",
+      "kind": "main",
+      "when": {
+        "en": "Clicks About",
+        "zh": "点「关于」"
+      }
+    },
+    {
+      "from": "about",
+      "to": "home-changed",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Home",
+        "zh": "点「首页」"
+      }
+    },
+    {
+      "from": "privacy",
+      "to": "stats-details",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Usage details",
+        "zh": "点「统计详情」"
+      }
+    },
+    {
+      "from": "privacy",
+      "to": "stats-summary",
+      "kind": "option",
+      "when": {
+        "en": "Turns on sharing, then clicks Usage details",
+        "zh": "打开分享，再点「统计详情」"
+      }
+    },
+    {
+      "from": "privacy",
+      "to": "stats-unavailable",
+      "kind": "option",
+      "when": {
+        "en": "Uses a build without statistics",
+        "zh": "用的是没开通统计的版本"
+      }
+    },
+    {
+      "from": "privacy",
+      "to": "stats-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The choice cannot be written",
+        "zh": "选择写不进去"
+      }
+    },
+    {
+      "from": "logs",
+      "to": "logs-verbose",
+      "kind": "option",
+      "when": {
+        "en": "Picks Verbose",
+        "zh": "选「详细」"
+      }
+    },
+    {
+      "from": "logs",
+      "to": "developer",
+      "kind": "option",
+      "when": {
+        "en": "Opens Developer options and turns on Developer mode",
+        "zh": "展开「开发者选项」，打开「开发者模式」"
+      }
+    },
+    {
+      "from": "about",
+      "to": "help",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Help",
+        "zh": "点「帮助」"
+      }
+    },
+    {
+      "from": "about",
+      "to": "terms",
+      "kind": "option",
+      "when": {
+        "en": "Opens Translation model terms",
+        "zh": "展开「翻译模型条款」"
+      }
+    },
+    {
+      "from": "about",
+      "to": "feedback",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Send feedback",
+        "zh": "点「发送反馈」"
+      }
+    },
+    {
+      "from": "stats-unavailable",
+      "to": "logs",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Logs",
+        "zh": "点「日志」"
+      }
+    },
+    {
+      "from": "stats-details",
+      "to": "privacy",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Close",
+        "zh": "点「关闭」"
+      }
+    },
+    {
+      "from": "stats-summary",
+      "to": "privacy",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Close",
+        "zh": "点「关闭」"
+      }
+    },
+    {
+      "from": "stats-failed",
+      "to": "privacy",
+      "kind": "link",
+      "when": {
+        "en": "Clicks the switch again",
+        "zh": "再点一次开关"
+      }
+    },
+    {
+      "from": "logs-verbose",
+      "to": "logs",
+      "kind": "link",
+      "when": {
+        "en": "Picks Basic",
+        "zh": "选「基本」"
+      }
+    },
+    {
+      "from": "developer",
+      "to": "logs",
+      "kind": "link",
+      "when": {
+        "en": "Turns off Developer mode",
+        "zh": "关掉「开发者模式」"
+      }
+    },
+    {
+      "from": "help",
+      "to": "about",
+      "kind": "link",
+      "when": {
+        "en": "Watches a tour and closes it",
+        "zh": "看完介绍关掉"
+      }
+    },
+    {
+      "from": "terms",
+      "to": "about",
+      "kind": "link",
+      "when": {
+        "en": "Closes the terms",
+        "zh": "收起条款"
+      }
+    },
+    {
+      "from": "feedback",
+      "to": "about",
+      "kind": "link",
+      "when": {
+        "en": "Closes the form",
+        "zh": "关掉反馈"
+      }
+    },
+    {
+      "from": "home-changed",
+      "to": "live",
+      "kind": "option",
+      "when": {
+        "en": "Starts a translation",
+        "zh": "开始翻译"
+      }
+    },
+    {
+      "from": "live",
+      "to": "island-style",
+      "kind": "option",
+      "when": {
+        "en": "Clicks the gear",
+        "zh": "点齿轮"
+      }
+    },
+    {
+      "from": "live",
+      "to": "island-languages",
+      "kind": "option",
+      "when": {
+        "en": "Clicks the language pair",
+        "zh": "点语言对"
+      }
+    },
+    {
+      "from": "island-languages",
+      "to": "island-failed",
+      "kind": "problem",
+      "when": {
+        "en": "Picks Russian",
+        "zh": "选俄语"
+      }
+    },
+    {
+      "from": "home-changed",
+      "to": "home-running",
+      "kind": "option",
+      "when": {
+        "en": "Opens the window during a translation",
+        "zh": "翻译时打开主窗口"
+      }
+    },
+    {
+      "from": "home-running",
+      "to": "settings-running",
+      "kind": "option",
+      "when": {
+        "en": "Opens Settings, Engine",
+        "zh": "打开「设置」里的「引擎」"
+      }
+    },
+    {
+      "from": "island-style",
+      "to": "live",
+      "kind": "link",
+      "when": {
+        "en": "Clicks × or outside the island",
+        "zh": "点 × 或岛外面"
+      }
+    },
+    {
+      "from": "island-languages",
+      "to": "live",
+      "kind": "link",
+      "when": {
+        "en": "Picks a language and clicks ×",
+        "zh": "选好语言，点 ×"
+      }
+    },
+    {
+      "from": "island-failed",
+      "to": "island-languages",
+      "kind": "link",
+      "when": {
+        "en": "Picks another language",
+        "zh": "换一种语言"
+      }
+    },
+    {
+      "from": "home-running",
+      "to": "home-changed",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Stop translation",
+        "zh": "点「停止翻译」"
+      }
+    },
+    {
+      "from": "settings-running",
+      "to": "engine",
+      "kind": "link",
+      "when": {
+        "en": "Stops the translation",
+        "zh": "停止翻译"
+      }
+    },
+    {
+      "from": "style-light",
+      "to": "style",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Reset to defaults",
+        "zh": "点「恢复默认」"
+      }
+    }
+  ]
+}

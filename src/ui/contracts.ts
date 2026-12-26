@@ -25,6 +25,7 @@ export type IconName =
   | "check-circle"
   | "chevron-right"
   | "chevron-down"
+  | "chevron-up"
   | "clock"
   | "close"
   | "copy"
@@ -65,6 +66,7 @@ export interface SessionRecognition {
   reason: string | null;
 }
 export interface OcrConfig {
+  gpuDetection: boolean;
   choice?: ReaderProfile | "default" | "unknown";
   confidenceThreshold: number;
   preprocessingEnabled: boolean;
@@ -91,6 +93,7 @@ export interface OverlayConfig {
   subtitlePlate: PlatePreferences;
   fontSize: number;
   fontFamily: string;
+  /** A preset's color for the dark plate, or any CSS color edited in by hand. */
   textColor: string;
   backgroundColor: string;
   offsetY: number;
@@ -103,6 +106,14 @@ export interface OverlayConfig {
   plateOpacity: number;
   /** Where a subtitle plate starts out, until the user drags it. */
   plateInitialPosition?: PlateInitialPosition;
+}
+
+export interface SubtitleTextColor {
+  id: string;
+  /** Color on a dark plate, and the value settings keep. */
+  onDark: string;
+  /** Its darker pair for a light plate. */
+  onLight: string;
 }
 
 /** Optional cloud name detection. The API key is kept by the OS, not here. */
@@ -145,6 +156,8 @@ export interface AppSettings {
   findSubtitles: boolean;
   /** Most subtitle areas opened automatically; `0` is no limit. */
   autoAreaLimit: number;
+  /** Offer the place the subtitles moved to, while finding is off. */
+  suggestNewPlace: boolean;
   minimizeToTray: boolean;
   appearance: AppearancePreferences;
   autoCheckUpdates?: boolean;
@@ -154,11 +167,17 @@ export interface AppSettings {
 
 /** Settings the UI saves on their own, one value at a time. */
 export type PreferenceKey =
-  "minimizeToTray" | "autoCheckUpdates" | "appearance" | "findSubtitles" | "autoAreaLimit";
+  | "minimizeToTray"
+  | "autoCheckUpdates"
+  | "appearance"
+  | "findSubtitles"
+  | "autoAreaLimit"
+  | "suggestNewPlace";
 
 export interface EngineStatus {
   phase?: string;
   serviceRunning?: boolean;
+  acceleration?: "cpu" | "gpu" | "npu";
   message?: string;
   supportCode?: string;
   installed?: boolean;
@@ -186,11 +205,20 @@ export interface UiSnapshot {
   captureBorder?: boolean;
   /** The last session left subtitle areas on this display that a new one can use. */
   lastAreas?: boolean;
+  /** Set when this run started from a backup of the settings or from defaults. */
+  settingsRecovery?: import("./settings-recovery-state").SettingsRecovery | null;
   readerSession?: SessionRecognition & { sourceLanguage: string };
   /** The last Windows recognizer install that did not leave the language usable. */
   recognitionInstall?: import("./recognition").RecognitionInstall;
   /** What Core is doing while Start waits for the engine, such as an Automatic trial. */
   startStep?: string;
+  startFailure?: {
+    message: string;
+    requestId?: string;
+    areas: StartAreas;
+    monitor?: import("./shortcut-controller").ShortcutMonitor;
+    source: string;
+  };
   developerMode: boolean;
   update: UpdateStatus;
   /** `null` until the app reports its own version, and always so in browser mode. */
@@ -198,9 +226,10 @@ export interface UiSnapshot {
   /** True when this copy came from the MSI package, whose first update asks Windows twice. */
   installedFromMsi?: boolean;
   automatic?: import("./automatic-profile").AutomaticStatus | null;
+  automaticFailure?: import("./automatic-profile").AutomaticFailure;
   accelerationOffer?: number;
   shortcuts?: import("./shortcut-settings").ShortcutStatus;
-  shortcutError?: string | null;
+  shortcutError?: import("./shortcut-settings").ShortcutFailure | null;
   shortcutSaving?: boolean;
 }
 
@@ -282,12 +311,15 @@ declare global {
     OcrLanguageTags: {
       isOcrLanguageAvailable(installed: ReadonlySet<string>, selected: string): boolean;
     };
-    /** The subtitle text-size range, owned by `overlay-appearance.js` for both windows. */
+    /** What a subtitle style may be, owned by `overlay-appearance.js` for both windows. */
     OverlayAppearance: {
       FONT_SIZE_MIN: number;
       FONT_SIZE_MAX: number;
+      TEXT_COLORS: readonly SubtitleTextColor[];
       clampFontSize(value: number): number;
       clampPlateOpacity(value: number): number;
+      subtitleInk(style: Pick<OverlayConfig, "textColor" | "lightBackground">): string;
+      textColorOption(textColor: string): SubtitleTextColor | undefined;
     };
   }
 }

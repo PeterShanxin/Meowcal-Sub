@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -15,6 +15,8 @@ import {
   renderSite,
   renderSitemap,
 } from "../../scripts/site/render.mjs";
+import { holidayOn, lunarNewYear } from "../../site/assets/holiday/holiday.js";
+import { idle } from "../../site/assets/holiday/idle.js";
 import worker, { downloadTarget } from "../../scripts/site/worker.js";
 
 const DOWNLOAD = "https://github.com/PeterShanxin/Meowcal-Sub/releases/download";
@@ -23,6 +25,10 @@ const readme = (x64 = "1.2.3", arm64 = x64) =>
   `[ARM64](${DOWNLOAD}/v${arm64}/Meowcal.Sub_${arm64}_arm64-setup.exe)\n`;
 
 const release = readSub1Release(readme());
+const HOLIDAY_SCRIPT = readFileSync(
+  new URL("../../site/assets/holiday/early.js", import.meta.url),
+  "utf8",
+);
 const PRODUCTS = ["sub1", "sub2"];
 const PAGE_IDS = Object.keys(PAGE_PATHS);
 const LOCALES = Object.keys(CONTENT);
@@ -45,6 +51,75 @@ it("refuses to clean a directory outside the designated build outputs", () => {
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+describe("the holiday themes", () => {
+  const on = (text) => holidayOn(new Date(text));
+
+  it("start and end at the visitor's own midnight, every year", () => {
+    for (let year = 2026; year <= 2100; year += 1) {
+      expect(on(`${year}-12-11T23:59:59`)).toBe(null);
+      expect(on(`${year}-12-12T00:00:00`)).toBe("christmas");
+      expect(on(`${year}-12-26T23:59:59`)).toBe("christmas");
+      expect(on(`${year}-12-27T00:00:00`)).toBe("newyear");
+      expect(on(`${year + 1}-01-03T23:59:59`)).toBe("newyear");
+      expect(on(`${year + 1}-01-04T00:00:00`)).toBe(null);
+    }
+  });
+
+  it.each([
+    ["2027-02-06", "2027-01-30", "2027-02-20"],
+    ["2028-01-26", "2028-01-19", "2028-02-09"],
+    ["2029-02-13", "2029-02-06", "2029-02-27"],
+    ["2030-02-03", "2030-01-27", "2030-02-17"],
+    ["2034-02-19", "2034-02-12", "2034-03-05"],
+  ])("follow Lunar New Year on %s", (first, start, end) => {
+    expect(lunarNewYear(Number(first.slice(0, 4)))).toEqual(new Date(`${first}T00:00:00`));
+    expect(on(`${start}T00:00:00`)).toBe("lunar");
+    expect(on(new Date(new Date(`${start}T00:00:00`) - 1))).toBe(null);
+    expect(on(`${end}T23:59:59`)).toBe("lunar");
+    expect(on(new Date(new Date(`${end}T23:59:59`).getTime() + 1000))).toBe(null);
+  });
+
+  it("doze off after two minutes without anybody and wake at the first sign", () => {
+    vi.useFakeTimers();
+    const page = new EventTarget();
+    vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
+    vi.stubGlobal("document", page);
+    const seen = [];
+    const abort = new AbortController();
+    const sign = (type, screenX = 0) =>
+      page.dispatchEvent(Object.assign(new Event(type), { screenX, screenY: 0 }));
+    try {
+      idle({
+        after: 120_000,
+        doze: () => seen.push("doze"),
+        stir: () => seen.push("stir"),
+        signal: abort.signal,
+      });
+      vi.advanceTimersByTime(100_000);
+      sign("pointermove", 5);
+      vi.advanceTimersByTime(100_000);
+      expect(seen).toEqual([]);
+      sign("pointermove", 5); // The page moved under a pointer that lies still.
+      vi.advanceTimersByTime(20_000);
+      expect(seen).toEqual(["doze"]);
+      for (const type of ["keydown", "scroll", "wheel", "touchstart", "pointerdown"]) {
+        seen.length = 0;
+        sign(type);
+        vi.advanceTimersByTime(119_999);
+        expect(seen, type).toEqual(["stir"]);
+        vi.advanceTimersByTime(1);
+        expect(seen, type).toEqual(["stir", "doze"]);
+      }
+      abort.abort();
+      sign("keydown");
+      expect(seen.at(-1)).toBe("doze");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
 });
 
 function attributes(html, pattern) {
@@ -129,8 +204,14 @@ describe.each(pages)("the $product page in $locale", ({ product, locale, html })
     );
   });
 
-  it("is complete without JavaScript", () => {
-    expect(attributes(html, /<script\b([^>]*)>/gi)).toEqual([' type="application/ld+json"']);
+  it("is complete without JavaScript, apart from the holiday decoration", () => {
+    const [before, after, ...more] = html.split(HOLIDAY_SCRIPT);
+    expect(more).toEqual([]);
+    expect(before).toMatch(/<script data-at="(\.\.\/)*assets\/holiday\/">\n$/);
+    expect(attributes(before + after, /<script\b([^>]*)>/gi)).toEqual([
+      expect.stringMatching(/^ data-at=/),
+      ' type="application/ld+json"',
+    ]);
     expect(html).not.toMatch(/\son[a-z]+="/i);
   });
 
@@ -178,7 +259,7 @@ describe.each(pages)("the $product page in $locale", ({ product, locale, html })
   });
 
   it("leaves no placeholder unfilled", () => {
-    expect(html).not.toMatch(/\{\w+\}|\*\*|\]\(/);
+    expect(html.replace(HOLIDAY_SCRIPT, "")).not.toMatch(/\{\w+\}|\*\*|\]\(/);
   });
 });
 
@@ -237,6 +318,34 @@ describe("release-specific content", () => {
       github: { x64: release.x64, arm64: release.arm64 },
       mirror: release.mirror,
     });
+  });
+
+  it("explains the Windows warning at the installers and in an open answer", () => {
+    for (const locale of LOCALES) {
+      const html = renderPage("sub1", locale, release);
+      const { warning } = CONTENT[locale].sub1.actions;
+      expect(warning).toMatch(/\*\*.+\*\*.+\*\*.+\*\*/);
+      const line = html.indexOf('<p class="warning">');
+      expect(line).toBeGreaterThan(html.indexOf(downloadUrl("arm64")));
+      expect(line).toBeLessThan(html.indexOf('class="noted"'));
+      expect(html).toMatch(/<p class="warning">.*<a href="#windows-warning">/);
+      expect(html).toMatch(/<details open><summary>.*<\/summary><div id="windows-warning">/);
+      expect(html).toContain("Meowcal.Sub_1.2.3_x64-setup.exe");
+      expect(renderPage("sub2", locale, release)).not.toContain("windows-warning");
+    }
+  });
+
+  it("reads as one plain headline while the drawn words change", () => {
+    const styles = readFileSync(new URL("../../site/styles.css", import.meta.url), "utf8");
+    const counted = Number(/--first-turn\) \+ (\d+) \* var\(--turn-time\)/.exec(styles)[1]);
+    for (const locale of LOCALES) {
+      const { name, tagline } = CONTENT[locale].sub1;
+      const heading = /<h1>.*<\/h1>/.exec(renderPage("sub1", locale, release))[0];
+      expect(heading.split(/<[^>]*>/).join("")).toBe(name + tagline.rest + tagline.fixed);
+      expect(heading).toContain('<span class="words" aria-hidden="true">');
+      expect(attributes(heading, /data-word="([^"]+)"/g)).toEqual(tagline.words);
+      expect(tagline.words).toHaveLength(counted);
+    }
   });
 
   it("does not put the Sub 1 release on the Sub 2 page", () => {

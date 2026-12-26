@@ -14,6 +14,12 @@ export type AreasSnapshot = {
   pins: PlatePin[];
 };
 export type InitialPosition = "below" | "above" | "cover";
+/** Something Meowcal noticed about an area that the user may want to act on. */
+export type AreaSuggestion =
+  | { kind: "repeatedDelete"; region: CaptureRegion }
+  | { kind: "quietArea"; id: number }
+  /** The subtitles are at `region` instead. `read` is false when the area never had one. */
+  | { kind: "movedArea"; id: number; region: CaptureRegion; read: boolean };
 type Size = { width: number; height: number };
 type Point = { x: number; y: number };
 
@@ -23,6 +29,9 @@ export const EMPTY_AREAS: AreasSnapshot = { revision: 0, autoFind: false, areas:
 export const MIN_AREA = { width: 50, height: 24 };
 
 const bottom = (region: CaptureRegion) => region.y + region.height;
+
+export const sameRect = (a: CaptureRegion, b: CaptureRegion) =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
 /** Areas by plate, each group top to bottom, the way their lines are stacked. */
 export function plateGroups(areas: Area[]): Map<number, Area[]> {
@@ -100,6 +109,31 @@ export function initialPlacement(
       ? below
       : above;
   return { ...base, y, covers: false };
+}
+
+/** Room the island takes beside the area it asks about. */
+const ISLAND_ROOM = 56;
+
+/** Where the button for a new place goes: outside the place, so that it covers
+ * no subtitle, and clear of the area in use and of the island beside it. */
+export function besidePlace(place: CaptureRegion, size: Size, used: CaptureRegion, view: Size) {
+  const gap = 8;
+  const x = place.x + (place.width - size.width) / 2;
+  const y = place.y + (place.height - size.height) / 2;
+  const spots = [
+    { x, y: place.y - gap - size.height },
+    { x, y: bottom(place) + gap },
+    { x: place.x + place.width + gap, y },
+    { x: place.x - gap - size.width, y },
+  ];
+  const free = ({ x, y }: Point) =>
+    x >= 0 && y >= 0 && x + size.width <= view.width && y + size.height <= view.height;
+  const clear = ({ x, y }: Point) =>
+    x >= used.x + used.width ||
+    x + size.width <= used.x ||
+    y >= bottom(used) + ISLAND_ROOM ||
+    y + size.height <= used.y - ISLAND_ROOM;
+  return spots.find((spot) => free(spot) && clear(spot)) ?? spots.find(free) ?? { x, y };
 }
 
 const contains = (rect: CaptureRegion, point: Point) =>

@@ -1,0 +1,19 @@
+{
+  "id": "parent",
+  "scenario": "zh-cartoon",
+  "speaks": "Simplified Chinese, almost no English",
+  "who": "A parent, 41, on the family computer, with a child waiting beside them.",
+  "goal": "Put Chinese subtitles under the English cartoon that the child wants to watch.",
+  "habits": [
+    "Presses Continue and trusts the suggestion.",
+    "Is afraid of breaking something, so goes back when a screen looks technical.",
+    "Asks what a word means and does not guess."
+  ],
+  "never": [
+    "Opens settings.",
+    "Uses keyboard shortcuts.",
+    "Drags anything unless the screen says so."
+  ],
+  "reads": "skim",
+  "patience": 5
+}

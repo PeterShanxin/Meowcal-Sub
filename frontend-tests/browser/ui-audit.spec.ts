@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { subtitleCatalog } from "../subtitle-catalog";
 import { defaultSettings } from "../../src/ui/settings-defaults";
@@ -19,7 +20,7 @@ test("setup advances after the install command completes", async ({ page }) => {
   });
   await page.getByRole("checkbox", { name: /I agree/ }).check();
   await page.getByRole("button", { name: "Install", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ready to watch" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Setup is done" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open app" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Select subtitle area" })).toHaveCount(0);
 });
@@ -153,9 +154,7 @@ test("setup stays recoverable when initialization fails", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Install", exact: true })).toBeDisabled();
 });
 
-test("setup shows each item's own Core progress without inventing completed items", async ({
-  page,
-}) => {
+test("setup shows one bar for the whole install and what each item is doing", async ({ page }) => {
   await mockSettings(page);
   await page.goto("/wizard.html");
   await page.evaluate(async () => {
@@ -170,10 +169,10 @@ test("setup shows each item's own Core progress without inventing completed item
       return original(command, args);
     }) as typeof original;
     const setup = document.querySelector("meowcal-setup") as unknown as {
-      listenForSetup(): Promise<void>;
+      initialize(): Promise<void>;
       downloads: unknown;
     };
-    await setup.listenForSetup();
+    await setup.initialize();
     setup.downloads = {
       modelBytes: 1_133_080_512,
       runtimeBundled: true,
@@ -210,27 +209,78 @@ test("setup shows each item's own Core progress without inventing completed item
         ),
       line,
     );
-  for (const [line, label] of [
-    ["Model: 2%", "Downloading model: 2%"],
-    ["Model: 42% (ETA: 168s)", "Downloading model: 42% · About 3 min left"],
-    ["Model download waiting for data.", "Waiting for download data…"],
-    ["Model download reconnecting.", "Reconnecting…"],
-    ["Model: 42%", "Downloading model: 42%"],
-    ["Verifying the HY-MT model...", "Verifying the model…"],
+  const now = page.locator(".setup-overall").getByRole("status");
+  const bar = page.getByRole("progressbar", { name: "Install progress" });
+  const filled = () => bar.evaluate((element) => (element as HTMLProgressElement).value);
+  let before = -1;
+  for (const [line, step, id, detail] of [
+    ["Preparing the bundled translation runtime...", "Preparing the translation engine…", "", ""],
+    ["Model: 2%", "Downloading the AI translation model…", "model", "22.7 of 1133.1 MB"],
+    ["Model: 42% (ETA: 168s)", "", "model", "475.9 of 1133.1 MB · About 3 min left"],
+    [
+      "Model download waiting for data.",
+      "Waiting for download data…",
+      "model",
+      "475.9 of 1133.1 MB",
+    ],
+    ["Model download reconnecting.", "Reconnecting…", "model", "475.9 of 1133.1 MB"],
+    ["Verifying the HY-MT model...", "Checking the downloaded file…", "", ""],
+    ["Warming up and checking a sample translation...", "Running a test translation…", "", ""],
+    ["Acceleration 2/4: 50%", "Downloading acceleration…", "acceleration", "File 2 of 4: 50%"],
+    [
+      "Automatic trial: 1/2",
+      "Finding the fastest way to translate on this PC…",
+      "speed",
+      "Testing option 1 of 2. The fastest one keeps the translation in step with the video.",
+    ],
   ]) {
     await emit(line);
-    await expect(row("model").getByRole("status")).toHaveText(label);
+    if (step) await expect(now).toHaveText(step);
+    if (id) {
+      await expect(row(id)).toHaveAttribute("data-state", "active");
+      await expect(row(id).locator("small")).toHaveText(detail);
+    }
+    expect(await filled(), line).toBeGreaterThanOrEqual(before);
+    before = await filled();
   }
-  await expect(row("runtime")).toHaveAttribute("data-state", "done");
-  await expect(row("acceleration")).toHaveAttribute("data-state", "waiting");
-  await expect(row("model").getByRole("progressbar")).toHaveAttribute("value", "100");
-
-  await emit("Acceleration 2/4: 50%");
+  await expect(page.getByRole("progressbar")).toHaveCount(1);
+  expect(before).toBeLessThan(100);
   await expect(row("model")).toHaveAttribute("data-state", "done");
-  await expect(row("acceleration").getByRole("status")).toHaveText("Acceleration file 2/4: 50%");
+
   await emit("The existing translation runtime is ready; Snapdragon acceleration is unavailable.");
   await expect(row("acceleration")).toHaveAttribute("data-state", "skipped");
   await expect(row("acceleration")).toContainText("Translation still works.");
+});
+
+test("a press on a waiting button leads to what is missing", async ({ page }) => {
+  await readerDownloads(page, "ja-JP");
+  const install = page.getByRole("button", { name: "Install", exact: true });
+  const terms = page.getByRole("checkbox", { name: /I agree/ });
+  await expect(install).toBeDisabled();
+  await expect(install).toHaveAccessibleDescription("Agree to the terms first.");
+  // Playwright waits for a button that says it is disabled; a person does not.
+  await install.click({ force: true });
+  await expect(terms).toBeFocused();
+  await expect(terms).not.toBeChecked();
+  await install.focus();
+  await page.keyboard.press("Enter");
+  await expect(terms).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(install).toBeEnabled();
+  await expect(page.getByText("Agree to the terms first.")).toHaveCount(0);
+});
+
+test("the agreement is shown word for word under its summary", async ({ page }) => {
+  await readerDownloads(page, "ja-JP");
+  await page.locator(".model-license summary").click();
+  await expect(page.locator(".model-terms-short")).toBeInViewport({ ratio: 1 });
+  const lines = (text: string | null) => text?.split(/\r?\n/);
+  expect(lines(await page.locator(".model-terms pre").textContent())).toEqual(
+    lines(readFileSync("licenses/tencent-hy/License.txt", "utf8")),
+  );
+  await expect(page.locator(".model-terms")).toContainText(
+    "The model license excludes use in the European Union, United Kingdom, and South Korea, including use of the model’s outputs in those territories.",
+  );
 });
 
 async function readerDownloads(
@@ -260,7 +310,7 @@ test("Setup lists optional readers for a built-in source and omits installed pac
   await readerDownloads(page, "zh-CN", ["eslav"]);
   const builtIn = page.locator("summary").filter({ hasText: "Built-in subtitle languages (15)" });
   await expect(builtIn).toContainText("No download needed");
-  const names = page.locator(".setup-built-in p");
+  const names = page.locator(".setup-more:not([data-item]) p");
   await expect(names).toBeHidden();
   await builtIn.press("Enter");
   await expect(names).toBeVisible();
@@ -350,9 +400,7 @@ test("retry and skip apply only to the failed pack before continuing the queue",
   await page.getByRole("button", { name: "Install", exact: true }).click();
   const row = page.locator('.setup-item[data-state="failed"]');
   await expect(row).toHaveCount(1);
-  await expect(page.getByRole("alert")).toContainText(
-    "Couldn’t download the reader from example.org",
-  );
+  await expect(page.getByRole("alert")).toContainText("example.org sent no file.");
   await expect(page.locator('.setup-item[data-item="model"]')).toHaveAttribute(
     "data-state",
     "done",
@@ -363,7 +411,7 @@ test("retry and skip apply only to the failed pack before continuing the queue",
   expect(ids).toHaveLength(5);
   await row.getByRole("button", { name: "Retry" }).click();
   await row.getByRole("button", { name: "Skip" }).click();
-  await expect(page.getByRole("heading", { name: "Ready to watch" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Setup is done" })).toBeVisible();
   const calls = await page.evaluate(() => (window as unknown as { calls: string[] }).calls);
   expect(calls).toEqual(["engine", ids[0], ids[1], ids[1], ids[2], ids[3], ids[4]]);
 });
@@ -385,7 +433,7 @@ test("failed settings edits can be retried and survive reload", async ({ page })
   await page.getByRole("button", { name: "Translation", exact: true }).click();
   const translateAll = page.getByRole("switch", { name: /^Translate any text/ });
   await translateAll.check();
-  await expect(page.getByRole("alert")).toContainText("Changes aren’t saved");
+  await expect(page.getByRole("alert")).toContainText("Not saved: Translate any text.");
   const message = await page.getByRole("alert").boundingBox();
   const navigation = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
   expect(message!.y + message!.height).toBeLessThan(navigation!.y);

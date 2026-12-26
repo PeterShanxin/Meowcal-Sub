@@ -1,3 +1,4 @@
+use crate::busy_file;
 use crate::engine_artifact_io::file_matches;
 use crate::engine_manifest::{EngineManifest, RuntimeSpec};
 use crate::hy_mt_runtime::HyMtInstallPaths;
@@ -101,13 +102,13 @@ pub(crate) async fn promote_import(
         return Err("CORE_IMPORT_CHANGED: source changed while copying".into());
     }
     if target.exists() {
-        tokio::fs::remove_file(target)
+        busy_file::remove_file(target)
             .await
-            .map_err(|error| format!("CORE_IMPORT_REPLACE: {error}"))?;
+            .map_err(|error| busy_file::failure("CORE_IMPORT_REPLACE", &error))?;
     }
-    tokio::fs::rename(candidate, target)
+    busy_file::rename(&candidate, target)
         .await
-        .map_err(|error| format!("CORE_IMPORT_PROMOTE: {error}"))
+        .map_err(|error| busy_file::failure("CORE_IMPORT_PROMOTE", &error))
 }
 
 #[cfg(test)]

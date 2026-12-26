@@ -24,6 +24,18 @@ On a local ARM64 host, set `CARGO_BUILD_JOBS=1` before a cold direct Cargo build
 The build script applies that default. Core builds without application assets or
 Node dependencies. Release packaging builds x64 and ARM64 separately.
 
+The first-setup fault drill runs the real Core process against a local download
+server that fails on script, on Windows and Linux:
+
+```powershell
+cargo test --manifest-path core/Cargo.toml --locked --features setup-drill --test setup_drill
+```
+
+The `setup-drill` feature lets the drill replace the engine manifest with small
+files and shortens the network and engine start limits to a tenth. Never enable
+it in a package. Add a scenario under `core/tests/setup_drill/` for each new way
+that first setup can fail.
+
 Unreleased: release packages embed only their architecture’s pinned base
 llama.cpp archive. Packaging checks its size and SHA-256 before building, then
 compares the executable’s reported embedded hash to the manifest. Setup verifies
@@ -97,7 +109,7 @@ Consumers verify version, API, required capabilities, IDs, and reply shape.
 | `ocrPackRemove` | `id` | Removes the pack from this partition. Returns an empty result object. |
 | `ocrLanguages`     | `{}`                                                                                                  | Installed Windows OCR language tags                                                        |
 | `ocrInitialize`    | Optional `engine`, `language`, `maxThreads` and `recognizer` | Resolved OCR language; null for PP-OCRv6 |
-| `ocrRecognizeBgra` | `width`, `height`, `stride`, `timeoutMs`; optional `engine`, `language`, `maxThreads`, `recognizer`; raw BGRA body | Raw text, lines, line boxes, frame width |
+| `ocrRecognizeBgra` | `width`, `height`, `stride`, `timeoutMs`; optional `engine`, `language`, `maxThreads`, `recognizer`, `subtitleArea`; raw BGRA body | Raw text, lines, line boxes, frame width |
 | `shutdown`         | `{}`                                                                                                  | Acknowledgement, then process exit                                                         |
 
 During `checkRepair`, progress messages identify the operation in execution: `Repair: runtime`, `model`, `restore`, `acceleration`, `restoreAcceleration`, `start`, `sample` or `restart` (each with the `Repair: ` prefix). `Repair: model N%` measures bytes read for the model checksum. `Automatic trial: N/T` identifies the active trial among the available candidates. `Automatic: starting` marks the switch to the chosen or fallback worker. Existing download percentage and ETA frames remain available. Only the response supplies final component findings.
@@ -115,6 +127,26 @@ Since Core 0.3.5, engine and model transfers use an inactivity timeout instead o
 per-transfer deadline. Core retains partial files and retries temporary failures
 up to twice. It checks the returned byte range before appending and verifies the
 finished artifact against the shipped size and SHA-256 before installation.
+Unreleased: a source that cannot continue at the saved byte sends the whole file
+again. An HTTP refusal, a failed redirect or an answer that is not the file moves the
+model to the other source. `ENGINE_DOWNLOAD_PAGE` means that the network answered with
+a web page, usually its sign-in page; the saved part stays unchanged.
+A connection that keeps dropping does not use up the retries while each attempt adds at least
+1/1000 of the file. When a source falls below 128 KiB/s, Core measures the other one and moves
+to it only if that finishes the file sooner; it returns when the new source fails or is worse.
+A source without a working backup is kept however slow it is.
+When both sources fail, the message holds the last failure first and the earlier one after
+`; `, each as `CODE: Model from <host>: <cause>`. A redirect adds ` (redirected to <host>)`.
+Messages never hold the redirect's address. `ENGINE_DISK_SPACE` also reports a drive that
+fills up during the download.
+An engine that closes before it is ready fails with `ENGINE_START_FAILED` and its exit
+status; one that is still not ready at the limit fails with `ENGINE_START_TIMEOUT`.
+When another program holds an engine or model file that Core must open, move or remove, Core
+waits up to five seconds. Then it fails with `ENGINE_FILE_IN_USE`. When Windows reports "access denied"
+instead, as for a folder with a held file, the error keeps the code of the operation.
+A downloaded model that waits for the engine check stays in place when
+setup stops there. The next `install` verifies its hash and reuses it. The free-space
+check asks only for the space that the saved model bytes do not already take.
 
 Optional acceleration transfers retry up to three times, with five seconds to connect and ten seconds without data per attempt. A user-requested, progressing optional download may run for one hour. First-time Setup keeps its 30-minute budget. Once its base model and worker have passed verification, an optional timeout leaves them available for translation.
 
@@ -149,6 +181,15 @@ Base64 transport. A PP-OCRv6 frame header looks like this:
 ```json
 {"id":7,"api":1,"method":"ocrRecognizeBgra","payloadBytes":3686400,"params":{"engine":"ppOcrV6","maxThreads":2,"width":1280,"height":720,"stride":5120,"timeoutMs":3000}}
 ```
+
+When `hello` advertises `ocrSubtitleArea`, a client can send `subtitleArea`
+(an unsigned 64-bit integer) on x64 embedded CPU subtitle reads. Use a fresh
+ID for each area, session, language or reader change and after moving an area.
+Omit it for scans. Core keeps up to six recent detections in memory and
+clears them on reader initialization. A change in dimensions forces detection.
+For one or two confident white lines, Core checks the entire strip for changes
+and can reuse boxes and detection scores for up to three more reads within
+one second. Recognition and its scores always come from the current frame.
 
 Core validates `ocrRecognizeBgra` parameters before it reads the body. Because
 an invalid header leaves the body boundary unknown, Core does not reply with
@@ -192,21 +233,25 @@ subtitle translations on each eligible installed backend, sequentially. Setup
 and the first uncached offline `ready` use the same GGUF and prompts. The Core
 limits the comparison to 45 seconds. Each candidate first translates one
 unscored warm-up cue. Candidates must then finish both scored translations
-with plausible meaning and a clean stop. Automatic v3 admits candidates whose slower
-scored cue took at most 400 ms. It ranks them by worker CPU time in 25 ms
-bands, then private commit in 64 MiB bands, then latency. Missing resource
+with plausible meaning and a clean stop. The NPU goes first, and the comparison
+ends there if its slower scored cue took at most 400 ms. Automatic v4 admits
+candidates whose slower scored cue took at most 400 ms. It ranks them by worker
+CPU time in 25 ms bands, then private commit in 64 MiB bands, then latency. Missing resource
 measurements rank last in their dimension. If every successful trial exceeds
 400 ms, the fastest wins, with CPU preferred on a tie. The budget only scores
 calibration probes and never interrupts a live translation. Core logs each
-trial, the budget and the reason for its choice. The policy revision
-invalidates earlier measurements once.
+worker's load time, each trial, the budget, the reason for its choice and the
+total calibration time. The policy revision invalidates earlier measurements
+once.
 Low system headroom defers measurement. Compatibility selects CPU directly.
 
 The partition's `automatic-profile.v1.json` holds only the authored probe
-measurements. The cache key covers the policy revision, artifact pins, Core
-version, architecture, CPU capacity, Windows build, display adapters and their
-drivers, and the signed NPU component. A change triggers calibration at the next
-cold readiness check. A partial comparison can be retried after one hour.
+measurements. The cache key covers the policy revision, artifact pins,
+the Adreno allowlist, architecture, CPU capacity, Windows build, display
+adapters and their drivers, and the signed NPU component. A change triggers calibration at the next
+cold readiness check. A Core update alone does not: the new partition copies the
+newest matching result from another version of the same app. A partial
+comparison can be retried after one hour.
 Normal cached readiness verifies the selected worker with a real translation.
 Runtime corruption checks, the CPU latch and the NPU cooldown also apply after
 calibration. RAM figures are worker private commit, not total device memory.
@@ -285,7 +330,7 @@ for both the model and its ordered dictionary. Core publishes `model.onnx` and
 partition. Interrupted downloads stay in staging until a later install. Core
 embeds a verified copy of each dictionary for offline install and repair.
 Korean, East Slavic, Cyrillic, Thai and Tamil models have a second source on
-PaddlePaddle's ModelScope account. After an unavailable primary or a digest
+PaddlePaddle's ModelScope account. After an unavailable or slow primary or a digest
 mismatch, Core reports `Recognition pack download trying another source.`
 Both hosts have independent partial downloads and the same pinned size and
 SHA-256. A storage failure stops the operation.
@@ -414,3 +459,64 @@ See [ADR-0004](../docs/adr/0004-versioned-meowcal-core.md) for ownership and
 distribution decisions and [ADR-0005](../docs/adr/0005-client-partitioned-core-storage.md)
 for the storage layout. Native OCR, model inference, coexistence, migration,
 and rollback require real Windows verification in addition to contract tests.
+
+## Experimental DirectX subtitle detection
+
+Sub 1 uses RTen by default. **GPU text detection** opts in to
+DirectX detection for the verified layouts below. The preference applies
+to the next capture session and does not change translation.
+**Engine → CPU compatibility mode** and GPU recovery take precedence. To disable this path for
+one launch set `MEOWCAL_OCR_DIRECTX=0` in the process environment. The override does not change
+the saved preference. No provider or extra model is downloaded.
+
+Windows x64 and ARM64 builds of Core advertise `ocrLayoutDirectXOptIn` in the API 1
+`hello` response to Sub 1 unless CPU is forced. Only after that response
+may the App include `directxLayout: true` in `ocrRecognizeBgra`. Older Core
+versions reject unknown fields. Missing or false means RTen and releases any
+binding on the next read. The opt-in capability replaces the unreleased
+`ocrLayoutDirectX` name so a client without the switch sends no hint. Requests with less
+than 250 ms of timeout budget stay on RTen.
+
+The App checks every active physical crop after an edit. It sends the hint
+only for subtitle reads in either of these layouts, once GPU translation
+(four reader threads) or automatic CPU translation (two) is ready. An
+explicit CPU choice, a recovery lock or a different backend suppresses it.
+
+- Two areas in either order, one 960 × 120 or 960 × 160 and one 1152 × 150.
+- Four areas of 1024 × 150 each.
+
+A single area, automatic scans and all other layouts stay on RTen. Cached
+reads still count toward the active layout. These exact dimensions are for
+validation. Do not resize a selection to qualify.
+
+The inbox Windows ML device and its model session must identify the same
+DXGI adapter. Core requires a valid DXCore hardware graphics device with
+Direct3D 12 support and rejects software and remote adapters. No GPU name
+or vendor selects the detector. More than 8 GiB of physical RAM, at least
+4 GiB available in both RAM and commit, and a 4 GiB pool are required.
+The pool is dedicated video memory on a discrete adapter and shared system
+memory on an integrated one. Each inference requires at least 1 GiB free in
+the process's local WDDM budget, including on unified memory systems.
+These checks do not predict speed or establish testing on every adapter.
+
+Other sizes and recognizer packs keep using RTen. The reader uses its normal
+preprocessing, box extraction and recognition. The worker verifies the
+embedded graph hash before changing the ONNX IR declaration in memory for
+inbox compatibility.
+
+The first eligible read runs on the CPU. A second consecutive eligible read
+can start preparation on a background thread while RTen handles that frame.
+One worker per Windows session reuses a single model session and at most
+three bindings. A new shape uses RTen until its binding has warmed.
+The worker checks output shape and probabilities. RTen supplies the result
+until a nonempty input agrees on every text rectangle for that binding.
+A mismatch retires the worker and keeps the CPU result. Any
+request for a fourth binding retires this worker. A busy slot sends
+other readers to RTen without waiting. Each request waits up to 60 ms
+for its own inference. An error or timeout retires the worker and retries
+that frame on RTen. A size change returns to CPU immediately. Clearing the
+reader drops the channel and lets the worker release its resources after
+any in-flight call.
+
+This path is for isolated validation. Check App-level cue coverage and
+translation latency before using detector timings to judge playback.

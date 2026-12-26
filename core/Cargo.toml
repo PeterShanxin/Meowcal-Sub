@@ -1,6 +1,6 @@
 [package]
 name = "meowcal-core"
-version = "0.3.7"
+version = "0.3.9"
 edition = "2021"
 license = "AGPL-3.0-only"
 
@@ -12,8 +12,22 @@ path = "src/lib.rs"
 name = "meowcal-core"
 path = "src/main.rs"
 
+[[bin]]
+name = "setup-drill-engine"
+path = "tests/setup_drill/fake_engine.rs"
+required-features = ["setup-drill"]
+test = false
+
+[[test]]
+name = "setup_drill"
+path = "tests/setup_drill/main.rs"
+required-features = ["setup-drill"]
+
 [features]
 default = ["ppocr"]
+# Test only: lets the first-setup fault drill replace the engine manifest and
+# shorten the limits. Never enable it in a package.
+setup-drill = []
 # PP-OCRv6 recognition. Consumers that link only Core's protocol types turn it
 # off to skip compiling the inference runtime and embedding the models.
 ppocr = ["dep:icu_normalizer", "dep:icu_properties", "dep:rten", "dep:rten-tensor"]
@@ -35,6 +49,9 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+    "AI_MachineLearning",
+    "Foundation_Collections",
+    "Win32_System_WinRT_ML",
     "Globalization",
     "Graphics_Imaging",
     "Media_Ocr",

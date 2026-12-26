@@ -5,24 +5,25 @@ import { customElement, state } from "lit/decorators.js";
 import type { AppSettings, EngineStatus } from "./contracts";
 import {
   applyLanguageSelection,
+  catalogError,
   ensureDistinctLanguagePair,
   loadLanguageCatalog,
   reloadLanguageCatalog,
-  samePair,
 } from "./languages";
-import type { LanguageSide } from "./language-search";
+import { recentLanguages, type LanguageSide } from "./language-search";
 import { forSettings } from "./recognition";
-import type { PackEvent } from "./recognition-packs";
 import { pickSampleTranslation } from "./sample-translations";
-import { downloadFailure, visibleSupportCode } from "./error-copy";
+import { loadFailure, needsEngineInstall, needsReinstall, setupFailureCode } from "./setup-failure";
 import {
   applyLine,
   applyPackLine,
+  failRows,
   preferDisplayLanguage,
   SETUP_DONE_KEY,
   engineItems,
   readerItems,
-  included,
+  installItems,
+  finishRequired,
   stepsFor,
   type CoreDownloads,
   type ItemId,
@@ -30,33 +31,49 @@ import {
   type SetupItem,
   type SetupStep,
 } from "./setup-plan";
-import { renderFooter, renderStep, type CopyState, type SampleResult } from "./setup-steps";
+import { listenForSetup, loadDownloads, loadReaders, savePair } from "./setup-native";
+import { coreStep, type CoreStep } from "./setup-lines";
+import { advance, notStarted, type Overall } from "./setup-overall";
+import {
+  missingAnswer,
+  renderFooter,
+  renderStep,
+  type CopyState,
+  type SampleResult,
+  type SetupView,
+} from "./setup-steps";
 import "./meowcal-titlebar";
 
 @customElement("meowcal-setup")
-export class MeowcalSetup extends LitElement {
+export class MeowcalSetup extends LitElement implements SetupView {
   constructor() {
     super();
     new LocaleController(this);
   }
-  @state() private step: SetupStep = "welcome";
-  @state() private settings: AppSettings | null = null;
-  @state() private loading = true;
-  @state() private working = false;
-  @state() private error: string | null = null;
-  @state() private supportCode = "";
-  @state() private sample: SampleResult | null = null;
-  @state() private sampleSource = "";
-  @state() private copyState: CopyState = "idle";
-  @state() private modelTermsAccepted = false;
-  @state() private existingEngine = false;
+  @state() step: SetupStep = "welcome";
+  @state() settings: AppSettings | null = null;
+  @state() loading = true;
+  @state() working = false;
+  @state() error: string | null = null;
+  @state() supportCode = "";
+  /** The code of the engine check that runs after the install, or "". */
+  @state() stage = "";
+  @state() sample: SampleResult | null = null;
+  @state() sampleSource = "";
+  @state() copyState: CopyState = "idle";
+  @state() modelTermsAccepted = false;
+  @state() existingEngine = false;
   @state() private downloads: CoreDownloads | null = null;
   @state() private installedReaders: ReadonlySet<string> = new Set();
   @state() private choices: ReadonlyMap<string, boolean> = new Map();
-  @state() private readersOpen = false;
-  @state() private rows: Record<string, ItemProgress> = {};
+  @state() readersOpen = false;
+  @state() rows: Record<string, ItemProgress> = {};
+  @state() overall: Overall = notStarted;
+  /** The user pressed the main button before the step was answered. */
+  @state() asked = false;
   /** The plan the install step runs, fixed when it starts. */
   @state() private items: SetupItem[] = [];
+  private engineInstalled = false;
   private details: string[] = [];
   private unlisten: Array<() => void> = [];
 
@@ -74,18 +91,32 @@ export class MeowcalSetup extends LitElement {
     super.disconnectedCallback();
   }
 
+  protected willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("step")) this.asked = false;
+  }
+
   protected updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("step")) this.querySelector<HTMLElement>("h1")?.focus();
+    if (changed.has("error"))
+      this.querySelector(".error-box")?.scrollIntoView({ block: "nearest" });
   }
 
   private async initialize(): Promise<void> {
     this.loading = true;
     try {
-      await this.listenForSetup();
+      await listenForSetup(this.unlisten, {
+        reset: (existing) => this.reset(existing),
+        line: (line) => this.applyCoreLine(line),
+        packLine: (id, line) => this.applyReaderLine(`reader:${id}`, line),
+      });
       if (!window.TauriBridge.isBrowserMode()) {
         this.reset(await window.TauriBridge.invoke<boolean>("wizard_existing_engine"));
       }
-      await Promise.all([this.loadSettings(), this.loadDownloads(), this.loadReaders()]);
+      await Promise.all([
+        this.loadSettings(),
+        loadDownloads().then((downloads) => (this.downloads = downloads)),
+        loadReaders().then((readers) => (this.installedReaders = readers)),
+      ]);
     } catch (error) {
       this.unlisten.splice(0).forEach((unlisten) => unlisten());
       this.error = this.message(error);
@@ -97,68 +128,59 @@ export class MeowcalSetup extends LitElement {
     if (!this.loading && this.settings) return;
     this.loading = true;
     this.error = null;
+    this.supportCode = "";
     try {
       const [settings] = await Promise.all([
         window.TauriBridge.invoke<AppSettings>("get_settings"),
         loadLanguageCatalog(),
       ]);
+      if (needsReinstall(this.message(catalogError))) throw catalogError;
       const pair = ensureDistinctLanguagePair(settings);
       // Someone who finished Setup before already chose a pair; keep it on a repair run.
       const firstRun = !this.existingEngine && localStorage.getItem(SETUP_DONE_KEY) !== "true";
-      this.settings = firstRun ? preferDisplayLanguage(pair, navigator.languages) : pair;
+      this.settings = firstRun
+        ? preferDisplayLanguage(pair, navigator.languages, recentLanguages("source")[0])
+        : pair;
     } catch (error) {
       console.warn("[Meowcal] setup settings unavailable", error);
-      this.error = "Couldn’t load settings. Check the app connection and try again.";
+      ({ error: this.error, supportCode: this.supportCode } = loadFailure(this.message(error)));
     } finally {
       this.loading = false;
     }
   }
 
-  private async loadDownloads(): Promise<void> {
-    if (window.TauriBridge.isBrowserMode()) return;
-    this.downloads = await window.TauriBridge.invoke<CoreDownloads | null>(
-      "wizard_downloads",
-    ).catch(() => null);
+  private applyCoreLine(line: string): void {
+    this.details.push(line);
+    if (this.details.length > 200) this.details.shift();
+    const order = this.items.map((item) => item.id);
+    const rows = applyLine(this.rows, order, line);
+    if (rows) this.rows = rows;
+    const step = coreStep(line);
+    if (step) this.moveOn(step);
   }
 
-  private async loadReaders(): Promise<void> {
-    const installed = await window.TauriBridge.invoke<string[]>("get_ocr_languages").catch(
-      () => [] as string[],
-    );
-    this.installedReaders = new Set(installed ?? []);
+  private applyReaderLine(id: ItemId, line: string): void {
+    const row = this.rows[id] && applyPackLine(this.rows[id], line);
+    if (!row) return;
+    this.rows = { ...this.rows, [id]: row };
+    const { transfer } = row;
+    this.moveOn({ phase: id, part: (transfer?.percent ?? 0) / 100, transfer });
   }
 
-  private async listenForSetup(): Promise<void> {
-    this.unlisten.push(
-      await window.TauriBridge.event.listen("wizard-reset", (event) =>
-        this.reset(event.payload === true),
-      ),
-    );
-    this.unlisten.push(
-      await window.TauriBridge.event.listen("wizard-output", (event) => {
-        const payload = event.payload as { line?: string; stream?: string };
-        if (!payload.line) return;
-        this.details.push(payload.line);
-        if (this.details.length > 200) this.details.shift();
-        const order = this.items.map((item) => item.id);
-        const rows = applyLine(this.rows, order, payload.line);
-        if (rows) this.rows = rows;
-      }),
-    );
-    this.unlisten.push(
-      await window.TauriBridge.event.listen("recognition-pack", (event) => {
-        const payload = event.payload as PackEvent;
-        if (payload.state !== "progress") return;
-        const id = `reader:${payload.id}`;
-        const reader = this.rows[id];
-        const row = reader && applyPackLine(reader, payload.line);
-        if (row) this.rows = { ...this.rows, [id]: row };
-      }),
-    );
+  private moveOn(step: Pick<CoreStep, "phase" | "part" | "transfer">): void {
+    this.overall = advance(this.overall, this.items, step);
   }
 
   private message(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  get steps(): readonly SetupStep[] {
+    return stepsFor(this.existingEngine);
+  }
+
+  get listed(): readonly SetupItem[] {
+    return this.step === "install" ? this.items : this.plan();
   }
 
   private plan(): SetupItem[] {
@@ -176,30 +198,18 @@ export class MeowcalSetup extends LitElement {
     if (this.settings) this.settings = applyLanguageSelection(this.settings, "swap");
   }
 
-  /**
-   * Saves only the chosen pair onto the latest stored settings, so an edit made
-   * elsewhere while Setup was open is kept. Home picks the pair up when shown.
-   */
   private async saveLanguages(): Promise<void> {
-    if (!this.settings) return;
-    const stored = await window.TauriBridge.invoke<AppSettings>("get_settings");
-    if (samePair(stored, this.settings)) return;
-    await window.TauriBridge.invoke("save_settings", {
-      settings: {
-        ...stored,
-        sourceLanguage: this.settings.sourceLanguage,
-        targetLanguage: this.settings.targetLanguage,
-      },
-      preserveLanguages: false,
-    });
+    if (this.settings) await savePair(this.settings);
   }
 
   private async beginInstall(): Promise<void> {
     if (this.working || !this.modelTermsAccepted || !this.settings) return;
-    this.items = this.plan().filter(included);
+    this.items = installItems(this.plan());
+    this.overall = notStarted;
     this.rows = Object.fromEntries(
       this.items.map((item) => [item.id, { state: "waiting" } as ItemProgress]),
     );
+    this.engineInstalled = false;
     this.step = "install";
     await this.runInstall();
   }
@@ -210,47 +220,37 @@ export class MeowcalSetup extends LitElement {
     this.working = true;
     this.error = null;
     this.supportCode = "";
+    this.stage = "";
     this.copyState = "idle";
-    let failureLabel: string | undefined;
     try {
       await this.saveLanguages();
-      const pending = this.items.filter(
-        (item) =>
-          !item.reader &&
-          this.rows[item.id]?.state !== "done" &&
-          this.rows[item.id]?.state !== "skipped",
+      const pending = this.items.find(
+        ({ id, reader }) => !reader && !["done", "skipped"].includes(this.rows[id].state),
       );
-      if (pending.length) {
-        this.markActive(pending[0].id);
+      if (pending) this.markActive(pending.id);
+      if (!this.engineInstalled) {
+        this.overall = { phase: null, percent: this.overall.percent };
         await window.TauriBridge.invoke("wizard_install_engine");
-        this.finishRequired();
+        this.engineInstalled = true;
+        this.rows = finishRequired(this.rows, this.items);
       }
       for (const { id, reader } of this.items) {
         if (!reader || this.rows[id].state === "done" || this.rows[id].state === "skipped")
           continue;
         this.markActive(id);
+        this.moveOn({ phase: id });
         await window.TauriBridge.invoke("install_recognition_pack", { id: reader.id });
         this.rows = { ...this.rows, [id]: { state: "done" } };
         await reloadLanguageCatalog();
       }
-      await this.verifyReady((label) => {
-        failureLabel = label;
-      });
+      await this.verifyReady();
     } catch (error) {
-      this.fail(this.message(error), failureLabel);
+      this.fail(this.message(error));
     }
   }
 
   private markActive(id: ItemId): void {
     if (this.rows[id]?.state !== "active") this.rows = { ...this.rows, [id]: { state: "active" } };
-  }
-
-  private finishRequired(): void {
-    const rows = { ...this.rows };
-    for (const item of this.items) {
-      if (!item.reader && rows[item.id]?.state !== "skipped") rows[item.id] = { state: "done" };
-    }
-    this.rows = rows;
   }
 
   private skipReader(id: ItemId): void {
@@ -259,17 +259,19 @@ export class MeowcalSetup extends LitElement {
     void this.runInstall();
   }
 
-  private async verifyReady(onStage: (failureLabel?: string) => void): Promise<void> {
-    onStage(t("The translation engine could not start."));
+  private async verifyReady(): Promise<void> {
+    this.stage = "ENGINE_NOT_READY";
+    this.moveOn({ phase: "finish" });
     await window.TauriBridge.invoke("wizard_start_service");
     const engine = await window.TauriBridge.invoke<EngineStatus>("refresh_engine_status");
     if (engine.phase !== "ready" || !engine.serviceRunning) throw new Error("ENGINE_NOT_READY");
-    onStage();
+    this.stage = "";
     if (!this.settings) throw new Error("SETTINGS_UNAVAILABLE");
     await loadLanguageCatalog();
     const { sourceLanguage, targetLanguage } = ensureDistinctLanguagePair(this.settings);
     const input = pickSampleTranslation(sourceLanguage, targetLanguage);
-    onStage(t("The first translation test failed."));
+    this.stage = "ENGINE_SAMPLE_TRANSLATION_FAILED";
+    this.moveOn({ phase: "finish", part: 0.5 });
     const sample = await window.TauriBridge.invoke<SampleResult>("wizard_test_translation", {
       ...input,
       targetLanguage,
@@ -281,18 +283,12 @@ export class MeowcalSetup extends LitElement {
     this.step = "ready";
   }
 
-  private fail(error: string, failureLabel?: string): void {
+  private fail(error: string): void {
     this.working = false;
-    const rows = { ...this.rows };
-    for (const [id, row] of Object.entries(rows))
-      if (row.state === "active") rows[id] = { ...row, state: "failed" };
-    this.rows = rows;
-    this.supportCode = visibleSupportCode(error) ?? "ENGINE_SETUP_FAILED";
-    this.error = downloadFailure(error)
-      ? error
-      : this.supportCode === "CORE_INSTALL_TIMEOUT"
-        ? t("Installation timed out.")
-        : (failureLabel ?? "Setup couldn’t finish. Try again or copy the details for help.");
+    this.supportCode = setupFailureCode(error, this.stage);
+    if (needsEngineInstall(this.supportCode)) this.engineInstalled = false;
+    this.rows = failRows(this.rows, this.stage !== "");
+    this.error = error || this.supportCode;
     this.details.push(error);
   }
 
@@ -303,6 +299,7 @@ export class MeowcalSetup extends LitElement {
     this.working = false;
     this.error = null;
     this.supportCode = "";
+    this.stage = "";
     this.sample = null;
     this.sampleSource = "";
     this.copyState = "idle";
@@ -311,6 +308,7 @@ export class MeowcalSetup extends LitElement {
     this.readersOpen = false;
     this.rows = {};
     this.items = [];
+    this.overall = notStarted;
   }
 
   private async copyDetails(): Promise<void> {
@@ -335,9 +333,17 @@ export class MeowcalSetup extends LitElement {
     }
   }
 
+  /** Leads to the control that the step still needs, and says whether there is one. */
+  private askFor(control: string): boolean {
+    if (!missingAnswer(this)) return false;
+    this.asked = true;
+    this.querySelector<HTMLElement>(control)?.focus();
+    return true;
+  }
+
   private go(offset: number): void {
-    const steps = stepsFor(this.existingEngine);
-    const next = steps[steps.indexOf(this.step) + offset];
+    if (offset > 0 && this.askFor(".language-source")) return;
+    const next = this.steps[this.steps.indexOf(this.step) + offset];
     if (next) this.step = next;
   }
 
@@ -348,26 +354,11 @@ export class MeowcalSetup extends LitElement {
   }
 
   protected render() {
-    const view = {
-      step: this.step,
-      steps: stepsFor(this.existingEngine),
-      settings: this.settings,
-      loading: this.loading,
-      working: this.working,
-      error: this.error,
-      supportCode: this.supportCode,
-      sample: this.sample,
-      sampleSource: this.sampleSource,
-      copyState: this.copyState,
-      modelTermsAccepted: this.modelTermsAccepted,
-      existingEngine: this.existingEngine,
-      items: this.step === "install" ? this.items : this.plan(),
-      readersOpen: this.readersOpen,
-      rows: this.rows,
-    };
     const actions = {
       retryLoad: () => void (this.unlisten.length ? this.loadSettings() : this.initialize()),
-      install: () => void this.beginInstall(),
+      install: () => {
+        if (!this.askFor(".model-consent input")) void this.beginInstall();
+      },
       retry: () => void this.runInstall(),
       skipReader: (id: ItemId) => this.skipReader(id),
       copyDetails: () => void this.copyDetails(),
@@ -383,7 +374,7 @@ export class MeowcalSetup extends LitElement {
     return html`
       <div class="wizard-frame">
         <meowcal-titlebar label=${t("Meowcal Sub Setup")} no-maximize></meowcal-titlebar>
-        ${renderStep(view, actions)} ${renderFooter(view, actions)}
+        ${renderStep(this, actions)} ${renderFooter(this, actions)}
       </div>
     `;
   }

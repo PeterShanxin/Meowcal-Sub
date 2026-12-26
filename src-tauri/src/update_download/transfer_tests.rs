@@ -115,10 +115,23 @@ fn client() -> Client {
 }
 
 async fn download(url: &Url) -> (Result<Vec<u8>, TransferError>, Vec<DownloadEvent>) {
+    go_on(url, &mut Partial::default()).await
+}
+
+/// The next source or try, with what the one before it left.
+async fn go_on(
+    url: &Url,
+    partial: &mut Partial,
+) -> (Result<Vec<u8>, TransferError>, Vec<DownloadEvent>) {
     let mut events = Vec::new();
-    let result = fetch(&client(), url, &HeaderMap::new(), |event| {
-        events.push(event)
-    })
+    let result = fetch_verified(
+        &client(),
+        url,
+        &HeaderMap::new(),
+        partial,
+        |bytes| bytes == package(),
+        |event| events.push(event),
+    )
     .await;
     (result, events)
 }
@@ -150,7 +163,8 @@ async fn a_dropped_connection_resumes_from_the_last_byte() {
     assert_eq!(
         events.first(),
         Some(&DownloadEvent::Started {
-            content_length: Some(PACKAGE_SIZE as u64)
+            content_length: Some(PACKAGE_SIZE as u64),
+            received: 0,
         })
     );
     assert_eq!(events.last(), Some(&DownloadEvent::Finished));
@@ -274,7 +288,11 @@ async fn a_refusal_is_not_retried() {
     let (result, events) = download(&url).await;
 
     assert_eq!(result, Err(TransferError::Refused(StatusCode::NOT_FOUND)));
-    assert!(events.is_empty());
+    let nothing_kept = DownloadEvent::Started {
+        content_length: None,
+        received: 0,
+    };
+    assert_eq!(events, [nothing_kept]);
     assert_eq!(requests.lock().unwrap().len(), 1);
 }
 
@@ -282,7 +300,7 @@ async fn a_refusal_is_not_retried() {
 fn only_a_range_that_ends_the_file_at_the_held_offset_continues_it() {
     let partial = StatusCode::PARTIAL_CONTENT;
     assert_eq!(
-        continuation(partial, Some("bytes 10-99/100"), Some(90), 10),
+        continuation(partial, Some("bytes 10-99/100"), Some(90), 10, None),
         Continuation::Rest { total: 100 }
     );
     for range in [
@@ -293,17 +311,17 @@ fn only_a_range_that_ends_the_file_at_the_held_offset_continues_it() {
         Some("items 10-99/100"),
     ] {
         assert_eq!(
-            continuation(partial, range, None, 10),
+            continuation(partial, range, None, 10, None),
             Continuation::Discard,
             "{range:?}"
         );
     }
     assert_eq!(
-        continuation(partial, Some("bytes 0-99/100"), Some(100), 0),
+        continuation(partial, Some("bytes 0-99/100"), Some(100), 0, None),
         Continuation::Discard
     );
     assert_eq!(
-        continuation(StatusCode::RANGE_NOT_SATISFIABLE, None, None, 10),
+        continuation(StatusCode::RANGE_NOT_SATISFIABLE, None, None, 10, None),
         Continuation::Discard
     );
 }
@@ -311,18 +329,18 @@ fn only_a_range_that_ends_the_file_at_the_held_offset_continues_it() {
 #[test]
 fn a_whole_response_restarts_and_server_trouble_is_retried() {
     assert_eq!(
-        continuation(StatusCode::OK, None, Some(100), 10),
+        continuation(StatusCode::OK, None, Some(100), 10, None),
         Continuation::Whole { total: Some(100) }
     );
     for code in [500, 502, 503, 429] {
         assert_eq!(
-            continuation(StatusCode::from_u16(code).unwrap(), None, None, 10),
+            continuation(StatusCode::from_u16(code).unwrap(), None, None, 10, None),
             Continuation::Retry
         );
     }
     for code in [403, 404, 410] {
         assert_eq!(
-            continuation(StatusCode::from_u16(code).unwrap(), None, None, 0),
+            continuation(StatusCode::from_u16(code).unwrap(), None, None, 0, None),
             Continuation::Refused
         );
     }
@@ -333,6 +351,7 @@ fn progress_events_have_the_updater_plugins_shape() {
     let events = [
         DownloadEvent::Started {
             content_length: Some(3),
+            received: 1,
         },
         DownloadEvent::Progress { chunk_length: 3 },
         DownloadEvent::Finished,
@@ -340,9 +359,12 @@ fn progress_events_have_the_updater_plugins_shape() {
     assert_eq!(
         serde_json::to_value(events).unwrap(),
         serde_json::json!([
-            { "event": "Started", "data": { "contentLength": 3 } },
+            { "event": "Started", "data": { "contentLength": 3, "received": 1 } },
             { "event": "Progress", "data": { "chunkLength": 3 } },
             { "event": "Finished" }
         ])
     );
 }
+
+#[path = "resume_tests.rs"]
+mod resume;

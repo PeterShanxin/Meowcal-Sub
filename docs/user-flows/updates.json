@@ -1,0 +1,1693 @@
+{
+  "id": "updates",
+  "title": {
+    "en": "Updates",
+    "zh": "更新"
+  },
+  "description": {
+    "en": "From the old version of the app to the new one, with everything kept.",
+    "zh": "从旧版换到新版，东西都还在。"
+  },
+  "start": "old-home",
+  "goal": "new-translation",
+  "stages": [
+    {
+      "id": "find",
+      "title": {
+        "en": "Find the new version",
+        "zh": "发现新版本"
+      }
+    },
+    {
+      "id": "read",
+      "title": {
+        "en": "Read what is new",
+        "zh": "看看新了什么"
+      }
+    },
+    {
+      "id": "install",
+      "title": {
+        "en": "Installer version: download and install",
+        "zh": "安装版：下载并安装"
+      }
+    },
+    {
+      "id": "after",
+      "title": {
+        "en": "First start of the new version",
+        "zh": "第一次打开新版"
+      }
+    },
+    {
+      "id": "portable",
+      "title": {
+        "en": "Portable ZIP version",
+        "zh": "便携版 ZIP"
+      }
+    },
+    {
+      "id": "store",
+      "title": {
+        "en": "Microsoft Store version",
+        "zh": "微软商店版"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "old-home",
+      "stage": "find",
+      "title": {
+        "en": "Home of the old version",
+        "zh": "旧版的首页"
+      },
+      "note": {
+        "en": "Two seconds after startup, the app checks if 24 hours have passed since the last check. Automatic checks and failures are silent.",
+        "zh": "应用启动两秒后，若距上次检查已满 24 小时，则自动检查更新。检查过程和失败时均不提示。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-controller.ts", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "home-dot",
+      "stage": "find",
+      "title": {
+        "en": "A dot on Settings",
+        "zh": "「设置」上多了一个点"
+      },
+      "note": {
+        "en": "The dot is the only sign of the new version. No message or window opens, and nothing is downloaded.",
+        "zh": "有新版时只多这一个点，不弹窗，也不会自己下载。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-app.ts"]
+    },
+    {
+      "id": "settings-dot",
+      "stage": "find",
+      "title": {
+        "en": "The dot leads to About",
+        "zh": "点跟到了「关于」"
+      },
+      "note": {
+        "en": "Settings opens on the section that was open last, or on General. The dot is now on About as well.",
+        "zh": "设置会打开上次看的那一栏，第一次是「通用」。「关于」上也有同样的点。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-sections.ts"]
+    },
+    {
+      "id": "about-idle",
+      "stage": "find",
+      "title": {
+        "en": "Updates before a check",
+        "zh": "「更新」，还没检查时"
+      },
+      "note": {
+        "en": "Updates appears below the version number. About shows a remembered update until that version or a newer one is installed, or a check finds no update.",
+        "zh": "「更新」位于版本号下方。已发现的更新会保留到安装该版本或更高版本，或再次检查确认无更新为止。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-settings-view.ts", "src/ui/about-view.ts"]
+    },
+    {
+      "id": "checking",
+      "stage": "find",
+      "title": {
+        "en": "Checking for updates",
+        "zh": "正在检查更新"
+      },
+      "note": {
+        "en": "The app asks GitHub for up to 8 seconds, then the mirror dl.shanxin.dev for up to 8 seconds. The page does not name the source.",
+        "zh": "先问 GitHub，最多等 8 秒；连不上再问镜像 dl.shanxin.dev，也最多 8 秒。页面不说现在问的是哪个。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/update-sources.js", "src-tauri/src/update_mirror.rs"]
+    },
+    {
+      "id": "up-to-date",
+      "stage": "find",
+      "title": {
+        "en": "Up to date",
+        "zh": "已经是最新"
+      },
+      "note": {
+        "en": "The button changes to Check again. The user can check as often as they like.",
+        "zh": "按钮变成「再次检查」，想查几次都行。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-state.ts"]
+    },
+    {
+      "id": "check-failed",
+      "stage": "find",
+      "title": {
+        "en": "The check fails",
+        "zh": "检查失败"
+      },
+      "note": {
+        "en": "If neither source answers, the page offers another check. An automatic check fails silently and tries again: after 30 seconds, then 5, 15 and 60 minutes, then every hour.",
+        "zh": "两个来源都没有回应时，页面会提示重试。自动检查失败时不提示，会在 30 秒、5 分钟、15 分钟、1 小时后重试，之后每小时一次。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-controller.ts", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "auto-off",
+      "stage": "find",
+      "title": {
+        "en": "Automatic check off",
+        "zh": "关掉自动检查"
+      },
+      "note": {
+        "en": "The choice is saved at once. The app then looks for a new version only when the user clicks the button.",
+        "zh": "马上保存。之后只有点按钮才会检查。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-settings-view.ts"]
+    },
+    {
+      "id": "dot-while-translating",
+      "stage": "find",
+      "title": {
+        "en": "The dot during a translation",
+        "zh": "正在翻译时发现新版"
+      },
+      "note": {
+        "en": "The translation goes on. The island and the video show nothing about the update.",
+        "zh": "翻译照常进行，翻译岛和视频上都没有提示。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-app.ts", "src/ui/home-state.ts"]
+    },
+    {
+      "id": "update-tray",
+      "stage": "find",
+      "title": {
+        "en": "The window is closed, the app is in the tray",
+        "zh": "窗口关了，应用在托盘里"
+      },
+      "note": {
+        "en": "Closing the window keeps the app in the tray. Daily checks continue without opening a window or interrupting translation or downloads.",
+        "zh": "关闭窗口后，应用留在系统托盘中，仍会每天检查更新。检查不会打开窗口，也不会中断翻译或下载。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/src/tray.rs", "src-tauri/src/window_lifecycle.rs"]
+    },
+    {
+      "id": "about-available",
+      "stage": "read",
+      "title": {
+        "en": "The new version in About",
+        "zh": "「关于」里的新版本"
+      },
+      "note": {
+        "en": "Up to three changes show under the button. The notes come with the check, in English only, also when the app is in Chinese.",
+        "zh": "按钮下面最多先列三条变化。更新内容是检查时一起拿到的，只有英文，界面是中文也一样。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-settings-view.ts", "src/ui/update-notes-view.ts"]
+    },
+    {
+      "id": "notes-more",
+      "stage": "read",
+      "title": {
+        "en": "All changes of this version",
+        "zh": "展开这一版的全部变化"
+      },
+      "note": {
+        "en": "The rest of the first items, then the fixes. The button stays at the top of the page.",
+        "zh": "先是前几条没显示完的部分，再是修复。安装按钮留在页面上方。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-notes-view.ts", "src/ui/update-notes.ts"]
+    },
+    {
+      "id": "update-release-page",
+      "stage": "read",
+      "title": {
+        "en": "The release page on GitHub",
+        "zh": "GitHub 上的发布页"
+      },
+      "note": {
+        "en": "Opens in the browser, for this version only. The page has a link to the Chinese notes. Without access to GitHub it does not open.",
+        "zh": "在浏览器里打开，只讲这一个版本，页面里有中文说明的链接。连不上 GitHub 就打不开。"
+      },
+      "shot": "mockup",
+      "code": ["src/ui/update-notes-view.ts"]
+    },
+    {
+      "id": "long-notes",
+      "stage": "read",
+      "title": {
+        "en": "A big release",
+        "zh": "变化很多的一版"
+      },
+      "note": {
+        "en": "The details list everything that did not fit above, so the page becomes long. The whole page scrolls.",
+        "zh": "上面放不下的全在这里，页面会很长，要整页往下滚。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-notes-view.ts", "src/ui/update-notes.ts"]
+    },
+    {
+      "id": "skipped-versions",
+      "stage": "read",
+      "title": {
+        "en": "More than one version behind",
+        "zh": "隔了不止一版"
+      },
+      "note": {
+        "en": "The app goes straight to the newest version. Only the notes of that version show, and nothing says that others were skipped.",
+        "zh": "直接更新到最新版，只显示最新版的内容，不会提到中间跳过了哪些版本。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-settings-view.ts", "src/ui/update-notes.ts"]
+    },
+    {
+      "id": "msi-note",
+      "stage": "read",
+      "title": {
+        "en": "Installed from the MSI package",
+        "zh": "当初用 MSI 装的"
+      },
+      "note": {
+        "en": "One more line, only for this update: Windows will ask twice.",
+        "zh": "多一段说明，只有这一次更新会看到：Windows 会问两次。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-settings-view.ts", "src-tauri/src/update_download.rs"]
+    },
+    {
+      "id": "no-notes",
+      "stage": "read",
+      "title": {
+        "en": "No summary",
+        "zh": "没有更新摘要"
+      },
+      "note": {
+        "en": "A remembered update or a release without a summary still links to the full notes. Download and install checks a remembered update again before proceeding.",
+        "zh": "重启后保留的更新或没有摘要的版本仍提供完整说明链接。点「下载并安装」时，应用会先重新检查保留的更新。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-notes-view.ts", "src/ui/update-notes.ts"]
+    },
+    {
+      "id": "preparing",
+      "stage": "install",
+      "title": {
+        "en": "Preparing the update",
+        "zh": "正在准备更新"
+      },
+      "note": {
+        "en": "The app ends any active translation and stops the engine, even if no translation is running.",
+        "zh": "应用会结束正在进行的翻译。即使没有在翻译，也会停止引擎。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/update_handoff.rs", "src/ui/update-controller.ts"]
+    },
+    {
+      "id": "connecting",
+      "stage": "install",
+      "title": {
+        "en": "The download is about to start",
+        "zh": "准备下载"
+      },
+      "note": {
+        "en": "The app waits for the download to start. The button is disabled and there is no way to cancel.",
+        "zh": "应用正在等待下载开始。按钮已禁用，无法取消。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-controller.ts", "src-tauri/src/update_handoff.rs"]
+    },
+    {
+      "id": "downloading",
+      "stage": "install",
+      "title": {
+        "en": "Downloading the update",
+        "zh": "正在下载"
+      },
+      "note": {
+        "en": "If the connection stalls or drops, the number just stands still. The app connects again by itself, at the latest after 30 seconds without data, and goes on from the same place. Three tries in a row without data end the download from this source.",
+        "zh": "网速慢或断线时，数字只是停着不动。应用会自动重连，最迟等 30 秒，再从停下的地方接着下。连着三次什么都没收到，就不再用这个下载源。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-state.ts", "src-tauri/src/update_download/transfer.rs"]
+    },
+    {
+      "id": "installing",
+      "stage": "install",
+      "title": {
+        "en": "Handing over to the installer",
+        "zh": "交给安装程序"
+      },
+      "note": {
+        "en": "The signature has passed verification. The app closes once the installer starts.",
+        "zh": "更新包签名已通过验证。安装程序启动后，应用会退出。"
+      },
+      "shot": "app",
+      "code": ["src/ui/update-controller.ts", "src-tauri/src/update_download.rs"]
+    },
+    {
+      "id": "update-installer",
+      "stage": "install",
+      "title": {
+        "en": "The installer runs by itself",
+        "zh": "安装程序自己跑"
+      },
+      "note": {
+        "en": "The app window is gone. The installer has no pages to click through, and it does not ask for administrator rights.",
+        "zh": "应用窗口已经关了。安装程序不用点下一步，也不要管理员权限。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/tauri.conf.json"]
+    },
+    {
+      "id": "cannot-stop",
+      "stage": "install",
+      "title": {
+        "en": "The translation does not stop",
+        "zh": "翻译停不下来"
+      },
+      "note": {
+        "en": "If capture does not stop within two seconds, preparation fails before the download starts. Retry installation repeats preparation.",
+        "zh": "截取未能在两秒内停止时，更新准备失败，下载尚未开始。点「重试安装」会重新准备更新。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/update_handoff.rs", "src-tauri/src/session_lifecycle.rs"]
+    },
+    {
+      "id": "home-during-download",
+      "stage": "install",
+      "title": {
+        "en": "Home during the download",
+        "zh": "下载时的首页"
+      },
+      "note": {
+        "en": "Home no longer shows a live translation after preparation. The user can start another translation, but the app still closes when the download ends.",
+        "zh": "准备完成后，首页不再显示「字幕翻译已开启」。此时可以重新开始翻译，但下载完成后应用仍会关闭。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-app.ts", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "mirror-download",
+      "stage": "install",
+      "title": {
+        "en": "Going on from the mirror",
+        "zh": "从镜像继续下载"
+      },
+      "note": {
+        "en": "GitHub could not deliver the package, so the rest of the same version comes from the mirror. The percentage goes on from where it stopped. The page does not name the source.",
+        "zh": "GitHub 无法继续下载时，同一版本的剩余部分改从镜像下载，百分比不会归零。页面不提示更换了下载源。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/update-sources.js", "src-tauri/src/update_download/transfer.rs"]
+    },
+    {
+      "id": "quit-during-download",
+      "stage": "install",
+      "title": {
+        "en": "Quitting during the download",
+        "zh": "下载到一半退出应用"
+      },
+      "note": {
+        "en": "The partial download is lost. The old version opens with the update indicator still on Settings.",
+        "zh": "已下载的部分不保留。再次打开旧版时，「设置」仍显示更新标记。"
+      },
+      "code": ["src-tauri/src/update_download.rs"]
+    },
+    {
+      "id": "download-failed",
+      "stage": "install",
+      "title": {
+        "en": "The download stops",
+        "zh": "下载中断"
+      },
+      "note": {
+        "en": "The app keeps the partial download until it closes. If nothing arrived, Try again starts a new check.",
+        "zh": "应用会保留已下载的部分，直到退出。如果没有收到任何数据，点「重试」会重新检查更新。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/update_download.rs", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "verification-failed",
+      "stage": "install",
+      "title": {
+        "en": "Update verification failed",
+        "zh": "更新验证失败"
+      },
+      "note": {
+        "en": "The app discards the package without running it. Check for updates starts a new check.",
+        "zh": "应用已丢弃更新包，未运行安装程序。点「检查更新」可重新检查。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/update_download.rs", "src/scripts/update-sources.js"]
+    },
+    {
+      "id": "installer-not-started",
+      "stage": "install",
+      "title": {
+        "en": "The installer does not open",
+        "zh": "安装程序打不开"
+      },
+      "note": {
+        "en": "The old version stays open. Retry installation downloads and verifies the package again.",
+        "zh": "旧版仍然开着。点「重试安装」会重新下载并验证更新包。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/update_handoff.rs", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "msi-remove",
+      "stage": "install",
+      "title": {
+        "en": "Remove the old MSI version?",
+        "zh": "要不要移除旧的 MSI 版"
+      },
+      "note": {
+        "en": "Windows asks before the installer continues. Yes removes only the program: settings and the engine stay. After No, the installer goes on and the old version stays installed as well.",
+        "zh": "安装程序继续之前，Windows 先问这一句。点「是」只移除程序，设置和引擎都留着。点「否」也会接着装，旧版会一起留在电脑里。"
+      },
+      "shot": "mockup",
+      "code": ["src/ui/update-settings-view.ts", "src-tauri/src/update_download.rs"]
+    },
+    {
+      "id": "msi-permission",
+      "stage": "install",
+      "title": {
+        "en": "Permission for the change",
+        "zh": "再问一次权限"
+      },
+      "note": {
+        "en": "The MSI version was installed for all users, so Windows wants permission. Later updates do not ask.",
+        "zh": "MSI 版是给所有用户装的，所以要管理员权限。以后更新不会再问。"
+      },
+      "shot": "mockup",
+      "code": ["src/ui/update-settings-view.ts", "src-tauri/src/update_download.rs"]
+    },
+    {
+      "id": "update-file-locked",
+      "stage": "install",
+      "title": {
+        "en": "A file is in use",
+        "zh": "有文件被占用"
+      },
+      "note": {
+        "en": "Another program, such as an antivirus, holds a file. Retry works after that program lets go.",
+        "zh": "别的程序占着文件，比如杀毒软件正在扫描。等它放开，再点「重试」。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/tauri.conf.json"]
+    },
+    {
+      "id": "app-not-back",
+      "stage": "install",
+      "title": {
+        "en": "The app does not come back",
+        "zh": "应用没有自己回来"
+      },
+      "note": {
+        "en": "The installer was stopped, or the new version did not start. The user opens Meowcal Sub from the Start menu.",
+        "zh": "安装被中止，或者新版没启动起来，要自己从开始菜单打开妙影。"
+      },
+      "code": ["src-tauri/src/update_window_state.rs"]
+    },
+    {
+      "id": "new-home",
+      "stage": "after",
+      "title": {
+        "en": "Home of the new version",
+        "zh": "新版的首页"
+      },
+      "note": {
+        "en": "The window comes back as it was: in front, behind others, minimized or in the tray. Languages, style, last areas and the engine are kept. Nothing says that the app was updated.",
+        "zh": "窗口按更新前的样子回来：在最前、在后面、最小化，或者在托盘里。语言、字幕样式、上次区域和引擎都在。没有提示说已经更新过。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/update_window_state.rs", "src/ui/home-view.ts"]
+    },
+    {
+      "id": "new-preparing",
+      "stage": "after",
+      "title": {
+        "en": "The first start loads the engine again",
+        "zh": "第一次开始要重新加载引擎"
+      },
+      "note": {
+        "en": "The update stopped the engine, so the first translation waits for the model.",
+        "zh": "更新时引擎停了，所以第一次翻译要等模型加载。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "new-translation",
+      "stage": "after",
+      "title": {
+        "en": "Translating as before",
+        "zh": "照常翻译"
+      },
+      "note": {
+        "en": "The new version runs, with the areas and settings of the old one.",
+        "zh": "新版跑起来了，区域和设置都和原来一样。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/subtitle-plate.ts", "src/scripts/overlay-island.js"]
+    },
+    {
+      "id": "new-about",
+      "stage": "after",
+      "title": {
+        "en": "The new version number",
+        "zh": "新的版本号"
+      },
+      "note": {
+        "en": "This is where the user can see that the update worked. The notes of the installed version are no longer in the app.",
+        "zh": "在这里能确认更新成功。装好之后，应用里就看不到这一版的更新内容了。"
+      },
+      "shot": "app",
+      "code": ["src/ui/about-view.ts", "src/ui/update-settings-view.ts"]
+    },
+    {
+      "id": "usage-question",
+      "stage": "after",
+      "title": {
+        "en": "A one-time question",
+        "zh": "只问一次的问题"
+      },
+      "note": {
+        "en": "Only for users from a version before 0.16.1, who have never been asked. Ignoring it means no. The Store version does not ask.",
+        "zh": "从 0.16.1 以前的版本更新上来、还没被问过的人才会看到。不理它就算不同意。商店版不问。"
+      },
+      "shot": "app",
+      "code": ["src/ui/usage-statistics.ts", "src-tauri/src/runtime_diagnostics/usage.rs"]
+    },
+    {
+      "id": "npu-offer",
+      "stage": "after",
+      "title": {
+        "en": "Snapdragon: the accelerator again",
+        "zh": "骁龙电脑：再问一次加速"
+      },
+      "note": {
+        "en": "Asked once more for each new engine version, only if the accelerator is not installed.",
+        "zh": "每次引擎版本更新后会再问一次，已经装了加速组件的不会问。"
+      },
+      "shot": "app",
+      "code": ["src/ui/acceleration-offer.ts", "core/src/automatic.rs"]
+    },
+    {
+      "id": "speed-test",
+      "stage": "after",
+      "title": {
+        "en": "A new speed test",
+        "zh": "重新测速"
+      },
+      "note": {
+        "en": "Only when the new version changed the engine or the test itself. Otherwise the old result stays.",
+        "zh": "只有新版换了引擎，或改了测速方法，才会重测。否则沿用以前的结果。"
+      },
+      "shot": "app",
+      "code": ["core/src/automatic.rs", "src/ui/setup-progress.ts"]
+    },
+    {
+      "id": "tour-after-update",
+      "stage": "after",
+      "title": {
+        "en": "The tour of a new feature",
+        "zh": "新功能介绍"
+      },
+      "note": {
+        "en": "Opens on Home after the first translation, for users who have not seen it. The other pages are in the flow First run.",
+        "zh": "第一次翻译完回到首页时打开，看过的不会再弹。后面几页见「首次体验」。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feature-tour-state.ts", "src/ui/feature-tour.ts"]
+    },
+    {
+      "id": "needs-repair",
+      "stage": "after",
+      "title": {
+        "en": "The engine is not usable",
+        "zh": "引擎用不了"
+      },
+      "note": {
+        "en": "The new version found no engine that it can use. Settings are kept. Check & Repair belongs to another flow.",
+        "zh": "新版找不到能用的引擎。设置还在。「检查与修复」在另一条流程里。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts"]
+    },
+    {
+      "id": "portable-available",
+      "stage": "portable",
+      "title": {
+        "en": "A new portable version",
+        "zh": "便携版有新版"
+      },
+      "note": {
+        "en": "No release notes and no link to them. The app only opens the download, and does not replace itself. If the release has no ZIP for this processor, the page says up to date.",
+        "zh": "没有更新内容，也没有链接。应用只负责打开下载，不会替换自己。如果新版没有适合这台电脑的 ZIP，页面会说已是最新。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/portable_updates.rs", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "update-zip",
+      "stage": "portable",
+      "title": {
+        "en": "The browser downloads the ZIP",
+        "zh": "浏览器下载 ZIP"
+      },
+      "note": {
+        "en": "Straight from GitHub, there is no mirror. The app cannot see the download, so its page stays the same.",
+        "zh": "直接从 GitHub 下载，没有镜像。应用不知道下载进度，页面不会变。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/src/portable_updates.rs"]
+    },
+    {
+      "id": "update-folder",
+      "stage": "portable",
+      "title": {
+        "en": "A new folder",
+        "zh": "解压到新文件夹"
+      },
+      "note": {
+        "en": "The user extracts the ZIP beside the old folder and closes the old version. README.txt says the same, in English.",
+        "zh": "用户把 ZIP 解压到另一个文件夹，再退出旧版。README.txt 里也写了，是英文。"
+      },
+      "shot": "mockup",
+      "code": ["scripts/build-portable.ps1"]
+    },
+    {
+      "id": "update-zip-warning",
+      "stage": "portable",
+      "title": {
+        "en": "Windows warns again",
+        "zh": "Windows 又弹警告"
+      },
+      "note": {
+        "en": "The new Meowcal Sub.exe is unknown to SmartScreen too. Settings and the engine are not in the folder, so the new copy finds them and the old folder can go.",
+        "zh": "新的 Meowcal Sub.exe 同样会被 SmartScreen 拦。设置和引擎不在这个文件夹里，新版能直接用，旧文件夹可以删掉。"
+      },
+      "shot": "mockup",
+      "code": ["docs/USAGE.md", "scripts/build-portable.ps1"]
+    },
+    {
+      "id": "portable-open-failed",
+      "stage": "portable",
+      "title": {
+        "en": "The browser does not open",
+        "zh": "浏览器打不开"
+      },
+      "note": {
+        "en": "Check the default browser. Open download page tries the same release again.",
+        "zh": "请检查默认浏览器。点「打开下载页面」会重试打开同一版本的页面。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/portable_updates.rs", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "portable-check-failed",
+      "stage": "portable",
+      "title": {
+        "en": "The portable check fails",
+        "zh": "便携版检查失败"
+      },
+      "note": {
+        "en": "The portable version asks only GitHub, for up to 8 seconds. There is no mirror to fall back on.",
+        "zh": "便携版只问 GitHub，最多等 8 秒，没有镜像可以换。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/portable_updates.rs"]
+    },
+    {
+      "id": "portable-two-copies",
+      "stage": "portable",
+      "title": {
+        "en": "Two copies run at once",
+        "zh": "新旧两个同时开着"
+      },
+      "note": {
+        "en": "The old copy still holds the shortcuts, so they do not work in the new one. Only this page says so. Home just shows no shortcut on its buttons.",
+        "zh": "快捷键还被旧版占着，新版里用不了。只有这一页会说明，首页只是按钮上不显示快捷键。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/translation_shortcuts.rs", "src/ui/shortcut-settings.ts"]
+    },
+    {
+      "id": "store-available",
+      "stage": "store",
+      "title": {
+        "en": "A new Store version",
+        "zh": "商店版有新版"
+      },
+      "note": {
+        "en": "No version number and no release notes. The dots are the same as in the installer version.",
+        "zh": "不写版本号，也没有更新内容。提示的点和安装版一样。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/store_updates.rs", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "update-store-page",
+      "stage": "store",
+      "title": {
+        "en": "The Store page",
+        "zh": "商店页面"
+      },
+      "note": {
+        "en": "The Store downloads and installs the new version. The app has no part in it and shows no progress. Settings and the engine are kept.",
+        "zh": "下载和安装都由商店完成，应用不参与，也不显示进度。设置和引擎都保留。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/src/store_updates.rs", "docs/STORE_DISTRIBUTION.md"]
+    },
+    {
+      "id": "store-open-failed",
+      "stage": "store",
+      "title": {
+        "en": "The Store does not open",
+        "zh": "商店打不开"
+      },
+      "note": {
+        "en": "Try opening Microsoft Store again or open it from Start.",
+        "zh": "可以重试打开 Microsoft Store，也可以从开始菜单打开。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/store_updates.rs", "src/ui/update-controller.ts"]
+    },
+    {
+      "id": "store-idle",
+      "stage": "store",
+      "title": {
+        "en": "Updates in the Store version",
+        "zh": "商店版的「更新」"
+      },
+      "note": {
+        "en": "The heading names Microsoft Store. The Store can also update the app by itself.",
+        "zh": "标题写着 Microsoft Store。就算不点，商店也会自己更新应用。"
+      },
+      "shot": "app",
+      "code": ["README.md", "src/ui/update-state.ts"]
+    },
+    {
+      "id": "store-none",
+      "stage": "store",
+      "title": {
+        "en": "Nothing new in the Store",
+        "zh": "商店里还没有新版"
+      },
+      "note": {
+        "en": "GitHub can already have a newer version. The Store offers it only after certification, and the page does not say so.",
+        "zh": "这时 GitHub 上可能已经有新版了。商店要审核通过才会有，页面没有说明。"
+      },
+      "shot": "app",
+      "code": ["docs/STORE_DISTRIBUTION.md", "src-tauri/src/store_updates.rs"]
+    },
+    {
+      "id": "store-check-failed",
+      "stage": "store",
+      "title": {
+        "en": "The Store does not answer",
+        "zh": "商店没有回应"
+      },
+      "note": {
+        "en": "The app waits up to 9 seconds. The automatic check fails without a word here too.",
+        "zh": "最多等 9 秒。自动检查失败时，这里同样不会提示。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/store_updates.rs"]
+    }
+  ],
+  "edges": [
+    {
+      "from": "old-home",
+      "to": "home-dot",
+      "kind": "main",
+      "when": {
+        "en": "The check finds a new version",
+        "zh": "查到新版本"
+      }
+    },
+    {
+      "from": "home-dot",
+      "to": "settings-dot",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Settings",
+        "zh": "点「设置」"
+      }
+    },
+    {
+      "from": "settings-dot",
+      "to": "about-available",
+      "kind": "main",
+      "when": {
+        "en": "Clicks About",
+        "zh": "点「关于」"
+      }
+    },
+    {
+      "from": "about-available",
+      "to": "notes-more",
+      "kind": "main",
+      "when": {
+        "en": "Opens More about this update",
+        "zh": "点「展开更新详情」"
+      }
+    },
+    {
+      "from": "notes-more",
+      "to": "preparing",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Download and install",
+        "zh": "点「下载并安装」"
+      }
+    },
+    {
+      "from": "preparing",
+      "to": "connecting",
+      "kind": "main",
+      "when": {
+        "en": "Preparation succeeds",
+        "zh": "准备完成"
+      }
+    },
+    {
+      "from": "connecting",
+      "to": "downloading",
+      "kind": "main",
+      "when": {
+        "en": "The first data arrives",
+        "zh": "开始收到数据"
+      }
+    },
+    {
+      "from": "downloading",
+      "to": "installing",
+      "kind": "main",
+      "when": {
+        "en": "The package passes signature verification",
+        "zh": "更新包签名验证通过"
+      }
+    },
+    {
+      "from": "installing",
+      "to": "update-installer",
+      "kind": "main",
+      "when": {
+        "en": "The installer starts",
+        "zh": "安装程序启动"
+      }
+    },
+    {
+      "from": "update-installer",
+      "to": "new-home",
+      "kind": "main",
+      "when": {
+        "en": "A few seconds later",
+        "zh": "几秒后"
+      }
+    },
+    {
+      "from": "new-home",
+      "to": "new-preparing",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Use last areas or presses Ctrl+Alt+T",
+        "zh": "点「使用上次区域」，或按 Ctrl+Alt+T"
+      }
+    },
+    {
+      "from": "new-preparing",
+      "to": "new-translation",
+      "kind": "main",
+      "when": {
+        "en": "The model is loaded and a subtitle is read",
+        "zh": "模型加载好，读到一句字幕"
+      }
+    },
+    {
+      "from": "old-home",
+      "to": "about-idle",
+      "kind": "option",
+      "when": {
+        "en": "Opens Settings, then About",
+        "zh": "打开「设置 → 关于」"
+      }
+    },
+    {
+      "from": "about-idle",
+      "to": "checking",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Check for updates",
+        "zh": "点「检查更新」"
+      }
+    },
+    {
+      "from": "checking",
+      "to": "up-to-date",
+      "kind": "option",
+      "when": {
+        "en": "Nothing newer",
+        "zh": "没有更新的版本"
+      }
+    },
+    {
+      "from": "checking",
+      "to": "check-failed",
+      "kind": "problem",
+      "when": {
+        "en": "No source answers",
+        "zh": "哪个源都连不上"
+      }
+    },
+    {
+      "from": "checking",
+      "to": "about-available",
+      "kind": "link",
+      "when": {
+        "en": "Finds a new version",
+        "zh": "查到新版本"
+      }
+    },
+    {
+      "from": "up-to-date",
+      "to": "checking",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check again",
+        "zh": "点「再次检查」"
+      }
+    },
+    {
+      "from": "check-failed",
+      "to": "checking",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "about-idle",
+      "to": "auto-off",
+      "kind": "option",
+      "when": {
+        "en": "Turns off automatic checks",
+        "zh": "关掉「自动检查更新」"
+      }
+    },
+    {
+      "from": "auto-off",
+      "to": "checking",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check for updates",
+        "zh": "点「检查更新」"
+      }
+    },
+    {
+      "from": "old-home",
+      "to": "update-tray",
+      "kind": "option",
+      "when": {
+        "en": "Closes the window with ×",
+        "zh": "点 × 关掉窗口"
+      }
+    },
+    {
+      "from": "update-tray",
+      "to": "old-home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Show Window",
+        "zh": "点「显示窗口」"
+      }
+    },
+    {
+      "from": "home-dot",
+      "to": "dot-while-translating",
+      "kind": "option",
+      "when": {
+        "en": "A translation is running",
+        "zh": "这时正在翻译"
+      }
+    },
+    {
+      "from": "home-dot",
+      "to": "no-notes",
+      "kind": "link",
+      "when": {
+        "en": "Reopens the app that day and goes to About",
+        "zh": "当天重启应用并打开「关于」"
+      }
+    },
+    {
+      "from": "dot-while-translating",
+      "to": "settings-dot",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Settings",
+        "zh": "点「设置」"
+      }
+    },
+    {
+      "from": "about-available",
+      "to": "skipped-versions",
+      "kind": "option",
+      "when": {
+        "en": "The app is more than one version old",
+        "zh": "很久没更新了"
+      }
+    },
+    {
+      "from": "about-available",
+      "to": "msi-note",
+      "kind": "option",
+      "when": {
+        "en": "The app came from the MSI package",
+        "zh": "当初是用 MSI 装的"
+      }
+    },
+    {
+      "from": "about-available",
+      "to": "no-notes",
+      "kind": "problem",
+      "when": {
+        "en": "The release has no summary",
+        "zh": "这次发布没写摘要"
+      }
+    },
+    {
+      "from": "about-available",
+      "to": "home-dot",
+      "kind": "link",
+      "when": {
+        "en": "Leaves it for later and goes to Home",
+        "zh": "先不更新，回首页"
+      }
+    },
+    {
+      "from": "notes-more",
+      "to": "update-release-page",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Full release notes ↗",
+        "zh": "点「完整更新说明 ↗」"
+      }
+    },
+    {
+      "from": "notes-more",
+      "to": "long-notes",
+      "kind": "option",
+      "when": {
+        "en": "The version has many changes",
+        "zh": "这一版改动很多"
+      }
+    },
+    {
+      "from": "skipped-versions",
+      "to": "preparing",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Download and install",
+        "zh": "点「下载并安装」"
+      }
+    },
+    {
+      "from": "msi-note",
+      "to": "preparing",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Download and install",
+        "zh": "点「下载并安装」"
+      }
+    },
+    {
+      "from": "no-notes",
+      "to": "preparing",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Download and install",
+        "zh": "点「下载并安装」"
+      }
+    },
+    {
+      "from": "long-notes",
+      "to": "preparing",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Download and install",
+        "zh": "点「下载并安装」"
+      }
+    },
+    {
+      "from": "update-release-page",
+      "to": "notes-more",
+      "kind": "link",
+      "when": {
+        "en": "Returns to the app",
+        "zh": "回到应用"
+      }
+    },
+    {
+      "from": "preparing",
+      "to": "cannot-stop",
+      "kind": "problem",
+      "when": {
+        "en": "The capture does not end in time",
+        "zh": "截取没能及时停下"
+      }
+    },
+    {
+      "from": "cannot-stop",
+      "to": "preparing",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Retry installation",
+        "zh": "点「重试安装」"
+      }
+    },
+    {
+      "from": "downloading",
+      "to": "home-during-download",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Home",
+        "zh": "点「首页」"
+      }
+    },
+    {
+      "from": "downloading",
+      "to": "mirror-download",
+      "kind": "option",
+      "when": {
+        "en": "GitHub stops answering",
+        "zh": "GitHub 连不上了"
+      }
+    },
+    {
+      "from": "downloading",
+      "to": "quit-during-download",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Quit in the tray menu, or the PC shuts down",
+        "zh": "在托盘菜单点「退出」，或者电脑关机"
+      }
+    },
+    {
+      "from": "downloading",
+      "to": "download-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The PC stays offline, or no source works",
+        "zh": "一直没网，或者两个下载源都不行"
+      }
+    },
+    {
+      "from": "downloading",
+      "to": "update-tray",
+      "kind": "link",
+      "when": {
+        "en": "Closes the window",
+        "zh": "关掉窗口"
+      }
+    },
+    {
+      "from": "home-during-download",
+      "to": "installing",
+      "kind": "link",
+      "when": {
+        "en": "The download ends",
+        "zh": "下载完成"
+      }
+    },
+    {
+      "from": "mirror-download",
+      "to": "installing",
+      "kind": "link",
+      "when": {
+        "en": "The package passes signature verification",
+        "zh": "更新包签名验证通过"
+      }
+    },
+    {
+      "from": "mirror-download",
+      "to": "download-failed",
+      "kind": "link",
+      "when": {
+        "en": "The mirror fails too",
+        "zh": "镜像也下不来"
+      }
+    },
+    {
+      "from": "quit-during-download",
+      "to": "home-dot",
+      "kind": "link",
+      "when": {
+        "en": "Opens the app again",
+        "zh": "再次打开应用"
+      }
+    },
+    {
+      "from": "download-failed",
+      "to": "preparing",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Continue download",
+        "zh": "点「继续下载」"
+      }
+    },
+    {
+      "from": "downloading",
+      "to": "verification-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The signature fails verification and no other source succeeds",
+        "zh": "签名验证失败，其他来源也未能提供有效的更新包"
+      }
+    },
+    {
+      "from": "verification-failed",
+      "to": "checking",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check for updates",
+        "zh": "点「检查更新」"
+      }
+    },
+    {
+      "from": "installing",
+      "to": "msi-remove",
+      "kind": "option",
+      "when": {
+        "en": "The app came from the MSI package",
+        "zh": "当初是用 MSI 装的"
+      }
+    },
+    {
+      "from": "msi-remove",
+      "to": "msi-permission",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Yes",
+        "zh": "点「是」"
+      }
+    },
+    {
+      "from": "msi-remove",
+      "to": "update-installer",
+      "kind": "link",
+      "when": {
+        "en": "Clicks No",
+        "zh": "点「否」"
+      }
+    },
+    {
+      "from": "msi-permission",
+      "to": "update-installer",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Yes",
+        "zh": "点「是」"
+      }
+    },
+    {
+      "from": "installing",
+      "to": "installer-not-started",
+      "kind": "problem",
+      "when": {
+        "en": "Windows does not open the installer",
+        "zh": "Windows 没能打开安装程序"
+      }
+    },
+    {
+      "from": "installer-not-started",
+      "to": "preparing",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Retry installation",
+        "zh": "点「重试安装」"
+      }
+    },
+    {
+      "from": "update-installer",
+      "to": "update-file-locked",
+      "kind": "problem",
+      "when": {
+        "en": "A file cannot be replaced",
+        "zh": "有文件替换不了"
+      }
+    },
+    {
+      "from": "update-file-locked",
+      "to": "update-installer",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Retry",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "update-file-locked",
+      "to": "app-not-back",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Abort",
+        "zh": "点「中止」"
+      }
+    },
+    {
+      "from": "update-installer",
+      "to": "app-not-back",
+      "kind": "problem",
+      "when": {
+        "en": "The new version does not open",
+        "zh": "新版没有自己打开"
+      }
+    },
+    {
+      "from": "app-not-back",
+      "to": "new-home",
+      "kind": "link",
+      "when": {
+        "en": "Opens the app from Start",
+        "zh": "从开始菜单打开"
+      }
+    },
+    {
+      "from": "new-home",
+      "to": "new-about",
+      "kind": "option",
+      "when": {
+        "en": "Opens Settings, then About",
+        "zh": "打开「设置 → 关于」"
+      }
+    },
+    {
+      "from": "new-home",
+      "to": "usage-question",
+      "kind": "option",
+      "when": {
+        "en": "The old version was older than 0.16.1",
+        "zh": "旧版早于 0.16.1"
+      }
+    },
+    {
+      "from": "new-home",
+      "to": "npu-offer",
+      "kind": "option",
+      "when": {
+        "en": "Starts on a Snapdragon PC without the accelerator",
+        "zh": "骁龙电脑，没装加速组件，点了开始"
+      }
+    },
+    {
+      "from": "npu-offer",
+      "to": "speed-test",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Download and translate",
+        "zh": "点「下载并翻译」"
+      }
+    },
+    {
+      "from": "npu-offer",
+      "to": "new-preparing",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Skip and translate",
+        "zh": "点「跳过并翻译」"
+      }
+    },
+    {
+      "from": "new-home",
+      "to": "speed-test",
+      "kind": "option",
+      "when": {
+        "en": "Starts, and the engine has changed",
+        "zh": "点了开始，而引擎换过"
+      }
+    },
+    {
+      "from": "speed-test",
+      "to": "new-preparing",
+      "kind": "link",
+      "when": {
+        "en": "The test ends",
+        "zh": "测完"
+      }
+    },
+    {
+      "from": "new-home",
+      "to": "needs-repair",
+      "kind": "problem",
+      "when": {
+        "en": "The engine is missing or damaged",
+        "zh": "引擎缺了或坏了"
+      }
+    },
+    {
+      "from": "usage-question",
+      "to": "new-home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Agree or No thanks",
+        "zh": "点「同意」或「暂不」"
+      }
+    },
+    {
+      "from": "new-about",
+      "to": "new-home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Home",
+        "zh": "点「首页」"
+      }
+    },
+    {
+      "from": "new-translation",
+      "to": "tour-after-update",
+      "kind": "option",
+      "when": {
+        "en": "Ends the translation and has not seen the tour",
+        "zh": "结束翻译，还没看过介绍"
+      }
+    },
+    {
+      "from": "tour-after-update",
+      "to": "new-home",
+      "kind": "link",
+      "when": {
+        "en": "Closes the tour",
+        "zh": "关掉介绍"
+      }
+    },
+    {
+      "from": "old-home",
+      "to": "portable-available",
+      "kind": "option",
+      "when": {
+        "en": "Portable version: finds an update, and the user opens About",
+        "zh": "便携版：查到新版，用户打开「关于」"
+      }
+    },
+    {
+      "from": "portable-available",
+      "to": "update-zip",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Download portable ZIP",
+        "zh": "点「下载便携版 ZIP」"
+      }
+    },
+    {
+      "from": "update-zip",
+      "to": "update-folder",
+      "kind": "option",
+      "when": {
+        "en": "Extracts the ZIP",
+        "zh": "解压 ZIP"
+      }
+    },
+    {
+      "from": "update-folder",
+      "to": "update-zip-warning",
+      "kind": "option",
+      "when": {
+        "en": "Opens Meowcal Sub.exe",
+        "zh": "打开 Meowcal Sub.exe"
+      }
+    },
+    {
+      "from": "update-zip-warning",
+      "to": "new-home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks More info, then Run anyway",
+        "zh": "点「更多信息」，再点「仍要运行」"
+      }
+    },
+    {
+      "from": "portable-available",
+      "to": "portable-open-failed",
+      "kind": "problem",
+      "when": {
+        "en": "No browser opens",
+        "zh": "没有浏览器打开"
+      }
+    },
+    {
+      "from": "portable-open-failed",
+      "to": "update-zip",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Open download page",
+        "zh": "点「打开下载页面」"
+      }
+    },
+    {
+      "from": "checking",
+      "to": "portable-check-failed",
+      "kind": "problem",
+      "when": {
+        "en": "Portable version: GitHub does not answer",
+        "zh": "便携版：连不上 GitHub"
+      }
+    },
+    {
+      "from": "portable-check-failed",
+      "to": "checking",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "update-tray",
+      "to": "portable-two-copies",
+      "kind": "problem",
+      "when": {
+        "en": "Portable version: opens the new copy while the old one is in the tray",
+        "zh": "便携版：旧版还在托盘里，就打开了新版"
+      }
+    },
+    {
+      "from": "portable-two-copies",
+      "to": "new-home",
+      "kind": "link",
+      "when": {
+        "en": "Quits both copies and opens the new one",
+        "zh": "两个都退出，再打开新版"
+      }
+    },
+    {
+      "from": "old-home",
+      "to": "store-available",
+      "kind": "option",
+      "when": {
+        "en": "Store version: finds an update, and the user opens About",
+        "zh": "商店版：查到新版，用户打开「关于」"
+      }
+    },
+    {
+      "from": "store-available",
+      "to": "update-store-page",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Open Microsoft Store",
+        "zh": "点「打开 Microsoft Store」"
+      }
+    },
+    {
+      "from": "update-store-page",
+      "to": "new-home",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Update, then Open",
+        "zh": "点「更新」，再点「打开」"
+      }
+    },
+    {
+      "from": "store-available",
+      "to": "store-open-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The Store does not open",
+        "zh": "商店没有打开"
+      }
+    },
+    {
+      "from": "store-open-failed",
+      "to": "update-store-page",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Open Microsoft Store",
+        "zh": "点「打开 Microsoft Store」"
+      }
+    },
+    {
+      "from": "about-idle",
+      "to": "store-idle",
+      "kind": "option",
+      "when": {
+        "en": "Store version: the same page",
+        "zh": "商店版：同一个页面"
+      }
+    },
+    {
+      "from": "store-idle",
+      "to": "store-none",
+      "kind": "option",
+      "when": {
+        "en": "Checks, and the Store has nothing new",
+        "zh": "检查后，商店里没有新版"
+      }
+    },
+    {
+      "from": "store-idle",
+      "to": "store-available",
+      "kind": "link",
+      "when": {
+        "en": "Checks, and the Store has a new version",
+        "zh": "检查后，商店里有新版"
+      }
+    },
+    {
+      "from": "store-idle",
+      "to": "store-check-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The Store does not answer",
+        "zh": "商店没有回应"
+      }
+    },
+    {
+      "from": "store-check-failed",
+      "to": "store-idle",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "about-available",
+      "to": "preparing",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Download and install",
+        "zh": "点「下载并安装」"
+      }
+    }
+  ]
+}

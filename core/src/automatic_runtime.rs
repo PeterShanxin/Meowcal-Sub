@@ -86,7 +86,13 @@ async fn trial(
     manifest: &EngineManifest,
     lane: Backend,
 ) -> Result<(String, Trial), String> {
+    let launched = Instant::now();
     let endpoint = launch(paths, runtime, manifest, lane).await?;
+    eprintln!(
+        "Automatic trial {}: worker ready after {} ms",
+        lane.as_str(),
+        launched.elapsed().as_millis()
+    );
     // The first cue after launch includes one-time graph and cache setup that
     // differs by backend; score only warm cues.
     crate::completion::sample(&endpoint, &manifest.model.id).await?;
@@ -123,11 +129,17 @@ pub(crate) async fn ensure_automatic(
         return readiness::default_ready(runtime, deadline, timeout, progress).await;
     }
     let key = automatic::fingerprint(paths);
-    let cached = automatic::read(&paths.root, &key);
+    let cached = automatic::saved(&paths.root, &key);
     let enough_memory = crate::engine_gpu_gate::accelerator_headroom();
     let mut selected = cached.as_ref().map(|r| r.selected);
     if let (Some(lane), false) = (selected, force_calibration) {
         eprintln!("Automatic uses the saved {} selection", lane.as_str());
+        if let (Some(result), None) = (&cached, automatic::read(&paths.root, &key)) {
+            // Old partitions are reclaimed, so keep a copy in this version's.
+            if let Err(err) = automatic::write(&paths.root, result) {
+                eprintln!("Could not keep the earlier Automatic measurements: {err}")
+            }
+        }
     }
     let mut active = None;
     if !defer && enough_memory && (force_calibration || cached.is_none()) {
@@ -150,6 +162,7 @@ pub(crate) async fn ensure_automatic(
             );
             progress("Checking Automatic translation performance...".into());
             let mut trials = Vec::new();
+            let calibration = Instant::now();
             let budget = deadline.min(Instant::now() + Duration::from_secs(45));
             let expected = candidates.len()
                 + usize::from(npu_installed && !candidates.contains(&Backend::Npu));
@@ -169,6 +182,10 @@ pub(crate) async fn ensure_automatic(
                         eprintln!("{}", result.log_line());
                         trials.push(result);
                         active = Some((lane, endpoint));
+                        if automatic::settled(&trials) {
+                            eprintln!("Automatic comparison ended early: NPU within budget");
+                            break;
+                        }
                     }
                     Ok(Err(error)) => {
                         shutdown_owned();
@@ -188,9 +205,10 @@ pub(crate) async fn ensure_automatic(
             }
             if let Some(winner) = automatic::select(&trials) {
                 eprintln!(
-                    "Automatic selected {} after {} of {expected} trials",
+                    "Automatic selected {} after {} of {expected} trials in {} ms",
                     winner.as_str(),
-                    trials.len()
+                    trials.len(),
+                    calibration.elapsed().as_millis()
                 );
                 selected = Some(winner);
                 if let Err(err) = automatic::write(
@@ -198,7 +216,7 @@ pub(crate) async fn ensure_automatic(
                     &ResultSet {
                         fingerprint: key,
                         selected: winner,
-                        retry_after: (trials.len() < expected)
+                        retry_after: (trials.len() < expected && !automatic::settled(&trials))
                             .then(|| automatic::unix_seconds() + 3600),
                         trials,
                     },

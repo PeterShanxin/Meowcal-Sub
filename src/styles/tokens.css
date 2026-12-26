@@ -1,7 +1,7 @@
 /* Design tokens (#72). Every window links this file, so it holds custom
    properties and the theme fade only; each page owns its own base rules.
    Colours come in themes selected by `data-theme`: the main window sets it on
-   <html>, the overlay on the translation island only, so the capture frame and
+   <html>, the overlay on the island and notice, so the capture frame and
    subtitle plates keep their own colours over any video. */
 :root {
   font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
@@ -29,20 +29,6 @@
   --motion-collapse: 260ms;
   --ease-collapse: cubic-bezier(0.4, 0, 0.6, 1);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* Subtitle plates are independent of the theme. These are recomputed on each
-   plate, whose `--plate-alpha` carries the user's opacity; the text stays
-   opaque, and the edges fade with the plate so a clear plate leaves only text. */
-:root,
-.subtitle-container,
-.subtitle-plate {
-  --plate-dark: rgb(11 11 11 / var(--plate-alpha, 0.78));
-  --plate-light: rgb(245 247 250 / var(--plate-alpha, 0.78));
-  --plate-light-ink: #101820;
-  --plate-edge: rgb(255 255 255 / calc(0.115 * var(--plate-alpha, 0.78)));
-  --plate-sheen: rgb(255 255 255 / calc(0.09 * var(--plate-alpha, 0.78)));
-  --plate-light-edge: rgb(0 0 0 / calc(0.1 * var(--plate-alpha, 0.78)));
 }
 
 /* Midnight, the default: the Obsidian Ceramic palette. */
@@ -111,7 +97,7 @@
   --surface-hover: rgba(20, 22, 28, 0.05);
   --surface-menu: #f7f6f2;
   --line: rgba(30, 32, 38, 0.1);
-  --line-control: rgba(20, 22, 28, 0.42);
+  --line-control: rgba(20, 22, 28, 0.54);
 
   --text-1: #262931;
   --text-2: #525764;
@@ -142,7 +128,7 @@
   --segment-on: rgba(20, 22, 28, 0.07);
   --track: rgba(20, 22, 28, 0.14);
   --thumb: #ffffff;
-  --thumb-ring: rgba(20, 22, 28, 0.35);
+  --thumb-ring: rgba(20, 22, 28, 0.5);
   --option-bg: #f7f6f2;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b505c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
   --dialog-bg: #f5f4f0;
@@ -168,7 +154,7 @@
   --surface-hover: rgba(200, 190, 255, 0.1);
   --surface-menu: #17142a;
   --line: rgba(200, 190, 255, 0.1);
-  --line-control: rgba(200, 190, 255, 0.38);
+  --line-control: rgba(200, 190, 255, 0.48);
 
   --text-1: #f2f0ff;
   --text-2: #bdb7dc;
@@ -193,7 +179,7 @@
   --segment-on: rgba(160, 146, 243, 0.18);
   --track: rgba(200, 190, 255, 0.16);
   --thumb: #f2f0ff;
-  --thumb-ring: rgba(200, 190, 255, 0.4);
+  --thumb-ring: rgba(200, 190, 255, 0.46);
   --option-bg: #17142a;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdb7dc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
   --dialog-bg: #17142a;
@@ -219,7 +205,7 @@
   --surface-hover: rgba(255, 225, 170, 0.08);
   --surface-menu: #1a1610;
   --line: rgba(255, 225, 170, 0.09);
-  --line-control: rgba(255, 225, 170, 0.36);
+  --line-control: rgba(255, 225, 170, 0.41);
 
   --text-1: #f7f0e3;
   --text-2: #c9bea9;

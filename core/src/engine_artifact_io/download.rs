@@ -1,18 +1,25 @@
-mod range;
-use range::resumed_size;
+mod answer;
 mod estimate;
+mod failure;
+mod range;
 
+use crate::busy_file;
+use crate::setup_drill::limit;
 use estimate::DownloadEstimate;
+use failure::{Artifact, DownloadError};
 use reqwest::Client;
 use std::path::Path;
 use std::time::{Duration, Instant};
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
-const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
-const DOWNLOAD_IDLE_TIMEOUT: Duration = Duration::from_secs(45);
+const DOWNLOAD_CONNECT_TIMEOUT: Duration = limit(Duration::from_secs(20));
+const DOWNLOAD_IDLE_TIMEOUT: Duration = limit(Duration::from_secs(45));
 const DOWNLOAD_ATTEMPTS: usize = 3;
-const MODEL_STALL_NOTICE: Duration = Duration::from_secs(5);
+/// A dropped connection that added more than 1/1000 of the file made progress.
+/// It does not use up an attempt, so a flaky network still finishes.
+const USEFUL_SHARE: u64 = 1000;
+const MODEL_STALL_NOTICE: Duration = limit(Duration::from_secs(5));
 
 #[derive(Clone, Copy)]
 pub(crate) enum ArtifactKind {
@@ -62,12 +69,6 @@ impl ArtifactKind {
     }
 }
 
-enum DownloadError {
-    Retry(String),
-    Unavailable(String),
-    Stop(String),
-}
-
 pub(crate) async fn download_file(
     progress: &(dyn Fn(String) + Send + Sync),
     url: &str,
@@ -113,14 +114,6 @@ pub(super) async fn download_with_client(
     finish_download(&part, target, kind).await
 }
 
-impl DownloadError {
-    fn message(self) -> String {
-        match self {
-            Self::Retry(message) | Self::Unavailable(message) | Self::Stop(message) => message,
-        }
-    }
-}
-
 mod verified;
 pub(crate) use verified::download_verified_model;
 #[cfg(feature = "ppocr")]
@@ -138,6 +131,9 @@ async fn download_part(
     let label = kind.label();
     let mut last_bucket = None;
     let mut attempt = 1;
+    // The most this source has saved: one that starts over makes no progress
+    // until it is past that point.
+    let mut best = partial_size(part).await;
     loop {
         match download_attempt(
             client,
@@ -150,28 +146,45 @@ async fn download_part(
         )
         .await
         {
-            Err(DownloadError::Retry(_)) if attempt < attempts => {
+            Err(DownloadError::Retry(message)) => {
+                let saved = partial_size(part).await;
+                let progressed = !matches!(kind, ArtifactKind::Acceleration { .. })
+                    && expected_size.is_some_and(|size| saved > best + size / USEFUL_SHARE);
+                if progressed {
+                    best = saved;
+                    // A source that has just delivered also gets one more attempt.
+                    attempt = 0;
+                } else if attempt < attempts {
+                    attempt += 1;
+                } else {
+                    return Err(DownloadError::Retry(message));
+                }
                 if kind.reports_estimate() {
                     progress(format!("{label} download reconnecting."));
                 }
-                tokio::time::sleep(Duration::from_millis(500 * attempt as u64)).await;
-                attempt += 1;
+                tokio::time::sleep(Duration::from_millis(500 * attempt.max(1) as u64)).await;
             }
             result => return result,
         }
     }
 }
 
+async fn partial_size(part: &Path) -> u64 {
+    fs::metadata(part)
+        .await
+        .map_or(0, |metadata| metadata.len())
+}
+
 async fn finish_download(part: &Path, target: &Path, kind: ArtifactKind) -> Result<(), String> {
     let label = kind.label();
     if target.exists() {
-        fs::remove_file(target)
-            .await
-            .map_err(|error| format!("ENGINE_REPLACE_TARGET: {label}: {error}"))?;
+        busy_file::remove_file(target).await.map_err(|error| {
+            busy_file::failure(&format!("ENGINE_REPLACE_TARGET: {label}"), &error)
+        })?;
     }
-    fs::rename(part, target)
+    busy_file::rename(part, target)
         .await
-        .map_err(|error| format!("ENGINE_DOWNLOAD_FINALIZE: {label}: {error}"))
+        .map_err(|error| busy_file::failure(&format!("ENGINE_DOWNLOAD_FINALIZE: {label}"), &error))
 }
 
 async fn download_attempt(
@@ -183,8 +196,6 @@ async fn download_attempt(
     kind: ArtifactKind,
     last_bucket: &mut Option<u64>,
 ) -> Result<(), DownloadError> {
-    use reqwest::{header, StatusCode};
-
     let label = kind.label();
 
     let mut existing = match fs::metadata(part).await {
@@ -197,84 +208,46 @@ async fn download_attempt(
         return Ok(());
     }
     if expected_size.is_some_and(|size| existing > size) {
-        fs::remove_file(part)
-            .await
-            .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_RESET: {error}")))?;
-        existing = 0;
-    }
-
-    // Only the configured source host is safe to show. Redirects can contain signed URLs.
-    let source = reqwest::Url::parse(url).ok();
-    let host = source
-        .as_ref()
-        .and_then(|u| u.host_str())
-        .unwrap_or("unknown");
-    let mut request = client.get(url);
-    if existing > 0 {
-        request = request.header(header::RANGE, format!("bytes={existing}-"));
-    }
-    let mut response = request.send().await.map_err(|error| {
-        let error = error.without_url();
-        let message = format!("ENGINE_DOWNLOAD_REQUEST: {label} from {host}: {error}");
-        if error.is_connect()
-            || error.is_timeout()
-            || (error.is_request() && !error.is_builder() && !error.is_redirect())
-        {
-            DownloadError::Retry(message)
-        } else {
-            DownloadError::Stop(message)
-        }
-    })?;
-    let status = response.status();
-    if !status.is_success() {
-        let message = format!("ENGINE_DOWNLOAD_HTTP: {label} from {host}: {status}");
-        return Err(
-            if status.is_server_error()
-                || matches!(
-                    status,
-                    StatusCode::REQUEST_TIMEOUT | StatusCode::TOO_MANY_REQUESTS
-                )
-            {
-                DownloadError::Retry(message)
-            } else if matches!(
-                status,
-                StatusCode::FORBIDDEN | StatusCode::NOT_FOUND | StatusCode::GONE
-            ) {
-                DownloadError::Unavailable(message)
-            } else {
-                DownloadError::Stop(message)
-            },
-        );
-    }
-
-    let resumed = status == StatusCode::PARTIAL_CONTENT;
-    let total = if resumed {
-        let total = resumed_size(&response, existing, expected_size).ok_or_else(|| {
-            DownloadError::Stop(format!(
-                "ENGINE_DOWNLOAD_RANGE: {label} from {host}: unexpected Content-Range"
-            ))
+        busy_file::remove_file(part).await.map_err(|error| {
+            DownloadError::Stop(busy_file::failure("ENGINE_PARTIAL_RESET", &error))
         })?;
-        Some(total)
-    } else {
-        if status != StatusCode::OK {
-            return Err(DownloadError::Stop(format!(
-                "ENGINE_DOWNLOAD_HTTP: {label} from {host}: {status}"
-            )));
-        }
-        if existing > 0 {
-            *last_bucket = None;
-        }
         existing = 0;
-        expected_size.or_else(|| response.content_length())
+    }
+
+    let source = Artifact::new(label, url);
+    let (mut response, artifact, body) = loop {
+        let mut request = client.get(url);
+        if existing > 0 {
+            request = request.header(reqwest::header::RANGE, format!("bytes={existing}-"));
+        }
+        let response = request
+            .send()
+            .await
+            .map_err(|error| DownloadError::request(&source, error))?;
+        let artifact = source.answered_by(Some(response.url()));
+        match answer::inspect(&response, &artifact, existing, expected_size) {
+            Ok(body) => break (response, artifact, body),
+            // Ask for the whole file. The saved part stays until it starts to arrive.
+            Err(answer::Refusal::CannotResume) => existing = 0,
+            Err(answer::Refusal::Failed(error)) => return Err(error),
+        }
     };
-    let mut file = fs::OpenOptions::new()
+    let answer::Body { resumed, total, .. } = body;
+    let unproven = body.unsized_body.then(|| answer::Unproven(part));
+    if !resumed {
+        existing = 0;
+        *last_bucket = None;
+    }
+    let mut options = fs::OpenOptions::new();
+    options
         .create(true)
         .write(true)
         .append(resumed)
-        .truncate(!resumed)
-        .open(part)
+        .truncate(!resumed);
+    let mut file = busy_file::open(&options, part)
         .await
-        .map_err(|error| DownloadError::Stop(format!("ENGINE_PARTIAL_OPEN: {error}")))?;
+        .map_err(|error| DownloadError::Stop(busy_file::failure("ENGINE_PARTIAL_OPEN", &error)))?;
+    let flush_failed = |error| DownloadError::file("ENGINE_DOWNLOAD_FLUSH", label, error);
     let mut written = existing;
     let with_estimate = kind.reports_estimate();
     let mut estimate = DownloadEstimate::new(written, Instant::now());
@@ -303,24 +276,19 @@ async fn download_attempt(
             Ok(Some(chunk)) => chunk,
             Ok(None) => break,
             Err(error) => {
-                file.flush().await.map_err(|error| {
-                    DownloadError::Stop(format!("ENGINE_DOWNLOAD_FLUSH: {label}: {error}"))
-                })?;
-                return Err(DownloadError::Retry(format!(
-                    "ENGINE_DOWNLOAD_STREAM: {label} from {host}: {}",
-                    error.without_url()
-                )));
+                file.flush().await.map_err(flush_failed)?;
+                return Err(DownloadError::stream(&artifact, error));
             }
         };
         written = written.saturating_add(chunk.len() as u64);
         if total.is_some_and(|total| written > total) {
-            return Err(DownloadError::Stop(format!(
-                "ENGINE_DOWNLOAD_INCOMPLETE: {label} from {host}: received more than the expected size"
+            return Err(DownloadError::Unavailable(format!(
+                "ENGINE_DOWNLOAD_INCOMPLETE: {artifact}: received more than the expected size"
             )));
         }
-        file.write_all(&chunk).await.map_err(|error| {
-            DownloadError::Stop(format!("ENGINE_DOWNLOAD_WRITE: {label}: {error}"))
-        })?;
+        file.write_all(&chunk)
+            .await
+            .map_err(|error| DownloadError::file("ENGINE_DOWNLOAD_WRITE", label, error))?;
         let now = Instant::now();
         if !chunk.is_empty()
             && matches!(
@@ -351,14 +319,13 @@ async fn download_attempt(
             report_progress(kind, progress, total, written, None, last_bucket, false);
         }
     }
-    file.flush()
-        .await
-        .map_err(|error| DownloadError::Stop(format!("ENGINE_DOWNLOAD_FLUSH: {label}: {error}")))?;
+    file.flush().await.map_err(flush_failed)?;
     if let Some(total) = total.filter(|&total| written != total) {
         return Err(DownloadError::Retry(format!(
-            "ENGINE_DOWNLOAD_INCOMPLETE: {label} from {host}: expected {total} bytes, received {written}"
+            "ENGINE_DOWNLOAD_INCOMPLETE: {artifact}: expected {total} bytes, received {written}"
         )));
     }
+    std::mem::forget(unproven);
     Ok(())
 }
 

@@ -1,0 +1,93 @@
+# Captures the user flows in docs/user-flows from the real interface and builds
+# a canvas for each. The result is an artifact of the run; nothing is published.
+#
+# A pull request also captures the code it starts from, so the canvas shows a
+# before and an after for every screen that changes.
+#
+# See docs/user-flows/README.md.
+
+name: User flows
+
+on:
+  pull_request:
+    paths:
+      - docs/user-flows/**
+      - scripts/user-flows/**
+      - src/**
+      - .github/workflows/user-flows.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: user-flows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  canvas:
+    name: Capture the flows
+    # Windows has the fonts and the Edge engine that the app uses.
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - run: npm run flows:check
+
+      - name: Download the released installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .local/installer && cd .local/installer
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*_arm64-setup.exe' --pattern SHA256SUMS.txt
+          sha256sum --check --ignore-missing SHA256SUMS.txt
+
+      - name: Capture the installer pages
+        shell: pwsh
+        run: >-
+          ./scripts/user-flows/installer.ps1
+          -Setup (Get-Item .local/installer/*setup.exe).FullName
+          -Out .local/user-flows/installer
+
+      - name: Capture the app
+        if: ${{ !cancelled() }}
+        run: npm run flows:capture -- --pictures .local/user-flows/installer
+
+      - name: Capture the app before this change
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          git worktree add .local/base HEAD^1
+          # A screen that is new in this change has no earlier version to capture.
+          npm run flows:capture -- --app .local/base --out .local/user-flows/before || true
+
+      - name: Build the canvases
+        if: ${{ !cancelled() }}
+        run: npm run flows:build -- --before .local/user-flows/before
+
+      - name: Look at the canvases
+        if: ${{ !cancelled() }}
+        run: node scripts/user-flows/look.mjs .local/user-flows/canvas .local/user-flows/look
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: user-flow-canvas
+          path: |
+            .local/user-flows/canvas/
+            .local/user-flows/look/
+          retention-days: 7
+          if-no-files-found: ignore

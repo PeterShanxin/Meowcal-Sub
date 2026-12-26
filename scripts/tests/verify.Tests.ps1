@@ -25,9 +25,11 @@ function Core-Commands {
     if ($Lint) {
         $commands += "fmt --manifest-path Cargo.toml -- --check"
         $commands += "clippy --manifest-path Cargo.toml --locked --target $Target --target-dir $coreTargetDirectory --all-targets -- -D warnings"
+        $commands += "clippy --manifest-path Cargo.toml --locked --target $Target --target-dir $coreTargetDirectory --features setup-drill --all-targets -- -D warnings"
     }
     if ($Test) {
         $commands += "test --manifest-path Cargo.toml --locked --target $Target --target-dir $coreTargetDirectory --all-targets"
+        $commands += "test --manifest-path Cargo.toml --locked --target $Target --target-dir $coreTargetDirectory --features setup-drill --test setup_drill"
     }
     $commands += "build --manifest-path Cargo.toml --locked --target $Target --target-dir $coreTargetDirectory --bin meowcal-core --release"
     return $commands

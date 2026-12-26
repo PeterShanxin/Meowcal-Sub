@@ -172,7 +172,7 @@ fn start_owned_backend(
     policy: &LaunchPolicy,
     npu_executable: Option<&std::path::Path>,
 ) -> Result<String, String> {
-    if !cfg!(windows) {
+    if !crate::setup_drill::engine_supported() {
         return Err("ENGINE_UNSUPPORTED_PLATFORM: managed translation requires Windows".into());
     }
     if runtime.kind != "hy-mt" {
@@ -188,12 +188,15 @@ fn start_owned_backend(
     let model = PathBuf::from(&runtime.model_path);
     if !executable.is_file() {
         return Err(format!(
-            "HY-MT runtime is missing: {}",
+            "ENGINE_START_FAILED: the translation engine is missing: {}",
             executable.display()
         ));
     }
     if !model.is_file() {
-        return Err(format!("HY-MT model is missing: {}", model.display()));
+        return Err(format!(
+            "ENGINE_START_FAILED: the translation model is missing: {}",
+            model.display()
+        ));
     }
 
     let mut owned = OWNED_RUNTIME
@@ -286,7 +289,7 @@ fn spawn_backend(
 
     let child = command
         .spawn()
-        .map_err(|error| format!("Failed to start HY-MT runtime: {}", error))?;
+        .map_err(|error| format!("ENGINE_START_FAILED: {error}"))?;
     #[cfg(target_os = "windows")]
     let mut child = child;
     // `shutdown_owned` below only runs when the app exits cleanly. This is what

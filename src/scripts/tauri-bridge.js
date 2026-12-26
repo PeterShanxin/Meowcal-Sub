@@ -42,6 +42,7 @@
         'change_translation_languages',
         'stop_translation',
         'exit_translation',
+        'set_display_notice',
         'get_subtitle_plate',
         'get_capture_areas',
         'edit_capture_areas',
@@ -52,12 +53,15 @@
         'record_automatic_update_check',
         'check_store_update',
         'check_portable_update',
+        'check_update',
         'check_mirror_update',
         'download_update',
         'install_update',
         'installed_from_msi',
         'open_portable_update',
         'open_store_listing',
+        'show_main_window',
+        'quit_app',
     ];
 
     /**

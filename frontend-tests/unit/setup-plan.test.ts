@@ -1,12 +1,15 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyLine,
   applyPackLine,
+  failRows,
   formatBytes,
-  itemProgress,
   preferDisplayLanguage,
   progressText,
   engineItems,
+  finishRequired,
+  installItems,
   builtInSubtitleLanguages,
   included,
   readerItems,
@@ -16,6 +19,7 @@ import {
   type ItemProgress,
 } from "../../src/ui/setup-plan";
 import { confirmUiLanguage } from "../../src/i18n";
+import { applyLanguageSelection } from "../../src/ui/languages";
 
 const shipped: CoreDownloads = {
   modelBytes: 1_133_080_512,
@@ -37,7 +41,6 @@ describe("setup plan", () => {
       ["runtime", 0, false],
       ["model", 1_133_080_512, false],
     ]);
-    expect(items[0].detail).toBe("");
   });
 
   it("lists a downloaded runtime with its size", () => {
@@ -55,6 +58,13 @@ describe("setup plan", () => {
   it("falls back to the model's known size when Core cannot report sizes", () => {
     const [, model] = engineItems(null);
     expect(model).toMatchObject({ bytes: 1_133_080_512, approximate: true });
+  });
+
+  it("works through the downloads, then the speed test, then the chosen readers", () => {
+    const readers = readerItems("eslav", new Map());
+    const items = installItems([...engineItems(shipped), ...readers]);
+    expect(items.map(({ id }) => id)).toEqual(["runtime", "model", "speed", "reader:eslav"]);
+    expect(totalBytes(items)).toBe(1_140_968_139);
   });
 
   it("counts each embedded subtitle language once, in the interface language", () => {
@@ -122,81 +132,93 @@ describe("setup plan", () => {
 });
 
 describe("setup item progress", () => {
-  it.each([
-    ["Runtime: 35%", "runtime", 35],
-    ["Translation runtime verified.", "runtime", 100],
-    ["Preparing the bundled translation runtime...", "runtime", undefined],
-    ["Downloading Tencent HY-MT (about 1.1 GB)...", "model", undefined],
-    ["Model: 42% (ETA: 168s)", "model", 42],
-    ["Model download reconnecting.", "model", undefined],
-    ["HY-MT model already downloaded.", "model", 100],
-    ["Verifying the HY-MT model...", "model", 100],
-    ["Warming up and checking a sample translation...", "model", undefined],
-    ["Local Translation Engine verified.", "model", undefined],
-    ["Downloading the optional Snapdragon translation runtime...", "acceleration", undefined],
-    ["Acceleration 2/4: 50% (ETA: 9s)", "acceleration", 38],
-    ["Acceleration: 100%", "acceleration", 100],
-  ])("assigns %s to %s at %s%%", (line, id, percent) => {
-    expect(itemProgress(line)).toEqual(percent === undefined ? { id } : { id, percent });
-  });
-
-  it("ignores lines that name no item", () => {
-    expect(itemProgress("Checking Windows, memory, and storage...")).toBeNull();
-  });
-
-  const order = ["runtime", "model", "acceleration"] as const;
+  const order = ["runtime", "model", "acceleration", "speed"] as const;
   const waiting = (): Record<string, ItemProgress> => ({
     runtime: { state: "waiting" },
     model: { state: "waiting" },
     acceleration: { state: "waiting" },
+    speed: { state: "waiting" },
   });
 
   it("completes earlier items when a later one starts, and only those", () => {
     const rows = applyLine(waiting(), order, "Model: 5%")!;
     expect(rows.runtime.state).toBe("done");
-    expect(rows.model).toMatchObject({ state: "active", percent: 5 });
+    expect(rows.model).toMatchObject({ state: "active", transfer: { percent: 5 } });
     expect(rows.acceleration.state).toBe("waiting");
   });
 
-  it("shows the sample check on the model row after an existing model", () => {
-    let rows = applyLine(waiting(), order, "HY-MT model already downloaded.")!;
-    rows = applyLine(rows, order, "Warming up and checking a sample translation...")!;
-    expect(rows.model).toMatchObject({ state: "active", percent: 100 });
-    expect(progressText(rows.model)).toBe("Checking the engine…");
+  it("shows how much of the model has arrived, and leaves the step to the bar above", () => {
+    let rows = applyLine(waiting(), order, "Model: 40% (ETA: 90s) [bytes:453300000]")!;
+    const text = () => progressText(rows.model, 1_133_080_512);
+    expect(text()).toBe("453.3 of 1133.1 MB · About 2 min left");
+    rows = applyLine(rows, order, "Model download waiting for data.")!;
+    expect(rows.model.transfer?.percent).toBe(40);
+    expect(text()).toBe("453.3 of 1133.1 MB");
+    for (const line of [
+      "Verifying the HY-MT model...",
+      "Warming up and checking a sample translation...",
+    ]) {
+      rows = applyLine(rows, order, line)!;
+      expect(rows.model.state).toBe("active");
+      expect(text()).toBe("");
+    }
   });
 
-  it("shows the backend comparison on the acceleration row after its download", () => {
+  it("gives the speed test its own row after every download", () => {
     let rows = applyLine(waiting(), order, "Acceleration 2/2: 100%")!;
     rows = applyLine(rows, order, "Checking Automatic translation performance...")!;
+    expect(rows.acceleration.state).toBe("done");
+    expect(progressText(rows.speed)).toBe("");
     rows = applyLine(rows, order, "Automatic trial: 2/3")!;
-    expect(rows.model.state).toBe("done");
-    expect(rows.acceleration).toMatchObject({ state: "active", percent: 100 });
-    expect(progressText(rows.acceleration)).toBe("Testing translation performance · option 2 of 3");
+    expect(progressText(rows.speed)).toMatch(/^Testing option 2 of 3\./);
+    rows = applyLine(rows, order, "Automatic trial: 1/1")!;
+    expect(progressText(rows.speed)).toBe("");
   });
 
-  it("shows the backend comparison on the model row without acceleration", () => {
-    const rows = applyLine(
-      { runtime: { state: "done" }, model: { state: "active", percent: 100 } },
-      ["runtime", "model"],
-      "Checking Automatic translation performance...",
-    )!;
-    expect(progressText(rows.model)).toBe("Checking translation performance…");
-  });
-
-  it("leaves skipped acceleration alone during the backend comparison", () => {
-    const rows = applyLine(
+  it("keeps skipped acceleration skipped during the speed test and at the end", () => {
+    let rows = applyLine(
       waiting(),
       order,
       "The existing translation runtime is ready; Snapdragon acceleration is unavailable.",
     )!;
-    expect(applyLine(rows, order, "Automatic trial: 1/2")).toBeNull();
+    rows = applyLine(rows, order, "Automatic trial: 1/2")!;
+    expect(rows.speed.state).toBe("active");
+    rows = finishRequired(
+      rows,
+      order.map((id) => ({ id, name: "", detail: "", bytes: 0 })),
+    );
+    expect(rows.acceleration.state).toBe("skipped");
+    expect(rows.speed.state).toBe("done");
   });
 
-  it("keeps the last percent and wording through status-only lines", () => {
-    let rows = applyLine(waiting(), order, "Model: 40% (ETA: 90s)")!;
-    rows = applyLine(rows, order, "Model download waiting for data.")!;
-    expect(rows.model.percent).toBe(40);
-    expect(progressText(rows.model)).toBe("Waiting for download data…");
+  it("does not call work done that Core left out", () => {
+    const items = order.map((id) => ({ id, name: "", detail: "", bytes: 0 }));
+    let rows = applyLine(waiting(), order, "Local Translation Engine verified.")!;
+    rows = finishRequired(rows, items);
+    expect(order.map((id) => rows[id].state)).toEqual(["done", "done", "skipped", "skipped"]);
+    rows = finishRequired(applyLine(waiting(), order, "Acceleration 1/2: 90%")!, items);
+    expect(rows.acceleration.state).toBe("skipped");
+    rows = finishRequired(applyLine(waiting(), order, "Acceleration 2/2: 100%")!, items);
+    expect(rows.acceleration.state).toBe("done");
+  });
+
+  it("shows which file of several arrives, and a percent when the size is unknown", () => {
+    const rows = applyLine(waiting(), order, "Acceleration 1/2: 50% (ETA: 9s)")!;
+    expect(progressText(rows.acceleration, 113_000_000)).toBe("File 1 of 2: 50%");
+    expect(progressText(applyLine(waiting(), order, "Runtime: 35%")!.runtime)).toBe("35%");
+  });
+
+  it("blames one row when a retry fails before it reaches the row that had failed", () => {
+    // Setup marks the row it goes on with, and Core then starts from the first check.
+    const stopped = { ...waiting(), runtime: { state: "done" }, model: { state: "active" } };
+    const rows = applyLine(
+      stopped as Record<string, ItemProgress>,
+      order,
+      "Checking Windows, memory, and storage...",
+    )!;
+    const failed = failRows(rows, false);
+    expect(failed.runtime.state).toBe("failed");
+    expect(Object.values(failed).filter(({ state }) => state === "active")).toEqual([]);
   });
 
   it("shows unavailable acceleration as non-blocking", () => {
@@ -211,6 +233,33 @@ describe("setup item progress", () => {
     );
   });
 
+  it("fails the row that was active when a download stops", () => {
+    const rows = applyLine(waiting(), order, "Model: 34%")!;
+    const failed = failRows(rows, false);
+    expect(failed.model).toMatchObject({ state: "failed", transfer: { percent: 34 } });
+    expect(failed.runtime.state).toBe("done");
+  });
+
+  it("fails the engine, not the downloaded model, when the engine check stops", () => {
+    let rows = applyLine(waiting(), order, "HY-MT model already downloaded.")!;
+    rows = applyLine(rows, order, "Warming up and checking a sample translation...")!;
+    const failed = failRows(rows, false);
+    expect(failed.runtime.state).toBe("failed");
+    expect(failed.model.state).toBe("done");
+    expect(failed.acceleration.state).toBe("waiting");
+  });
+
+  it("fails the model when Core stops while it verifies the download", () => {
+    const rows = applyLine(waiting(), order, "Verifying the HY-MT model...")!;
+    expect(failRows(rows, false).model.state).toBe("failed");
+  });
+
+  it("fails the engine when a finished install cannot start it", () => {
+    const failed = failRows({ runtime: { state: "done" }, model: { state: "done" } }, true);
+    expect(failed.runtime.state).toBe("failed");
+    expect(failed.model.state).toBe("done");
+  });
+
   it("ignores a line for an item that is not in this install", () => {
     const rows = waiting();
     delete rows.acceleration;
@@ -219,13 +268,12 @@ describe("setup item progress", () => {
 
   it("shows the reader's download and keeps its percent through a stall", () => {
     let row: ItemProgress | null = { state: "active" };
-    expect(progressText(row, 9_400_000)).toBe("Preparing…");
+    expect(progressText(row, 9_400_000)).toBe("");
     row = applyPackLine(row, "Recognition pack: 50% (ETA: 12s)")!;
-    expect(row.percent).toBe(50);
     expect(progressText(row, 9_400_000)).toBe("4.7 of 9.4 MB · About 12 sec left");
     row = applyPackLine(row, "Recognition pack download reconnecting.")!;
-    expect(row.percent).toBe(50);
-    expect(progressText(row, 9_400_000)).toBe("Reconnecting…");
+    expect(row.transfer?.percent).toBe(50);
+    expect(progressText(row, 9_400_000)).toBe("4.7 of 9.4 MB");
     expect(applyPackLine({ state: "waiting" }, "Recognition pack: 10%")).toBeNull();
     expect(applyPackLine({ state: "active" }, "Model: 10%")).toBeNull();
   });
@@ -234,25 +282,53 @@ describe("setup item progress", () => {
 describe("first-run language pair", () => {
   const pair = { sourceLanguage: "en-US", targetLanguage: "zh-CN" };
 
-  it("translates into the first display language the app can translate into", () => {
-    expect(preferDisplayLanguage(pair, ["xx-YY", "ja-JP", "fr-FR"])).toMatchObject({
-      sourceLanguage: "en-US",
-      targetLanguage: "ja-JP",
-    });
+  it.each([
+    [["zh-CN", "en-US"], "zh-CN"],
+    [["en-GB", "ja-JP"], "en-US"],
+    [["ko-KR"], "ko-KR"],
+    [["xx-YY", "ja-JP", "fr-FR"], "ja-JP"],
+  ])("translates into %j and leaves the subtitle language open", (display, targetLanguage) => {
+    expect(preferDisplayLanguage(pair, display)).toEqual({ sourceLanguage: "", targetLanguage });
   });
 
-  it("keeps the pair when the display language is the subtitle language", () => {
-    expect(preferDisplayLanguage(pair, ["en-GB", "ja-JP"])).toBe(pair);
+  it("starts from the pair the backend ships", () => {
+    const config = readFileSync("src-tauri/src/config.rs", "utf8");
+    expect(config).toContain(`source_language: "${pair.sourceLanguage}".to_string()`);
+    expect(config).toContain(`target_language: "${pair.targetLanguage}".to_string()`);
+  });
+
+  it("keeps a stored pair that someone chose", () => {
+    const chosen = { sourceLanguage: "ja-JP", targetLanguage: "fr-FR" };
+    expect(preferDisplayLanguage(chosen, ["zh-CN"])).toBe(chosen);
+  });
+
+  it("keeps the shipped subtitle language only for the person who picked it", () => {
+    expect(preferDisplayLanguage(pair, ["zh-CN"], "en")).toEqual(pair);
+    expect(preferDisplayLanguage(pair, ["en-GB"], "en")).toBe(pair);
+    expect(preferDisplayLanguage(pair, ["zh-CN"], "ja").sourceLanguage).toBe("");
+  });
+
+  it("fills the open side without moving the other, unless both would match", () => {
+    const open = preferDisplayLanguage(pair, ["zh-CN"]);
+    expect(applyLanguageSelection(open, "source", "ja-JP")).toEqual({
+      sourceLanguage: "ja-JP",
+      targetLanguage: "zh-CN",
+    });
+    expect(applyLanguageSelection(open, "target", "fr-FR")).toEqual({
+      sourceLanguage: "",
+      targetLanguage: "fr-FR",
+    });
+    expect(applyLanguageSelection(open, "source", "zh-CN").targetLanguage).toBe("en-US");
   });
 
   it("skips display languages held back from the target pickers", () => {
     expect(preferDisplayLanguage(pair, ["kk-KZ", "mn-MN", "ja-JP"])).toMatchObject({
       targetLanguage: "ja-JP",
     });
-    expect(preferDisplayLanguage(pair, ["kk-KZ"])).toBe(pair);
+    expect(preferDisplayLanguage(pair, ["kk-KZ"]).targetLanguage).toBe("zh-CN");
   });
 
-  it("keeps the pair when no display language is offered", () => {
-    expect(preferDisplayLanguage(pair, ["xx-YY"])).toBe(pair);
+  it("keeps the translation language when no display language is offered", () => {
+    expect(preferDisplayLanguage(pair, ["xx-YY"]).targetLanguage).toBe("zh-CN");
   });
 });

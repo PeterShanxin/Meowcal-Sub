@@ -6,11 +6,13 @@
     <title data-i18n="overlay.controls">Translation controls</title>
     <link rel="stylesheet" href="styles/tokens.css">
     <link rel="stylesheet" href="styles/controls.css">
+    <link rel="stylesheet" href="styles/plate.css">
     <link rel="stylesheet" href="styles/overlay.css">
+    <link rel="stylesheet" href="styles/ink-choices.css">
     <link rel="stylesheet" href="styles/overlay-settings.css">
-    <link rel="stylesheet" href="styles/overlay-theme.css">
     <link rel="stylesheet" href="styles/subtitle-pin.css">
     <link rel="stylesheet" href="styles/overlay-island.css">
+    <link rel="stylesheet" href="styles/area-proposal.css">
 </head>
 <body>
     <!--
@@ -20,8 +22,19 @@
         2. A plate of translated subtitles for each area
     -->
 
+    <div id="display-notice" hidden>
+        <span role="status" data-i18n="overlay.displayStopped"></span>
+        <button type="button" class="island-action" data-i18n="Select area"></button>
+        <button type="button" class="island-action dismiss" data-i18n-aria-label="Dismiss">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>
+        </button>
+    </div>
+
     <!-- One frame per subtitle area, built by capture-frames.ts -->
     <div id="capture-frames" class="capture-frames hidden"></div>
+
+    <!-- Where the subtitles are now, when the user's area lost them -->
+    <div id="area-proposal" hidden><button type="button" class="island-action"></button></div>
 
     <!-- Shown while the user draws a new subtitle area -->
     <div id="area-draw" hidden>
@@ -45,6 +58,7 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
                 </button>
                 <button id="island-suggest-yes" class="island-action" type="button" hidden></button>
+                <button id="island-redraw" class="island-action" type="button" hidden></button>
                 <button id="island-suggest-no" class="overlay-tool-button" type="button" data-i18n-title="overlay.suggest.dismiss" data-i18n-aria-label="overlay.suggest.dismiss" hidden>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
                 </button>
@@ -89,6 +103,10 @@
                     <output id="island-font-size-value"></output>
                 </label>
                 <div class="style-row">
+                    <span id="island-color-label" data-i18n="overlay.textColor">Text color</span>
+                    <div class="ink-choices" role="radiogroup" aria-labelledby="island-color-label"></div>
+                </div>
+                <div class="style-row">
                     <span id="island-plate-label" data-i18n="overlay.background">Background</span>
                     <div class="style-plates" role="radiogroup" aria-labelledby="island-plate-label">
                         <label><input type="radio" name="island-plate" value="dark"><span data-i18n="overlay.dark">Dark</span></label>
@@ -112,6 +130,7 @@
 
     <!-- One plate per subtitle area, built by subtitle-plate.ts -->
     <div id="subtitle-plates"></div>
+    <div id="subtitle-announcer" aria-live="polite"></div>
     <div id="plate-tip" hidden>
         <span><strong data-i18n="overlay.tip">Tip:</strong>
             <svg viewBox="0 0 16 22" aria-hidden="true"><rect x="2" y="1" width="12" height="20" rx="6" fill="none" stroke="currentColor"/><path d="M3 10V7a5 5 0 0 1 4-5v8z" fill="currentColor"/></svg>

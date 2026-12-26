@@ -6,6 +6,10 @@ fn frame(width: u32, stride: u32) -> Frame {
         language: None,
         recognizer: None,
         max_threads: None,
+        #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
+        directx_layout: false,
+        #[cfg(all(feature = "ppocr", target_arch = "x86_64"))]
+        subtitle_area: None,
         width,
         height: 1,
         stride,
@@ -146,16 +150,13 @@ async fn timed_out_worker_cannot_accept_another_operation_or_restore_cache() {
         #[cfg(windows)]
         _worker.windows(None)?;
         let _ = entered.send(());
-        let _ = blocked.recv_timeout(Duration::from_secs(1));
+        let _ = blocked.recv();
         Ok(serde_json::json!({}))
     });
-    let waiter = async {
-        let _ = started.await;
-        // Keep the worker occupied until the caller's deadline has elapsed.
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        let _ = release.send(());
-    };
-    let (result, ()) = tokio::join!(operation, waiter);
+    // The worker stays occupied until the caller has given up on it.
+    let result = operation.await;
+    let _ = started.await;
+    let _ = release.send(());
     assert_eq!(result.unwrap_err().code, "OCR_TIMEOUT");
     assert_eq!(
         service
@@ -201,7 +202,9 @@ async fn native_ocr_is_explicitly_unsupported_without_poisoning_the_worker() {
     }
 }
 
-#[tokio::test]
+// The paused clock stands still while a blocking task runs, so a machine that is slow
+// to start the worker cannot turn its panic into a timeout.
+#[tokio::test(start_paused = true)]
 async fn worker_panic_permanently_invalidates_the_session() {
     let service = OcrService::default();
     let error = service

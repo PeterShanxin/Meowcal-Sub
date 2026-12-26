@@ -139,6 +139,7 @@ makes it inaccurate. A later documentation pull request is not a substitute.
 | Defaults, configuration, storage locations, interfaces, events, states, timeouts, cancellation, retries, or recovery | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md); [`core/README.md`](../core/README.md) for the Core API or Core storage |
 | Evaluation methods, datasets, metrics, budgets, or acceptance criteria | [`evals/README.md`](../evals/README.md), the affected benchmark README, [`docs/CORE_PERFORMANCE.md`](CORE_PERFORMANCE.md), or [`docs/evidence/README.md`](evidence/README.md) |
 | Release, update, Store, migration, or rollback procedures | the relevant part of the [maintainer release guide](releases/MAINTAINER_GUIDE.md) and its linked contracts; update the version's notes when a release ships |
+| A screen or step in a [user flow](user-flows/README.md) | the flow's data file and its generated chart, and the recipe of a screen that is reached differently |
 | Contributor commands, gates, build profiles, or workflow | [`CONTRIBUTING.md`](../CONTRIBUTING.md) and this guide |
 
 Every pull request answers the **Documentation** section of the template: it
@@ -184,6 +185,11 @@ target only; it ships no installers or supported native application. Run the
 then `bash scripts/verify-linux.sh` on a Linux agent VM. The default `all` run
 is required for the Linux handoff; report Windows CI and any native/manual gap
 separately. Do not describe Linux success as a full application or Windows pass.
+
+Both gates run the first-setup fault drill (`core/tests/setup_drill`): the real Core
+process against a local download server that fails on script. A change to setup,
+downloads or the engine start extends it; see
+[Core's guide](../core/README.md).
 
 For feedback changes, check the Linux workerd test and the Windows frontend
 job's `feedback-native-windows-arm64` screenshot artifact. The screenshots cover
@@ -379,10 +385,10 @@ DPI/window behavior.
 - Superseded pull request runs cancel; `main` runs do not, because a cancelled
   post-merge run leaves `main` unverified.
 - `.github/workflows/pages.yml` builds the [product site](../site/README.md) for
-  pull requests that touch it, checks desktop/mobile layouts without JavaScript,
-  and publishes it to GitHub Pages from `main`, and to the Cloudflare Worker
-  behind `meowcal.shanxin.dev` once its account variable and token exist. The
-  build uploads browser screenshots. Only its deploy job holds `pages: write`.
+  pull requests that touch it, checks desktop/mobile layouts without JavaScript
+  and the holiday themes with it, and publishes it to GitHub Pages from `main`,
+  and to the Cloudflare Worker behind `meowcal.shanxin.dev` once its account variable
+  and token exist. The build uploads browser screenshots. Only its deploy job holds `pages: write`.
   It is not a required check.
 - `.github/workflows/mirror-release.yml` copies published stable releases to
   the R2 download mirror; the [maintainer release guide](releases/MAINTAINER_GUIDE.md)
@@ -452,6 +458,10 @@ required manual gate remains outstanding.
 - `docs/releases/`: per-release notes and the [maintainer release guide](releases/MAINTAINER_GUIDE.md), read only for release work; `docs/STORE_DISTRIBUTION.md`: the Store channel.
 - `site/README.md`: the product site for Sub 1 and Sub 2, its build, and what a
   release of either app must update.
+- `docs/user-flows/`: each screen on the way to one goal, as data, a chart, and
+  a canvas of pictures.
+- `docs/user-testing/`: simulated users who play the first run or an evening with the
+  app, and what they found.
 - `docs/MAINTAINABILITY_BASELINE.md`: enforced ceilings and ratchet procedure.
 - `docs/RELEASE_PACKAGING.md`: the hosted runner policy, native per-architecture
   packaging, the release and preflight asset contract, and who may run a

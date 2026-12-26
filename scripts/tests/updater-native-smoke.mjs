@@ -4,10 +4,11 @@ import { expect } from "@playwright/test";
 import { formatUpdateFeedNotes } from "../../src/ui/update-notes.ts";
 
 /** Intercept only update checks, before startup can start a real feed request.
- * The bridge publishes first and update-sources.js attaches `updates` after it. */
+ * `live` lets them through to the feed that the smoke build names. The bridge
+ * publishes first and update-sources.js attaches `updates` after it. */
 export async function installUpdaterFixture(page) {
   await page.addInitScript(() => {
-    const fixture = { announcement: null, delivered: 0 };
+    const fixture = { announcement: null, delivered: 0, live: false };
     globalThis.__updaterSmokeFixture = fixture;
     Object.defineProperty(globalThis, "TauriBridge", {
       configurable: true,
@@ -19,7 +20,9 @@ export async function installUpdaterFixture(page) {
         });
         if (bridge.isBrowserMode()) return;
         const intercept = (updates) => {
-          updates.check = async () => {
+          const ask = updates.check;
+          updates.check = async (options) => {
+            if (fixture.live) return ask(options);
             if (!fixture.announcement) return null;
             fixture.delivered += 1;
             return {

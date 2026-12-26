@@ -53,7 +53,7 @@ pub fn boxes(
 ) -> Vec<TextBox> {
     let mask = dilate(probability, width, height);
     let mut found = Vec::new();
-    for (x0, y0, x1, y1) in components(&mask, width, height)
+    for (x0, y0, x1, y1) in components(mask, width, height)
         .into_iter()
         .take(MAX_CANDIDATES)
     {
@@ -103,15 +103,19 @@ fn dilate(probability: &[f32], width: usize, height: usize) -> Vec<bool> {
 }
 
 /// Inclusive bounding boxes of 8-connected foreground regions, in scan order.
-fn components(mask: &[bool], width: usize, height: usize) -> Vec<(usize, usize, usize, usize)> {
-    let mut seen = vec![false; mask.len()];
+fn components(
+    mut mask: Vec<bool>,
+    width: usize,
+    height: usize,
+) -> Vec<(usize, usize, usize, usize)> {
+    // Clearing on insertion visits each pixel once, even if several neighbours reach it.
     let mut regions = Vec::new();
     let mut stack = Vec::new();
     for start in 0..mask.len() {
-        if !mask[start] || seen[start] {
+        if !mask[start] {
             continue;
         }
-        seen[start] = true;
+        mask[start] = false;
         stack.push(start);
         let (mut x0, mut y0) = (start % width, start / width);
         let (mut x1, mut y1) = (x0, y0);
@@ -121,8 +125,8 @@ fn components(mask: &[bool], width: usize, height: usize) -> Vec<(usize, usize, 
             for ny in y.saturating_sub(1)..=(y + 1).min(height - 1) {
                 for nx in x.saturating_sub(1)..=(x + 1).min(width - 1) {
                     let next = ny * width + nx;
-                    if mask[next] && !seen[next] {
-                        seen[next] = true;
+                    if mask[next] {
+                        mask[next] = false;
                         stack.push(next);
                     }
                 }
@@ -173,6 +177,19 @@ mod tests {
             }
         }
         probability
+    }
+
+    #[test]
+    fn components_keep_diagonal_connections_and_scan_order() {
+        let mask = [
+            [true, true, false, false, true],
+            [true, true, false, false, true],
+            [false, false, true, false, false],
+        ];
+        assert_eq!(
+            components(mask.concat(), 5, 3),
+            vec![(0, 0, 2, 2), (4, 0, 4, 1)]
+        );
     }
 
     #[test]

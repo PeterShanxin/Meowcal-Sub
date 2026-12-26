@@ -1,0 +1,2304 @@
+{
+  "id": "trouble",
+  "title": {
+    "en": "Something goes wrong",
+    "zh": "出错和反馈"
+  },
+  "description": {
+    "en": "From the first sign of a problem to feedback that the maintainers can read.",
+    "zh": "从发现不对劲，到把反馈发给维护者。"
+  },
+  "start": "watching",
+  "goal": "sent",
+  "stages": [
+    {
+      "id": "watch",
+      "title": {
+        "en": "While watching",
+        "zh": "正在看"
+      }
+    },
+    {
+      "id": "repair",
+      "title": {
+        "en": "Check and repair",
+        "zh": "检查和修复"
+      }
+    },
+    {
+      "id": "start",
+      "title": {
+        "en": "Trying again",
+        "zh": "再试一次"
+      }
+    },
+    {
+      "id": "feedback",
+      "title": {
+        "en": "Write feedback",
+        "zh": "写反馈"
+      }
+    },
+    {
+      "id": "after",
+      "title": {
+        "en": "After sending",
+        "zh": "发出之后"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "watching",
+      "stage": "watch",
+      "title": {
+        "en": "Translated subtitles",
+        "zh": "译文正常"
+      },
+      "note": {
+        "en": "Everything works. The controls fade after a few seconds.",
+        "zh": "一切正常。几秒后控制按钮会自己淡出。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/subtitle-plate.ts"]
+    },
+    {
+      "id": "line-missing",
+      "stage": "watch",
+      "title": {
+        "en": "A line is not translated",
+        "zh": "有一句没翻出来"
+      },
+      "note": {
+        "en": "After one second of recovery, the island shows “Translation engine is recovering…” until the engine is ready or recovery fails.",
+        "zh": "恢复持续一秒后，翻译岛会显示「翻译引擎正在恢复…」，直至恢复成功或失败。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-recovery.ts", "src-tauri/src/pipeline_status.rs"]
+    },
+    {
+      "id": "engine-stopped",
+      "stage": "watch",
+      "title": {
+        "en": "The engine does not come back",
+        "zh": "引擎没能恢复"
+      },
+      "note": {
+        "en": "The app tries again after 30, 60 and 120 seconds, then every 5 minutes, while there are subtitles. The notice clears when the engine is ready or a translation arrives. Home still says “Subtitles are live” and has no Report error.",
+        "zh": "只要还有字幕，应用会在 30 秒、60 秒、120 秒后再试，之后每 5 分钟试一次。翻译引擎就绪或收到译文后，提示消失。首页仍然写着「字幕翻译已开启」，也没有「报告错误」。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src-tauri/src/core_client_recovery.rs"]
+    },
+    {
+      "id": "exit-failed",
+      "stage": "watch",
+      "title": {
+        "en": "Leaving does not work",
+        "zh": "退不出去"
+      },
+      "note": {
+        "en": "The screen capture has not stopped yet. The button stays, and the user can press it again.",
+        "zh": "屏幕捕获还没停下来。按钮还在，可以再点一次。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src-tauri/src/session_lifecycle.rs"]
+    },
+    {
+      "id": "nothing-read",
+      "stage": "watch",
+      "title": {
+        "en": "The subtitle is not read",
+        "zh": "字幕读不出来"
+      },
+      "note": {
+        "en": "Also shown after the start, until the first line is translated. The message is the same for a box in the wrong place, a protected video that comes out black, and a wrong original language.",
+        "zh": "刚开始、还没翻出第一句时也是这样。框错了地方、受保护的视频截出来是黑的、原字幕语言选错，提示都是这一句。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src-tauri/src/subtitle_activity.rs"]
+    },
+    {
+      "id": "fix-language",
+      "stage": "watch",
+      "title": {
+        "en": "Changing the languages on the spot",
+        "zh": "当场换语言"
+      },
+      "note": {
+        "en": "A click on the language pair opens the picker. The change applies at once and is kept for the next time.",
+        "zh": "点翻译岛上的语言对就能打开。换了马上生效，下次也记得。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/island-language-picker.ts"]
+    },
+    {
+      "id": "slow",
+      "stage": "watch",
+      "title": {
+        "en": "Translation is slow",
+        "zh": "翻译变慢"
+      },
+      "note": {
+        "en": "Shown when two of the last five lines took 5 seconds or more. If less than 4 GB of memory was free when the engine started, it runs on the processor, which is slower. The island shows “Running on CPU”, but not why.",
+        "zh": "最近五句里有两句用了 5 秒以上就会出现。引擎启动时空闲内存不到 4 GB，就会改用处理器，速度更慢。翻译岛上会写「CPU 运行」，但不说原因。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/translation-island.ts", "core/src/engine_gpu_gate.rs"]
+    },
+    {
+      "id": "capture-compat",
+      "stage": "watch",
+      "title": {
+        "en": "Compatibility capture",
+        "zh": "兼容捕获模式"
+      },
+      "note": {
+        "en": "The normal capture failed, so the app uses an older one. Translation goes on. Only Home says so.",
+        "zh": "正常的捕获方式失败，应用换成旧方式，翻译继续。只有首页会说。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/pipeline_capture.rs", "src/ui/error-copy.ts"]
+    },
+    {
+      "id": "capture-failed",
+      "stage": "watch",
+      "title": {
+        "en": "The screen cannot be captured",
+        "zh": "截不到屏幕"
+      },
+      "note": {
+        "en": "The app keeps trying. When a capture works again, the message goes away by itself.",
+        "zh": "应用会一直重试。只要重新截到画面，提示就自己消失。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src-tauri/src/pipeline_capture.rs"]
+    },
+    {
+      "id": "capture-toast",
+      "stage": "watch",
+      "title": {
+        "en": "The same failure on Home",
+        "zh": "首页上的同一个错误"
+      },
+      "note": {
+        "en": "Home has the support code and Report error. The island has neither. The technical text is always in English.",
+        "zh": "首页有支持代码和「报告错误」，翻译岛上都没有。技术详情始终是英文。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-app.ts", "src/ui/session-status-controller.ts"]
+    },
+    {
+      "id": "reader-fallback",
+      "stage": "watch",
+      "title": {
+        "en": "Reading with Windows OCR",
+        "zh": "改用 Windows OCR"
+      },
+      "note": {
+        "en": "The downloaded reader is damaged or missing, so the app uses the next one. Translation goes on. Only Home says so.",
+        "zh": "下载的识别器损坏或缺失，应用换用下一个，翻译继续。只有首页会说。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src-tauri/src/ocr/reader.rs"]
+    },
+    {
+      "id": "reader-stopped",
+      "stage": "watch",
+      "title": {
+        "en": "The reader stops answering",
+        "zh": "识别器没有反应"
+      },
+      "note": {
+        "en": "Shown after three failed reads in a row, when no other reader is left. The words are the same as for a failed capture, only the button is different. Home says that text recognition is not responding, and has Stop and repair.",
+        "zh": "连续三次读不出，又没有别的识别器可换时出现。文字和截不到屏幕时一样，只有按钮不同。首页会写「文字识别没有响应」，还有「停止并修复」。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src-tauri/src/pipeline_status.rs"]
+    },
+    {
+      "id": "display-changed",
+      "stage": "watch",
+      "title": {
+        "en": "The screen setup changed",
+        "zh": "显示器变了"
+      },
+      "note": {
+        "en": "A screen was unplugged, or its size or scaling changed. Translation stops. A message over the video offers Select area for 10 seconds. Home stays where it was and gives the reason in the app’s language.",
+        "zh": "拔掉了显示器，或者改了分辨率、缩放。翻译停止。视频上方的提示会显示 10 秒，可以点「选择区域」。首页不会自己跳到前面，会用界面语言说明原因。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/display_session.rs", "src/ui/display-controller.ts"]
+    },
+    {
+      "id": "session-ended",
+      "stage": "watch",
+      "title": {
+        "en": "Translation stopped by itself",
+        "zh": "翻译自己停了"
+      },
+      "note": {
+        "en": "The translation task ended with an error of its own. The island says that translation is interrupted, and offers Exit to Home.",
+        "zh": "翻译任务自己出错退出。翻译岛上写「翻译已中断」，可以点「退出并返回首页」。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/pipeline_status.rs", "src/ui/session-status-controller.ts"]
+    },
+    {
+      "id": "repair-running",
+      "stage": "repair",
+      "title": {
+        "en": "The check runs",
+        "zh": "正在检查"
+      },
+      "note": {
+        "en": "Opens by itself and starts at once. It checks the files, the acceleration, a test translation and the reader. Close hides the window, and the check goes on.",
+        "zh": "窗口自动打开并马上开始，依次检查文件、加速组件、试译和文字识别。点「关闭」只是收起窗口，检查会继续。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts", "src/ui/repair-progress.ts"]
+    },
+    {
+      "id": "repair-fine",
+      "stage": "repair",
+      "title": {
+        "en": "Everything is fine",
+        "zh": "一切正常"
+      },
+      "note": {
+        "en": "Hardware acceleration is optional. Without it, the check still counts as complete.",
+        "zh": "硬件加速是可选的，没装也算检查完成。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts"]
+    },
+    {
+      "id": "repair-fixed",
+      "stage": "repair",
+      "title": {
+        "en": "Repaired",
+        "zh": "修好了"
+      },
+      "note": {
+        "en": "The app restored files from this PC, downloaded them after the user agreed, or restarted the engine. The window does not say which.",
+        "zh": "可能是用本机的备份恢复了文件，可能是刚才同意下载的文件装好了，也可能只是重启了引擎。窗口不会说是哪一种。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts", "core/src/check_repair.rs"]
+    },
+    {
+      "id": "repair-accel",
+      "stage": "repair",
+      "title": {
+        "en": "Acceleration can be installed",
+        "zh": "可以装加速组件"
+      },
+      "note": {
+        "en": "Only on some Snapdragon PCs. Translation works without it.",
+        "zh": "只有部分骁龙电脑会出现。不装也能翻译。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts"]
+    },
+    {
+      "id": "repair-download",
+      "stage": "repair",
+      "title": {
+        "en": "Files must be downloaded",
+        "zh": "需要下载文件"
+      },
+      "note": {
+        "en": "The model or the engine is missing or damaged, and this PC has no good copy. The page does not say how large the download is.",
+        "zh": "模型或引擎缺失、损坏，本机又没有好的备份。页面没说要下载多大。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts", "core/src/check_repair.rs"]
+    },
+    {
+      "id": "repair-downloading",
+      "stage": "repair",
+      "title": {
+        "en": "Downloading the files",
+        "zh": "正在下载"
+      },
+      "note": {
+        "en": "There is no cancel button. Close hides the window, and the download goes on.",
+        "zh": "没有取消按钮。点「关闭」只是收起窗口，下载会继续。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-progress.ts"]
+    },
+    {
+      "id": "repair-download-failed",
+      "stage": "repair",
+      "title": {
+        "en": "The download fails",
+        "zh": "下载失败"
+      },
+      "note": {
+        "en": "The text names the download sources. Retry download continues from the part that has already arrived.",
+        "zh": "提示会列出失败的下载源。点「重试下载」会从已下载的部分继续。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts"]
+    },
+    {
+      "id": "repair-language",
+      "stage": "repair",
+      "title": {
+        "en": "Windows needs a language",
+        "zh": "缺 Windows 语言包"
+      },
+      "note": {
+        "en": "Only when Windows OCR reads the subtitles. Windows asks for permission first.",
+        "zh": "只有用 Windows OCR 识别时才会出现。安装前 Windows 会先要权限。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts", "src-tauri/src/ocr_language_packs.rs"]
+    },
+    {
+      "id": "repair-language-failed",
+      "stage": "repair",
+      "title": {
+        "en": "The language is not installed",
+        "zh": "语言包没装上"
+      },
+      "note": {
+        "en": "The user said No to Windows, or closed the installer. Some installs also need a restart of Windows first. The message then says so.",
+        "zh": "用户在 Windows 弹窗里点了「否」，或者关掉了安装窗口。有时要先重启 Windows，提示会写明。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts", "src/ui/recognition.ts"]
+    },
+    {
+      "id": "repair-problem",
+      "stage": "repair",
+      "title": {
+        "en": "A problem remains",
+        "zh": "问题还在"
+      },
+      "note": {
+        "en": "The files are fine, but the engine still does not start. The line above the list says what to do: restart the PC and check again. Report this problem opens the feedback form with the diagnostics, and nothing is sent before the user sends it.",
+        "zh": "文件没问题，引擎还是启动不了。列表上方给出下一步：重启电脑后再次检查。「报告问题」会打开反馈表单，带上诊断信息，用户自己点发送才会发出去。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts", "core/src/check_repair.rs"]
+    },
+    {
+      "id": "repair-details",
+      "stage": "repair",
+      "title": {
+        "en": "Technical details opened",
+        "zh": "展开技术详情"
+      },
+      "note": {
+        "en": "The exact error, in English. There is no copy button here.",
+        "zh": "这里写着具体的错误，是英文。没有复制按钮。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-dialog.ts"]
+    },
+    {
+      "id": "repair-busy",
+      "stage": "repair",
+      "title": {
+        "en": "Another copy uses the engine",
+        "zh": "另一个妙影占用了引擎"
+      },
+      "note": {
+        "en": "The installed and the portable version can be open together, and they share the engine. While the other one uses it, the files cannot be replaced. The check waits 10 seconds, then says to close the other app.",
+        "zh": "安装版和便携版可以同时开着，共用一个引擎。另一个还在用引擎时，文件无法替换。检查等待 10 秒后，会提示先关闭另一个应用。"
+      },
+      "shot": "app",
+      "code": ["core/src/storage.rs", "src/ui/repair-dialog.ts"]
+    },
+    {
+      "id": "repair-no-core",
+      "stage": "repair",
+      "title": {
+        "en": "The app’s own engine file is gone",
+        "zh": "应用自带的内核不见了"
+      },
+      "note": {
+        "en": "For example, an antivirus removed it. A check cannot bring it back, so the window says to install the app again and has no Try again.",
+        "zh": "比如被杀毒软件删了。检查无法恢复它，所以窗口提示重新安装，不再显示「重试」。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/check_repair.rs", "src-tauri/src/core_client_config.rs"]
+    },
+    {
+      "id": "home-again",
+      "stage": "start",
+      "title": {
+        "en": "Home looks normal",
+        "zh": "首页看起来正常"
+      },
+      "note": {
+        "en": "Home checks only that the engine’s files are there. It does not say that the last check failed.",
+        "zh": "首页只看引擎文件在不在，不会提刚才的检查没通过。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src-tauri/src/engine_status.rs"]
+    },
+    {
+      "id": "settings-engine",
+      "stage": "start",
+      "title": {
+        "en": "Check & Repair in Settings",
+        "zh": "设置里的「检查与修复」"
+      },
+      "note": {
+        "en": "The same check can be started here at any time when nothing is being translated.",
+        "zh": "只要没在翻译，随时可以在这里再检查一次。"
+      },
+      "shot": "app",
+      "code": ["src/ui/engine-settings-view.ts"]
+    },
+    {
+      "id": "home-needs-repair",
+      "stage": "start",
+      "title": {
+        "en": "Engine files are missing",
+        "zh": "引擎文件不见了"
+      },
+      "note": {
+        "en": "The model or the engine was deleted. Settings are kept. Report error is under the main button.",
+        "zh": "模型或引擎被删掉了，设置还在。主按钮下面有「报告错误」。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src/ui/home-view.ts"]
+    },
+    {
+      "id": "home-no-core",
+      "stage": "start",
+      "title": {
+        "en": "The app’s own engine file is gone",
+        "zh": "应用自带的内核不见了"
+      },
+      "note": {
+        "en": "The page is the same, but the two language fields show codes such as ja-JP and cannot be opened. No text says that the app must be installed again.",
+        "zh": "页面一样，只是两个语言框变成 ja-JP 这样的代码，也点不开。没有文字说明要重新安装妙影。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/core_client_config.rs", "src/ui/home-view.ts"]
+    },
+    {
+      "id": "settings-unreadable",
+      "stage": "start",
+      "title": {
+        "en": "Settings cannot be read",
+        "zh": "读不到设置"
+      },
+      "note": {
+        "en": "The app did not get its settings within 5 seconds. Until they are read, translation cannot start. The two languages shown are the defaults, not the user’s own.",
+        "zh": "5 秒内没读到设置。读到之前不能开始翻译。这时显示的两种语言是默认值，不是用户自己选的。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-app.ts", "src-tauri/src/startup_gate.rs"]
+    },
+    {
+      "id": "settings-restored",
+      "stage": "start",
+      "title": {
+        "en": "A damaged settings file is replaced",
+        "zh": "设置文件坏了，自动换回备份"
+      },
+      "note": {
+        "en": "The app puts back its last good copy and keeps the damaged file beside it. If there is no good copy, the settings return to their defaults. Home says once what happened and offers to show the damaged file.",
+        "zh": "应用换回最近一份好的备份，坏文件留在旁边。没有好的备份，就全部恢复默认。首页会提示一次，并可查看损坏文件。"
+      },
+      "code": ["src-tauri/src/config_store.rs", "src/ui/settings-recovery.ts"]
+    },
+    {
+      "id": "settings-unsaved",
+      "stage": "start",
+      "title": {
+        "en": "A change is not saved",
+        "zh": "改动没保存"
+      },
+      "note": {
+        "en": "The message names the change. The new value is in use now, and translation starts with it, but it can be gone after the app closes. If the settings file was locked when the app started, only opening the app again helps.",
+        "zh": "提示会列出未保存的设置。新值立即生效，翻译可以正常开始，但关闭应用后可能恢复原设置。如果启动时设置文件正被占用，需要重启应用。"
+      },
+      "shot": "app",
+      "code": ["src/ui/settings-writer.ts", "src-tauri/src/config_save.rs"]
+    },
+    {
+      "id": "setup-failed",
+      "stage": "start",
+      "title": {
+        "en": "Setup stops, details copied",
+        "zh": "重新设置失败，已复制详情"
+      },
+      "note": {
+        "en": "Setup is the only place with Copy details. The copy holds the code and the exact error, ready to paste into feedback.",
+        "zh": "只有设置向导里有「复制详情」。复制的内容有代码和具体错误，可以粘到反馈里。"
+      },
+      "shot": "app",
+      "code": ["src/ui/setup-steps.ts", "src/ui/setup-failure.ts"]
+    },
+    {
+      "id": "start-failed",
+      "stage": "start",
+      "title": {
+        "en": "Translation cannot start",
+        "zh": "翻译启动失败"
+      },
+      "note": {
+        "en": "The island explains that the engine failed to start or took too long. Check & Repair opens the check on Home.",
+        "zh": "翻译岛提示翻译引擎启动失败或超时。点击「检查与修复」即可返回首页开始检查。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src/ui/repair-next-step.ts"]
+    },
+    {
+      "id": "start-damaged",
+      "stage": "start",
+      "title": {
+        "en": "The engine’s files are damaged",
+        "zh": "引擎文件损坏"
+      },
+      "note": {
+        "en": "The island identifies missing or damaged engine files and offers Check & Repair.",
+        "zh": "翻译岛提示引擎文件缺失或损坏，并提供「检查与修复」。"
+      },
+      "shot": "app",
+      "code": ["src/scripts/overlay-island.js", "src/ui/repair-next-step.ts"]
+    },
+    {
+      "id": "start-reader",
+      "stage": "start",
+      "title": {
+        "en": "The reader cannot start",
+        "zh": "识别器启动失败"
+      },
+      "note": {
+        "en": "The reader could not start. Check & Repair checks text recognition on Home.",
+        "zh": "识别器启动失败。点击「检查与修复」即可在首页检查文字识别功能。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-next-step.ts", "src-tauri/src/session_languages.rs"]
+    },
+    {
+      "id": "start-pack",
+      "stage": "start",
+      "title": {
+        "en": "The downloaded reader is damaged",
+        "zh": "下载的识别器损坏"
+      },
+      "note": {
+        "en": "Download reader again is available on the island and on Home. It replaces the damaged reader.",
+        "zh": "在翻译岛或首页点击「重新下载识别器」，即可替换损坏的识别器。"
+      },
+      "shot": "app",
+      "code": ["src/ui/repair-next-step.ts", "src/ui/recognition.ts"]
+    },
+    {
+      "id": "home-start-error",
+      "stage": "start",
+      "title": {
+        "en": "The same error on Home",
+        "zh": "首页上的同一个错误"
+      },
+      "note": {
+        "en": "Home offers the same action and a way to report the error, even when the island does not fit on screen.",
+        "zh": "首页提供相同的操作和「报告错误」入口。即使屏幕没有足够空间显示翻译岛，仍可在首页处理。"
+      },
+      "shot": "app",
+      "code": ["src/ui/meowcal-app.ts", "src/ui/translation-preparation.ts"]
+    },
+    {
+      "id": "home-after",
+      "stage": "start",
+      "title": {
+        "en": "Home keeps the start failure",
+        "zh": "首页保留启动失败提示"
+      },
+      "note": {
+        "en": "Home keeps the message and action until a start or repair succeeds or you dismiss the message.",
+        "zh": "首页保留失败提示和操作按钮，直至翻译启动成功、修复成功或手动关闭提示。"
+      },
+      "shot": "app",
+      "code": ["src/ui/session-status-controller.ts", "src/ui/meowcal-app.ts"]
+    },
+    {
+      "id": "settings-about",
+      "stage": "start",
+      "title": {
+        "en": "Send feedback in Settings",
+        "zh": "设置里的「发送反馈」"
+      },
+      "note": {
+        "en": "At the bottom of About. The Help page has guides only, and the island and the tray have no feedback.",
+        "zh": "在「关于」页的底部。「帮助」页只有功能介绍，翻译岛和托盘都没有反馈入口。"
+      },
+      "shot": "app",
+      "code": ["src/ui/about-view.ts"]
+    },
+    {
+      "id": "feedback-open",
+      "stage": "feedback",
+      "title": {
+        "en": "The feedback form",
+        "zh": "反馈窗口"
+      },
+      "note": {
+        "en": "The left side is for writing. The right side shows what the public will see on GitHub. There is no private report.",
+        "zh": "左边写，右边是 GitHub 上公开的样子。没有不公开的反馈方式。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-dialog.ts", "src/ui/feedback-editor.ts"]
+    },
+    {
+      "id": "feedback-error",
+      "stage": "feedback",
+      "title": {
+        "en": "Opened with Report error",
+        "zh": "从「报告错误」打开"
+      },
+      "note": {
+        "en": "The type is already chosen, and the records belong to the moment of the error. The user still writes the title and the text.",
+        "zh": "类型已经选好，诊断资料取自出错的那一刻。标题和正文还是要自己写。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-draft.ts", "src/ui/meowcal-app.ts"]
+    },
+    {
+      "id": "feedback-narrow",
+      "stage": "feedback",
+      "title": {
+        "en": "In a small window",
+        "zh": "窗口很小时"
+      },
+      "note": {
+        "en": "Writing and the public view take turns. Two buttons switch between them.",
+        "zh": "编写和公开预览轮流显示，用上面两个按钮切换。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-review.ts"]
+    },
+    {
+      "id": "feedback-history",
+      "stage": "feedback",
+      "title": {
+        "en": "My feedback",
+        "zh": "我的反馈"
+      },
+      "note": {
+        "en": "Up to 100 reports sent from this PC. Remove from list does not touch the issue on GitHub.",
+        "zh": "最多保留从这台电脑发出的 100 条。「从列表移除」不影响 GitHub 上的工单。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-history.ts"]
+    },
+    {
+      "id": "history-failed",
+      "stage": "feedback",
+      "title": {
+        "en": "My feedback cannot be read",
+        "zh": "我的反馈读不出来"
+      },
+      "note": {
+        "en": "The list’s file is damaged or locked. Sending still works, but new reports are not added to the list.",
+        "zh": "列表文件坏了或被占用。照样可以发送反馈，只是新发的也记不进列表。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-history.ts", "src-tauri/src/feedback/history.rs"]
+    },
+    {
+      "id": "feedback-written",
+      "stage": "feedback",
+      "title": {
+        "en": "Type, title and text",
+        "zh": "选类型，写标题和正文"
+      },
+      "note": {
+        "en": "The public view changes while the user types. The app version and the Windows version are added unless the user clears the box.",
+        "zh": "边写边更新右边的公开预览。默认会附上应用和 Windows 版本，可以取消勾选。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-editor.ts", "src/ui/feedback-review.ts"]
+    },
+    {
+      "id": "feedback-format",
+      "stage": "feedback",
+      "title": {
+        "en": "Formatting the text",
+        "zh": "给文字加格式"
+      },
+      "note": {
+        "en": "Nine buttons write Markdown. Ctrl+B, Ctrl+I and Ctrl+K also work.",
+        "zh": "九个按钮都是插入 Markdown。也可以按 Ctrl+B、Ctrl+I、Ctrl+K。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-editor.ts", "src/ui/feedback-markdown.ts"]
+    },
+    {
+      "id": "feedback-screenshot",
+      "stage": "feedback",
+      "title": {
+        "en": "A picture in the text",
+        "zh": "正文里放截图"
+      },
+      "note": {
+        "en": "A pasted picture is public. The app shrinks it to 1440 pixels and removes hidden data such as the place and time.",
+        "zh": "粘贴进正文的图片是公开的。应用会缩小到 1440 像素以内，并去掉位置、时间等隐藏信息。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-files.ts", "src/ui/feedback-review.ts"]
+    },
+    {
+      "id": "feedback-invalid",
+      "stage": "feedback",
+      "title": {
+        "en": "Something is missing",
+        "zh": "有一项没填"
+      },
+      "note": {
+        "en": "The cursor goes to the empty field, and a small bubble names the problem. It checks the type, then the title, then the text. The text can have 10,000 characters.",
+        "zh": "光标会跳到没填的那一栏，旁边弹出小气泡说明原因。依次检查类型、标题、正文。正文最多 10,000 字。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-dialog.ts"]
+    },
+    {
+      "id": "draft-lost",
+      "stage": "feedback",
+      "title": {
+        "en": "Closed before sending",
+        "zh": "没发就关了窗口"
+      },
+      "note": {
+        "en": "The × and Esc close the form without a question. The text and the files are gone.",
+        "zh": "点 × 或按 Esc 会直接关掉，不会多问一句。写好的内容和附件都没了。"
+      },
+      "code": ["src/ui/feedback-dialog.ts"]
+    },
+    {
+      "id": "draft-recovery",
+      "stage": "feedback",
+      "title": {
+        "en": "The draft comes back (coming in #656)",
+        "zh": "草稿会恢复（#656 将加入）"
+      },
+      "note": {
+        "en": "Today the form always opens empty. With #656 the title, the text and the files come back, also after a restart, but the chosen diagnostics do not. An unsent draft stays for 7 days after the last change, or until the user clicks Discard draft.",
+        "zh": "现在再打开总是空的。#656 之后，标题、正文和附件都会恢复，重启应用也一样，诊断资料要重新勾选。没发的草稿从最后一次修改起保留 7 天，也可以点「丢弃草稿」。"
+      },
+      "code": ["src/ui/feedback-dialog.ts"]
+    },
+    {
+      "id": "feedback-materials",
+      "stage": "feedback",
+      "title": {
+        "en": "What the app adds",
+        "zh": "应用附上的资料"
+      },
+      "note": {
+        "en": "Only Runtime diagnostics is ticked in advance: versions, reader, speed and error counts. The user can read every item here. All of them are encrypted, and only maintainers can open them.",
+        "zh": "只有「运行环境诊断」默认勾选，里面是版本、识别器、耗时和错误次数。每一项都能在这里看到原文，全部加密，只有维护者能打开。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-materials.ts", "src/ui/feedback-runtime.ts"]
+    },
+    {
+      "id": "materials-verbose",
+      "stage": "feedback",
+      "title": {
+        "en": "With Verbose logs",
+        "zh": "开了详细日志时"
+      },
+      "note": {
+        "en": "The captured picture, the recognized text and the translation can be added too. None of them is ticked in advance.",
+        "zh": "还能附上捕获的画面、识别出的文字和译文，默认都不勾选。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-materials.ts", "src-tauri/src/feedback.rs"]
+    },
+    {
+      "id": "settings-logs",
+      "stage": "feedback",
+      "title": {
+        "en": "Log level",
+        "zh": "日志级别"
+      },
+      "note": {
+        "en": "The user must turn on Verbose and make the problem happen again. The page does not show where the logs folder is.",
+        "zh": "要先改成「详细」，再重现一次问题。页面没有写日志放在哪个文件夹。"
+      },
+      "shot": "app",
+      "code": ["src/ui/logging-view.ts"]
+    },
+    {
+      "id": "trouble-file-picker",
+      "stage": "feedback",
+      "title": {
+        "en": "Choosing a file",
+        "zh": "选文件"
+      },
+      "note": {
+        "en": "One file at a time. Files can also be dropped on the form.",
+        "zh": "一次选一个。也可以直接把文件拖进窗口。"
+      },
+      "shot": "mockup",
+      "code": ["src-tauri/src/feedback/attachment.rs"]
+    },
+    {
+      "id": "file-added",
+      "stage": "feedback",
+      "title": {
+        "en": "A file is attached",
+        "zh": "附件加好了"
+      },
+      "note": {
+        "en": "Every file starts encrypted. The public view shows only how many encrypted items there are.",
+        "zh": "附件默认都是加密的。公开预览里只写加密内容有几项。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-attachments.ts"]
+    },
+    {
+      "id": "file-public",
+      "stage": "feedback",
+      "title": {
+        "en": "The file is made public",
+        "zh": "把附件设为公开"
+      },
+      "note": {
+        "en": "Anyone can then download it. Its name and size appear in the public view.",
+        "zh": "这样任何人都能下载。公开预览里会出现文件名和大小。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-attachments.ts", "src/ui/feedback-review.ts"]
+    },
+    {
+      "id": "file-too-large",
+      "stage": "feedback",
+      "title": {
+        "en": "The file is too large",
+        "zh": "文件太大"
+      },
+      "note": {
+        "en": "All encrypted files together can have 16 MiB. A public file can have 10 MiB, and all public files together 20 MiB. The file is not added, and the message does not name it.",
+        "zh": "加密附件合计最多 16 MiB。公开文件每个最多 10 MiB，合计最多 20 MiB。文件没有加进去，提示里也没写是哪一个。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-files.ts"]
+    },
+    {
+      "id": "file-too-many",
+      "stage": "feedback",
+      "title": {
+        "en": "Too many public files",
+        "zh": "公开文件太多"
+      },
+      "note": {
+        "en": "Eight at most, with the pictures in the text. The ninth stays encrypted.",
+        "zh": "最多 8 个，正文里的截图也算。第 9 个保持加密。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-files.ts"]
+    },
+    {
+      "id": "file-bad-image",
+      "stage": "feedback",
+      "title": {
+        "en": "The picture cannot be public",
+        "zh": "图片不能公开"
+      },
+      "note": {
+        "en": "The app cannot open this picture file. It stays attached and encrypted. Files that are not pictures can be public whatever their type.",
+        "zh": "应用打不开这个图片文件，它会继续以加密附件保留。不是图片的文件，什么类型都能公开。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-files.ts"]
+    },
+    {
+      "id": "feedback-confirm",
+      "stage": "feedback",
+      "title": {
+        "en": "One last check",
+        "zh": "发布前确认"
+      },
+      "note": {
+        "en": "It repeats what becomes public, and how many items are encrypted. Ctrl+Enter also posts.",
+        "zh": "再说一遍哪些会公开、加密的有几项。按 Ctrl+Enter 也能发布。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-review.ts"]
+    },
+    {
+      "id": "feedback-posting",
+      "stage": "feedback",
+      "title": {
+        "en": "Posting",
+        "zh": "正在发布"
+      },
+      "note": {
+        "en": "The app encrypts the items and uploads everything. Until there is an answer, Cancel and × do not work. Without an answer it gives up after about 40 seconds, or later when the files are large.",
+        "zh": "应用先加密，再上传。没有结果之前，「取消」和 × 都点不了。一直没有答复，大约 40 秒后放弃，附件大就等得更久。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-review.ts", "src-tauri/src/feedback_send.rs"]
+    },
+    {
+      "id": "send-unconfirmed",
+      "stage": "feedback",
+      "title": {
+        "en": "No confirmation",
+        "zh": "没收到回执"
+      },
+      "note": {
+        "en": "The text is the same without a network, with a server fault, and when only the answer was lost. Posting the same report again does not make a second issue. After any change in the form, it can.",
+        "zh": "断网、服务器出错、只是回执丢了，提示都一样。原样再发一次不会重复。只要改过窗口里任何一项，再发就可能变成两条。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-dialog.ts", "src-tauri/src/feedback_send.rs"]
+    },
+    {
+      "id": "retry-coming",
+      "stage": "feedback",
+      "title": {
+        "en": "Automatic retry (coming in #644)",
+        "zh": "自动重试（#644 将加入）"
+      },
+      "note": {
+        "en": "Today the app tries once, and the user presses Post again. With #644 it tries up to four times by itself and has a Stop button. It also says that trying again will not post twice.",
+        "zh": "现在只试一次，要用户自己再点「发布」。#644 之后会自动试最多四次，可以点「停止」，还会写明重试不会重复发布。"
+      },
+      "code": ["src/ui/feedback-dialog.ts"]
+    },
+    {
+      "id": "send-limited",
+      "stage": "feedback",
+      "title": {
+        "en": "The service says no",
+        "zh": "服务器拒收"
+      },
+      "note": {
+        "en": "More than six tries in a minute from one network, or more than 120 new reports from everyone that day. If the service finds the report itself invalid, the text says only that it could not be sent.",
+        "zh": "同一个网络一分钟内发了超过六次，或者当天所有人的新反馈超过 120 条。如果是反馈内容不合格，就只写「反馈发送失败」，不说原因。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-files.ts", "src-tauri/src/feedback_send.rs"]
+    },
+    {
+      "id": "send-expired",
+      "stage": "feedback",
+      "title": {
+        "en": "An earlier upload is too old",
+        "zh": "之前上传的已过期"
+      },
+      "note": {
+        "en": "Only when a try failed and the form stayed open for a long time: more than a day with public files, 30 days without them. Post works again right away.",
+        "zh": "发布失败后，窗口又一直开着才会这样：有公开附件时超过一天，没有时要 30 天。再点一次「发布」就行。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-dialog.ts", "src/ui/feedback-files.ts"]
+    },
+    {
+      "id": "sent",
+      "stage": "after",
+      "title": {
+        "en": "Feedback sent",
+        "zh": "反馈发出去了"
+      },
+      "note": {
+        "en": "The number is the public issue on GitHub. The user follows the answer there. The form keeps what was sent, but nothing can be changed.",
+        "zh": "编号就是 GitHub 上的公开工单，后续回复都在那里看。窗口里保留发出的内容，不能再改。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-review.ts"]
+    },
+    {
+      "id": "issue-page",
+      "stage": "after",
+      "title": {
+        "en": "The issue on GitHub",
+        "zh": "GitHub 上的工单"
+      },
+      "note": {
+        "en": "Opens in the browser. Anyone can read the title, the text and the public files. Encrypted items are only a count. The service deletes all files 30 days after the issue is closed. The app does not tell the user about answers.",
+        "zh": "在浏览器里打开。标题、正文和公开文件谁都能看，加密内容只显示几项。工单关闭 30 天后，服务器会删掉所有文件。有人回复时，应用不会通知。"
+      },
+      "code": ["services/feedback/README.md", "services/feedback/retention.mjs"]
+    },
+    {
+      "id": "history-saved",
+      "stage": "after",
+      "title": {
+        "en": "Listed in My feedback",
+        "zh": "已记入我的反馈"
+      },
+      "note": {
+        "en": "The list keeps the number, the title, the type and the date. It does not keep the text, and it does not show whether the issue is solved.",
+        "zh": "列表里有编号、标题、类型和日期，不存正文，也看不出问题解决没有。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-history.ts"]
+    },
+    {
+      "id": "history-not-saved",
+      "stage": "after",
+      "title": {
+        "en": "Sent, but not listed",
+        "zh": "发出去了，但没记下来"
+      },
+      "note": {
+        "en": "The report is on GitHub. Only the list on this PC could not be written, so the user must keep the link.",
+        "zh": "反馈已经在 GitHub 上，只是本机的列表没写进去，链接要自己留好。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-review.ts", "src-tauri/src/feedback/history.rs"]
+    },
+    {
+      "id": "link-failed",
+      "stage": "after",
+      "title": {
+        "en": "The link does not open",
+        "zh": "链接打不开"
+      },
+      "note": {
+        "en": "Windows could not open a browser. Copy link still works.",
+        "zh": "Windows 没能打开浏览器。还可以点「复制链接」。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-dialog.ts"]
+    }
+  ],
+  "edges": [
+    {
+      "from": "watching",
+      "to": "line-missing",
+      "kind": "main",
+      "when": {
+        "en": "The engine closes while translating",
+        "zh": "翻译时引擎突然关了"
+      }
+    },
+    {
+      "from": "line-missing",
+      "to": "engine-stopped",
+      "kind": "main",
+      "when": {
+        "en": "Starting it again fails",
+        "zh": "重新启动也失败"
+      }
+    },
+    {
+      "from": "engine-stopped",
+      "to": "repair-running",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Exit and repair",
+        "zh": "点「退出并修复」"
+      }
+    },
+    {
+      "from": "repair-running",
+      "to": "repair-problem",
+      "kind": "main",
+      "when": {
+        "en": "The engine still does not start",
+        "zh": "引擎还是启动不了"
+      }
+    },
+    {
+      "from": "repair-problem",
+      "to": "home-again",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Close",
+        "zh": "点「关闭」"
+      }
+    },
+    {
+      "from": "home-again",
+      "to": "start-failed",
+      "kind": "main",
+      "when": {
+        "en": "Selects the subtitles and starts again",
+        "zh": "重新框字幕，再开始一次"
+      }
+    },
+    {
+      "from": "start-failed",
+      "to": "home-after",
+      "kind": "main",
+      "when": {
+        "en": "Closes Check & Repair without fixing the problem",
+        "zh": "问题尚未解决时关闭「检查与修复」"
+      }
+    },
+    {
+      "from": "home-after",
+      "to": "feedback-open",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Feedback in the title bar",
+        "zh": "点标题栏的「反馈」"
+      }
+    },
+    {
+      "from": "feedback-open",
+      "to": "feedback-written",
+      "kind": "main",
+      "when": {
+        "en": "Chooses a type and writes",
+        "zh": "选类型，写内容"
+      }
+    },
+    {
+      "from": "feedback-written",
+      "to": "feedback-materials",
+      "kind": "main",
+      "when": {
+        "en": "Opens Suggested diagnostics",
+        "zh": "点开「建议附上的诊断资料」"
+      }
+    },
+    {
+      "from": "feedback-materials",
+      "to": "feedback-confirm",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Post to GitHub",
+        "zh": "点「发布到 GitHub」"
+      }
+    },
+    {
+      "from": "feedback-confirm",
+      "to": "feedback-posting",
+      "kind": "main",
+      "when": {
+        "en": "Clicks Post",
+        "zh": "点「发布」"
+      }
+    },
+    {
+      "from": "feedback-posting",
+      "to": "sent",
+      "kind": "main",
+      "when": {
+        "en": "The service answers with a number",
+        "zh": "服务器返回编号"
+      }
+    },
+    {
+      "from": "watching",
+      "to": "nothing-read",
+      "kind": "problem",
+      "when": {
+        "en": "Nothing is read for 15 seconds",
+        "zh": "15 秒什么都没读到"
+      }
+    },
+    {
+      "from": "watching",
+      "to": "slow",
+      "kind": "problem",
+      "when": {
+        "en": "Lines take 5 seconds or more",
+        "zh": "一句要 5 秒以上"
+      }
+    },
+    {
+      "from": "watching",
+      "to": "capture-compat",
+      "kind": "problem",
+      "when": {
+        "en": "The normal screen capture fails",
+        "zh": "正常的截屏方式失败"
+      }
+    },
+    {
+      "from": "watching",
+      "to": "reader-fallback",
+      "kind": "problem",
+      "when": {
+        "en": "The downloaded reader fails",
+        "zh": "下载的识别器出问题"
+      }
+    },
+    {
+      "from": "watching",
+      "to": "display-changed",
+      "kind": "problem",
+      "when": {
+        "en": "A screen is unplugged or changed",
+        "zh": "拔掉或改动了显示器"
+      }
+    },
+    {
+      "from": "watching",
+      "to": "session-ended",
+      "kind": "problem",
+      "when": {
+        "en": "The translation task fails",
+        "zh": "翻译任务出错"
+      }
+    },
+    {
+      "from": "nothing-read",
+      "to": "fix-language",
+      "kind": "option",
+      "when": {
+        "en": "Clicks the language pair",
+        "zh": "点语言对"
+      }
+    },
+    {
+      "from": "capture-compat",
+      "to": "capture-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The older capture fails too",
+        "zh": "旧方式也失败"
+      }
+    },
+    {
+      "from": "capture-failed",
+      "to": "capture-toast",
+      "kind": "option",
+      "when": {
+        "en": "Opens the app window",
+        "zh": "打开妙影窗口"
+      }
+    },
+    {
+      "from": "reader-fallback",
+      "to": "reader-stopped",
+      "kind": "problem",
+      "when": {
+        "en": "The last reader fails too",
+        "zh": "最后一个识别器也失败"
+      }
+    },
+    {
+      "from": "engine-stopped",
+      "to": "exit-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The capture is still stopping",
+        "zh": "屏幕捕获还在停止"
+      }
+    },
+    {
+      "from": "line-missing",
+      "to": "watching",
+      "kind": "link",
+      "when": {
+        "en": "The engine is back",
+        "zh": "引擎恢复了"
+      }
+    },
+    {
+      "from": "engine-stopped",
+      "to": "watching",
+      "kind": "link",
+      "when": {
+        "en": "A later try works",
+        "zh": "之后某次重试成功"
+      }
+    },
+    {
+      "from": "exit-failed",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Exit and repair again",
+        "zh": "再点一次「退出并修复」"
+      }
+    },
+    {
+      "from": "fix-language",
+      "to": "watching",
+      "kind": "link",
+      "when": {
+        "en": "Picks the right language",
+        "zh": "换成正确的语言"
+      }
+    },
+    {
+      "from": "slow",
+      "to": "watching",
+      "kind": "link",
+      "when": {
+        "en": "Closes other apps",
+        "zh": "关掉其他程序"
+      }
+    },
+    {
+      "from": "capture-failed",
+      "to": "watching",
+      "kind": "link",
+      "when": {
+        "en": "A capture works again",
+        "zh": "又截到画面了"
+      }
+    },
+    {
+      "from": "capture-failed",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Exit to Home",
+        "zh": "点「退出并返回首页」"
+      }
+    },
+    {
+      "from": "capture-toast",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report error",
+        "zh": "点「报告错误」"
+      }
+    },
+    {
+      "from": "reader-fallback",
+      "to": "watching",
+      "kind": "link",
+      "when": {
+        "en": "Goes on watching",
+        "zh": "继续看"
+      }
+    },
+    {
+      "from": "reader-stopped",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Exit and repair",
+        "zh": "点「退出并修复」"
+      }
+    },
+    {
+      "from": "capture-compat",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report error",
+        "zh": "点「报告错误」"
+      }
+    },
+    {
+      "from": "display-changed",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Closes the message",
+        "zh": "关掉提示"
+      }
+    },
+    {
+      "from": "display-changed",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report error",
+        "zh": "点「报告错误」"
+      }
+    },
+    {
+      "from": "session-ended",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Closes the message",
+        "zh": "关掉提示"
+      }
+    },
+    {
+      "from": "session-ended",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report error",
+        "zh": "点「报告错误」"
+      }
+    },
+    {
+      "from": "repair-running",
+      "to": "repair-fine",
+      "kind": "option",
+      "when": {
+        "en": "Nothing is wrong",
+        "zh": "没有问题"
+      }
+    },
+    {
+      "from": "repair-running",
+      "to": "repair-fixed",
+      "kind": "option",
+      "when": {
+        "en": "The app can repair it by itself",
+        "zh": "应用自己修好了"
+      }
+    },
+    {
+      "from": "repair-running",
+      "to": "repair-accel",
+      "kind": "option",
+      "when": {
+        "en": "Snapdragon PC without the acceleration files",
+        "zh": "骁龙电脑，没装加速组件"
+      }
+    },
+    {
+      "from": "repair-running",
+      "to": "repair-download",
+      "kind": "problem",
+      "when": {
+        "en": "Files are missing or damaged",
+        "zh": "文件缺失或损坏"
+      }
+    },
+    {
+      "from": "repair-running",
+      "to": "repair-language",
+      "kind": "problem",
+      "when": {
+        "en": "Windows OCR has no such language",
+        "zh": "Windows OCR 没有这种语言"
+      }
+    },
+    {
+      "from": "repair-download",
+      "to": "repair-downloading",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Download needed files",
+        "zh": "点「下载所需文件」"
+      }
+    },
+    {
+      "from": "repair-downloading",
+      "to": "repair-download-failed",
+      "kind": "problem",
+      "when": {
+        "en": "Both sources fail",
+        "zh": "两个下载源都连不上"
+      }
+    },
+    {
+      "from": "repair-download-failed",
+      "to": "repair-downloading",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Retry download",
+        "zh": "点「重试下载」"
+      }
+    },
+    {
+      "from": "repair-downloading",
+      "to": "repair-fixed",
+      "kind": "link",
+      "when": {
+        "en": "The files are complete",
+        "zh": "文件下载完成"
+      }
+    },
+    {
+      "from": "repair-language",
+      "to": "repair-language-failed",
+      "kind": "problem",
+      "when": {
+        "en": "Clicks Install recognition language, then No",
+        "zh": "点「安装识别语言包」，又在 Windows 里点「否」"
+      }
+    },
+    {
+      "from": "repair-language",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "The language is installed",
+        "zh": "语言包装好了"
+      }
+    },
+    {
+      "from": "repair-language-failed",
+      "to": "repair-language",
+      "kind": "link",
+      "when": {
+        "en": "Tries again",
+        "zh": "再装一次"
+      }
+    },
+    {
+      "from": "repair-fine",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Close",
+        "zh": "点「关闭」"
+      }
+    },
+    {
+      "from": "repair-fixed",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Close",
+        "zh": "点「关闭」"
+      }
+    },
+    {
+      "from": "repair-accel",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Install acceleration, and it checks again",
+        "zh": "点「安装加速组件」，装好后重新检查"
+      }
+    },
+    {
+      "from": "repair-accel",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Close",
+        "zh": "点「关闭」"
+      }
+    },
+    {
+      "from": "repair-problem",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report this problem",
+        "zh": "点「报告问题」"
+      }
+    },
+    {
+      "from": "repair-problem",
+      "to": "repair-details",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Technical details",
+        "zh": "点「技术详情」"
+      }
+    },
+    {
+      "from": "repair-problem",
+      "to": "repair-busy",
+      "kind": "problem",
+      "when": {
+        "en": "Files must be replaced, but another copy is open",
+        "zh": "要换文件，但另一个妙影还开着"
+      }
+    },
+    {
+      "from": "repair-problem",
+      "to": "repair-no-core",
+      "kind": "problem",
+      "when": {
+        "en": "Core’s file is gone",
+        "zh": "内核文件没了"
+      }
+    },
+    {
+      "from": "repair-problem",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "repair-busy",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "Closes the other copy, clicks Try again",
+        "zh": "关掉另一个，点「重试」"
+      }
+    },
+    {
+      "from": "repair-no-core",
+      "to": "home-no-core",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Close",
+        "zh": "点「关闭」"
+      }
+    },
+    {
+      "from": "home-again",
+      "to": "settings-engine",
+      "kind": "option",
+      "when": {
+        "en": "Opens Settings, Engine",
+        "zh": "打开「设置」里的「引擎」"
+      }
+    },
+    {
+      "from": "settings-engine",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check & Repair",
+        "zh": "点「检查与修复」"
+      }
+    },
+    {
+      "from": "home-again",
+      "to": "home-needs-repair",
+      "kind": "problem",
+      "when": {
+        "en": "Engine files are gone at the next start",
+        "zh": "再次打开时引擎文件不见了"
+      }
+    },
+    {
+      "from": "home-needs-repair",
+      "to": "home-no-core",
+      "kind": "problem",
+      "when": {
+        "en": "Core’s file is gone",
+        "zh": "内核文件没了"
+      }
+    },
+    {
+      "from": "home-again",
+      "to": "settings-unreadable",
+      "kind": "problem",
+      "when": {
+        "en": "The app cannot read its settings",
+        "zh": "应用读不到设置"
+      }
+    },
+    {
+      "from": "home-again",
+      "to": "settings-restored",
+      "kind": "problem",
+      "when": {
+        "en": "The settings file is damaged",
+        "zh": "设置文件坏了"
+      }
+    },
+    {
+      "from": "settings-restored",
+      "to": "settings-unsaved",
+      "kind": "problem",
+      "when": {
+        "en": "The file was only locked at the start",
+        "zh": "文件只是启动时被占用"
+      }
+    },
+    {
+      "from": "settings-restored",
+      "to": "setup-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The engine is gone too, and setting it up again fails",
+        "zh": "引擎也没了，重新设置又失败"
+      }
+    },
+    {
+      "from": "home-needs-repair",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check & Repair",
+        "zh": "点「检查与修复」"
+      }
+    },
+    {
+      "from": "home-needs-repair",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report error",
+        "zh": "点「报告错误」"
+      }
+    },
+    {
+      "from": "home-no-core",
+      "to": "repair-no-core",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check & Repair",
+        "zh": "点「检查与修复」"
+      }
+    },
+    {
+      "from": "settings-unreadable",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
+      }
+    },
+    {
+      "from": "settings-restored",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "The app opens as usual",
+        "zh": "应用照常打开"
+      }
+    },
+    {
+      "from": "settings-unsaved",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Retry save, and it works",
+        "zh": "点「重新保存」成功"
+      }
+    },
+    {
+      "from": "settings-unsaved",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report error",
+        "zh": "点「报告错误」"
+      }
+    },
+    {
+      "from": "setup-failed",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Try again, and it works",
+        "zh": "点「重试」成功"
+      }
+    },
+    {
+      "from": "start-failed",
+      "to": "start-damaged",
+      "kind": "problem",
+      "when": {
+        "en": "The files do not pass the check",
+        "zh": "文件校验不通过"
+      }
+    },
+    {
+      "from": "start-failed",
+      "to": "start-reader",
+      "kind": "problem",
+      "when": {
+        "en": "The reader fails instead",
+        "zh": "出问题的是识别器"
+      }
+    },
+    {
+      "from": "start-reader",
+      "to": "start-pack",
+      "kind": "problem",
+      "when": {
+        "en": "Its download is damaged",
+        "zh": "下载的文件坏了"
+      }
+    },
+    {
+      "from": "start-failed",
+      "to": "home-start-error",
+      "kind": "option",
+      "when": {
+        "en": "Goes to the app window instead",
+        "zh": "直接切到妙影窗口"
+      }
+    },
+    {
+      "from": "start-damaged",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check & Repair",
+        "zh": "点击「检查与修复」"
+      }
+    },
+    {
+      "from": "start-reader",
+      "to": "repair-running",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Check & Repair",
+        "zh": "点击「检查与修复」"
+      }
+    },
+    {
+      "from": "start-pack",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Download reader again",
+        "zh": "点「重新下载识别器」"
+      }
+    },
+    {
+      "from": "start-pack",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report error",
+        "zh": "点「报告错误」"
+      }
+    },
+    {
+      "from": "home-start-error",
+      "to": "feedback-error",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Report error",
+        "zh": "点「报告错误」"
+      }
+    },
+    {
+      "from": "home-after",
+      "to": "settings-about",
+      "kind": "option",
+      "when": {
+        "en": "Opens Settings, About",
+        "zh": "打开「设置」里的「关于」"
+      }
+    },
+    {
+      "from": "settings-about",
+      "to": "feedback-open",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Send feedback",
+        "zh": "点「发送反馈」"
+      }
+    },
+    {
+      "from": "feedback-open",
+      "to": "feedback-error",
+      "kind": "option",
+      "when": {
+        "en": "Report error opened it",
+        "zh": "是从「报告错误」打开的"
+      }
+    },
+    {
+      "from": "feedback-open",
+      "to": "feedback-narrow",
+      "kind": "option",
+      "when": {
+        "en": "The window is small",
+        "zh": "窗口很小"
+      }
+    },
+    {
+      "from": "feedback-open",
+      "to": "feedback-history",
+      "kind": "option",
+      "when": {
+        "en": "Clicks My feedback",
+        "zh": "点「我的反馈」"
+      }
+    },
+    {
+      "from": "feedback-history",
+      "to": "history-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The list’s file is damaged",
+        "zh": "列表文件坏了"
+      }
+    },
+    {
+      "from": "feedback-error",
+      "to": "feedback-written",
+      "kind": "link",
+      "when": {
+        "en": "Writes the title and the text",
+        "zh": "写标题和正文"
+      }
+    },
+    {
+      "from": "feedback-narrow",
+      "to": "feedback-written",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Write",
+        "zh": "点「编写」"
+      }
+    },
+    {
+      "from": "feedback-history",
+      "to": "issue-page",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Open",
+        "zh": "点「打开」"
+      }
+    },
+    {
+      "from": "feedback-written",
+      "to": "feedback-format",
+      "kind": "option",
+      "when": {
+        "en": "Marks words, clicks a format button",
+        "zh": "选中文字，点格式按钮"
+      }
+    },
+    {
+      "from": "feedback-written",
+      "to": "feedback-screenshot",
+      "kind": "option",
+      "when": {
+        "en": "Pastes or drops a picture",
+        "zh": "粘贴或拖入图片"
+      }
+    },
+    {
+      "from": "feedback-written",
+      "to": "draft-lost",
+      "kind": "option",
+      "when": {
+        "en": "Clicks × or presses Esc",
+        "zh": "点 × 或按 Esc"
+      }
+    },
+    {
+      "from": "draft-lost",
+      "to": "draft-recovery",
+      "kind": "option",
+      "when": {
+        "en": "Opens Feedback again",
+        "zh": "再打开「反馈」"
+      }
+    },
+    {
+      "from": "feedback-written",
+      "to": "feedback-invalid",
+      "kind": "problem",
+      "when": {
+        "en": "Posts with an empty field",
+        "zh": "没填完就点发布"
+      }
+    },
+    {
+      "from": "draft-lost",
+      "to": "feedback-open",
+      "kind": "link",
+      "when": {
+        "en": "Opens Feedback again today",
+        "zh": "现在再打开「反馈」"
+      }
+    },
+    {
+      "from": "feedback-invalid",
+      "to": "feedback-written",
+      "kind": "link",
+      "when": {
+        "en": "Fills it in",
+        "zh": "补上"
+      }
+    },
+    {
+      "from": "feedback-materials",
+      "to": "materials-verbose",
+      "kind": "option",
+      "when": {
+        "en": "Verbose logging was on",
+        "zh": "之前开了详细日志"
+      }
+    },
+    {
+      "from": "feedback-materials",
+      "to": "settings-logs",
+      "kind": "option",
+      "when": {
+        "en": "Closes the form to change the log level",
+        "zh": "关掉窗口去改日志级别"
+      }
+    },
+    {
+      "from": "feedback-materials",
+      "to": "trouble-file-picker",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Add attachment",
+        "zh": "点「添加附件」"
+      }
+    },
+    {
+      "from": "trouble-file-picker",
+      "to": "file-added",
+      "kind": "option",
+      "when": {
+        "en": "Chooses a file",
+        "zh": "选好文件"
+      }
+    },
+    {
+      "from": "file-added",
+      "to": "file-public",
+      "kind": "option",
+      "when": {
+        "en": "Turns off Encrypt",
+        "zh": "关掉「加密」"
+      }
+    },
+    {
+      "from": "feedback-materials",
+      "to": "file-too-large",
+      "kind": "problem",
+      "when": {
+        "en": "Adds a file over 16 MiB",
+        "zh": "加了超过 16 MiB 的文件"
+      }
+    },
+    {
+      "from": "feedback-materials",
+      "to": "file-too-many",
+      "kind": "problem",
+      "when": {
+        "en": "Makes a ninth file public",
+        "zh": "把第 9 个文件设为公开"
+      }
+    },
+    {
+      "from": "feedback-materials",
+      "to": "file-bad-image",
+      "kind": "problem",
+      "when": {
+        "en": "Makes a broken picture public",
+        "zh": "把坏图片设为公开"
+      }
+    },
+    {
+      "from": "settings-logs",
+      "to": "home-again",
+      "kind": "link",
+      "when": {
+        "en": "Makes the problem happen again",
+        "zh": "去重现问题"
+      }
+    },
+    {
+      "from": "file-added",
+      "to": "feedback-confirm",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Post to GitHub",
+        "zh": "点「发布到 GitHub」"
+      }
+    },
+    {
+      "from": "file-public",
+      "to": "feedback-confirm",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Post to GitHub",
+        "zh": "点「发布到 GitHub」"
+      }
+    },
+    {
+      "from": "file-too-large",
+      "to": "trouble-file-picker",
+      "kind": "link",
+      "when": {
+        "en": "Chooses another file",
+        "zh": "换一个文件"
+      }
+    },
+    {
+      "from": "file-too-many",
+      "to": "feedback-confirm",
+      "kind": "link",
+      "when": {
+        "en": "Leaves it encrypted and posts",
+        "zh": "保持加密，继续发布"
+      }
+    },
+    {
+      "from": "file-bad-image",
+      "to": "feedback-confirm",
+      "kind": "link",
+      "when": {
+        "en": "Leaves it encrypted and posts",
+        "zh": "保持加密，继续发布"
+      }
+    },
+    {
+      "from": "feedback-confirm",
+      "to": "feedback-written",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Cancel or presses Esc",
+        "zh": "点「取消」或按 Esc"
+      }
+    },
+    {
+      "from": "feedback-posting",
+      "to": "send-unconfirmed",
+      "kind": "problem",
+      "when": {
+        "en": "No clear answer arrives",
+        "zh": "没有等到明确的答复"
+      }
+    },
+    {
+      "from": "feedback-posting",
+      "to": "send-limited",
+      "kind": "problem",
+      "when": {
+        "en": "The service refuses the report",
+        "zh": "服务器不收"
+      }
+    },
+    {
+      "from": "feedback-posting",
+      "to": "send-expired",
+      "kind": "problem",
+      "when": {
+        "en": "The server deleted an earlier upload",
+        "zh": "服务器已删掉之前上传的内容"
+      }
+    },
+    {
+      "from": "send-unconfirmed",
+      "to": "retry-coming",
+      "kind": "option",
+      "when": {
+        "en": "After #644",
+        "zh": "#644 之后"
+      }
+    },
+    {
+      "from": "send-unconfirmed",
+      "to": "feedback-posting",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Post again",
+        "zh": "再点「发布」"
+      }
+    },
+    {
+      "from": "send-unconfirmed",
+      "to": "feedback-written",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Cancel",
+        "zh": "点「取消」"
+      }
+    },
+    {
+      "from": "send-limited",
+      "to": "feedback-posting",
+      "kind": "link",
+      "when": {
+        "en": "Waits, then clicks Post",
+        "zh": "等一会儿再点「发布」"
+      }
+    },
+    {
+      "from": "send-expired",
+      "to": "feedback-posting",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Post",
+        "zh": "点「发布」"
+      }
+    },
+    {
+      "from": "sent",
+      "to": "issue-page",
+      "kind": "option",
+      "when": {
+        "en": "Clicks Open",
+        "zh": "点「打开」"
+      }
+    },
+    {
+      "from": "sent",
+      "to": "history-saved",
+      "kind": "option",
+      "when": {
+        "en": "Clicks My feedback",
+        "zh": "点「我的反馈」"
+      }
+    },
+    {
+      "from": "sent",
+      "to": "history-not-saved",
+      "kind": "problem",
+      "when": {
+        "en": "The list cannot be written",
+        "zh": "列表写不进去"
+      }
+    },
+    {
+      "from": "sent",
+      "to": "link-failed",
+      "kind": "problem",
+      "when": {
+        "en": "No browser opens",
+        "zh": "浏览器打不开"
+      }
+    },
+    {
+      "from": "history-saved",
+      "to": "issue-page",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Open",
+        "zh": "点「打开」"
+      }
+    },
+    {
+      "from": "link-failed",
+      "to": "history-saved",
+      "kind": "link",
+      "when": {
+        "en": "Finds it later in My feedback",
+        "zh": "以后在「我的反馈」里找"
+      }
+    },
+    {
+      "from": "feedback-written",
+      "to": "feedback-confirm",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Post to GitHub",
+        "zh": "点「发布到 GitHub」"
+      }
+    },
+    {
+      "from": "feedback-format",
+      "to": "feedback-materials",
+      "kind": "link",
+      "when": {
+        "en": "Opens Suggested diagnostics",
+        "zh": "点开「建议附上的诊断资料」"
+      }
+    },
+    {
+      "from": "feedback-screenshot",
+      "to": "feedback-materials",
+      "kind": "link",
+      "when": {
+        "en": "Opens Suggested diagnostics",
+        "zh": "点开「建议附上的诊断资料」"
+      }
+    },
+    {
+      "from": "materials-verbose",
+      "to": "feedback-confirm",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Post to GitHub",
+        "zh": "点「发布到 GitHub」"
+      }
+    },
+    {
+      "from": "repair-details",
+      "to": "repair-problem",
+      "kind": "link",
+      "when": {
+        "en": "Closes the details",
+        "zh": "收起技术详情"
+      }
+    }
+  ]
+}

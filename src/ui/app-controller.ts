@@ -1,6 +1,11 @@
 import { listenForRepairedPacks } from "./recognition-packs";
 import { AutomaticProfile } from "./automatic-profile";
-import { TranslationPreparation } from "./translation-preparation";
+import {
+  clearedMessage,
+  failedStart,
+  visibleSnapshot,
+  TranslationPreparation,
+} from "./translation-preparation";
 import { errorMessage } from "./error-copy";
 import { acceptSavedUiLanguage, previewUiLanguage, type UiLanguage } from "../i18n";
 import type {
@@ -25,7 +30,8 @@ import { runSampleTest } from "./sample-translations";
 import { applyLanguageSelection, type LanguageChange } from "./languages";
 import { backendUnavailablePhase } from "./home-state";
 import { ShortcutController, type ShortcutMonitor as Monitor } from "./shortcut-controller";
-import { defaultSettings, mergeSettings, recognitionPresets } from "./settings-defaults";
+import { initialSnapshot, mergeSettings, recognitionPresets } from "./settings-defaults";
+import { scheduleUpdateChecks, recordCheckTime } from "./update-schedule";
 import { UpdateController } from "./update-controller";
 import { SettingsWriter, type HomeOverlayPatch } from "./settings-writer";
 import { refreshLanguageCatalog, settingsAfterRefresh } from "./settings-feedback";
@@ -44,23 +50,7 @@ export class AppController {
   private noticeTimer: number | null = null;
   private initialSetup = new InitialSetup(this.listeners);
   private disposed = false;
-  private snapshot: UiSnapshot = {
-    settingsRead: "loading",
-    settingsSave: { kind: "idle" },
-    screen: "home",
-    busy: "loading",
-    settings: structuredClone(defaultSettings),
-    region: null,
-    engine: null,
-    ocrLanguages: new Set(),
-    running: false,
-    error: null,
-    notice: null,
-    captureWarning: null,
-    developerMode: localStorage.getItem("meowcal.developerMode") === "true",
-    update: { kind: "idle" },
-    appVersion: null,
-  };
+  private snapshot = initialSnapshot();
   private engines = new EngineStatusController((patch) => this.publish(patch));
   private preparation = new TranslationPreparation(this, this.engines);
   private sessionStatus = new SessionStatusController(
@@ -70,24 +60,28 @@ export class AppController {
     () => this.preparation.detach(),
   );
   private displays = new DisplayController(this.listeners, (patch) => this.publish(patch));
-  readonly automatic = new AutomaticProfile(this);
+  readonly automatic = new AutomaticProfile(this, this.engines);
   readonly shortcuts = new ShortcutController(this);
-  private updates = new UpdateController((patch) => this.publish(patch));
+  private updates = new UpdateController(
+    (patch) => this.publish(patch),
+    () => recordCheckTime(this, this.clock()),
+  );
   private settingsWriter = new SettingsWriter((save) => this.publish({ settingsSave: save }));
 
   constructor(
     private readonly subscriber: (snapshot: UiSnapshot) => void,
     private readonly clock: () => number = () => Date.now(),
     private readonly onRepairRequest: () => void = () => {},
+    private readonly onStartRecovery: () => void = () => {},
   ) {}
   current(): UiSnapshot {
-    return this.snapshot;
+    return visibleSnapshot(this.snapshot);
   }
   publish(patch: Partial<UiSnapshot>): void {
     if (this.disposed) return;
     this.snapshot = { ...this.snapshot, ...patch };
     if (patch.notice && this.snapshot.busy === "idle") this.expireNotice(patch.notice);
-    this.subscriber(this.snapshot);
+    this.subscriber(this.current());
   }
   private expireNotice(notice: string): void {
     if (this.noticeTimer !== null) window.clearTimeout(this.noticeTimer);
@@ -97,7 +91,7 @@ export class AppController {
     }, NOTICE_DURATION_MS);
   }
   dismissMessage(): void {
-    this.publish({ error: null, notice: null });
+    this.publish(clearedMessage(this.snapshot));
   }
   async initialize(): Promise<void> {
     this.publish({ busy: "loading", error: null });
@@ -136,9 +130,11 @@ export class AppController {
         .catch(errorMessage);
       if (error) this.publish({ error });
     }
-    if (this.disposed) return;
-    this.updates.scheduleAutomatic(() => void this.checkForUpdatesAutomatically());
-    if (!browserMode) await this.engines.finishPreparation(engine);
+    if (this.disposed || browserMode) return;
+    await scheduleUpdateChecks(this.listeners, () =>
+      this.updates.checkAutomatic(this.snapshot.settings, this.clock),
+    );
+    if (!this.disposed) await this.engines.finishPreparation(engine);
   }
   private async safeInvoke<T>(command: string, fallback: T): Promise<T> {
     try {
@@ -155,8 +151,12 @@ export class AppController {
       window.TauriBridge.event.listen("engine-wizard-closed", (event) =>
         this.initialSetup.closed(event.payload),
       ),
-      this.settingsWriter.listenCaptureVisibility(this),
+      this.settingsWriter.listenOverlayEdits(this),
       window.TauriBridge.event.listen("check-repair-requested", this.onRepairRequest),
+      window.TauriBridge.event.listen("start-recovery-requested", ({ payload }) => {
+        if (typeof payload === "string" && payload === this.snapshot.startFailure?.requestId)
+          this.onStartRecovery();
+      }),
       this.preparation.listen(),
       this.automatic.listen(),
       listenForRepairedPacks(this),
@@ -195,6 +195,7 @@ export class AppController {
   async setLanguage(...change: LanguageChange): Promise<void> {
     if (this.snapshot.running || this.snapshot.settingsRead === "error") return;
     const settings = applyLanguageSelection(this.snapshot.settings, ...change);
+    this.settingsWriter.noteEdit(this.snapshot.settings, settings);
     this.publish({ settings, notice: null });
     await this.settingsWriter.save(settings, false).catch(() => {});
   }
@@ -205,13 +206,15 @@ export class AppController {
       if (!this.snapshot.running) await this.start();
       return;
     }
+    if (!(await this.chooseRegion(false))) return;
     if (
-      (await this.chooseRegion(false)) &&
       !window.TauriBridge.isBrowserMode() &&
       this.snapshot.settingsSave.kind === "idle" &&
       (await this.automatic.mayPrewarm())
     )
       void this.engines.prewarm();
+    // A start saves the area with the settings. Without one, save it here.
+    void this.saveSettings(true).catch(() => {});
   }
   private async chooseRegion(startTranslation: boolean, shortcutMonitor?: Monitor) {
     if (this.disposed || this.selectionRequest || this.snapshot.running) return false;
@@ -219,21 +222,26 @@ export class AppController {
     this.selectionRequest = requestId;
     this.publish({ busy: "selecting", error: null, notice: null });
     try {
-      const args = { requestId, startTranslation, shortcutMonitor };
       const result = await window.TauriBridge.invoke<AreaSelectionOutcome>(
         "request_area_selection",
-        args,
+        { requestId, startTranslation, shortcutMonitor },
       );
       if (this.disposed) return false;
       if (result.requestId !== requestId)
         throw new Error("Area selection result did not match the request.");
+      if (result.region) this.settingsWriter.noteNames(["Subtitle area"]);
       this.publish({
         busy: "idle",
         ...(result.region ? { region: result.region, error: null, captureWarning: null } : {}),
       });
-      return result.region !== null && (!startTranslation || result.startTranslation);
+      const exits = startTranslation && !result.startTranslation;
+      if (result.region && exits) void this.saveSettings(true).catch(() => {});
+      return result.region !== null && !exits;
     } catch (error) {
-      this.publish({ busy: "idle", error: errorMessage(error) });
+      const failure = startTranslation
+        ? failedStart(this.snapshot, error, { areas: "drawn", monitor: shortcutMonitor })
+        : { error: errorMessage(error) };
+      this.publish({ busy: "idle", ...failure });
       return false;
     } finally {
       this.selectionRequest = null;
@@ -252,11 +260,9 @@ export class AppController {
     await installFromHome(this, pack);
   }
   async openSetup(): Promise<void> {
-    try {
-      await window.TauriBridge.invoke("open_engine_wizard");
-    } catch (error) {
-      this.publish({ error: errorMessage(error) });
-    }
+    await window.TauriBridge.invoke("open_engine_wizard").catch((error) =>
+      this.publish({ error: errorMessage(error) }),
+    );
   }
   async refresh(): Promise<void> {
     void refreshLanguageCatalog(this, true);
@@ -319,6 +325,7 @@ export class AppController {
   private async editSettings(edit: (settings: AppSettings) => void): Promise<void> {
     const settings = structuredClone(this.snapshot.settings);
     edit(settings);
+    this.settingsWriter.noteEdit(this.snapshot.settings, settings);
     this.publish({ settings });
     await this.saveSettings(true).catch(() => {});
   }
@@ -335,9 +342,6 @@ export class AppController {
   }
   async setTranslateAllOcrText(enabled: boolean): Promise<void> {
     await this.editSettings((settings) => (settings.translation.translateAllOcrText = enabled));
-  }
-  async setCpuOnly(enabled: boolean): Promise<void> {
-    await this.setRecognition({ cpuOnly: enabled });
   }
   async setNames(patch: NamesPatch): Promise<void> {
     await this.editSettings((settings) =>
@@ -365,19 +369,11 @@ export class AppController {
     await this.editSettings((settings) => (settings.overlay.showInScreenCapture = enabled));
   }
   async updatePreference<K extends PreferenceKey>(kind: K, value: AppSettings[K]) {
+    if (kind === "autoCheckUpdates" && !value) this.updates.cancelAutomatic();
     await this.editSettings((settings) => (settings[kind] = value));
   }
   async testTranslation(): Promise<void> {
     await runSampleTest(this, () => this.engines.ready());
-  }
-  async checkForUpdatesAutomatically(): Promise<void> {
-    const completedAt = await this.updates.checkAutomatic(this.snapshot.settings, this.clock);
-    if (completedAt === null) return;
-    const settings = structuredClone(this.snapshot.settings);
-    settings.lastUpdateCheckTimeMs = completedAt;
-    this.publish({ settings });
-    if (this.snapshot.settingsRead !== "ready") return;
-    await this.updates.saveAutomaticCheckTime(completedAt);
   }
   async checkForUpdates(): Promise<void> {
     await this.updates.check("manual");

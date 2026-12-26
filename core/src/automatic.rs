@@ -61,12 +61,14 @@ pub(crate) struct ResultSet {
 
 pub(crate) fn fingerprint(paths: &HyMtInstallPaths) -> String {
     let mut hash = Sha256::new();
-    // Increment with changes to the probes or scoring. Artifact and launch policy pins
-    // are already part of the embedded manifests.
-    hash.update(b"automatic-v3");
-    hash.update(crate::protocol::CORE_VERSION);
+    // A result outlives Core updates, so increment this with any change to the probes,
+    // scoring, launch arguments or backend eligibility in code. The manifests cover
+    // artifacts and their pins, and the gate covers the Adreno allowlist.
+    hash.update(b"automatic-v4");
     hash.update(include_bytes!("../config/engine-manifest.v1.json"));
     hash.update(include_bytes!("../config/snapdragon-htp.v1.json"));
+    #[cfg(windows)]
+    hash.update(engine_gpu_gate::validated_adreno());
     hash.update(std::env::consts::ARCH);
     hash.update(std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default());
     hash.update(crate::engine_launch::available_cores().to_le_bytes());
@@ -93,16 +95,37 @@ pub(crate) fn component_present(paths: &HyMtInstallPaths) -> bool {
         .is_file()
 }
 
-pub(crate) fn read(root: &Path, key: &str) -> Option<ResultSet> {
+/// A result for this key, even one whose retry is due.
+fn stored(root: &Path, key: &str) -> Option<ResultSet> {
     let path = root.join("automatic-profile.v1.json");
     if fs::metadata(&path).ok()?.len() > 16384 {
         return None;
     }
     let data: ResultSet = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
-    (data.fingerprint == key
-        && data.retry_after.is_none_or(|time| unix_seconds() < time)
-        && data.trials.iter().any(|t| t.backend == data.selected))
-    .then_some(data)
+    (data.fingerprint == key && data.trials.iter().any(|t| t.backend == data.selected))
+        .then_some(data)
+}
+
+fn current(result: &ResultSet) -> bool {
+    result.retry_after.is_none_or(|time| unix_seconds() < time)
+}
+
+pub(crate) fn read(root: &Path, key: &str) -> Option<ResultSet> {
+    stored(root, key).filter(current)
+}
+
+/// The usable result for this device: this partition's own, or else the newest one
+/// another Core version of the same app measured with identical inputs. A partial
+/// result due for a retry hides older ones, so the retry happens.
+pub(crate) fn saved(root: &Path, key: &str) -> Option<ResultSet> {
+    stored(root, key)
+        .or_else(|| {
+            crate::storage_partitions::sibling_partitions(root)
+                .own
+                .iter()
+                .find_map(|sibling| stored(sibling, key))
+        })
+        .filter(current)
 }
 
 pub(crate) fn write(root: &Path, data: &ResultSet) -> std::io::Result<()> {
@@ -156,6 +179,15 @@ pub(crate) fn claim(path: &Path) -> bool {
 
 // Score the slower of two warm probes. This is not a request timeout.
 const WARM_CUE_BUDGET_MS: u64 = 400;
+
+/// An NPU within budget ends the comparison. The CPU lane always uses more worker CPU
+/// time. The Adreno GPU uses less, but on the Snapdragon X Elite it has only been
+/// measured over budget, and loading it is most of the wait.
+pub(crate) fn settled(trials: &[Trial]) -> bool {
+    trials
+        .iter()
+        .any(|t| t.backend == Backend::Npu && t.latency_ms <= WARM_CUE_BUDGET_MS)
+}
 
 pub(crate) fn select(trials: &[Trial]) -> Option<Backend> {
     let lightest = trials
@@ -231,118 +263,5 @@ pub(crate) fn resources() -> Option<(u64, u64)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_upgrade_into_a_new_core_version_can_offer_the_component_again() {
-        let profile = Path::new("C:/store/sub1/production");
-        let old = offer_path(&profile.join("0.3.0").join("aarch64")).unwrap();
-        let new = offer_path(&profile.join("0.3.1").join("aarch64")).unwrap();
-        assert_eq!(old.parent(), Some(profile));
-        assert_eq!(new.parent(), Some(profile));
-        assert_ne!(old, new);
-        assert_eq!(
-            new,
-            offer_path(&profile.join("0.3.1").join("aarch64")).unwrap()
-        );
-    }
-
-    #[test]
-    fn cache_replacement_invalidates_changed_inputs_and_expired_partial_results() {
-        let dir = std::env::temp_dir().join(format!("meowcal-cache-{}", std::process::id()));
-        fs::create_dir(&dir).unwrap();
-        let mut measured = ResultSet {
-            fingerprint: "driver-a".into(),
-            selected: Backend::Cpu,
-            retry_after: None,
-            trials: vec![Trial {
-                backend: Backend::Cpu,
-                latency_ms: 10,
-                private_mib: None,
-                cpu_ms: None,
-            }],
-        };
-        write(&dir, &measured).unwrap();
-        assert_eq!(read(&dir, "driver-a").unwrap().selected, Backend::Cpu);
-        assert!(read(&dir, "driver-b").is_none());
-        measured.retry_after = Some(0);
-        write(&dir, &measured).unwrap();
-        assert!(read(&dir, "driver-a").is_none());
-        measured.retry_after = None;
-        measured.selected = Backend::Npu;
-        write(&dir, &measured).unwrap();
-        assert!(read(&dir, "driver-a").is_none());
-        fs::remove_file(dir.join("automatic-profile.v1.json")).unwrap();
-        fs::remove_dir(dir).unwrap();
-    }
-
-    fn trial(backend: Backend, latency_ms: u64, private_mib: u64, cpu_ms: u64) -> Trial {
-        Trial {
-            backend,
-            latency_ms,
-            private_mib: Some(private_mib),
-            cpu_ms: Some(cpu_ms),
-        }
-    }
-
-    #[test]
-    fn a_trial_log_line_names_the_backend_and_every_measurement() {
-        assert_eq!(
-            trial(Backend::Gpu, 1058, 1937, 266).log_line(),
-            "Automatic trial gpu: latency 1058 ms, private memory 1937 MiB, worker CPU 266 ms"
-        );
-        let mut unmeasured = trial(Backend::Cpu, 551, 0, 0);
-        unmeasured.private_mib = None;
-        unmeasured.cpu_ms = None;
-        assert_eq!(
-            unmeasured.log_line(),
-            "Automatic trial cpu: latency 551 ms, private memory unknown, worker CPU unknown"
-        );
-    }
-
-    #[test]
-    fn warm_budget_is_absolute_and_inclusive() {
-        let cpu = trial(Backend::Cpu, 100, 1000, 100);
-        let mut npu = trial(Backend::Npu, 400, 200, 10);
-        assert_eq!(select(&[cpu.clone(), npu.clone()]), Some(Backend::Npu));
-        npu.latency_ms = 401;
-        assert_eq!(select(&[cpu, npu]), Some(Backend::Cpu));
-    }
-
-    #[test]
-    fn missed_budget_prefers_speed_and_cpu_on_a_tie() {
-        let mut cpu = trial(Backend::Cpu, 450, 1000, 3000);
-        let gpu = trial(Backend::Gpu, 450, 200, 10);
-        assert_eq!(select(&[gpu.clone(), cpu.clone()]), Some(Backend::Cpu));
-        cpu.latency_ms = 451;
-        assert_eq!(select(&[cpu, gpu.clone()]), Some(Backend::Gpu));
-        let npu = trial(Backend::Npu, 540, 150, 1);
-        assert_eq!(select(&[npu, gpu]), Some(Backend::Gpu));
-        assert_eq!(select(&[]), None);
-    }
-
-    #[test]
-    fn qualifying_trials_prefer_cpu_time_then_memory_then_latency() {
-        let cpu = trial(Backend::Cpu, 150, 1400, 3000);
-        let npu = trial(Backend::Npu, 300, 148, 500);
-        let mut gpu = trial(Backend::Gpu, 200, 1900, 510);
-        assert_eq!(select(&[cpu, npu.clone(), gpu.clone()]), Some(Backend::Npu));
-        gpu.private_mib = Some(150);
-        assert_eq!(select(&[npu.clone(), gpu.clone()]), Some(Backend::Gpu));
-        gpu.cpu_ms = None;
-        assert_eq!(select(&[gpu, npu]), Some(Backend::Npu));
-    }
-
-    #[test]
-    fn a_snapdragon_laptop_with_a_faster_cpu_still_selects_the_npu() {
-        // Snapdragon X Elite calibration, 2026-12-09: the CPU lane was fastest,
-        // but it used about 5x the worker CPU time and 10x the private commit.
-        let trials = [
-            trial(Backend::Npu, 365, 146, 578),
-            trial(Backend::Cpu, 267, 1521, 3204),
-            trial(Backend::Gpu, 725, 1940, 218),
-        ];
-        assert_eq!(select(&trials), Some(Backend::Npu));
-    }
-}
+#[path = "automatic_tests.rs"]
+mod tests;

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { subtitleCatalog } from "../subtitle-catalog";
 import {
   applyLanguageSelection,
   ensureDistinctLanguagePair,
@@ -101,6 +102,16 @@ it("writes both released values when only one side of a canonical pair changes",
   expect(
     applyLanguageSelection({ sourceLanguage: "zh-Hant", targetLanguage: "en" }, "target", "de"),
   ).toEqual({ sourceLanguage: "zh-TW", targetLanguage: "de-DE" });
+});
+
+it("keeps why the catalog failed to load until a read succeeds", async () => {
+  vi.resetModules();
+  const catalog = await import("../../src/ui/languages");
+  const error = "CORE_NOT_REGISTERED";
+  expect(await catalog.loadLanguageCatalog(() => Promise.reject(error))).toBe(false);
+  expect(catalog.catalogError).toBe(error);
+  expect(await catalog.loadLanguageCatalog(async () => subtitleCatalog)).toBe(true);
+  expect(catalog.catalogError).toBeUndefined();
 });
 
 it("uses the two catalog flags independently and falls back to a registry display name", async () => {

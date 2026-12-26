@@ -1,5 +1,11 @@
 import { t, messages, getLocale } from "../i18n";
-export type MessageAction = "selectRegion" | "repair" | "reinstallReader";
+export type MessageAction =
+  | "selectRegion"
+  | "repair"
+  | "reinstallReader"
+  | "chooseLanguage"
+  | "retryStart"
+  | "installLanguage";
 
 export interface MessagePresentation {
   text: string;
@@ -65,10 +71,12 @@ const visibleCodes = new Set([
   "CORE_RUNTIME_TREE_UNVERIFIED",
   "CORE_INFERENCE_FAILED",
   "CORE_INSTALL_PATHS_MISSING",
+  "CORE_ASSETS_BUSY",
   "ENGINE_ARTIFACT_INTEGRITY",
   "ENGINE_MODEL_INTEGRITY_MISMATCH",
   "ENGINE_DOWNLOAD_REQUEST",
   "ENGINE_DOWNLOAD_HTTP",
+  "ENGINE_DOWNLOAD_PAGE",
   "ENGINE_DOWNLOAD_STREAM",
   "ENGINE_DOWNLOAD_RANGE",
   "ENGINE_DOWNLOAD_INCOMPLETE",
@@ -80,6 +88,8 @@ const visibleCodes = new Set([
   "ENGINE_PARTIAL_RESET",
   "ENGINE_REPLACE_TARGET",
   "ENGINE_NOT_READY",
+  "ENGINE_FILE_IN_USE",
+  "ENGINE_START_FAILED",
   "ENGINE_START_TIMEOUT",
   "ENGINE_DISK_SPACE",
   "ENGINE_SAMPLE_TRANSLATION_FAILED",
@@ -102,36 +112,59 @@ export function visibleSupportCode(error: unknown): string | undefined {
   if (outer.startsWith("CORE_") && visibleCodes.has(outer.slice(5))) return outer.slice(5);
 }
 
+const downloadItems: Record<string, string> = {
+  Model: "the translation model",
+  Runtime: "the translation engine",
+  "Recognition pack": "the reader",
+};
+
+export interface FailedDownload {
+  /** One entry for each failed source, the last failure first. */
+  causes: ReadonlyArray<{ code: string; detail: string }>;
+  /** The configured hosts, once each, in words. */
+  host: string;
+  /** What was being downloaded, or undefined for the optional acceleration files. */
+  item?: string;
+}
+
+/**
+ * Reads Core's "CODE: <Kind> from <host>: <cause>" entries, joined with "; "
+ * when more than one source failed. A source that sent a damaged file failed too.
+ * A redirect host is not the user's source.
+ */
+export function failedDownload(message: string): FailedDownload | undefined {
+  const entries = [
+    ...message.matchAll(
+      /\b(ENGINE_DOWNLOAD_(?:REQUEST|HTTP|STREAM|RANGE|INCOMPLETE|PAGE)|ENGINE_MODEL_INTEGRITY_MISMATCH|OCR_PACK_DAMAGED): (Model|Runtime|Acceleration|Recognition pack) from ([a-z0-9.-]{1,253})(?: \(redirected to [^)]*\))?: ?([^;]*)/g,
+    ),
+  ];
+  if (!entries.length) return;
+  const hosts = [...new Set(entries.map((entry) => entry[3]))];
+  const item = downloadItems[entries[0][2]];
+  return {
+    causes: entries.map(([, code, , , detail]) => ({ code, detail })),
+    host: hosts.reduce((first, second) => t("{first} and {second}", { first, second })),
+    item: item && t(item),
+  };
+}
+
 export function downloadFailure(message: string): string | undefined {
-  const match =
-    /\bENGINE_DOWNLOAD_(?:REQUEST|HTTP|STREAM|RANGE|INCOMPLETE): (Model|Runtime|Acceleration|Recognition pack) from ([a-z0-9.-]{1,253}):/i.exec(
-      message,
-    );
-  if (!match) return;
-  const host = match[2];
-  switch (match[1]) {
-    case "Model":
-      return t(
-        "Couldn’t download the translation model from {host}. Check your connection and try again.",
-        { host },
-      );
-    case "Runtime":
-      return t(
-        "Couldn’t download the translation engine from {host}. Check your connection and try again.",
-        { host },
-      );
-    case "Acceleration":
-      return t("Couldn’t download the optional acceleration files from {host}. Try again later.", {
+  const failed = failedDownload(message);
+  if (!failed) return;
+  const { host, item } = failed;
+  return item
+    ? t("Couldn’t download {item} from {host}. Check your connection and try again.", {
+        item,
+        host,
+      })
+    : t("Couldn’t download the optional acceleration files from {host}. Try again later.", {
         host,
       });
-    case "Recognition pack":
-      return t("Couldn’t download the reader from {host}. Check your connection and try again.", {
-        host,
-      });
-  }
 }
 
 export function describeError(error: unknown): MessagePresentation {
+  if (error === messages["selector.displayChanged"].en)
+    return { text: t("selector.displayChanged"), action: null };
   const code =
     typeof error === "object" &&
     error &&

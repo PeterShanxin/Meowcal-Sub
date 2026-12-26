@@ -4,6 +4,7 @@ import { describeCaptureWarning } from "./error-copy";
 import { homeGreeting } from "./home-greeting";
 import { resolveLanguage, sameLanguage } from "./languages";
 import { describeInstall, forSettings, packLabel } from "./recognition";
+import { pendingSettingsRecovery } from "./settings-recovery-state";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
 const missingPhases = new Set(["notInstalled", "notinstalled"]);
@@ -24,6 +25,13 @@ export function isSessionLocked(snapshot: UiSnapshot): boolean {
     snapshot.busy === "starting" ||
     snapshot.busy === "stopping"
   );
+}
+
+/** How to get the first translated line. Setup ends with it, and Home says it until an area is chosen. */
+export function firstSessionText(findSubtitles: boolean): string {
+  return findSubtitles
+    ? t("Open your video, then choose Start translation.")
+    : t("Open your video, then draw a box around its subtitles.");
 }
 
 export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
@@ -191,7 +199,14 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
     state: "ready",
     statusLabel: t("Ready"),
     title: homeGreeting(),
-    description: "",
+    // Recovered settings own the user's attention until their notice is closed.
+    description:
+      snapshot.settings.findSubtitles ||
+      snapshot.region ||
+      snapshot.lastAreas ||
+      pendingSettingsRecovery(snapshot)
+        ? ""
+        : firstSessionText(false),
     action: "start",
     // With finding on, Start needs no area. With it off, the area comes first.
     actionLabel: snapshot.settings.findSubtitles
@@ -223,4 +238,29 @@ export function describeFallback(reader: string, reason: string): string {
   const name = readerNames[reader.split(":")[0]] ?? readerNames.embedded;
   const why = fallbackReasons[reason] ?? fallbackReasons.readerUnavailable;
   return t("Reading with {reader} because {reason}.", { reader: t(name), reason: t(why) });
+}
+
+export function settingsReadReason(snapshot: UiSnapshot) {
+  if (snapshot.settingsRead === "error")
+    return t("Couldn’t load settings. Check the app connection and try again.");
+  return snapshot.settingsRead === "loading" ? t("Loading settings…") : "";
+}
+
+/** Long operations publish progress even when they share the saving state. */
+export function operationReason(snapshot: UiSnapshot): string {
+  switch (snapshot.busy) {
+    case "loading":
+      return t("Loading settings…");
+    case "starting":
+    case "warming":
+      return snapshot.startStep || t("Starting translation");
+    case "stopping":
+      return t("Stopping…");
+    case "selecting":
+      return t("Confirm in the selector…");
+    case "saving":
+      return snapshot.notice ? t(snapshot.notice, snapshot.noticeParameters) : "";
+    default:
+      return "";
+  }
 }

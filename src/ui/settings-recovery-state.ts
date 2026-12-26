@@ -1,0 +1,50 @@
+import { getLocale, t } from "../i18n";
+import type { UiSnapshot } from "./contracts";
+
+/** What `get_display_context` reports when this run did not read its settings file normally. */
+export interface SettingsRecovery {
+  /** `inUse`: the file could not be opened. It is unchanged, and this run cannot save. */
+  kind: "restored" | "inUse" | "defaults";
+  /** When the copy in use was saved; `null` when there was none and defaults stand in. */
+  backupSavedAtMs: number | null;
+  damagedFile: string | null;
+}
+
+/** Kept for one run of the app, so a page reload does not bring a closed notice back. */
+export const DISMISSED_KEY = "meowcal.settingsRecoveryDismissed";
+
+export function pendingSettingsRecovery(snapshot: UiSnapshot): SettingsRecovery | null {
+  const recovery = snapshot.settingsRecovery;
+  return recovery && sessionStorage.getItem(DISMISSED_KEY) !== "1" ? recovery : null;
+}
+
+function savedAt(ms: number): string {
+  const date = new Date(ms);
+  return new Intl.DateTimeFormat(getLocale(), {
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export function recoveryText({ kind, backupSavedAtMs }: SettingsRecovery): string {
+  if (kind === "defaults")
+    return t(
+      "Your settings file could not be read and there was no usable copy. Meowcal is back to its default settings.",
+    );
+  if (backupSavedAtMs === null)
+    return kind === "restored"
+      ? t("Your settings file could not be read, so Meowcal restored its saved copy.")
+      : t(
+          "Another program may be using your settings file, so Meowcal left it unchanged and runs with default settings. New changes are not saved until you reopen Meowcal.",
+        );
+  const date = savedAt(backupSavedAtMs);
+  return kind === "restored"
+    ? t("Your settings file could not be read, so Meowcal restored the copy from {date}.", { date })
+    : t(
+        "Another program may be using your settings file, so Meowcal left it unchanged and runs with the copy from {date}. New changes are not saved until you reopen Meowcal.",
+        { date },
+      );
+}

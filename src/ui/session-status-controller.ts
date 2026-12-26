@@ -1,6 +1,7 @@
 import type { LanguagePair } from "./languages";
 import type { ListenerGroup } from "./listener-group";
 import type { SessionRecognition, UiSnapshot } from "./contracts";
+import { recordTranslation } from "./feature-tour-state";
 
 type Publish = (patch: Partial<UiSnapshot>) => void;
 type ReaderEvent = LanguagePair & { sessionId: number; recognition?: SessionRecognition };
@@ -60,8 +61,10 @@ export class SessionStatusController {
     )
       return;
     this.readerGeneration = session.sessionId;
+    this.retiredSession = Math.max(this.retiredSession, session.sessionId - 1);
     this.publish({
       running: true,
+      startFailure: undefined,
       readerSession: { ...session.recognition, sourceLanguage: session.sourceLanguage },
     });
   }
@@ -76,6 +79,10 @@ export class SessionStatusController {
       window.TauriBridge.event.listen("subtitle-activity", ({ payload }) => {
         this.activity(payload);
       }),
+      window.TauriBridge.event.listen("translation-update", ({ payload }) => {
+        const line = payload as { displayState?: string } | null;
+        if (line?.displayState === "translated") recordTranslation();
+      }),
       window.TauriBridge.event.listen("capture-status", ({ payload }) => {
         const status = payload as {
           sessionId?: number;
@@ -86,7 +93,10 @@ export class SessionStatusController {
         } | null;
         if (status?.sessionId !== undefined && status.sessionId <= this.retiredSession) return;
         if (status?.isError) {
-          this.captureError = status.message ?? "Screen capture failed";
+          this.captureError =
+            status.faultCode === "DISPLAY_CHANGED"
+              ? "selector.displayChanged"
+              : (status.message ?? "Screen capture failed");
           const faultCode = [
             "CAPTURE_FAILED",
             "OCR_FAILED",
@@ -141,7 +151,7 @@ export class SessionStatusController {
           error,
           captureWarning: null,
           readerSession: undefined,
-          notice: error ? null : "Translation stopped",
+          notice: error || snapshot.startFailure ? null : "Translation stopped",
         });
       }),
     ]);
@@ -173,6 +183,7 @@ export class SessionStatusController {
     ) {
       return;
     }
+    this.retiredSession = Math.max(this.retiredSession, next.sessionId - 1);
     this.latest = { sessionId: next.sessionId, captureId: next.captureId };
     if (this.captureError !== null) {
       if (snapshot.error === this.captureError) this.publish({ error: null });

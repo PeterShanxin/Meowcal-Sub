@@ -16,9 +16,13 @@
 
 mod arabic;
 mod detect;
+#[cfg(all(windows, target_pointer_width = "64"))]
+pub(crate) mod directx;
 mod image;
 mod pack;
 mod recognize;
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod subtitle;
 
 use super::{frame_bytes, LineBox, LineConfidence, NativeResult, OcrError, PP_OCR_MAX_THREADS};
 use detect::TextBox;
@@ -110,20 +114,29 @@ impl PpOcr {
         width: u32,
         height: u32,
     ) -> Result<NativeResult, OcrError> {
+        self.read_with(bytes, width, height, |image| self.detect(image))
+    }
+
+    fn read_with(
+        &self,
+        bytes: &[u8],
+        width: u32,
+        height: u32,
+        detect: impl FnOnce(&Bgr) -> Result<Vec<TextBox>, OcrError>,
+    ) -> Result<NativeResult, OcrError> {
         let expected = frame_bytes(width, height, width.saturating_mul(4))?;
         if bytes.len() != expected {
             return Err(OcrError::Frame(
                 "byte length does not match dimensions".into(),
             ));
         }
-        let original = Bgr::from_bgra(bytes, width as usize, height as usize);
-        let bounded = within_bounds(&original);
-        let found = self.detect(&bounded)?;
+        let bounded = within_bounds(Bgr::from_bgra(bytes, width as usize, height as usize));
+        let found = detect(&bounded)?;
         let crops: Vec<Bgr> = found.iter().map(|text| crop(&bounded, text)).collect();
         let read = self.recognize(&crops)?;
 
-        let scale_x = original.width as f32 / bounded.width as f32;
-        let scale_y = original.height as f32 / bounded.height as f32;
+        let scale_x = width as f32 / bounded.width as f32;
+        let scale_y = height as f32 / bounded.height as f32;
         let mut lines = Vec::new();
         let mut boxes = Vec::new();
         let mut line_confidence = Vec::new();
@@ -132,8 +145,8 @@ impl PpOcr {
             .zip(read)
             .filter(|(_, (text, score))| !(*score < MIN_LINE_SCORE || text.trim().is_empty()));
         let append = |(text_box, (text, score)): (TextBox, (String, f32))| {
-            let y = |value: i32| (value as f32 * scale_y).min(original.height as f32);
-            let x = |value: i32| (value as f32 * scale_x).min(original.width as f32);
+            let y = |value: i32| (value as f32 * scale_y).min(height as f32);
+            let x = |value: i32| (value as f32 * scale_x).min(width as f32);
             lines.push(text);
             line_confidence.push(observe_confidence(text_box.confidence, score));
             boxes.push(LineBox {
@@ -158,13 +171,28 @@ impl PpOcr {
     }
 
     fn detect(&self, image: &Bgr) -> Result<Vec<TextBox>, OcrError> {
+        self.detect_with(image, |_, _| None)
+    }
+
+    fn detect_with(
+        &self,
+        image: &Bgr,
+        accelerated: impl FnOnce((usize, usize), &[f32]) -> Option<Vec<f32>>,
+    ) -> Result<Vec<TextBox>, OcrError> {
         let Some((width, height)) = detect::input_size(image.width, image.height) else {
             return Ok(Vec::new());
         };
         let mut data = vec![0.0; 3 * width * height];
-        image
-            .resize(width, height)
-            .write_normalized(&mut data, width);
+        image.write_detector_input(&mut data, width, height);
+        if let Some(map) = accelerated((width, height), &data) {
+            return Ok(detect::boxes(
+                &map,
+                width,
+                height,
+                image.width,
+                image.height,
+            ));
+        }
         let output = self.run(
             &self.detector,
             Tensor::from_data(&[1, 3, height, width], data),
@@ -242,8 +270,7 @@ fn recognition_error(message: String) -> OcrError {
 
 /// Resize into `MIN_SIDE..=MAX_SIDE`, rounding both sides to multiples of 32
 /// whenever a resize happens.
-fn within_bounds(image: &Bgr) -> Bgr {
-    let mut bounded = image.clone();
+fn within_bounds(mut bounded: Bgr) -> Bgr {
     let fit = |ratio: f64, current: &Bgr| {
         let side = |value: usize| detect::round_to_32((value as f64 * ratio) as usize).max(32);
         current.resize(side(current.width), side(current.height))

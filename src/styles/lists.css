@@ -51,6 +51,52 @@ label.list-row:has(.switch:disabled) {
   height: 13px;
 }
 
+.acceleration-row {
+  anchor-name: --acceleration-row;
+}
+
+.acceleration-row label {
+  cursor: pointer;
+}
+
+.acceleration-help {
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin: -5px 0 -5px -3px;
+  vertical-align: middle;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+.acceleration-help:is(:hover, :focus-visible) {
+  color: var(--text-1);
+  background: var(--surface-hover);
+}
+
+.acceleration-row [popover],
+.swap-hint {
+  position: fixed;
+  position-anchor: --acceleration-row;
+  inset: auto;
+  bottom: anchor(top);
+  left: anchor(left);
+  position-try-fallbacks: flip-block;
+  width: min(330px, anchor-size(width));
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--text-1);
+  background: var(--surface-menu);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 26px -10px var(--shadow-deep);
+  font-size: var(--type-caption);
+  line-height: 1.55;
+}
+
 .list-row small {
   display: block;
   color: var(--text-3);
@@ -278,4 +324,18 @@ label.list-row:has(.switch:disabled) {
 
 .shortcut-note[role="alert"] {
   font-weight: 600;
+}
+
+.shortcut-feedback {
+  grid-column: 1 / -1;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.shortcut-invalid {
+  display: none;
+}
+
+.shortcut-field:has([aria-invalid="true"]) ~ .shortcut-invalid {
+  display: block;
 }

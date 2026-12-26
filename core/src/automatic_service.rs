@@ -75,7 +75,8 @@ impl Session {
         let optional = tokio::time::timeout(Duration::from_secs(120), async {
             crate::installer::install_optional(progress, &self.paths).await;
             if !hy_mt_runtime::cpu_locked()
-                && automatic::read(&self.paths.root, &automatic::fingerprint(&self.paths)).is_none()
+                && automatic::saved(&self.paths.root, &automatic::fingerprint(&self.paths))
+                    .is_none()
             {
                 // The base install is verified. An optional qualification failure must not undo it.
                 let _ = self.measure(progress, false).await;
@@ -126,7 +127,7 @@ impl Session {
             && snapdragon::available_offline(&self.paths);
         let missing = eligible && !present && !kept;
         let offer = missing && automatic::offer_path(&self.paths.root).is_some_and(|p| !p.exists());
-        let selected = automatic::read(&self.paths.root, &automatic::fingerprint(&self.paths))
+        let selected = automatic::saved(&self.paths.root, &automatic::fingerprint(&self.paths))
             .map(|r| r.selected);
         log_component_state(format!(
             "Optional NPU component: eligible={eligible} (CPU lock: {}, base installed: {installed}, NPU: {}), earlier copy: {kept}, missing={missing}, offer={offer}",

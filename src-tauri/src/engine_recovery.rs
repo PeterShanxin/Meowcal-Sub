@@ -115,7 +115,8 @@ fn persist_core_status(
     engine.managed_runtime = Some(runtime);
     engine.engine_cache_root = root;
     if changed {
-        crate::config_save::save_config(app, config)?;
+        // Core reports the same record at the next start, so this one can go on.
+        crate::config_save::save_or_warn(app, config, "the engine record");
     }
     Ok(())
 }

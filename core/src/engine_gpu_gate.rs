@@ -24,6 +24,12 @@ const VALIDATED_ADAPTER_TOKENS: &[&str] = &["Adreno", "X1-85"];
 #[cfg(target_os = "windows")]
 const VALIDATED_DRIVER_VERSION: [u16; 4] = [31, 0, 148, 0];
 
+/// The Adreno allowlist, for keys that must change with it.
+#[cfg(target_os = "windows")]
+pub(crate) fn validated_adreno() -> String {
+    format!("{VALIDATED_ADAPTER_TOKENS:?} {VALIDATED_DRIVER_VERSION:?}")
+}
+
 // A GPU load on the validated host drove available memory from about 3 GB to
 // under 1 GB with tens of thousands of hard page-ins per second, and the loaded
 // engine holds about 1.8 GB including its GPU buffers (#107). The same host
@@ -59,7 +65,7 @@ pub(crate) fn accelerator_headroom() -> bool {
     available_memory().is_some_and(|(physical, commit)| headroom_allows_gpu(physical, commit))
 }
 
-fn headroom_allows_gpu(available_physical: u64, available_commit: u64) -> bool {
+pub(crate) fn headroom_allows_gpu(available_physical: u64, available_commit: u64) -> bool {
     available_physical >= GPU_START_MINIMUM_AVAILABLE_BYTES
         && available_commit >= GPU_START_MINIMUM_AVAILABLE_BYTES
 }
@@ -244,7 +250,7 @@ pub(crate) fn adapters() -> Vec<String> {
 }
 
 #[cfg(target_os = "windows")]
-fn adapter_flag(
+pub(crate) fn adapter_flag(
     adapter: &windows::Win32::Graphics::DXCore::IDXCoreAdapter,
     property: windows::Win32::Graphics::DXCore::DXCoreAdapterProperty,
 ) -> Option<bool> {

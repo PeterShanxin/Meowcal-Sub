@@ -33,12 +33,15 @@ pub mod ui_language;
 pub mod capture;
 pub mod capture_area_commands;
 pub mod capture_areas;
+mod capture_finder;
 mod capture_lane;
 mod capture_loop;
+mod capture_motion;
 mod capture_read;
 pub mod capture_region;
 pub mod capture_scan;
 mod capture_scan_bands;
+mod capture_seek;
 mod capture_shown;
 pub mod capture_target;
 pub mod display_monitor;
@@ -140,6 +143,7 @@ pub mod system_info;
 
 pub mod portable_updates;
 pub mod store_updates;
+pub mod update_check;
 pub mod update_diagnostics;
 /// Resumable download of an in-app update package
 pub mod update_download;
@@ -150,6 +154,8 @@ pub mod update_window_state;
 
 /// Windows built on first use instead of at launch
 pub mod configured_window;
+/// Bringing the main window back from the tray or another start
+pub mod main_window;
 /// System tray icon and menu
 pub mod tray;
 pub mod window_lifecycle;

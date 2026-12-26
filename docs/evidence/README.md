@@ -35,6 +35,13 @@ without the private material.
 
 ## Recorded evidence
 
+[Settings kept across upgrades](2026-12-24-settings-upgrades.md) loads the
+settings files that 20 releases since 0.6.0 wrote, in both directions.
+
+[ARM64 detector experiment](2026-12-23-arm64-detector.md) compares RTen and
+a single cached NPU input size with concurrent GPU translation. It includes
+paired frame timings and an offline replay of the routing decisions.
+
 [Windows x64 startup and capture](2026-12-18-nuc-startup-and-capture.md)
 compares three app revisions with official Core 0.3.5, repeats the new
 changes on ARM64 and checks the follow-up fixes on Windows x64.

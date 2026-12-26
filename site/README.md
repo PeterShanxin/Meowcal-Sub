@@ -3,14 +3,15 @@
 The site at <https://meowcal.shanxin.dev/> introduces Meowcal Sub
 and Meowcal Sub 2 in English and Simplified Chinese:
 
-| Page | English | 简体中文 |
-| --- | --- | --- |
-| Meowcal Sub | `/` | `/zh-CN/` |
-| Meowcal Sub 2 | `/sub-2/` | `/zh-CN/sub-2/` |
+| Page                        | English                                  | 简体中文                                       |
+| --------------------------- | ---------------------------------------- | ---------------------------------------------- |
+| Meowcal Sub                 | `/`                                      | `/zh-CN/`                                      |
+| Meowcal Sub 2               | `/sub-2/`                                | `/zh-CN/sub-2/`                                |
 | Translate visible subtitles | `/guides/translate-hardcoded-subtitles/` | `/zh-CN/guides/translate-hardcoded-subtitles/` |
-| Choose an app | `/compare/meowcal-sub-vs-sub-2/` | `/zh-CN/compare/meowcal-sub-vs-sub-2/` |
+| Choose an app               | `/compare/meowcal-sub-vs-sub-2/`         | `/zh-CN/compare/meowcal-sub-vs-sub-2/`         |
 
-It is static HTML with no client-side JavaScript. Each page carries its own title,
+It is static HTML that is complete without JavaScript. The only script adds the
+[holiday themes](#holiday-themes). Each page carries its own title,
 description, canonical URL, and language alternates. Product pages use
 `SoftwareApplication` structured data; guides use `WebPage`. `sitemap.xml`
 lists all eight pages.
@@ -32,6 +33,12 @@ lists all eight pages.
   text and image entrances, and a brief highlight on buttons. Reduced-motion
   preferences disable these effects and smooth scrolling. Browsers without
   view-timeline support show the content normally; no script is required.
+- The Sub 1 headline reads `rest` + `fixed` (“多语言翻译神器”). With motion on,
+  its first line shows each of the six `words` once, for about 12 seconds in
+  all, and rests on `rest` again. The words come from attributes, so search
+  engines and screen readers get only the plain headline. Keep six words in each
+  language: the stylesheet counts them. Every word must name something whose
+  subtitles are already on the screen.
 - The cinematic hero uses `assets/cinema-light.webp`, an original generated
   decorative background. Product screenshots remain separate, unaltered images.
   The shared layout puts the product preview before the installer choices and
@@ -47,8 +54,11 @@ lists all eight pages.
   cards first and folds the panels under `foldLabel`, as Sub 1 privacy does. A
   panel item can fold its fine print into a `<details>` element: give it
   `{ summary, details: [...] }` instead of a string. Each FAQ answer folds
-  under its question, with the first one open. Related products use open text
-  columns. The mobile header keeps one row: the source link moves to the
+  under its question, with the first one open. On the Sub 1 page that is the
+  answer about the Windows warning, which the line at the installer buttons
+  links to. [`sketch.mjs`](../scripts/site/sketch.mjs) draws its picture of
+  Windows' two steps in HTML and labels it as a sketch. Related products use
+  open text columns. The mobile header keeps one row: the source link moves to the
   footer and the language switch shortens.
   The footer contains repository and support links. Sub 1 downloads link to
   the separately downloaded translation model terms.
@@ -57,6 +67,35 @@ lists all eight pages.
   regenerating those screenshots updates the site.
 - [`assets/`](assets/) holds what comes from the Sub 2 repository: its icon, its
   social preview, and `sub2-studio.png`.
+
+## Holiday themes
+
+[`assets/holiday/`](assets/holiday/) dresses the pages for Christmas (12 to 26
+December), New Year (27 December to 3 January) and Lunar New Year (a week before
+it to the Lantern Festival). [`holiday.js`](assets/holiday/holiday.js) decides
+from the visitor's own date, so the themes come and go every year without a
+deployment; its table of Lunar New Year dates runs to 2100. Outside the weeks
+around those days a visitor downloads that one small file and nothing changes on
+the page.
+
+The build copies [`early.js`](assets/holiday/early.js) into the head of every
+page. When a theme can be on, it fetches the theme together with the styles and
+holds the first picture for it for at most 0.4 seconds, so the snow is there when
+the page opens. On a slow connection the page comes first and the theme fades in.
+
+- Add `?holiday=2026-12-24` to any page to see it as on that day, or a time such
+  as `?holiday=2026-12-31T23:59:50` to watch the year change.
+- [`site.js`](assets/holiday/site.js) says where the scene stands and what snow
+  settles on here. The scene appears only where it covers no text or control, so
+  a new layout needs a look at its `perches`.
+- The other files are shared with the maintainer's other sites. Keep them the
+  same in each: change them once and copy them.
+- The theme takes no clicks, stands still for reduced motion, and removes itself
+  if any part of it fails.
+- After two minutes without anybody, the snow stops, the kitten falls asleep, and
+  the theme draws nothing more. Any movement, touch, scroll or key wakes it, and
+  so does the turn of the year. Add `&nap=10` to wait only 10 seconds.
+  [`idle.js`](assets/holiday/idle.js) tells when nobody is there.
 
 ## Build and preview
 
@@ -68,8 +107,8 @@ python -m http.server 4173 --bind 127.0.0.1 --directory .local/site
 The build fails when a page references a file or route that the site does not
 contain. `npm run test:frontend` checks page metadata, language pairs, links,
 and anchors. The Pages workflow also runs Chromium at 390px and 1440px with
-JavaScript disabled, checks layout, images, and language switching, and uploads
-`site-browser-screenshots`. Run that check locally with:
+JavaScript disabled, checks layout, images, and language switching, then the
+holiday themes on simulated dates, and uploads `site-browser-screenshots`. Run that check locally with:
 
 ```powershell
 node scripts/site/build.mjs --out _site
