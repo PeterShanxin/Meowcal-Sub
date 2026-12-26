@@ -954,6 +954,10 @@ a universal latency promise or a prediction for every machine.
 **Translate any text** in Settings relaxes the subtitle-specific filter for
 readable text in the selected region. It is off by default. Recognition still
 depends on text clarity, language support, and screen-capture availability.
+**Unreleased.** A running clock or timer on the page no longer makes the app
+translate the page again every second. The translation keeps the time it had when
+the page was translated, until the clock stops or something else on the page
+changes.
 
 ### Do I need another Meow app?
 

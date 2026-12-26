@@ -52,13 +52,7 @@ pub(crate) fn launch(
     *lock_or_recover(&state.is_running) = true;
     let recognition_mode =
         crate::ocr::RecognitionMode::from_config(&translation_config).reading(&source_language);
-    let strictness = translation_config.ocr.validation_strictness;
-    let reading = Reading {
-        eligibility: translation_config.eligibility(),
-        min_chars: strictness.min_significant_chars(),
-        interval_ms: interval_ms.into(),
-        mode: recognition_mode,
-    };
+    let reading = Reading::new(&translation_config, interval_ms.into(), recognition_mode);
     debug!(?translation_config.ocr, min_significant_chars = reading.min_chars, "OCR settings");
 
     // Pace capture independently of inference.

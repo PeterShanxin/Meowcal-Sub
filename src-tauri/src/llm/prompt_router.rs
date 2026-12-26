@@ -184,6 +184,11 @@ pub fn clean_source_text(text: &str) -> String {
     normalize_ocr_spaced_cjk(&collapsed).trim().to_string()
 }
 
+/// The part of `text` that a prompt carries.
+pub fn prompt_source(text: &str, max_chars: usize) -> String {
+    truncate_chars(&clean_source_text(text), max_chars)
+}
+
 fn collapse_whitespace(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_space = false;
