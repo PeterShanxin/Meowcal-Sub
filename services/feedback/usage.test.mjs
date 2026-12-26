@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fixture } from "./test-fixture.mjs";
 import { DAILY_KEYS, DAILY_SUMMARIES, retentionCutoff } from "./usage.mjs";
-import { LATENCY_BUCKETS, MAX_ROWS } from "./usage-schema.mjs";
+import { LATENCY_BUCKETS, MAX_ROWS, parseUsage } from "./usage-schema.mjs";
 
 const row = (over = {}) => ({
   version: "0.16.0",
@@ -261,6 +261,35 @@ const exportV2 = (f, token = f.env.USAGE_EXPORT_TOKEN) =>
       headers: { Authorization: "Bearer " + token },
     }),
   );
+
+test("v2 counts the Korean pack and another reader in the same summary", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  const body = v2();
+  body.sessions.push({
+    ...body.sessions[0],
+    source: "ko",
+    reader: "pack-korean",
+    fallback: "none",
+  });
+  assert.equal((await sendV2(f, body)).status, 200);
+  const { days } = await (await exportV2(f)).json();
+  assert.deepEqual(days[0].sessions.map((s) => s.reader).sort(), ["pack-eslav", "pack-korean"]);
+});
+
+test("v2 accepts every recognition pack in the Core language registry", () => {
+  const registry = new URL("../../core/config/language-registry.v1.json", import.meta.url);
+  const { languages } = JSON.parse(readFileSync(registry, "utf8"));
+  const body = v2();
+  for (const { tag, readers = [] } of languages) {
+    for (const { kind, id } of readers) {
+      if (kind !== "pack") continue;
+      body.sessions[0].source = tag;
+      body.sessions[0].reader = `pack-${id}`;
+      assert.ok(parseUsage(JSON.stringify(body)), `${tag}: pack-${id}`);
+    }
+  }
+});
 
 test("only allowlisted versions reach isolated counters, including legacy requests", async (t) => {
   const f = fixture(t);
