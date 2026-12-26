@@ -72,8 +72,11 @@ impl Session {
             self.stop();
             return Err(error);
         }
-        let optional = tokio::time::timeout(Duration::from_secs(120), async {
+        let budget = crate::setup_drill::limit(Duration::from_secs(120));
+        let mut installing = true;
+        let optional = tokio::time::timeout(budget, async {
             crate::installer::install_optional(progress, &self.paths).await;
+            installing = false;
             if !hy_mt_runtime::cpu_locked()
                 && automatic::saved(&self.paths.root, &automatic::fingerprint(&self.paths))
                     .is_none()
@@ -86,6 +89,9 @@ impl Session {
         self.stop();
         if optional.is_err() {
             tracing::warn!("Optional acceleration exceeded its setup budget");
+            if installing {
+                progress(crate::installer::ACCELERATION_UNAVAILABLE.into());
+            }
         }
         Ok(self.status().await)
     }

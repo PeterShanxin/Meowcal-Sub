@@ -6,10 +6,17 @@
 //! feature, so a released Core cannot be pointed at another manifest.
 use std::time::Duration;
 
+#[cfg(feature = "setup-drill")]
+pub(crate) fn engine_mode() -> String {
+    std::env::var_os("MEOWCAL_DRILL_ENGINE")
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .unwrap_or_default()
+}
+
 #[cfg(all(feature = "setup-drill", not(debug_assertions)))]
 compile_error!("setup-drill replaces the shipped manifest and limits; never release it");
 
-/// A network or start limit; a tenth of it in the drill.
+/// A setup limit; a tenth of it in the drill.
 pub(crate) const fn limit(shipped: Duration) -> Duration {
     if cfg!(feature = "setup-drill") {
         Duration::from_millis(shipped.as_millis() as u64 / 10)

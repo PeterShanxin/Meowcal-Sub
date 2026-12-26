@@ -288,6 +288,15 @@ pub(super) async fn install(
     paths: &HyMtInstallPaths,
     progress: &(dyn Fn(String) + Send + Sync),
 ) -> Result<(), String> {
+    #[cfg(feature = "setup-drill")]
+    match crate::setup_drill::engine_mode().as_str() {
+        "stall-install" => {
+            progress("Acceleration 2/2: 100%".into());
+            return std::future::pending().await;
+        }
+        "stall-calibration" => return Ok(()),
+        _ => {}
+    }
     if crate::hy_mt_runtime::cpu_locked() {
         eprintln!("Optional Snapdragon runtime skipped: translation is locked to CPU");
         return Ok(());
