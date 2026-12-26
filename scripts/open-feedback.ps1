@@ -4,16 +4,57 @@ param(
     [Parameter(Mandatory, Position = 0)]
     [ValidateRange(1, 2147483647)]
     [int]$Issue,
-    [string]$OutputDirectory = (Join-Path $env:LOCALAPPDATA 'meowcal-sub/feedback')
+    [ValidateNotNullOrEmpty()]
+    [string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
+
+function Read-FeedbackZip($Age, $Identity, $EncryptedFile) {
+    # Read binary stdout directly. PowerShell 7.0 pipelines convert it to text.
+    $start = [Diagnostics.ProcessStartInfo]::new($Age)
+    $start.UseShellExecute = $false
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    foreach ($argument in '--decrypt', '--identity', '-', $EncryptedFile) {
+        $start.ArgumentList.Add($argument)
+    }
+
+    # The service accepts at most 16 MiB of ciphertext. This stream cannot grow.
+    $zip = [IO.MemoryStream]::new([byte[]]::new(16MB))
+    $zip.SetLength(0)
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $process.BeginErrorReadLine()
+        $process.StandardInput.WriteLine($Identity)
+        $process.StandardInput.Close()
+        try {
+            $process.StandardOutput.BaseStream.CopyTo($zip)
+        } catch [NotSupportedException] {
+            throw 'The decrypted ZIP is too large.'
+        }
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) { throw 'The archive could not be decrypted.' }
+        $zip.Position = 0
+        return $zip
+    } finally {
+        if (!$process.HasExited) {
+            $process.Kill()
+            $process.WaitForExit()
+        }
+        $process.Dispose()
+    }
+}
+
 $repository = 'PeterShanxin/Meowcal-Sub'
 $workflow = 'open-feedback.yml'
 $stageName = 'meowcal-feedback-' + [guid]::NewGuid().ToString('N')
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $stage = Join-Path $tempRoot $stageName
-$destination = [IO.Path]::GetFullPath((Join-Path $OutputDirectory "feedback-$Issue.zip"))
-if (Test-Path -LiteralPath $destination) { throw "A ZIP already exists at $destination" }
+if ($OutputDirectory) {
+    $destination = [IO.Path]::GetFullPath((Join-Path $OutputDirectory "feedback-$Issue.zip"))
+    if (Test-Path -LiteralPath $destination) { throw "A ZIP already exists at $destination" }
+}
 if (!$IsWindows) { throw 'Run this tool with PowerShell 7 on Windows.' }
 $gh = (Get-Command gh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $null = New-Item -ItemType Directory -Path $stage -ErrorAction Stop
@@ -40,20 +81,26 @@ try {
     $run = $body | & $gh api --method POST "repos/$repository/actions/workflows/$workflow/dispatches" -H 'X-GitHub-Api-Version: 2026-03-10' --input - --jq .workflow_run_id
     if ($LASTEXITCODE -ne 0 -or $run -notmatch '^[1-9][0-9]*$') { throw 'Could not start the feedback workflow.' }
     Write-Host "Waiting for https://github.com/$repository/actions/runs/$run"
-    & $gh run watch $run --repo $repository --exit-status --interval 5
+    & $gh run watch $run --repo $repository --exit-status --interval 5 | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'The retrieval workflow did not succeed.' }
 
     $artifacts = Join-Path $stage 'artifacts'
-    & $gh run download $run --repo $repository --name feedback-for-requester --dir $artifacts
+    & $gh run download $run --repo $repository --name feedback-for-requester --dir $artifacts | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'Could not download the encrypted artifact.' }
+    $zip = Read-FeedbackZip $age $identity (Join-Path $artifacts 'report.zip.age')
+    if (!$OutputDirectory) {
+        # Keep private entry names out of the default console output.
+        return [pscustomobject]@{ Issue = $Issue; Zip = [IO.Compression.ZipArchive]::new($zip) }
+    }
+
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
     $partial = Join-Path ([IO.Path]::GetDirectoryName($destination)) ($stageName + '.part')
+    $file = [IO.File]::Open($partial, [IO.FileMode]::CreateNew)
     try {
-        $identity | & $age --decrypt --identity - -o $partial (Join-Path $artifacts 'report.zip.age') 2>$null
-        if ($LASTEXITCODE -ne 0) { throw 'The archive could not be decrypted.' }
+        try { $zip.WriteTo($file) } finally { $file.Dispose() }
         [IO.File]::Move($partial, $destination, $false)
     } finally {
-        if ([IO.File]::Exists($partial)) { [IO.File]::Delete($partial) }
+        [IO.File]::Delete($partial)
     }
     Write-Output $destination
 } finally {
