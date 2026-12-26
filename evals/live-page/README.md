@@ -34,6 +34,18 @@ all 110 small lines in this set.
 At 1600 px, the generated video held 5.00 frames/s with changed-block OCR
 at 1.44 CPU seconds/s and 8.4% GPU. Detection alone used 1.34 and 8.7%.
 
+With a 1080p film playing full screen, `live dx 1600` measured real capture.
+The film had a fixed label and opening titles in the picture.
+
+| Work | Frames/s | p50/p95 ms | CPU seconds/s | GPU % |
+|---|---:|---:|---:|---:|
+| Detection, unlimited | 10.82 | 91.4/116.3 | 0.59 | 18.4 |
+| Detection at 5/s | 5.00 | 95.9/116.3 | 0.28 | 8.5 |
+| Detection and changed-block OCR at 5/s | 3.87 | 169.7/351.2 | 1.37 | 6.6 |
+
+Detection clears the target on real frames. Reading changed blocks on the CPU
+in the same loop does not, so recognition needs its own thread or the GPU.
+
 Each reader cell gives detections/s · p50/p95 ms · process CPU seconds
 per elapsed second. One CPU second/s occupies one logical processor.
 GPU % is the busiest GPU engine's mean utilization for this process.
