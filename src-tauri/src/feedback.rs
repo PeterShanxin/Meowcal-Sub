@@ -4,12 +4,14 @@ pub mod history;
 mod repair_codes;
 pub(crate) mod runtime;
 pub(crate) mod session_log;
+pub mod snapshots;
 pub(crate) mod trace;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
-use std::collections::{HashSet, VecDeque};
-use std::sync::{Arc, LazyLock, Mutex};
+use snapshots::PREVIEWS;
+use std::collections::HashSet;
+use std::sync::Arc;
 use trace::{Frame, Stage};
 
 #[derive(Clone, Serialize)]
@@ -133,36 +135,6 @@ impl Preview {
     }
 }
 
-#[derive(Default)]
-struct Snapshots {
-    fault: VecDeque<Arc<Preview>>,
-    general: VecDeque<Arc<Preview>>,
-}
-
-impl Snapshots {
-    fn save(&mut self, preview: Arc<Preview>, fault: bool) {
-        // A fault stays actionable while the user opens unrelated general reports.
-        let lane = if fault {
-            &mut self.fault
-        } else {
-            &mut self.general
-        };
-        if lane.len() == 4 {
-            lane.pop_front();
-        }
-        lane.push_back(preview);
-    }
-    fn get(&self, id: &str) -> Option<Arc<Preview>> {
-        self.general
-            .iter()
-            .chain(&self.fault)
-            .find(|p| p.snapshot_id == id)
-            .cloned()
-    }
-}
-
-static PREVIEWS: LazyLock<Mutex<Snapshots>> = LazyLock::new(Mutex::default);
-
 pub(crate) fn require_main(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() == "main" {
         Ok(())
@@ -230,12 +202,14 @@ pub async fn feedback_preview(
     .map_err(|_| "FEEDBACK_PREVIEW_FAILED".into())
 }
 
+/// The chosen materials of the report `request_id`, which keeps its snapshot until it is released.
 pub(crate) fn selected_files(
+    request_id: uuid::Uuid,
     snapshot_id: &str,
     material_ids: &[String],
 ) -> Result<Vec<(String, Vec<u8>)>, String> {
     let preview = crate::sync_utils::lock_or_recover(&PREVIEWS)
-        .get(snapshot_id)
+        .hold(request_id, snapshot_id)
         .ok_or("FEEDBACK_PREVIEW_EXPIRED")?;
     preview.files(material_ids)
 }
@@ -280,18 +254,6 @@ mod tests {
     }
 
     use super::*;
-    #[test]
-    fn unrelated_reports_cannot_evict_the_current_fault() {
-        let mut cache = Snapshots::default();
-        let fault = Arc::new(Preview::from_frame(Some(error_frame("APP_ERROR"))));
-        cache.save(Arc::clone(&fault), true);
-        for _ in 0..9 {
-            cache.save(Arc::new(Preview::from_frame(None)), false);
-        }
-        assert!(Arc::ptr_eq(&fault, &cache.get(&fault.snapshot_id).unwrap()));
-        assert_eq!(cache.general.len(), 4);
-    }
-
     #[test]
     fn a_verbose_frame_exports_only_what_the_preview_shows() {
         let mut scene = Frame::application_error("translation", "TRANSLATION_FAILED");

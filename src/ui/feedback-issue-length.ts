@@ -10,13 +10,15 @@ import { indexReferences } from "./feedback-wire-markdown";
 
 // The receiver assigns 32 hexadecimal characters to every public file ID.
 const fileId = "0".repeat(32);
+// Request IDs always have this length.
+const requestId = "00000000-0000-4000-8000-000000000000";
 
 export function checkedDescription(
-  draft: Pick<FeedbackDraft, "body" | "basic" | "encrypted" | "requestId">,
+  draft: Pick<FeedbackDraft, "body" | "basic" | "encrypted">,
   files: DraftFile[],
   preview: FeedbackPreview,
 ) {
-  const { encrypted, requestId } = draft;
+  const { encrypted } = draft;
   const description = indexReferences(draft.body.trim(), files);
   const markdown = attachmentMarkdown(
     description,

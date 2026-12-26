@@ -127,6 +127,22 @@ async function describeWebView(page) {
   }
 }
 
+/** Answer sends inside the page, so that nothing leaves the runner. */
+async function replyInPage(page, reply) {
+  await page.evaluate((reply) => {
+    const bridge = globalThis.TauriBridge;
+    globalThis.__feedbackSmokeInvoke ??= bridge.invoke;
+    const native = globalThis.__feedbackSmokeInvoke;
+    bridge.invoke = reply
+      ? async (command, args) => {
+          if (command !== "feedback_send") return native(command, args);
+          if (reply.code) throw reply;
+          return reply;
+        }
+      : native;
+  }, reply);
+}
+
 async function verifyGpuDetectionSetting(page, configFile, screenshot) {
   const advanced = page.getByText("高级", { exact: true });
   await advanced.click();
@@ -194,7 +210,7 @@ async function captureViews(page, configFile) {
   await expect(page.getByRole("heading", { name: "设置", exact: true })).toBeVisible();
   await screenshot("02-settings.png");
   await entry.click();
-  const dialog = page.getByRole("dialog", { name: "反馈" });
+  const dialog = page.getByRole("dialog", { name: "反馈", exact: true });
   await dialog.getByLabel("反馈类型").selectOption("suggestion");
   await dialog.getByLabel("问题标题").fill("调整字幕停留时间");
   await dialog.getByRole("textbox", { name: "正文" }).fill("希望可以调整字幕的停留时间。");
@@ -207,7 +223,24 @@ async function captureViews(page, configFile) {
   await dialog.getByRole("button", { name: "发布到 GitHub" }).click();
   const confirm = page.getByRole("dialog", { name: "发布这条反馈？" });
   await expect(confirm.getByRole("button", { name: "发布", exact: true })).toBeEnabled();
-  await confirm.getByRole("button", { name: "取消" }).click();
+  await replyInPage(page, { code: "FEEDBACK_PENDING" });
+  await confirm.getByRole("button", { name: "发布", exact: true }).click();
+  await expect(confirm.getByRole("status")).toHaveText("正在确认反馈是否已发布…");
+  await screenshot("06-checking.png");
+  // The post goes on without its form, and only Post started it.
+  await confirm.getByRole("button", { name: "后台发布", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await entry.click();
+  await expect(dialog.getByLabel("问题标题")).toHaveValue("");
+  await replyInPage(page, { issueNumber: 482, savedToHistory: true });
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  const posted = page.locator(".toast").filter({ hasText: "已发布为工单 #482" });
+  await expect(posted).toBeVisible({ timeout: 90000 });
+  await screenshot("07-background-posted.png");
+  await posted.getByRole("button", { name: "查看", exact: true }).click();
+  await expect(dialog.getByText("已发布为工单 #482")).toBeVisible();
+  await screenshot("08-receipt.png");
+  await replyInPage(page, null);
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
 
   await page

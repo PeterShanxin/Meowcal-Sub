@@ -1,7 +1,7 @@
 import { LocaleController } from "../i18n/lit-controller";
 import { t } from "../i18n";
 import { LitElement, html, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, query, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
@@ -47,6 +47,7 @@ export class MeowcalApp extends LitElement {
   @state() private snapshot!: UiSnapshot;
   @state() private settingsSection: SettingsSection = "general";
   @state() private retryingSettings = false;
+  @query("meowcal-feedback") private feedback!: FeedbackDialog | null;
   private editingFeedback = false;
   private fault: {
     code: string;
@@ -231,10 +232,7 @@ export class MeowcalApp extends LitElement {
     this.editingFeedback = true;
     const fault = reportError && !repairCode ? this.fault : null;
     const code = reportError ? (repairCode ?? fault?.code ?? "APP_ERROR") : null;
-    void this.querySelector<FeedbackDialog>("meowcal-feedback")?.open(
-      code,
-      fault?.preview ?? requestPreview(code, fault?.token),
-    );
+    void this.feedback?.open(code, fault?.preview ?? requestPreview(code, fault?.token));
   }
 
   private feedbackClosed(): void {
@@ -285,7 +283,7 @@ export class MeowcalApp extends LitElement {
     // Every save of such a run fails, so another try would too.
     const reopen = unsaved ? reopenAction(this.snapshot.settingsRecovery) : null;
     const message = toastMessage(this.snapshot);
-    if (!message) return nothing;
+    if (!message) return this.feedback?.renderOutcome() ?? nothing;
     // A notice published while work is still running describes that work.
     const working = !error && this.snapshot.busy !== "idle";
     const failed = Boolean(error || unsaved || message.action);
@@ -381,6 +379,11 @@ export class MeowcalApp extends LitElement {
       ></meowcal-feature-tour>
       <meowcal-feedback
         .logLevel=${this.snapshot.settings.logging.level}
+        @feedback-outcome=${() => this.requestUpdate()}
+        @feedback-resumed=${() => {
+          this.editingFeedback = true;
+          this.requestUpdate();
+        }}
         @feedback-closed=${this.feedbackClosed}
       ></meowcal-feedback>
       <meowcal-tray-notice></meowcal-tray-notice>

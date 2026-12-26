@@ -3,12 +3,15 @@ import {
   publicCopy,
   screenshotAlt,
   validateName,
-  sendDraft,
+  freeze,
+  packReport,
   type DraftFile,
 } from "./feedback-files";
 import { checkedDescription } from "./feedback-issue-length";
 import { parseBody } from "./feedback-markdown";
 import type { FeedbackPreview, FeedbackType } from "./feedback-model";
+import type { Receipt } from "./feedback-delivery";
+import { Attempts, type Attempt, type Report } from "./feedback-posting";
 
 export class FeedbackDraft {
   type: FeedbackType | "";
@@ -17,7 +20,7 @@ export class FeedbackDraft {
   basic = true;
   files: DraftFile[] = [];
   selected = new Set<string>();
-  requestId = crypto.randomUUID();
+  private attempts = new Attempts();
   private nextId = 0;
   private screenshots = 0;
   private disposed = false;
@@ -49,6 +52,10 @@ export class FeedbackDraft {
   }
   dispose() {
     this.disposed = true;
+    const { requestIds } = this.attempts;
+    // Rust holds the diagnostics of a report until it cannot be sent any more.
+    if (requestIds.length > 0)
+      window.TauriBridge.invoke("feedback_release", { requestIds }).catch(() => {});
     for (const f of this.files) if (f.url) URL.revokeObjectURL(f.url);
     this.files = [];
   }
@@ -70,14 +77,15 @@ export class FeedbackDraft {
     const id = this.nextId;
     const number = this.screenshots + 1;
     const copy = inline ? await publicCopy(file, number) : undefined;
-    if (this.disposed) return start;
+    const frozen = await freeze(copy ?? file);
     const entry: DraftFile = {
       id,
-      original: copy ?? file,
+      ...frozen,
       publicFile: copy,
       inline,
       encrypted: !inline,
     };
+    if (this.disposed) return start;
     const token = inline ? `![${screenshotAlt(number)}](attachment:${id})` : "";
     const body = inline ? this.body.slice(0, start) + token + this.body.slice(end) : this.body;
     if ([...body].length > 10000) throw Error("FEEDBACK_BODY_LENGTH");
@@ -105,26 +113,43 @@ export class FeedbackDraft {
     if (f.url) URL.revokeObjectURL(f.url);
     this.files = files;
   }
-  check(preview: FeedbackPreview) {
+  private check(preview: FeedbackPreview) {
     const plan = limits(this.files, this.parsed.referenced, this.selected.size);
     return {
       ...plan,
       description: checkedDescription(this, plan.publicFiles, preview),
     };
   }
-  send(preview: FeedbackPreview) {
+  /** The current content, frozen for sending. */
+  report(preview: FeedbackPreview): Report {
     const { publicFiles, privateFiles, description } = this.check(preview);
-    return sendDraft(
-      {
-        requestId: this.requestId,
-        snapshotId: preview.snapshotId,
-        type: this.type,
-        publicReport: { title: this.title.trim(), basic: this.basic },
-        materialIds: [...this.selected],
-      },
+    const identity = (f: DraftFile) => [f.digest, f.original.name];
+    const attempt = this.attempts.of([
+      this.type,
+      this.title.trim(),
       description,
-      publicFiles,
-      privateFiles,
-    );
+      this.basic,
+      publicFiles.map(identity),
+      privateFiles.map(identity),
+      [...this.selected].sort(),
+    ]);
+    const request = {
+      requestId: attempt.requestId,
+      snapshotId: preview.snapshotId,
+      type: this.type,
+      publicReport: { title: this.title.trim(), basic: this.basic },
+      materialIds: [...this.selected],
+    };
+    let packed: Promise<ArrayBuffer> | undefined;
+    return {
+      attempt,
+      send: async () => {
+        packed ??= packReport(request, description, publicFiles, privateFiles);
+        return window.TauriBridge.invoke<Receipt>("feedback_send", await packed);
+      },
+    };
+  }
+  refuse(attempt: Attempt) {
+    this.attempts.refuse(attempt);
   }
 }

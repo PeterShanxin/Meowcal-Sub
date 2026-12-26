@@ -262,6 +262,14 @@
   color: var(--text-2);
   font-size: 12px;
 }
+.feedback-confirm-status .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 dialog.feedback-confirm {
   width: min(420px, calc(100vw - 28px));
 }
@@ -300,6 +308,23 @@ dialog.feedback-confirm {
   gap: 6px;
   color: var(--text-3);
   font-size: 12px;
+}
+.feedback-confirm-body .feedback-confirm-status {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.feedback-confirm-body .feedback-confirm-status:is(:empty, :has(> .sr-only)) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Take back the margin of the line above, which now ends the body. */
+.feedback-confirm-body .feedback-confirm-status:is(:empty, :has(> .sr-only)):last-child {
+  margin-top: -10px;
+}
+.feedback-confirm-body .feedback-confirm-status.failed {
+  color: var(--danger);
 }
 .feedback-confirm footer {
   display: flex;
