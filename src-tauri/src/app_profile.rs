@@ -40,6 +40,12 @@ impl AppProfile {
         }
     }
 
+    /// Whether the page can restart the app. `main.rs` leaves the process plugin
+    /// out of the other builds, but Tauri still gives their pages its script.
+    pub const fn can_restart(self) -> bool {
+        matches!(self, Self::Production | Self::Development)
+    }
+
     /// The compact name used on existing app surfaces.
     pub const fn display_name(self) -> &'static str {
         match self {
@@ -119,6 +125,19 @@ mod tests {
     fn only_development_has_the_visible_suffix() {
         assert_eq!(AppProfile::Production.display_name(), "Meowcal Sub");
         assert_eq!(AppProfile::Development.display_name(), "Meowcal Sub - Dev");
+    }
+
+    #[test]
+    fn only_builds_with_the_process_plugin_can_restart() {
+        assert!(AppProfile::Production.can_restart());
+        assert!(AppProfile::Development.can_restart());
+        for profile in [
+            AppProfile::Store,
+            AppProfile::StoreDevelopment,
+            AppProfile::Portable,
+        ] {
+            assert!(!profile.can_restart(), "{profile:?}");
+        }
     }
 
     #[test]

@@ -127,18 +127,30 @@ fn the_new_place_is_offered_after_three_different_lines_and_once() {
 }
 
 #[test]
-fn a_place_the_user_passed_on_is_not_offered_again_until_the_area_moves() {
+fn a_place_without_an_answer_is_offered_again_but_not_for_ever() {
     let mut search = Search::begin(true);
-    assert_eq!(search.reads(HIGHER, &TALK), offer(HIGHER));
-    // The subtitles came back and went again.
-    search.follow(None);
-    search.follow(lost(BOTTOM));
+    for _ in 0..OFFERS {
+        assert_eq!(search.reads(HIGHER, &TALK), offer(HIGHER));
+        // The area read a line, which took the offer away, and went quiet.
+        search.follow(None);
+        search.follow(lost(BOTTOM));
+    }
     assert_eq!(search.reads(HIGHER, &TALK), None);
     let top = CaptureRegion::new(400, 40, 1000, 80);
     assert_eq!(search.reads(top, &TALK), offer(top));
     search.follow(None);
     search.follow(lost(top));
     assert_eq!(search.reads(HIGHER, &TALK), offer(HIGHER));
+}
+
+#[test]
+fn a_place_the_user_refused_is_not_offered_again() {
+    let mut search = Search::begin(true);
+    assert_eq!(search.reads(HIGHER, &TALK), offer(HIGHER));
+    search.areas.ignore_spot(HIGHER, search.now);
+    search.follow(None);
+    search.follow(lost(BOTTOM));
+    assert_eq!(search.reads(HIGHER, &TALK), None);
 }
 
 #[test]

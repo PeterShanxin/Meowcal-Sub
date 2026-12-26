@@ -38,6 +38,23 @@ function harness() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("session status reports", () => {
+  it("says whether a new pair was saved, once Home shows it", async () => {
+    const app = harness();
+    app.patch({ settings: { sourceLanguage: "en-US", targetLanguage: "zh-CN" } as never });
+    const seen: unknown[] = [];
+    await app.controller.listenPair((saved) => {
+      seen.push([app.current().settings.sourceLanguage, saved]);
+    });
+    const event = { sourceLanguage: "fr-FR", targetLanguage: "de-DE" };
+    app.emit("session-languages-changed", { ...event, sessionId: 2, saved: false });
+    app.emit("session-languages-changed", { ...event, sessionId: 1, saved: true });
+    app.emit("session-languages-changed", { ...event, sessionId: 3, sourceLanguage: "ja-JP" });
+    expect(seen).toEqual([
+      ["fr-FR", false],
+      ["ja-JP", true],
+    ]);
+  });
+
   it("updates the active reader and discards late reports from an exited session", async () => {
     const app = harness();
     await app.controller.listen();

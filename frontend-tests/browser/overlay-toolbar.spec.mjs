@@ -1148,8 +1148,12 @@ for (const action of ["timeout", "Escape", "Dismiss"]) {
     await expect(notice).toBeInViewport({ ratio: 1 });
     await expect(notice.getByRole("button", { name: "Select area" })).toBeEnabled();
     if (action === "timeout") await page.clock.fastForward(11000);
-    else if (action === "Escape") await page.keyboard.press("Escape");
-    else await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+    else if (action === "Escape") {
+      // The player must not receive the release of the key: it would leave full screen.
+      await page.keyboard.down("Escape");
+      await expect(notice).toBeVisible();
+      await page.keyboard.up("Escape");
+    } else await page.getByRole("button", { name: "Dismiss", exact: true }).click();
     await expect(notice).toBeHidden();
     expect(
       await page.evaluate(() =>

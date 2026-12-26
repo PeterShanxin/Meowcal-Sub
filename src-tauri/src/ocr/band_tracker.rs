@@ -77,14 +77,16 @@ impl BandTracker {
         for (band, lines) in per_band {
             let (interval, width) = (self.frame_interval_ms, self.region_width);
             let tracked = &mut self.bands[band];
-            let read = lines.len();
-            let lines = tracked.read(texts, boxes, &lines, at_ms);
-            if lines.len() < read {
+            let read = lines;
+            let lines = tracked.read(texts, boxes, &read, at_ms);
+            if lines.len() < read.len() {
                 banding.dropped.push(DroppedBand {
                     centre_y: tracked.centre_y(),
-                    lines: read - lines.len(),
+                    lines: read.len() - lines.len(),
                     verdict: Verdict::Static,
                 });
+                let standing = read.into_iter().filter(|index| !lines.contains(index));
+                banding.standing.extend(standing);
             }
             if lines.is_empty() {
                 banding.decisions.push(BandDecision {

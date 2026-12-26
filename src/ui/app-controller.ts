@@ -97,7 +97,9 @@ export class AppController {
     this.publish({ busy: "loading", error: null });
     const browserMode = window.TauriBridge.isBrowserMode();
     const packs = this.safeInvoke<string[]>("get_ocr_languages", []);
-    const pair = await this.sessionStatus.listenPair(this.settingsWriter.discardPairEdit);
+    const pair = await this.sessionStatus.listenPair((saved) =>
+      this.settingsWriter.pairChanged(saved, this.snapshot),
+    );
     if (!this.listeners.add(pair.unlisten)) return;
     const [settings, languages, engine, region, running] = await Promise.all([
       this.safeInvoke<Partial<AppSettings> | null>("get_settings", null),
@@ -182,8 +184,11 @@ export class AppController {
     this.listeners.dispose();
   }
 
+  /** While work runs, its notice also explains the controls that wait for it. */
+  private finishedNotice = (): Partial<UiSnapshot> =>
+    this.snapshot.busy === "idle" ? { notice: null } : {};
   setScreen(screen: AppScreen): void {
-    this.publish({ screen, notice: null });
+    this.publish({ screen, ...this.finishedNotice() });
     if (screen === "settings") void this.automatic.refresh();
   }
   async setUiLanguage(value: UiLanguage): Promise<void> {
@@ -196,7 +201,7 @@ export class AppController {
     if (this.snapshot.running || this.snapshot.settingsRead === "error") return;
     const settings = applyLanguageSelection(this.snapshot.settings, ...change);
     this.settingsWriter.noteEdit(this.snapshot.settings, settings);
-    this.publish({ settings, notice: null });
+    this.publish({ settings, ...this.finishedNotice() });
     await this.settingsWriter.save(settings, false).catch(() => {});
   }
   async selectRegion(): Promise<void> {

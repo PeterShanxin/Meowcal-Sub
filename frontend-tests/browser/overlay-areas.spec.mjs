@@ -286,6 +286,9 @@ test("the found place can be turned down or drawn by hand instead", async ({ pag
   await page.locator("#island-suggest-no").click();
   await expect(outline).toBeHidden();
   await expect(island).toHaveAttribute("data-state", "waiting");
+  // The area stays, and the refused place is not offered again.
+  const refusal = { kind: "ignoreSpot", region: THERE };
+  await expect.poll(() => edits(page)).toEqual([refusal]);
 
   // Turning the alerts off takes an open question with it.
   await found(page, THERE, false);
@@ -300,7 +303,7 @@ test("the found place can be turned down or drawn by hand instead", async ({ pag
   await expect(page.locator("#area-draw")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("#area-draw")).toBeHidden();
-  expect(await edits(page)).toEqual([]);
+  expect(await edits(page)).toEqual([refusal]);
   await redraw.click();
   await page.mouse.move(800, 300);
   await page.mouse.down();
@@ -308,7 +311,10 @@ test("the found place can be turned down or drawn by hand instead", async ({ pag
   await page.mouse.up();
   await expect
     .poll(() => edits(page))
-    .toEqual([{ kind: "redraw", id: 1, region: { x: 800, y: 300, width: 200, height: 80 } }]);
+    .toEqual([
+      refusal,
+      { kind: "redraw", id: 1, region: { x: 800, y: 300, width: 200, height: 80 } },
+    ]);
   await expect(outline).toBeHidden();
 });
 
