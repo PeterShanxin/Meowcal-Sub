@@ -182,8 +182,17 @@ pub(crate) struct CaptureOcr {
     recent: Vec<Reading>,
 }
 
+/// The pixels two readings may share.
 const PIXEL_BUDGET: usize = 2 * 1024 * 1024;
+/// The largest picture kept, alone. Large subtitles in a found area on a
+/// 2560 x 1440 screen pass the shared budget, and a paused film must not be
+/// read again four times a second there.
+const LARGEST_PICTURE: usize = 8 * 1024 * 1024;
 const REFRESH_AFTER: Duration = Duration::from_secs(1);
+
+fn is_kept(frame: &CaptureResult) -> bool {
+    frame.data.len() <= LARGEST_PICTURE
+}
 
 struct Reading {
     worker: (u32, u8),
@@ -258,7 +267,7 @@ impl CaptureOcr {
         result: &OcrResult,
     ) {
         // A/B/A backgrounds can reuse A. Keep B as well only when both fit
-        // in the original pixel budget. Lookup removed other shapes.
+        // in the shared pixel budget. Lookup removed other shapes.
         let limit = if frame.data.len() <= PIXEL_BUDGET / 2 {
             2
         } else {
@@ -288,7 +297,7 @@ impl CaptureOcr {
     ) -> Result<OcrResult, (OcrError, &'static str)> {
         // Diagnostics and reader evaluation need a real request for each sample.
         let worker = if self.mode.white_glyphs_first
-            && frame.data.len() <= PIXEL_BUDGET
+            && is_kept(frame)
             && !cfg!(feature = "ocr-reader-eval")
             && !crate::logging_settings::verbose()
         {
