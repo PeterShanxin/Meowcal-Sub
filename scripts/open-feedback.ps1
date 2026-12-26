@@ -26,12 +26,17 @@ function Read-FeedbackZip($Age, $Identity, $EncryptedFile) {
     $process = [Diagnostics.Process]::Start($start)
     try {
         $process.BeginErrorReadLine()
-        $process.StandardInput.WriteLine($Identity)
-        $process.StandardInput.Close()
+        try {
+            $process.StandardInput.WriteLine($Identity)
+        } finally {
+            $process.StandardInput.Close()
+        }
         try {
             $process.StandardOutput.BaseStream.CopyTo($zip)
         } catch [NotSupportedException] {
             throw 'The decrypted ZIP is too large.'
+        } finally {
+            $process.StandardOutput.Dispose()
         }
         $process.WaitForExit()
         if ($process.ExitCode -ne 0) { throw 'The archive could not be decrypted.' }
@@ -52,7 +57,11 @@ $stageName = 'meowcal-feedback-' + [guid]::NewGuid().ToString('N')
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $stage = Join-Path $tempRoot $stageName
 if ($OutputDirectory) {
-    $destination = [IO.Path]::GetFullPath((Join-Path $OutputDirectory "feedback-$Issue.zip"))
+    $provider = $drive = $null
+    $directory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
+        $OutputDirectory, [ref]$provider, [ref]$drive)
+    if ($provider.Name -ne 'FileSystem') { throw 'OutputDirectory must be a file system path.' }
+    $destination = [IO.Path]::Combine($directory, "feedback-$Issue.zip")
     if (Test-Path -LiteralPath $destination) { throw "A ZIP already exists at $destination" }
 }
 if (!$IsWindows) { throw 'Run this tool with PowerShell 7 on Windows.' }

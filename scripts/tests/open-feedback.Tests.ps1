@@ -3,8 +3,9 @@ $ErrorActionPreference = 'Stop'
 $openFeedback = Join-Path $PSScriptRoot '../open-feedback.ps1'
 $root = Join-Path ([IO.Path]::GetTempPath()) ("feedback test " + [guid]::NewGuid())
 $scratch = Join-Path $root 'scratch'
-$originalPath, $originalTemp, $originalLocal = $env:PATH, $env:TMP, $env:LOCALAPPDATA
+$originalPath, $originalTmp, $originalTemp, $originalLocal = $env:PATH, $env:TMP, $env:TEMP, $env:LOCALAPPDATA
 $originalMode = $env:FEEDBACK_STUB_MODE
+$probe = $null
 
 function Invoke-WebRequest { }
 function Get-FileHash {
@@ -40,9 +41,41 @@ function Assert-Cleanup {
     if ($files) { throw "Default retrieval left files on disk: $($files.Name)" }
 }
 
+function Invoke-DefaultRetrieval {
+    $watcher = [IO.FileSystemWatcher]::new($scratch)
+    $watcher.IncludeSubdirectories = $true
+    $watcher.NotifyFilter = 'FileName'
+    $id = [guid]::NewGuid().ToString()
+    Register-ObjectEvent $watcher Created -SourceIdentifier $id
+    try {
+        $watcher.EnableRaisingEvents = $true
+        try {
+            & $openFeedback 184
+        } finally {
+            # Wait for a marker so even files deleted during retrieval are checked.
+            [IO.File]::WriteAllText("$scratch/$id", '')
+            [IO.File]::Delete("$scratch/$id")
+            while ($true) {
+                $created = Wait-Event -SourceIdentifier $id -Timeout 5
+                if (!$created) { throw 'Missing file creation marker.' }
+                Remove-Event -EventIdentifier $created.EventIdentifier
+                $name = $created.SourceEventArgs.Name
+                if ($name -eq $id) { break }
+                if ($name -notmatch '^meowcal-feedback-[0-9a-f]{32}\\age\\age(-keygen)?\.exe$') {
+                    throw "Unexpected temporary file: $name"
+                }
+            }
+        }
+    } finally {
+        $watcher.Dispose()
+        Unregister-Event -SourceIdentifier $id
+        Remove-Event -SourceIdentifier $id -ErrorAction SilentlyContinue
+    }
+}
+
 try {
     $null = New-Item -ItemType Directory -Path $scratch -Force
-    $env:TMP = $env:LOCALAPPDATA = $scratch
+    $env:TMP = $env:TEMP = $env:LOCALAPPDATA = $scratch
     # Use real process pipes with a single offline stand-in for gh, age-keygen and age.
     @'
 using System;
@@ -54,8 +87,10 @@ class Stub {
         if (args[0] == "-y") { Console.WriteLine("age1" + new string('a', 58)); return 0; }
         if (args[0] == "api") { Console.WriteLine("123"); return 0; }
         if (args[0] == "run") { Console.WriteLine("Workflow status"); return 0; }
-        if (args[0] != "--decrypt" || Console.ReadLine() != "fictional") return 1;
         string mode = Environment.GetEnvironmentVariable("FEEDBACK_STUB_MODE");
+        if (mode == "closed-input") return 1;
+        if (args[0] != "--decrypt" || Console.ReadLine() != "fictional") return 1;
+        if (Array.Exists(args, a => a.StartsWith("-o") || a.StartsWith("--output"))) return 1;
         if (mode == "race") File.WriteAllText(Path.Combine(Path.GetTempPath(), "feedback-184.zip"), "other");
         var output = Console.OpenStandardOutput();
         if (mode == "interrupted") {
@@ -72,9 +107,7 @@ class Stub {
         using (var entry = zip.CreateEntry("sample.bin").Open()) {
             entry.Write(new byte[] { 0, 255, 13, 10 }, 0, 4);
         }
-        int target = Array.IndexOf(args, "-o");
-        if (target >= 0) File.WriteAllBytes(args[target + 1], stream.ToArray());
-        else stream.WriteTo(output);
+        stream.WriteTo(output);
         return 0;
     }
 }
@@ -83,8 +116,19 @@ class Stub {
     if ($LASTEXITCODE) { throw 'Could not build the feedback test tools.' }
     $env:PATH = $root
 
-    $env:FEEDBACK_STUB_MODE = ''
-    $report = & $openFeedback 184
+    # Hold the actual pipes so garbage collection cannot hide an unclosed stream.
+    $pipes = [Collections.Generic.List[object]]::new()
+    $probe = Set-PSBreakpoint -Script $openFeedback -Variable process -Mode Write -Action {
+        $pipes.Add(@{
+            Mode = $env:FEEDBACK_STUB_MODE
+            Input = $process.StandardInput.BaseStream
+            Output = if ($env:FEEDBACK_STUB_MODE -ne 'closed-input') { $process.StandardOutput.BaseStream }
+        })
+        if ($env:FEEDBACK_STUB_MODE -eq 'closed-input') { $null = $process.WaitForExit(5000) }
+    }
+
+    $env:FEEDBACK_STUB_MODE = 'default'
+    $report = Invoke-DefaultRetrieval
     Assert-Cleanup
     if (@($report).Count -ne 1) { throw 'Expected only the report.' }
     if (($report | Out-String) -match 'sample.bin') { throw 'Private filename in console output.' }
@@ -92,15 +136,29 @@ class Stub {
     Write-Host 'PASS default retrieval leaves no plaintext on disk.'
 
     $env:FEEDBACK_STUB_MODE = 'interrupted'
-    Assert-Failure { & $openFeedback 184 } 'could not be decrypted'
+    Assert-Failure { Invoke-DefaultRetrieval } 'could not be decrypted'
     Assert-Failure { & $openFeedback 184 -OutputDirectory $scratch } 'could not be decrypted'
     Assert-Cleanup
     Write-Host 'PASS failed decryption leaves no report in either mode.'
 
     $env:FEEDBACK_STUB_MODE = 'oversize'
-    Assert-Failure { & $openFeedback 184 } 'too large'
+    Assert-Failure { Invoke-DefaultRetrieval } 'too large'
     Assert-Cleanup
     Write-Host 'PASS oversized output is rejected.'
+
+    $env:FEEDBACK_STUB_MODE = 'closed-input'
+    try {
+        Invoke-DefaultRetrieval
+        throw 'Expected a broken input pipe.'
+    } catch [IO.IOException] { }
+    Assert-Cleanup
+    if ($pipes.Count -ne 5) { throw "Expected five decryption processes, observed $($pipes.Count)." }
+    $open = foreach ($pipe in $pipes) {
+        if ($pipe.Input.CanWrite) { "$($pipe.Mode) stdin" }
+        if ($pipe.Output.CanRead) { "$($pipe.Mode) stdout" }
+    }
+    if ($open) { throw "Decryption pipes left open: $($open -join ', ')" }
+    Write-Host 'PASS decryption closes both pipes on success and failure.'
 
     $env:FEEDBACK_STUB_MODE = ''
     $destination = Join-Path $scratch 'feedback-184.zip'
@@ -121,8 +179,26 @@ class Stub {
     Remove-Item -LiteralPath $destination
     Assert-Cleanup
     Write-Host 'PASS failed move preserves the other file and removes partial output.'
+
+    $env:FEEDBACK_STUB_MODE = ''
+    $originalDirectory = [Environment]::CurrentDirectory
+    Push-Location Env:
+    try {
+        [Environment]::CurrentDirectory = $root
+        Assert-Failure { & $openFeedback 184 -OutputDirectory 'private' } 'file system'
+        Set-Location -LiteralPath $scratch
+        $saved = & $openFeedback 184 -OutputDirectory 'private'
+        if (Test-Path -LiteralPath "$root/private") { throw 'Export used the process directory.' }
+        if ($saved -ne (Join-Path $scratch 'private/feedback-184.zip')) { throw 'Unexpected relative export path.' }
+        Assert-Report ([IO.Compression.ZipFile]::OpenRead($saved))
+    } finally {
+        [Environment]::CurrentDirectory = $originalDirectory
+        Pop-Location
+    }
+    Write-Host 'PASS relative export uses the current PowerShell location.'
 } finally {
+    if ($probe) { Remove-PSBreakpoint -Breakpoint $probe }
     $env:FEEDBACK_STUB_MODE = $originalMode
-    $env:PATH, $env:TMP, $env:LOCALAPPDATA = $originalPath, $originalTemp, $originalLocal
+    $env:PATH, $env:TMP, $env:TEMP, $env:LOCALAPPDATA = $originalPath, $originalTmp, $originalTemp, $originalLocal
     Remove-Item -LiteralPath $root -Force -Recurse
 }
