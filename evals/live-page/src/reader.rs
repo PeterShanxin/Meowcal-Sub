@@ -28,7 +28,7 @@ impl Cpu {
 }
 
 enum Backend {
-    Cpu(Cpu),
+    Cpu(Box<Cpu>),
     Dx(DirectX),
 }
 
@@ -46,7 +46,7 @@ impl Detector {
         // Use the actual requested input, including widths above Core's subtitle cap.
         let height = detect::round_to_32(width * H / W);
         let backend = match name {
-            "2" | "4" | "8" => Backend::Cpu(Cpu::new(DETECTOR, name.parse()?)?),
+            "2" | "4" | "8" => Backend::Cpu(Box::new(Cpu::new(DETECTOR, name.parse()?)?)),
             "dx" => Backend::Dx(DirectX::new(width, height)?),
             _ => return Err("choose 2, 4, 8 or dx".into()),
         };

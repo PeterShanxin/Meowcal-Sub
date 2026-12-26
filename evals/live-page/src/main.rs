@@ -13,8 +13,14 @@ mod canvas;
 mod cost;
 mod dx;
 mod engine_gpu_gate;
+mod look;
+mod read_blocks;
 mod reader;
+mod replay;
 mod scene;
+#[cfg(test)]
+mod tests;
+mod track;
 
 use canvas::Canvas;
 use detect::TextBox as Rect;
@@ -123,6 +129,8 @@ fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [cmd, name] if cmd == "detect" => detection(name),
-        _ => Err("usage: live-page detect 2|4|8|dx".into()),
+        [cmd] if cmd == "blocks" => replay::replay(),
+        [cmd, path] if cmd == "look" => look::render(path),
+        _ => Err("usage: live-page detect 2|4|8|dx or blocks".into()),
     }
 }
