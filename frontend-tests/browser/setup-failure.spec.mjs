@@ -227,6 +227,29 @@ test("a failed reader download offers its details and leaves retrying to the rea
   ).toBeVisible();
 });
 
+test("a reader that failed because Core is gone still leads out of the app", async ({ page }) => {
+  await openDownloads(page, { sourceLanguage: "ru" });
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.invoke = async (method, params) => {
+      if (method === "wizard_install_engine") return;
+      if (method === "install_recognition_pack")
+        throw "CORE_START_FAILED: The system cannot find the file specified. (os error 2)";
+      if (method === "wizard_restore_core") throw "CORE_PROGRAM_READ_ONLY: denied";
+      return invoke(method, params);
+    };
+  });
+  await startInstall(page);
+  await page
+    .locator('.setup-item[data-state="failed"]')
+    .getByRole("button", { name: "Retry" })
+    .click();
+  await expect(
+    page.locator(".error-box").getByRole("button", { name: "Download Meowcal Sub" }),
+  ).toBeVisible();
+});
+
 test("trying again reinstalls engine files that are damaged after the install", async ({
   page,
 }) => {

@@ -225,11 +225,11 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
               <span class="support-message-text">${setupErrorText(view)}</span>
               <div class="error-actions">
                 ${
-                  // The reader's row carries Retry and Skip; the engine is already installed.
-                  readerFailed
+                  // A failed reader's row carries Retry and Skip; the engine is already installed.
+                  appFilesButton(appFilesLink(view.supportCode), actions.linkFailed) ??
+                  (readerFailed
                     ? nothing
-                    : (appFilesButton(appFilesLink(view.supportCode), actions.linkFailed) ??
-                      html`<button
+                    : html`<button
                         class="primary-button compact"
                         type="button"
                         @click=${actions.retry}
