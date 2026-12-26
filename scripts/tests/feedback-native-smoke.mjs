@@ -210,7 +210,7 @@ async function captureViews(page, configFile) {
   await expect(page.getByRole("heading", { name: "设置", exact: true })).toBeVisible();
   await screenshot("02-settings.png");
   await entry.click();
-  const dialog = page.getByRole("dialog", { name: "反馈" });
+  const dialog = page.getByRole("dialog", { name: "反馈", exact: true });
   await dialog.getByLabel("反馈类型").selectOption("suggestion");
   await dialog.getByLabel("问题标题").fill("调整字幕停留时间");
   await dialog.getByRole("textbox", { name: "正文" }).fill("希望可以调整字幕的停留时间。");

@@ -5,7 +5,6 @@ export interface Attempt {
   requestId: string;
   /** The receiver may have posted this content. */
   unconfirmed: boolean;
-  receipt?: Receipt;
 }
 
 /** Equal content keeps one request ID, so sending it again cannot create a second issue. */
@@ -68,16 +67,12 @@ export class FeedbackPosting {
   review(source: Source) {
     const { attempt } = source.report();
     this.source = source;
-    if (attempt.receipt) {
-      void this.posted(attempt.receipt);
-      return;
-    }
     this.confirming = true;
     if (attempt.unconfirmed) this.show("unconfirmed", "FEEDBACK_PENDING");
     else this.show("ready");
   }
 
-  /** Leave the confirmation. A post that is on its way goes on. */
+  /** Leave the confirmation. Nothing happens while a post is on its way. */
   cancel() {
     if (this.sending) return;
     this.confirming = false;
@@ -102,8 +97,10 @@ export class FeedbackPosting {
         unconfirmed: attempt.unconfirmed,
         progress: (state) => this.show(state),
       });
-      attempt.receipt = receipt;
-      await this.posted(receipt);
+      this.receipt = receipt;
+      this.confirming = false;
+      this.show("ready");
+      await this.focusAfterUpdate("receipt");
     } catch (error) {
       const { code } = failure(error);
       attempt.unconfirmed = code === "FEEDBACK_PENDING";
@@ -113,13 +110,6 @@ export class FeedbackPosting {
       this.show(attempt.unconfirmed ? "unconfirmed" : state, code);
       await this.focusAfterUpdate("answer");
     }
-  }
-
-  private async posted(receipt: Receipt) {
-    this.receipt = receipt;
-    this.confirming = false;
-    this.show("ready");
-    await this.focusAfterUpdate("receipt");
   }
 
   private async focusAfterUpdate(target: "leave" | "answer" | "receipt") {

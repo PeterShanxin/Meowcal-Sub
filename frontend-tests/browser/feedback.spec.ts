@@ -532,7 +532,7 @@ for (const narrow of [false, true]) {
       opened: window.feedbackOpened,
       copied: window.feedbackCopied,
     }));
-    expect(result.requests).toHaveLength(5);
+    expect(result.requests).toHaveLength(allTries + 1);
     for (const request of result.requests) expect(request).toEqual(result.requests[0]);
     expect(result.requests[0].header).toMatchObject({
       materialIds: ["words"],

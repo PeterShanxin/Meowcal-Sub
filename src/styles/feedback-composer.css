@@ -314,7 +314,7 @@ dialog.feedback-confirm {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.feedback-confirm-body .feedback-confirm-status:empty {
+.feedback-confirm-body .feedback-confirm-status:is(:empty, :has(> .sr-only)) {
   margin: 0;
   padding: 0;
   border: 0;

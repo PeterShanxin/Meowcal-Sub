@@ -127,15 +127,6 @@ describe("feedback posting", () => {
     expect(posting.receipt).toEqual(receipt(484));
   });
 
-  it("shows the receipt again when the posted content is reviewed again", async () => {
-    const { sent, posting, post, source } = open([482]);
-    await post();
-    posting.review(source);
-    expect(posting.confirming).toBe(false);
-    await posting.post();
-    expect(sent).toHaveLength(1);
-  });
-
   it("does not accept a reply without an issue number", async () => {
     const { posting, post } = open(Array(8).fill(0));
     await post();
