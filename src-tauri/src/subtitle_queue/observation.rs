@@ -14,8 +14,16 @@ impl<R> SubtitleQueue<R> {
     /// work. Two consecutive readings confirm new text. A line is only ever
     /// taken for the one on screen by `reread`'s rules.
     pub fn observe(&mut self, frame: Frame, eligible: bool, now: Instant) -> Option<u64> {
+        self.read(frame, CueInput::Area { eligible }, now)
+    }
+
+    pub fn read(&mut self, frame: Frame, source: CueInput, now: Instant) -> Option<u64> {
         let observed_at = frame.started;
         let key = identity(&frame.text);
+        let scan = matches!(source, CueInput::Scan);
+        if scan && (self.next_id != 0 || self.candidate.is_some()) {
+            return None;
+        }
         if key.is_empty() {
             self.candidate = None;
             let since = *self.quiet_since.get_or_insert(frame.started);
@@ -25,13 +33,19 @@ impl<R> SubtitleQueue<R> {
             return None;
         }
         self.quiet_since = None;
-        let reread = match &self.active {
-            Some(active) if active.key == key => Reread::Same,
-            Some(active) => compare(&active.text, &frame.text),
-            None => Reread::New,
-        };
         let mut settling = false;
         if let Some(active) = &mut self.active {
+            // Keep the scan text for translation and retries. Match later reads by the area's key.
+            if std::mem::take(&mut active.awaiting_area)
+                && digit_in_word(active.key.as_bytes(), key.as_bytes())
+            {
+                active.key.clone_from(&key);
+            }
+            let reread = if active.key == key {
+                Reread::Same
+            } else {
+                compare(&active.text, &frame.text)
+            };
             if reread == Reread::Garbled {
                 let since = *active.garbled_since.get_or_insert(observed_at);
                 settling = observed_at.saturating_duration_since(since) < SETTLES_AFTER;
@@ -64,8 +78,12 @@ impl<R> SubtitleQueue<R> {
         if confirmed && settling {
             return None;
         }
-        if confirmed && eligible {
-            let (_, mut first) = self.candidate.take()?;
+        let first = match source {
+            CueInput::Scan => Some(frame.clone()),
+            CueInput::Area { eligible: true } if confirmed => self.candidate.take().map(|(_, f)| f),
+            _ => None,
+        };
+        if let Some(mut first) = first {
             first.text = frame.text;
             let completes = self
                 .active
@@ -83,6 +101,7 @@ impl<R> SubtitleQueue<R> {
             let id = self.next_id;
             self.active = Some(Active {
                 id,
+                awaiting_area: scan,
                 key,
                 text: first.text.clone(),
                 started: first.started,
@@ -156,6 +175,18 @@ impl<R> SubtitleQueue<R> {
             }
         }
     }
+}
+
+fn digit_in_word(a: &[u8], b: &[u8]) -> bool {
+    let Some(i) = a.iter().zip(b).position(|(x, y)| x != y) else {
+        return false;
+    };
+    i > 0
+        && a[i - 1].is_ascii_alphabetic()
+        && a.get(i + 1).is_some_and(u8::is_ascii_alphabetic)
+        && a[i + 1..] == b[i + 1..]
+        && ((a[i].is_ascii_alphabetic() && b[i].is_ascii_digit())
+            || (b[i].is_ascii_alphabetic() && a[i].is_ascii_digit()))
 }
 
 /// Whether `line` is `partial` with more text around it. A Latin word that

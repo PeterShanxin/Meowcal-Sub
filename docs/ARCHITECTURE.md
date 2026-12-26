@@ -236,8 +236,7 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    engine in Core's OCR process, starts the translation workers, then repeats:
    capture, OCR, and for each area its lane (band filter, eligibility gate,
    `Translator::observe`). When the set allows finding, the scan runs on its own
-   schedule and adds areas; a found area starts hidden and is shown only after its
-   text has changed.
+   schedule. A found area appears with its first line.
 3. **Translation.** One inference worker takes the oldest queued cue that has
    no result. The worker never runs two cues at once.
 4. **Presentation.** A display loop checks the FIFO head every 25 ms and emits
@@ -976,11 +975,9 @@ Shared contracts have one owner before parallel decomposition begins:
   characters of another script from a found area. The scout passes each
   candidate's text, a `lively` flag (its text was seen replaced) and a
   `settled` flag to `AreaSet::offer_found(region, text, lively, now)`; a
-  found area is shown and translated at once: `AreaSet` keeps the line each
-  area was found by, and its lane hands that line to the cue queue on its
-  first two reads, so a line that leaves the screen before the area has read
-  it twice for itself is still translated; the lane's own reads of that line
-  are the same cue. A centred line low on the screen is proposed whatever its
+  found area appears at once. Its lane sends the scan line to the queue once
+  as a confirmed cue, followed by every reading from the area.
+  A centred line low on the screen is proposed whatever its
   length or height, as long as it has words. In a found area
   `capture_lane/axis.rs` drops lines that stand to one side of the lines on
   the area's centre line, such as credits beside the dialogue. Subtitles are told from titles,
@@ -1261,12 +1258,13 @@ per subtitle from stable OCR through translation and display.
   (`No, more`) still make another line. A reading whose only new words are
   garbled ones that resemble the words they stand for, with at least 75% of the
   whole line in common, replaces the active cue only after such readings have
-  gone on for one second. Any other difference, including a shorter
-  reading, is a new line. The confirmation of a new cue still needs two equal
-  keys.
-- **Enqueue.** A new key becomes a cue only after two readings with that key,
-  the second captured later and at most two seconds after the first, both
-  eligible. The cue is enqueued with its first reading's capture time and text
+  gone on for one second. After the initial handover, any other difference,
+  including a shorter reading, is a new line.
+- **Enqueue.** The first scan line needs no second reading. At handover only,
+  one digit in place of a letter inside an otherwise identical English word
+  (such as `wou1d` for `would`) counts as the same line. Other new keys need
+  two matching readings at most two seconds apart. The second must be eligible.
+  The cue is enqueued with its first reading's capture time and text
   of the confirming reading. A single changed reading cannot replace the
   active cue.
 - **Pause deduplication.** Readings that match the active cue only refresh it.

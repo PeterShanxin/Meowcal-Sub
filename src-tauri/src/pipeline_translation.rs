@@ -84,7 +84,7 @@ impl Translator {
         }
     }
 
-    pub fn observe(&self, frame: Frame, eligible: bool) -> bool {
+    pub fn observe(&self, frame: Frame, source: crate::subtitle_queue::CueInput) -> bool {
         if !self.clock.is_translation_current(frame.region_generation) {
             return false;
         }
@@ -92,7 +92,7 @@ impl Translator {
         let before = queue.stats(Instant::now());
         let capture_id = frame.token.capture_id;
         let source_chars = frame.text.chars().count();
-        let admitted = queue.observe(frame, eligible, Instant::now());
+        let admitted = queue.read(frame, source, Instant::now());
         self.generation.send_if_modified(|value| {
             if *value == queue.generation() {
                 return false;

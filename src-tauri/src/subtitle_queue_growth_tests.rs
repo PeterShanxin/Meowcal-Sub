@@ -1,4 +1,4 @@
-use super::tests::{admit, finish, shown};
+use super::tests::{admit, finish, frame, observe, shown};
 use super::*;
 
 fn ms(n: u64) -> Duration {
@@ -16,6 +16,33 @@ fn finish_as(queue: &mut SubtitleQueue<String>, job: &Job, text: &str, now: Inst
         },
         now
     ));
+}
+
+#[test]
+fn a_repeated_scan_cannot_displace_a_new_reading_or_a_confirmed_cue() {
+    let mut queue = SubtitleQueue::<String>::new(Duration::from_millis(250));
+    let now = Instant::now();
+    let scan = frame("Gate 17", now, 1);
+    assert_eq!(queue.read(scan.clone(), CueInput::Scan, now), Some(1));
+    assert_eq!(observe(&mut queue, "Gate 19", now, 1), None);
+    assert_eq!(queue.read(scan.clone(), CueInput::Scan, now), None);
+    let next = now + Duration::from_millis(250);
+    assert_eq!(observe(&mut queue, "Gate 19", next, 2), Some(2));
+    assert_eq!(queue.read(scan, CueInput::Scan, next), None);
+    assert_eq!(queue.stats(next).enqueued, 2);
+}
+
+#[test]
+fn the_scan_is_replaced_only_after_the_longer_line_is_confirmed() {
+    let mut queue = SubtitleQueue::<String>::new(Duration::from_millis(250));
+    let now = Instant::now();
+    let full = "Wait for me";
+    queue.read(frame("Wait", now, 1), CueInput::Scan, now);
+    assert_eq!(observe(&mut queue, full, now, 1), None);
+    assert_eq!(queue.stats(now).depth, 1);
+    let next = now + Duration::from_millis(250);
+    assert_eq!(observe(&mut queue, full, next, 2), Some(2));
+    assert_eq!(queue.next_job(next).unwrap().frame.text, full);
 }
 
 #[test]
