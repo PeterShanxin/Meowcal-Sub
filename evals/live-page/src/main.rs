@@ -14,6 +14,7 @@ mod cost;
 mod dx;
 mod engine_gpu_gate;
 mod look;
+mod playback;
 mod read_blocks;
 mod reader;
 mod replay;
@@ -131,6 +132,12 @@ fn main() -> Result<()> {
         [cmd, name] if cmd == "detect" => detection(name),
         [cmd] if cmd == "blocks" => replay::replay(),
         [cmd, path] if cmd == "look" => look::render(path),
-        _ => Err("usage: live-page detect 2|4|8|dx or blocks".into()),
+        [cmd, name, width] if cmd == "pace" || cmd == "live" => {
+            playback::measure(cmd == "live", name, width.parse()?)
+        }
+        _ => Err(
+            "usage: live-page detect 2|4|8|dx, blocks, look FILE.png, or pace|live 2|4|8|dx WIDTH"
+                .into(),
+        ),
     }
 }

@@ -56,6 +56,30 @@ impl Canvas {
         }
     }
 
+    pub fn capture(&mut self) -> Result<()> {
+        unsafe {
+            let screen = GetDC(None);
+            if screen.is_invalid() {
+                return Err("no screen device context".into());
+            }
+            let result = BitBlt(
+                self.dc,
+                0,
+                0,
+                W as i32,
+                H as i32,
+                Some(screen),
+                0,
+                0,
+                SRCCOPY | CAPTUREBLT,
+            );
+            ReleaseDC(None, screen);
+            result?;
+            GdiFlush().ok()?;
+        }
+        Ok(())
+    }
+
     pub fn pixels(&mut self) -> &mut [u32] {
         // Drain deferred drawing before accessing the DIB through its CPU mapping.
         unsafe {
