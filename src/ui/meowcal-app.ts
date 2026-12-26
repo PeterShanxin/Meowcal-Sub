@@ -226,14 +226,15 @@ export class MeowcalApp extends LitElement {
     `;
   }
 
+  private get feedback() {
+    return this.querySelector<FeedbackDialog>("meowcal-feedback");
+  }
+
   private showFeedback(reportError: boolean, repairCode?: string): void {
     this.editingFeedback = true;
     const fault = reportError && !repairCode ? this.fault : null;
     const code = reportError ? (repairCode ?? fault?.code ?? "APP_ERROR") : null;
-    void this.querySelector<FeedbackDialog>("meowcal-feedback")?.open(
-      code,
-      fault?.preview ?? requestPreview(code, fault?.token),
-    );
+    void this.feedback?.open(code, fault?.preview ?? requestPreview(code, fault?.token));
   }
 
   private feedbackClosed(): void {
@@ -277,7 +278,7 @@ export class MeowcalApp extends LitElement {
     }
     const unsaved = !error && settingsSave.kind === "error";
     const message = toastMessage(this.snapshot);
-    if (!message) return nothing;
+    if (!message) return this.feedback?.renderOutcome() ?? nothing;
     // A notice published while work is still running describes that work.
     const working = !error && this.snapshot.busy !== "idle";
     const failed = Boolean(error || unsaved || message.action);
@@ -373,6 +374,11 @@ export class MeowcalApp extends LitElement {
       ></meowcal-feature-tour>
       <meowcal-feedback
         .logLevel=${this.snapshot.settings.logging.level}
+        @feedback-outcome=${() => this.requestUpdate()}
+        @feedback-resumed=${() => {
+          this.editingFeedback = true;
+          this.requestUpdate();
+        }}
         @feedback-closed=${this.feedbackClosed}
       ></meowcal-feedback>
       <meowcal-tray-notice></meowcal-tray-notice>

@@ -775,19 +775,6 @@
       "code": ["src/ui/feedback-dialog.ts"]
     },
     {
-      "id": "draft-recovery",
-      "stage": "feedback",
-      "title": {
-        "en": "The draft comes back (coming in #656)",
-        "zh": "草稿会恢复（#656 将加入）"
-      },
-      "note": {
-        "en": "Today the form always opens empty. With #656 the title, the text and the files come back, also after a restart, but the chosen diagnostics do not. An unsent draft stays for 7 days after the last change, or until the user clicks Discard draft.",
-        "zh": "现在再打开总是空的。#656 之后，标题、正文和附件都会恢复，重启应用也一样，诊断资料要重新勾选。没发的草稿从最后一次修改起保留 7 天，也可以点「丢弃草稿」。"
-      },
-      "code": ["src/ui/feedback-dialog.ts"]
-    },
-    {
       "id": "feedback-materials",
       "stage": "feedback",
       "title": {
@@ -935,11 +922,11 @@
         "zh": "正在发布"
       },
       "note": {
-        "en": "The app encrypts the items and uploads everything. Until there is an answer, Cancel and × do not work. Without an answer it gives up after about 40 seconds, or later when the files are large.",
-        "zh": "应用先加密，再上传。没有结果之前，「取消」和 × 都点不了。一直没有答复，大约 40 秒后放弃，附件大就等得更久。"
+        "en": "The app encrypts the items and uploads everything. If the connection fails, it tries again by itself for about 18 minutes. Post in background closes the form at once.",
+        "zh": "应用先加密，再上传。连不上时会自动重试，前后约 18 分钟。点「后台发布」可以马上关掉窗口。"
       },
       "shot": "app",
-      "code": ["src/ui/feedback-review.ts", "src-tauri/src/feedback_send.rs"]
+      "code": ["src/ui/feedback-review.ts", "src/ui/feedback-delivery.ts"]
     },
     {
       "id": "send-unconfirmed",
@@ -949,24 +936,38 @@
         "zh": "没收到回执"
       },
       "note": {
-        "en": "The text is the same without a network, with a server fault, and when only the answer was lost. Posting the same report again does not make a second issue. After any change in the form, it can.",
-        "zh": "断网、服务器出错、只是回执丢了，提示都一样。原样再发一次不会重复。只要改过窗口里任何一项，再发就可能变成两条。"
+        "en": "The last try had no clear answer, so the report may be on GitHub already. Try again sends the same report and does not make a second issue. After any change in the form, it can.",
+        "zh": "最后一次重试也没有明确答复，反馈可能已经在 GitHub 上了。点「重试」发的是同一份，不会重复。只要改过窗口里任何一项，再发就可能变成两条。"
       },
       "shot": "app",
-      "code": ["src/ui/feedback-dialog.ts", "src-tauri/src/feedback_send.rs"]
+      "code": ["src/ui/feedback-delivery.ts", "src-tauri/src/feedback_send/upload.rs"]
     },
     {
-      "id": "retry-coming",
+      "id": "background-post",
       "stage": "feedback",
       "title": {
-        "en": "Automatic retry (coming in #644)",
-        "zh": "自动重试（#644 将加入）"
+        "en": "Posting in the background",
+        "zh": "在后台发布"
       },
       "note": {
-        "en": "Today the app tries once, and the user presses Post again. With #644 it tries up to four times by itself and has a Stop button. It also says that trying again will not post twice.",
-        "zh": "现在只试一次，要用户自己再点「发布」。#644 之后会自动试最多四次，可以点「停止」，还会写明重试不会重复发布。"
+        "en": "The form closes, and the report goes on, also while the window is in the tray. Nothing is saved on the PC: quitting the app ends the tries and clears the report.",
+        "zh": "窗口关掉，反馈继续发，主窗口收进托盘也一样。内容不存在电脑上，退出应用就不再重试，内容也清空。"
       },
-      "code": ["src/ui/feedback-dialog.ts"]
+      "code": ["src/ui/feedback-dialog.ts", "src/ui/feedback-delivery.ts"]
+    },
+    {
+      "id": "background-failed",
+      "stage": "feedback",
+      "title": {
+        "en": "Not posted in the background",
+        "zh": "后台没能发布"
+      },
+      "note": {
+        "en": "View opens the form as it was, with the reason and Try again. Dismissing the message clears the report.",
+        "zh": "点「查看」会打开原来的窗口，写着原因，可以重试。关掉这条提示，内容就清空。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-form.ts", "src/ui/feedback-dialog.ts"]
     },
     {
       "id": "send-limited",
@@ -976,11 +977,11 @@
         "zh": "服务器拒收"
       },
       "note": {
-        "en": "More than six tries in a minute from one network, or more than 120 new reports from everyone that day. If the service finds the report itself invalid, the text says only that it could not be sent.",
-        "zh": "同一个网络一分钟内发了超过六次，或者当天所有人的新反馈超过 120 条。如果是反馈内容不合格，就只写「反馈发送失败」，不说原因。"
+        "en": "More than six tries in a minute from one network, or more than 120 new reports from everyone that day. If the service finds the report itself invalid, the text says only that it could not be posted.",
+        "zh": "同一个网络一分钟内发了超过六次，或者当天所有人的新反馈超过 120 条。如果是反馈内容不合格，就只写「反馈未能发布」，不说原因。"
       },
       "shot": "app",
-      "code": ["src/ui/feedback-files.ts", "src-tauri/src/feedback_send.rs"]
+      "code": ["src/ui/feedback-errors.ts", "src-tauri/src/feedback_send/upload.rs"]
     },
     {
       "id": "send-expired",
@@ -990,11 +991,11 @@
         "zh": "之前上传的已过期"
       },
       "note": {
-        "en": "Only when a try failed and the form stayed open for a long time: more than a day with public files, 30 days without them. Post works again right away.",
-        "zh": "发布失败后，窗口又一直开着才会这样：有公开附件时超过一天，没有时要 30 天。再点一次「发布」就行。"
+        "en": "Only when a try failed and the form stayed open for a long time: more than a day with public files, 30 days without them. Try again works right away.",
+        "zh": "发布失败后，窗口又一直开着才会这样：有公开附件时超过一天，没有时要 30 天。点「重试」就行。"
       },
       "shot": "app",
-      "code": ["src/ui/feedback-dialog.ts", "src/ui/feedback-files.ts"]
+      "code": ["src/ui/feedback-posting.ts", "src/ui/feedback-errors.ts"]
     },
     {
       "id": "sent",
@@ -1009,6 +1010,20 @@
       },
       "shot": "app",
       "code": ["src/ui/feedback-review.ts"]
+    },
+    {
+      "id": "background-sent",
+      "stage": "after",
+      "title": {
+        "en": "Posted in the background",
+        "zh": "后台发布成功"
+      },
+      "note": {
+        "en": "The message stays until the user closes it. View shows the link to the issue.",
+        "zh": "提示会一直留着，直到用户关掉。点「查看」能看到工单链接。"
+      },
+      "shot": "app",
+      "code": ["src/ui/feedback-form.ts"]
     },
     {
       "id": "issue-page",
@@ -1959,15 +1974,6 @@
       }
     },
     {
-      "from": "draft-lost",
-      "to": "draft-recovery",
-      "kind": "option",
-      "when": {
-        "en": "Opens Feedback again",
-        "zh": "再打开「反馈」"
-      }
-    },
-    {
       "from": "feedback-written",
       "to": "feedback-invalid",
       "kind": "problem",
@@ -1981,8 +1987,8 @@
       "to": "feedback-open",
       "kind": "link",
       "when": {
-        "en": "Opens Feedback again today",
-        "zh": "现在再打开「反馈」"
+        "en": "Opens Feedback again",
+        "zh": "再打开「反馈」"
       }
     },
     {
@@ -2134,8 +2140,8 @@
       "to": "send-unconfirmed",
       "kind": "problem",
       "when": {
-        "en": "No clear answer arrives",
-        "zh": "没有等到明确的答复"
+        "en": "No clear answer to the last try",
+        "zh": "最后一次也没有明确答复"
       }
     },
     {
@@ -2157,12 +2163,48 @@
       }
     },
     {
-      "from": "send-unconfirmed",
-      "to": "retry-coming",
+      "from": "feedback-posting",
+      "to": "background-post",
       "kind": "option",
       "when": {
-        "en": "After #644",
-        "zh": "#644 之后"
+        "en": "Clicks Post in background or presses Esc",
+        "zh": "点「后台发布」或按 Esc"
+      }
+    },
+    {
+      "from": "background-post",
+      "to": "background-failed",
+      "kind": "problem",
+      "when": {
+        "en": "The last try failed",
+        "zh": "最后一次也没成功"
+      }
+    },
+    {
+      "from": "background-post",
+      "to": "background-sent",
+      "kind": "option",
+      "when": {
+        "en": "The service answers with a number",
+        "zh": "服务器返回编号"
+      }
+    },
+    {
+      "from": "background-failed",
+      "to": "feedback-posting",
+      "kind": "link",
+      "when": {
+        "en": "Clicks View, then Try again",
+        "zh": "点「查看」，再点「重试」"
+      }
+    },
+    {
+      "from": "background-sent",
+      "to": "sent",
+      "kind": "link",
+      "when": {
+        "en": "Clicks View",
+        "zh": "点「查看」"
       }
     },
     {
@@ -2170,8 +2212,8 @@
       "to": "feedback-posting",
       "kind": "link",
       "when": {
-        "en": "Clicks Post again",
-        "zh": "再点「发布」"
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
       }
     },
     {
@@ -2179,8 +2221,8 @@
       "to": "feedback-written",
       "kind": "link",
       "when": {
-        "en": "Clicks Cancel",
-        "zh": "点「取消」"
+        "en": "Clicks Back",
+        "zh": "点「返回」"
       }
     },
     {
@@ -2188,8 +2230,8 @@
       "to": "feedback-posting",
       "kind": "link",
       "when": {
-        "en": "Waits, then clicks Post",
-        "zh": "等一会儿再点「发布」"
+        "en": "Waits, then clicks Try again",
+        "zh": "等一会儿再点「重试」"
       }
     },
     {
@@ -2197,8 +2239,8 @@
       "to": "feedback-posting",
       "kind": "link",
       "when": {
-        "en": "Clicks Post",
-        "zh": "点「发布」"
+        "en": "Clicks Try again",
+        "zh": "点「重试」"
       }
     },
     {

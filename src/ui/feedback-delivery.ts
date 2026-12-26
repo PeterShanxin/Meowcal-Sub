@@ -11,13 +11,13 @@ interface Delivery {
   /** An earlier try of the same content may have posted it. */
   unconfirmed: boolean;
   progress(state: DeliveryProgress): void;
-  stop: AbortSignal;
 }
 
 // The receiver takes six uploads a minute from one address. It looks for an issue
 // that it may have created only after 30 seconds, and it sends that time with a 503.
-const retryDelays = [2, 6, 15];
-const longestWait = 60;
+// The first tries recover from a short interruption, the later ones from about 18 minutes.
+const retryDelays = [2, 6, 15, 60, 120, 300, 600];
+const longestWait = 600;
 
 const temporary = new Set(["FEEDBACK_OFFLINE", "FEEDBACK_PENDING", "FEEDBACK_RATE_LIMITED"]);
 /** The receiver has this report and did not post it. A 409 says nothing about an earlier post. */
@@ -35,24 +35,15 @@ export function failure(error: unknown): { code: string; retryAfter?: number } {
 }
 
 /** Send one confirmed report and retry temporary failures. Rejects with the final code. */
-export async function deliver({ send, unconfirmed, progress, stop }: Delivery): Promise<Receipt> {
-  const stopped = new Promise<never>((_, reject) =>
-    stop.addEventListener("abort", () => reject(Error("FEEDBACK_STOPPED")), { once: true }),
-  );
-  stopped.catch(() => {});
-  // Only a decision about this report settles an earlier uncertain try.
-  const result = (code: string) =>
-    Error(unconfirmed && !refusals.has(code) ? "FEEDBACK_PENDING" : code);
+export async function deliver({ send, unconfirmed, progress }: Delivery): Promise<Receipt> {
   for (let retry = 0; ; retry++) {
     let code: string;
     let retryAfter: number | undefined;
     try {
-      return await Promise.race([send(), stopped]);
+      return await send();
     } catch (error) {
       ({ code, retryAfter } = failure(error));
     }
-    // The interrupted try can still reach the receiver.
-    if (code === "FEEDBACK_STOPPED") throw Error("FEEDBACK_PENDING");
     if (code === "FEEDBACK_PENDING") unconfirmed = true;
     const wait = Math.max(retryDelays[retry] ?? Infinity, retryAfter ?? 0);
     if (
@@ -60,16 +51,9 @@ export async function deliver({ send, unconfirmed, progress, stop }: Delivery): 
       (code === "FEEDBACK_RATE_LIMITED" && retryAfter === undefined) ||
       wait > longestWait
     )
-      throw result(code);
+      // Only a decision about this report settles an earlier uncertain try.
+      throw Error(unconfirmed && !refusals.has(code) ? "FEEDBACK_PENDING" : code);
     progress(unconfirmed ? "checking" : "retrying");
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const pause = new Promise((resolve) => (timer = setTimeout(resolve, wait * 1000)));
-      await Promise.race([pause, stopped]);
-    } catch {
-      throw result(code);
-    } finally {
-      clearTimeout(timer);
-    }
+    await new Promise((resolve) => setTimeout(resolve, wait * 1000));
   }
 }

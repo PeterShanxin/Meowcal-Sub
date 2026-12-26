@@ -32,12 +32,7 @@ function open(replies: unknown[]) {
     refuse: (attempt: Attempt) => attempts.refuse(attempt),
   };
   const focus = vi.fn();
-  const host = {
-    addController: vi.fn(),
-    removeController: vi.fn(),
-    requestUpdate: vi.fn(),
-    updateComplete: Promise.resolve(true),
-  };
+  const host = { requestUpdate: vi.fn(), updateComplete: Promise.resolve(true) };
   const posting = new FeedbackPosting(host, focus);
   const post = async () => {
     posting.review(source);
@@ -48,27 +43,20 @@ function open(replies: unknown[]) {
   return { draft, sent, posting, post, source, focus };
 }
 
-/** A send that is answered later. */
-function held() {
-  let answer!: (reply: unknown) => void;
-  const reply = new Promise<unknown>((resolve) => (answer = resolve));
-  return { reply, answer };
-}
-
 describe("feedback posting", () => {
   it("shows the receipt after a lost reply and one request ID", async () => {
     const { sent, posting, post, focus } = open([...lost(1), 482]);
     await post();
     expect(posting.receipt).toEqual(receipt(482));
     expect(posting.confirming).toBe(false);
-    expect(focus.mock.calls).toEqual([["stop"], ["receipt"]]);
+    expect(focus.mock.calls).toEqual([["leave"], ["receipt"]]);
     expect(sent).toEqual([sent[0], sent[0]]);
     await posting.post();
     expect(sent).toHaveLength(2);
   });
 
   it("offers another check of the same report when the outcome stays unknown", async () => {
-    const { sent, posting, post, focus } = open([...lost(4), 482]);
+    const { sent, posting, post, focus } = open([...lost(8), 482]);
     await post();
     expect(posting.state).toBe("unconfirmed");
     expect(posting.message).toMatch(/^Could not confirm/);
@@ -81,7 +69,7 @@ describe("feedback posting", () => {
   });
 
   it("keeps an unconfirmed report apart from its revision", async () => {
-    const { draft, posting, post, source } = open(lost(4));
+    const { draft, posting, post, source } = open(lost(8));
     await post();
     for (const [body, state] of [
       ["A revised body", "ready"],
@@ -124,86 +112,32 @@ describe("feedback posting", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("shows a late receipt after the content was reviewed again", async () => {
-    const { reply, answer } = held();
-    const { sent, posting, source } = open([reply, busy]);
-    posting.review(source);
-    const first = posting.post();
-    await vi.advanceTimersByTimeAsync(10);
-    posting.cancel();
-    await first;
-    posting.review({ ...source });
-    const second = posting.post();
-    await vi.advanceTimersByTimeAsync(10);
-    answer(484);
-    await vi.runAllTimersAsync();
-    await second;
-    expect(posting.receipt).toEqual(receipt(484));
-    expect(sent).toHaveLength(2);
-  });
-
-  it.each(["stop", "back", "edit", "invalid", "close"])(
-    "handles a receipt that arrives after %s",
-    async (leave) => {
-      const { reply, answer } = held();
-      const { draft, posting, source } = open([reply]);
-      posting.review(source);
-      const done = posting.post();
-      await vi.advanceTimersByTimeAsync(10);
-      if (leave === "stop") posting.stop();
-      else posting.cancel();
-      await done;
-      expect(posting.state).toBe(leave === "stop" ? "unconfirmed" : "ready");
-      if (leave === "edit") draft.body = "A revised body";
-      if (leave === "invalid") draft.invalid = true;
-      if (leave === "close") posting.reset();
-      answer(484);
-      await vi.runAllTimersAsync();
-      const shown = leave === "stop" || leave === "back";
-      expect(posting.receipt).toEqual(shown ? receipt(484) : null);
-      if (leave !== "edit") return;
-      draft.body = "Fictional body";
-      posting.review(source);
-      expect(posting.confirming).toBe(false);
-      expect(posting.receipt).toEqual(receipt(484));
-    },
-  );
-
-  it("ends a waiting retry when an earlier try brings the receipt", async () => {
-    const { reply, answer } = held();
-    const { sent, posting, source } = open([reply, busy, 999]);
-    posting.review(source);
-    const first = posting.post();
-    await vi.advanceTimersByTimeAsync(10);
-    posting.stop();
-    await first;
-    const second = posting.post();
-    await vi.advanceTimersByTimeAsync(10);
-    answer(484);
-    await vi.runAllTimersAsync();
-    await second;
-    expect(posting.receipt).toEqual(receipt(484));
-    expect(posting.state).toBe("ready");
-    expect(sent).toHaveLength(2);
-  });
-
-  it("sends the reviewed content and stops when the form closes", async () => {
+  it("cannot be left while it is on its way, and ends without the form", async () => {
     const { draft, sent, posting, source } = open([busy, busy, 484]);
     posting.review(source);
     const done = posting.post();
     await vi.advanceTimersByTimeAsync(10);
+    posting.cancel();
+    expect([posting.confirming, posting.state]).toEqual([true, "checking"]);
+    await posting.post();
     draft.body = "";
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(sent).toEqual([sent[0], sent[0]]);
-    posting.reset();
     await vi.runAllTimersAsync();
     await done;
-    expect(sent).toHaveLength(2);
-    expect([posting.state, posting.confirming, posting.receipt]).toEqual(["ready", false, null]);
+    expect(sent).toEqual([sent[0], sent[0], sent[0]]);
+    expect(posting.receipt).toEqual(receipt(484));
+  });
+
+  it("shows the receipt again when the posted content is reviewed again", async () => {
+    const { sent, posting, post, source } = open([482]);
+    await post();
+    posting.review(source);
+    expect(posting.confirming).toBe(false);
+    await posting.post();
+    expect(sent).toHaveLength(1);
   });
 
   it("does not accept a reply without an issue number", async () => {
-    const { posting, post } = open(Array(4).fill(0));
+    const { posting, post } = open(Array(8).fill(0));
     await post();
     expect(posting.receipt).toBeNull();
     expect(posting.state).toBe("unconfirmed");

@@ -137,6 +137,8 @@ impl Preview {
 struct Snapshots {
     fault: VecDeque<Arc<Preview>>,
     general: VecDeque<Arc<Preview>>,
+    /// A report can be tried again after its form closed, while others open.
+    sent: VecDeque<Arc<Preview>>,
 }
 
 impl Snapshots {
@@ -152,12 +154,16 @@ impl Snapshots {
         }
         lane.push_back(preview);
     }
-    fn get(&self, id: &str) -> Option<Arc<Preview>> {
-        self.general
-            .iter()
-            .chain(&self.fault)
-            .find(|p| p.snapshot_id == id)
-            .cloned()
+    /// The snapshot for a report that is being sent.
+    fn get(&mut self, id: &str) -> Option<Arc<Preview>> {
+        let mut known = self.sent.iter().chain(&self.general).chain(&self.fault);
+        let preview = Arc::clone(known.find(|p| p.snapshot_id == id)?);
+        self.sent.retain(|p| p.snapshot_id != id);
+        if self.sent.len() == 4 {
+            self.sent.pop_front();
+        }
+        self.sent.push_back(Arc::clone(&preview));
+        Some(preview)
     }
 }
 
@@ -290,6 +296,19 @@ mod tests {
         }
         assert!(Arc::ptr_eq(&fault, &cache.get(&fault.snapshot_id).unwrap()));
         assert_eq!(cache.general.len(), 4);
+    }
+
+    #[test]
+    fn a_report_that_is_being_sent_keeps_its_snapshot() {
+        let mut cache = Snapshots::default();
+        let sent = Arc::new(Preview::from_frame(None));
+        cache.save(Arc::clone(&sent), false);
+        cache.get(&sent.snapshot_id).unwrap();
+        for _ in 0..9 {
+            cache.save(Arc::new(Preview::from_frame(None)), false);
+        }
+        assert!(Arc::ptr_eq(&sent, &cache.get(&sent.snapshot_id).unwrap()));
+        assert_eq!(cache.sent.len(), 1);
     }
 
     #[test]

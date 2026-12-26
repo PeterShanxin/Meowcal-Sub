@@ -67,7 +67,6 @@ flowchart TB
     feedback_screenshot["A picture in the text"]
     feedback_invalid["Something is missing"]
     draft_lost["Closed before sending"]
-    draft_recovery["The draft comes back (coming in #656)"]
     feedback_materials["What the app adds"]
     materials_verbose["With Verbose logs"]
     settings_logs["Log level"]
@@ -80,12 +79,14 @@ flowchart TB
     feedback_confirm["One last check"]
     feedback_posting["Posting"]
     send_unconfirmed["No confirmation"]
-    retry_coming["Automatic retry (coming in #644)"]
+    background_post["Posting in the background"]
+    background_failed["Not posted in the background"]
     send_limited["The service says no"]
     send_expired["An earlier upload is too old"]
   end
   subgraph after_stage["After sending"]
     sent["Feedback sent"]
+    background_sent["Posted in the background"]
     issue_page["The issue on GitHub"]
     history_saved["Listed in My feedback"]
     history_not_saved["Sent, but not listed"]
@@ -190,9 +191,8 @@ flowchart TB
   feedback_written -->|"Marks words, clicks a format button"| feedback_format
   feedback_written -->|"Pastes or drops a picture"| feedback_screenshot
   feedback_written -->|"Clicks × or presses Esc"| draft_lost
-  draft_lost -->|"Opens Feedback again"| draft_recovery
   feedback_written -.->|"Posts with an empty field"| feedback_invalid
-  draft_lost -->|"Opens Feedback again today"| feedback_open
+  draft_lost -->|"Opens Feedback again"| feedback_open
   feedback_invalid -->|"Fills it in"| feedback_written
   feedback_materials -->|"Verbose logging was on"| materials_verbose
   feedback_materials -->|"Closes the form to change the log level"| settings_logs
@@ -209,14 +209,18 @@ flowchart TB
   file_too_many -->|"Leaves it encrypted and posts"| feedback_confirm
   file_bad_image -->|"Leaves it encrypted and posts"| feedback_confirm
   feedback_confirm -->|"Clicks Cancel or presses Esc"| feedback_written
-  feedback_posting -.->|"No clear answer arrives"| send_unconfirmed
+  feedback_posting -.->|"No clear answer to the last try"| send_unconfirmed
   feedback_posting -.->|"The service refuses the report"| send_limited
   feedback_posting -.->|"The server deleted an earlier upload"| send_expired
-  send_unconfirmed -->|"After #644"| retry_coming
-  send_unconfirmed -->|"Clicks Post again"| feedback_posting
-  send_unconfirmed -->|"Clicks Cancel"| feedback_written
-  send_limited -->|"Waits, then clicks Post"| feedback_posting
-  send_expired -->|"Clicks Post"| feedback_posting
+  feedback_posting -->|"Clicks Post in background or presses Esc"| background_post
+  background_post -.->|"The last try failed"| background_failed
+  background_post -->|"The service answers with a number"| background_sent
+  background_failed -->|"Clicks View, then Try again"| feedback_posting
+  background_sent -->|"Clicks View"| sent
+  send_unconfirmed -->|"Clicks Try again"| feedback_posting
+  send_unconfirmed -->|"Clicks Back"| feedback_written
+  send_limited -->|"Waits, then clicks Try again"| feedback_posting
+  send_expired -->|"Clicks Try again"| feedback_posting
   sent -->|"Clicks Open"| issue_page
   sent -->|"Clicks My feedback"| history_saved
   sent -.->|"The list cannot be written"| history_not_saved
@@ -284,7 +288,6 @@ flowchart TB
 | `feedback-screenshot` | A picture in the text | 正文里放截图 | app | A pasted picture is public. The app shrinks it to 1440 pixels and removes hidden data such as the place and time. |
 | `feedback-invalid` | Something is missing | 有一项没填 | app | The cursor goes to the empty field, and a small bubble names the problem. It checks the type, then the title, then the text. The text can have 10,000 characters. |
 | `draft-lost` | Closed before sending | 没发就关了窗口 | none | The × and Esc close the form without a question. The text and the files are gone. |
-| `draft-recovery` | The draft comes back (coming in #656) | 草稿会恢复（#656 将加入） | none | Today the form always opens empty. With #656 the title, the text and the files come back, also after a restart, but the chosen diagnostics do not. An unsent draft stays for 7 days after the last change, or until the user clicks Discard draft. |
 | `feedback-materials` | What the app adds | 应用附上的资料 | app | Only Runtime diagnostics is ticked in advance: versions, reader, speed and error counts. The user can read every item here. All of them are encrypted, and only maintainers can open them. |
 | `materials-verbose` | With Verbose logs | 开了详细日志时 | app | The captured picture, the recognized text and the translation can be added too. None of them is ticked in advance. |
 | `settings-logs` | Log level | 日志级别 | app | The user must turn on Verbose and make the problem happen again. The page does not show where the logs folder is. |
@@ -295,12 +298,14 @@ flowchart TB
 | `file-too-many` | Too many public files | 公开文件太多 | app | Eight at most, with the pictures in the text. The ninth stays encrypted. |
 | `file-bad-image` | The picture cannot be public | 图片不能公开 | app | The app cannot open this picture file. It stays attached and encrypted. Files that are not pictures can be public whatever their type. |
 | `feedback-confirm` | One last check | 发布前确认 | app | It repeats what becomes public, and how many items are encrypted. Ctrl+Enter also posts. |
-| `feedback-posting` | Posting | 正在发布 | app | The app encrypts the items and uploads everything. Until there is an answer, Cancel and × do not work. Without an answer it gives up after about 40 seconds, or later when the files are large. |
-| `send-unconfirmed` | No confirmation | 没收到回执 | app | The text is the same without a network, with a server fault, and when only the answer was lost. Posting the same report again does not make a second issue. After any change in the form, it can. |
-| `retry-coming` | Automatic retry (coming in #644) | 自动重试（#644 将加入） | none | Today the app tries once, and the user presses Post again. With #644 it tries up to four times by itself and has a Stop button. It also says that trying again will not post twice. |
-| `send-limited` | The service says no | 服务器拒收 | app | More than six tries in a minute from one network, or more than 120 new reports from everyone that day. If the service finds the report itself invalid, the text says only that it could not be sent. |
-| `send-expired` | An earlier upload is too old | 之前上传的已过期 | app | Only when a try failed and the form stayed open for a long time: more than a day with public files, 30 days without them. Post works again right away. |
+| `feedback-posting` | Posting | 正在发布 | app | The app encrypts the items and uploads everything. If the connection fails, it tries again by itself for about 18 minutes. Post in background closes the form at once. |
+| `send-unconfirmed` | No confirmation | 没收到回执 | app | The last try had no clear answer, so the report may be on GitHub already. Try again sends the same report and does not make a second issue. After any change in the form, it can. |
+| `background-post` | Posting in the background | 在后台发布 | none | The form closes, and the report goes on, also while the window is in the tray. Nothing is saved on the PC: quitting the app ends the tries and clears the report. |
+| `background-failed` | Not posted in the background | 后台没能发布 | app | View opens the form as it was, with the reason and Try again. Dismissing the message clears the report. |
+| `send-limited` | The service says no | 服务器拒收 | app | More than six tries in a minute from one network, or more than 120 new reports from everyone that day. If the service finds the report itself invalid, the text says only that it could not be posted. |
+| `send-expired` | An earlier upload is too old | 之前上传的已过期 | app | Only when a try failed and the form stayed open for a long time: more than a day with public files, 30 days without them. Try again works right away. |
 | `sent` | Feedback sent | 反馈发出去了 | app | The number is the public issue on GitHub. The user follows the answer there. The form keeps what was sent, but nothing can be changed. |
+| `background-sent` | Posted in the background | 后台发布成功 | app | The message stays until the user closes it. View shows the link to the issue. |
 | `issue-page` | The issue on GitHub | GitHub 上的工单 | none | Opens in the browser. Anyone can read the title, the text and the public files. Encrypted items are only a count. The service deletes all files 30 days after the issue is closed. The app does not tell the user about answers. |
 | `history-saved` | Listed in My feedback | 已记入我的反馈 | app | The list keeps the number, the title, the type and the date. It does not keep the text, and it does not show whether the issue is solved. |
 | `history-not-saved` | Sent, but not listed | 发出去了，但没记下来 | app | The report is on GitHub. Only the list on this PC could not be written, so the user must keep the link. |

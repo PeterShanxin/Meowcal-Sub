@@ -53,8 +53,7 @@ interface Confirm {
   encrypted: number;
   state: PostState;
   message: string;
-  cancel(): void;
-  stop(): void;
+  leave(): void;
   post(): void;
 }
 
@@ -63,7 +62,6 @@ export function renderConfirm(v: Confirm) {
   const checking = state === "checking";
   const sending = state === "sending" || state === "retrying" || checking;
   const answered = ["unconfirmed", "failed", "refused"].includes(state);
-  const leave = sending ? v.stop : v.cancel;
   const progress = checking
     ? t("Checking whether your feedback was posted…")
     : state === "retrying"
@@ -76,9 +74,9 @@ export function renderConfirm(v: Confirm) {
     aria-labelledby="feedback-confirm-title"
     @cancel=${(e: Event) => {
       e.preventDefault();
-      leave();
+      v.leave();
     }}
-    @close=${v.cancel}
+    @close=${v.leave}
   >
     <header class="feedback-header">
       <span class="feedback-header-icon">${icon("feedback")}</span>
@@ -99,15 +97,8 @@ export function renderConfirm(v: Confirm) {
       ${v.message ? html`<p role="alert" class="feedback-confirm-status ${state === "unconfirmed" ? "" : "failed"}">${t(v.message)}</p>` : nothing}
     </div>
     <footer>
-      <button
-        autofocus
-        class="secondary-button compact"
-        @click=${(e: MouseEvent) => {
-          // The second click of a double-click on Stop would leave before the outcome is read.
-          if (e.detail < 2) leave();
-        }}
-      >
-        ${t(sending ? "Stop" : answered ? "Back" : "Cancel")}
+      <button autofocus class="secondary-button compact" @click=${v.leave}>
+        ${t(sending ? "Post in background" : answered ? "Back" : "Cancel")}
       </button>
       ${
         state === "refused"

@@ -25,10 +25,7 @@ const feedbackErrors: Record<string, string> = {
 };
 
 export function feedbackError(error: unknown) {
-  return (
-    feedbackErrors[failure(error).code] ??
-    "Your feedback could not be posted. Your draft is still here."
-  );
+  return feedbackErrors[failure(error).code] ?? "Your feedback could not be posted.";
 }
 
 const retryable = new Set([

@@ -225,13 +225,19 @@ async function captureViews(page, configFile) {
   await expect(confirm.getByRole("button", { name: "发布", exact: true })).toBeEnabled();
   await replyInPage(page, { code: "FEEDBACK_PENDING" });
   await confirm.getByRole("button", { name: "发布", exact: true }).click();
-  await expect(confirm.getByRole("status")).toHaveText("正在检查反馈是否已发布…");
+  await expect(confirm.getByRole("status")).toHaveText("正在确认反馈是否已发布…");
   await screenshot("06-checking.png");
-  await confirm.getByRole("button", { name: "停止", exact: true }).click();
-  await expect(confirm.getByRole("alert")).toHaveText(/^没能确认/);
-  await screenshot("07-unconfirmed.png");
+  // The post goes on without its form, and only Post started it.
+  await confirm.getByRole("button", { name: "后台发布", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await entry.click();
+  await expect(dialog.getByLabel("问题标题")).toHaveValue("");
   await replyInPage(page, { issueNumber: 482, savedToHistory: true });
-  await confirm.getByRole("button", { name: "重试", exact: true }).click();
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  const posted = page.locator(".toast").filter({ hasText: "已发布为工单 #482" });
+  await expect(posted).toBeVisible({ timeout: 90000 });
+  await screenshot("07-background-posted.png");
+  await posted.getByRole("button", { name: "查看", exact: true }).click();
   await expect(dialog.getByText("已发布为工单 #482")).toBeVisible();
   await screenshot("08-receipt.png");
   await replyInPage(page, null);

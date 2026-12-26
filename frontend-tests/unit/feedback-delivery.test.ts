@@ -14,12 +14,10 @@ function start(replies: unknown[], unconfirmed = false) {
   const began = Date.now();
   const tries: number[] = [];
   const states: DeliveryProgress[] = [];
-  const stopper = new AbortController();
   const outcome = deliver({
     send: async () => {
       const reply = replies[tries.length];
       tries.push((Date.now() - began) / 1000);
-      if (reply === "hang") return new Promise<Receipt>(() => {});
       if (typeof reply === "number") {
         await new Promise((resolve) => setTimeout(resolve, reply * 1000));
         throw pending;
@@ -29,9 +27,8 @@ function start(replies: unknown[], unconfirmed = false) {
     },
     unconfirmed,
     progress: (state) => states.push(state),
-    stop: stopper.signal,
   }).catch((error: Error) => error.message);
-  return { tries, states, stopper, outcome };
+  return { tries, states, outcome };
 }
 
 describe("feedback delivery", () => {
@@ -58,11 +55,11 @@ describe("feedback delivery", () => {
     expect(run.states).toEqual(["checking", "checking"]);
   });
 
-  it("stops after four tries and says that nothing was posted", async () => {
+  it("outlasts a longer interruption, then says that nothing was posted", async () => {
     const run = start(Array(9).fill(offline));
     await vi.runAllTimersAsync();
     expect(await run.outcome).toBe("FEEDBACK_OFFLINE");
-    expect(run.tries).toEqual([0, 2, 8, 23]);
+    expect(run.tries).toEqual([0, 2, 8, 23, 83, 203, 503, 1103]);
   });
 
   it.each([
@@ -73,16 +70,16 @@ describe("feedback delivery", () => {
     { code: "FEEDBACK_DRAFT_CHANGED" },
     { code: "ipc failure" },
   ])("stays unconfirmed when $code follows an uncertain try", async (last) => {
-    const run = start([pending, last, last, last]);
+    const run = start([pending, ...Array(7).fill(last)]);
     await vi.runAllTimersAsync();
     expect(await run.outcome).toBe("FEEDBACK_PENDING");
   });
 
   it("keeps an earlier uncertain post unconfirmed while offline", async () => {
-    const run = start(Array(4).fill(offline), true);
+    const run = start(Array(8).fill(offline), true);
     await vi.runAllTimersAsync();
     expect(await run.outcome).toBe("FEEDBACK_PENDING");
-    expect(run.states).toEqual(["checking", "checking", "checking"]);
+    expect(new Set(run.states)).toEqual(new Set(["checking"]));
   });
 
   it.each([
@@ -106,7 +103,7 @@ describe("feedback delivery", () => {
   it("retries a rate limit only when the receiver gives a short wait", async () => {
     const timed = start([wait("FEEDBACK_RATE_LIMITED", 45), receipt]);
     const untimed = start(["FEEDBACK_RATE_LIMITED", receipt]);
-    const long = start([wait("FEEDBACK_RATE_LIMITED", 61), receipt]);
+    const long = start([wait("FEEDBACK_RATE_LIMITED", 601), receipt]);
     await vi.runAllTimersAsync();
     expect(await timed.outcome).toBe(receipt);
     expect(timed.tries).toEqual([0, 45]);
@@ -120,24 +117,5 @@ describe("feedback delivery", () => {
     await vi.runAllTimersAsync();
     expect(await run.outcome).toBe(receipt);
     expect(run.tries).toEqual([0, 602, 683]);
-  });
-
-  it("stops during a wait and keeps what is known", async () => {
-    const known = start([offline, receipt]);
-    const unknown = start([pending, receipt]);
-    await vi.advanceTimersByTimeAsync(500);
-    known.stopper.abort();
-    unknown.stopper.abort();
-    expect(await known.outcome).toBe("FEEDBACK_OFFLINE");
-    expect(await unknown.outcome).toBe("FEEDBACK_PENDING");
-    await vi.runAllTimersAsync();
-    expect([known.tries, unknown.tries]).toEqual([[0], [0]]);
-  });
-
-  it("treats a try that was stopped on its way as unconfirmed", async () => {
-    const run = start([offline, "hang"]);
-    await vi.advanceTimersByTimeAsync(3000);
-    run.stopper.abort();
-    expect(await run.outcome).toBe("FEEDBACK_PENDING");
   });
 });

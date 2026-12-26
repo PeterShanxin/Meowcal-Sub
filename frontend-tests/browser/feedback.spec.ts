@@ -277,21 +277,37 @@ async function exhaustRetries(page: Page) {
   const alert = confirm(page).getByRole("alert");
   await expect(confirm(page).getByRole("status")).not.toBeEmpty();
   await expect(async () => {
-    await page.clock.runFor(16_000);
+    await page.clock.runFor(600_000);
     await expect(alert).toBeVisible({ timeout: 200 });
   }).toPass();
 }
+/** How often the app tries one confirmed report. */
+const allTries = 8;
 const lostReplies = (tries: number) => Array<string>(tries).fill("FEEDBACK_PENDING");
 const offline = (tries: number) => Array<string>(tries).fill("FEEDBACK_OFFLINE");
 const row = (page: Page, name: string) =>
   dialog(page).locator(".feedback-file").filter({ hasText: name });
+const backgroundButton = (page: Page) =>
+  confirm(page).getByRole("button", { name: "Post in background" });
+const outcome = (page: Page) => page.locator(".toast");
+const openFeedback = (page: Page) =>
+  page.getByRole("button", { name: "Feedback", exact: true }).click();
+/** Confirm the report, wait for its first try, and close the form. */
+async function postInBackground(page: Page) {
+  await postButton(page).click();
+  await holdClock(page);
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect(confirm(page).getByRole("status")).not.toBeEmpty();
+  await backgroundButton(page).click();
+  await expect(dialog(page)).toBeHidden();
+}
 const postButton = (page: Page) => dialog(page).getByRole("button", { name: "Post to GitHub" });
 const historyButton = (page: Page) => dialog(page).getByRole("button", { name: "My feedback" });
 const historyPanel = (page: Page) => dialog(page).getByRole("region", { name: "My feedback" });
 
 test("successful feedback appears in history after reopening the dialog", async ({ page }) => {
   await page.clock.install();
-  await start(page, offline(4));
+  await start(page, offline(allTries));
   await compose(page);
   await postButton(page).click();
   await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
@@ -438,7 +454,7 @@ for (const narrow of [false, true]) {
     const shot = async (name: string) =>
       page.screenshot({ path: info.outputPath(`${size}-${name}.png`), animations: "disabled" });
     await page.clock.install();
-    await start(page, lostReplies(4));
+    await start(page, lostReplies(allTries));
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const entry = page.getByRole("button", { name: "Feedback", exact: true });
     await entry.click();
@@ -647,7 +663,7 @@ test("keyboard formatting preserves selected words, and editing after a failed p
   page,
 }) => {
   await page.clock.install();
-  await start(page, offline(4));
+  await start(page, offline(allTries));
   await compose(page);
   const d = dialog(page),
     body = d.getByLabel("Body", { exact: true });
@@ -671,7 +687,7 @@ test("keyboard formatting preserves selected words, and editing after a failed p
   await expect(d.getByText("Posted as issue #482")).toBeVisible();
   await expect(d.locator(".feedback-receipt")).toBeFocused();
   const ids = await page.evaluate(() => window.feedbackRequests.map((r) => r.header.requestId));
-  expect(ids[4]).not.toEqual(ids[0]);
+  expect(ids[allTries]).not.toEqual(ids[0]);
   expect(new Set(ids).size).toBe(2);
 });
 
@@ -835,7 +851,7 @@ test("a short interruption ends in a receipt without an error", async ({ page },
   const c = confirm(page);
   await c.getByRole("button", { name: "Post", exact: true }).click();
   await expect(c.getByRole("status")).toHaveText("Not posted yet. Trying again…");
-  await expect(c.getByRole("button", { name: "Stop", exact: true })).toBeFocused();
+  await expect(backgroundButton(page)).toBeFocused();
   await expect(c.getByRole("alert")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("retrying.png"), animations: "disabled" });
   await page.clock.runFor(2000);
@@ -844,23 +860,20 @@ test("a short interruption ends in a receipt without an error", async ({ page },
   expect(second).toEqual(first);
 });
 
-test("stopping the retries keeps the draft and the same report", async ({ page }) => {
+test("an unconfirmed post keeps its report when the draft changes and changes back", async ({
+  page,
+}) => {
   await page.clock.install();
-  await start(page, lostReplies(1));
+  await start(page, lostReplies(allTries));
   await compose(page);
   await postButton(page).click();
-  await holdClock(page);
   const c = confirm(page);
   await c.getByRole("button", { name: "Post", exact: true }).click();
-  await expect(c.getByRole("status")).not.toBeEmpty();
-  await c.getByRole("button", { name: "Stop", exact: true }).click();
+  await exhaustRetries(page);
   await expect(c.getByRole("alert")).toHaveText(unconfirmedMessage);
-  await page.clock.runFor(60_000);
-  expect(await sentCount(page)).toBe(1);
   await c.getByRole("button", { name: "Back" }).click();
   await expect(postButton(page)).toBeFocused();
   const title = dialog(page).getByLabel("Issue title");
-  await expect(title).toHaveValue("Moonrise at the observatory");
   await title.fill("A revised title");
   await postButton(page).click();
   await expect(c.getByRole("button", { name: "Post", exact: true })).toBeVisible();
@@ -871,28 +884,117 @@ test("stopping the retries keeps the draft and the same report", async ({ page }
   await expect(c.getByRole("alert")).toHaveText(unconfirmedMessage);
   await c.getByRole("button", { name: "Try again" }).click();
   await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
-  const [first, second] = await page.evaluate(() => window.feedbackRequests);
-  expect(second).toEqual(first);
+  const requests = await page.evaluate(() => window.feedbackRequests);
+  expect(requests).toHaveLength(allTries + 1);
+  expect(requests.at(-1)).toEqual(requests[0]);
 });
 
-test("closing the form ends a retry and never sends the emptied draft", async ({ page }) => {
-  await page.clock.install();
-  await start(page, ["HOLD", "FEEDBACK_PENDING"]);
+test("feedback that was not confirmed is gone once the form closes", async ({ page }) => {
+  await start(page);
   await compose(page);
   await drop(page, "notes.bin", 3);
   await expect(row(page, "notes.bin")).toBeVisible();
+  // The confirmation was open, but nobody chose Post.
   await postButton(page).click();
-  await holdClock(page);
-  const c = confirm(page);
-  await c.getByRole("button", { name: "Post", exact: true }).click();
-  await expect.poll(() => sentCount(page)).toBe(1);
-  await c.getByRole("button", { name: "Stop", exact: true }).click();
-  await c.getByRole("button", { name: "Try again" }).click();
-  await expect.poll(() => sentCount(page)).toBe(2);
-  await page.evaluate(() => window.feedbackAnswer!());
-  await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
+  await confirm(page).getByRole("button", { name: "Cancel" }).click();
   await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
-  await page.clock.runFor(60_000);
+  await expect(dialog(page)).toBeHidden();
+  await openFeedback(page);
+  const d = dialog(page);
+  await expect(d.getByLabel("Feedback type")).toHaveValue("");
+  await expect(d.getByLabel("Issue title")).toHaveValue("");
+  await expect(d.getByLabel("Body", { exact: true })).toHaveValue("");
+  await expect(row(page, "notes.bin")).toHaveCount(0);
+  await expect(outcome(page)).toHaveCount(0);
+  expect(await sentCount(page)).toBe(0);
+});
+
+test("a confirmed report goes on after its form closed and creates one issue", async ({
+  page,
+}, info) => {
+  await page.clock.install();
+  await start(page, [...offline(4), ...lostReplies(1)]);
+  await compose(page);
+  await drop(page, "notes.bin", 3);
+  await expect(row(page, "notes.bin")).toBeVisible();
+  await postInBackground(page);
+  await expect(outcome(page)).toHaveCount(0);
+
+  // The next form is empty and can be used meanwhile.
+  await openFeedback(page);
+  const title = dialog(page).getByLabel("Issue title");
+  await expect(title).toHaveValue("");
+  await title.fill("Another report");
+  await expect(async () => {
+    await page.clock.runFor(120_000);
+    expect(await sentCount(page)).toBe(6);
+  }).toPass();
+  await expect(title).toHaveValue("Another report");
+  await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog(page)).toBeHidden();
+
+  await expect(outcome(page)).toContainText("Posted as issue #482");
+  await page.screenshot({ path: info.outputPath("background-posted.png"), animations: "disabled" });
+  await page.clock.runFor(1_200_000);
+  const requests = await page.evaluate(() => window.feedbackRequests);
+  expect(requests).toEqual(Array(6).fill(requests[0]));
+  expect(requests[0].header.publicReport).toMatchObject({ title: "Moonrise at the observatory" });
+
+  await outcome(page).getByRole("button", { name: "View" }).click();
+  await expect(outcome(page)).toHaveCount(0);
+  await expect(dialog(page).locator(".feedback-receipt")).toContainText("Posted as issue #482");
+  await expect(title).toHaveValue("Moonrise at the observatory");
+  await expect(postButton(page)).toBeDisabled();
+  await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog(page)).toBeHidden();
+  await openFeedback(page);
+  await expect(title).toHaveValue("");
+});
+
+for (const [failures, message, answer] of [
+  [
+    offline(allTries),
+    "Your feedback could not be posted.",
+    "Your feedback has not been posted. Check your connection, then try again.",
+  ],
+  [
+    lostReplies(allTries),
+    "Could not confirm whether your feedback was posted.",
+    unconfirmedMessage,
+  ],
+] as const) {
+  test(`background posting ends with: ${message}`, async ({ page }) => {
+    await page.clock.install();
+    await start(page, [...failures]);
+    await compose(page);
+    await postInBackground(page);
+    await expect(async () => {
+      await page.clock.runFor(600_000);
+      await expect(outcome(page)).toContainText(message, { timeout: 200 });
+    }).toPass();
+    expect(await sentCount(page)).toBe(allTries);
+    await outcome(page).getByRole("button", { name: "View" }).click();
+    const c = confirm(page);
+    await expect(c.getByRole("alert")).toHaveText(answer);
+    await c.getByRole("button", { name: "Try again" }).click();
+    await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
+    const requests = await page.evaluate(() => window.feedbackRequests);
+    expect(requests).toEqual(Array(allTries + 1).fill(requests[0]));
+  });
+}
+
+test("a dismissed failure clears its report", async ({ page }) => {
+  await page.clock.install();
+  await start(page, ["FEEDBACK_OFFLINE", "FEEDBACK_REJECTED"]);
+  await compose(page);
+  await postInBackground(page);
+  await page.clock.runFor(2000);
+  await expect(outcome(page)).toContainText("Your feedback could not be posted.");
+  await outcome(page).getByRole("button", { name: "Dismiss" }).click();
+  await expect(outcome(page)).toHaveCount(0);
+  await openFeedback(page);
+  await expect(dialog(page).getByLabel("Issue title")).toHaveValue("");
+  await page.clock.runFor(1_200_000);
   expect(await sentCount(page)).toBe(2);
 });
 
@@ -915,22 +1017,52 @@ test("adding the same file again keeps the same report", async ({ page }) => {
   expect(second).toEqual(first);
 });
 
-test("Escape stops a post and never strands the form", async ({ page }) => {
+test("Escape leaves a post in the background", async ({ page }) => {
   await start(page, ["HOLD"]);
   await compose(page);
   await postButton(page).click();
-  const c = confirm(page);
-  await c.getByRole("button", { name: "Post", exact: true }).click();
+  await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
   await expect.poll(() => sentCount(page)).toBe(1);
   await page.keyboard.press("Escape");
-  await expect(c.getByRole("alert")).toHaveText(unconfirmedMessage);
-  await page.keyboard.press("Escape");
-  await expect(c).toHaveCount(0);
-  await expect(dialog(page)).toBeVisible();
-  await postButton(page).click();
-  await c.getByRole("button", { name: "Try again" }).click();
-  await expect(dialog(page).getByText("Posted as issue #482")).toBeVisible();
+  await expect(dialog(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Feedback", exact: true })).toBeFocused();
+  await page.evaluate(() => window.feedbackAnswer!());
+  await expect(outcome(page)).toContainText("Posted as issue #482");
+  expect(await sentCount(page)).toBe(1);
 });
+
+for (const width of [1080, 380]) {
+  test(`background posting fits in Chinese at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.clock.install();
+    await start(page, lostReplies(allTries), {}, { uiLanguage: "zh-CN" });
+    const shoot = (name: string) =>
+      page.screenshot({ path: info.outputPath(`${name}-${width}.png`), animations: "disabled" });
+    await page.getByRole("button", { name: "反馈", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "反馈", exact: true });
+    await form.getByLabel("反馈类型").selectOption("subtitles");
+    await form.getByLabel("问题标题").fill("月出那一幕的最后一句字幕出现两次");
+    await form.getByLabel("正文", { exact: true }).fill("天文台的角色换人说话时，最后一句会重复。");
+    await form.getByRole("button", { name: "发布到 GitHub" }).click();
+    const sheet = page.getByRole("dialog", { name: "发布这条反馈？" });
+    await holdClock(page);
+    await sheet.getByRole("button", { name: "发布", exact: true }).click();
+    await expect(sheet.getByRole("status")).toHaveText("正在确认反馈是否已发布…");
+    await shoot("posting");
+    await sheet.getByRole("button", { name: "后台发布" }).click();
+    await expect(form).toBeHidden();
+    const message = page.locator(".toast");
+    await expect(async () => {
+      await page.clock.runFor(600_000);
+      await expect(message).toContainText("未能确认反馈是否已发布。", { timeout: 200 });
+    }).toPass();
+    expect(await message.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await shoot("outcome");
+    await message.getByRole("button", { name: "查看" }).click();
+    await expect(sheet.getByRole("alert")).toHaveText("未能确认反馈是否已发布。重试不会重复发布。");
+    await shoot("resumed");
+  });
+}
 
 test("receiver mentions match in URLs, titles, filenames and code", async ({ page }) => {
   await start(page);

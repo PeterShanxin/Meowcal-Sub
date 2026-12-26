@@ -411,8 +411,22 @@ async function posting(c, answers, prepare) {
   return app;
 }
 
+/** Seconds that are too many to wait for, so the first answer is the last one. */
+const NO_RETRY = 86_400;
+
 const postFails = (code, prepare) => async (c) =>
   alertShown(await posting(c, { feedback_send: fail(code) }, prepare), ".feedback-confirm");
+
+/** The report is answered after its form closed. */
+const inBackground = (answer) => async (c) => {
+  let closed;
+  const form = new Promise((resolve) => (closed = resolve));
+  const app = await posting(c, { feedback_send: () => form.then(answer) });
+  await app.press("Post in background");
+  closed();
+  await app.page.locator(".toast").waitFor();
+  return app.picture();
+};
 
 async function attachPublic(app) {
   await attach(app, NOTES);
@@ -905,12 +919,14 @@ export const screens = {
     await app.sees("Posting…");
     return app.picture();
   },
-  "send-unconfirmed": postFails("FEEDBACK_OFFLINE"),
+  "send-unconfirmed": postFails({ code: "FEEDBACK_PENDING", retryAfter: NO_RETRY }),
   "send-limited": postFails("FEEDBACK_RATE_LIMITED"),
   "send-expired": postFails("FEEDBACK_DRAFT_EXPIRED", attachPublic),
+  "background-failed": inBackground(fail({ code: "FEEDBACK_OFFLINE", retryAfter: NO_RETRY })),
 
   // After sending
   sent: async (c) => (await sent(c)).picture(),
+  "background-sent": inBackground(() => ({ issueNumber: ISSUE, savedToHistory: true })),
   "history-saved": async (c) =>
     historyList(
       await sent(c, {

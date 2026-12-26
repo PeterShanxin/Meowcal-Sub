@@ -1,4 +1,3 @@
-import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { deliver, failure, type DeliveryProgress, type Receipt } from "./feedback-delivery";
 import { canRetry, feedbackError } from "./feedback-errors";
 
@@ -43,33 +42,26 @@ interface Source {
   refuse(attempt: Attempt): void;
 }
 
+interface Host {
+  requestUpdate(): void;
+  readonly updateComplete: Promise<boolean>;
+}
+
 /** Owns the way from the confirmation dialog to the receipt. */
-export class FeedbackPosting implements ReactiveController {
+export class FeedbackPosting {
   confirming = false;
   state: PostState = "ready";
   message = "";
   receipt: Receipt | null = null;
   private source: Source | null = null;
-  private stopper = new AbortController();
 
   constructor(
-    private host: ReactiveControllerHost,
-    private focus: (target: "stop" | "answer" | "receipt") => void,
-  ) {
-    host.addController(this);
-  }
-  hostConnected() {}
+    private host: Host,
+    private focus: (target: "leave" | "answer" | "receipt") => void,
+  ) {}
 
   get sending() {
     return ["sending", "retrying", "checking"].includes(this.state);
-  }
-
-  reset() {
-    this.stopper.abort();
-    this.source = null;
-    this.receipt = null;
-    this.confirming = false;
-    this.show("ready");
   }
 
   /** Ask for confirmation. Content that may already be posted offers another check instead. */
@@ -85,65 +77,41 @@ export class FeedbackPosting implements ReactiveController {
     else this.show("ready");
   }
 
-  /** Leave the confirmation. A try that is on its way can still bring the receipt. */
+  /** Leave the confirmation. A post that is on its way goes on. */
   cancel() {
-    this.stopper.abort();
+    if (this.sending) return;
     this.confirming = false;
     this.show("ready");
   }
 
-  /** Stop waiting and show what is known. */
-  stop() {
-    this.stopper.abort();
-  }
-
+  /** Post the reviewed content. Resolves with the receipt or once the last try has failed. */
   async post() {
     const source = this.source;
-    if (!source || !this.confirming || this.sending || this.receipt) return;
-    if (this.state === "refused") return;
+    if (!source || !this.confirming || this.sending || this.state === "refused") return;
     const { attempt, send } = source.report();
-    if (attempt.receipt) return this.posted(attempt.receipt);
-    const stopper = (this.stopper = new AbortController());
-    const waiting = () => this.confirming && this.stopper === stopper;
     this.show(attempt.unconfirmed ? "checking" : "sending");
-    void this.focusAfterUpdate("stop");
+    void this.focusAfterUpdate("leave");
     try {
-      await deliver({
+      const receipt = await deliver({
         send: async () => {
           const receipt = await send();
           if (!Number.isSafeInteger(receipt.issueNumber) || receipt.issueNumber < 1)
             throw Error("FEEDBACK_PENDING");
-          attempt.receipt = receipt;
-          if (!this.receipt && this.showing(attempt)) {
-            // This receipt can come from an earlier try while a later one still waits.
-            if (this.stopper !== stopper) this.stopper.abort();
-            await this.posted(receipt);
-          }
           return receipt;
         },
         unconfirmed: attempt.unconfirmed,
-        progress: (state) => {
-          if (waiting()) this.show(state);
-        },
-        stop: stopper.signal,
+        progress: (state) => this.show(state),
       });
+      attempt.receipt = receipt;
+      await this.posted(receipt);
     } catch (error) {
       const { code } = failure(error);
       attempt.unconfirmed = code === "FEEDBACK_PENDING";
       if (code === "FEEDBACK_DRAFT_CHANGED" || code === "FEEDBACK_DRAFT_EXPIRED")
         source.refuse(attempt);
-      if (!waiting()) return;
       const state = canRetry(code) ? "failed" : "refused";
       this.show(attempt.unconfirmed ? "unconfirmed" : state, code);
       await this.focusAfterUpdate("answer");
-    }
-  }
-
-  private showing(attempt: Attempt) {
-    try {
-      return this.source?.report().attempt === attempt;
-    } catch {
-      return false;
     }
   }
 
@@ -154,7 +122,7 @@ export class FeedbackPosting implements ReactiveController {
     await this.focusAfterUpdate("receipt");
   }
 
-  private async focusAfterUpdate(target: "stop" | "answer" | "receipt") {
+  private async focusAfterUpdate(target: "leave" | "answer" | "receipt") {
     await this.host.updateComplete;
     this.focus(target);
   }
