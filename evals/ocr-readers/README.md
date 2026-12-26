@@ -34,6 +34,20 @@ late lines, including partial reads and splits. A new line outside existing
 boxes must appear immediately. This measures raw Core output before the
 app's filters. Use the native gate below for reader admission and overlay timing.
 
+The strips above are synthetic. A real film rarely stays still enough for Core
+to reuse a detection, so compare CPU time on one as well. `film.py` burns
+authored lines into a stretch of a film, plays it to each build at four reads
+a second and compares every reply with the first build's:
+
+```powershell
+python "$bench/film.py" film.mp4 --start 28 --seconds 40 "$scratch\base.exe" "$scratch\candidate.exe"
+```
+
+Use a film that may be reused, such as Tears of Steel (CC BY 3.0, Blender
+Foundation), and keep it out of the repository. Core's reading rate is fixed
+here. The app reads more often when reads get faster, so measure the app too
+before claiming a saving during playback.
+
 ## Preregistered second round
 
 The [forty-line runner](round2/README.md) contains the current commands,
