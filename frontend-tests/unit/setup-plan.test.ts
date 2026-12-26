@@ -133,6 +133,7 @@ describe("setup plan", () => {
 
 describe("setup item progress", () => {
   const order = ["runtime", "model", "acceleration", "speed"] as const;
+  const items = order.map((id) => ({ id, name: "", detail: "", bytes: 0 }));
   const waiting = (): Record<string, ItemProgress> => ({
     runtime: { state: "waiting" },
     model: { state: "waiting" },
@@ -176,23 +177,32 @@ describe("setup item progress", () => {
   });
 
   it("keeps skipped acceleration skipped during the speed test and at the end", () => {
-    let rows = applyLine(
-      waiting(),
+    let rows = applyLine(waiting(), order, "Acceleration 2/2: 100%")!;
+    rows = applyLine(
+      rows,
       order,
       "The existing translation runtime is ready; Snapdragon acceleration is unavailable.",
     )!;
     rows = applyLine(rows, order, "Automatic trial: 1/2")!;
     expect(rows.speed.state).toBe("active");
-    rows = finishRequired(
-      rows,
-      order.map((id) => ({ id, name: "", detail: "", bytes: 0 })),
-    );
-    expect(rows.acceleration.state).toBe("skipped");
+    rows = finishRequired(rows, items);
+    expect(rows.acceleration).toEqual({ state: "skipped", unavailable: true });
     expect(rows.speed.state).toBe("done");
   });
 
+  it("does not finish acceleration when the last file is only 99 percent complete", () => {
+    const rows = applyLine(waiting(), order, "Acceleration 2/2: 99%")!;
+    expect(finishRequired(rows, items).acceleration.state).toBe("skipped");
+    expect(rows.acceleration.transfer?.percent).toBe(99);
+  });
+
+  it("does not finish an incomplete acceleration download when the speed test starts", () => {
+    const rows = applyLine(waiting(), order, "Acceleration 2/2: 99%")!;
+    const testing = applyLine(rows, order, "Automatic trial: 1/2")!;
+    expect(testing.acceleration.state).toBe("skipped");
+  });
+
   it("does not call work done that Core left out", () => {
-    const items = order.map((id) => ({ id, name: "", detail: "", bytes: 0 }));
     let rows = applyLine(waiting(), order, "Local Translation Engine verified.")!;
     rows = finishRequired(rows, items);
     expect(order.map((id) => rows[id].state)).toEqual(["done", "done", "skipped", "skipped"]);

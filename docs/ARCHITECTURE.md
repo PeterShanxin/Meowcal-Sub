@@ -80,6 +80,9 @@ translation each have a fixed share. A measured download sets the bar exactly,
 so a file that starts again moves it back. Every other step only moves it forward.
 The line above the bar names the current step, or says that a download has stalled.
 The bar stays below 100% until the completion page opens.
+Setup marks Snapdragon acceleration done only after the final file reaches 100%
+and Core moves on or returns without reporting the component unavailable.
+An unavailable message overrides download progress.
 The wizard keeps the latest 200 output lines for copying setup diagnostics.
 When setup stops, the wizard shows the reason code that starts the Core or app
 error, and text from `src/ui/setup-failure.ts`. The rest of the error appears

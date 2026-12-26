@@ -155,8 +155,8 @@ export function totalBytes(items: readonly SetupItem[]): number {
 const ENGINE_CHECK_LINE = "Warming up and checking";
 
 /**
- * Applies a Core line to the rows. An item that becomes active completes every
- * earlier engine item, because Core works in this order. A retry starts again
+ * Applies a Core line to the rows. A later step completes required items, but
+ * Core can start the speed test without acceleration. A retry starts again
  * from the first item, so a later one that had started waits for its turn.
  */
 export function applyLine(
@@ -169,7 +169,8 @@ export function applyLine(
   const { item, transfer, unavailable } = step;
   const next: Record<string, ItemProgress> = { ...rows };
   for (const id of order.slice(0, order.indexOf(item)))
-    if (!id.startsWith("reader:") && rows[id].state !== "skipped") next[id] = { state: "done" };
+    if (!id.startsWith("reader:") && rows[id].state !== "skipped")
+      next[id] = { state: finished(id, rows[id]) ? "done" : "skipped" };
   for (const id of order.slice(order.indexOf(item) + 1))
     if (rows[id].state === "active") next[id] = { state: "waiting" };
   next[item] = unavailable
