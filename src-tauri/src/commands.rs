@@ -318,7 +318,7 @@ pub fn close_engine_wizard(
 pub async fn wizard_install_engine(
     app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<(), String> {
+) -> Result<Option<u64>, String> {
     let manifest =
         crate::engine_manifest::EngineManifest::shipped().map_err(|error| error.to_string())?;
     // Falls back to the independently recorded root, so a lost registration no
@@ -328,7 +328,7 @@ pub async fn wizard_install_engine(
     );
 
     match hy_mt_installer::install(&app, cache_dir).await {
-        Ok(paths) => {
+        Ok((paths, acceleration_bytes)) => {
             let runtime = paths.managed_config(&manifest);
             {
                 let mut config = lock_or_recover(&state.config);
@@ -344,7 +344,7 @@ pub async fn wizard_install_engine(
                     crate::engine_recovery::cache_root_of(&paths);
                 save_config(&app, &config)?;
             }
-            Ok(())
+            Ok(acceleration_bytes)
         }
         Err(error) => {
             warn!("Local Translation Engine install failed: {}", error);

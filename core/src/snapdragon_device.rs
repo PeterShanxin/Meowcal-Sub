@@ -1,6 +1,14 @@
 //! The signed v73 image targets first-generation Snapdragon X compute accelerators.
-#[cfg(all(windows, target_arch = "aarch64"))]
 pub(crate) fn identity() -> Option<String> {
+    #[cfg(feature = "setup-drill")]
+    if crate::setup_drill::engine_mode() == "stall-calibration" {
+        return Some("drill".into());
+    }
+    native_identity()
+}
+
+#[cfg(all(windows, target_arch = "aarch64"))]
+fn native_identity() -> Option<String> {
     use windows::core::{w, PCWSTR};
     use windows::Win32::Devices::DeviceAndDriverInstallation::*;
     use windows::Win32::Devices::Properties::{
@@ -99,7 +107,7 @@ fn processor_sku() -> Option<String> {
 }
 
 #[cfg(not(all(windows, target_arch = "aarch64")))]
-pub(crate) fn identity() -> Option<String> {
+fn native_identity() -> Option<String> {
     None
 }
 

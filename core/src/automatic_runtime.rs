@@ -124,6 +124,11 @@ pub(crate) async fn ensure_automatic(
     force_calibration: bool,
     defer: bool,
 ) -> Result<String, String> {
+    #[cfg(feature = "setup-drill")]
+    if crate::setup_drill::engine_mode() == "stall-calibration" {
+        progress("Automatic trial: 1/2".into());
+        return std::future::pending().await;
+    }
     let deadline = Instant::now() + timeout;
     if cpu_locked() {
         return readiness::default_ready(runtime, deadline, timeout, progress).await;

@@ -16,6 +16,8 @@ mod runtime_archive;
 mod saved_model;
 
 const ENGINE_START_LIMIT: Duration = crate::setup_drill::limit(Duration::from_secs(90));
+pub(crate) const ACCELERATION_UNAVAILABLE: &str =
+    "The existing translation runtime is ready; Snapdragon acceleration is unavailable.";
 
 pub fn bundled_runtime_sha256() -> Result<Option<String>, String> {
     runtime_archive::BUNDLED
@@ -62,10 +64,7 @@ pub(crate) async fn install_optional(
 ) {
     if let Err(error) = crate::snapdragon::install(paths, progress).await {
         tracing::warn!("Optional Snapdragon runtime unavailable: {error}");
-        progress(
-            "The existing translation runtime is ready; Snapdragon acceleration is unavailable."
-                .into(),
-        );
+        progress(ACCELERATION_UNAVAILABLE.into());
     }
 }
 

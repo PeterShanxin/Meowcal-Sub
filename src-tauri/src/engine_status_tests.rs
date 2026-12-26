@@ -28,6 +28,7 @@ fn core_status(installed: bool, ready: bool) -> CoreStatus {
         storage_root: PathBuf::from(r"C:\core"),
         managed_config: None,
         install_paths: None,
+        downloads: None,
     }
 }
 

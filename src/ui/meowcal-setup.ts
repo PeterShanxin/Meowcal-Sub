@@ -239,9 +239,9 @@ export class MeowcalSetup extends LitElement implements SetupView {
       if (pending) this.markActive(pending.id);
       if (!this.engineInstalled) {
         this.overall = { phase: null, percent: this.overall.percent };
-        await window.TauriBridge.invoke("wizard_install_engine");
+        const remaining = await window.TauriBridge.invoke<number | null>("wizard_install_engine");
         this.engineInstalled = true;
-        this.rows = finishRequired(this.rows, this.items);
+        this.rows = finishRequired(this.rows, this.items, remaining);
       }
       for (const { id, reader } of this.items) {
         if (!reader || this.rows[id].state === "done" || this.rows[id].state === "skipped")

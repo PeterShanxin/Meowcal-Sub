@@ -42,6 +42,12 @@ pub struct CoreInstallPaths {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CoreDownloads {
+    pub acceleration_bytes: Option<u64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CoreStatus {
     pub installed: bool,
     pub ready: bool,
@@ -55,6 +61,7 @@ pub struct CoreStatus {
     pub storage_root: PathBuf,
     pub managed_config: Option<crate::config::ManagedLocalRuntimeConfig>,
     pub install_paths: Option<CoreInstallPaths>,
+    pub downloads: Option<CoreDownloads>,
 }
 
 #[derive(Debug)]

@@ -35,7 +35,8 @@ function measured(line: string): CoreStep | null {
   const files = Math.max(1, Number(match[3] ?? 1));
   const file = Math.min(files, Math.max(1, Number(match[2] ?? 1)));
   const ofFile = Math.min(100, Number(match[4]));
-  const percent = Math.round(((file - 1) * 100 + ofFile) / files);
+  const rounded = Math.round(((file - 1) * 100 + ofFile) / files);
+  const percent = file === files && ofFile === 100 ? 100 : Math.min(99, rounded);
   const transfer: PackTransfer = { percent };
   if (files > 1) transfer.file = { part: file, total: files, percent: ofFile };
   // The estimate covers one file, so it says nothing about the files after it.
