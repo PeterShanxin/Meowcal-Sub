@@ -20,14 +20,15 @@ the subtitle: it has stood unchanged for six seconds, as a watermark does, or it
 has no words in the source language's script. Lines the two reads share are kept
 once.
 
-In subtitle mode the app keeps up to two built-in PP-OCRv6 readings.
-Their pixels share a 2 MiB budget. Reuse requires identical dimensions and
-BGRA bytes, the same live reader and thread count, and less than one second
-since the request began. A hit does not extend the deadline. Changing the
-area, retrying capture, OCR failure and stopping clear both readings. Each
-observation still goes through subtitle tracking and translation policy.
-Recognition packs, Windows OCR, **Translate any text**, verbose logging
-and reader evaluation always use the normal recognition path.
+In subtitle mode the app keeps up to two built-in PP-OCRv6 readings per area.
+Two readings share a 2 MiB pixel budget; a larger picture, up to 8 MiB, is kept
+alone. Reuse requires identical dimensions and BGRA bytes, the same live reader
+and thread count, and less than one second since the request began. A hit does
+not extend the deadline. Changing the area, retrying capture, OCR failure and
+stopping clear both readings. Each observation still goes through subtitle
+tracking and translation policy. Recognition packs, Windows OCR, **Translate
+any text**, verbose logging and reader evaluation always use the normal
+recognition path.
 
 ## Runtime shape
 
