@@ -275,12 +275,81 @@ test("a failed repair says the next step and hands the problem to feedback", asy
   await expect(dialog.getByRole("status")).toHaveText(
     "App files are missing or changed. Reinstall Meowcal Sub.",
   );
-  // Another try cannot bring the app's own files back.
+  // Another try cannot help, so the window leads to the installer.
   await expect(again).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Download Meowcal Sub" })).toBeVisible();
 
   await page.evaluate(() => (window.previewed = []));
   await dialog.getByRole("button", { name: "Report this problem" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator("meowcal-feedback .feedback-dialog")).toBeVisible();
   expect(await page.evaluate(() => window.previewed)).toEqual(["CORE_NOT_REGISTERED"]);
+});
+
+test("one press on Home repairs an engine whose program is damaged", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("meowcal-app")?.snapshot.busy === "idle");
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const originalListen = bridge.event.listen.bind(bridge.event);
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.isBrowserMode = () => false;
+    bridge.event.listen = async (name, handler) => {
+      if (name !== "repair-progress") return originalListen(name, handler);
+      window.repairFrame = (payload) => handler({ payload });
+      return () => {};
+    };
+    window.repairRequests = [];
+    bridge.invoke = (method, params) => {
+      if (method === "plugin:opener|open_url") {
+        window.opened = params.url;
+        return Promise.resolve();
+      }
+      if (method === "refresh_engine_status")
+        return window.repaired
+          ? Promise.resolve({ phase: "ready", serviceRunning: true })
+          : Promise.reject("CORE_NOT_REGISTERED");
+      if (method !== "check_repair") return invoke(method, params);
+      window.repairRequests.push(params.allowDownload);
+      return new Promise((resolve, reject) => {
+        window.failRepair = reject;
+        window.finishRepair = () => {
+          window.repaired = true;
+          resolve({
+            translation: { state: "restored" },
+            acceleration: { state: "notInstalled" },
+            recognition: { state: "healthy" },
+          });
+        };
+      });
+    };
+    document.querySelector("meowcal-app").controller.publish({ engine: { phase: "error" } });
+  });
+  await expect(page.locator("#home-description")).toHaveText(
+    "Your settings are safe. Repair checks and restores the engine.",
+  );
+  await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Check & Repair" });
+  await page.waitForFunction(() => typeof window.finishRepair === "function");
+  await page.evaluate(() => window.repairFrame("Repair: program 62%"));
+  await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "62");
+  await expect(dialog).toContainText("Downloading engine…");
+
+  await page.evaluate(() => window.failRepair("CORE_PROGRAM_READ_ONLY: denied (os error 5)"));
+  await expect(dialog.getByRole("alert")).toContainText("Run the latest installer");
+  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Download Meowcal Sub" }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.opened))
+    .toBe("https://meowcal.shanxin.dev/#download");
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  await page.evaluate(() => (window.finishRepair = undefined));
+  await page.getByRole("button", { name: "Check & Repair", exact: true }).click();
+  await page.waitForFunction(() => typeof window.finishRepair === "function");
+  await page.evaluate(() => window.finishRepair());
+  await expect(dialog).toContainText("Repaired");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Check & Repair", exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => window.repairRequests)).toEqual([false, false]);
 });

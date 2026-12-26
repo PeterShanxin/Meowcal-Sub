@@ -1,7 +1,17 @@
+import { t } from "../i18n";
 import type { AppSettings } from "./contracts";
-import { samePair, type LanguagePair } from "./languages";
+import { errorMessage } from "./error-copy";
+import { recentLanguages } from "./language-search";
+import {
+  catalogError,
+  ensureDistinctLanguagePair,
+  loadLanguageCatalog,
+  samePair,
+  type LanguagePair,
+} from "./languages";
 import type { PackEvent } from "./recognition-packs";
-import type { CoreDownloads } from "./setup-plan";
+import { needsProgram, needsReinstall } from "./setup-failure";
+import { preferDisplayLanguage, type CoreDownloads } from "./setup-plan";
 
 interface SetupListener {
   /** Setup opened again. `existing` says that an engine is already installed. */
@@ -33,6 +43,34 @@ export async function listenForSetup(
       if (pack.state === "progress") listener.packLine(pack.id, pack.line);
     }),
   );
+}
+
+/** The stored settings. A first run starts with the pair that fits this PC. */
+export async function loadSettings(firstRun: boolean): Promise<AppSettings> {
+  const [settings] = await Promise.all([
+    window.TauriBridge.invoke<AppSettings>("get_settings"),
+    loadLanguageCatalog(),
+  ]);
+  const unusable = errorMessage(catalogError);
+  if (needsProgram(unusable) || needsReinstall(unusable)) throw catalogError;
+  const pair = ensureDistinctLanguagePair(settings);
+  return firstRun
+    ? preferDisplayLanguage(pair, navigator.languages, recentLanguages("source")[0])
+    : pair;
+}
+
+/** Replaces the app's own Core, and reports the download in words. */
+export async function restoreCore(report: (label: string) => void): Promise<void> {
+  const stop = await window.TauriBridge.event.listen("repair-progress", ({ payload }) => {
+    const [step, percent] = /^Repair: program(?: (\d{1,3})%)?$/.exec(String(payload)) ?? [];
+    if (percent) report(t("Downloading engine: {percent}%", { percent }));
+    else if (step) report(t("Downloading engine…"));
+  });
+  try {
+    await window.TauriBridge.invoke("wizard_restore_core");
+  } finally {
+    stop();
+  }
 }
 
 /** What an install would download, or null when this Core does not say. */

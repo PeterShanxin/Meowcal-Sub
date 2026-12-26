@@ -2,9 +2,15 @@ import { t } from "../i18n";
 import { describeError, downloadFailure, type MessageAction } from "./error-copy";
 import {
   failureCause,
+  folderProtected,
   needsEngineInstall,
+  needsProgram,
   needsReinstall,
+  packageManaged,
+  programGone,
+  programRemoved,
   setupFailureCode,
+  type AppFilesLink,
 } from "./setup-failure";
 
 const reinstall = "App files are missing or changed. Reinstall Meowcal Sub.";
@@ -35,6 +41,7 @@ export interface RepairStep {
   code: string;
   /** Another try can help only after a new installation of the app. */
   retry: "check" | "download" | "never";
+  open?: AppFilesLink;
 }
 
 export interface RepairContext {
@@ -44,15 +51,22 @@ export interface RepairContext {
   needsDownload?: boolean;
 }
 
+/** A repair replaces the program itself, but not the libraries that it loads. */
 function appFileGone(detail: string, code: string): boolean {
-  if (needsReinstall(detail) || /^CORE_(?:EXECUTABLE_MISSING|RELEASE_\w+)$/.test(code)) return true;
-  // Windows did not find the program, for example because an antivirus removed it.
-  return code === "CORE_START_FAILED" && /\(os error [23]\)/.test(detail);
+  if (needsReinstall(detail) || needsProgram(detail)) return true;
+  return code === "CORE_STDOUT_EOF" && /0xc0000135/i.test(detail);
 }
 
 function stepFor({ detail = "", optional }: RepairFailure, context: RepairContext): RepairStep {
   const code = setupFailureCode(detail, "APP_ERROR");
-  if (appFileGone(detail, code)) return { code, text: t(reinstall), retry: "never" };
+  if (code === "CORE_PROGRAM_READ_ONLY")
+    return { code, text: t(folderProtected), retry: "never", open: "download" };
+  if (code === "CORE_PROGRAM_PACKAGED")
+    return { code, text: t(packageManaged), retry: "never", open: "windowsSettings" };
+  // The check has just put the program back or found it intact.
+  if (programGone(detail)) return { code, text: t(programRemoved), retry: "check" };
+  if (appFileGone(detail, code))
+    return { code, text: t(reinstall), retry: "never", open: "download" };
   if (Object.hasOwn(readers, detail)) return { code, text: t(readers[detail]), retry: "check" };
   // This app has already released its own readers.
   if (code === "OCR_PACK_IN_USE") return { code, text: t(otherApp), retry: "check" };
@@ -161,10 +175,9 @@ export function startFailure(message: string) {
   )
     return failure("start.settings", "retryStart");
   const code = setupFailureCode(message, "UNKNOWN");
-  if (appFileGone(message, code)) {
-    return failure(reinstall, "repair");
-  }
+  if (needsReinstall(message)) return failure(reinstall, "repair");
   if (
+    needsProgram(message) ||
     needsEngineInstall(code) ||
     /^(CORE_INSTALL_PATHS_MISSING|ENGINE_(ARTIFACT_INTEGRITY|MODEL_INTEGRITY_MISMATCH))$/.test(code)
   )

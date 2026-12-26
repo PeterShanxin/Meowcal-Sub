@@ -80,6 +80,30 @@ async fn check_native(app: &tauri::AppHandle) -> Result<bool, String> {
     matches_package().map_err(|error| error.to_string())
 }
 
+/// Opens the page of Windows Settings that repairs this package. Only Windows
+/// may change a package's own files.
+#[tauri::command]
+pub fn open_store_repair(_app: tauri::AppHandle) -> Result<(), String> {
+    #[cfg(all(windows, feature = "store"))]
+    {
+        use tauri_plugin_opener::OpenerExt;
+        use windows::ApplicationModel::Package;
+
+        let family = Package::Current()
+            .and_then(|package| package.Id())
+            .and_then(|id| id.FamilyName())
+            .map_err(|error| error.to_string())?;
+        _app.opener()
+            .open_url(
+                format!("ms-settings:appsfeatures-app?{family}"),
+                None::<&str>,
+            )
+            .map_err(|error| error.to_string())
+    }
+    #[cfg(not(all(windows, feature = "store")))]
+    Err("This installation is not managed by Microsoft Store.".into())
+}
+
 #[tauri::command]
 pub fn open_store_listing(_app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(all(windows, feature = "store"))]

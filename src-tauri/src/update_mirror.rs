@@ -16,8 +16,10 @@ use tauri_plugin_updater::UpdaterExt;
 
 use crate::update_check::{check, FoundUpdate};
 
-/// The mirror copy of the GitHub `latest.json`, published by
-/// `.github/workflows/mirror-release.yml`.
+/// Holds each mirrored release under `v<version>/`, with the Core archive that
+/// release pins, published by `.github/workflows/mirror-release.yml`.
+pub const MIRROR_BASE_URL: &str = "https://dl.shanxin.dev/meowcal-sub";
+/// The mirror copy of the GitHub `latest.json`.
 pub const MIRROR_MANIFEST_URL: &str = "https://dl.shanxin.dev/meowcal-sub/latest.json";
 
 const CHECK_FAILED: &str = "Could not check the update mirror. Try again.";
@@ -61,6 +63,9 @@ mod tests {
         let url = Url::parse(MIRROR_MANIFEST_URL).unwrap();
         assert_eq!(url.scheme(), "https");
         assert_eq!(url.host_str(), Some("dl.shanxin.dev"));
-        assert!(url.path().ends_with("/latest.json"));
+        assert_eq!(
+            MIRROR_MANIFEST_URL,
+            format!("{MIRROR_BASE_URL}/latest.json")
+        );
     }
 }

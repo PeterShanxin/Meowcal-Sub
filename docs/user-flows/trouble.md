@@ -37,7 +37,8 @@ flowchart TB
     repair_problem["A problem remains"]
     repair_details["Technical details opened"]
     repair_busy["Another copy uses the engine"]
-    repair_no_core["The app’s own engine file is gone"]
+    repair_no_core["Downloading the app’s own engine file"]
+    repair_protected["The app’s folder is protected"]
   end
   subgraph start_stage["Trying again"]
     home_again["Home looks normal"]
@@ -152,7 +153,10 @@ flowchart TB
   repair_problem -.->|"Core’s file is gone"| repair_no_core
   repair_problem -->|"Clicks Try again"| repair_running
   repair_busy -->|"Closes the other copy, clicks Try again"| repair_running
-  repair_no_core -->|"Clicks Close"| home_no_core
+  repair_no_core -->|"The file is back and the other checks pass"| repair_fixed
+  repair_no_core -->|"Neither source answers"| repair_download_failed
+  repair_no_core -.->|"This account cannot change the app’s folder"| repair_protected
+  repair_protected -->|"Clicks Close"| home_no_core
   home_again -->|"Opens Settings, Engine"| settings_engine
   settings_engine -->|"Clicks Check & Repair"| repair_running
   home_again -.->|"Engine files are gone at the next start"| home_needs_repair
@@ -258,11 +262,12 @@ flowchart TB
 | `repair-problem` | A problem remains | 问题还在 | app | The files are fine, but the engine still does not start. The line above the list says what to do: restart the PC and check again. Report this problem opens the feedback form with the diagnostics, and nothing is sent before the user sends it. |
 | `repair-details` | Technical details opened | 展开技术详情 | app | The exact error, in English. There is no copy button here. |
 | `repair-busy` | Another copy uses the engine | 另一个妙影占用了引擎 | app | The installed and the portable version can be open together, and they share the engine. While the other one uses it, the files cannot be replaced. The check waits 10 seconds, then says to close the other app. |
-| `repair-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | For example, an antivirus removed it. A check cannot bring it back, so the window says to install the app again and has no Try again. |
+| `repair-no-core` | Downloading the app’s own engine file | 正在下载应用自带的内核 | app | An antivirus removed it, or an update left the old one. The check downloads it again without another question, because nothing works without it. Then it goes on with the other checks. |
+| `repair-protected` | The app’s folder is protected | 安装目录改不了 | app | For example, the MSI package installed the app for all users. The window opens the download page. The installer keeps the settings and the model. |
 | `home-again` | Home looks normal | 首页看起来正常 | app | Home checks only that the engine’s files are there. It does not say that the last check failed. |
 | `settings-engine` | Check & Repair in Settings | 设置里的「检查与修复」 | app | The same check can be started here at any time when nothing is being translated. |
 | `home-needs-repair` | Engine files are missing | 引擎文件不见了 | app | The model or the engine was deleted. Settings are kept. Report error is under the main button. |
-| `home-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | The page is the same, but the two language fields show codes such as ja-JP and cannot be opened. No text says that the app must be installed again. |
+| `home-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | The page is the same, but the two language fields show codes such as ja-JP and cannot be opened. Check & Repair brings the file back. |
 | `settings-unreadable` | Settings cannot be read | 读不到设置 | app | The app did not get its settings within 5 seconds. Until they are read, translation cannot start. The two languages shown are the defaults, not the user’s own. |
 | `settings-restored` | A damaged settings file is replaced | 设置文件坏了，自动换回备份 | none | The app puts back its last good copy and keeps the damaged file beside it. If there is no good copy, the settings return to their defaults. Home says once what happened and offers to show the damaged file. |
 | `settings-unsaved` | A change is not saved | 改动没保存 | app | The message names the change. The new value is in use now, and translation starts with it, but it can be gone after the app closes. If the settings file was locked when the app started, only opening the app again helps. |
