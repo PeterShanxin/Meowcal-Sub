@@ -93,6 +93,25 @@ for (const [action, ...messages] of reasons) {
   });
 }
 
+it("names a full drive, which Check & Repair cannot free", () => {
+  const start = (detail: string) =>
+    startFailure(`CORE_ENGINE_DISK_SPACE: ENGINE_DISK_SPACE: ${detail}`);
+  expect(start("at least 3.0 GB free is required")).toEqual({
+    text: "Setup needs at least 3 GB of free space. Free some up, then try again.",
+    action: { kind: "retryStart", label: "Try again" },
+  });
+  expect(start("Model: the drive is full").text).toBe(
+    "The installation drive is full. Free up some space, then try again.",
+  );
+  setUiLanguage("zh-CN");
+  expect(start("at least 3.0 GB free is required")).toEqual({
+    text: "安装至少需要 3 GB 可用空间。清理出足够的空间后，再点“重试”。",
+    action: { kind: "retryStart", label: "重试" },
+  });
+  // Windows could not report the free space.
+  expect(start("Access is denied. (0x80070005)").action.kind).toBe("repair");
+});
+
 it.each(["en", "zh-CN"] as const)("keeps unknown details private in %s", (locale) => {
   setUiLanguage(locale);
   const detail = "C:/private https://private.invalid fictional subtitles";

@@ -22,23 +22,24 @@ export class SessionStatusController {
   ) {}
 
   /** Subscribe before Home reads settings so a change during initialization wins. */
-  async listenPair(onCommit: () => void) {
+  async listenPair(onCommit: (saved: boolean) => void) {
     let latest: LanguagePair | undefined;
     let session = 0;
     const unlisten = await window.TauriBridge.event.listen(
       "session-languages-changed",
       ({ payload }) => {
-        const { sessionId, sourceLanguage, targetLanguage, recognition } = payload as ReaderEvent;
+        const { sessionId, sourceLanguage, targetLanguage, recognition, saved } =
+          payload as ReaderEvent & { saved?: boolean };
         if (sessionId <= Math.max(session, this.retiredSession, this.readerGeneration - 1)) return;
         this.readerGeneration = sessionId;
         session = sessionId;
         latest = { sourceLanguage, targetLanguage };
-        onCommit();
         this.retiredSession = Math.max(this.retiredSession, sessionId - 1);
         this.publish({
           settings: { ...this.current().settings, ...latest },
           readerSession: recognition && { ...recognition, sourceLanguage },
         });
+        onCommit(saved !== false);
       },
     );
     return { unlisten, latest: () => latest };

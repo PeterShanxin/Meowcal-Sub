@@ -93,11 +93,13 @@ fn home_reads_the_notice_in_its_own_spelling() {
         kind: RecoveryKind::InUse,
         backup_saved_at_ms: Some(BACKUP_AT),
         damaged_file: None,
+        can_restart: false,
     };
     assert_eq!(
         serde_json::to_value(notice).unwrap(),
         serde_json::json!({
-            "kind": "inUse", "backupSavedAtMs": BACKUP_AT, "damagedFile": null
+            "kind": "inUse", "backupSavedAtMs": BACKUP_AT, "damagedFile": null,
+            "canRestart": false
         })
     );
 }

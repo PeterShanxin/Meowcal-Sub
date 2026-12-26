@@ -475,8 +475,13 @@ and exports them behind its own credential. See the
 A start that could not read `config.json` uses the backup, or defaults without
 one. `config_store/notice.rs` keeps what happened for that run, and
 `get_display_context` hands it to Home as `settingsRecovery`. A normal start and
-a first run report `null`. While a settings file exists that could not be read
+a first run report `null`. `canRestart` is false in the Store and portable
+builds: they leave the process plugin out, but Tauri still injects its page
+script, so the page cannot tell. While a settings file exists that could not be read
 and nothing stands in for it, the session saves nothing (`Provenance::Undecided`).
+A session on the backup of a file it could not open saves nothing either once that
+file can be read again. In both cases a failed save on Home offers to reopen the app
+instead of **Retry save**, and can be dismissed.
 
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
@@ -647,14 +652,16 @@ Shared contracts have one owner before parallel decomposition begins:
   submit settings but cannot invent defaults, migrations, or readiness rules.
   Live read-modify-write saves hold the `AppState.config` lock through the
   durable write and publication, on blocking workers. The settings form, the
-  selected area and the last session's areas use `config_save::apply_live`: they
-  stay in effect for this run when the file cannot be written. `save_settings`
+  selected area, the last session's areas and a language change on the island use
+  `config_save::apply_live`: they stay in effect for this run when the file
+  cannot be written. `save_settings`
   then reports `SETTINGS_NOT_SAVED`, Home names the edits that are not in the
   file, and a start goes on. Other saves use `config_save::update_live`, which
   publishes only what was written. Every save writes the whole config, so Home
-  drops its reminder when the overlay reports `overlay-edit-saved` or a new
-  language pair. Capture state is published before releasing the lock so a
-  settings save reads the committed selection.
+  drops its reminder when the overlay reports `overlay-edit-saved` or a saved
+  language pair. After a pair that was not saved, Home saves the settings again, so
+  a second failure names the languages too. Capture state is published before
+  releasing the lock so a settings save reads the committed selection.
 - Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
   adds its `updates` surface in the main window. A command or event
@@ -868,7 +875,8 @@ Shared contracts have one owner before parallel decomposition begins:
   session ID and opens the exact recognizer before stopping capture. After the
   old task exits, it persists both languages under the config lock and announces
   `session-languages-changed` before starting a fresh capture loop on the same
-  monitor. The replacement uses the settings captured at Start, changing only
+  monitor. If the file cannot be written, the event says `saved: false` and the
+  translation goes on. The replacement uses the settings captured at Start, changing only
   its language pair. The picker only chooses languages; readers are installed in Settings.
   Update handoff and display queries wait for the lifecycle transition to finish.
   The new ID, translator, queue and context retire earlier lines. Core
@@ -990,7 +998,7 @@ Shared contracts have one owner before parallel decomposition begins:
   removals. The overlay window gets both, and the island shows them
   through `island-suggestions.ts`, never a dialog. Each suggestion carries the
   session ID so a reused area ID cannot revive an old question. Accepting `repeatedDelete`
-  sends `ignoreSpot`.
+  sends `ignoreSpot`, and so does refusing `movedArea`.
   With several areas and finding off, `quietArea` also offers **Redraw**.
 - Subtitles that moved: with automatic finding off, the user's only area is
   never asked about. `capture_finder.rs` holds what a session does with a frame
@@ -1000,7 +1008,7 @@ Shared contracts have one owner before parallel decomposition begins:
   own windows, and tells a film that plays from one that is paused. The pointer,
   a clock and a player's controls change too little to count, and a cut or a
   covered screen says nothing. Only while the film plays does the ordinary scan
-  run for `capture_seek.rs`. It offers a place outside the area once, when
+  run for `capture_seek.rs`. It offers a place outside the area, when
   `LINES` different lines were read there, one was seen replacing another and
   they are set as subtitles are (`ocr/scout_area.rs`): around one middle and on
   one row, unlike a list of titles or credits that roll by:
@@ -1008,8 +1016,9 @@ Shared contracts have one owner before parallel decomposition begins:
   ever read a line. The area keeps its frame in view with the island beside it;
   `#area-proposal` marks the corners of the new place and holds the button that
   accepts it. It stays until the user answers, the area reads a subtitle again,
-  the area is edited or finding is turned on. A place that was offered is not
-  offered again until the area moves. `suggest_new_place` (default on, Settings →
+  the area is edited or finding is turned on. **×** sends `ignoreSpot`, so that
+  place is not offered again in the session. A place that got no answer is offered
+  up to `OFFERS` times (three) until the area moves. `suggest_new_place` (default on, Settings →
   Translation → Finding subtitles → Moved subtitle alerts) turns the looks, the
   scan and the offer off; the session reads it on every tick and takes an open
   offer back with `moved-area-withdrawn`.
@@ -1175,9 +1184,12 @@ Shared contracts have one owner before parallel decomposition begins:
   Shortcut events reuse the same Home selection and readiness controller but
   resolve and validate the display under the pointer, not the Home window.
   While a session runs, the saved-area shortcut invokes Home's stop action and
-  is ignored while stopping. While the overlay is visible, the hotkey
-  handler activates the overlay for Select and sends it
-  `translation-shortcut-invoked`. The island takes focus first, then the plates.
+  is ignored while stopping. While the overlay shows a preparation or a live
+  session, the hotkey handler activates the overlay for Select and sends it
+  `translation-shortcut-invoked` with `focus`. Home gets `select` instead when the
+  overlay is hidden, also during the cleanup after a lost display, and when it shows a
+  failed start, an ended session or the display notice. Both windows receive either
+  payload and ignore the other's. The island takes focus first, then the plates.
   Esc outside a panel or leaving the session emits `overlay-return-focus`.
   `overlay/keyboard.rs` restores the previous window only while the overlay
   remains foreground and the window still belongs to the same process and thread.
@@ -1214,6 +1226,8 @@ when three readings in a row lack it. Other words read twice in its place end it
 in either case. The row then holds its place if all of its text does or if the
 dialogue alone does, so standing text can no longer mute a line and never makes
 the scatter rule stricter.
+Standing text is also left out of a reading that is only compared with the
+active cue, so a line paused beside a sign keeps its translation.
 Confirmed dialogue is not rejected for changing rapidly or for changing a
 number. Two identical changed
 readings also release a static anchor after a pause; a single changed reading
