@@ -256,7 +256,7 @@ test("trying again reinstalls engine files that are damaged after the install", 
   expect(await page.evaluate(() => window.installs)).toBe(2);
 });
 
-test("Setup says to reinstall the app when its Core cannot run", async ({ page }) => {
+test("Setup repairs its Core when it cannot run, and goes on", async ({ page }) => {
   await page.route("**/api/**", (route) => route.fulfill({ status: 503, json: {} }));
   // A retry during the first catalog request would share its answer.
   const catalogFailed = page.waitForResponse("**/api/subtitle-languages");
@@ -268,13 +268,50 @@ test("Setup says to reinstall the app when its Core cannot run", async ({ page }
   await page.evaluate((settings) => {
     const bridge = window.TauriBridge;
     const invoke = bridge.invoke.bind(bridge);
-    bridge.invoke = async (method, params) => {
-      if (method === "get_settings") return settings;
-      if (method === "get_subtitle_languages") throw "CORE_NOT_REGISTERED";
+    const listen = bridge.event.listen.bind(bridge.event);
+    bridge.event.listen = async (name, handler) => {
+      if (name !== "repair-progress") return listen(name, handler);
+      window.repairLine = (payload) => handler({ payload });
+      return () => {};
+    };
+    const languages = [
+      { tag: "en-US", aliases: [], script: "Latn", englishName: "English" },
+      { tag: "ja-JP", aliases: [], script: "Jpan", englishName: "Japanese" },
+    ].map((entry) => ({ ...entry, translation: true, canRead: true, readers: [] }));
+    let repaired = false;
+    bridge.invoke = (method, params) => {
+      if (method === "get_settings") return Promise.resolve(settings);
+      if (method === "get_subtitle_languages")
+        return repaired ? Promise.resolve(languages) : Promise.reject("CORE_NOT_REGISTERED");
+      if (method === "wizard_restore_core")
+        return new Promise((resolve, reject) => {
+          window.finishRepair = (error) => {
+            repaired = !error;
+            if (error) reject(error);
+            else resolve();
+          };
+        });
       return invoke(method, params);
     };
   }, defaultSettings);
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(alert).toContainText("Reinstall Meowcal Sub.");
+  await expect(alert).toContainText("files are missing or damaged.");
   await expect(alert.locator(".support-code")).toHaveText("CORE_NOT_REGISTERED");
+
+  const repair = page.getByRole("button", { name: "Repair", exact: true });
+  await repair.click();
+  await page.waitForFunction(() => typeof window.finishRepair === "function");
+  await page.evaluate(() => window.repairLine("Repair: program 40%"));
+  await expect(page.getByRole("button", { name: "Downloading engine: 40%" })).toBeDisabled();
+  await page.evaluate(() =>
+    window.finishRepair("ENGINE_DOWNLOAD_HTTP: Runtime from github.com: 503"),
+  );
+  await expect(alert).toContainText("github.com sent no file.");
+
+  await page.evaluate(() => (window.finishRepair = undefined));
+  await repair.click();
+  await page.waitForFunction(() => typeof window.finishRepair === "function");
+  await page.evaluate(() => window.finishRepair());
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+  await expect(alert).toHaveCount(0);
 });

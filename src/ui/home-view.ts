@@ -142,7 +142,9 @@ export function renderHome(
   const languageReason =
     readReason ||
     (!languages.length
-      ? t("The subtitle language list is unavailable.")
+      ? presentation.action === "repair"
+        ? presentation.description
+        : t("The subtitle language list is unavailable.")
       : snapshot.running && snapshot.busy !== "stopping"
         ? t("To change languages, select the language pair on the translation island.")
         : locked

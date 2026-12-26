@@ -16,6 +16,13 @@ const coreStopped = "Setup’s background program stopped. Try again to continue
 const coreSilent = "Setup stopped responding. Try again to continue.";
 const unknownPc = "Couldn’t confirm that this PC can run the engine. Copy the details for help.";
 const reinstall = "App files are missing or changed. Reinstall Meowcal Sub.";
+const programDamaged = "start.files";
+/** Repair needs to change the app's own folder, and something else decides over it. */
+export const folderProtected =
+  "Can’t change the app’s folder. Run the latest installer; your settings and model stay.";
+export const packageManaged = "Windows manages this app’s files. Repair it in Windows Settings.";
+export const programRemoved =
+  "Security software removed the translation engine. Allow it there, then try again.";
 
 /** Codes whose cause and next step need nothing else from the message. */
 const reasons: ReadonlyArray<[RegExp, string]> = [
@@ -46,7 +53,11 @@ const reasons: ReadonlyArray<[RegExp, string]> = [
   [/^CORE_(?:STDOUT_EOF|STDOUT_READ|STDIN_WRITE|READER_STOPPED)$/, coreStopped],
   [/^CORE_REQUEST_TIMEOUT$/, coreSilent],
   // The app logs why it could not use the installed Core; Setup sees only NOT_REGISTERED.
-  [/^CORE_(?:NOT_REGISTERED|VERSION_MISMATCH|API_MISMATCH|INCOMPATIBLE|HELLO_INVALID)$/, reinstall],
+  [/^CORE_(?:NOT_REGISTERED|EXECUTABLE_MISSING|RELEASE_\w+)$/, programDamaged],
+  [/^CORE_PROGRAM_READ_ONLY$/, folderProtected],
+  [/^CORE_PROGRAM_PACKAGED$/, packageManaged],
+  [/^CORE_PROGRAM_REMOVED$/, programRemoved],
+  [/^CORE_(?:VERSION_MISMATCH|API_MISMATCH|INCOMPATIBLE|HELLO_INVALID)$/, reinstall],
 ];
 
 /** The PC itself must change before trying again can help. */
@@ -76,6 +87,11 @@ function reasonFor(code: string): string | undefined {
 /** The app's own files are damaged, so trying again cannot help. */
 export function needsReinstall(message: string): boolean {
   return reasonFor(setupFailureCode(message)) === reinstall;
+}
+
+/** The app's own copy of Core is missing or damaged, and a repair can replace it. */
+export function needsProgram(message: string): boolean {
+  return reasonFor(setupFailureCode(message)) === programDamaged;
 }
 
 /** Installed engine files are damaged; only another install replaces them. */

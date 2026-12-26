@@ -32,6 +32,10 @@ export interface SetupView {
   steps: readonly SetupStep[];
   settings: AppSettings | null;
   loading: boolean;
+  /** What a long load is doing, or empty. */
+  loadingLabel: string;
+  /** The app's own Core is missing or damaged, so loading again repairs it. */
+  coreMissing: boolean;
   working: boolean;
   error: string | null;
   supportCode: string;
@@ -341,8 +345,8 @@ function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
       ?disabled=${view.loading}
       @click=${view.settings ? actions.next : actions.retryLoad}
     >
-      ${view.loading ? t("Checking this PC…") : view.settings ? t("Continue") : t("Try again")}
-      ${icon(view.loading ? "spinner" : view.settings ? "arrow-right" : "redo", view.loading ? "spin" : "")}
+      ${view.loading ? view.loadingLabel || t("Checking this PC…") : view.settings ? t("Continue") : t(view.coreMissing ? "Repair" : "Try again")}
+      ${icon(view.loading ? "spinner" : view.settings ? "arrow-right" : view.coreMissing ? "wrench" : "redo", view.loading ? "spin" : "")}
     </button>`;
   }
   if (view.step === "languages") return answerFirst(view, t("Continue"), actions.next);

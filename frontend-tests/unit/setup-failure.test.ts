@@ -3,6 +3,7 @@ import { setUiLanguage } from "../../src/i18n/index";
 import {
   loadFailure,
   needsEngineInstall,
+  needsProgram,
   needsReinstall,
   setupFailureCode,
   setupFailureText,
@@ -87,10 +88,19 @@ describe("setup failures", () => {
       code: "ENGINE_SAMPLE_TRANSLATION_FAILED",
       text: "The first translation test failed. Try again, or copy the details for help.",
     });
-    expect(shown("CORE_NOT_REGISTERED", "ENGINE_NOT_READY").text).toContain(
-      "Reinstall Meowcal Sub",
-    );
+    expect(shown("CORE_NOT_REGISTERED", "ENGINE_NOT_READY").text).toContain("missing or damaged");
     expect(shown("CORE_STDOUT_EOF: Core exited", "ENGINE_NOT_READY").text).toContain("stopped");
+  });
+
+  it.each([
+    ["CORE_NOT_REGISTERED", true],
+    ["CORE_EXECUTABLE_MISSING: meowcal-core.exe", true],
+    ["CORE_RELEASE_RESOURCE_MISMATCH: reviewed Core resource digest does not match metadata", true],
+    // Another copy of the same Core would answer the same.
+    ["CORE_VERSION_MISMATCH: Core version does not match the consumer pin", false],
+    ["CORE_ASSETS_UNVERIFIED: damaged", false],
+  ])("offers to replace the app's own Core only when that can help: %s", (message, replaceable) => {
+    expect(needsProgram(message)).toBe(replaceable);
   });
 
   it("says to reinstall when the settings cannot load because the app's files are damaged", () => {

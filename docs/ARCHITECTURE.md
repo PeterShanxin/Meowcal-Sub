@@ -85,7 +85,7 @@ error, and text from `src/ui/setup-failure.ts`. The rest of the error appears
 only in the copied diagnostics. A failed engine check marks the translation
 engine, and the downloaded model stays done. If that check finds damaged engine
 files, **Try again** installs them again. When Core cannot run from the app's
-own files, setup says to reinstall the app and shows the code.
+own files, setup offers **Repair**, which replaces them as Check & Repair does.
 Setup groups missing readers from the source catalog by pack ID. It initially
 selects only the pack needed by the chosen subtitle language. Explicit choices
 override this default. Install freezes the list and downloads one pack at a
@@ -182,7 +182,8 @@ other packs be installed or removed while OCR is running.
 Settings and Home share one pack operation. The app reports progress on
 `recognition-pack` and releases the dedicated Core process after completion
 or cancellation. Check & Repair checks the active reader after Core checks
-the packs and preserves both findings. A download requires explicit consent.
+the packs and preserves both findings. A pack or model download requires explicit
+consent.
 After a failure, `repair-next-step.ts` turns the first known cause into the
 user's next step; it shares the texts of Setup's failures.
 [Pack storage and API](../core/README.md#recognition-pack-storage-and-repair)
@@ -599,6 +600,8 @@ identifiers and storage locations remain independent of the display name.
 | Overlay/selector UI          | `overlay.js`, `selector.js`, `capture-frames.ts`, `subtitle-plate*.ts`, `plate-placement.ts`, `area-layout.ts`, `island-suggestions.ts`                                                                                                        | DOM and interaction state on top of the geometry and state owners. Commands and events use `TauriBridge`. The adapters use native window and webview APIs for DPI, cursor position, focus, and background color. |
 
 Home and Settings run the same native repair dialog. The session control lock excludes capture startup while a check is running. The app initializes the recognizer selected for the current source language in the OCR process. The translation process checks repairable assets through Core's `checkRepair` method. The initial request uses local files. Downloads require a separate action on the reported findings. Setup continues to own first-install model consent.
+
+The app's own copy of Core is the exception, because no check can run without it. Before it asks Core anything, `core_program.rs` compares `resources/core` with the hashes compiled into the app. If a file is missing or different, it downloads the Core archive named in `config/meowcal-core.lock.json` with the limits of an app update, from GitHub and then from `dl.shanxin.dev/meowcal-sub/v<app version>/`. It accepts only the archive with the pinned SHA-256. The files are unpacked into `resources/core/.repair` and renamed into place, which also works while an old Core still runs; the next start removes what was left there. The app then registers Core with the saved storage choice, so no restart is needed. The download starts only after 256 MiB could be reserved in that folder. A folder that this account cannot change is reported as `CORE_PROGRAM_READ_ONLY`, and the dialog opens the download page. In a Store package only Windows may change the files, so `CORE_PROGRAM_PACKAGED` opens the app's page in Windows Settings. If the new file is gone again at the final check, `CORE_PROGRAM_REMOVED` names security software.
 
 ## Shared contracts
 

@@ -3,22 +3,21 @@ import { LocaleController } from "../i18n/lit-controller";
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import type { AppSettings, EngineStatus } from "./contracts";
+import { errorMessage } from "./error-copy";
 import {
   applyLanguageSelection,
-  catalogError,
   ensureDistinctLanguagePair,
   loadLanguageCatalog,
   reloadLanguageCatalog,
 } from "./languages";
-import { recentLanguages, type LanguageSide } from "./language-search";
+import type { LanguageSide } from "./language-search";
 import { forSettings } from "./recognition";
 import { pickSampleTranslation } from "./sample-translations";
-import { loadFailure, needsEngineInstall, needsReinstall, setupFailureCode } from "./setup-failure";
+import { loadFailure, needsEngineInstall, needsProgram, setupFailureCode } from "./setup-failure";
 import {
   applyLine,
   applyPackLine,
   failRows,
-  preferDisplayLanguage,
   SETUP_DONE_KEY,
   engineItems,
   readerItems,
@@ -31,7 +30,14 @@ import {
   type SetupItem,
   type SetupStep,
 } from "./setup-plan";
-import { listenForSetup, loadDownloads, loadReaders, savePair } from "./setup-native";
+import {
+  listenForSetup,
+  loadDownloads,
+  loadReaders,
+  loadSettings,
+  restoreCore,
+  savePair,
+} from "./setup-native";
 import { coreStep, type CoreStep } from "./setup-lines";
 import { advance, notStarted, type Overall } from "./setup-overall";
 import {
@@ -53,6 +59,8 @@ export class MeowcalSetup extends LitElement implements SetupView {
   @state() step: SetupStep = "welcome";
   @state() settings: AppSettings | null = null;
   @state() loading = true;
+  @state() loadingLabel = "";
+  @state() coreMissing = false;
   @state() working = false;
   @state() error: string | null = null;
   @state() supportCode = "";
@@ -119,7 +127,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
       ]);
     } catch (error) {
       this.unlisten.splice(0).forEach((unlisten) => unlisten());
-      this.error = this.message(error);
+      this.error = errorMessage(error);
       this.loading = false;
     }
   }
@@ -130,23 +138,29 @@ export class MeowcalSetup extends LitElement implements SetupView {
     this.error = null;
     this.supportCode = "";
     try {
-      const [settings] = await Promise.all([
-        window.TauriBridge.invoke<AppSettings>("get_settings"),
-        loadLanguageCatalog(),
-      ]);
-      if (needsReinstall(this.message(catalogError))) throw catalogError;
-      const pair = ensureDistinctLanguagePair(settings);
+      if (this.coreMissing) await this.repairCore();
       // Someone who finished Setup before already chose a pair; keep it on a repair run.
       const firstRun = !this.existingEngine && localStorage.getItem(SETUP_DONE_KEY) !== "true";
-      this.settings = firstRun
-        ? preferDisplayLanguage(pair, navigator.languages, recentLanguages("source")[0])
-        : pair;
+      this.settings = await loadSettings(firstRun);
     } catch (error) {
       console.warn("[Meowcal] setup settings unavailable", error);
-      ({ error: this.error, supportCode: this.supportCode } = loadFailure(this.message(error)));
+      const message = errorMessage(error);
+      this.coreMissing ||= needsProgram(message);
+      ({ error: this.error, supportCode: this.supportCode } = this.coreMissing
+        ? { error: message, supportCode: setupFailureCode(message) }
+        : loadFailure(message));
     } finally {
       this.loading = false;
     }
+  }
+
+  /** What failed to load without Core is read again once it is back. */
+  private async repairCore(): Promise<void> {
+    await restoreCore((label) => (this.loadingLabel = label)).finally(() => {
+      this.loadingLabel = "";
+    });
+    this.coreMissing = false;
+    [this.downloads, this.installedReaders] = await Promise.all([loadDownloads(), loadReaders()]);
   }
 
   private applyCoreLine(line: string): void {
@@ -169,10 +183,6 @@ export class MeowcalSetup extends LitElement implements SetupView {
 
   private moveOn(step: Pick<CoreStep, "phase" | "part" | "transfer">): void {
     this.overall = advance(this.overall, this.items, step);
-  }
-
-  private message(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
   }
 
   get steps(): readonly SetupStep[] {
@@ -245,7 +255,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
       }
       await this.verifyReady();
     } catch (error) {
-      this.fail(this.message(error));
+      this.fail(errorMessage(error));
     }
   }
 
@@ -329,7 +339,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
         selectedModel: null,
       });
     } catch (error) {
-      this.error = this.message(error);
+      this.error = errorMessage(error);
     }
   }
 

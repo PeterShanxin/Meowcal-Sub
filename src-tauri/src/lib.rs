@@ -113,6 +113,8 @@ pub mod check_repair;
 /// Writing config.json without overwriting something better
 pub mod config_save;
 pub mod core_client;
+/// Replacing a Core that is missing or damaged
+pub mod core_program;
 pub mod engine_config;
 pub mod engine_manifest;
 

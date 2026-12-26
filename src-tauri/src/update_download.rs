@@ -8,7 +8,7 @@
 //! its package with [`transfer::fetch_verified`], and verify the release
 //! signature before anything runs. The frontend owns which source to try next.
 
-mod transfer;
+pub(crate) mod transfer;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -66,11 +66,16 @@ pub fn installed_from_msi() -> bool {
         && tauri::utils::platform::bundle_type() == Some(tauri::utils::config::BundleType::Msi)
 }
 
-fn client(update: &Update) -> reqwest::Result<reqwest::Client> {
-    let mut builder = reqwest::Client::builder()
+/// The limits of every large download the app makes itself.
+pub(crate) fn client_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
-        .read_timeout(READ_TIMEOUT);
+        .read_timeout(READ_TIMEOUT)
+}
+
+fn client(update: &Update) -> reqwest::Result<reqwest::Client> {
+    let mut builder = client_builder();
     if update.no_proxy {
         builder = builder.no_proxy();
     } else if let Some(proxy) = &update.proxy {

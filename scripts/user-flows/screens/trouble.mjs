@@ -623,19 +623,18 @@ export const screens = {
       ),
     ),
   "repair-no-core": async (c) => {
-    const missing = { state: "failed", detail: "CORE_NOT_REGISTERED" };
-    return openDetails(
-      await repair(
-        c,
-        {
-          translation: missing,
-          acceleration: { state: "unchecked" },
-          recognition: missing,
-          recognitionPacks: [],
-        },
-        { answers: NO_CORE },
-      ),
-    );
+    const app = await repair(c, () => PENDING, { answers: NO_CORE });
+    await app.listens("repair-progress");
+    await app.emit("repair-progress", "Repair: program 62%");
+    await app.sees("62%");
+    return app.picture();
+  },
+  "repair-protected": async (c) => {
+    const app = await repair(c, fail("CORE_PROGRAM_READ_ONLY: Access is denied. (os error 5)"), {
+      answers: NO_CORE,
+    });
+    await app.sees("Download Meowcal Sub");
+    return app.picture();
   },
 
   // Trying again
