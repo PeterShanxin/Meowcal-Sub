@@ -5,15 +5,54 @@ use std::sync::Mutex;
 use tauri::{Manager, Runtime};
 
 pub fn register<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<(), String> {
-    let profile = if app.config().identifier.ends_with(".dev") {
+    publish(launch_for(app)?)
+}
+
+/// Registers with the storage already chosen, so that a request made at any
+/// time after this finds it.
+pub fn register_configured<R: Runtime>(
+    app: &tauri::AppHandle<R>,
+    storage_root: Option<PathBuf>,
+    legacy_roots: Vec<PathBuf>,
+    force_cpu: bool,
+) -> Result<(), String> {
+    validate_paths(storage_root.as_ref(), &legacy_roots)?;
+    let mut launch = launch_for(app)?;
+    launch.storage_root = launch.resolve_storage_root(storage_root);
+    launch.legacy_roots = dedupe_paths(legacy_roots);
+    launch.force_cpu = force_cpu;
+    publish(launch)
+}
+
+pub fn is_registered() -> bool {
+    super::CONFIG
+        .get()
+        .and_then(|config| config.lock().ok())
+        .is_some_and(|config| config.is_some())
+}
+
+/// The Core that this app starts, whether or not it can run.
+pub fn program_path<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {
+    resolve_executable(profile(app), &resource_dir(app)?)
+}
+
+fn profile<R: Runtime>(app: &tauri::AppHandle<R>) -> &'static str {
+    if app.config().identifier.ends_with(".dev") {
         "development"
     } else {
         "production"
-    };
-    let resource_dir = app
-        .path()
+    }
+}
+
+fn resource_dir<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {
+    app.path()
         .resource_dir()
-        .map_err(|error| format!("CORE_RESOURCE_DIR: {error}"))?;
+        .map_err(|error| format!("CORE_RESOURCE_DIR: {error}"))
+}
+
+fn launch_for<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<super::LaunchConfig, String> {
+    let profile = profile(app);
+    let resource_dir = resource_dir(app)?;
     let store_root = crate::app_profile::store_core_storage_base()?;
     let bundled_core = resource_dir.join("resources/core");
     let use_app_local_crt = cfg!(windows)
@@ -31,7 +70,7 @@ pub fn register<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<(), String> {
     } else {
         crate::app_profile::store_child_path()?
     };
-    set_launch(
+    launch(
         resolve_executable(profile, &resource_dir)?,
         profile,
         store_root,
@@ -43,36 +82,48 @@ pub fn register_headless(
     storage_root: Option<PathBuf>,
     legacy_roots: Vec<PathBuf>,
 ) -> Result<(), String> {
-    set_launch(
+    publish(launch(
         resolve_executable("development", Path::new(env!("CARGO_MANIFEST_DIR")))?,
         "development",
         None,
         None,
-    )?;
+    )?)?;
     configure_storage(storage_root, legacy_roots)
 }
 
-fn set_launch(
-    executable: PathBuf,
-    profile: &'static str,
-    default_storage_root: Option<PathBuf>,
-    child_path: Option<std::ffi::OsString>,
-) -> Result<(), String> {
+/// Whether `executable` is the Core that this app was built with.
+pub fn verify_program(executable: &Path) -> Result<(), String> {
     if !executable.is_file() {
         return Err(format!("CORE_EXECUTABLE_MISSING: {}", executable.display()));
     }
-    if !super::CORE_SOURCE_CANDIDATE {
-        validate_reviewed_resource(
-            &executable,
-            env!("MEOWCAL_EXPECTED_CORE_EXECUTABLE_SHA256"),
-            env!("MEOWCAL_EXPECTED_CORE_LICENSE_SHA256"),
-        )?;
+    if super::CORE_SOURCE_CANDIDATE {
+        return Ok(());
     }
+    validate_reviewed_resource(
+        executable,
+        env!("MEOWCAL_EXPECTED_CORE_EXECUTABLE_SHA256"),
+        env!("MEOWCAL_EXPECTED_CORE_LICENSE_SHA256"),
+    )
+}
+
+fn publish(launch: super::LaunchConfig) -> Result<(), String> {
     let mut config = super::CONFIG
         .get_or_init(|| Mutex::new(None))
         .lock()
         .map_err(|_| "CORE_CONFIG_LOCK_POISONED".to_string())?;
-    *config = Some(super::LaunchConfig {
+    *config = Some(launch);
+    Ok(())
+}
+
+fn launch(
+    executable: PathBuf,
+    profile: &'static str,
+    default_storage_root: Option<PathBuf>,
+    child_path: Option<std::ffi::OsString>,
+) -> Result<super::LaunchConfig, String> {
+    verify_program(&executable)?;
+    crate::core_program::discard_leftovers(&executable);
+    Ok(super::LaunchConfig {
         executable,
         profile,
         storage_root: default_storage_root.clone(),
@@ -80,8 +131,7 @@ fn set_launch(
         child_path,
         legacy_roots: Vec::new(),
         force_cpu: false,
-    });
-    Ok(())
+    })
 }
 
 pub fn configure_storage(
@@ -221,7 +271,7 @@ struct ReviewedCoreMetadata {
     license_sha256: String,
 }
 
-pub(super) fn validate_reviewed_resource(
+pub fn validate_reviewed_resource(
     executable: &Path,
     expected_executable_hash: &str,
     expected_license_hash: &str,

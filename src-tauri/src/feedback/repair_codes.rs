@@ -1,10 +1,13 @@
 /// What a failed Check & Repair can report (`repair-next-step.ts`).
-const CODES: [&str; 32] = [
+const CODES: [&str; 35] = [
     "CORE_ASSETS_BUSY",
     "CORE_ASSETS_UNVERIFIED",
     "CORE_EXECUTABLE_MISSING",
     "CORE_INFERENCE_FAILED",
     "CORE_NOT_REGISTERED",
+    "CORE_PROGRAM_PACKAGED",
+    "CORE_PROGRAM_READ_ONLY",
+    "CORE_PROGRAM_REMOVED",
     "CORE_READY_TIMEOUT",
     "CORE_REQUEST_TIMEOUT",
     "CORE_RUNTIME_TREE_UNVERIFIED",

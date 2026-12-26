@@ -266,8 +266,8 @@
         "zh": "内核被杀毒软件删了"
       },
       "note": {
-        "en": "Core also supplies the languages, so Setup finds this at once and tells the user to install the app again. Try again cannot bring the file back.",
-        "zh": "语言列表也由内核提供，所以设置向导一打开就会发现，并让用户重新安装应用。点「重试」找不回这个文件。"
+        "en": "Core also supplies the languages, so Setup finds this at once. Repair downloads the file again, and Setup goes on.",
+        "zh": "语言列表也由内核提供，所以设置向导一打开就会发现。点「修复」会重新下载这个文件，然后继续设置。"
       },
       "shot": "app",
       "code": ["src-tauri/src/core_client.rs", "src/ui/setup-failure.ts"]
@@ -1552,8 +1552,8 @@
       "to": "welcome",
       "kind": "link",
       "when": {
-        "en": "Clicks Try again",
-        "zh": "点「重试」"
+        "en": "Clicks Repair",
+        "zh": "点「修复」"
       }
     },
     {

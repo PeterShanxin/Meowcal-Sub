@@ -61,6 +61,43 @@ fn configure_core(
     app: &tauri::AppHandle,
     config: &mut crate::config::AppConfig,
 ) -> Result<(), String> {
+    let (storage_root, legacy_roots) = storage_roots(app, config)?;
+    crate::core_client::configure_storage(storage_root, legacy_roots)?;
+    crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only)?;
+    if let Some(status) = installed_status() {
+        persist_core_status(app, config, status)?;
+    }
+    Ok(())
+}
+
+/// Finishes the startup of a Core that this start could not use, once its
+/// program is back.
+pub fn connect_core(
+    app: &tauri::AppHandle,
+    live: &std::sync::Mutex<crate::config::AppConfig>,
+) -> Result<(), String> {
+    if crate::core_client::is_registered() {
+        return Ok(());
+    }
+    let config = crate::sync_utils::lock_or_recover(live).clone();
+    let (storage_root, legacy_roots) = storage_roots(app, &config)?;
+    crate::core_client::register_configured(
+        app,
+        storage_root,
+        legacy_roots,
+        config.translation.local_engine.cpu_only,
+    )?;
+    if let Some(status) = installed_status() {
+        persist_core_status(app, &mut crate::sync_utils::lock_or_recover(live), status)?;
+    }
+    Ok(())
+}
+
+/// The storage the user chose, if any, and every place an earlier install may be.
+fn storage_roots(
+    app: &tauri::AppHandle,
+    config: &crate::config::AppConfig,
+) -> Result<(Option<PathBuf>, Vec<PathBuf>), String> {
     use tauri::Manager;
 
     let default_root = app
@@ -77,23 +114,14 @@ fn configure_core(
         }
     }
     let selected = install_cache_root(&config.translation.local_engine).map(PathBuf::from);
-    crate::core_client::configure_storage(
-        selected.filter(|root| root != &default_root),
-        legacy_roots,
-    )?;
-    crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only)?;
+    Ok((selected.filter(|root| root != &default_root), legacy_roots))
+}
 
-    let status = match crate::core_client::status_blocking() {
-        Ok(status) => status,
-        Err(error) => {
-            tracing::warn!(%error, "Core unavailable at startup");
-            return Ok(());
-        }
-    };
-    if status.installed {
-        persist_core_status(app, config, status)?;
-    }
-    Ok(())
+fn installed_status() -> Option<crate::core_client::CoreStatus> {
+    crate::core_client::status_blocking()
+        .inspect_err(|error| tracing::warn!(%error, "Core unavailable at startup"))
+        .ok()
+        .filter(|status| status.installed)
 }
 
 fn persist_core_status(

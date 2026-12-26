@@ -2,6 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { t } from "../i18n";
 import { requestAutomaticProfile, type AutomaticStatus } from "./automatic-profile";
+import { appFilesButton } from "./app-files";
 import type { UiSnapshot } from "./contracts";
 import {
   initialRepairProgress,
@@ -297,6 +298,10 @@ export class RepairDialog extends LitElement {
                   ${t("Set up translation")}
                 </button>`
               : nothing
+          }
+          ${
+            appFilesButton(step?.open, () => (this.error = t("Could not open the link."))) ??
+            nothing
           }
           ${needsDownload || retryDownload ? html`<button type="button" class="primary-button compact" ?disabled=${this.working} @click=${() => this.check(true)}>${t(retryDownload ? "Retry download" : "Download needed files")}</button>` : nothing}
           ${report?.recognition.state === "needsLanguage" ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${this.installLanguage}>${t("Install recognition language")}</button>` : nothing}

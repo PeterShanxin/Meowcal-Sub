@@ -25,7 +25,9 @@ use async_call::call_async;
 pub use async_call::{automatic_profile, check_repair, setup_downloads};
 pub(crate) use async_call::{complete_with_deadline, read_language_catalog, CUE_TIMEOUT};
 pub use config::{
-    configure_storage, register, register_headless, select_cpu_only, select_storage_root,
+    configure_storage, is_registered, program_path, register, register_configured,
+    register_headless, select_cpu_only, select_storage_root, validate_reviewed_resource,
+    verify_program,
 };
 use request::call;
 use serde_json::{json, Value};
@@ -39,7 +41,7 @@ use types::{HelloResult, OcrInitializeResult, OcrLanguagesResult, Request};
 
 pub(super) const API_VERSION: u32 = meowcal_core::protocol::API_VERSION;
 const CORE_VERSION: &str = env!("MEOWCAL_EXPECTED_CORE_VERSION");
-pub(super) const CORE_SOURCE_CANDIDATE: bool = cfg!(meowcal_core_source_candidate);
+pub(crate) const CORE_SOURCE_CANDIDATE: bool = cfg!(meowcal_core_source_candidate);
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 pub const READY_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -203,8 +205,8 @@ fn restart_engines() {
     recovery::clear_failure();
 }
 
-/// A changed storage root also ends a download into the previous one.
-fn restart_owned() {
+/// A changed storage root or program also ends a pack download.
+pub(crate) fn restart_owned() {
     shutdown_owned();
     recovery::clear_failure();
 }

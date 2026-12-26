@@ -281,7 +281,7 @@ export class AppController {
       this.safeInvoke<CaptureRegion | null>("get_capture_region", this.snapshot.region),
       this.safeInvoke<Partial<AppSettings> | null>("get_settings", null),
       this.displays.read(),
-      before.settingsRead === "error"
+      before.settingsRead === "error" || !before.ocrLanguages.size
         ? this.safeInvoke<string[] | null>("get_ocr_languages", null)
         : null,
     ]);

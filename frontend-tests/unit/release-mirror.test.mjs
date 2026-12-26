@@ -6,6 +6,7 @@ import {
   mirrorUpdaterManifest,
   mirroredAssetNames,
   mirroredChecksums,
+  mirroredCoreChecksums,
   versionsToPrune,
 } from "../../scripts/release-mirror.mjs";
 
@@ -48,6 +49,18 @@ describe("mirrored release files", () => {
     for (const version of ["v0.16.0", "0.16", "../0.16.0", ""]) {
       expect(() => mirroredAssetNames(version)).toThrow(/major\.minor\.patch/);
     }
+  });
+
+  it("carries the Core archives that the release pins, with their pinned checksums", () => {
+    const lock = JSON.parse(readFileSync("config/meowcal-core.lock.json", "utf8"));
+    const { x64, arm64 } = lock.architectures;
+    expect(mirroredCoreChecksums(lock)).toBe(
+      `${x64.sha256}  ${x64.asset}\n${arm64.sha256}  ${arm64.asset}\n`,
+    );
+    const altered = (entry) => ({ ...lock, architectures: { ...lock.architectures, x64: entry } });
+    expect(() => mirroredCoreChecksums(altered(undefined))).toThrow(/x64/);
+    expect(() => mirroredCoreChecksums(altered({ ...x64, asset: "../x.zip" }))).toThrow(/x64/);
+    expect(() => mirroredCoreChecksums(altered({ ...x64, sha256: "" }))).toThrow(/SHA-256/);
   });
 
   it("keeps only the checksums of mirrored files and fails when one is missing", () => {

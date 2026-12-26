@@ -16,6 +16,13 @@ const coreStopped = "Setup’s background program stopped. Try again to continue
 const coreSilent = "Setup stopped responding. Try again to continue.";
 const unknownPc = "Couldn’t confirm that this PC can run the engine. Copy the details for help.";
 const reinstall = "App files are missing or changed. Reinstall Meowcal Sub.";
+const programDamaged = "start.files";
+/** Repair needs to change the app's own folder, and something else decides over it. */
+export const folderProtected =
+  "Can’t change the app’s folder. Run the .exe installer; your settings and model stay.";
+export const packageManaged = "Windows manages this app’s files. Repair it in Windows Settings.";
+export const programRemoved =
+  "Security software removed the translation engine. Allow it there, then try again.";
 
 /** Codes whose cause and next step need nothing else from the message. */
 const reasons: ReadonlyArray<[RegExp, string]> = [
@@ -46,7 +53,11 @@ const reasons: ReadonlyArray<[RegExp, string]> = [
   [/^CORE_(?:STDOUT_EOF|STDOUT_READ|STDIN_WRITE|READER_STOPPED)$/, coreStopped],
   [/^CORE_REQUEST_TIMEOUT$/, coreSilent],
   // The app logs why it could not use the installed Core; Setup sees only NOT_REGISTERED.
-  [/^CORE_(?:NOT_REGISTERED|VERSION_MISMATCH|API_MISMATCH|INCOMPATIBLE|HELLO_INVALID)$/, reinstall],
+  [/^CORE_(?:NOT_REGISTERED|EXECUTABLE_MISSING|RELEASE_\w+)$/, programDamaged],
+  [/^CORE_PROGRAM_READ_ONLY$/, folderProtected],
+  [/^CORE_PROGRAM_PACKAGED$/, packageManaged],
+  [/^CORE_PROGRAM_REMOVED$/, programRemoved],
+  [/^CORE_(?:VERSION_MISMATCH|API_MISMATCH|INCOMPATIBLE|HELLO_INVALID)$/, reinstall],
 ];
 
 /** The PC itself must change before trying again can help. */
@@ -78,14 +89,38 @@ export function needsReinstall(message: string): boolean {
   return reasonFor(setupFailureCode(message)) === reinstall;
 }
 
+/** Where the user goes when the app cannot repair its own files. */
+export type AppFilesLink = "download" | "windowsSettings";
+
+export function appFilesLink(code: string): AppFilesLink | undefined {
+  if (code === "CORE_PROGRAM_PACKAGED") return "windowsSettings";
+  return code === "CORE_PROGRAM_READ_ONLY" || needsReinstall(code) ? "download" : undefined;
+}
+
+/** Windows did not find the program, or its security software refused it. */
+export function programGone(message: string): boolean {
+  return (
+    setupFailureCode(message) === "CORE_START_FAILED" &&
+    /\(os error (?:[23]|225|226)\)/.test(message)
+  );
+}
+
+/** The app's own copy of Core is missing or damaged, and a repair can replace it. */
+export function needsProgram(message: string): boolean {
+  return programGone(message) || reasonFor(setupFailureCode(message)) === programDamaged;
+}
+
 /** Installed engine files are damaged; only another install replaces them. */
 export function needsEngineInstall(code: string): boolean {
   return reasonFor(code) === engineDamaged;
 }
 
 /** What Setup shows when it cannot load the settings or the language list. */
-export function loadFailure(message: string): { error: string; supportCode: string } {
-  return needsReinstall(message)
+export function loadFailure(
+  message: string,
+  repairing: boolean,
+): { error: string; supportCode: string } {
+  return repairing || needsReinstall(message)
     ? { error: message, supportCode: setupFailureCode(message) }
     : {
         error: "Couldn’t load settings. Check the app connection and try again.",
@@ -145,6 +180,7 @@ export function setupFailureText(code: string, message: string, stage = ""): str
   if (/^(?:OCR|PACK)_/.test(code)) return failureText(code);
   if (code === "ENGINE_DISK_SPACE") return diskText(message);
   if (unsupportedPc(code)) return requirementText(message);
+  if (programGone(message)) return t(programDamaged);
   return (
     downloadText(code, message) ??
     fileText(code, message) ??
