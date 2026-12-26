@@ -2,8 +2,9 @@
 
     python film.py FILM --start 28 --seconds 40 BEFORE.exe AFTER.exe
 
-Each build reads the same strip four times a second, in the order given and
-then in reverse. The CPU time covers the whole Core process. Replies are
+Each build reads the same strips, one every 250 ms or as soon as the last read
+is done, in the order given and then in reverse. The CPU time covers the whole
+Core process. Replies are
 compared with the first build's, read by read. Needs FFmpeg on the path and
 the `numpy`, `pillow` and `psutil` packages.
 """
@@ -96,7 +97,7 @@ def play(path, frames, args):
             asked = time.perf_counter()
             replies.append(core.ask("ocrRecognizeBgra", params, frame))
             waits.append(1000 * (time.perf_counter() - asked))
-        return core.cpu() - spent, waits, replies
+        return core.cpu() - spent, time.perf_counter() - start, waits, replies
     finally:
         core.child.stdin.close()
         core.child.wait()
@@ -117,12 +118,12 @@ def main():
     frames = list(strips(args))
     first = None
     for path in args.cores + args.cores[::-1]:
-        cpu, waits, replies = play(path, frames, args)
+        cpu, elapsed, waits, replies = play(path, frames, args)
         first = first or replies
         different = sum(a != b for a, b in zip(first, replies))
         p50, p95 = np.percentile(waits, [50, 95])
         print(
-            f"{path}: {cpu:.1f} s CPU for {len(frames)} reads, "
+            f"{path}: {cpu:.1f} s CPU for {len(frames)} reads in {elapsed:.0f} s, "
             f"p50 {p50:.0f} ms, p95 {p95:.0f} ms, {different} replies differ"
         )
 

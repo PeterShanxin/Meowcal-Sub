@@ -40,13 +40,13 @@ authored lines into a stretch of a film, plays it to each build at four reads
 a second and compares every reply with the first build's:
 
 ```powershell
-python "$bench/film.py" film.mp4 --start 28 --seconds 40 "$scratch\base.exe" "$scratch\candidate.exe"
+python "$bench/film.py" "$scratch\film.mp4" --start 28 --seconds 40 --storage "$scratch\film-core" "$scratch\base.exe" "$scratch\candidate.exe"
 ```
 
 Use a film that may be reused, such as Tears of Steel (CC BY 3.0, Blender
 Foundation), and keep it out of the repository. Core's reading rate is fixed
-here. The app reads more often when reads get faster, so measure the app too
-before claiming a saving during playback.
+here. The app can read more often when reads get faster, so measure the app
+too before claiming a saving during playback.
 
 ## Preregistered second round
 

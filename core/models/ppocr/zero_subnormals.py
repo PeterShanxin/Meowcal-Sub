@@ -12,19 +12,13 @@ import numpy as np
 import onnx
 
 
-def float_weights(graph):
-    yield from (t for t in graph.initializer if t.data_type == onnx.TensorProto.FLOAT)
-    for node in graph.node:
-        for attribute in node.attribute if node.op_type == "Constant" else ():
-            if attribute.t.data_type == onnx.TensorProto.FLOAT:
-                yield attribute.t
-
-
 def main(source, output):
     original = Path(source).read_bytes()
     changed = bytearray(original)
     zeroed = 0
-    for tensor in float_weights(onnx.load_from_string(original).graph):
+    for tensor in onnx.load_from_string(original).graph.initializer:
+        if tensor.data_type != onnx.TensorProto.FLOAT:
+            continue
         weights = np.frombuffer(tensor.raw_data, "<f4").copy()
         subnormal = (weights != 0) & (np.abs(weights) < np.finfo(np.float32).tiny)
         if not subnormal.any():
