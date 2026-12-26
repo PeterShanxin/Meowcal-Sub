@@ -336,7 +336,7 @@ test("one press on Home repairs an engine whose program is damaged", async ({ pa
   await expect(dialog).toContainText("Downloading engine…");
 
   await page.evaluate(() => window.failRepair("CORE_PROGRAM_READ_ONLY: denied (os error 5)"));
-  await expect(dialog.getByRole("alert")).toContainText("Run the latest installer");
+  await expect(dialog.getByRole("alert")).toContainText("Reinstall with the .exe installer");
   await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Download Meowcal Sub" }).click();
   await expect

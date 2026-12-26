@@ -19,7 +19,7 @@ const reinstall = "App files are missing or changed. Reinstall Meowcal Sub.";
 const programDamaged = "start.files";
 /** Repair needs to change the app's own folder, and something else decides over it. */
 export const folderProtected =
-  "Can’t change the app’s folder. Run the latest installer; your settings and model stay.";
+  "Can’t change the app’s folder. Reinstall with the .exe installer; your settings and model stay.";
 export const packageManaged = "Windows manages this app’s files. Repair it in Windows Settings.";
 export const programRemoved =
   "Security software removed the translation engine. Allow it there, then try again.";

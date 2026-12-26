@@ -101,7 +101,7 @@ describe("what to do after a repair that failed", () => {
   it("leads to the place that can repair what the app may not change", () => {
     expect(repairStep(failed("CORE_PROGRAM_READ_ONLY: denied (os error 5)"))).toEqual({
       code: "CORE_PROGRAM_READ_ONLY",
-      text: "安装目录无法修改。请下载安装包重新安装，设置和模型会保留。",
+      text: "安装目录无法修改。请用 .exe 安装包重新安装，设置和模型会保留。",
       retry: "never",
       open: "download",
     });
