@@ -43,6 +43,7 @@
     "src/ui/sample-translations.ts",
     "src/ui/repair-next-step.ts",
     "src/ui/setup-failure.ts",
+    "src/ui/store-repair.ts",
     "src/ui/setup-lines.ts",
     "src/ui/setup-overall.ts",
     "src/ui/setup-progress.ts",

@@ -497,7 +497,11 @@ languages, subtitle style, and other preferences before editing.
 | pack available here. **Check & Repair** lists damaged packs separately from    |
 | the active reader. Choose **Download needed files** to replace missing files.  |
 
-**Unreleased.** If the app’s own engine program is missing or damaged, for example after an interrupted update or because security software removed it, **Check & Repair** downloads that program again (about 130 MB on x64, 70 MB on ARM64) and continues with the check. Settings and models stay, and the app does not need a restart. If the app cannot change its installation folder, as with the `.msi` package, the window opens the download page instead. Run the `.exe` installer from there. It removes the `.msi` installation first, so choose **Yes** when Windows asks whether to uninstall. Your settings and models stay. Running the same `.msi` again only offers to remove the app.
+**Unreleased.** If the Microsoft Store edition reports missing or damaged app files, choose **Open Windows Settings**. If the app list opens, find **Meowcal Sub** and open **Advanced options**. Choose **Repair**.
+
+**Unreleased.** If you installed the app directly and Setup asks you to reinstall it, choose **Download Meowcal Sub** and run the `.exe` installer.
+
+**Unreleased.** In a direct installation, if the app’s own engine program is missing or damaged, for example after an interrupted update or because security software removed it, **Check & Repair** downloads that program again (about 130 MB on x64, 70 MB on ARM64) and continues with the check. Settings and models stay, and the app does not need a restart. If the app cannot change its installation folder, as with the `.msi` package, the window opens the download page instead. Run the `.exe` installer from there. It removes the `.msi` installation first, so choose **Yes** when Windows asks whether to uninstall. Your settings and models stay. Running the same `.msi` again only offers to remove the app.
 
 The check shows the current operation and elapsed time. Model verification and downloads show measured progress. If Automatic needs calibration, the panel shows which option it is testing. On compatible PCs, **Install acceleration** is available here even if you skipped the earlier offer. The button shows the download size. [View the desktop workflow](evidence/2026-12-check-repair/README.md).
 

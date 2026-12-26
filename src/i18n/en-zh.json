@@ -284,7 +284,7 @@
   "Setup stopped responding. Try again to continue.": "安装卡住了。点“重试”会从中断处继续。",
   "App files are missing or changed. Reinstall Meowcal Sub.": "妙影的文件缺失或已被修改，请重新安装应用。",
   "Can’t change the app’s folder. Run the .exe installer; your settings and model stay.": "安装目录无法修改。请用 .exe 安装包重新安装，设置和模型会保留。",
-  "Windows manages this app’s files. Repair it in Windows Settings.": "应用文件由 Windows 管理，请在 Windows 设置中修复。",
+  "Repair Meowcal Sub in Windows Settings.": "请在 Windows 设置中修复 Meowcal Sub · 妙影。",
   "Security software removed the translation engine. Allow it there, then try again.": "安全软件移除了翻译引擎。请在安全软件中允许，然后重试。",
   "Download Meowcal Sub": "下载妙影",
   "Open Windows Settings": "打开 Windows 设置",

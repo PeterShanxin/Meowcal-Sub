@@ -3,9 +3,10 @@ import { t } from "../i18n";
 import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
+import { engineNeedsWindows } from "./store-repair";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
-import { runMessageAction } from "./message-action";
+import { openWindowsSettings, runMessageAction } from "./message-action";
 import { describeError, errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
@@ -154,6 +155,7 @@ export class MeowcalApp extends LitElement {
   }
 
   private openRepair(): void {
+    if (engineNeedsWindows(this.snapshot)) return void openWindowsSettings(this.controller);
     void this.querySelector<RepairDialog>("meowcal-repair")?.open();
   }
 

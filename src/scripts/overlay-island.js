@@ -1,6 +1,7 @@
 import { setupOverlayKeyboard } from "./overlay-keyboard";
 import { suggestionMessage, setupAreaActions, suggestedArea } from "./island-suggestions";
 import { t, subscribeLocale } from "../i18n/index";
+import { isStore, windowsRepair } from "../ui/store-repair";
 import { startFailure } from "../ui/repair-next-step";
 import { describeError } from "../ui/error-copy";
 import { languageLabel, resolveLanguage } from "../ui/languages";
@@ -59,6 +60,7 @@ export async function setupIsland({
   const error = find("#island-exit-error");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const bridge = window.TauriBridge;
+  const store = isStore(await bridge.appIdentifier?.().catch(() => null));
   let timer,
     resize,
     exiting = false,
@@ -299,7 +301,10 @@ export async function setupIsland({
         frame.classList.remove("faded");
     },
     "overlay-preparation-failed": (p) => {
-      model.fail(p.requestId, p.message);
+      model.fail(
+        p.requestId,
+        windowsRepair(p.message, store) ? "CORE_PROGRAM_PACKAGED" : p.message,
+      );
       scheduleFade();
     },
     "overlay-session-started": (p) => {
