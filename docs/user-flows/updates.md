@@ -181,7 +181,7 @@ flowchart TB
 | `about-idle` | Updates before a check | 「更新」，还没检查时 | app | Updates appears below the version number. About shows a remembered update until that version or a newer one is installed, or a check finds no update. |
 | `checking` | Checking for updates | 正在检查更新 | app | The app asks GitHub for up to 8 seconds, then the mirror dl.shanxin.dev for up to 8 seconds. The page does not name the source. |
 | `up-to-date` | Up to date | 已经是最新 | app | The button changes to Check again. The user can check as often as they like. |
-| `check-failed` | The check fails | 检查失败 | app | If neither source answers, the page offers another check. Automatic checks fail silently and wait 24 hours before trying again. |
+| `check-failed` | The check fails | 检查失败 | app | If neither source answers, the page offers another check. An automatic check fails silently and tries again: after 30 seconds, then 5, 15 and 60 minutes, then every hour. |
 | `auto-off` | Automatic check off | 关掉自动检查 | app | The choice is saved at once. The app then looks for a new version only when the user clicks the button. |
 | `dot-while-translating` | The dot during a translation | 正在翻译时发现新版 | app | The translation goes on. The island and the video show nothing about the update. |
 | `update-tray` | The window is closed, the app is in the tray | 窗口关了，应用在托盘里 | mockup | Closing the window keeps the app in the tray. Daily checks continue without opening a window or interrupting translation or downloads. |

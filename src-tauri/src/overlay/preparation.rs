@@ -223,7 +223,7 @@ pub async fn prepare_translation(
     prepare(
         &state.session_lifecycle.control,
         &request_id,
-        || state.is_translation_running(),
+        state.running_unless_lost(),
         state.startup_gate.wait_until_ready(),
         async {
             state.session_lifecycle.wait_stopped().await?;
@@ -241,14 +241,14 @@ pub async fn prepare_translation(
 async fn prepare(
     control: &Mutex<Preparation>,
     request_id: &str,
-    running: impl FnOnce() -> bool,
+    running: impl Future<Output = Result<bool, String>>,
     gate: impl Future<Output = Result<(), String>>,
     open: impl Future<Output = Result<(CaptureSelection, DeviceWarmup), String>>,
     hide: impl FnOnce(),
 ) -> Result<(), StartError> {
     {
         let mut pending = control.lock().await;
-        if running() {
+        if running.await? {
             return Err("Translation is already running".to_owned().into());
         }
         pending.reserve(request_id);
@@ -342,7 +342,7 @@ pub(crate) async fn for_capture(
             app,
         );
     }
-    if state.is_translation_running() {
+    if state.running_unless_lost().await? {
         return Err("Translation is already running".to_owned().into());
     }
     state.session_lifecycle.wait_stopped().await?;

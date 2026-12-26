@@ -143,6 +143,7 @@ pub mod system_info;
 
 pub mod portable_updates;
 pub mod store_updates;
+pub mod update_check;
 pub mod update_diagnostics;
 /// Resumable download of an in-app update package
 pub mod update_download;

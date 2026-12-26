@@ -59,7 +59,7 @@ async function updateFound(c, { answers, ...options } = {}) {
   const app = await checkedToday(c, {
     ...options,
     settings: { lastUpdateCheckTimeMs: null },
-    answers: { "plugin:updater|check": () => release(1), ...answers },
+    answers: { check_update: () => release(1), ...answers },
   });
   await app.page.locator(".app-nav .nav-indicator").waitFor();
   return app;
@@ -196,12 +196,12 @@ export const screens = {
     return app.picture();
   },
   checking: checkedScreen("Checking for updates…", {
-    answers: { "plugin:updater|check": () => PENDING },
+    answers: { check_update: () => PENDING },
   }),
   "up-to-date": checkedScreen("Meowcal Sub is up to date"),
   "check-failed": checkedScreen("Update check failed", {
     answers: {
-      "plugin:updater|check": fail(`error sending request for url (${LATEST})`),
+      check_update: fail(`error sending request for url (${LATEST})`),
       check_mirror_update: fail("Could not check the update mirror. Try again."),
     },
   }),
@@ -217,7 +217,7 @@ export const screens = {
     const app = await openAbout(
       await updateFound(c, {
         version: "0.17.0",
-        answers: { "plugin:updater|check": () => release(1, "0.18.0") },
+        answers: { check_update: () => release(1, "0.18.0") },
       }),
     );
     await openNotes(app);
@@ -225,13 +225,13 @@ export const screens = {
   },
   // 0.18.0 is the oldest version with this page, so the skipped version is 0.18.1.
   "skipped-versions": aboutFound({
-    answers: { "plugin:updater|check": () => release(1, "0.18.2") },
+    answers: { check_update: () => release(1, "0.18.2") },
   }),
   "msi-note": news({ answers: { installed_from_msi: () => true } }),
   "no-notes": async (c) => {
     const app = await openAbout(
       await checkedToday(c, {
-        answers: { "plugin:updater|check": () => release(1) },
+        answers: { check_update: () => release(1) },
       }),
     );
     await app.press("Check for updates");

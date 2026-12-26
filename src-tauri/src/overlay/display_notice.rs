@@ -1,11 +1,46 @@
 use super::preparation::Preparation;
 use crate::{app_state::AppState, capture_target::CaptureMonitor, display_monitor};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, WebviewWindow};
 
 fn owns_notice(state: &AppState, pending: &Preparation, id: u64) -> bool {
     matches!(pending, Preparation::Running(session) if session.session_id == id)
         && state.session_anchor().is_none()
         && !state.pipeline_clock.is_session_current(id)
+}
+
+async fn hide(window: WebviewWindow) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        window.hide().map_err(|e| e.to_string())?;
+        // Hide queues a window message. Read visibility back on the same queue,
+        // then wait for the desktop to repaint before the selector takes its snapshot.
+        if window.is_visible().map_err(|e| e.to_string())? {
+            return Err("Display notice is still visible".to_owned());
+        }
+        #[cfg(windows)]
+        // SAFETY: DwmFlush takes no arguments and retains no caller resources.
+        unsafe { windows::Win32::Graphics::Dwm::DwmFlush() }.map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The user selects an area before answering the notice, or before it shows.
+/// Take it away for good: a late retry then no longer owns it. Caller holds the
+/// session transition lock.
+pub(crate) async fn retire(app: &AppHandle, state: &AppState, pending: &mut Preparation) {
+    let Preparation::Running(session) = &*pending else {
+        return;
+    };
+    if !owns_notice(state, pending, session.session_id) {
+        return;
+    }
+    if let Some(window) = super::get_overlay_window(app) {
+        if let Err(error) = hide(window).await {
+            tracing::warn!(%error, "Could not hide the display notice before a selection");
+        }
+    }
+    pending.clear();
 }
 
 /// A display loss clears the anchor but leaves the last session in the slot.
@@ -23,20 +58,7 @@ pub async fn set_display_notice(
     }
     let window = super::get_overlay_window(&app).ok_or("Overlay window not found")?;
     if !visible {
-        tauri::async_runtime::spawn_blocking(move || {
-            window.hide().map_err(|e| e.to_string())?;
-            // Hide queues a window message. Read visibility back on the same queue,
-            // then wait for the desktop to repaint before the selector takes its snapshot.
-            if window.is_visible().map_err(|e| e.to_string())? {
-                return Err("Display notice is still visible".to_owned());
-            }
-            #[cfg(windows)]
-            // SAFETY: DwmFlush takes no arguments and retains no caller resources.
-            unsafe { windows::Win32::Graphics::Dwm::DwmFlush() }.map_err(|e| e.to_string())?;
-            Ok(())
-        })
-        .await
-        .map_err(|e| e.to_string())??;
+        hide(window).await?;
         pending.clear();
         return Ok(None);
     }

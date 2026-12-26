@@ -340,11 +340,65 @@ describe("update check deadline", () => {
     const { controller, patches } = harness(check);
     await controller.check();
     const shown = patches.length;
-    expect(await controller.checkAutomatic({})).not.toBeNull();
+    expect(await controller.checkAutomatic({})).toBeNull();
     expect(patches).toHaveLength(shown);
     expect(patches.at(-1)?.update?.kind).toBe("error");
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(await controller.checkAutomatic({})).not.toBeNull();
     expect(patches.at(-1)?.update?.kind).toBe("upToDate");
+  });
+
+  it("asks again after a failed automatic check, and waits longer each time", async () => {
+    const minute = 60_000;
+    let now = 1_700_000_000_000;
+    const check = vi.fn().mockRejectedValue(new Error("network"));
+    const { controller } = harness(check);
+    const due = { lastUpdateCheckTimeMs: now - 86_400_000 };
+    /** Follow the native tick until the next check, and say how long that took. */
+    const nextCheck = async () => {
+      const calls = check.mock.calls.length;
+      for (let waited = 0; ; waited += 1, now += minute) {
+        const answeredAt = await controller.checkAutomatic(due, () => now);
+        if (check.mock.calls.length > calls) return { waited, answeredAt };
+      }
+    };
+    const waits = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) waits.push(await nextCheck());
+    expect(waits).toEqual([0, 1, 5, 15, 60, 60].map((waited) => ({ waited, answeredAt: null })));
+
+    check.mockResolvedValueOnce(null);
+    const answered = await nextCheck();
+    expect(answered).toEqual({ waited: 60, answeredAt: now });
+    // A clock set back must not leave the app waiting for the old time.
+    now -= 3 * 86_400_000;
+    expect((await nextCheck()).waited).toBe(0);
+    now -= 3 * 86_400_000;
+    expect((await nextCheck()).waited).toBe(0);
+  });
+
+  it.each([
+    ["the PC slept", (now: number) => now + 8 * 3_600_000, false],
+    ["a manual check was answered", (now: number) => now, true],
+  ])("starts with the short wait again after %s", async (_name, later, manual) => {
+    let now = 1_700_000_000_000;
+    const check = vi.fn().mockRejectedValue(new Error("network"));
+    const { controller } = harness(check);
+    const due = { lastUpdateCheckTimeMs: now - 86_400_000 };
+    for (const minutes of [0, 1, 5, 15]) {
+      now += minutes * 60_000;
+      await controller.checkAutomatic(due, () => now);
+    }
+    expect(check).toHaveBeenCalledTimes(4);
+    if (manual) {
+      check.mockResolvedValueOnce(null);
+      await controller.check("manual");
+    }
+    check.mockClear();
+    now = later(now);
+    await controller.checkAutomatic(due, () => now);
+    now += 60_000;
+    await controller.checkAutomatic(due, () => now);
+    expect(check).toHaveBeenCalledTimes(2);
   });
 
   it("does not record cancelled automatic checks as completed", async () => {

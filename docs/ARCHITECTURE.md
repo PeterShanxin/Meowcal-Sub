@@ -242,6 +242,8 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    a line or a clear when the reading rules below allow it.
 5. **Stop.** Stop, an area edit that moves an area's pixels, or display loss invalidates the session or
    translation generation; see `session_lifecycle.rs` and `display_session.rs`.
+   After a display loss, a new selection or start waits for the lost session to end
+   (`AppState::running_unless_lost`), and a selection takes the notice away.
 
 On confirm or cancel, `entries/selector.ts` waits for the bars' exit animations
 to finish or cancel, with a one-second limit for stalled animations. Reduced
@@ -588,7 +590,7 @@ identifiers and storage locations remain independent of the display name.
 | Engine runtime               | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/local_engine.rs` (compatibility façade)                                                                                                | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                                             |
 | Compatibility downloads      | `legacy_translate_locally.rs`                                                                                                                                                                                                                  | Kept outside normal-mode adapters; legacy/developer compatibility only                                                                                                                                           |
 | Overlay and selector windows | `overlay/`, `selector_window.rs`, `area_selection.rs`                                                                                                                                                                                          | Tauri owns the native windows; the frontend bridge carries selection and subtitle events.                                                                                                                        |
-| In-app update                | `update_handoff.rs`, `update_download.rs`, `update_window_state.rs`, `ui/update-controller.ts`                                                                                                                                                 | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                                             |
+| In-app update                | `update_check.rs`, `update_handoff.rs`, `update_download.rs`, `update_window_state.rs`, `ui/update-controller.ts`                                                                                                                                                 | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                                             |
 | Main/setup UI                | Lit components and TypeScript controllers                                                                                                                                                                                                      | One reactive snapshot drives Home/setup/settings presentation; bridge adapters stay thin                                                                                                                         |
 | Overlay/selector geometry    | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle and toolbar placement), `selector-geometry.js` (selection rectangle, dim segments, persisted payload)                             | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                                           |
 | Overlay presentation state   | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                                                      | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                                                   |
@@ -755,8 +757,11 @@ Shared contracts have one owner before parallel decomposition begins:
   `package.json` and `src-tauri/Cargo.toml` are synchronized mirrors.
 - Update checks: After setup, Home checks eligibility after two seconds and on
   each native `update-check-tick` from `main.rs` (once a minute, including in
-  the tray). The first tick after sleep uses wall time. A completed check,
-  including a manual or failed check, starts the next 24-hour wait.
+  the tray). The first tick after sleep uses wall time. A check that a
+  source answered, also a manual one, starts the next 24-hour wait. An automatic
+  check that no source answered is tried again after 30 seconds, then 5, 15 and
+  60 minutes, and every hour after that until one answers. After sleep the waits
+  start over.
   Turning checks off cancels the automatic request and discards late results.
   Checks never replace a live offer, an installation or a failed install.
   A later check that succeeds replaces a failed one.
@@ -770,6 +775,10 @@ Shared contracts have one owner before parallel decomposition begins:
   manifest at `dl.shanxin.dev` (written by `mirror-release.yml`), and the bridge
   installs from it only when it offers the same version after a failed download.
   Both feeds carry the same signatures, verified against the same public key.
+  `update_check.rs` runs both checks instead of the updater plugin's own command,
+  because the plugin closes the windows and gives up the single-instance lock
+  before Windows accepts the installer. `update_handoff.rs` hides only the tray
+  icon there and shows it again when the installer does not start.
   `update_download.rs` downloads the package instead of the updater plugin,
   which would apply the check's timeout to the whole transfer, and resumes an
   interrupted transfer, also at the other source and at the next try;

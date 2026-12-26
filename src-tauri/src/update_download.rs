@@ -3,8 +3,8 @@
 //!
 //! The updater plugin downloads in one request and applies the check's
 //! timeout to the whole transfer, which an installer of over 100 MB cannot
-//! meet on an ordinary connection. These commands take the `Update` that the
-//! plugin's `check` or `check_mirror_update` put in the resource table, fetch
+//! meet on an ordinary connection. These commands take the `Update` that
+//! `check_update` or `check_mirror_update` put in the resource table, fetch
 //! its package with [`transfer::fetch_verified`], and verify the release
 //! signature before anything runs. The frontend owns which source to try next.
 
@@ -146,7 +146,8 @@ pub async fn download_update(
 
 /// Run the installer for update `rid` with the package `download_update`
 /// returned. On Windows the installer requires the app to exit, so a success
-/// never returns.
+/// never returns. After a failure the app goes on as it was, and the update can
+/// be tried again.
 #[tauri::command]
 pub async fn install_update(
     webview: Webview,
@@ -169,6 +170,7 @@ pub async fn install_update(
     crate::update_window_state::record(webview.app_handle());
     update.install(&package.0).map_err(|error| {
         tracing::warn!(%error, "The update installer did not start");
+        crate::update_handoff::installer_refused(webview.app_handle());
         INSTALL_FAILED.to_owned()
     })
 }

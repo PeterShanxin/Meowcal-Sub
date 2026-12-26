@@ -8,9 +8,8 @@
   // import - but a build without the plugins registered would leave these
   // undefined, and the Settings screen has to degrade rather than throw.
   //
-  // `check()` resolves to null when the endpoint answered and this install is
-  // already current. Older plugin builds returned an object with
-  // `available: false` instead, so both are treated as "nothing to do".
+  // `check_update` answers null when this install is already current. It stands in
+  // for the plugin's own check; see `update_check.rs`.
   //
   // GitHub is asked first. When it cannot be reached, or its download fails,
   // the release mirror (`check_mirror_update`) is asked for the same release.
@@ -27,12 +26,11 @@
     return;
   }
   const core = () => window.__TAURI__.core;
-  const checkMirror = async (timeout) => {
-    const metadata = await core().invoke("check_mirror_update", {
-      timeoutMs: timeout,
-    });
+  const ask = async (command, timeout) => {
+    const metadata = await core().invoke(command, { timeoutMs: timeout });
     return metadata ? new (updater().Update)(metadata) : null;
   };
+  const checkMirror = (timeout) => ask("check_mirror_update", timeout);
   const download = (update, onProgress) => {
     const onEvent = new (core().Channel)();
     onEvent.onmessage = onProgress;
@@ -85,7 +83,7 @@
       let update;
       let fromMirror = false;
       try {
-        update = await updater().check(options);
+        update = await ask("check_update", options?.timeout);
       } catch (githubError) {
         try {
           update = await checkMirror(options?.timeout);
@@ -94,9 +92,7 @@
           throw githubError;
         }
       }
-      if (!update || update.available === false) {
-        return null;
-      }
+      if (!update) return null;
       return pendingUpdate(update, options?.timeout, fromMirror);
     },
     restart: () => window.__TAURI__.process.relaunch(),

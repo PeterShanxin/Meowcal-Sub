@@ -163,6 +163,7 @@ fn main() {
             meowcal_sub::store_updates::open_store_listing,
             meowcal_sub::portable_updates::check_portable_update,
             meowcal_sub::portable_updates::open_portable_update,
+            meowcal_sub::update_check::check_update,
             meowcal_sub::update_mirror::check_mirror_update,
             meowcal_sub::update_download::download_update,
             meowcal_sub::update_download::install_update,

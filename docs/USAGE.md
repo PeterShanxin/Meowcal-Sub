@@ -413,8 +413,8 @@ same screen, bounds, and scaling are still present and Home is on that screen.
 screen and its scaling is the same.
 
 **Unreleased.** A message over the video explains why translation stopped.
-Choose **Select area** to draw a new area on that screen. Close the message
-with **×** or wait 10 seconds. Home also shows the reason.
+Choose **Select area**, or press your select shortcut, to draw a new area on that
+screen. Close the message with **×** or wait 10 seconds. Home also shows the reason.
 
 ## App language
 
@@ -657,7 +657,8 @@ island shows **Translation engine is recovering…** until the engine recovers o
 | other windows, minimized or in the tray.                                                              |
 
 **Unreleased.** With automatic checks on, Meowcal Sub checks again after
-24 hours, even in the tray. If the PC was asleep, it checks after waking.
+24 hours, even in the tray. If the PC was asleep, it checks after waking. If the
+network is not ready yet, it tries again shortly.
 About remembers an available update across restarts. **Download and install**
 checks again before downloading a remembered update. Turning automatic checks
 off keeps the update visible.

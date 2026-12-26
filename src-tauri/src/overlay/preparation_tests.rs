@@ -56,7 +56,7 @@ impl Overlay {
         prepare(
             &lifecycle.control,
             id,
-            || false,
+            ready(Ok(false)),
             gate,
             async {
                 self.events.borrow_mut().push(format!("show {id}"));
@@ -290,7 +290,7 @@ async fn failure_to_announce_preparing_hides_the_shown_overlay() {
     let result = prepare(
         &control,
         "A",
-        || false,
+        ready(Ok(false)),
         ready(Ok(())),
         async {
             overlay.events.borrow_mut().push("show A".into());

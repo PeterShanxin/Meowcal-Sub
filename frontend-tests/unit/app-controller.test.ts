@@ -1554,6 +1554,41 @@ describe("AppController automatic update checks", () => {
     expect(invoke).not.toHaveBeenCalledWith("save_settings", expect.anything());
   });
 
+  it("does not count a check that no source answered", async () => {
+    const check = vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValue(null);
+    let now = 1_700_000_000_000;
+    const last = now - 25 * 3600 * 1000;
+    const invoke: TauriBridgeApi["invoke"] = vi.fn(async (cmd) => {
+      if (cmd === "get_settings") return { lastUpdateCheckTimeMs: last } as never;
+      return undefined as never;
+    });
+    const updates = {
+      currentVersion: vi.fn().mockResolvedValue("0.6.9"),
+      check,
+      restart: vi.fn(),
+    };
+    const { controller, storage, snapshots, listeners } = createController(
+      invoke,
+      undefined,
+      false,
+      updates,
+      () => now,
+    );
+    storage.getItem.mockReturnValue("true");
+
+    await controller.initialize();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(snapshots.at(-1)?.settings.lastUpdateCheckTimeMs).toBe(last);
+    expect(invoke).not.toHaveBeenCalledWith("record_automatic_update_check", expect.anything());
+
+    now += 60_000;
+    listeners.get("update-check-tick")?.({ payload: null });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(invoke).toHaveBeenCalledWith("record_automatic_update_check", { completedAtMs: now });
+  });
+
   it("suppresses background persistence on automatic check when get_settings failed", async () => {
     const check = vi.fn().mockResolvedValue(null);
     const now = 1_700_000_000_000;
