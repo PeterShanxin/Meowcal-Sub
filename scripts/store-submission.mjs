@@ -51,6 +51,10 @@ export function assertApp(app) {
   );
 }
 
+function listingReleaseNotes(release, locale) {
+  return /^zh(?:-|$)/i.test(locale) ? release.chineseNotes : release.notes;
+}
+
 export function updateSubmission(submission, release, publishMode = "Manual") {
   requireCondition(["Manual", "Immediate"].includes(publishMode), "publish_mode_invalid");
   requireCondition(submission.status === "PendingCommit", "submission_not_draft");
@@ -77,18 +81,17 @@ export function updateSubmission(submission, release, publishMode = "Manual") {
       minimumSystemRam: "None",
     });
   }
-  const listings = Object.values(result.listings ?? {});
+  const listings = Object.entries(result.listings ?? {});
   requireCondition(listings.length > 0, "published_listings_missing");
-  requireCondition(
-    typeof release.notes === "string" &&
-      release.notes.trim().length > 0 &&
-      release.notes.length <= 1500,
-    "store_release_notes_invalid",
-  );
-  for (const listing of listings) {
+  for (const [locale, listing] of listings) {
+    const notes = listingReleaseNotes(release, locale);
+    requireCondition(
+      typeof notes === "string" && notes.trim().length > 0 && notes.length <= 1500,
+      "store_release_notes_invalid",
+    );
     const base = listing.baseListing;
     requireCondition(base && typeof base === "object", "invalid_listing");
-    base.releaseNotes = release.notes;
+    base.releaseNotes = notes;
     const images = (base.images ??= []);
     requireCondition(Array.isArray(images), "invalid_listing_images");
     for (const image of images) {
@@ -334,13 +337,19 @@ export function submissionStatus(status) {
 }
 
 function matchesReleaseNotes(submission, release) {
-  const listings = Object.values(submission.listings ?? {});
+  const listings = Object.entries(submission.listings ?? {});
+  // Earlier syncs wrote the English notes to every listing.
   return (
     listings.length > 0 &&
-    [release.notes, release.legacyNotes].some(
-      (notes) =>
-        typeof notes === "string" &&
-        listings.every((listing) => listing.baseListing?.releaseNotes === notes),
+    [
+      (locale) => listingReleaseNotes(release, locale),
+      () => release.notes,
+      () => release.legacyNotes,
+    ].some((notesFor) =>
+      listings.every(([locale, listing]) => {
+        const notes = notesFor(locale);
+        return typeof notes === "string" && listing.baseListing?.releaseNotes === notes;
+      }),
     )
   );
 }
