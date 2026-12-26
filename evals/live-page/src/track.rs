@@ -91,6 +91,15 @@ fn same_ink(a: &[u16], b: &[u16]) -> bool {
 }
 
 impl Tracker {
+    pub fn apply(&mut self, readings: Vec<String>) -> usize {
+        let mut jobs = 0;
+        for (block, text) in self.blocks.iter_mut().filter(|b| b.read).zip(readings) {
+            jobs += usize::from(!text.trim().is_empty() && block.text != text);
+            block.text = text;
+        }
+        jobs
+    }
+
     pub fn update(&mut self, lines: &[Rect], pixels: &[u8]) {
         let mut next = group(lines);
         let mut edges = Vec::new();

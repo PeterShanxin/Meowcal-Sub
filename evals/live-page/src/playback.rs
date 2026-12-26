@@ -72,7 +72,7 @@ pub fn measure(live: bool, name: &str, width: usize) -> Result<()> {
             boxes += lines.len();
             if let Some(reader) = &reader {
                 tracker.update(&lines, pixels);
-                reader.read(pixels, &lines, &mut tracker.blocks, false)?;
+                tracker.apply(reader.read(pixels, &lines, &tracker.blocks, false)?);
             }
             times.push(t.elapsed().as_secs_f64() * 1000.);
             // A frozen capture should be visible in the table without recording any screen data.

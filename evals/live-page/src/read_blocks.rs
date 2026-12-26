@@ -20,9 +20,9 @@ impl Reader {
         &self,
         pixels: &[u8],
         lines: &[Rect],
-        blocks: &mut [Block],
+        blocks: &[Block],
         all: bool,
-    ) -> Result<usize> {
+    ) -> Result<Vec<String>> {
         let mut crops = Vec::new();
         for b in blocks.iter().filter(|b| all || b.read) {
             for &j in &b.lines {
@@ -70,21 +70,17 @@ impl Reader {
                 }
             }
         }
-        let mut jobs = 0;
-        for block in blocks.iter_mut().filter(|b| all || b.read) {
-            let text = block
-                .lines
-                .iter()
-                .map(|&j| results[j].as_str())
-                .collect::<Vec<_>>()
-                .join(" ");
-            if !all {
-                jobs += usize::from(!text.trim().is_empty() && block.text != text);
-                block.text = text;
-            } else {
-                std::hint::black_box(text);
-            }
-        }
-        Ok(jobs)
+        Ok(blocks
+            .iter()
+            .filter(|b| all || b.read)
+            .map(|block| {
+                block
+                    .lines
+                    .iter()
+                    .map(|&j| results[j].as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect())
     }
 }

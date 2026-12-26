@@ -63,3 +63,22 @@ fn p95_retains_slow_frames() {
     assert_eq!(percentile(&mut times, 50), 10.);
     assert_eq!(percentile(&mut times, 95), 19.);
 }
+
+#[test]
+fn rechecking_the_same_words_does_not_fill_the_queue() {
+    let mut t = track::Tracker::default();
+    let pixels = vec![255; W * 50 * 4];
+    let lines = [rect(20, 5, 80, 30)];
+    for (text, want) in [("Pier", 1), ("Pier", 0), ("Gate", 1), ("", 0)] {
+        // A blank profile always forces a new read.
+        t.update(&lines, &pixels);
+        assert!(t.blocks[0].read);
+        assert_eq!(t.apply(vec![text.to_owned()]), want);
+    }
+}
+
+#[test]
+fn the_detector_rejects_unmeasured_shapes_and_backends() {
+    assert!(Detector::new("dx", 0).is_err());
+    assert!(Detector::new("6", 1600).is_err());
+}
