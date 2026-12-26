@@ -291,6 +291,38 @@ describe("automatic release submission", () => {
     });
     expect(calls).toEqual([]);
   });
+  it.each(["Certification", "Published"])(
+    "recognizes exact older Store notes during %s",
+    async (status) => {
+      const previous = { ...release, legacyNotes: "Old notes with links" };
+      const prior = updateSubmission(
+        { ...published(), status: "PendingCommit" },
+        release,
+        "Immediate",
+      );
+      prior.applicationPackages = prior.applicationPackages.filter(
+        (pkg) => pkg.fileStatus === "PendingUpload",
+      );
+      for (const pkg of prior.applicationPackages) pkg.version = release.storeVersion;
+      prior.listings["en-us"].baseListing.releaseNotes = previous.legacyNotes;
+      prior.status = status;
+      const client = {
+        authenticate: async () => {},
+        getApp: async () => app(status === "Published" ? null : { id: prior.id }),
+        getSubmission: async () => prior,
+        getStatus: async () => ({ status }),
+      };
+      expect(await submitRelease(client, previous, {})).toEqual({
+        submissionId: prior.id,
+        status,
+        reused: true,
+      });
+      prior.listings["en-us"].baseListing.releaseNotes += " edited";
+      await expect(submitRelease(client, previous, {})).rejects.toThrow(
+        status === "Published" ? "store_version_not_increasing" : "existing_submission_protected",
+      );
+    },
+  );
   it("does not treat a different published release with the same Store version as its own", async () => {
     const prior = {
       ...published(),
@@ -473,6 +505,19 @@ describe("release and transport boundaries", () => {
       "Full release notes: https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.9.0",
     );
   });
+  it("fits all four v0.19.0 highlights without linked references in the Store", () => {
+    const summary = storeReleaseNotes(releaseNotes("v0.19.0"), "v0.19.0");
+    expect.soft(summary).not.toContain("[#");
+    expect.soft(summary).toContain("First setup that tells you where it is.");
+    expect(summary).not.toMatch(/, *$/m);
+    expect(summary.length).toBeLessThanOrEqual(1500);
+    expect(summary).toMatch(/Full release notes: .*\/releases\/tag\/v0\.19\.0$/);
+  });
+  it("drops references in parentheses and keeps the sentence's period", () => {
+    const summary = storeReleaseNotes(releaseNotes("v0.12.2"), "v0.12.2");
+    expect(summary).not.toContain("[#");
+    expect(summary).toMatch(/within 0\.85 seconds in each mode\.$/m);
+  });
   it("builds the Store text from fixes alone when the notes have no highlights", () => {
     const summary = storeReleaseNotes(releaseNotes("v0.8.8"), "v0.8.8");
     expect(summary.split("\n")[1]).toMatch(/^- Stop finishes the previous capture session/);
@@ -641,11 +686,12 @@ describe("release and transport boundaries", () => {
       Buffer.from("89504e470d0a1a0a", "hex").copy(logo);
       logo.writeUInt32BE(300, 16);
       logo.writeUInt32BE(300, 20);
+      const reference = "[#42](https://github.com/PeterShanxin/Meowcal-Sub/issues/42)";
       const sources = new Map([
         ["src-tauri/tauri.conf.json", Buffer.from(JSON.stringify({ version }))],
         [
           `docs/releases/${tag}.md`,
-          Buffer.from(`# Meowcal Sub ${tag}\n## Fixes and improvements\n- Fixes`),
+          Buffer.from(`# Meowcal Sub ${tag}\n## Fixes and improvements\n- Fixes ${reference}`),
         ],
         ["docs/assets/store-listing-logo-300.png", logo],
         ...["Square150x150Logo.png", "Square44x44Logo.png", "StoreLogo.png"].map((name) => [
@@ -679,6 +725,8 @@ describe("release and transport boundaries", () => {
         expect(version).toBe("1.0.1.0");
       });
       expect(result.storeVersion).toBe("1.0.1.0");
+      expect(result.notes).toContain("\n- Fixes\n");
+      expect(result.legacyNotes).toBe(result.notes.replace("- Fixes", `- Fixes ${reference}`));
       expect(inspected).toBe(true);
       expect(requested).toEqual([`/git/ref/tags/${tag}`, `/releases/tags/${tag}`]);
       expect(await readdir(directory)).toContain("store-listing-logo-300.png");
