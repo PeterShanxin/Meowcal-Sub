@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, WebviewWindow};
 use uuid::Uuid;
 
@@ -215,14 +215,21 @@ fn read(file: &Path) -> io::Result<Option<Report>> {
     }
 }
 
+/// The file carries the time of the confirmation, also after a renewal, so that `sweep`
+/// does not have to open it.
 fn write(file: &Path, report: &Report) -> io::Result<()> {
     let bytes = protect::protect(&report.encode()?)?;
     if let Some(dir) = file.parent() {
         fs::create_dir_all(dir)?;
     }
+    let confirmed = UNIX_EPOCH + Duration::from_millis(report.confirmed_at.max(0) as u64);
     let stage = file.with_extension("tmp");
     let result = File::create(&stage)
-        .and_then(|mut file| file.write_all(&bytes).and_then(|()| file.sync_all()))
+        .and_then(|mut file| {
+            file.write_all(&bytes)?;
+            file.set_modified(confirmed)?;
+            file.sync_all()
+        })
         .and_then(|()| fs::rename(&stage, file));
     if result.is_err() {
         let _ = fs::remove_file(stage);

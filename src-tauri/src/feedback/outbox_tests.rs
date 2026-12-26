@@ -96,14 +96,17 @@ async fn a_renewed_report_keeps_its_place_with_a_new_id() {
     assert_eq!(dir.files(), 0);
 }
 
-#[test]
-fn a_long_run_removes_a_report_after_seven_days() {
+#[tokio::test]
+async fn a_long_run_removes_a_report_seven_days_after_its_confirmation() {
     let (dir, outbox) = TestDir::new();
-    let first = report("Moonrise");
+    let mut first = report("Moonrise");
+    first.confirmed_at -= 5 * DAY;
     outbox.keep(first.id, &first);
+    // A new ID does not start the seven days again.
+    outbox.renew(first.id, first.clone()).await.unwrap();
     let days = |days: u64| SystemTime::now() + Duration::from_secs(days * 24 * 60 * 60);
-    outbox.sweep(days(6));
+    outbox.sweep(days(1));
     assert_eq!(dir.files(), 1);
-    outbox.sweep(days(8));
+    outbox.sweep(days(3));
     assert_eq!(dir.files(), 0);
 }
