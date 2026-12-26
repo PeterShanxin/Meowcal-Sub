@@ -23,7 +23,8 @@ Compare the previous **public app release tag** against the exact candidate, not
   `scripts/store-release-assets.mjs` builds the Store text from the Highlights
   bullets and then the Fixes bullets, in order, stopping at the first bullet
   that would pass 1500 characters; put the most important first. The Store text
-  is plain, so the tooling drops each highlight's leading icon and every `**`.
+  is plain. Before counting characters, the tooling removes each highlight's
+  leading icon, all `**` markers and trailing issue and pull request links.
 - Store sync requires the published release body to equal the file at the tagged
   commit. Finish the notes before `release.yml` runs. Post-publication editorial
   corrections follow the process below.
