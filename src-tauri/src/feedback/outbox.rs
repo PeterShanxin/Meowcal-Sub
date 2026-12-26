@@ -10,11 +10,13 @@ use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use tauri::{Manager, WebviewWindow};
+use std::time::{Duration, SystemTime};
+use tauri::{AppHandle, Manager, WebviewWindow};
 use uuid::Uuid;
 
 const DIRECTORY: &str = "feedback-outbox";
 const EXTENSION: &str = "report";
+const SWEEP_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 /// One upload. The receiver recognizes a later try by its unchanged version and public part.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -79,10 +81,9 @@ pub struct Pending {
 pub(crate) struct Outbox(Option<PathBuf>);
 
 impl Outbox {
-    pub(crate) fn of(window: &WebviewWindow) -> Self {
+    pub(crate) fn of(app: &impl Manager<tauri::Wry>) -> Self {
         Self(
-            window
-                .path()
+            app.path()
                 .app_data_dir()
                 .ok()
                 .map(|dir| dir.join(DIRECTORY)),
@@ -150,23 +151,42 @@ impl Outbox {
         waiting.into_iter().map(pending).collect()
     }
 
+    /// Remove what is too old, also while the app runs for a long time.
+    fn sweep(&self, now: SystemTime) {
+        let entries = self.0.as_ref().and_then(|dir| fs::read_dir(dir).ok());
+        for entry in entries.into_iter().flatten().flatten() {
+            let changed = entry.metadata().and_then(|data| data.modified());
+            let age = changed
+                .ok()
+                .and_then(|changed| now.duration_since(changed).ok());
+            if age.is_some_and(|age| age > RETENTION) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+
     pub(crate) async fn load(&self, id: Uuid) -> Option<Report> {
         self.run(move |outbox| outbox.read(id, chrono::Utc::now().timestamp_millis()))
             .await
             .flatten()
     }
 
-    /// Give the report an ID that the receiver has not seen.
-    pub(crate) async fn renew(&self, id: Uuid, mut report: Report) -> Report {
+    /// Give the report an ID that the receiver has not seen. `None` when it was cancelled
+    /// or the ID cannot be kept: a later try could then post the report twice.
+    pub(crate) async fn renew(&self, id: Uuid, mut report: Report) -> Option<Report> {
         report.id = Uuid::new_v4();
-        let renewed = report.clone();
         self.run(move |outbox| {
-            if let Some(Err(error)) = outbox.file(id).map(|file| write(&file, &renewed)) {
-                tracing::error!(%error, "A renewed feedback report could not be kept");
+            let file = outbox.file(id).filter(|file| file.exists())?;
+            match write(&file, &report) {
+                Ok(()) => Some(report),
+                Err(error) => {
+                    tracing::error!(%error, "A renewed feedback report could not be kept");
+                    None
+                }
             }
         })
-        .await;
-        report
+        .await
+        .flatten()
     }
 
     pub(crate) async fn remove(&self, ids: Vec<Uuid>) {
@@ -208,6 +228,22 @@ fn write(file: &Path, report: &Report) -> io::Result<()> {
         let _ = fs::remove_file(stage);
     }
     result
+}
+
+/// Remove expired reports while the app runs.
+pub fn start(app: &AppHandle) {
+    let outbox = Outbox::of(app);
+    let sweeps = move || loop {
+        outbox.sweep(SystemTime::now());
+        std::thread::sleep(SWEEP_INTERVAL);
+    };
+    if std::thread::Builder::new()
+        .name("feedback-retention".into())
+        .spawn(sweeps)
+        .is_err()
+    {
+        tracing::warn!("Feedback report cleanup could not start");
+    }
 }
 
 /// The reports that a closed app left behind.

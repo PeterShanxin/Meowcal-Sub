@@ -9,7 +9,7 @@ use uuid::Uuid;
 mod payload;
 mod upload;
 pub(crate) use payload::valid_name;
-use upload::{upload, upload_timeout, Receipt, SendError};
+use upload::{upload, upload_timeout, Receipt, SendError, PENDING};
 
 const INVALID: &str = "FEEDBACK_REJECTED";
 const CONFIG: &str = "FEEDBACK_NOT_CONFIGURED";
@@ -152,7 +152,7 @@ async fn resume(outbox: &Outbox, to: Url, id: Uuid) -> Result<(Report, Receipt),
     let timeout = upload_timeout(report.payload.len());
     let mut result = upload(to.clone(), &report, timeout).await;
     if result.as_ref().is_err_and(SendError::expired) {
-        report = outbox.renew(id, report).await;
+        report = outbox.renew(id, report).await.ok_or(PENDING)?;
         result = upload(to, &report, timeout).await;
     }
     settle(outbox, id, &result).await;

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 const OFFLINE: &str = "FEEDBACK_OFFLINE";
-const PENDING: &str = "FEEDBACK_PENDING";
+pub(super) const PENDING: &str = "FEEDBACK_PENDING";
 const RATE_LIMITED: &str = "FEEDBACK_RATE_LIMITED";
 const EXPIRED: &str = "FEEDBACK_DRAFT_EXPIRED";
 

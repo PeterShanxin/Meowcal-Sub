@@ -86,8 +86,24 @@ async fn a_renewed_report_keeps_its_place_with_a_new_id() {
     let (dir, outbox) = TestDir::new();
     let first = report("Moonrise");
     outbox.keep(first.id, &first);
-    let renewed = outbox.renew(first.id, first.clone()).await;
+    let renewed = outbox.renew(first.id, first.clone()).await.unwrap();
     assert_ne!(renewed.id, first.id);
     assert_eq!(outbox.load(first.id).await, Some(renewed));
     assert_eq!(dir.files(), 1);
+    // A cancelled report does not come back.
+    outbox.delete(&[first.id]);
+    assert!(outbox.renew(first.id, first).await.is_none());
+    assert_eq!(dir.files(), 0);
+}
+
+#[test]
+fn a_long_run_removes_a_report_after_seven_days() {
+    let (dir, outbox) = TestDir::new();
+    let first = report("Moonrise");
+    outbox.keep(first.id, &first);
+    let days = |days: u64| SystemTime::now() + Duration::from_secs(days * 24 * 60 * 60);
+    outbox.sweep(days(6));
+    assert_eq!(dir.files(), 1);
+    outbox.sweep(days(8));
+    assert_eq!(dir.files(), 0);
 }

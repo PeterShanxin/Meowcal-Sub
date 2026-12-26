@@ -24,6 +24,14 @@ export function renderFeedbackMessage(reports: BackgroundReports, openUrl: (url:
   });
 }
 
+/** Where a report stands that has no receipt. */
+export function outcomeText({ posting }: BackgroundReport) {
+  if (posting.sending) return t("Posting…");
+  return posting.state === "unconfirmed"
+    ? t("Could not confirm whether your feedback was posted.")
+    : t("Your feedback could not be posted.");
+}
+
 function ended(
   report: BackgroundReport,
   reports: BackgroundReports,
@@ -45,11 +53,10 @@ function ended(
     };
   }
   const retry: Message["action"] =
-    state === "refused" ? undefined : [t("Try again"), () => reports.retry(report)];
+    state === "refused" || report.gone ? undefined : [t("Try again"), () => reports.retry(report)];
   return {
-    ...(state === "unconfirmed"
-      ? { kind: "warning", text: t("Could not confirm whether your feedback was posted.") }
-      : { kind: "error", text: t("Your feedback could not be posted.") }),
+    kind: state === "unconfirmed" ? "warning" : "error",
+    text: outcomeText(report),
     action: reopen ?? retry,
     dismiss,
   };

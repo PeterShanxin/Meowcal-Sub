@@ -4,6 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { getLocale, t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
 import type { BackgroundReport } from "./feedback-background";
+import { outcomeText } from "./feedback-message";
 import { publicText } from "./feedback-markdown";
 import { feedbackIssueUrl, feedbackTypes, type FeedbackType } from "./feedback-model";
 import { icon } from "./icons";
@@ -19,6 +20,8 @@ interface HistoryRecord {
 export class FeedbackHistory extends LitElement {
   /** Confirmed reports that are not posted yet. */
   @property({ attribute: false }) waiting: BackgroundReport[] = [];
+  /** Changes when one of them has been posted and is in the list. */
+  @property({ attribute: false }) posted = 0;
   @property({ attribute: false }) cancel: (report: BackgroundReport) => void = () => {};
   @state() private records: HistoryRecord[] | null = null;
   @state() private removing = false;
@@ -36,9 +39,7 @@ export class FeedbackHistory extends LitElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>) {
-    const before = changed.get("waiting") as BackgroundReport[] | undefined;
-    // A report that has just been posted is in the list now.
-    if (before && before.length > this.waiting.length && this.querySelector(":popover-open"))
+    if (changed.get("posted") !== undefined && this.querySelector(":popover-open"))
       void this.load();
   }
 
@@ -110,11 +111,16 @@ export class FeedbackHistory extends LitElement {
 
   private renderWaiting(report: BackgroundReport) {
     const title = publicText(report.title);
+    const cancel = () => {
+      // Its button goes with the row.
+      this.querySelector<HTMLElement>(".feedback-history-button")?.focus();
+      this.cancel(report);
+    };
     return html`<li>
       <div class="feedback-history-title"><strong title=${title}>${title}</strong></div>
-      <div class="feedback-history-meta"><span role="status">${t("Posting…")}</span></div>
+      <div class="feedback-history-meta"><span role="status">${outcomeText(report)}</span></div>
       <div class="feedback-history-actions">
-        <button type="button" @click=${() => this.cancel(report)}>${t("Cancel posting")}</button>
+        <button type="button" @click=${cancel}>${t("Cancel posting")}</button>
       </div>
     </li>`;
   }
@@ -140,7 +146,11 @@ export class FeedbackHistory extends LitElement {
         ${
           this.waiting.length > 0
             ? html`<ul class="feedback-history-waiting">
-                ${this.waiting.map((report) => this.renderWaiting(report))}
+                ${repeat(
+                  this.waiting,
+                  (report) => report.posting,
+                  (report) => this.renderWaiting(report),
+                )}
               </ul>`
             : nothing
         }

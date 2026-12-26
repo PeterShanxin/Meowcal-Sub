@@ -94,10 +94,11 @@ for (const width of [1080, 380]) {
     await page.screenshot({ path: info.outputPath("waiting.png"), animations: "disabled" });
     await cancel.click();
     await expect(message(page)).toHaveCount(0);
+    expect(await calls(page)).toContain("feedback_withdraw");
+    const tries = async () => (await calls(page)).filter((call) => call === "feedback_resume");
+    const before = await tries();
     await page.clock.runFor(1_200_000);
-    const [first, ...rest] = await calls(page);
-    expect(first).toBe("feedback_resume");
-    expect(new Set(rest)).toEqual(new Set(["feedback_withdraw"]));
+    expect(await tries()).toEqual(before);
   });
 }
 
@@ -132,6 +133,14 @@ test("after the last try the reporter can try again or clear the report", async 
   const unconfirmed = "Could not confirm whether your feedback was posted.";
   await exhaustTries(page, unconfirmed);
   expect((await calls(page)).length).toBe(8);
+  // My feedback still lists it.
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await page.getByRole("button", { name: "My feedback" }).click();
+  await expect(page.getByRole("region", { name: "My feedback" })).toContainText(unconfirmed);
+  await page.keyboard.press("Escape");
+  const form = page.getByRole("dialog", { name: "Feedback", exact: true });
+  await form.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(form).toBeHidden();
   await message(page).getByRole("button", { name: "Try again" }).click();
   await exhaustTries(page, unconfirmed);
   expect((await calls(page)).length).toBe(16);
@@ -143,6 +152,7 @@ test("after the last try the reporter can try again or clear the report", async 
 test("a rejected report ends without another automatic try", async ({ page }) => {
   await start(page, ["FEEDBACK_REJECTED"]);
   await expect(message(page)).toContainText("Could not confirm whether your feedback was posted.");
+  await expect(message(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
   await page.clock.runFor(1_200_000);
   expect(await calls(page)).toEqual(["feedback_resume"]);
 });

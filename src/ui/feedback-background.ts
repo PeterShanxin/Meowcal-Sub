@@ -1,4 +1,4 @@
-import type { Receipt } from "./feedback-delivery";
+import { failure, isTemporary, type Receipt } from "./feedback-delivery";
 import { FeedbackPosting } from "./feedback-posting";
 
 /** A confirmed report that goes on without its form, until the reporter has seen how it ended. */
@@ -9,6 +9,8 @@ export interface BackgroundReport {
   view: (() => void) | null;
   /** The app shows no message while it waits. */
   quiet: boolean;
+  /** Its copy is gone, so another try cannot succeed. */
+  gone?: boolean;
   /** Clear its content. Nothing can post it any more. */
   drop(): void;
 }
@@ -16,14 +18,16 @@ export interface BackgroundReport {
 const ignore = () => {};
 
 export class BackgroundReports {
+  /** Counts the receipts, which also appear in My feedback. */
+  posted = 0;
   private reports: BackgroundReport[] = [];
 
   /** `changed` is told about every change to the list or to a report. */
   constructor(private changed: () => void) {}
 
-  /** The reports that are not posted yet. */
+  /** The reports that are not posted, also those that wait for the reporter. */
   get waiting() {
-    return this.reports.filter(({ posting }) => posting.sending);
+    return this.reports.filter(({ posting }) => !posting.receipt);
   }
   /** The report that the app has a message for. How one ended comes before one that waits. */
   get news() {
@@ -50,14 +54,22 @@ export class BackgroundReports {
     for (const { requestId, title } of left ?? []) {
       const host = { requestUpdate: this.changed, updateComplete: Promise.resolve() };
       const posting = new FeedbackPosting(host, ignore);
-      // The app may have closed after the receiver had posted it.
-      const attempt = { requestId, unconfirmed: true };
-      const send = () => invoke<Receipt>("feedback_resume", { requestId });
-      posting.review({ report: () => ({ attempt, send }), refuse: ignore });
       const drop = () =>
         void invoke("feedback_withdraw", { requestIds: [requestId] }).catch(ignore);
+      const report: BackgroundReport = { title, posting, view: null, quiet: false, drop };
+      const send = async () => {
+        try {
+          return await invoke<Receipt>("feedback_resume", { requestId });
+        } catch (error) {
+          report.gone = !isTemporary(failure(error).code);
+          throw error;
+        }
+      };
+      // The app may have closed after the receiver had posted it.
+      const attempt = { requestId, unconfirmed: true };
+      posting.review({ report: () => ({ attempt, send }), refuse: ignore });
       void posting.post();
-      void this.follow({ title, posting, view: null, quiet: false, drop });
+      void this.follow(report);
     }
   }
   /** Stop trying. An upload that has already left can still arrive, and its receipt is shown. */
@@ -93,6 +105,7 @@ export class BackgroundReports {
     this.reports.push(report);
     this.changed();
     await report.posting.finished;
+    if (report.posting.receipt) this.posted++;
     this.changed();
   }
 }

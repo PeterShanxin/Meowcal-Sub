@@ -117,7 +117,7 @@ export class FeedbackDialog extends LitElement {
   }
   /** Leave the confirmation. A report on its way goes on in the background without the form. */
   private leaveConfirm() {
-    if (!this.dialog.open) return;
+    if (!this.dialog.open || !this.posting.confirming) return;
     if (!this.posting.sending) {
       this.posting.cancel();
       this.draft.withdraw();
@@ -273,6 +273,7 @@ export class FeedbackDialog extends LitElement {
         <h2 id="feedback-heading">${t("Feedback")}</h2>
         <meowcal-feedback-history
           .waiting=${this.background.waiting}
+          .posted=${this.background.posted}
           .cancel=${(report: BackgroundReport) => void this.background.cancel(report)}
         ></meowcal-feedback-history>
         <button

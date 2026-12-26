@@ -68,3 +68,20 @@ async fn a_refused_report_does_not_wait_any_longer() {
         Some(INVALID.into())
     );
 }
+
+#[tokio::test]
+async fn a_report_cancelled_during_an_expired_upload_is_not_sent_again() {
+    let (_dir, outbox, report) = waiting("0.18.2");
+    let (cancelled, id) = (outbox.clone(), report.id);
+    let app = Router::new().route(
+        "/v3/reports",
+        post(move || async move {
+            cancelled.remove(vec![id]).await;
+            StatusCode::GONE
+        }),
+    );
+    let (url, _) = serve(app).await;
+    let error = resume(&outbox, url, id).await.err().unwrap();
+    assert_eq!(error, PENDING.into());
+    assert!(outbox.load(id).await.is_none());
+}

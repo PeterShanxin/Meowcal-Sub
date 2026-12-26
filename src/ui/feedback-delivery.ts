@@ -22,6 +22,8 @@ const retryDelays = [2, 6, 15, 60, 120, 300, 600];
 const longestWait = 600;
 
 const temporary = new Set(["FEEDBACK_OFFLINE", "FEEDBACK_PENDING", "FEEDBACK_RATE_LIMITED"]);
+/** The same report can still be posted. Rust keeps its copy only after these. */
+export const isTemporary = (code: string) => temporary.has(code);
 /** The receiver has this report and did not post it. A 409 says nothing about an earlier post. */
 const refusals = new Set([
   "FEEDBACK_DRAFT_EXPIRED",
