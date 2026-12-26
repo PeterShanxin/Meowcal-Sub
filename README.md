@@ -214,6 +214,9 @@ Include the app version, Windows build, architecture, and a non-private
 reproduction. Do not post captured subtitle text, private screenshots, or raw
 logs containing them. Report vulnerabilities privately using [SECURITY.md](SECURITY.md).
 
+**Support safety:** Do not run unverified scripts or install unofficial repair
+tools from Issue comments or private messages. See [SECURITY.md](SECURITY.md).
+
 For development, start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [agent guide](docs/AGENT_GUIDE.md). From a prepared Windows checkout:
 
