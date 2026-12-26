@@ -19,7 +19,18 @@ SilentInstall silent
 !include LogicLib.nsh
 !include FileFunc.nsh
 !define BUNDLEID "com.meowcal.sub"
+!define MAINBINARYNAME "meowcal-sub"
+!define PRODUCTNAME "Meowcal Sub"
+; Record which program Tauri's own check is asked to close.
+!macro CheckIfAppIsRunning executablePath productName
+  StrCpy $FailedToKillAppMessage "still running"
+  FileOpen $R3 "$EXEDIR\closed.txt" a
+  FileSeek $R3 0 END
+  FileWrite $R3 "${executablePath}$\r$\n"
+  FileClose $R3
+!macroend
 !include "hooks.nsh"
+Var FailedToKillAppMessage
 Var DeleteAppDataCheckboxState
 Var UpdateMode
 OutFile "probe.exe"
@@ -126,6 +137,43 @@ SectionEnd
             if ((Get-Content -LiteralPath (Join-Path $fixture $file)) -cne "keep: $file") {
                 throw "The migration changed $file in $scenario."
             }
+        }
+        Write-Output "PASS $scenario"
+    }
+
+    # A Core that is still ending is waited for. One that never lets go of its
+    # file stops the installer before anything is replaced.
+    foreach ($scenario in @('core-ends', 'core-stays')) {
+        $fixture = Join-Path $root $scenario
+        $core = Join-Path $fixture 'installed/resources/core/meowcal-core.exe'
+        $main = Join-Path $fixture 'installed/meowcal-sub.exe'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $core) -Force
+        Copy-Item (Join-Path $root 'probe.exe') $fixture
+        Set-Content -LiteralPath $core -Value 'old core'
+        Set-Content -LiteralPath $main -Value 'old main'
+        $lock = [IO.File]::Open($core, 'Open', 'Read', 'Read')
+        try {
+            $process = Start-Process -FilePath (Join-Path $fixture 'probe.exe') -ArgumentList '/POSTINSTALL', '/UPDATE' -PassThru
+            if ($scenario -eq 'core-ends') {
+                Start-Sleep -Milliseconds 1000
+                if ($process.HasExited) { throw 'The installer did not wait for Core to end.' }
+                $lock.Dispose()
+            }
+            if (-not $process.WaitForExit(30000)) {
+                $process.Kill()
+                throw "The installer did not finish in $scenario."
+            }
+        } finally {
+            $lock.Dispose()
+        }
+        $closed = @(Get-Content -LiteralPath (Join-Path $fixture 'closed.txt') | Split-Path -Leaf)
+        $text = Get-Content -LiteralPath $main -Raw
+        if ($scenario -eq 'core-ends') {
+            if ($process.ExitCode -ne 0 -or $text -cne 'new main') { throw 'The update did not go through once Core ended.' }
+            if (($closed -join ',') -cne 'meowcal-sub.exe') { throw "Unexpected programs closed: $closed." }
+        } else {
+            if ($process.ExitCode -ne 2 -or $text -cnotlike 'old main*') { throw "A locked Core must stop the update ($($process.ExitCode))." }
+            if (($closed -join ',') -cne 'meowcal-sub.exe,meowcal-core.exe') { throw "Unexpected programs closed: $closed." }
         }
         Write-Output "PASS $scenario"
     }

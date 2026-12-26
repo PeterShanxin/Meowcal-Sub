@@ -3,7 +3,53 @@
 ; Root runtime DLLs, resources/core, and user data are not part of this migration.
 Var MeowcalReplaceLegacyOverlay
 
+; Whether Core's program can be replaced, tried every 250 ms up to `tries`
+; times. Leaves 1 in $R9 once it can, and 0 when it is still in use.
+!macro MEOWCAL_WAIT_FOR_CORE tries
+  StrCpy $R9 0
+  ${For} $R8 1 ${tries}
+    ClearErrors
+    FileOpen $R7 "$INSTDIR\resources\core\meowcal-core.exe" a
+    ${IfNot} ${Errors}
+      FileClose $R7
+      StrCpy $R9 1
+      ${ExitFor}
+    ${EndIf}
+    Sleep 250
+  ${Next}
+  ClearErrors
+!macroend
+
+; Tauri closes the app before it copies files, but not Core. A Core still
+; running or just ending keeps its file in use, and a silent installer skips
+; such a file and reports success, which leaves the old Core beside the new
+; app. Core is therefore free before the first file is written, or the
+; installed version stays as it was.
+!macro MEOWCAL_RELEASE_CORE
+  ${If} ${FileExists} "$INSTDIR\resources\core\meowcal-core.exe"
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    Push $R7
+    Push $R8
+    Push $R9
+    SetFileAttributes "$INSTDIR\resources\core\meowcal-core.exe" NORMAL
+    ; Core ends by itself once the app is gone.
+    !insertmacro MEOWCAL_WAIT_FOR_CORE 12
+    ${If} $R9 = 0
+      !insertmacro CheckIfAppIsRunning "$INSTDIR\resources\core\meowcal-core.exe" "${PRODUCTNAME}"
+      !insertmacro MEOWCAL_WAIT_FOR_CORE 40
+    ${EndIf}
+    ${If} $R9 = 0
+      SetErrorLevel 2
+      Abort "$FailedToKillAppMessage"
+    ${EndIf}
+    Pop $R9
+    Pop $R8
+    Pop $R7
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
+  !insertmacro MEOWCAL_RELEASE_CORE
   StrCpy $MeowcalReplaceLegacyOverlay 0
   ${If} ${FileExists} "$INSTDIR\meowcal-sub.exe"
   ${AndIf} ${FileExists} "$INSTDIR\resources\OverlayHost.exe"

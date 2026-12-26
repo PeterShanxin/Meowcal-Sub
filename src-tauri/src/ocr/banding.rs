@@ -58,7 +58,11 @@ pub struct Banding {
     /// sort them itself.
     pub included: Vec<BandGroup>,
     pub dropped: Vec<DroppedBand>,
+    /// Lines that stay long, when nothing beside them is new. They are counted
+    /// in `dropped` too.
+    pub staying: Vec<BandGroup>,
     pub decisions: Vec<BandDecision>,
-    /// Lines left out of `included` because they stand beside the dialogue.
+    /// Signs and watermarks left out of `included`, on the dialogue's row or
+    /// another.
     pub standing: Vec<usize>,
 }

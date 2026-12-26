@@ -20,14 +20,15 @@ the subtitle: it has stood unchanged for six seconds, as a watermark does, or it
 has no words in the source language's script. Lines the two reads share are kept
 once.
 
-In subtitle mode the app keeps up to two built-in PP-OCRv6 readings.
-Their pixels share a 2 MiB budget. Reuse requires identical dimensions and
-BGRA bytes, the same live reader and thread count, and less than one second
-since the request began. A hit does not extend the deadline. Changing the
-area, retrying capture, OCR failure and stopping clear both readings. Each
-observation still goes through subtitle tracking and translation policy.
-Recognition packs, Windows OCR, **Translate any text**, verbose logging
-and reader evaluation always use the normal recognition path.
+In subtitle mode the app keeps up to two built-in PP-OCRv6 readings per area.
+Two readings share a 2 MiB pixel budget; a larger picture, up to 8 MiB, is kept
+alone. Reuse requires identical dimensions and BGRA bytes, the same live reader
+and thread count, and less than one second since the request began. A hit does
+not extend the deadline. Changing the area, retrying capture, OCR failure and
+stopping clear both readings. Each observation still goes through subtitle
+tracking and translation policy. Recognition packs, Windows OCR, **Translate
+any text**, verbose logging and reader evaluation always use the normal
+recognition path.
 
 ## Runtime shape
 
@@ -1211,18 +1212,21 @@ Shared contracts have one owner before parallel decomposition begins:
 `ocr/band_cue.rs` confirms text changes against a fixed content anchor.
 Band stability uses monotonic capture times, so uneven OCR completion cannot
 expire an otherwise consecutive pair of source images.
-Spatial scatter rejects wandering scene text; unchanging bands retain static
-watermark history. Scatter is judged over the last 15 seconds of a band, and
+Spatial scatter rejects wandering scene text. Scatter is judged over the last 15 seconds of a band, and
 over at least its last eight readings, while turnover keeps the 90-second
 window. Stray scene text read on the dialogue row stops muting it soon after
 the strays disappear, and scene text seen only now and then still scatters.
-`ocr/band_standing.rs` keeps a watermark or sign beside the dialogue out of the
-row's text. Such text stands when one spot beside it has held two different
-confirmed lines while it stayed. Text much smaller than the dialogue is left out
-by the reader while a line shows, so it need only be read alone between lines.
-Text the size of the dialogue has to be read for six seconds, and stops standing
-when three readings in a row lack it. Other words read twice in its place end it
-in either case. The row then holds its place if all of its text does or if the
+Text that stays is dialogue until it is proven to be a watermark or sign, and
+no rule looks at what it says. Proof is that it was read for 20 seconds in one
+place while at least four different lines came and went beside it. A paused or
+long line never has that, because nothing changes beside it; it stays part of
+the cue when another row changes, and is read again whenever it comes back.
+`ocr/band_standing.rs` applies this to text on the row of the dialogue. Text
+much smaller than the dialogue is left out by the reader while a line shows, so
+it is proven by three lines and four readings alone between them. Text the size
+of the dialogue stops standing when three readings in a row lack it. Other words
+read twice in its place end it in either case. `ocr/band_cue.rs` applies it to
+text on a row of its own. The row then holds its place if all of its text does or if the
 dialogue alone does, so standing text can no longer mute a line and never makes
 the scatter rule stricter.
 Standing text is also left out of a reading that is only compared with the

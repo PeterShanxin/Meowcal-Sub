@@ -210,7 +210,7 @@ impl Lane {
             && self
                 .script
                 .as_deref()
-                .is_some_and(|script| !crate::ocr::scout::written_in(script, &text));
+                .is_some_and(|script| is_stray(script, &text));
         let readable = (told || !result.is_empty()) && rejection.is_none() && !stray;
         let admitted = self.translator.observe(
             Frame {
@@ -282,14 +282,21 @@ impl Lane {
 }
 
 /// The text a reading is known by. When nothing in it may be translated, what
-/// it showed still tells whether the line on screen is there. A sign beside
-/// that line was left out of the cue, so it is left out here too.
+/// it showed still tells whether the line on screen is there. A sign was left
+/// out of the cue, so it is left out here too.
 fn cue_text(kept: &OcrResult, filter: &BandFilter, observed: &str) -> String {
     if kept.is_empty() {
-        filter.beside_standing().unwrap_or(observed).to_string()
+        filter.still_there().unwrap_or(observed).to_string()
     } else {
         kept.text.trim().to_string()
     }
+}
+
+/// Whether text is a misread of the picture and no line in `script`. A name such
+/// as HBO is written in Latin letters in any language, and may be a whole line.
+fn is_stray(script: &str, text: &str) -> bool {
+    let latin = text.chars().filter(char::is_ascii_alphabetic).count();
+    latin < 2 && !crate::ocr::scout::written_in(script, text)
 }
 
 pub(crate) struct Observed {
