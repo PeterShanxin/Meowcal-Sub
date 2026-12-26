@@ -591,6 +591,8 @@ export const FIXED_ANSWERS = {
   set_overlay_surfaces: null,
   feedback_overlay_received: null,
   feedback_release: null,
+  feedback_withdraw: null,
+  feedback_pending: [],
   feedback_history_list: [],
   feedback_preview: {
     snapshotId: "1",

@@ -1,14 +1,14 @@
 //! One delivery attempt: what the receiver answered, and whether it may have the report.
 use super::INVALID;
-use crate::feedback::valid_issue_number;
+use crate::feedback::{outbox::Report, valid_issue_number};
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
-use uuid::Uuid;
 
 const OFFLINE: &str = "FEEDBACK_OFFLINE";
 const PENDING: &str = "FEEDBACK_PENDING";
 const RATE_LIMITED: &str = "FEEDBACK_RATE_LIMITED";
+const EXPIRED: &str = "FEEDBACK_DRAFT_EXPIRED";
 
 /// `OFFLINE` means no connection was made, so nothing was posted. After `PENDING`
 /// the receiver may have the report.
@@ -37,6 +37,14 @@ impl From<&str> for SendError {
 }
 
 impl SendError {
+    /// The same report can still be posted.
+    pub(super) fn temporary(&self) -> bool {
+        [OFFLINE, PENDING, RATE_LIMITED].contains(&self.code.as_str())
+    }
+    /// The receiver dropped an earlier upload of this report without posting it.
+    pub(super) fn expired(&self) -> bool {
+        self.code == EXPIRED
+    }
     fn wait(code: &str, response: &reqwest::Response) -> Self {
         let retry_after = response.headers().get(reqwest::header::RETRY_AFTER);
         Self {
@@ -64,9 +72,7 @@ pub(super) fn upload_timeout(bytes: usize) -> Duration {
 
 pub(super) async fn upload(
     endpoint: Url,
-    req_id: Uuid,
-    category: &str,
-    payload: Vec<u8>,
+    report: &Report,
     timeout: Duration,
 ) -> Result<Receipt, SendError> {
     let client = Client::builder()
@@ -78,11 +84,11 @@ pub(super) async fn upload(
     let res = client
         .post(endpoint)
         .header("content-type", "application/octet-stream")
-        .header("x-report-id", req_id.to_string())
-        .header("x-app-version", env!("CARGO_PKG_VERSION"))
-        .header("x-app-windows", crate::feedback::windows_label())
-        .header("x-report-type", category)
-        .body(payload)
+        .header("x-report-id", report.id.to_string())
+        .header("x-app-version", &report.version)
+        .header("x-app-windows", &report.windows)
+        .header("x-report-type", &report.category)
+        .body(report.payload.clone())
         .send()
         .await
         .map_err(|error| if error.is_connect() { OFFLINE } else { PENDING })?;
@@ -90,7 +96,7 @@ pub(super) async fn upload(
         StatusCode::OK | StatusCode::CREATED => {}
         StatusCode::TOO_MANY_REQUESTS => return Err(SendError::wait(RATE_LIMITED, &res)),
         StatusCode::CONFLICT => return Err("FEEDBACK_DRAFT_CHANGED".into()),
-        StatusCode::GONE => return Err("FEEDBACK_DRAFT_EXPIRED".into()),
+        StatusCode::GONE => return Err(EXPIRED.into()),
         StatusCode::PAYLOAD_TOO_LARGE => {
             #[derive(Deserialize)]
             struct Rejection {

@@ -1,4 +1,5 @@
 //! The main window sends only frozen preview data to a build-owned destination.
+use crate::feedback::outbox::{Outbox, Report};
 use crate::feedback::{history, valid_category, valid_title};
 use age::x25519::Recipient;
 use reqwest::Url;
@@ -87,6 +88,13 @@ impl Destination {
     }
 }
 
+fn destination() -> Result<Destination, String> {
+    Destination::new(
+        receiver_origin(),
+        option_env!("MEOWCAL_FEEDBACK_RECIPIENT").unwrap_or_default(),
+    )
+}
+
 #[tauri::command]
 pub async fn feedback_send(
     window: tauri::WebviewWindow,
@@ -103,30 +111,76 @@ pub async fn feedback_send(
 }
 
 async fn deliver(window: &tauri::WebviewWindow, bytes: Vec<u8>) -> Result<Receipt, SendError> {
-    let destination = Destination::new(
-        receiver_origin(),
-        option_env!("MEOWCAL_FEEDBACK_RECIPIENT").unwrap_or_default(),
-    )?;
-    let (id, category, title, payload) = tokio::task::spawn_blocking(move || {
+    let destination = destination()?;
+    let outbox = Outbox::of(window);
+    let kept = outbox.clone();
+    let report = tokio::task::spawn_blocking(move || {
         let (req, data) = payload::decode(&bytes)?;
         let payload = payload::build(&req, data, &destination.recipient)?;
-        Ok::<_, String>((
+        let report = Report::new(
             req.request_id,
             req.category,
             req.public_report.title,
             payload,
-        ))
+        );
+        // Without its copy, the report is still posted while the app runs.
+        kept.keep(report.id, &report);
+        Ok::<_, String>(report)
     })
     .await
     .map_err(|_| "FEEDBACK_ENCRYPTION")??;
-    let timeout = upload_timeout(payload.len());
-    let mut receipt = upload(destination.endpoint, id, &category, payload, timeout).await?;
+    let timeout = upload_timeout(report.payload.len());
+    let result = upload(destination.endpoint, &report, timeout).await;
+    settle(&outbox, report.id, &result).await;
+    save_receipt(window, report, result?).await
+}
+
+/// Try a report again that was confirmed before the app closed.
+#[tauri::command]
+pub async fn feedback_resume(
+    window: tauri::WebviewWindow,
+    request_id: Uuid,
+) -> Result<Receipt, SendError> {
+    crate::feedback::require_main(&window)?;
+    let (report, receipt) =
+        resume(&Outbox::of(&window), destination()?.endpoint, request_id).await?;
+    save_receipt(&window, report, receipt).await
+}
+
+async fn resume(outbox: &Outbox, to: Url, id: Uuid) -> Result<(Report, Receipt), SendError> {
+    let mut report = outbox.load(id).await.ok_or(INVALID)?;
+    let timeout = upload_timeout(report.payload.len());
+    let mut result = upload(to.clone(), &report, timeout).await;
+    if result.as_ref().is_err_and(SendError::expired) {
+        report = outbox.renew(id, report).await;
+        result = upload(to, &report, timeout).await;
+    }
+    settle(outbox, id, &result).await;
+    Ok((report, result?))
+}
+
+/// The copy goes once the report is posted or refused.
+async fn settle(outbox: &Outbox, id: Uuid, result: &Result<Receipt, SendError>) {
+    if !result.as_ref().is_err_and(SendError::temporary) {
+        outbox.remove(vec![id]).await;
+    }
+}
+
+async fn save_receipt(
+    window: &tauri::WebviewWindow,
+    Report {
+        title, category, ..
+    }: Report,
+    mut receipt: Receipt,
+) -> Result<Receipt, SendError> {
     receipt.saved_to_history = history::record(window, receipt.issue_number, title, category)
         .await
         .is_ok();
     Ok(receipt)
 }
 
+#[cfg(test)]
+mod resume_tests;
 #[cfg(test)]
 #[path = "feedback_send_tests.rs"]
 mod tests;

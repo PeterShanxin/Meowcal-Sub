@@ -11,6 +11,8 @@ interface Delivery {
   /** An earlier try of the same content may have posted it. */
   unconfirmed: boolean;
   progress(state: DeliveryProgress): void;
+  /** Ends the tries. A try on its way still settles. */
+  signal: AbortSignal;
 }
 
 // The receiver takes six uploads a minute from one address. It looks for an issue
@@ -35,7 +37,9 @@ export function failure(error: unknown): { code: string; retryAfter?: number } {
 }
 
 /** Send one confirmed report and retry temporary failures. Rejects with the final code. */
-export async function deliver({ send, unconfirmed, progress }: Delivery): Promise<Receipt> {
+export async function deliver(delivery: Delivery): Promise<Receipt> {
+  const { send, progress, signal } = delivery;
+  let { unconfirmed } = delivery;
   for (let retry = 0; ; retry++) {
     let code: string;
     let retryAfter: number | undefined;
@@ -44,6 +48,7 @@ export async function deliver({ send, unconfirmed, progress }: Delivery): Promis
     } catch (error) {
       ({ code, retryAfter } = failure(error));
     }
+    signal.throwIfAborted();
     if (code === "FEEDBACK_PENDING") unconfirmed = true;
     const wait = Math.max(retryDelays[retry] ?? Infinity, retryAfter ?? 0);
     if (
@@ -54,6 +59,10 @@ export async function deliver({ send, unconfirmed, progress }: Delivery): Promis
       // Only a decision about this report settles an earlier uncertain try.
       throw Error(unconfirmed && !refusals.has(code) ? "FEEDBACK_PENDING" : code);
     progress(unconfirmed ? "checking" : "retrying");
-    await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+    await new Promise((resolve) => {
+      setTimeout(resolve, wait * 1000);
+      signal.addEventListener("abort", resolve, { once: true });
+    });
+    signal.throwIfAborted();
   }
 }

@@ -81,7 +81,8 @@ meowcal-feedback-history:has(:popover-open) .feedback-history-button,
 .feedback-history-popover li {
   padding: 8px 0 3px;
 }
-.feedback-history-popover li + li {
+.feedback-history-popover li + li,
+.feedback-history-waiting + ul {
   border-top: 1px solid var(--line);
 }
 .feedback-history-title,

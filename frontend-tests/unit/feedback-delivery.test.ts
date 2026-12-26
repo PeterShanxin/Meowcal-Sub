@@ -14,6 +14,7 @@ function start(replies: unknown[], unconfirmed = false) {
   const began = Date.now();
   const tries: number[] = [];
   const states: DeliveryProgress[] = [];
+  const stopping = new AbortController();
   const outcome = deliver({
     send: async () => {
       const reply = replies[tries.length];
@@ -27,8 +28,9 @@ function start(replies: unknown[], unconfirmed = false) {
     },
     unconfirmed,
     progress: (state) => states.push(state),
+    signal: stopping.signal,
   }).catch((error: Error) => error.message);
-  return { tries, states, outcome };
+  return { tries, states, outcome, stop: () => stopping.abort() };
 }
 
 describe("feedback delivery", () => {
@@ -110,6 +112,19 @@ describe("feedback delivery", () => {
     expect(await untimed.outcome).toBe("FEEDBACK_RATE_LIMITED");
     expect(await long.outcome).toBe("FEEDBACK_RATE_LIMITED");
     expect([untimed.tries, long.tries]).toEqual([[0], [0]]);
+  });
+
+  it("makes no further try once it is stopped", async () => {
+    const waiting = start([offline, receipt]);
+    const uploading = start([600, receipt]);
+    const arriving = start([receipt]);
+    await vi.advanceTimersByTimeAsync(1000);
+    for (const run of [waiting, uploading, arriving]) run.stop();
+    await vi.runAllTimersAsync();
+    expect([waiting.tries, uploading.tries]).toEqual([[0], [0]]);
+    expect(await waiting.outcome).toMatch(/abort/);
+    expect(await uploading.outcome).toMatch(/abort/);
+    expect(await arriving.outcome).toBe(receipt);
   });
 
   it("retries a slow upload as often as a fast one", async () => {

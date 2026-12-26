@@ -119,12 +119,25 @@ describe("feedback posting", () => {
     await vi.advanceTimersByTimeAsync(10);
     posting.cancel();
     expect([posting.confirming, posting.state]).toEqual([true, "checking"]);
-    await posting.post();
+    expect(posting.post()).toBe(done);
     draft.body = "";
     await vi.runAllTimersAsync();
     await done;
     expect(sent).toEqual([sent[0], sent[0], sent[0]]);
     expect(posting.receipt).toEqual(receipt(484));
+  });
+
+  it("stops without an outcome, unless the report has already arrived", async () => {
+    let arrive!: (issue: number) => void;
+    const { sent, posting, source } = open([busy, new Promise((resolve) => (arrive = resolve))]);
+    posting.review(source);
+    const done = posting.post();
+    await vi.advanceTimersByTimeAsync(30_000);
+    posting.stop();
+    arrive(485);
+    await done;
+    expect(sent).toHaveLength(2);
+    expect(posting.receipt).toEqual(receipt(485));
   });
 
   it("does not accept a reply without an issue number", async () => {
