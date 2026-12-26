@@ -5,6 +5,7 @@ name: Mirror Release Downloads
 # mirror's latest.json, which the in-app updater falls back to when GitHub
 # cannot be reached. GitHub stays the canonical release; the mirror only ever
 # holds byte-identical copies checked against the release's SHA256SUMS.txt,
+# or against the Core lock for the Core archives that the release pins,
 # and its latest.json carries GitHub's own updater signatures.
 #
 # Inactive until the mirror exists: with any of the R2 settings below unset,
@@ -104,6 +105,17 @@ jobs:
           (cd mirror-assets && sha256sum --check --strict ../mirror-sums.txt)
           mv mirror-sums.txt mirror-assets/SHA256SUMS.txt
 
+          # The app's repair asks the mirror for the Core that this release pins.
+          gh api "repos/$GITHUB_REPOSITORY/contents/config/meowcal-core.lock.json?ref=$tag" \
+            -H 'Accept: application/vnd.github.raw+json' > core-lock.json
+          core_tag=$(jq -r .tag core-lock.json)
+          node scripts/release-mirror.mjs core --input core-lock.json --output core-sums.txt
+          while read -r _ name; do
+            gh release download "$core_tag" --repo "$GITHUB_REPOSITORY" --dir mirror-assets --pattern "$name"
+          done < core-sums.txt
+          (cd mirror-assets && sha256sum --check --strict ../core-sums.txt)
+          cat core-sums.txt >> mirror-assets/SHA256SUMS.txt
+
           node scripts/release-mirror.mjs manifest --version "$version" \
             --repo "$GITHUB_REPOSITORY" --input mirror-assets/latest.json \
             --output mirror-latest.json
@@ -170,6 +182,7 @@ jobs:
             echo "The mirror's latest.json does not declare $VERSION yet; its cache may be stale." >&2
             exit 1
           fi
-          for url in $(jq -r '.platforms[].url' <<< "$manifest"); do
+          for url in $(jq -r '.platforms[].url' <<< "$manifest") \
+            $(awk -v base="$BASE_URL/v$VERSION/" '{ print base $2 }' core-sums.txt); do
             curl --fail --silent --show-error --head --retry 5 --retry-all-errors "$url" > /dev/null
           done

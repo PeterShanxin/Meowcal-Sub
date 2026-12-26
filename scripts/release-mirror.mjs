@@ -8,7 +8,8 @@
 //
 // This script owns the three decisions the mirror workflow must not get
 // wrong, as pure functions it can test:
-//   - which release files are mirrored, and their checksums;
+//   - which release files are mirrored, with the Core archives that the release
+//     pins, and their checksums;
 //   - the mirror's latest.json: GitHub's own manifest, with each installer URL
 //     moved to the mirror. The signatures are GitHub's, unchanged, so the
 //     updater still verifies every package against the release key;
@@ -17,6 +18,7 @@
 // Usage (each prints to stdout or writes --output):
 //   node scripts/release-mirror.mjs assets   --version 0.16.0
 //   node scripts/release-mirror.mjs sums     --version 0.16.0 --input SHA256SUMS.txt --output out
+//   node scripts/release-mirror.mjs core     --input meowcal-core.lock.json --output out
 //   node scripts/release-mirror.mjs manifest --version 0.16.0 --repo owner/name \
 //                                            --input latest.json --output out
 //   node scripts/release-mirror.mjs prune    --keep 3 --current 0.16.0 < version-list
@@ -69,6 +71,22 @@ export function mirroredChecksums(sumsText, version) {
     throw new Error(`SHA256SUMS.txt has no checksum for ${missing.join(", ")}.`);
   }
   return [...wanted].map((name) => `${found.get(name)}  ${name}`).join("\n") + "\n";
+}
+
+/**
+ * The Core archives that a release pins, as checksum lines. The app's own repair
+ * downloads them when its copy of Core is missing or damaged.
+ */
+export function mirroredCoreChecksums(lock) {
+  return Object.keys(UPDATER_PLATFORMS)
+    .map((architecture) => {
+      const { asset, sha256 } = lock.architectures?.[architecture] ?? {};
+      if (asset !== `meowcal-core-v${lock.coreVersion}-windows-${architecture}.zip`)
+        throw new Error(`The Core lock has no ${architecture} archive.`);
+      if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error(`${asset} has no SHA-256.`);
+      return `${sha256}  ${asset}\n`;
+    })
+    .join("");
 }
 
 /**
@@ -165,6 +183,11 @@ async function main() {
         mirroredChecksums(await readFile(options.input, "utf8"), options.version),
         options.output,
       );
+    case "core":
+      return emit(
+        mirroredCoreChecksums(JSON.parse(await readFile(options.input, "utf8"))),
+        options.output,
+      );
     case "manifest": {
       const manifest = JSON.parse(await readFile(options.input, "utf8"));
       const mirrored = mirrorUpdaterManifest(manifest, {
@@ -186,7 +209,7 @@ async function main() {
       return emit(`base_url=${MIRROR_BASE_URL}\nkey_prefix=${MIRROR_KEY_PREFIX}\n`, options.output);
     default:
       throw new Error(
-        `Unknown command '${command}'. Use assets, sums, manifest, prune or location.`,
+        `Unknown command '${command}'. Use assets, sums, core, manifest, prune or location.`,
       );
   }
 }

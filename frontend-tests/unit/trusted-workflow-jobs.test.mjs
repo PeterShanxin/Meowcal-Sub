@@ -657,7 +657,11 @@ describe("release mirror", () => {
   it("mirrors only published stable releases and verifies every byte before upload", () => {
     expect(contents).toMatch(/release:\s*\n\s*types: \[published\]/);
     expect(contents).toContain("!github.event.release.prerelease");
-    expect(contents).toContain("sha256sum --check --strict");
+    for (const sums of ["../mirror-sums.txt", "../core-sums.txt"]) {
+      const check = contents.indexOf(`sha256sum --check --strict ${sums}`);
+      expect(check, sums).toBeGreaterThan(-1);
+      expect(check, sums).toBeLessThan(contents.indexOf('"$root/v$VERSION/"'));
+    }
     expect(contents).not.toContain("secrets: inherit");
     expectNoForbiddenSecrets(contents, "mirror-release.yml");
   });

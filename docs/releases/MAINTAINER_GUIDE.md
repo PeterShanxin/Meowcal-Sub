@@ -112,7 +112,8 @@ before a production draft or publish its ZIPs in place of production assets.
   R2 mirror served at `https://dl.shanxin.dev/meowcal-sub/` for users who
   cannot reach GitHub reliably. It downloads the setup EXE, MSI, and portable
   ZIP for both architectures, checks them against the release's
-  `SHA256SUMS.txt`, uploads them under `v<version>/`, and, only when the
+  `SHA256SUMS.txt`, adds the Core archives that the release pins, checked
+  against its Core lock, uploads them under `v<version>/`, and, only when the
   release is GitHub's latest, uploads a `latest.json` rewritten by
   `scripts/release-mirror.mjs` to point at the mirror. Signatures are unchanged.
   It keeps the three newest versions. The job stays inert until the repository
