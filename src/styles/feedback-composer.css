@@ -319,6 +319,10 @@ dialog.feedback-confirm {
   padding: 0;
   border: 0;
 }
+/* Take back the margin of the line above, which now ends the body. */
+.feedback-confirm-body .feedback-confirm-status:is(:empty, :has(> .sr-only)):last-child {
+  margin-top: -10px;
+}
 .feedback-confirm-body .feedback-confirm-status.failed {
   color: var(--danger);
 }

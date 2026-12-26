@@ -1033,8 +1033,16 @@ test("Escape leaves a post in the background", async ({ page }) => {
   await start(page, ["HOLD"]);
   await compose(page);
   await postButton(page).click();
+  // The empty status line must not add space below the last line.
+  const body = confirm(page).locator(".feedback-confirm-body");
+  const spaceBelow = () =>
+    body.evaluate(
+      (el) => el.getBoundingClientRect().bottom - el.children[0].getBoundingClientRect().bottom,
+    );
+  await expect.poll(spaceBelow).toBeCloseTo(18, 0);
   await confirm(page).getByRole("button", { name: "Post", exact: true }).click();
   await expect.poll(() => sentCount(page)).toBe(1);
+  expect(await spaceBelow()).toBeCloseTo(18, 0);
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   await expect(page.getByRole("button", { name: "Feedback", exact: true })).toBeFocused();
