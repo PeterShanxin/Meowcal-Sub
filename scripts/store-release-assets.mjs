@@ -113,18 +113,35 @@ function sectionBullets(notes, heading) {
   );
 }
 
-export function storeReleaseNotes(notes, tag) {
+function storeNoteVariants(notes, tag) {
   const fixes = sectionBullets(notes, /^## Fixes and improvements\s*$/m);
   requireCondition(fixes.length > 0, "store_release_notes_missing");
   const bullets = [...sectionBullets(notes, /^## (?:✨ )?Highlights\s*$/mu), ...fixes];
+  const link = String.raw`\[#\d+\]\(https://github\.com/[^/\s]+/[^/\s]+/(?:issues|pull)/\d+\)`;
+  const links = `${link}(?:,? ${link})*`;
+  // Older notes put the references in parentheses before the final period.
+  const references = new RegExp(String.raw` (?:${links}|\(${links}\))(?=\.?$)`);
+  const summary = fitStoreNotes(
+    bullets.map((bullet) => bullet.replace(references, "")),
+    tag,
+  );
+  requireCondition(summary, "store_release_notes_too_long");
+  // Recovery must reproduce the old cutoff, including the space taken by links.
+  return { notes: summary, legacyNotes: fitStoreNotes(bullets, tag) };
+}
+
+export function storeReleaseNotes(notes, tag) {
+  return storeNoteVariants(notes, tag).notes;
+}
+
+function fitStoreNotes(bullets, tag) {
   const footer = `Full release notes: https://github.com/${REPO}/releases/tag/${tag}`;
   let summary = `Meowcal Sub ${tag} highlights:\n`;
   for (const bullet of bullets) {
     if (`${summary}${bullet}\n\n${footer}`.length > STORE_RELEASE_NOTES_LIMIT) break;
     summary += `${bullet}\n`;
   }
-  requireCondition(summary.includes("\n- "), "store_release_notes_too_long");
-  return `${summary}\n${footer}`;
+  return summary.includes("\n- ") ? `${summary}\n${footer}` : undefined;
 }
 
 export function assertPackageChecksums(release, files) {
@@ -236,5 +253,5 @@ export async function prepareRelease(client, tag, commit, directory, inspector) 
     await writeFile(path.join(directory, name), source.icons[index], { flag: "wx" });
   }
   await inspector(directory, release.storeVersion);
-  return { ...release, notes: storeReleaseNotes(source.notes, tag), commit };
+  return { ...release, ...storeNoteVariants(source.notes, tag), commit };
 }

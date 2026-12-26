@@ -133,7 +133,7 @@ test("alerts about moved subtitles step aside for automatic finding", async ({ p
 for (const side of ["source", "target", "swap"]) {
   test(side + " explains the language lock", async ({ page }) => {
     await show(page, null, { running: true });
-    await explained(page.locator(".language-" + side), /language pair on the translation island/);
+    await explained(page.locator(".language-" + side), /on the translation island, or stop/);
   });
 }
 
@@ -161,4 +161,11 @@ test("the reader offer explains a pending download", async ({ page }) => {
     page.getByRole("button", { name: /Install reader/ }),
     /Downloading subtitle reader/,
   );
+});
+
+test("a running download still explains the engine page after a page change", async ({ page }) => {
+  await show(page, null, { busy: "saving", notice: "Downloading subtitle reader…" });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Engine", exact: true }).click();
+  await explained(page.locator(".engine-test"), /Downloading subtitle reader/);
 });

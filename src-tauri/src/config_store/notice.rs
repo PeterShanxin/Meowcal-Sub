@@ -1,6 +1,7 @@
 //! What Home says when this run did not read its settings the usual way (#70).
 
 use super::{backup_path, quarantine_path, Recovery};
+use crate::app_profile::AppProfile;
 use crate::sync_utils::lock_or_recover;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -27,6 +28,8 @@ pub struct RecoveryNotice {
     pub backup_saved_at_ms: Option<u64>,
     /// The damaged settings file, if it is still there.
     pub damaged_file: Option<PathBuf>,
+    /// Whether Home can offer to reopen the app, or only to quit it.
+    pub can_restart: bool,
 }
 
 impl RecoveryNotice {
@@ -57,6 +60,7 @@ impl RecoveryNotice {
             kind,
             backup_saved_at_ms,
             damaged_file,
+            can_restart: AppProfile::current().can_restart(),
         })
     }
 }

@@ -333,6 +333,18 @@ export function submissionStatus(status) {
   return status;
 }
 
+function matchesReleaseNotes(submission, release) {
+  const listings = Object.values(submission.listings ?? {});
+  return (
+    listings.length > 0 &&
+    [release.notes, release.legacyNotes].some(
+      (notes) =>
+        typeof notes === "string" &&
+        listings.every((listing) => listing.baseListing?.releaseNotes === notes),
+    )
+  );
+}
+
 export async function submitRelease(client, release, bundle, onCreated = () => {}) {
   await client.authenticate();
   const app = await client.getApp();
@@ -344,10 +356,7 @@ export async function submitRelease(client, release, bundle, onCreated = () => {
     );
     requireCondition(
       pending.targetPublishMode === "Immediate" &&
-        Object.values(pending.listings ?? {}).length > 0 &&
-        Object.values(pending.listings).every(
-          (listing) => listing.baseListing?.releaseNotes === release.notes,
-        ) &&
+        matchesReleaseNotes(pending, release) &&
         files.every((name) => pending.applicationPackages?.some((pkg) => pkg.fileName === name)),
       "existing_submission_protected",
     );
@@ -364,11 +373,7 @@ export async function submitRelease(client, release, bundle, onCreated = () => {
         published.applicationPackages.some(
           (pkg) => pkg.fileName === `MeowcalSub-${release.storeVersion}-${arch}-Release.msix`,
         ),
-      ) &&
-        Object.values(published.listings ?? {}).length > 0 &&
-        Object.values(published.listings).every(
-          (listing) => listing.baseListing?.releaseNotes === release.notes,
-        ),
+      ) && matchesReleaseNotes(published, release),
       "store_version_not_increasing",
     );
     return { submissionId: published.id, status: "Published", reused: true };

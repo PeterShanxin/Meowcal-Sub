@@ -310,8 +310,10 @@ seen several different lines at another place, it marks the corners of that plac
 and asks **Did the subtitles move?** (**Subtitles found elsewhere** if your area
 never read one). Your area keeps its full frame. Choose **Use this place** at the
 new place to take your area there. On the island, **Redraw** lets you draw it
-yourself and **×** leaves it. Nothing changes until you choose. A paused video and
-a scene without dialogue bring no question. To turn this off, use **Settings →
+yourself and **×** leaves your area as it is; that place is not offered again in this
+session. Nothing changes until you choose. If your area reads a subtitle first, the
+question goes away and can come back after another minute without one. A paused video
+and a scene without dialogue bring no question. To turn this off, use **Settings →
 Translation → Finding subtitles → Moved subtitle alerts**.
 
 **Unreleased · pausing a video.** Once a found area has shown two different
@@ -460,7 +462,8 @@ startup, Home says so once, with the date of the copy it uses:
 - A file that cannot be opened, for example because another program is using it:
   the file stays unchanged and this run saves no settings. Choose **Reopen
   Meowcal** to try again. The Microsoft Store and portable versions show **Quit
-  Meowcal** instead; open the app again yourself.
+  Meowcal** instead; open the app again yourself. If you change a setting in such
+  a run, the message has the same button instead of **Retry save**.
 - A damaged file and no usable copy: the app starts with its default settings.
   **Set up again** opens Setup.
 
@@ -472,7 +475,7 @@ languages, subtitle style, and other preferences before editing.
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | **Appearance → Theme**                                                         | **Follow system**, **Midnight** (default), **Porcelain**, **Aurora**, or **Cinema**. Colours the main window, dialogs, and the translation island; subtitle plates keep their own style (upcoming release).                                                                                                                                                                                                                                                                                                                                                                                                                                    | Pick what suits the room. **Follow system** switches between Porcelain and Midnight with Windows.        |
 | **Appearance → Reduce motion**                                                 | Replaces springs, slides, and fades with instant changes. In the upcoming release, the area selector skips the exit animation when you confirm or cancel. The Windows reduce-motion setting has the same effect.                                                                                                                                                                                                                                                                                                                                                                                                                               | Turn it on if movement distracts you.                                                                    |
-| **Translation → Finding subtitles → Find subtitles automatically**             | Beta, off by default. Turn it on and **Start translation** finds subtitles on the whole screen. Off: you draw the area with **Select subtitle area**. **Stop finding at this many areas** (1 to 6 or **No limit**, 2 by default) stops it adding areas once the session has that many, counting the ones you drew. **See what's new** reopens the introduction. Upcoming release.                                                                                                                                                                                                                                                              | Turn it on to let Meowcal Sub find subtitles; leave it off to translate one area you choose.             |
+| **Translation → Finding subtitles → Find subtitles automatically**             | Beta, off by default. Turn it on and **Start translation** finds subtitles on the whole screen. Off: you draw the area with **Select subtitle area**. **Stop finding at this many areas** (1 to 6 or **No limit**, 2 by default) stops it adding areas once the session has that many, counting the ones you drew. **See how it works** reopens the introduction. Upcoming release.                                                                                                                                                                                                                                                              | Turn it on to let Meowcal Sub find subtitles; leave it off to translate one area you choose.             |
 | **Subtitle style → Subtitle position**                                         | **Where subtitles first appear**: below the area (default), above it, or over it. Upcoming release.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Choose **Over the subtitle area** to hide the original subtitles.                                        |
 | **Translate any text**                                                         | Translates readable text such as pages, menus, and games, not only subtitle-shaped lines. Off by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Turn it on for slides or apps. For video, keep it off.                                                   |
 | **Keep names consistent**                                                      | For Chinese and English subtitles. In the upcoming release, Meowcal Sub notes names of people, places and things as they appear, translates each name once, and passes that translation along with later lines, so a name stays spelled the same way for the session. The list stays on your PC and is cleared when translation stops. On by default, including for settings that turned it off while it was greyed out. In the current release the switch is greyed out.                                                                                                                                                                      | Turn it off if a name keeps coming out wrong.                                                            |
@@ -493,6 +496,8 @@ languages, subtitle style, and other preferences before editing.
 | it or remove an installed pack. Dismissing a recommendation on Home keeps the  |
 | pack available here. **Check & Repair** lists damaged packs separately from    |
 | the active reader. Choose **Download needed files** to replace missing files.  |
+
+**Unreleased.** If the app’s own engine program is missing or damaged, for example after an interrupted update or because security software removed it, **Check & Repair** downloads that program again (about 130 MB on x64, 70 MB on ARM64) and continues with the check. Settings and models stay, and the app does not need a restart. If the app cannot change its installation folder, as with the `.msi` package, the window opens the download page instead. Run the `.exe` installer from there. It removes the `.msi` installation first, so choose **Yes** when Windows asks whether to uninstall. Your settings and models stay. Running the same `.msi` again only offers to remove the app.
 
 The check shows the current operation and elapsed time. Model verification and downloads show measured progress. If Automatic needs calibration, the panel shows which option it is testing. On compatible PCs, **Install acceleration** is available here even if you skipped the earlier offer. The button shows the download size. [View the desktop workflow](evidence/2026-12-check-repair/README.md).
 
@@ -621,8 +626,10 @@ island shows **Translation engine is recovering…** until the engine recovers o
   names in the credits, can be translated. Remove an area that picks up other text
   with **×**, or narrow it.
 - **Unreleased · watermark beside the subtitles.** A watermark, sign or speaker
-  name that stays put on the same row while the lines beside it change is left out
-  after the first few lines, and those lines keep being translated.
+  name that stays put for about 20 seconds while at least four different lines
+  come and go beside it is left out from then on. Until then it is translated with
+  them, so that no line is lost. A line that names a channel is translated like
+  any other.
 
 ## When something does not look right
 

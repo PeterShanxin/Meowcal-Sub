@@ -3,8 +3,7 @@
 //! With automatic finding off the screen is not scanned. An area that has read
 //! nothing new for a minute is the exception: while the film plays, the same
 //! scan looks for the place where lines now follow one another. Finding it
-//! changes nothing by itself. The island offers the place once and the user
-//! decides.
+//! changes nothing by itself. The island offers the place and the user decides.
 
 use crate::capture_area_commands::AreaSuggestion;
 use crate::capture_areas::{overlap, AreaId, AreaSet, SAME_SPOT};
@@ -21,6 +20,9 @@ const LINES: u32 = 3;
 /// A place with subtitles shows itself within this long. After that this part
 /// of the film more likely has none, and the scan slows down.
 const EAGER_FOR: Duration = Duration::from_secs(60);
+/// One stray line in the area takes the offer away before the user can answer.
+/// After this many offers of a place, no answer is an answer.
+const OFFERS: usize = 3;
 
 /// The user's only area, when it has read nothing new for a while.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,8 +44,8 @@ pub(crate) struct Seek {
     /// The lines each place has shown since the search began.
     places: HashMap<u64, (Recent, u32)>,
     asked: bool,
-    /// Places the user has been offered. Each is offered once until the user
-    /// moves the area.
+    /// The places offered since the user last moved the area. A place that the
+    /// user refused is kept in `AreaSet`.
     offered: Vec<CaptureRegion>,
 }
 
@@ -109,7 +111,9 @@ impl Seek {
                 || self
                     .offered
                     .iter()
-                    .any(|earlier| overlap(*earlier, region) >= SAME_SPOT)
+                    .filter(|earlier| overlap(**earlier, region) >= SAME_SPOT)
+                    .count()
+                    >= OFFERS
             {
                 continue;
             }

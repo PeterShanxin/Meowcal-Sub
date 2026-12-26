@@ -359,9 +359,7 @@ export class Desktop {
       await this.giveKeyboard("overlay");
       const overlay = this.pages.get("overlay");
       await overlay.bringToFront();
-      await overlay.evaluate(() =>
-        globalThis.nativeEvent("translation-shortcut-invoked", "select"),
-      );
+      await overlay.evaluate(() => globalThis.nativeEvent("translation-shortcut-invoked", "focus"));
       return;
     }
     await this.pages.get("main").evaluate((focused) => {

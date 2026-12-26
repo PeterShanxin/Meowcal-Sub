@@ -183,11 +183,7 @@ impl Lane {
             tick.started,
             tick.captured_at,
         );
-        let mut text = if result.is_empty() {
-            observed_text.clone()
-        } else {
-            result.text.trim().to_string()
-        };
+        let mut text = cue_text(&result, &self.band_filter, &observed_text);
         // The scan read the line this area was found by in full, so it is
         // translated at once: by the time the area has read it twice for
         // itself, a short line has left the screen. The area's own reads of
@@ -214,7 +210,7 @@ impl Lane {
             && self
                 .script
                 .as_deref()
-                .is_some_and(|script| !crate::ocr::scout::written_in(script, &text));
+                .is_some_and(|script| is_stray(script, &text));
         let readable = (told || !result.is_empty()) && rejection.is_none() && !stray;
         let admitted = self.translator.observe(
             Frame {
@@ -283,6 +279,24 @@ impl Lane {
         }
         observed
     }
+}
+
+/// The text a reading is known by. When nothing in it may be translated, what
+/// it showed still tells whether the line on screen is there. A sign was left
+/// out of the cue, so it is left out here too.
+fn cue_text(kept: &OcrResult, filter: &BandFilter, observed: &str) -> String {
+    if kept.is_empty() {
+        filter.still_there().unwrap_or(observed).to_string()
+    } else {
+        kept.text.trim().to_string()
+    }
+}
+
+/// Whether text is a misread of the picture and no line in `script`. A name such
+/// as HBO is written in Latin letters in any language, and may be a whole line.
+fn is_stray(script: &str, text: &str) -> bool {
+    let latin = text.chars().filter(char::is_ascii_alphabetic).count();
+    latin < 2 && !crate::ocr::scout::written_in(script, text)
 }
 
 pub(crate) struct Observed {
@@ -371,3 +385,7 @@ fn directx_layout(mut crops: impl ExactSizeIterator<Item = CaptureRegion>) -> bo
 #[cfg(test)]
 #[path = "capture_lane_layout_tests.rs"]
 mod layout_tests;
+
+#[cfg(test)]
+#[path = "capture_lane/standing_tests.rs"]
+mod standing_tests;

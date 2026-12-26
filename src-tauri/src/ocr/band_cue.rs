@@ -1,10 +1,16 @@
 //! Content identity for one spatial band. Geometry never identifies a cue.
 
+use super::band_standing::alike;
+
 /// A held reading may stop being admitted, without banning its screen position.
 pub(super) const STATIC_MS: u64 = (60_000.0 / super::band_verdict::MIN_CUE_RATE_PER_MINUTE) as u64;
-/// Preserve a long-established static identity across OCR dropouts without
-/// suppressing an ordinary subtitle that reappears after a blank.
-const PERSISTENT_STATIC_MS: u64 = 2 * STATIC_MS;
+/// Text counts as a sign or a watermark, and not as a line of dialogue that
+/// stays long, once it has stood this long while this many different lines came
+/// and went beside it. A paused film passes the first test and never the second.
+/// Below either, it is treated as dialogue: translating a watermark costs less
+/// than losing a line.
+pub(super) const STANDING_MS: u64 = 20_000;
+pub(super) const LINES_OUTLASTED: usize = 4;
 
 #[derive(Debug, Default)]
 pub(super) struct Cue {
@@ -17,7 +23,14 @@ pub(super) struct Cue {
     last_at: Option<u64>,
     last_text: String,
     absent: bool,
+    /// Different lines confirmed on other rows while this one stood.
+    outlasted: Vec<String>,
+    /// Text that outlasted enough dialogue. It keeps its identity across OCR
+    /// dropouts, while an ordinary line that returns is a new showing.
     static_anchor: bool,
+    /// It stayed while another row changed, so it was translated along with
+    /// that row and has to be until it leaves.
+    pub(super) joined: bool,
     pub(super) id: u64,
     pub(super) confirmed: bool,
     pub(super) changed: bool,
@@ -70,6 +83,8 @@ impl Cue {
             self.id += 1;
             self.absent = false;
             self.static_anchor = false;
+            self.outlasted.clear();
+            self.joined = false;
             self.confirmed = true;
             self.changed = true;
         } else {
@@ -83,18 +98,40 @@ impl Cue {
             }
         }
         self.static_anchor |= self.confirmed
-            && self.observed_ms.saturating_sub(self.started_observed_ms) >= PERSISTENT_STATIC_MS;
+            && self.outlasted.len() >= LINES_OUTLASTED
+            && self.observed_ms.saturating_sub(self.started_observed_ms) >= STANDING_MS;
         self.last_text = text;
         self.last_at = Some(at_ms);
     }
 
     pub(super) fn missing(&mut self) {
         self.absent = true;
+        self.joined = false;
         self.pending.clear();
         self.confirmed = false;
         self.changed = false;
         self.last_at = None;
         self.last_text.clear();
+    }
+
+    /// Take in a line that was just confirmed on another row.
+    pub(super) fn outlast(&mut self, line: &str) {
+        if self.confirmed
+            && self.outlasted.len() < LINES_OUTLASTED
+            && line.chars().any(char::is_alphabetic)
+            && !self.outlasted.iter().any(|other| alike(other, line))
+        {
+            self.outlasted.push(line.to_owned());
+        }
+    }
+
+    pub(super) fn text(&self) -> &str {
+        &self.anchor
+    }
+
+    /// Whether this is known to be a sign or a watermark.
+    pub(super) fn is_standing(&self) -> bool {
+        self.static_anchor
     }
 
     pub(super) fn verdict(&self) -> super::band_verdict::Verdict {

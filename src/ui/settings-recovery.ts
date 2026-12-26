@@ -4,7 +4,12 @@ import "../styles/settings-recovery.css";
 import type { UiSnapshot } from "./contracts";
 import { errorMessage } from "./error-copy";
 import { icon } from "./icons";
-import { DISMISSED_KEY, pendingSettingsRecovery, recoveryText } from "./settings-recovery-state";
+import {
+  DISMISSED_KEY,
+  pendingSettingsRecovery,
+  recoveryText,
+  reopenAction,
+} from "./settings-recovery-state";
 
 /** Says once on Home that the settings were recovered. `onClose` repaints the page. */
 export function renderSettingsRecovery(
@@ -20,7 +25,7 @@ export function renderSettingsRecovery(
     document.querySelector<HTMLElement>("#home-title")?.focus();
     onClose();
   };
-  const updates = window.TauriBridge.updates;
+  const reopen = reopenAction(recovery);
   const button = (label: string, action: () => Promise<unknown>) =>
     html`<button
       type="button"
@@ -34,14 +39,7 @@ export function renderSettingsRecovery(
     <div>
       <p>${recoveryText(recovery)}</p>
       <div class="settings-recovery-actions">
-        ${
-          recovery.kind !== "inUse"
-            ? nothing
-            : updates
-              ? button(t("Reopen Meowcal"), () => updates.restart())
-              : // Store and portable copies cannot restart themselves.
-                button(t("Quit Meowcal"), () => window.TauriBridge.invoke("quit_initial_setup"))
-        }
+        ${reopen ? button(reopen.label, reopen.run) : nothing}
         ${
           recovery.kind === "defaults"
             ? button(t("Set up again"), () =>

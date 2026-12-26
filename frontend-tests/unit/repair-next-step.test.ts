@@ -47,7 +47,7 @@ describe("what to do after a repair that failed", () => {
     [
       "the chosen reader cannot read the language",
       ["readerUnavailable"],
-      "所选识别器不支持此语言。请在“设置 > 引擎”中将运行方案设为“自动”。",
+      "所选识别器不支持此语言。请在“设置 > 翻译”中将运行方案设为“自动”。",
       "check",
     ],
     [
@@ -71,11 +71,48 @@ describe("what to do after a repair that failed", () => {
     [
       "an antivirus removed Core while the app was open",
       ["CORE_START_FAILED: The system cannot find the file specified. (os error 2)"],
+      "安全软件移除了翻译引擎。请在安全软件中允许，然后重试。",
+      "check",
+    ],
+    [
+      "an antivirus took the replacement away",
+      ["CORE_PROGRAM_REMOVED: Operation did not complete successfully (os error 225)"],
+      "安全软件移除了翻译引擎。请在安全软件中允许，然后重试。",
+      "check",
+    ],
+    [
+      "neither source has the replacement",
+      [
+        "ENGINE_DOWNLOAD_STREAM: Runtime from dl.shanxin.dev: stopped at 0 bytes; ENGINE_DOWNLOAD_HTTP: Runtime from github.com: 503",
+      ],
+      "无法从 dl.shanxin.dev 和 github.com 下载，请检查网络后重试。",
+      "download",
+    ],
+    [
+      "a library beside Core is missing",
+      ["CORE_STDOUT_EOF: Core exited (exit code: 0xc0000135)"],
       "妙影的文件缺失或已被修改，请重新安装应用。",
       "never",
     ],
   ])("%s", (_name, details, text, retry) => {
     expect(repairStep(failed(...details))).toMatchObject({ text, retry });
+  });
+
+  it("leads to the place that can repair what the app may not change", () => {
+    expect(repairStep(failed("CORE_PROGRAM_READ_ONLY: denied (os error 5)"))).toEqual({
+      code: "CORE_PROGRAM_READ_ONLY",
+      text: "安装目录无法修改。请用 .exe 安装包重新安装，设置和模型会保留。",
+      retry: "never",
+      open: "download",
+    });
+    expect(repairStep(failed("CORE_PROGRAM_PACKAGED: missing"))).toEqual({
+      code: "CORE_PROGRAM_PACKAGED",
+      text: "应用文件由 Windows 管理，请在 Windows 设置中修复。",
+      retry: "never",
+      open: "windowsSettings",
+    });
+    expect(repairStep(failed("CORE_NOT_REGISTERED")).open).toBe("download");
+    expect(repairStep(failed(closed)).open).toBeUndefined();
   });
 
   it("follows the part that translation needs first, unless the app’s own files are gone", () => {

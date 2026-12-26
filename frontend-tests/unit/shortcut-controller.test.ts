@@ -122,6 +122,8 @@ describe("global shortcut routing", () => {
     app.snapshot.running = true;
     app.trigger("select");
     app.trigger("unrelated");
+    app.snapshot.running = false;
+    app.trigger("focus");
     expect(app.start).not.toHaveBeenCalled();
   });
 

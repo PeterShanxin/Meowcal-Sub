@@ -49,7 +49,7 @@ it("uses the native display context, including a cleared area on another screen"
     region: null,
     lastAreas: true,
     captureBorder: true,
-    settingsRecovery: { kind: "inUse", backupSavedAtMs: null, damagedFile: null },
+    settingsRecovery: { kind: "inUse", backupSavedAtMs: null, damagedFile: null, canRestart: true },
   };
   invoke.mockResolvedValue(reported);
   expect(await controller.read()).toEqual(reported);

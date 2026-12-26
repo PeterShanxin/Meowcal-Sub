@@ -20,14 +20,15 @@ the subtitle: it has stood unchanged for six seconds, as a watermark does, or it
 has no words in the source language's script. Lines the two reads share are kept
 once.
 
-In subtitle mode the app keeps up to two built-in PP-OCRv6 readings.
-Their pixels share a 2 MiB budget. Reuse requires identical dimensions and
-BGRA bytes, the same live reader and thread count, and less than one second
-since the request began. A hit does not extend the deadline. Changing the
-area, retrying capture, OCR failure and stopping clear both readings. Each
-observation still goes through subtitle tracking and translation policy.
-Recognition packs, Windows OCR, **Translate any text**, verbose logging
-and reader evaluation always use the normal recognition path.
+In subtitle mode the app keeps up to two built-in PP-OCRv6 readings per area.
+Two readings share a 2 MiB pixel budget; a larger picture, up to 8 MiB, is kept
+alone. Reuse requires identical dimensions and BGRA bytes, the same live reader
+and thread count, and less than one second since the request began. A hit does
+not extend the deadline. Changing the area, retrying capture, OCR failure and
+stopping clear both readings. Each observation still goes through subtitle
+tracking and translation policy. Recognition packs, Windows OCR, **Translate
+any text**, verbose logging and reader evaluation always use the normal
+recognition path.
 
 ## Runtime shape
 
@@ -85,7 +86,7 @@ error, and text from `src/ui/setup-failure.ts`. The rest of the error appears
 only in the copied diagnostics. A failed engine check marks the translation
 engine, and the downloaded model stays done. If that check finds damaged engine
 files, **Try again** installs them again. When Core cannot run from the app's
-own files, setup says to reinstall the app and shows the code.
+own files, setup offers **Repair**, which replaces them as Check & Repair does.
 Setup groups missing readers from the source catalog by pack ID. It initially
 selects only the pack needed by the chosen subtitle language. Explicit choices
 override this default. Install freezes the list and downloads one pack at a
@@ -182,7 +183,8 @@ other packs be installed or removed while OCR is running.
 Settings and Home share one pack operation. The app reports progress on
 `recognition-pack` and releases the dedicated Core process after completion
 or cancellation. Check & Repair checks the active reader after Core checks
-the packs and preserves both findings. A download requires explicit consent.
+the packs and preserves both findings. A pack or model download requires explicit
+consent.
 After a failure, `repair-next-step.ts` turns the first known cause into the
 user's next step; it shares the texts of Setup's failures.
 [Pack storage and API](../core/README.md#recognition-pack-storage-and-repair)
@@ -478,8 +480,13 @@ and exports them behind its own credential. See the
 A start that could not read `config.json` uses the backup, or defaults without
 one. `config_store/notice.rs` keeps what happened for that run, and
 `get_display_context` hands it to Home as `settingsRecovery`. A normal start and
-a first run report `null`. While a settings file exists that could not be read
+a first run report `null`. `canRestart` is false in the Store and portable
+builds: they leave the process plugin out, but Tauri still injects its page
+script, so the page cannot tell. While a settings file exists that could not be read
 and nothing stands in for it, the session saves nothing (`Provenance::Undecided`).
+A session on the backup of a file it could not open saves nothing either once that
+file can be read again. In both cases a failed save on Home offers to reopen the app
+instead of **Retry save**, and can be dismissed.
 
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
@@ -594,7 +601,7 @@ identifiers and storage locations remain independent of the display name.
 | Engine runtime               | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/local_engine.rs` (compatibility façade)                                                                                                | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                                             |
 | Compatibility downloads      | `legacy_translate_locally.rs`                                                                                                                                                                                                                  | Kept outside normal-mode adapters; legacy/developer compatibility only                                                                                                                                           |
 | Overlay and selector windows | `overlay/`, `selector_window.rs`, `area_selection.rs`                                                                                                                                                                                          | Tauri owns the native windows; the frontend bridge carries selection and subtitle events.                                                                                                                        |
-| In-app update                | `update_check.rs`, `update_handoff.rs`, `update_download.rs`, `update_window_state.rs`, `ui/update-controller.ts`                                                                                                                                                 | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                                             |
+| In-app update                | `update_check.rs`, `update_handoff.rs`, `update_download.rs`, `update_window_state.rs`, `ui/update-controller.ts`                                                                                                                              | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                                             |
 | Main/setup UI                | Lit components and TypeScript controllers                                                                                                                                                                                                      | One reactive snapshot drives Home/setup/settings presentation; bridge adapters stay thin                                                                                                                         |
 | Overlay/selector geometry    | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle and toolbar placement), `selector-geometry.js` (selection rectangle, dim segments, persisted payload)                             | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                                           |
 | Overlay presentation state   | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                                                      | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                                                   |
@@ -603,6 +610,8 @@ identifiers and storage locations remain independent of the display name.
 | Overlay/selector UI          | `overlay.js`, `selector.js`, `capture-frames.ts`, `subtitle-plate*.ts`, `plate-placement.ts`, `area-layout.ts`, `island-suggestions.ts`                                                                                                        | DOM and interaction state on top of the geometry and state owners. Commands and events use `TauriBridge`. The adapters use native window and webview APIs for DPI, cursor position, focus, and background color. |
 
 Home and Settings run the same native repair dialog. The session control lock excludes capture startup while a check is running. The app initializes the recognizer selected for the current source language in the OCR process. The translation process checks repairable assets through Core's `checkRepair` method. The initial request uses local files. Downloads require a separate action on the reported findings. Setup continues to own first-install model consent.
+
+The app's own copy of Core is the exception, because no check can run without it. Before it asks Core anything, `core_program.rs` compares `resources/core` with the hashes compiled into the app. If a file is missing or different, it downloads the Core archive named in `config/meowcal-core.lock.json` with the limits of an app update, from GitHub and then from `dl.shanxin.dev/meowcal-sub/core/v<Core version>/`. It accepts only the archive with the pinned SHA-256. The files are unpacked into `resources/core/.repair` and renamed into place, which also works while an old Core still runs; the next start removes what was left there. The app then registers Core with the saved storage choice, so no restart is needed. The download starts only after 256 MiB could be reserved in that folder. A folder that this account cannot change is reported as `CORE_PROGRAM_READ_ONLY`, and the dialog and Setup open the download page. Its `.exe` installer removes an MSI installation first, whatever the version. The same MSI cannot repair itself: Tauri’s template sets `ARPNOREPAIR`, so its maintenance window offers only removal. In a Store package only Windows may change the files, so `CORE_PROGRAM_PACKAGED` opens the app's page in Windows Settings. A try that failed keeps what it downloaded until the app closes. If the new file is gone again at the final check, `CORE_PROGRAM_REMOVED` names security software.
 
 ## Shared contracts
 
@@ -650,14 +659,16 @@ Shared contracts have one owner before parallel decomposition begins:
   submit settings but cannot invent defaults, migrations, or readiness rules.
   Live read-modify-write saves hold the `AppState.config` lock through the
   durable write and publication, on blocking workers. The settings form, the
-  selected area and the last session's areas use `config_save::apply_live`: they
-  stay in effect for this run when the file cannot be written. `save_settings`
+  selected area, the last session's areas and a language change on the island use
+  `config_save::apply_live`: they stay in effect for this run when the file
+  cannot be written. `save_settings`
   then reports `SETTINGS_NOT_SAVED`, Home names the edits that are not in the
   file, and a start goes on. Other saves use `config_save::update_live`, which
   publishes only what was written. Every save writes the whole config, so Home
-  drops its reminder when the overlay reports `overlay-edit-saved` or a new
-  language pair. Capture state is published before releasing the lock so a
-  settings save reads the committed selection.
+  drops its reminder when the overlay reports `overlay-edit-saved` or a saved
+  language pair. After a pair that was not saved, Home saves the settings again, so
+  a second failure names the languages too. Capture state is published before
+  releasing the lock so a settings save reads the committed selection.
 - Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
   adds its `updates` surface in the main window. A command or event
@@ -871,7 +882,8 @@ Shared contracts have one owner before parallel decomposition begins:
   session ID and opens the exact recognizer before stopping capture. After the
   old task exits, it persists both languages under the config lock and announces
   `session-languages-changed` before starting a fresh capture loop on the same
-  monitor. The replacement uses the settings captured at Start, changing only
+  monitor. If the file cannot be written, the event says `saved: false` and the
+  translation goes on. The replacement uses the settings captured at Start, changing only
   its language pair. The picker only chooses languages; readers are installed in Settings.
   Update handoff and display queries wait for the lifecycle transition to finish.
   The new ID, translator, queue and context retire earlier lines. Core
@@ -993,7 +1005,7 @@ Shared contracts have one owner before parallel decomposition begins:
   removals. The overlay window gets both, and the island shows them
   through `island-suggestions.ts`, never a dialog. Each suggestion carries the
   session ID so a reused area ID cannot revive an old question. Accepting `repeatedDelete`
-  sends `ignoreSpot`.
+  sends `ignoreSpot`, and so does refusing `movedArea`.
   With several areas and finding off, `quietArea` also offers **Redraw**.
 - Subtitles that moved: with automatic finding off, the user's only area is
   never asked about. `capture_finder.rs` holds what a session does with a frame
@@ -1003,7 +1015,7 @@ Shared contracts have one owner before parallel decomposition begins:
   own windows, and tells a film that plays from one that is paused. The pointer,
   a clock and a player's controls change too little to count, and a cut or a
   covered screen says nothing. Only while the film plays does the ordinary scan
-  run for `capture_seek.rs`. It offers a place outside the area once, when
+  run for `capture_seek.rs`. It offers a place outside the area, when
   `LINES` different lines were read there, one was seen replacing another and
   they are set as subtitles are (`ocr/scout_area.rs`): around one middle and on
   one row, unlike a list of titles or credits that roll by:
@@ -1011,8 +1023,9 @@ Shared contracts have one owner before parallel decomposition begins:
   ever read a line. The area keeps its frame in view with the island beside it;
   `#area-proposal` marks the corners of the new place and holds the button that
   accepts it. It stays until the user answers, the area reads a subtitle again,
-  the area is edited or finding is turned on. A place that was offered is not
-  offered again until the area moves. `suggest_new_place` (default on, Settings →
+  the area is edited or finding is turned on. **×** sends `ignoreSpot`, so that
+  place is not offered again in the session. A place that got no answer is offered
+  up to `OFFERS` times (three) until the area moves. `suggest_new_place` (default on, Settings →
   Translation → Finding subtitles → Moved subtitle alerts) turns the looks, the
   scan and the offer off; the session reads it on every tick and takes an open
   offer back with `moved-area-withdrawn`.
@@ -1178,9 +1191,12 @@ Shared contracts have one owner before parallel decomposition begins:
   Shortcut events reuse the same Home selection and readiness controller but
   resolve and validate the display under the pointer, not the Home window.
   While a session runs, the saved-area shortcut invokes Home's stop action and
-  is ignored while stopping. While the overlay is visible, the hotkey
-  handler activates the overlay for Select and sends it
-  `translation-shortcut-invoked`. The island takes focus first, then the plates.
+  is ignored while stopping. While the overlay shows a preparation or a live
+  session, the hotkey handler activates the overlay for Select and sends it
+  `translation-shortcut-invoked` with `focus`. Home gets `select` instead when the
+  overlay is hidden, also during the cleanup after a lost display, and when it shows a
+  failed start, an ended session or the display notice. Both windows receive either
+  payload and ignore the other's. The island takes focus first, then the plates.
   Esc outside a panel or leaving the session emits `overlay-return-focus`.
   `overlay/keyboard.rs` restores the previous window only while the overlay
   remains foreground and the window still belongs to the same process and thread.
@@ -1203,20 +1219,25 @@ Shared contracts have one owner before parallel decomposition begins:
 `ocr/band_cue.rs` confirms text changes against a fixed content anchor.
 Band stability uses monotonic capture times, so uneven OCR completion cannot
 expire an otherwise consecutive pair of source images.
-Spatial scatter rejects wandering scene text; unchanging bands retain static
-watermark history. Scatter is judged over the last 15 seconds of a band, and
+Spatial scatter rejects wandering scene text. Scatter is judged over the last 15 seconds of a band, and
 over at least its last eight readings, while turnover keeps the 90-second
 window. Stray scene text read on the dialogue row stops muting it soon after
 the strays disappear, and scene text seen only now and then still scatters.
-`ocr/band_standing.rs` keeps a watermark or sign beside the dialogue out of the
-row's text. Such text stands when one spot beside it has held two different
-confirmed lines while it stayed. Text much smaller than the dialogue is left out
-by the reader while a line shows, so it need only be read alone between lines.
-Text the size of the dialogue has to be read for six seconds, and stops standing
-when three readings in a row lack it. Other words read twice in its place end it
-in either case. The row then holds its place if all of its text does or if the
+Text that stays is dialogue until it is proven to be a watermark or sign, and
+no rule looks at what it says. Proof is that it was read for 20 seconds in one
+place while at least four different lines came and went beside it. A paused or
+long line never has that, because nothing changes beside it; it stays part of
+the cue when another row changes, and is read again whenever it comes back.
+`ocr/band_standing.rs` applies this to text on the row of the dialogue. Text
+much smaller than the dialogue is left out by the reader while a line shows, so
+it is proven by three lines and four readings alone between them. Text the size
+of the dialogue stops standing when three readings in a row lack it. Other words
+read twice in its place end it in either case. `ocr/band_cue.rs` applies it to
+text on a row of its own. The row then holds its place if all of its text does or if the
 dialogue alone does, so standing text can no longer mute a line and never makes
 the scatter rule stricter.
+Standing text is also left out of a reading that is only compared with the
+active cue, so a line paused beside a sign keeps its translation.
 Confirmed dialogue is not rejected for changing rapidly or for changing a
 number. Two identical changed
 readings also release a static anchor after a pause; a single changed reading

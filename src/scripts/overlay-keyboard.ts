@@ -27,7 +27,8 @@ export function setupOverlayKeyboard(face: HTMLElement, reveal: () => void) {
   }
 
   function focusAction() {
-    const first = stops()[0];
+    // After a click the arrow keys are not meant to move a subtitle.
+    const first = stops().find((element) => active() || face.contains(element));
     if (first) first.focus({ preventScroll: true });
     else release();
   }
@@ -44,7 +45,8 @@ export function setupOverlayKeyboard(face: HTMLElement, reveal: () => void) {
   });
 
   function shortcut(action: unknown) {
-    if (action !== "select") return;
+    // The actions meant for Home arrive here too.
+    if (action !== "focus") return;
     body.setAttribute("data-overlay-keyboard", "");
     reveal();
     focusAction();

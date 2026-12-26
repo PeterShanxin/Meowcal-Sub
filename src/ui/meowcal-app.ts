@@ -6,7 +6,7 @@ import { AppController } from "./app-controller";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
 import { runMessageAction } from "./message-action";
-import { describeError } from "./error-copy";
+import { describeError, errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
@@ -14,6 +14,7 @@ import { dismissalKey } from "./recognition";
 import { toastMessage } from "./toast-message";
 import { FIND_SETTING_SELECTOR } from "./find-subtitles-settings";
 import { settingsActions } from "./settings-actions";
+import { reopenAction } from "./settings-recovery-state";
 import { renderAccelerationOffer } from "./acceleration-offer";
 import "./feature-tour";
 import type { FeatureTour } from "./feature-tour";
@@ -258,6 +259,11 @@ export class MeowcalApp extends LitElement {
     }
   }
 
+  private async keepSettings(reopen: ReturnType<typeof reopenAction>): Promise<void> {
+    if (!reopen) return this.controller.saveSettings();
+    await reopen.run().catch((error) => this.controller.publish({ error: errorMessage(error) }));
+  }
+
   private renderMessage() {
     const { error, settingsRead, settingsSave } = this.snapshot;
     if (!error && settingsRead === "error") {
@@ -277,6 +283,8 @@ export class MeowcalApp extends LitElement {
       </div>`;
     }
     const unsaved = !error && settingsSave.kind === "error";
+    // Every save of such a run fails, so another try would too.
+    const reopen = unsaved ? reopenAction(this.snapshot.settingsRecovery) : null;
     const message = toastMessage(this.snapshot);
     if (!message) return this.feedback?.renderOutcome() ?? nothing;
     // A notice published while work is still running describes that work.
@@ -294,9 +302,9 @@ export class MeowcalApp extends LitElement {
                 type="button"
                 class="secondary-button"
                 title=${settingsSave.kind === "error" ? describeError(settingsSave.message).text : nothing}
-                @click=${() => void this.controller.saveSettings()}
+                @click=${() => void this.keepSettings(reopen)}
               >
-                ${t("Retry save")}
+                ${reopen?.label ?? t("Retry save")}
               </button>`
             : nothing
         }
@@ -312,12 +320,12 @@ export class MeowcalApp extends LitElement {
             : nothing
         }
         ${
-          !unsaved
+          !unsaved || reopen
             ? html`<button
                 type="button"
                 class="toast-dismiss"
                 aria-label=${t("Dismiss")}
-                @click=${() => this.controller.dismissMessage()}
+                @click=${() => (reopen ? this.controller.publish({ settingsSave: { kind: "idle" } }) : this.controller.dismissMessage())}
               >
                 ${icon("close")}
               </button>`

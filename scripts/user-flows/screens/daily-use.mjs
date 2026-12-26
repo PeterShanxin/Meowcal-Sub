@@ -192,7 +192,7 @@ const fades = (app) => app.page.locator("#capture-frames.faded").waitFor();
 async function keyboardIsland(c) {
   const app = await watching(c);
   await fades(app);
-  await app.emit("translation-shortcut-invoked", "select");
+  await app.emit("translation-shortcut-invoked", "focus");
   await app.page.locator("#island-pair:focus").waitFor();
   return app;
 }

@@ -416,15 +416,29 @@
       "id": "repair-no-core",
       "stage": "repair",
       "title": {
-        "en": "The app’s own engine file is gone",
-        "zh": "应用自带的内核不见了"
+        "en": "Downloading the app’s own engine file",
+        "zh": "正在下载应用自带的内核"
       },
       "note": {
-        "en": "For example, an antivirus removed it. A check cannot bring it back, so the window says to install the app again and has no Try again.",
-        "zh": "比如被杀毒软件删了。检查无法恢复它，所以窗口提示重新安装，不再显示「重试」。"
+        "en": "An antivirus removed it, or an update left the old one. The check downloads it again without another question, because nothing works without it. Then it goes on with the other checks.",
+        "zh": "被杀毒软件删了，或者更新后留下了旧的。没有它什么都用不了，所以不再另外询问，直接重新下载，然后接着检查其他部分。"
       },
       "shot": "app",
-      "code": ["src-tauri/src/check_repair.rs", "src-tauri/src/core_client_config.rs"]
+      "code": ["src-tauri/src/core_program.rs", "src/ui/repair-progress.ts"]
+    },
+    {
+      "id": "repair-protected",
+      "stage": "repair",
+      "title": {
+        "en": "The app’s folder is protected",
+        "zh": "安装目录改不了"
+      },
+      "note": {
+        "en": "For example, the MSI package installed the app for all users. The window opens the download page. The installer keeps the settings and the model.",
+        "zh": "比如用 MSI 包装给了所有用户。窗口可以打开下载页面，重新安装会保留设置和模型。"
+      },
+      "shot": "app",
+      "code": ["src-tauri/src/core_program.rs", "src/ui/repair-next-step.ts"]
     },
     {
       "id": "home-again",
@@ -476,8 +490,8 @@
         "zh": "应用自带的内核不见了"
       },
       "note": {
-        "en": "The page is the same, but the two language fields show codes such as ja-JP and cannot be opened. No text says that the app must be installed again.",
-        "zh": "页面一样，只是两个语言框变成 ja-JP 这样的代码，也点不开。没有文字说明要重新安装妙影。"
+        "en": "The page is the same, but the two language fields show codes such as ja-JP and cannot be opened. Check & Repair brings the file back.",
+        "zh": "页面一样，只是两个语言框变成 ja-JP 这样的代码，也点不开。点「检查与修复」就能找回这个文件。"
       },
       "shot": "app",
       "code": ["src-tauri/src/core_client_config.rs", "src/ui/home-view.ts"]
@@ -1633,6 +1647,33 @@
     },
     {
       "from": "repair-no-core",
+      "to": "repair-fixed",
+      "kind": "link",
+      "when": {
+        "en": "The file is back and the other checks pass",
+        "zh": "文件找回来了，其他检查也通过"
+      }
+    },
+    {
+      "from": "repair-no-core",
+      "to": "repair-download-failed",
+      "kind": "link",
+      "when": {
+        "en": "Neither source answers",
+        "zh": "两个下载来源都连不上"
+      }
+    },
+    {
+      "from": "repair-no-core",
+      "to": "repair-protected",
+      "kind": "problem",
+      "when": {
+        "en": "This account cannot change the app’s folder",
+        "zh": "当前账户改不了安装目录"
+      }
+    },
+    {
+      "from": "repair-protected",
       "to": "home-no-core",
       "kind": "link",
       "when": {

@@ -145,7 +145,7 @@ flowchart TB
   pc_unsupported -->|"Clicks Cancel setup"| closed
   disk_full -->|"Clicks Try again"| engine
   disk_full -->|"Clicks Cancel setup"| closed
-  core_missing -->|"Clicks Try again"| welcome
+  core_missing -->|"Clicks Repair"| welcome
   core_missing -->|"Clicks Cancel"| closed
   engine_failed -->|"Clicks Try again"| all_done
   sample_failed -->|"Clicks Try again"| all_done
@@ -215,7 +215,7 @@ flowchart TB
 | `language-list` | Picking the original language | 选原字幕语言 | app | 22 languages. Search also matches Chinese names. |
 | `downloads` | What will be downloaded | 要下载什么 | app | Each row says what the download is for. Until the user agrees to the model terms, Install says so, and pressing it moves to the box to tick. |
 | `settings-unavailable` | Settings cannot be read | 读不到设置 | app | The only way on is Try again. Cancel closes the app. |
-| `core-missing` | An antivirus removed Core | 内核被杀毒软件删了 | app | Core also supplies the languages, so Setup finds this at once and tells the user to install the app again. Try again cannot bring the file back. |
+| `core-missing` | An antivirus removed Core | 内核被杀毒软件删了 | app | Core also supplies the languages, so Setup finds this at once. Repair downloads the file again, and Setup goes on. |
 | `closed` | The app closes | 应用直接退出 | none | Cancel, Cancel setup and the window’s × all close the app during first setup. Downloaded data stays. The next start opens Welcome again. |
 | `terms` | Model terms opened | 展开模型条款 | app | A short summary comes first. The full license text below it is in English and scrolls inside the page. |
 | `packs` | Extra subtitle packs opened | 展开额外字幕包 | app | Packs for languages that the built-in reader cannot read. |

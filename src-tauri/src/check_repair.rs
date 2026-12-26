@@ -1,7 +1,10 @@
-use crate::{app_state::AppState, core_client, language_catalog, ocr, recognition_packs};
+use crate::{
+    app_state::AppState, core_client, core_program, engine_recovery, language_catalog, ocr,
+    recognition_packs,
+};
 use serde_json::{json, Value};
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// A reader that opened only after another reader was skipped for one of these
 /// reasons is a defect to show. A pack that is not installed is an offer.
@@ -53,6 +56,34 @@ async fn describe_packs(findings: &mut [Value]) {
     }
 }
 
+/// Makes the app's own Core usable, whether or not this start could use it.
+/// Returns whether its files were replaced.
+async fn restore_core(app: &AppHandle, progress: core_client::Progress) -> Result<bool, String> {
+    let restored = core_program::restore(core_client::program_path(app)?, progress).await?;
+    let app = app.clone();
+    tokio::task::spawn_blocking(move || {
+        engine_recovery::connect_core(&app, &app.state::<AppState>().config)
+    })
+    .await
+    .map_err(|error| format!("CORE_TASK_FAILED: {error}"))??;
+    Ok(restored)
+}
+
+/// Setup needs a Core that runs before it can offer languages or install anything.
+#[tauri::command]
+pub async fn wizard_restore_core(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let _maintenance = state
+        .session_lifecycle
+        .try_lock_for_maintenance(|| state.is_translation_running())
+        .map_err(|reason| format!("CORE_INSTALL_BUSY: {reason}"))?;
+    state.startup_gate.wait_until_ready().await?;
+    let window = app.clone();
+    let progress = Arc::new(move |line: String| {
+        let _ = window.emit_to("foundry-wizard", "repair-progress", line);
+    });
+    restore_core(&app, progress).await.map(drop)
+}
+
 #[tauri::command]
 pub async fn check_repair(
     app: AppHandle,
@@ -75,6 +106,7 @@ pub async fn check_repair(
     // worker's retained recognizer would block. Core's repair runs first and
     // alone; the reader check then starts from whatever it left installed.
     let _ = tokio::task::spawn_blocking(core_client::release_ocr_worker).await;
+    let restored = restore_core(&app, progress.clone()).await?;
     let mut report = match core_client::check_repair(require, allow_download, progress).await {
         Ok(report) => {
             let _ = app.emit_to("main", "repair-progress", "Repair: coreDone");
@@ -85,6 +117,9 @@ pub async fn check_repair(
             "acceleration":{"state":"unchecked"}
         }),
     };
+    if restored && report["translation"]["state"] == "healthy" {
+        report["translation"]["state"] = "restored".into();
+    }
     let mut packs = report["recognitionPacks"]
         .as_array()
         .cloned()

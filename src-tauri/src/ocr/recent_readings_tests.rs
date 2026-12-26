@@ -121,3 +121,29 @@ fn evict_oldest_first_and_share_the_two_mib_pixel_budget() {
         assert!(reader.lookup(Some(WORKER), &frame(2), now).is_some());
     }
 }
+
+#[test]
+fn large_subtitles_on_a_paused_film_are_not_read_again_within_a_second() {
+    // A found area around large subtitles on a 2560 x 1440 screen.
+    let (width, height) = (2406, 288);
+    let mut frame = CaptureResult::new(vec![0; 4 * 2406 * 288], width, height);
+    assert!(frame.data.len() > PIXEL_BUDGET);
+    assert!(is_kept(&frame));
+    let mut reader = CaptureOcr::new(&TranslationConfig::default());
+    let now = Instant::now();
+    let at = |ms| now + Duration::from_millis(ms);
+    insert(&mut reader, &frame, now, "subtitle");
+    for ms in [250, 500, 750] {
+        let reading = reader.lookup(Some(WORKER), &frame, at(ms));
+        assert_eq!(reading.unwrap().text, "subtitle");
+    }
+    assert!(reader.lookup(Some(WORKER), &frame, at(1000)).is_none());
+    insert(&mut reader, &frame, at(1000), "subtitle");
+    *frame.data.last_mut().unwrap() = 1;
+    insert(&mut reader, &frame, at(1250), "next");
+    assert_eq!(reader.recent.len(), 1);
+
+    // A whole screen is no subtitle area, and is not kept.
+    let screen = CaptureResult::new(vec![0; 4 * 2560 * 1440], 2560, 1440);
+    assert!(!is_kept(&screen));
+}

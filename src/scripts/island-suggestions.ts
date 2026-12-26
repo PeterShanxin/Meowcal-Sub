@@ -70,13 +70,15 @@ export function setupAreaActions(
     if (!suggestion) return;
     model.dismissSuggestion();
     areas.highlight(null);
-    if (accept)
+    const { kind } = suggestion;
+    // A place that is turned down is not offered again.
+    if (accept || kind === "movedArea")
       void areas
         .edit(
-          suggestion.kind === "movedArea"
-            ? { kind: "redraw", id: suggestion.id, region: suggestion.region }
-            : suggestion.kind === "quietArea"
-              ? { kind: "remove", id: suggestion.id }
+          kind === "quietArea"
+            ? { kind: "remove", id: suggestion.id }
+            : kind === "movedArea" && accept
+              ? { kind: "redraw", id: suggestion.id, region: suggestion.region }
               : { kind: "ignoreSpot", region: suggestion.region },
         )
         .catch(console.warn);

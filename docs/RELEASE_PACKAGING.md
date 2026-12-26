@@ -89,6 +89,12 @@ NSIS upgrade from the old WinUI bundle removes only its known helper files
 under the install directory's `resources/`; Core, its runtime libraries and
 user settings are kept. New portable ZIPs stage only the shipped Core payload,
 even from a checkout containing old WinUI outputs.
+Before the installer copies its first file it closes the app and waits until
+Core's program can be replaced, closing Core if it does not end by itself. If
+the file stays in use, the installer stops with exit code 2 and the installed
+version stays as it was, unless the user chose to uninstall that version first
+in the wizard. NSIS would otherwise skip the file in silent mode,
+report success, and leave the old Core beside the new app.
 After Tauri downloads NSIS, run `scripts/tests/nsis-data-cleanup.ps1` on
 Windows to exercise both hooks with temporary files, including locked files,
 install and update modes, and the data-removal checkbox.

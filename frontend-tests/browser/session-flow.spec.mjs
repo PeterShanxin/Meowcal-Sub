@@ -928,6 +928,26 @@ test("a settings file that cannot be written does not stop a translation", async
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("Home names a language pair that the island could not save", async ({ page }) => {
+  await openMain(page);
+  await page.getByRole("button", { name: "Use last areas" }).click();
+  await expect(page.getByRole("button", { name: "Stop translation" })).toBeVisible();
+  await page.evaluate(() => {
+    window.sessionTest.saveError = "SETTINGS_NOT_SAVED: Failed to replace config.json";
+    window.sessionTest.emit("session-languages-changed", {
+      sessionId: 1000,
+      sourceLanguage: "ja-JP",
+      targetLanguage: "en-US",
+      saved: false,
+    });
+  });
+  await expect(page.getByRole("alert")).toContainText("Not saved: Languages.");
+  await expect(page.getByRole("button", { name: "Stop translation" })).toBeVisible();
+  await page.evaluate(() => (window.sessionTest.saveError = null));
+  await page.getByRole("button", { name: "Retry save" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 async function failStart(page, reason = "CORE_ENGINE_START_FAILED: ENGINE_START_FAILED: closed") {
   await openMain(page);
   await page.evaluate((message) => (window.sessionTest.startError = message), reason);
@@ -943,6 +963,17 @@ test("hides raw start codes", async ({ page }) => {
     "The translation engine couldn’t start.",
   );
   await expect(alert.locator(".support-code")).toHaveText("ENGINE_START_FAILED");
+});
+
+test("a start without enough free space names it and offers another try", async ({ page }) => {
+  const alert = await failStart(
+    page,
+    "CORE_ENGINE_DISK_SPACE: ENGINE_DISK_SPACE: at least 3.0 GB free is required",
+  );
+  await expect(alert.locator(".support-message-text")).toHaveText(
+    "Setup needs at least 3 GB of free space. Free some up, then try again.",
+  );
+  await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
 test("keeps start failure on Exit to Home", async ({ page }) => {
