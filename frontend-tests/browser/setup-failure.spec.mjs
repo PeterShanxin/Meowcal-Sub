@@ -250,6 +250,33 @@ test("a reader that failed because Core is gone still leads out of the app", asy
   ).toBeVisible();
 });
 
+test("retry shows reused Snapdragon files as done after saving settings failed", async ({
+  page,
+}) => {
+  await failSetup(page, {
+    downloads: withAcceleration,
+    lines: ["Acceleration 2/2: 100%"],
+    error: "Could not save config.json",
+  });
+  const acceleration = page.locator('[data-item="acceleration"]');
+  await expect(acceleration).toHaveAttribute("data-state", "failed");
+  await page.evaluate(() => {
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.invoke = async (method, params) => {
+      if (method === "wizard_install_engine") {
+        await bridge.event.emit("wizard-output", { line: "Local Translation Engine verified." });
+        await bridge.event.emit("wizard-output", { line: "Automatic trial: 1/2" });
+        return 0;
+      }
+      if (method === "wizard_start_service") return new Promise(() => {});
+      return invoke(method, params);
+    };
+  });
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(acceleration).toHaveText(/Done/);
+});
+
 test("trying again reinstalls engine files that are damaged after the install", async ({
   page,
 }) => {

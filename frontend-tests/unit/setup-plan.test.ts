@@ -176,23 +176,26 @@ describe("setup item progress", () => {
     expect(progressText(rows.speed)).toBe("");
   });
 
-  it("keeps skipped acceleration skipped during the speed test and at the end", () => {
-    let rows = applyLine(waiting(), order, "Acceleration 2/2: 100%")!;
-    rows = applyLine(
-      rows,
+  it("skips a completed transfer when Core still needs the acceleration files", () => {
+    const rows = applyLine(waiting(), order, "Acceleration 2/2: 100%")!;
+    expect(finishRequired(rows, items, 45_000_000).acceleration.state).toBe("skipped");
+  });
+
+  it("keeps reused acceleration pending until the retry confirms it needs no download", () => {
+    const previous = applyLine(
+      waiting(),
       order,
       "The existing translation runtime is ready; Snapdragon acceleration is unavailable.",
     )!;
-    rows = applyLine(rows, order, "Automatic trial: 1/2")!;
-    expect(rows.speed.state).toBe("active");
-    rows = finishRequired(rows, items);
-    expect(rows.acceleration).toEqual({ state: "skipped", unavailable: true });
-    expect(rows.speed.state).toBe("done");
+    const rows = applyLine(previous, order, "Local Translation Engine verified.")!;
+    const testing = applyLine(rows, order, "Automatic trial: 1/2")!;
+    expect(testing.acceleration.state).not.toBe("skipped");
+    expect(finishRequired(testing, items, 0).acceleration.state).toBe("done");
   });
 
   it("does not finish acceleration when the last file is only 99 percent complete", () => {
     const rows = applyLine(waiting(), order, "Acceleration 2/2: 99%")!;
-    expect(finishRequired(rows, items).acceleration.state).toBe("skipped");
+    expect(finishRequired(rows, items, 45_000_000).acceleration.state).toBe("skipped");
     expect(rows.acceleration.transfer?.percent).toBe(99);
   });
 
@@ -204,11 +207,11 @@ describe("setup item progress", () => {
 
   it("does not call work done that Core left out", () => {
     let rows = applyLine(waiting(), order, "Local Translation Engine verified.")!;
-    rows = finishRequired(rows, items);
+    rows = finishRequired(rows, items, null);
     expect(order.map((id) => rows[id].state)).toEqual(["done", "done", "skipped", "skipped"]);
-    rows = finishRequired(applyLine(waiting(), order, "Acceleration 1/2: 90%")!, items);
+    rows = finishRequired(applyLine(waiting(), order, "Acceleration 1/2: 90%")!, items, 45_000_000);
     expect(rows.acceleration.state).toBe("skipped");
-    rows = finishRequired(applyLine(waiting(), order, "Acceleration 2/2: 100%")!, items);
+    rows = finishRequired(applyLine(waiting(), order, "Acceleration 2/2: 100%")!, items, 0);
     expect(rows.acceleration.state).toBe("done");
   });
 
@@ -241,6 +244,8 @@ describe("setup item progress", () => {
     expect(progressText(rows.acceleration)).toBe(
       "Unavailable on this PC. Translation still works.",
     );
+    const testing = applyLine(rows, order, "Automatic trial: 1/2")!;
+    expect(finishRequired(testing, items, 0).acceleration).toEqual(rows.acceleration);
   });
 
   it("fails the row that was active when a download stops", () => {

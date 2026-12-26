@@ -3,11 +3,11 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// Thin Tauri adapter over the shared Core installer. Storage selection and
-/// artifact verification belong to Core; this module only forwards progress.
+/// artifact verification belong to Core. Return the paths and pending acceleration bytes.
 pub async fn install<R: Runtime>(
     app: &AppHandle<R>,
     cache_dir: Option<String>,
-) -> Result<HyMtInstallPaths, String> {
+) -> Result<(HyMtInstallPaths, Option<u64>), String> {
     if let Some(path) = cache_dir
         .as_deref()
         .map(str::trim)
@@ -29,14 +29,15 @@ pub async fn install<R: Runtime>(
     let paths = status
         .install_paths
         .ok_or_else(|| "CORE_INSTALL_PATHS_MISSING".to_string())?;
-    Ok(HyMtInstallPaths {
+    let paths = HyMtInstallPaths {
         root: paths.root,
         runtime_dir: paths.runtime_dir,
         runtime_archive: paths.runtime_archive,
         executable: paths.executable,
         model_dir: paths.model_dir,
         model: paths.model,
-    })
+    };
+    Ok((paths, status.downloads.and_then(|d| d.acceleration_bytes)))
 }
 
 fn emit_progress<R: Runtime>(app: &AppHandle<R>, line: impl Into<String>) {

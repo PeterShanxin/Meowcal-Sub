@@ -17,6 +17,7 @@ pub(super) fn ready_test_status() -> CoreStatus {
         storage_root: PathBuf::new(),
         managed_config: None,
         install_paths: None,
+        downloads: None,
     }
 }
 

@@ -168,11 +168,14 @@ export function applyLine(
   if (!step || !(step.item in rows)) return null;
   const { item, transfer, unavailable } = step;
   const next: Record<string, ItemProgress> = { ...rows };
-  for (const id of order.slice(0, order.indexOf(item)))
-    if (!id.startsWith("reader:") && rows[id].state !== "skipped")
-      next[id] = { state: finished(id, rows[id]) ? "done" : "skipped" };
+  for (const id of order.slice(0, order.indexOf(item))) {
+    if (id.startsWith("reader:") || rows[id].state === "skipped") continue;
+    // With no transfer, wait for the install result to distinguish reuse from a skip.
+    if (id === "acceleration" && !rows[id].transfer) continue;
+    next[id] = { state: finished(id, rows[id]) ? "done" : "skipped" };
+  }
   for (const id of order.slice(order.indexOf(item) + 1))
-    if (rows[id].state === "active") next[id] = { state: "waiting" };
+    if (rows[id].state === "active" || id === "acceleration") next[id] = { state: "waiting" };
   next[item] = unavailable
     ? { state: "skipped", unavailable }
     : { state: "active", line, transfer: transfer && keepAmount(rows[item].transfer, transfer) };
@@ -195,11 +198,14 @@ function finished(id: ItemId, { state, line, transfer }: ItemProgress): boolean 
 export function finishRequired(
   rows: Readonly<Record<string, ItemProgress>>,
   items: readonly SetupItem[],
+  accelerationBytes: number | null,
 ): Record<string, ItemProgress> {
   const next = { ...rows };
-  for (const { id, reader } of items)
-    if (!reader && rows[id]?.state !== "skipped")
-      next[id] = { state: finished(id, rows[id]) ? "done" : "skipped" };
+  for (const { id, reader } of items) {
+    if (reader || rows[id]?.unavailable) continue;
+    const done = id === "acceleration" ? accelerationBytes === 0 : finished(id, rows[id]);
+    next[id] = { state: done ? "done" : "skipped" };
+  }
   return next;
 }
 
