@@ -10,7 +10,7 @@ import {
   type LanguagePair,
 } from "./languages";
 import type { PackEvent } from "./recognition-packs";
-import { needsProgram, needsReinstall } from "./setup-failure";
+import { appProgramFailure } from "./store-repair";
 import { preferDisplayLanguage, type CoreDownloads } from "./setup-plan";
 
 interface SetupListener {
@@ -52,7 +52,7 @@ export async function loadSettings(firstRun: boolean): Promise<AppSettings> {
     loadLanguageCatalog(),
   ]);
   const unusable = errorMessage(catalogError);
-  if (needsProgram(unusable) || needsReinstall(unusable)) throw catalogError;
+  if (appProgramFailure(unusable)) throw catalogError;
   const pair = ensureDistinctLanguagePair(settings);
   return firstRun
     ? preferDisplayLanguage(pair, navigator.languages, recentLanguages("source")[0])

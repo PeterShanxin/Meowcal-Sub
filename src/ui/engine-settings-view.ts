@@ -9,6 +9,8 @@ import { backendUnavailablePhase, operationReason, settingsReadReason } from "./
 import { cpuCompatibilityRow } from "./acceleration-row";
 import { renderAutomaticSettings } from "./automatic-settings-view";
 import type { SettingsActions } from "./settings-view";
+import { engineNeedsWindows } from "./store-repair";
+import { packageManaged } from "./setup-failure";
 
 interface EngineRow {
   chip: string;
@@ -68,6 +70,7 @@ function testLabel({ busy, notice, noticeParameters }: UiSnapshot): TemplateResu
 
 export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   const engine = engineRow(snapshot);
+  const windows = engineNeedsWindows(snapshot);
   const preparing = ["preparing", "busy"].includes(snapshot.engine?.phase ?? "");
   const repairDisabled = snapshot.running || snapshot.busy !== "idle" || preparing;
   const testing =
@@ -78,7 +81,7 @@ export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): Te
     operationReason(snapshot) ||
     (snapshot.running && t("Stop translation to check and repair the engine.")) ||
     (engine.canTest && settingsReadReason(snapshot)) ||
-    engine.chip;
+    (windows ? t(packageManaged) : engine.chip);
   return html`
     <div class="list">
       <div class="list-row">
@@ -105,7 +108,7 @@ export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): Te
             aria-describedby=${repairDisabled ? "engine-detail" : nothing}
             ?disabled=${repairDisabled}
           >
-            ${icon("wrench")}${t("Check & Repair")}
+            ${icon("wrench")}${windows ? t("Open Windows Settings") : t("Check & Repair")}
           </button>
         </span>
       </div>

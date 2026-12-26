@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { appProgramFailure, windowsRepair } from "./store-repair";
 import { describeError, downloadFailure, type MessageAction } from "./error-copy";
 import {
   failureCause,
@@ -45,27 +46,22 @@ export interface RepairStep {
 }
 
 export interface RepairContext {
+  store?: boolean;
   /** This check was allowed to download. */
   downloading?: boolean;
   /** The check found files that it can download when the user agrees. */
   needsDownload?: boolean;
 }
 
-/** A repair replaces the program itself, but not the libraries that it loads. */
-function appFileGone(detail: string, code: string): boolean {
-  if (needsReinstall(detail) || needsProgram(detail)) return true;
-  return code === "CORE_STDOUT_EOF" && /0xc0000135/i.test(detail);
-}
-
 function stepFor({ detail = "", optional }: RepairFailure, context: RepairContext): RepairStep {
   const code = setupFailureCode(detail, "APP_ERROR");
   if (code === "CORE_PROGRAM_READ_ONLY")
     return { code, text: t(folderProtected), retry: "never", open: "download" };
-  if (code === "CORE_PROGRAM_PACKAGED")
+  if (windowsRepair(detail, context.store))
     return { code, text: t(packageManaged), retry: "never", open: "windowsSettings" };
   // The check has just put the program back or found it intact.
   if (programGone(detail)) return { code, text: t(programRemoved), retry: "check" };
-  if (appFileGone(detail, code))
+  if (appProgramFailure(detail))
     return { code, text: t(reinstall), retry: "never", open: "download" };
   if (Object.hasOwn(readers, detail)) return { code, text: t(readers[detail]), retry: "check" };
   // This app has already released its own readers.
@@ -101,6 +97,7 @@ export function repairStep(
 
 const labels: Record<MessageAction, string> = {
   repair: "Check & Repair",
+  windowsSettings: "Open Windows Settings",
   selectRegion: "Select area",
   chooseLanguage: "start.choose",
   retryStart: "Try again",
@@ -113,7 +110,8 @@ function failure(text: string, kind: MessageAction, label = labels[kind]) {
 }
 
 /** Only fixed copy reaches either window. Native details can include paths and screen text. */
-export function startFailure(message: string) {
+export function startFailure(message: string, store = false) {
+  if (windowsRepair(message, store)) return failure(packageManaged, "windowsSettings");
   switch (message) {
     case "Capture, translation, and native windows require the Windows app.":
     case "Screen capture requires Windows APIs. Not available in browser mode.":

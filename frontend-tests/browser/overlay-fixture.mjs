@@ -24,9 +24,10 @@ export async function openOverlay(
   uiLanguage = "en",
   captureExcluded = true,
   startSession = true,
+  identifier = "com.meowcal.sub.dev",
 ) {
   await page.addInitScript(
-    ({ captureRegion, uiLanguage, captureExcluded, catalog }) => {
+    ({ captureRegion, uiLanguage, captureExcluded, catalog, identifier }) => {
       const listeners = new Map();
       const monitor = {
         deviceId: "test",
@@ -156,6 +157,7 @@ export async function openOverlay(
         },
       };
       window.__TAURI__ = {
+        app: { getIdentifier: async () => identifier },
         core: {
           async invoke(command, args) {
             window.overlayTest.calls.push({ command, args });
@@ -224,7 +226,7 @@ export async function openOverlay(
         },
       };
     },
-    { captureRegion: region, uiLanguage, captureExcluded, catalog: subtitleCatalog },
+    { captureRegion: region, uiLanguage, captureExcluded, catalog: subtitleCatalog, identifier },
   );
   await page.goto("/overlay.html");
   await expect(page.locator(".capture-frame").first()).toHaveAttribute("style", /width/);

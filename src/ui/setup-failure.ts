@@ -20,7 +20,7 @@ const programDamaged = "start.files";
 /** Repair needs to change the app's own folder, and something else decides over it. */
 export const folderProtected =
   "Can’t change the app’s folder. Run the .exe installer; your settings and model stay.";
-export const packageManaged = "Windows manages this app’s files. Repair it in Windows Settings.";
+export const packageManaged = "Repair Meowcal Sub in Windows Settings.";
 export const programRemoved =
   "Security software removed the translation engine. Allow it there, then try again.";
 
@@ -80,21 +80,25 @@ export function setupFailureCode(message: string, stage = ""): string {
   return visibleSupportCode(message) ?? code?.[1] ?? (stage || "ENGINE_SETUP_FAILED");
 }
 
-function reasonFor(code: string): string | undefined {
+function reasonFor(code: string, message = ""): string | undefined {
+  // Windows could not load a library beside Core.
+  if (code === "CORE_STDOUT_EOF" && /\b0xc0000135\b/i.test(message)) return reinstall;
   return reasons.find(([pattern]) => pattern.test(code))?.[1];
 }
 
 /** The app's own files are damaged, so trying again cannot help. */
 export function needsReinstall(message: string): boolean {
-  return reasonFor(setupFailureCode(message)) === reinstall;
+  return reasonFor(setupFailureCode(message), message) === reinstall;
 }
 
 /** Where the user goes when the app cannot repair its own files. */
 export type AppFilesLink = "download" | "windowsSettings";
 
-export function appFilesLink(code: string): AppFilesLink | undefined {
+export function appFilesLink(code: string, message?: string | null): AppFilesLink | undefined {
   if (code === "CORE_PROGRAM_PACKAGED") return "windowsSettings";
-  return code === "CORE_PROGRAM_READ_ONLY" || needsReinstall(code) ? "download" : undefined;
+  return code === "CORE_PROGRAM_READ_ONLY" || needsReinstall(message ?? code)
+    ? "download"
+    : undefined;
 }
 
 /** Windows did not find the program, or its security software refused it. */
@@ -120,7 +124,9 @@ export function loadFailure(
   message: string,
   repairing: boolean,
 ): { error: string; supportCode: string } {
-  return repairing || needsReinstall(message)
+  return repairing ||
+    needsReinstall(message) ||
+    setupFailureCode(message) === "CORE_PROGRAM_PACKAGED"
     ? { error: message, supportCode: setupFailureCode(message) }
     : {
         error: "Couldn’t load settings. Check the app connection and try again.",
@@ -184,7 +190,7 @@ export function setupFailureText(code: string, message: string, stage = ""): str
   return (
     downloadText(code, message) ??
     fileText(code, message) ??
-    t(reasonFor(code) ?? reasonFor(stage) ?? copyDetails)
+    t(reasonFor(code, message) ?? reasonFor(stage) ?? copyDetails)
   );
 }
 

@@ -4,6 +4,7 @@ import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import type { AppSettings, EngineStatus } from "./contracts";
 import { errorMessage } from "./error-copy";
+import { setupMessage } from "./store-repair";
 import {
   applyLanguageSelection,
   ensureDistinctLanguagePair,
@@ -144,7 +145,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
       this.settings = await loadSettings(firstRun);
     } catch (error) {
       console.warn("[Meowcal] setup settings unavailable", error);
-      const message = errorMessage(error);
+      const message = await setupMessage(error);
       this.coreMissing ||= needsProgram(message);
       Object.assign(this, loadFailure(message, this.coreMissing));
     } finally {
@@ -254,7 +255,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
       }
       await this.verifyReady();
     } catch (error) {
-      this.fail(errorMessage(error));
+      this.fail(await setupMessage(error));
     }
   }
 

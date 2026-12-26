@@ -40,6 +40,7 @@ export default defineConfig({
     "browser/session-flow.spec.mjs",
     "browser/settings-recovery.spec.mjs",
     "browser/setup-failure.spec.mjs",
+    "browser/store-repair.spec.mjs",
     "browser/subtitle-style.spec.mjs",
   ],
   outputDir: "test-results/browser-linux",
