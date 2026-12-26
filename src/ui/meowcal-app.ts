@@ -1,7 +1,7 @@
 import { LocaleController } from "../i18n/lit-controller";
 import { t } from "../i18n";
 import { LitElement, html, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, query, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
@@ -47,6 +47,7 @@ export class MeowcalApp extends LitElement {
   @state() private snapshot!: UiSnapshot;
   @state() private settingsSection: SettingsSection = "general";
   @state() private retryingSettings = false;
+  @query("meowcal-feedback") private feedback!: FeedbackDialog | null;
   private editingFeedback = false;
   private fault: {
     code: string;
@@ -225,10 +226,6 @@ export class MeowcalApp extends LitElement {
         }
       </button>
     `;
-  }
-
-  private get feedback() {
-    return this.querySelector<FeedbackDialog>("meowcal-feedback");
   }
 
   private showFeedback(reportError: boolean, repairCode?: string): void {
