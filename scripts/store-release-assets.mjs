@@ -100,6 +100,8 @@ export function assertSource(source, release, tag) {
   );
 }
 
+const STORE_LINK = String.raw`\[#\d+\]\(https://github\.com/[^/\s]+/[^/\s]+/(?:issues|pull)/\d+\)`;
+
 // The Store renders "What's new" as plain text, so Markdown bold markers and the
 // highlight icons are dropped.
 function sectionBullets(notes, heading) {
@@ -108,35 +110,78 @@ function sectionBullets(notes, heading) {
     item
       .replace(/\s+/g, " ")
       .trim()
-      .replace(/^- (?:\p{Extended_Pictographic}️?\s*)+/u, "- ")
-      .replaceAll("**", ""),
+      .replace(/^- (?:\p{Extended_Pictographic}️?\s*)+/u, "- "),
   );
 }
 
+const englishSections = (notes) => [
+  sectionBullets(notes, /^## (?:✨ )?Highlights\s*$/mu),
+  sectionBullets(notes, /^## Fixes and improvements\s*$/m),
+];
+
+const chineseSections = (notes) => [
+  sectionBullets(notes, /^## (?:✨ )?亮点\s*$/mu),
+  sectionBullets(notes, /^## 修复与改进\s*$/m),
+];
+
 function storeNoteVariants(notes, tag) {
-  const fixes = sectionBullets(notes, /^## Fixes and improvements\s*$/m);
+  const [highlights, fixes] = englishSections(notes);
   requireCondition(fixes.length > 0, "store_release_notes_missing");
-  const bullets = [...sectionBullets(notes, /^## (?:✨ )?Highlights\s*$/mu), ...fixes];
-  const link = String.raw`\[#\d+\]\(https://github\.com/[^/\s]+/[^/\s]+/(?:issues|pull)/\d+\)`;
-  const links = `${link}(?:,? ${link})*`;
+  const bullets = [...highlights, ...fixes].map((bullet) => bullet.replaceAll("**", ""));
+  const links = `${STORE_LINK}(?:,? ${STORE_LINK})*`;
   // Older notes put the references in parentheses before the final period.
   const references = new RegExp(String.raw` (?:${links}|\(${links}\))(?=\.?$)`);
+  const header = `Meowcal Sub ${tag} highlights:`;
+  const footer = `Full release notes: https://github.com/${REPO}/releases/tag/${tag}`;
   const summary = fitStoreNotes(
+    header,
     bullets.map((bullet) => bullet.replace(references, "")),
-    tag,
+    footer,
   );
   requireCondition(summary, "store_release_notes_too_long");
   // Recovery must reproduce the old cutoff, including the space taken by links.
-  return { notes: summary, legacyNotes: fitStoreNotes(bullets, tag) };
+  return { notes: summary, legacyNotes: fitStoreNotes(header, bullets, footer) };
 }
 
 export function storeReleaseNotes(notes, tag) {
   return storeNoteVariants(notes, tag).notes;
 }
 
-function fitStoreNotes(bullets, tag) {
-  const footer = `Full release notes: https://github.com/${REPO}/releases/tag/${tag}`;
-  let summary = `Meowcal Sub ${tag} highlights:\n`;
+const countBullets = (summary) => summary.match(/^- /gm).length;
+
+// Chinese listings get the same entries as the English ones, so both notes must
+// list their changes in the same order.
+export function chineseStoreReleaseNotes(chineseNotes, notes, tag) {
+  const sections = chineseSections(chineseNotes);
+  requireCondition(
+    englishSections(notes).every((bullets, index) => bullets.length === sections[index].length),
+    "store_chinese_release_notes_mismatch",
+  );
+  const references = new RegExp(String.raw`\s*${STORE_LINK}(?:、?\s*${STORE_LINK})*$`);
+  const count = countBullets(storeReleaseNotes(notes, tag));
+  const bullets = sections
+    .flat()
+    .slice(0, count)
+    .map((bullet) =>
+      bullet
+        .replace(references, "")
+        .replace(/^- \*\*(.+?)。\*\* ?/, "- $1：")
+        .replaceAll("**", ""),
+    );
+  const summary = fitStoreNotes(
+    `妙影 ${tag} 更新亮点：`,
+    bullets,
+    `完整更新说明：https://github.com/${REPO}/blob/${tag}/docs/releases/${tag}.zh-CN.md`,
+  );
+  requireCondition(
+    summary && countBullets(summary) === count,
+    "store_chinese_release_notes_too_long",
+  );
+  return summary;
+}
+
+function fitStoreNotes(header, bullets, footer) {
+  let summary = `${header}\n`;
   for (const bullet of bullets) {
     if (`${summary}${bullet}\n\n${footer}`.length > STORE_RELEASE_NOTES_LIMIT) break;
     summary += `${bullet}\n`;
@@ -225,6 +270,7 @@ export async function prepareRelease(client, tag, commit, directory, inspector) 
     version: JSON.parse((await client.source(commit, "src-tauri/tauri.conf.json")).toString("utf8"))
       .version,
     notes: (await client.source(commit, `docs/releases/${tag}.md`)).toString("utf8"),
+    chineseNotes: (await client.source(commit, `docs/releases/${tag}.zh-CN.md`)).toString("utf8"),
     logo: await client.source(commit, "docs/assets/store-listing-logo-300.png"),
     icons: await Promise.all(
       ["Square150x150Logo.png", "Square44x44Logo.png", "StoreLogo.png"].map((name) =>
@@ -233,6 +279,8 @@ export async function prepareRelease(client, tag, commit, directory, inspector) 
     ),
   };
   assertSource(source, { ...release, body: raw.body }, tag);
+  const storeNotes = storeNoteVariants(source.notes, tag);
+  const chineseNotes = chineseStoreReleaseNotes(source.chineseNotes, source.notes, tag);
   const files = new Map();
   const downloaded = [
     "latest.json",
@@ -253,5 +301,5 @@ export async function prepareRelease(client, tag, commit, directory, inspector) 
     await writeFile(path.join(directory, name), source.icons[index], { flag: "wx" });
   }
   await inspector(directory, release.storeVersion);
-  return { ...release, ...storeNoteVariants(source.notes, tag), commit };
+  return { ...release, ...storeNotes, chineseNotes, commit };
 }
