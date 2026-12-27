@@ -47,9 +47,10 @@ struct Place {
     alone: usize,
     /// Smaller than a line beside it, so the reader leaves it out meanwhile.
     small: bool,
-    /// Different lines confirmed beside this one, from the one just before it
-    /// was first read.
+    /// Different lines confirmed beside this one before proof.
     beside: Vec<Line>,
+    /// Confirmed dialogue after proof can rule out a move, but cannot add proof.
+    dialogue: Vec<(u64, LineBox)>,
     /// How many of them came in the spot of a different one.
     outlasted: usize,
     standing: bool,
@@ -106,7 +107,7 @@ impl Standing {
             .collect();
         for place in &mut self.places {
             if place.standing && !place.small {
-                place.follow(&lines);
+                place.follow(&lines, &confirmed, at_ms);
             }
             place.weigh(&confirmed);
             if lines.iter().any(|line| place.line.hidden_by(line)) {
@@ -252,6 +253,7 @@ impl Standing {
             alone: usize::from(alone),
             small: !beside.is_empty(),
             beside,
+            dialogue: Vec::new(),
             outlasted: 0,
             standing: false,
         });
@@ -289,21 +291,24 @@ impl Standing {
 }
 
 impl Place {
-    /// Only a proven sign can change places. Keep a second copy and any
-    /// mention of the sign in the dialogue itself.
-    fn follow(&mut self, lines: &[Line]) {
-        if lines
-            .iter()
-            .any(|line| overlap(&line.area, &self.line.area))
-        {
+    /// Only transfer proof to a clear spot outside the dialogue.
+    fn follow(&mut self, lines: &[Line], confirmed: &[&Line], at_ms: u64) {
+        self.dialogue
+            .retain(|(seen, _)| at_ms.saturating_sub(*seen) <= SCATTER_WINDOW_MS);
+        let old = self.line.area;
+        if lines.iter().any(|line| overlap(&line.area, &old)) {
+            for line in confirmed.iter().filter(|line| !overlap(&line.area, &old)) {
+                self.dialogue.push((at_ms, line.area));
+            }
             return;
         }
+        let known = self
+            .beside
+            .iter()
+            .map(|line| line.area)
+            .chain(self.dialogue.iter().map(|&(_, area)| area));
         if let Some(line) = lines.iter().find(|line| {
-            self.line.same_label(line)
-                && !self
-                    .beside
-                    .iter()
-                    .any(|other| overlap(&other.area, &line.area))
+            self.line.same_label(line) && !known.clone().any(|area| overlap(&area, &line.area))
         }) {
             self.line.area = line.area;
         }

@@ -1237,8 +1237,9 @@ A label the size of dialogue stays in the text until it has been read for
 readings break an unproven run. A proven sign is remembered for 15 seconds
 from its last sighting, matching the window used to judge recent movement.
 If its old spot clears, matching text of similar size can move on the same
-row outside the known dialogue positions. One misread letter is allowed
-when matching a move. A move alone never proves a sign.
+row outside the known dialogue positions. After a sign is proven, the tracker
+remembers where it saw confirmed dialogue beside it for 15 seconds.
+One misread letter is allowed when matching a move. A move alone never proves a sign.
 Text much smaller than the dialogue is left out by the reader while a line
 shows, so it is proven by three lines and four readings alone between them.
 Different words confirmed in the same place end the proof.
