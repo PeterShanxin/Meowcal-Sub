@@ -118,6 +118,16 @@ summaries and counter rows. It needs `Authorization: Bearer <USAGE_EXPORT_TOKEN>
 `feedback-access` Environment, so its secret `FEEDBACK_USAGE_EXPORT_TOKEN` carries the same access
 restrictions as the archive credential. Rows with fewer than five sessions are the dashboard's to hide.
 
+**Dashboard credential.** A hosted private dashboard gets its own credential for the same export
+route. It opens no other route and works alongside `USAGE_EXPORT_TOKEN`.
+
+1. In the dashboard's own server environment, generate 32 random bytes, encode them as 64 lowercase
+   hex characters and store them there as a secret. The credential never leaves that environment.
+2. Compute the SHA-256 digest of those 64 characters, without a newline, as lowercase hex.
+3. Set the digest as the Worker variable `USAGE_DASHBOARD_TOKEN_SHA256`. The digest grants no access.
+
+To revoke the credential, delete that variable. To rotate it, repeat the steps and replace the digest.
+
 **Deploy steps.**
 
 1. Pick an unused rate-limit namespace id in the Cloudflare account and replace the placeholder `341`
