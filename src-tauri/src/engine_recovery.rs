@@ -82,7 +82,7 @@ fn configure_core(
         crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only)?;
         app.state::<crate::app_state::AppState>()
             .recovery
-            .begin(app);
+            .begin(app, &config.translation.local_engine);
         return Ok(());
     }
     let (storage_root, legacy_roots) = storage_roots(app, config)?;
@@ -136,6 +136,11 @@ fn storage_roots(
 
 pub(crate) type StorageRoots = (Option<PathBuf>, Vec<PathBuf>);
 
+fn storage_for(base: PathBuf, root: PathBuf) -> StorageRoots {
+    let legacy = root.ends_with("meowcal-sub").then_some(root);
+    (Some(base), legacy.into_iter().collect())
+}
+
 pub(crate) fn install_roots(engine: &LocalEngineConfig, default_root: &Path) -> StorageRoots {
     let mut legacy_roots = candidate_roots(engine.engine_cache_root.as_deref(), default_root);
     if let Some(root) = engine.managed_cache_root() {
@@ -185,11 +190,16 @@ pub(crate) async fn with_storage_if<T>(
             );
         }
     }
+    let selected = roots.0.clone();
     let previous = select(roots).await?;
     let result = operation.await;
-    if !result.as_ref().is_ok_and(keep) {
-        select(previous).await?;
-    }
+    // Remove temporary sources before releasing their read leases.
+    select(if result.as_ref().is_ok_and(keep) {
+        (selected, vec![])
+    } else {
+        previous
+    })
+    .await?;
     result
 }
 

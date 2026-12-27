@@ -48,6 +48,18 @@ impl SessionLifecycle {
         Ok(reservation)
     }
 
+    pub(crate) async fn reserve_recovery(
+        &self,
+        running: impl FnOnce() -> bool,
+    ) -> Result<MutexGuard<'_, ()>, &'static str> {
+        let reservation = self.maintenance.lock().await;
+        let guard = self.control.lock().await;
+        if !matches!(*guard, Preparation::Idle | Preparation::Failed { .. }) || running() {
+            return Err("TRANSLATION_ACTIVE");
+        }
+        Ok(reservation)
+    }
+
     // Called with control held, immediately before reserving a prepared start.
     pub(crate) fn maintaining(&self) -> bool {
         self.maintenance.try_lock().is_err()

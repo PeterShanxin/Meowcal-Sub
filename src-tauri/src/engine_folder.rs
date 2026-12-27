@@ -13,10 +13,9 @@ pub async fn locate_engine_folder(
     state: tauri::State<'_, AppState>,
     folder: PathBuf,
 ) -> Result<(), String> {
+    state.recovery.stop();
     let _search = state.recovery.worker.lock().await;
-    let _maintenance = state
-        .session_lifecycle
-        .try_lock_for_maintenance(|| state.is_translation_running())?;
+    let _maintenance = super::home::reserve(&state).await?;
     let config = state.loaded_config().await?;
     let result = locate(
         &state,
@@ -26,8 +25,10 @@ pub async fn locate_engine_folder(
         move |next| config_save::save_config(&app, next),
     )
     .await;
-    if result.is_err() {
-        state.recovery.retry();
+    match result.as_ref().err().map(String::as_str) {
+        Some("ENGINE_FOLDER_SAVE") => state.recovery.fail("ENGINE_FOLDER_SAVE"),
+        Some(_) if state.recovery.active() => state.recovery.searching(None),
+        _ => {}
     }
     result
 }
@@ -86,17 +87,17 @@ fn candidates(
         {
             continue;
         }
-        for paths in layouts {
-            if paths.model_dir.is_dir()
-                || paths.runtime_dir.is_dir()
-                || paths.runtime_archive.is_file()
-            {
-                found.push(Candidate {
+        found.extend(
+            layouts
+                .into_iter()
+                .filter(|p| {
+                    p.model_dir.is_dir() || p.runtime_dir.is_dir() || p.runtime_archive.is_file()
+                })
+                .map(|paths| Candidate {
                     base: base.clone(),
                     paths,
-                });
-            }
-        }
+                }),
+        );
     }
     found.sort_by_key(|candidate| {
         let paths = &candidate.paths;
@@ -127,36 +128,24 @@ async fn verified_candidate(
 
 pub(crate) async fn setup_model(state: &AppState, manifest: &EngineManifest) -> Option<PathBuf> {
     let root = lock_or_recover(&state.setup_model_source).clone()?;
-    let _lease = super::search::source_lock(root.clone()).await?;
-    let paths = HyMtInstallPaths::from_cache_root(
-        &root,
-        manifest,
-        manifest.runtime_for_current_arch().ok()?,
-    );
-    let model = &manifest.model.artifact;
-    if file_matches(&paths.model, model.size_bytes, &model.sha256)
-        .await
-        .unwrap_or(false)
-    {
-        return Some(root);
+    let runtime = manifest.runtime_for_current_arch().ok()?;
+    let paths = HyMtInstallPaths::from_cache_root(&root, manifest, runtime);
+    let checked =
+        super::search::remembered(root.clone(), paths.model, &manifest.model.artifact).await;
+    if checked.is_none() {
+        let mut source = lock_or_recover(&state.setup_model_source);
+        if source.as_ref() == Some(&root) {
+            *source = None;
+        }
     }
-    let mut source = lock_or_recover(&state.setup_model_source);
-    if source.as_ref() == Some(&root) {
-        *source = None;
-    }
-    None
+    checked
 }
 
 pub(super) async fn chosen_archive(state: &AppState, manifest: &EngineManifest) -> Option<PathBuf> {
     let root = lock_or_recover(&state.recovery.chosen_archive).clone()?;
-    let _lease = super::search::source_lock(root.clone()).await?;
     let runtime = manifest.runtime_for_current_arch().ok()?;
     let paths = HyMtInstallPaths::from_cache_root(&root, manifest, runtime);
-    let archive = &runtime.archive;
-    file_matches(&paths.runtime_archive, archive.size_bytes, &archive.sha256)
-        .await
-        .ok()?
-        .then_some(root)
+    super::search::remembered(root, paths.runtime_archive, &runtime.archive).await
 }
 
 async fn verify(
@@ -165,7 +154,13 @@ async fn verify(
     state: &AppState,
 ) -> Result<(), String> {
     let paths = &candidate.paths;
-    writable(paths).await?;
+    let root = paths.root.clone();
+    if !tokio::task::spawn_blocking(move || root.is_dir() && super::search::writable(&root))
+        .await
+        .unwrap_or(false)
+    {
+        return Err("ENGINE_FOLDER_ACCESS".into());
+    }
     let _lease = storage::Lease::acquire(&paths.root, false, Duration::ZERO)
         .await
         .map_err(|_| "ENGINE_FOLDER_ACCESS")?;
@@ -192,18 +187,6 @@ async fn verify(
     Ok(())
 }
 
-async fn writable(paths: &HyMtInstallPaths) -> Result<(), String> {
-    let probe = paths.root.join(format!(".write-{}", uuid::Uuid::new_v4()));
-    let file = tokio::fs::File::create_new(&probe)
-        .await
-        .map_err(|_| "ENGINE_FOLDER_ACCESS")?;
-    drop(file);
-    tokio::fs::remove_file(probe)
-        .await
-        .map_err(|_| "ENGINE_FOLDER_ACCESS")?;
-    Ok(())
-}
-
 async fn locate(
     state: &AppState,
     saved: LocalEngineConfig,
@@ -214,8 +197,9 @@ async fn locate(
     *lock_or_recover(&state.setup_model_source) = None;
     *lock_or_recover(&state.recovery.chosen_archive) = None;
     let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
+    let state_active = state.recovery.active();
     let (choices, manifest, saved) = tokio::task::spawn_blocking(move || {
-        if !folder_missing(&saved) {
+        if !state_active && !folder_missing(&saved) {
             return Err("ENGINE_FOLDER_CHANGED".to_string());
         }
         candidates(&saved, &chosen, profile, &manifest).map(|found| (found, manifest, saved))
@@ -224,19 +208,12 @@ async fn locate(
     .map_err(|e| e.to_string())??;
     let candidate = verified_candidate(choices, &manifest, state).await?;
     *lock_or_recover(&state.setup_model_source) = None;
-    let legacy = candidate
-        .paths
-        .root
-        .ends_with("meowcal-sub")
-        .then_some(candidate.paths.root)
-        .into_iter()
-        .collect();
-    let (_send, mut cancel) = tokio::sync::oneshot::channel();
+    let roots = super::storage_for(candidate.base, candidate.paths.root);
     adopt(
         state,
         saved,
-        (Some(candidate.base), legacy),
-        &mut cancel,
+        roots,
+        &mut state.recovery.cancel.subscribe(),
         persist,
     )
     .await
@@ -246,16 +223,17 @@ pub(super) async fn adopt(
     state: &AppState,
     saved: LocalEngineConfig,
     roots: super::StorageRoots,
-    cancel: &mut tokio::sync::oneshot::Receiver<()>,
+    cancel: &mut tokio::sync::watch::Receiver<()>,
     persist: impl FnOnce(&AppConfig) -> Result<(), String> + Send + 'static,
 ) -> Result<(), String> {
     super::with_storage(roots, async {
         tokio::select! {
             biased;
-            _ = cancel => Err("ENGINE_REPAIR_CANCELLED".into()),
+            _ = cancel.changed() => Err("ENGINE_REPAIR_CANCELLED".into()),
             result = async {
                 let status = core_client::ready(core_client::READY_TIMEOUT, None).await?;
                 if !status.ready { return Err("ENGINE_NOT_READY".into()); }
+                core_client::idle::arm_release();
                 save_status(state, saved, status, false, persist).await
             } => result,
         }

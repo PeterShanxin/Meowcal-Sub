@@ -1,49 +1,31 @@
 use super::*;
 
 #[tokio::test]
-async fn startup_reuses_verified_legacy_cache_before_prompting() {
-    let temp = temp();
-    let old = temp.join("old");
-    let cache = temp.join("cache");
-    let (manifest, paths, saved) = fixture(&old);
-    fs::create_dir(&cache).unwrap();
-    fs::rename(&paths.root, cache.join("meowcal-sub")).unwrap();
-    fs::remove_dir_all(&old).unwrap();
-    let (_, sources) = disconnected(&saved, &temp, &manifest).await;
-    assert!(
-        sources.contains(&cache.join("meowcal-sub")),
-        "the complete app cache was excluded"
-    );
-}
-
-#[tokio::test]
-async fn startup_reuses_verified_default_core_and_its_siblings() {
-    let temp = temp();
-    let old = temp.join("old");
-    let base = temp.join("core");
-    let (manifest, paths, saved) = fixture(&old);
-    fs::rename(&old, &base).unwrap();
-    let root = base.join(paths.root.strip_prefix(&old).unwrap());
-    for client in ["sub1", "sub2"] {
-        let target = storage::resolve_root(client, "development", Some(&base)).unwrap();
-        if target != root {
-            fs::create_dir_all(target.parent().unwrap()).unwrap();
-            fs::rename(&root, &target).unwrap();
-        }
-        let (selected, _) = disconnected(&saved, &temp, &manifest).await;
-        assert_eq!(
-            selected,
-            Some(base.clone()),
-            "Core should use its default base for {client}"
-        );
-        if client == "sub2" {
-            fs::write(
-                target.join(paths.model.strip_prefix(&paths.root).unwrap()),
-                b"other",
-            )
-            .unwrap();
-            assert_eq!(disconnected(&saved, &temp, &manifest).await.0, None);
-        }
+async fn startup_checks_the_legacy_cache_and_default_partitions_when_disconnected() {
+    for layout in ["meowcal-sub", "sub1", "sub2"] {
+        let dir = temp();
+        let old = dir.join("offline");
+        let (manifest, paths, _) = fixture(&old);
+        let base = dir.join("default");
+        let legacy = layout == "meowcal-sub";
+        let target = if legacy {
+            dir.join("app/meowcal-sub")
+        } else {
+            storage::resolve_root(layout, "development", Some(&base)).unwrap()
+        };
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::rename(&paths.root, &target).unwrap();
+        fs::remove_dir_all(&old).unwrap();
+        let scan = || places(&dir, &old).scan(&manifest);
+        let found = scan().await.unwrap();
+        let imports: Vec<_> = legacy.then_some(target.clone()).into_iter().collect();
+        assert_eq!(found.complete, [(Some(base), imports)]);
+        fs::write(
+            target.join(paths.model.strip_prefix(&paths.root).unwrap()),
+            b"other",
+        )
+        .unwrap();
+        assert!(scan().await.unwrap().complete.is_empty());
     }
 }
 
@@ -59,42 +41,28 @@ fn explicit_install_keeps_the_app_cache_even_without_a_complete_copy() {
 }
 
 #[tokio::test]
-async fn setup_does_not_count_a_model_that_disappeared_after_review() {
+async fn setup_rechecks_the_model_after_review_for_missing_or_equal_size_replacements() {
     let temp = temp();
     let base = temp.join("cache");
     let (manifest, paths, saved) = fixture(&base);
     let state = AppState::default();
     fs::remove_file(&paths.executable).unwrap();
     let found = candidate(&saved, &base, "development", &manifest).unwrap();
-    assert_eq!(
-        verify(&found, &manifest, &state).await.unwrap_err(),
-        "ENGINE_FOLDER_RUNTIME"
-    );
-    assert_eq!(setup_model(&state, &manifest).await, Some(paths.root));
-    fs::remove_file(&paths.model).unwrap();
-    assert!(
-        setup_model(&state, &manifest).await.is_none(),
-        "Setup still offers the vanished model"
-    );
-}
-
-#[tokio::test]
-async fn setup_rejects_an_equal_size_replacement_before_install() {
-    let temp = temp();
-    let base = temp.join("cache");
-    let (manifest, paths, saved) = fixture(&base);
-    let state = AppState::default();
-    fs::remove_file(&paths.executable).unwrap();
-    let found = candidate(&saved, &base, "development", &manifest).unwrap();
-    assert_eq!(
-        verify(&found, &manifest, &state).await.unwrap_err(),
-        "ENGINE_FOLDER_RUNTIME"
-    );
-    fs::write(&paths.model, b"other").unwrap();
-    assert!(
-        setup_model(&state, &manifest).await.is_none(),
-        "Setup still offers corrupted bytes"
-    );
+    for missing in [true, false] {
+        fs::write(&paths.model, b"model").unwrap();
+        let result = verify(&found, &manifest, &state).await;
+        assert_eq!(result.unwrap_err(), "ENGINE_FOLDER_RUNTIME");
+        assert_eq!(
+            setup_model(&state, &manifest).await.as_ref(),
+            Some(&paths.root)
+        );
+        if missing {
+            fs::remove_file(&paths.model).unwrap();
+        } else {
+            fs::write(&paths.model, b"other").unwrap();
+        }
+        assert!(setup_model(&state, &manifest).await.is_none());
+    }
 }
 
 #[tokio::test]
@@ -123,43 +91,26 @@ async fn chosen_older_partition_wins_over_current_and_is_found_from_base() {
     let temp = temp();
     let base = temp.join("moved");
     let (manifest, paths, saved) = fixture(&base);
-    let older = paths
-        .root
-        .parent()
-        .unwrap()
-        .with_file_name("0.3.8")
-        .join(std::env::consts::ARCH);
-    fs::create_dir_all(older.parent().unwrap()).unwrap();
-    fs::rename(&paths.root, &older).unwrap();
-    fs::create_dir_all(&paths.model_dir).unwrap();
-    for chosen in [&older, &base] {
-        let choices = candidates(&saved, chosen, "development", &manifest).unwrap();
-        let found = verified_candidate(choices, &manifest, &AppState::default())
-            .await
-            .unwrap();
-        assert_eq!(found.paths.root, older);
+    for version in ["0.3.7", "0.3.8"] {
+        let older = paths
+            .root
+            .parent()
+            .unwrap()
+            .with_file_name(version)
+            .join(std::env::consts::ARCH);
+        fs::create_dir_all(older.parent().unwrap()).unwrap();
+        fs::rename(&paths.root, &older).unwrap();
+        fs::create_dir_all(&paths.model_dir).unwrap();
+        for chosen in [&older, &base] {
+            let choices = candidates(&saved, chosen, "development", &manifest).unwrap();
+            let found = verified_candidate(choices, &manifest, &AppState::default())
+                .await
+                .unwrap();
+            assert_eq!(found.paths.root, older);
+        }
+        fs::remove_dir_all(&paths.root).unwrap();
+        fs::rename(older, &paths.root).unwrap();
     }
-}
-
-#[tokio::test]
-async fn an_incomplete_current_partition_does_not_mask_a_compatible_copy() {
-    let temp = temp();
-    let base = temp.join("moved");
-    let (manifest, paths, saved) = fixture(&base);
-    let older = paths
-        .root
-        .parent()
-        .unwrap()
-        .with_file_name("0.3.7")
-        .join(std::env::consts::ARCH);
-    fs::create_dir_all(older.parent().unwrap()).unwrap();
-    fs::rename(&paths.root, &older).unwrap();
-    fs::create_dir_all(&paths.model_dir).unwrap();
-    let choices = candidates(&saved, &base, "development", &manifest).unwrap();
-    let found = verified_candidate(choices, &manifest, &AppState::default())
-        .await
-        .unwrap();
-    assert_eq!(found.paths.root, older);
 }
 
 #[test]

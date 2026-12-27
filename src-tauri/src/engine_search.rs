@@ -1,10 +1,7 @@
 //! Bounded, local-only discovery. A scan has no authority to change Core or settings.
 use super::{partitions, EngineManifest, HyMtInstallPaths, StorageRoots};
-use meowcal_core::{engine_artifact_io::file_matches, storage};
+use meowcal_core::{engine_artifact_io::file_matches_blocking, storage};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
-
-pub(super) const LIMIT: Duration = Duration::from_secs(25);
 
 pub(super) struct Places {
     pub old: PathBuf,
@@ -22,48 +19,37 @@ pub(super) struct Found {
     pub model: Option<PathBuf>,
     pub archive: Option<PathBuf>,
     pub missing_drive: Option<char>,
+    pub seen: Vec<FileState>,
+}
+
+#[derive(Clone, PartialEq)]
+pub(super) struct FileState(PathBuf, Option<(u64, std::time::SystemTime)>);
+impl FileState {
+    fn read(path: &Path) -> Self {
+        Self(
+            path.into(),
+            path.metadata()
+                .ok()
+                .and_then(|m| Some((m.len(), m.modified().ok()?))),
+        )
+    }
+    pub fn changed(&self) -> bool {
+        Self::read(&self.0) != *self
+    }
 }
 
 impl Found {
-    // Poll only the files counted in the download size. Installation hashes them again.
-    pub fn still_present(&self) -> bool {
-        if self.model.is_none() && self.archive.is_none() {
-            return true;
-        }
-        let Ok(manifest) = EngineManifest::shipped() else {
-            return false;
-        };
-        let Ok(runtime) = manifest.runtime_for_current_arch() else {
-            return false;
-        };
-        let sized = |path: PathBuf, bytes| {
-            path.metadata()
-                .is_ok_and(|file| file.is_file() && file.len() == bytes)
-        };
-        let paths = |root: &PathBuf| HyMtInstallPaths::from_cache_root(root, &manifest, runtime);
-        self.model
-            .as_ref()
-            .is_none_or(|root| sized(paths(root).model, manifest.model.artifact.size_bytes))
-            && self
-                .archive
-                .as_ref()
-                .is_none_or(|root| sized(paths(root).runtime_archive, runtime.archive.size_bytes))
-    }
-
     pub fn roots(&self) -> StorageRoots {
         self.imports(self.destination.clone())
     }
 
     fn imports(&self, base: Option<PathBuf>) -> StorageRoots {
-        let mut sources = Vec::new();
-        for root in self.model.iter().chain(&self.archive) {
-            if !sources.contains(root)
-                && !crate::engine_config::core_storage_base(root)
-                    .is_some_and(|owner| Some(owner) == base.as_deref())
-            {
-                sources.push(root.clone());
-            }
-        }
+        let mut sources: Vec<_> = self.model.iter().chain(&self.archive).cloned().collect();
+        sources.dedup();
+        sources.retain(|root| {
+            crate::engine_config::core_storage_base(root)
+                .is_none_or(|owner| Some(owner) != base.as_deref())
+        });
         (base, sources)
     }
 }
@@ -132,7 +118,7 @@ pub(super) fn fixed_drives(_: u32) -> Vec<PathBuf> {
 }
 
 // Opening an existing directory with create permission does not write a probe.
-fn writable(root: &Path) -> bool {
+pub(super) fn writable(root: &Path) -> bool {
     let Some(parent) = root
         .ancestors()
         .find(|path| !matches!(path.try_exists(), Ok(false)))
@@ -170,11 +156,19 @@ fn read_lock(root: &Path) -> std::io::Result<Option<std::fs::File>> {
     }
 }
 
-pub(super) async fn source_lock(root: PathBuf) -> Option<std::fs::File> {
-    tokio::task::spawn_blocking(move || read_lock(&root).ok().flatten())
-        .await
-        .ok()
-        .flatten()
+pub(super) async fn remembered(
+    root: PathBuf,
+    path: PathBuf,
+    artifact: &meowcal_core::engine_manifest::DownloadArtifact,
+) -> Option<PathBuf> {
+    let (size, hash) = (artifact.size_bytes, artifact.sha256.clone());
+    // A cancelled caller can return while this read finishes with its lock.
+    tokio::task::spawn_blocking(move || {
+        let _lock = read_lock(&root).ok()??;
+        file_matches_blocking(&path, size, &hash).then_some(root)
+    })
+    .await
+    .ok()?
 }
 
 // Check from the volume down so even the next metadata call cannot follow a junction.
@@ -208,10 +202,6 @@ pub(super) fn plain(path: &Path) -> bool {
 }
 
 impl Places {
-    fn connected(&self) -> bool {
-        self.volume.is_dir()
-    }
-
     pub(super) fn bases(&self) -> Vec<PathBuf> {
         let mut bases = vec![self.old.clone()];
         if self.fixed.contains(&self.volume) {
@@ -274,126 +264,104 @@ impl Places {
 
     #[cfg(test)]
     pub async fn scan(self, manifest: &EngineManifest) -> Result<Found, String> {
-        self.scan_with(manifest, |_| {}).await
+        let manifest = manifest.clone();
+        tokio::task::spawn_blocking(move || self.find(&manifest, || false))
+            .await
+            .unwrap()
     }
 
-    pub async fn scan_with(
+    pub fn find(
         self,
         manifest: &EngineManifest,
-        report: impl Fn(&Found),
+        mut stopped: impl FnMut() -> bool,
     ) -> Result<Found, String> {
+        let mut check = || (!stopped()).then_some(()).ok_or("ENGINE_REPAIR_CANCELLED");
         let runtime = manifest
             .runtime_for_current_arch()
             .map_err(|e| e.to_string())?;
-        let (places, bases, mut found) = tokio::task::spawn_blocking(move || {
-            let connected = self.connected();
-            let destination = if connected
-                && self.old != self.cache
-                && storage::resolve_root("sub1", self.profile, Some(&self.old))
-                    .is_ok_and(|root| writable(&root))
-            {
-                self.old.clone()
-            } else {
-                self.default.clone()
-            };
-            let found = Found {
-                missing_drive: (!connected).then(|| letter(&self.old)).flatten(),
-                destination: Some(destination),
-                ..Found::default()
-            };
-            let bases = self.bases();
-            (self, bases, found)
-        })
-        .await
-        .map_err(|e| e.to_string())?;
-        report(&found);
-        let mut seen = std::collections::HashSet::new();
+        let mut found = Found::default();
+        found.seen.push(FileState::read(&self.old));
         let mut defaults = Found::default();
-        let places = std::sync::Arc::new(places);
-        for base in bases {
+        let mut seen = std::collections::HashSet::new();
+        for base in self.bases() {
+            check()?;
             if !seen.insert(base.clone()) {
                 continue;
             }
-            let p = places.clone();
-            let (base, roots) = tokio::task::spawn_blocking(move || {
-                let roots = p.layouts(&base);
-                (base, roots)
-            })
-            .await
-            .map_err(|e| e.to_string())?;
-            for root in roots {
-                let paths = HyMtInstallPaths::from_cache_root(root, manifest, runtime);
-                let saved = base == places.old;
-                let Some((paths, _lock)) = tokio::task::spawn_blocking(move || {
-                    if (saved
-                        || (plain(&paths.model)
-                            && plain(&paths.runtime_archive)
-                            && plain(&paths.executable)
-                            && plain(&paths.root.join("assets.lock"))))
-                        && (paths.model.is_file() || paths.runtime_archive.is_file())
-                    {
-                        let lock = read_lock(&paths.root).ok()?;
-                        Some((paths, lock))
-                    } else {
-                        None
-                    }
-                })
-                .await
-                .map_err(|e| e.to_string())?
-                else {
+            let default = base == self.default || base == self.cache;
+            for root in self.layouts(&base) {
+                let paths = HyMtInstallPaths::from_cache_root(&root, manifest, runtime);
+                let files = [&paths.model, &paths.runtime_archive, &paths.executable];
+                if base == self.old {
+                    found.seen.extend(files.map(|p| FileState::read(p)));
+                } else if !plain(&root.join("assets.lock")) || !files.iter().all(|p| plain(p)) {
+                    continue;
+                }
+                if !paths.model.is_file() && !paths.runtime_archive.is_file() {
+                    continue;
+                }
+                let Ok(_lease) = read_lock(&root) else {
                     continue;
                 };
                 let model = &manifest.model.artifact;
                 let archive = &runtime.archive;
-                let valid_model = file_matches(&paths.model, model.size_bytes, &model.sha256)
-                    .await
-                    .unwrap_or(false);
-                let valid_archive =
-                    file_matches(&paths.runtime_archive, archive.size_bytes, &archive.sha256)
-                        .await
-                        .unwrap_or(false);
-                let default = base == places.default || base == places.cache;
-                if !default
-                    && valid_model
-                    && valid_archive
-                    && storage::verify_runtime(&paths, manifest).await.is_ok()
-                {
-                    let legacy = paths
-                        .root
-                        .ends_with("meowcal-sub")
-                        .then(|| paths.root.clone())
-                        .into_iter()
-                        .collect();
-                    let target = (Some(base.clone()), legacy);
-                    if !found.complete.contains(&target) {
-                        found.complete.push(target);
-                    }
+                check()?;
+                let has_model =
+                    file_matches_blocking(&paths.model, model.size_bytes, &model.sha256);
+                check()?;
+                let has_archive = file_matches_blocking(
+                    &paths.runtime_archive,
+                    archive.size_bytes,
+                    &archive.sha256,
+                );
+                if has_model {
+                    found.model.get_or_insert(root.clone());
                 }
-                if valid_model {
-                    found.model.get_or_insert(paths.root.clone());
+                if has_archive {
+                    found.archive.get_or_insert(root.clone());
                 }
-                if valid_archive {
-                    found.archive.get_or_insert(paths.root.clone());
-                }
-                if default {
-                    if valid_model {
-                        defaults.model = Some(paths.root.clone());
+                check()?;
+                let target = if default {
+                    if has_model {
+                        defaults.model = Some(root.clone());
                     }
-                    if valid_archive {
-                        defaults.archive = Some(paths.root);
+                    if has_archive {
+                        defaults.archive = Some(root);
                     }
-                    if defaults.model.is_some() && defaults.archive.is_some() {
-                        let target = defaults.imports(Some(places.default.clone()));
-                        if !found.complete.contains(&target) {
-                            found.complete.push(target);
-                        }
+                    if defaults.model.is_none() || defaults.archive.is_none() {
+                        continue;
                     }
-                }
-                if valid_model || valid_archive {
-                    report(&found);
+                    defaults.imports(Some(self.default.clone()))
+                } else {
+                    if !has_model
+                        || !has_archive
+                        || tokio::runtime::Handle::current()
+                            .block_on(storage::verify_runtime(&paths, manifest))
+                            .is_err()
+                    {
+                        continue;
+                    }
+                    super::storage_for(base.clone(), root)
+                };
+                if !found.complete.contains(&target) {
+                    found.complete.push(target);
                 }
             }
         }
+        check()?;
+        let connected = self.volume.is_dir();
+        found.missing_drive = (!connected).then(|| letter(&self.old)).flatten();
+        found.destination = Some(
+            if connected
+                && self.old != self.cache
+                && storage::resolve_root("sub1", self.profile, Some(&self.old))
+                    .is_ok_and(|root| writable(&root))
+            {
+                self.old
+            } else {
+                self.default
+            },
+        );
         Ok(found)
     }
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine_recovery::search::{FileState, Places};
 
 struct Scene {
     dir: PathBuf,
@@ -6,7 +7,6 @@ struct Scene {
     manifest: EngineManifest,
     saved: LocalEngineConfig,
     paths: HyMtInstallPaths,
-    subst_mask: u32,
 }
 
 impl Scene {
@@ -19,7 +19,6 @@ impl Scene {
             manifest,
             saved,
             paths,
-            subst_mask: 0,
         }
     }
 
@@ -31,58 +30,28 @@ impl Scene {
         root
     }
 
-    fn places(&self) -> crate::engine_recovery::search::Places {
-        let (volume, fixed) = self.drives();
-        crate::engine_recovery::search::Places {
-            old: self.old.clone(),
-            volume,
-            fixed,
-            default: self.dir.join("default"),
-            cache: self.dir.join("app"),
-            profile: "development",
-        }
+    fn places(&self) -> Places {
+        places(&self.dir, &self.old)
     }
 
     async fn selection(&self) -> (Option<PathBuf>, Vec<PathBuf>) {
         let found = self.places().scan(&self.manifest).await.unwrap();
-        if !self.old.starts_with(&self.dir) && found.complete.is_empty() {
-            assert_eq!(
-                found.missing_drive,
-                crate::engine_recovery::search::letter(&self.old)
-            );
-        }
         found
             .complete
             .first()
             .cloned()
             .unwrap_or_else(|| (None, found.roots().1))
     }
-
-    fn drives(&self) -> (PathBuf, Vec<PathBuf>) {
-        if self.old.starts_with(&self.dir) {
-            let first = self.dir.join("first");
-            let mut fixed = vec![
-                self.dir.join("second"),
-                self.dir.join("default"),
-                self.dir.join("app"),
-            ];
-            if first.is_dir() {
-                fixed.push(first.clone());
-            }
-            return (first, fixed);
-        }
-        use crate::engine_recovery::search::{connected, fixed_drives};
-        let volume = self.old.ancestors().last().unwrap().to_owned();
-        (volume, fixed_drives(connected() & self.subst_mask))
-    }
 }
 
 #[tokio::test]
-async fn checks_the_old_parent_itself() {
-    let dir = temp();
-    let scene = Scene::new(&dir);
-    scene.moved("first/box");
-    assert_eq!(scene.selection().await.0, Some(dir.join("first/box")));
+async fn checks_parent_fixed_drive_root_and_defaults_even_with_old_drive_present() {
+    for path in ["first/box", "second/cache", "default"] {
+        let dir = temp();
+        let scene = Scene::new(&dir);
+        scene.moved(path);
+        assert_eq!(scene.selection().await.0, Some(dir.join(path)));
+    }
 }
 
 #[tokio::test]
@@ -105,22 +74,6 @@ async fn same_relative_path_wins_over_same_name_on_another_fixed_drive() {
         scene.selection().await.0,
         Some(dir.join("second/box/cache"))
     );
-}
-
-#[tokio::test]
-async fn checks_same_name_at_fixed_drive_root() {
-    let dir = temp();
-    let scene = Scene::new(&dir);
-    scene.moved("second/cache");
-    assert_eq!(scene.selection().await.0, Some(dir.join("second/cache")));
-}
-
-#[tokio::test]
-async fn default_core_is_checked_even_if_the_old_drive_still_exists() {
-    let dir = temp();
-    let scene = Scene::new(&dir);
-    scene.moved("default");
-    assert_eq!(scene.selection().await.0, Some(dir.join("default")));
 }
 
 #[tokio::test]
@@ -184,19 +137,11 @@ async fn drive_removed_during_verification_does_not_become_a_source() {
     let dir = temp();
     let scene = Scene::new(&dir);
     let root = scene.moved("first/box/moved");
-    let found = candidates(
-        &scene.saved,
-        &dir.join("first/box/moved"),
-        "development",
-        &scene.manifest,
-    )
-    .unwrap();
+    let base = dir.join("first/box/moved");
+    let choices = candidates(&scene.saved, &base, "development", &scene.manifest).unwrap();
     fs::remove_dir_all(root).unwrap();
-    assert!(
-        verified_candidate(found, &scene.manifest, &AppState::default())
-            .await
-            .is_err()
-    );
+    let outcome = verified_candidate(choices, &scene.manifest, &AppState::default()).await;
+    assert!(outcome.is_err());
     assert_eq!(scene.selection().await, (None, vec![]));
 }
 
@@ -204,6 +149,7 @@ async fn drive_removed_during_verification_does_not_become_a_source() {
 #[tokio::test]
 #[ignore = "temporarily maps a disposable directory to two unused drive letters"]
 async fn subst_reconnect_and_changed_letter() {
+    use crate::engine_recovery::search;
     use crate::windowless_command::std_command;
     use windows::Win32::Storage::FileSystem::GetLogicalDrives;
     let dir = temp();
@@ -230,26 +176,24 @@ async fn subst_reconnect_and_changed_letter() {
     };
     let drive = map(&first);
     let old = PathBuf::from(format!(r"{first}\box\cache"));
-    let (manifest, paths, saved) = fixture(&old);
-    let scene = Scene {
-        dir: dir.clone(),
-        old: old.clone(),
-        manifest,
-        paths,
-        saved,
-        subst_mask: (1 << (first.as_bytes()[0] - b'A')) | (1 << (second.as_bytes()[0] - b'A')),
+    let (manifest, _, saved) = fixture(&old);
+    let mask = (1 << (first.as_bytes()[0] - b'A')) | (1 << (second.as_bytes()[0] - b'A'));
+    let places = || Places {
+        volume: PathBuf::from(format!(r"{first}\")),
+        fixed: search::fixed_drives(search::connected() & mask),
+        ..places(&dir, &old)
     };
     drop(drive);
-    assert!(folder_missing(&scene.saved));
-    assert_eq!(scene.selection().await, (None, vec![]));
-    let drive = map(&first);
-    assert_eq!(scene.selection().await.0, Some(old));
-    drop(drive);
-    let _drive = map(&second);
-    assert_eq!(
-        scene.selection().await.0,
-        Some(PathBuf::from(format!(r"{second}\box\cache")))
-    );
+    assert!(folder_missing(&saved));
+    let offline = places().scan(&manifest).await.unwrap();
+    assert!(offline.complete.is_empty());
+    assert_eq!(offline.missing_drive, search::letter(&old));
+    for name in [&first, &second] {
+        let _drive = map(name);
+        let found = places().scan(&manifest).await.unwrap();
+        let expected = PathBuf::from(format!(r"{name}\box\cache"));
+        assert_eq!(found.complete[0].0.as_ref(), Some(&expected));
+    }
     println!("Disconnected {first}, restored it, then found the same files on {second}");
 }
 
@@ -377,4 +321,27 @@ async fn repair_falls_back_if_the_current_partition_cannot_be_created() {
         places.scan(&scene.manifest).await.unwrap().roots().0,
         Some(default)
     );
+}
+
+#[tokio::test]
+async fn a_returned_partial_folder_is_quiet_until_a_file_changes() {
+    let dir = temp();
+    let scene = Scene::new(&dir);
+    fs::remove_file(&scene.paths.executable).unwrap();
+    let found = scene.places().scan(&scene.manifest).await.unwrap();
+    assert!(!found.seen.iter().any(FileState::changed));
+    fs::write(&scene.paths.executable, b"exe").unwrap();
+    assert!(found.seen.iter().any(FileState::changed));
+}
+
+#[test]
+fn stopping_between_files_never_returns_a_partial_quote() {
+    let dir = temp();
+    let scene = Scene::new(&dir);
+    let mut reads = 0;
+    let result = scene.places().find(&scene.manifest, move || {
+        reads += 1;
+        reads >= 3
+    });
+    assert_eq!(result.err().as_deref(), Some("ENGINE_REPAIR_CANCELLED"));
 }

@@ -8,28 +8,17 @@ mod recovery;
 #[path = "engine_search_tests.rs"]
 mod search;
 
-async fn disconnected(
-    saved: &LocalEngineConfig,
-    temp: &Path,
-    manifest: &EngineManifest,
-) -> crate::engine_recovery::StorageRoots {
-    let old = saved.managed_cache_root().unwrap();
-    let places = crate::engine_recovery::search::Places {
-        old,
-        volume: temp.join("offline"),
-        fixed: vec![temp.join("core"), temp.join("cache")],
-        default: temp.join("core"),
-        cache: temp.join("cache"),
+fn places(dir: &Path, old: &Path) -> crate::engine_recovery::search::Places {
+    crate::engine_recovery::search::Places {
+        old: old.into(),
+        volume: dir.join("first"),
+        fixed: ["second", "default", "app", "first"]
+            .map(|p| dir.join(p))
+            .to_vec(),
+        default: dir.join("default"),
+        cache: dir.join("app"),
         profile: "development",
-    };
-    places
-        .scan(manifest)
-        .await
-        .unwrap()
-        .complete
-        .into_iter()
-        .next()
-        .unwrap_or_default()
+    }
 }
 
 fn candidate(
@@ -70,10 +59,6 @@ async fn locate_real_moved_engine() {
     };
     apply_status(&mut saved, status).unwrap();
     assert!(folder_missing(&saved));
-    assert_eq!(
-        disconnected(&saved, &temp, &EngineManifest::shipped().unwrap()).await,
-        (None, vec![])
-    );
     lock_or_recover(&state.config).translation.local_engine = saved.clone();
     config_save::write_atomic(&path, &lock_or_recover(&state.config)).unwrap();
     println!("Old folder absent, installed=false. Locating moved files.");
@@ -171,7 +156,12 @@ async fn moved_base_parent_and_known_children_resolve_without_searching() {
     let new = parent.join("cache");
     fs::rename(&old, &new).unwrap();
     assert!(folder_missing(&saved));
-    assert_eq!(disconnected(&saved, &temp, &manifest).await, (None, vec![]));
+    assert!(places(&temp, &old)
+        .scan(&manifest)
+        .await
+        .unwrap()
+        .complete
+        .is_empty());
     let mut lost = saved.clone();
     lost.managed_runtime = None;
     assert!(!folder_missing(&lost));

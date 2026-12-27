@@ -4,74 +4,52 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 #[tauri::command]
 pub fn cancel_engine_repair(state: State<'_, AppState>) {
-    if let Some(cancel) = lock_or_recover(&state.recovery.cancel).take() {
-        let _ = cancel.send(());
-    }
+    state.recovery.stop();
 }
 
 #[tauri::command]
 pub async fn repair_engine_folder(
     app: AppHandle,
     state: State<'_, AppState>,
-    expected_bytes: u64,
+    expected_bytes: Option<u64>,
 ) -> Result<(), String> {
     let recovery = &state.recovery;
-    let (send, mut cancel) = oneshot::channel();
-    {
-        let mut slot = lock_or_recover(&recovery.cancel);
-        if slot.is_some() {
-            return Err("CORE_INSTALL_BUSY".into());
+    let _worker = recovery.worker.lock().await;
+    let current = lock_or_recover(&recovery.view).clone();
+    let approved = match current {
+        Some(View::Failed { .. }) if expected_bytes.is_none() => {
+            recovery.searching(None);
+            return Ok(());
         }
-        *slot = Some(send);
-    }
-    // Cancel can reach the synchronous command before this async command is polled.
+        Some(View::Waiting(quote)) if Some(quote.repair_bytes) == expected_bytes => quote,
+        _ => return Err("ENGINE_FOLDER_CHANGED".into()),
+    };
+    let mut cancel = recovery.cancel.subscribe();
     let _ = app.emit_to("main", "engine-repair-progress", "registered");
-    let _clear = scopeguard::guard((), |_| {
-        lock_or_recover(&recovery.cancel).take();
-    });
-    let _worker = tokio::select! {
-        biased;
-        _ = &mut cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
-        lock = recovery.worker.lock() => lock,
+    let quote = match check(&app, &state, &mut cancel).await {
+        Ok(Some(quote)) => quote,
+        Ok(None) => return Ok(()),
+        Err(error) => {
+            if error == "ENGINE_REPAIR_CANCELLED" {
+                *lock_or_recover(&recovery.view) = Some(View::Waiting(approved));
+            }
+            return Err(error);
+        }
     };
-    let quote = || {
-        lock_or_recover(&recovery.view)
-            .clone()
-            .filter(|v| v.repair_bytes == Some(expected_bytes))
-            .ok_or("ENGINE_FOLDER_CHANGED")
-    };
-    let approved = quote()?;
-    check(&app, &state, &mut cancel, true).await?;
-    if !recovery.active() {
-        return Ok(());
-    }
-    let view = quote()?;
-    if view.repair_downloads != approved.repair_downloads {
+    if !same_plan(&quote, &approved) {
         return Err("ENGINE_FOLDER_CHANGED".into());
     }
-    let _maintenance = state
-        .session_lifecycle
-        .try_lock_for_maintenance(|| state.is_translation_running())?;
-    let saved = state.loaded_config().await?.translation.local_engine;
-    let progress_app = app.clone();
-    let progress = Arc::new(move |line: String| {
-        let _ = progress_app.emit_to("main", "engine-repair-progress", line);
-    });
-    let result = install(&state, saved, view, progress, cancel, |cfg| {
-        config_save::save_config(&app, cfg)
-    })
-    .await;
-    if result.is_err() {
-        recovery.retry();
-        if matches!(&result, Err(e) if e == "ENGINE_FOLDER_CHANGED") {
-            let mut view = lock_or_recover(&recovery.view);
-            if let Some(view) = view.as_mut() {
-                view.searching = true;
-                view.repair_bytes = None;
-            }
-        }
+    let result = install(app, &state, quote, cancel).await;
+    match result.as_ref().err().map(String::as_str) {
+        Some("ENGINE_FOLDER_CHANGED") => recovery.searching(None),
+        Some("ENGINE_FOLDER_SAVE") => recovery.fail("ENGINE_FOLDER_SAVE"),
+        _ => {}
     }
     result
+}
+
+pub(super) fn same_plan(view: &Quote, approved: &Quote) -> bool {
+    view.roots.0 == approved.roots.0 && view.repair_downloads == approved.repair_downloads
 }
 
 fn permitted(downloads: &Value, line: &str) -> bool {
@@ -84,18 +62,22 @@ fn permitted(downloads: &Value, line: &str) -> bool {
     downloads[key].as_u64().is_some_and(|bytes| bytes > 0)
 }
 
-pub(super) async fn install(
+async fn install(
+    app: AppHandle,
     state: &AppState,
-    saved: LocalEngineConfig,
-    view: View,
-    progress: core_client::Progress,
-    mut cancel: oneshot::Receiver<()>,
-    persist: impl FnOnce(&crate::config::AppConfig) -> Result<(), String>,
+    view: Quote,
+    mut cancel: watch::Receiver<()>,
 ) -> Result<(), String> {
-    let downloads = view.repair_downloads.ok_or("ENGINE_FOLDER_CHANGED")?;
-    super::super::with_storage(view.sources.roots(), async {
+    let _maintenance = reserve(state).await?;
+    let saved = state.loaded_config().await?.translation.local_engine;
+    let main = app.clone();
+    let progress = Arc::new(move |line: String| {
+        let _ = main.emit_to("main", "engine-repair-progress", line);
+    });
+    let downloads = view.repair_downloads;
+    super::super::with_storage(view.roots, async {
         let run = async {
-            let status = if view.repair_bytes == Some(0) {
+            let status = if view.repair_bytes == 0 {
                 // checkRepair also knows how to restore a bundled archive offline.
                 let report = core_client::check_repair(true, false, progress).await?;
                 match report["translation"]["state"].as_str() {
@@ -123,11 +105,14 @@ pub(super) async fn install(
             if !status.installed {
                 return Err("ENGINE_INSTALL_INCOMPLETE".into());
             }
-            folder::save_status(state, saved, status, false, persist).await
+            folder::save_status(state, saved, status, false, |cfg| {
+                config_save::save_config(&app, cfg)
+            })
+            .await
         };
         tokio::select! {
             biased;
-            _ = &mut cancel => Err("ENGINE_REPAIR_CANCELLED".into()),
+            _ = cancel.changed() => Err("ENGINE_REPAIR_CANCELLED".into()),
             result = run => result,
         }
     })

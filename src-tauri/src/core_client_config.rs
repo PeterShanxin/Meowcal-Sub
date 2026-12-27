@@ -335,7 +335,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn failed_install_restores_the_previous_base_and_sources() {
+    fn temporary_sources_are_removed_on_success_and_rolled_back_on_failure() {
         use super::super::{tests::hold_readiness, LaunchConfig, CONFIG};
         use std::sync::Arc;
         let _guard = hold_readiness();
@@ -361,6 +361,19 @@ mod tests {
         let current = slot.lock().unwrap().clone().unwrap();
         assert_eq!(current.storage_root, Some(old));
         assert_eq!(current.legacy_roots, sources);
+        let base = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let _clean = scopeguard::guard(&base, |path| {
+            let _ = std::fs::remove_dir_all(path);
+        });
+        let source = base.join("sub2/development/0.3.9/x86_64");
+        std::fs::create_dir_all(&source).unwrap();
+        let roots = (Some(base.join("target")), vec![source]);
+        tokio_test::block_on(crate::engine_recovery::with_storage(roots, async {
+            Ok(())
+        }))
+        .unwrap();
+        let current = slot.lock().unwrap().clone().unwrap();
+        assert!(current.legacy_roots.is_empty());
     }
 
     #[test]
