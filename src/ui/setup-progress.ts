@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import type { UiSnapshot } from "./contracts";
 
 /** Plain words for Core's Automatic calibration messages, or undefined for any other. */
 export function automaticStep(message: string): string | undefined {
@@ -49,6 +50,38 @@ export function packTransfer(line: string): PackTransfer | null {
   return null;
 }
 
+export function noticeText({
+  notice,
+  noticeParameters,
+}: Pick<UiSnapshot, "notice" | "noticeParameters">): string {
+  if (!notice) return "";
+  return withEstimate(t(notice, noticeParameters), Number(noticeParameters?.etaSeconds));
+}
+
+export function automaticNotice(line: string) {
+  const acceleration =
+    /^Acceleration(?: (\d+)\/(\d+))?: (\d{1,3})%(?: \(ETA: ([1-9]\d*)s\))?$/.exec(line);
+  if (acceleration) {
+    return {
+      notice: "Acceleration file {part}/{total}: {percent}%",
+      noticeParameters: {
+        part: acceleration[1] ?? "1",
+        total: acceleration[2] ?? "1",
+        percent: acceleration[3],
+        etaSeconds: Number(acceleration[4] ?? 0),
+      },
+    };
+  }
+  if (line === "Checking Automatic translation performance...")
+    return { notice: "Checking translation performance…" };
+  if (line.startsWith("Downloading the optional Snapdragon"))
+    return { notice: "Downloading acceleration…" };
+  if (line === "Acceleration download waiting for data.")
+    return { notice: "Waiting for download data…" };
+  if (line === "Acceleration download reconnecting.") return { notice: "Reconnecting…" };
+  return null;
+}
+
 export function setupProgress(line: string): string | null {
   const pack = packTransfer(line);
   if (pack?.percent !== undefined)
@@ -59,19 +92,8 @@ export function setupProgress(line: string): string | null {
   if (pack?.note === "backup") return t("Trying a backup download source…");
   if (pack?.note === "waiting") return t("Waiting for download data…");
   if (pack?.note === "reconnecting") return t("Reconnecting…");
-  const acceleration =
-    /^Acceleration(?: (\d+)\/(\d+))?: (\d{1,3})%(?: \(ETA: ([1-9]\d*)s\))?$/.exec(line);
-  if (acceleration) {
-    const progress = t("Acceleration file {part}/{total}: {percent}%", {
-      part: acceleration[1] ?? "1",
-      total: acceleration[2] ?? "1",
-      percent: acceleration[3],
-    });
-    return withEstimate(progress, Number(acceleration[4]));
-  }
-  if (line === "Checking Automatic translation performance...")
-    return t("Checking translation performance…");
-  if (line.startsWith("Downloading the optional Snapdragon")) return t("Downloading acceleration…");
+  const automatic = automaticNotice(line);
+  if (automatic) return noticeText(automatic);
   const model = /^Model: (\d{1,3})%(?: \(ETA: ([1-9]\d{0,4})s\))?(?: \[bytes:(\d+)\])?$/.exec(line);
   if (model) {
     const progress = model[3]
@@ -84,13 +106,8 @@ export function setupProgress(line: string): string | null {
   }
   const runtime = /^Runtime: (\d{1,3})%$/.exec(line);
   if (runtime) return t("Downloading engine: {percent}%", { percent: runtime[1] });
-  if (
-    line === "Model download waiting for data." ||
-    line === "Acceleration download waiting for data."
-  )
-    return t("Waiting for download data…");
-  if (line === "Model download reconnecting." || line === "Acceleration download reconnecting.")
-    return t("Reconnecting…");
+  if (line === "Model download waiting for data.") return t("Waiting for download data…");
+  if (line === "Model download reconnecting.") return t("Reconnecting…");
   if (line === "Model download trying another source.")
     return t("Trying a backup download source…");
   if (line === "Verifying the HY-MT model...") return t("Verifying the model…");

@@ -7,6 +7,7 @@ import { describeInstall, forSettings, packLabel } from "./recognition";
 import { pendingSettingsRecovery } from "./settings-recovery-state";
 import { engineNeedsWindows } from "./store-repair";
 import { packageManaged } from "./setup-failure";
+import { noticeText } from "./setup-progress";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
 const missingPhases = new Set(["notInstalled", "notinstalled"]);
@@ -264,7 +265,7 @@ export function operationReason(snapshot: UiSnapshot): string {
     case "selecting":
       return t("Confirm in the selector…");
     case "saving":
-      return snapshot.notice ? t(snapshot.notice, snapshot.noticeParameters) : "";
+      return noticeText(snapshot);
     default:
       return "";
   }

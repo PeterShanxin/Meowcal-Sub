@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AutomaticProfile } from "../../src/ui/automatic-profile";
 import type { UiSnapshot } from "../../src/ui/contracts";
 import { defaultSettings } from "../../src/ui/settings-defaults";
+import { AppController } from "../../src/ui/app-controller";
+import { operationReason } from "../../src/ui/home-state";
 
 function fixture() {
   const offer = {
@@ -54,6 +56,47 @@ function fixture() {
 }
 afterEach(() => vi.unstubAllGlobals());
 
+it("shows the current download progress in Chinese after switching app language", async () => {
+  const f = fixture();
+  vi.stubGlobal("localStorage", { getItem: () => null });
+  Object.assign(window, { setTimeout, clearTimeout });
+  const home = new AppController(() => {});
+  home.publish({ settingsRead: "ready", busy: "idle", screen: "settings" });
+  await home.automatic.listen();
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => (finish = resolve));
+  f.invoke.mockImplementationOnce(async () => {
+    await pending;
+    return f.measured;
+  });
+  f.invoke.mockResolvedValueOnce(undefined);
+  const download = home.automatic.run("download");
+  try {
+    f.event("Acceleration 1/2: 50%");
+    expect(operationReason(home.current())).toBe("Acceleration file 1/2: 50%");
+    await home.setUiLanguage("zh-CN");
+    expect(operationReason(home.current())).toBe("加速组件文件 1/2：50%");
+    f.event("Acceleration 2/2: 55% (ETA: 32s)");
+    expect(operationReason(home.current())).toBe("加速组件文件 2/2：55% · 预计剩余 32 秒");
+    await home.setUiLanguage("en");
+    expect(operationReason(home.current())).toBe("Acceleration file 2/2: 55% · About 32 sec left");
+    f.event("Acceleration download waiting for data.");
+    expect(operationReason(home.current())).toBe("Waiting for download data…");
+    await home.setUiLanguage("zh-CN");
+    expect(operationReason(home.current())).toBe("正在等待下载数据…");
+    f.event("Acceleration download reconnecting.");
+    expect(operationReason(home.current())).toBe("正在重新连接…");
+    await home.setUiLanguage("en");
+    expect(operationReason(home.current())).toBe("Reconnecting…");
+    f.event("Acceleration 2/2: 90%");
+    expect(operationReason(home.current())).toBe("Acceleration file 2/2: 90%");
+  } finally {
+    finish();
+    await download;
+    home.dispose();
+  }
+});
+
 it("holds prewarm for an outstanding offer and starts immediately after a single skip", async () => {
   const f = fixture();
   expect(await f.profile.mayPrewarm()).toBe(false);
@@ -72,7 +115,7 @@ it("shows real progress and starts after an optional download fails", async () =
   await vi.waitFor(() => expect(f.state().accelerationOffer).toBe(2));
   f.invoke.mockImplementationOnce(async () => {
     f.event("Acceleration 1/2: 50%");
-    expect(f.state().notice).toBe("Acceleration file 1/2: 50%");
+    expect(operationReason(f.state())).toBe("Acceleration file 1/2: 50%");
     throw Error("offline");
   });
   f.profile.decide("download");
