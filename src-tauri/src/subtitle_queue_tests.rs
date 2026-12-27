@@ -1,6 +1,6 @@
 use super::*;
 
-fn frame(text: &str, start: Instant, capture: u64) -> Frame {
+pub(super) fn frame(text: &str, start: Instant, capture: u64) -> Frame {
     Frame {
         token: PipelineToken {
             session_id: 1,

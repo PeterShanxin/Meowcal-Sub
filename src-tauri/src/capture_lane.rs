@@ -12,6 +12,7 @@ use crate::ocr::{BandFilter, OcrResult};
 use crate::pipeline_notices::Notices;
 use crate::pipeline_session::PipelineToken;
 use crate::pipeline_translation::{Frame, TranslationWorkers, Translator, TranslatorSession};
+use crate::subtitle_queue::CueInput;
 use crate::translation_eligibility::Eligibility;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -62,10 +63,7 @@ pub(crate) struct Lane {
     lines: u32,
     /// The area has been blank since its last new line.
     cleared: bool,
-    /// The line the area was found by, until the area reads another, and
-    /// whether it has been handed on for translation.
     found_by: Option<String>,
-    caught_up: u8,
 }
 
 impl Lane {
@@ -100,7 +98,6 @@ impl Lane {
             lines: 0,
             cleared: false,
             found_by,
-            caught_up: 0,
         }
     }
 
@@ -173,7 +170,6 @@ impl Lane {
         let found = self.origin == AreaOrigin::Found;
         let result = if found { axis::on_axis(result) } else { result };
         let observed_text = result.text.trim().to_string();
-        self.cleared |= observed_text.is_empty();
         if !observed_text.is_empty() {
             self.seen_at = Some(tick.started);
         }
@@ -183,27 +179,10 @@ impl Lane {
             tick.started,
             tick.captured_at,
         );
-        let mut text = cue_text(&result, &self.band_filter, &observed_text);
-        // The scan read the line this area was found by in full, so it is
-        // translated at once: by the time the area has read it twice for
-        // itself, a short line has left the screen. The area's own reads of
-        // that line are the same cue.
-        let mut told = false;
-        if let Some(line) = self.found_by.clone().filter(|_| found) {
-            // The cue queue takes a line it is shown twice.
-            if self.caught_up < 2 {
-                self.caught_up += 1;
-                told = true;
-                text = line;
-            } else if !result.is_empty() {
-                if crate::ocr::scout::fresh(&line, &text) {
-                    self.found_by = None;
-                } else {
-                    text = line;
-                }
-            }
-        }
-        let rejection = crate::ocr_gate::classify(&text, reading.min_chars, reading.eligibility);
+        let text = cue_text(&result, &self.band_filter, &observed_text);
+        let classify =
+            |line: &str| crate::ocr_gate::classify(line, reading.min_chars, reading.eligibility);
+        let rejection = classify(&text);
         // An empty picture sometimes reads as a stray character of another
         // script. In an area Meowcal chose itself, that is not a subtitle.
         let stray = found
@@ -211,27 +190,36 @@ impl Lane {
                 .script
                 .as_deref()
                 .is_some_and(|script| is_stray(script, &text));
-        let readable = (told || !result.is_empty()) && rejection.is_none() && !stray;
-        let admitted = self.translator.observe(
-            Frame {
-                token,
-                region_generation: tick.region_generation,
-                text: text.clone(),
-                context_prompt: manager.get_context_prompt(&text),
-                started: tick.started,
-                capture_ms: tick.capture_ms,
-                ocr_ms: tick.ocr_ms,
-                sample_ms: tick.sample_ms,
-            },
-            readable,
-        );
+        let frame = |text: &str| Frame {
+            token,
+            region_generation: tick.region_generation,
+            text: text.into(),
+            context_prompt: manager.get_context_prompt(text),
+            started: tick.started,
+            capture_ms: tick.capture_ms,
+            ocr_ms: tick.ocr_ms,
+            sample_ms: tick.sample_ms,
+        };
+        let scan = self.found_by.take().filter(|_| found);
+        let initial = scan.filter(|line| {
+            classify(line).is_none() && self.translator.observe(frame(line), CueInput::Scan)
+        });
+        if let Some(line) = &initial {
+            self.heard(line, tick.started);
+        }
+        // A blank after the scan line shows that the line has left.
+        self.cleared |= observed_text.is_empty();
+        let eligible = !result.is_empty() && rejection.is_none() && !stray;
+        let admitted = self
+            .translator
+            .observe(frame(&text), CueInput::Area { eligible });
         let mut observed = Observed {
             saw_text: !observed_text.is_empty(),
-            new_line: None,
+            new_line: initial.filter(|line| manager.record_ocr_line(line)),
             confirming: rejection.is_none() && self.band_filter.needs_confirmation(),
             quiet: None,
         };
-        if result.is_empty() && !told {
+        if result.is_empty() {
             debug!(
                 session_id = token.session_id,
                 capture_id = token.capture_id,
@@ -389,3 +377,6 @@ mod layout_tests;
 #[cfg(test)]
 #[path = "capture_lane/standing_tests.rs"]
 mod standing_tests;
+
+#[cfg(test)]
+mod found_tests;

@@ -281,6 +281,10 @@ or more of a side. An area you drew, moved or resized is never resized. A found 
 stops above a visible taskbar, and text on the Windows taskbar is never taken for a
 subtitle.
 
+**Unreleased.** From the first reading in a found area, Meowcal Sub checks
+for changes to numbers, names and short words. It can translate a new subtitle
+even if it appears for only two readings.
+
 Areas you draw, move or resize are yours and are never removed automatically.
 Found areas go quietly, without a prompt. A found area that reads no line for 20
 seconds is removed as a wrong guess; it is found again only once text is seen
