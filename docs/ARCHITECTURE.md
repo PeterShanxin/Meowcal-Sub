@@ -236,8 +236,9 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    saved areas, else what the main button sends. The controller saves settings and
    waits for engine readiness, and the backend validates the display (and, for
    `last`, the saved monitor) before starting capture.
-2. **Capture loop.** After the overlay opens, `capture_loop.rs` starts the session's OCR
-   engine in Core's OCR process, starts the translation workers, then repeats:
+   `session_languages.rs` opens the reader in Core's OCR process before announcing
+   the session and launching capture.
+2. **Capture loop.** `capture_loop.rs` starts the translation workers, then repeats:
    capture, OCR, and for each area its lane (band filter, eligibility gate,
    `Translator::observe`). When the set allows finding, the scan runs on its own
    schedule. A found area appears with its first line.
@@ -846,9 +847,11 @@ Shared contracts have one owner before parallel decomposition begins:
   waiting for startup settings. Only the current reservation may then show its
   capture region and emit `overlay-preparing`. Home saves settings and warms Core
   outside the lock. When ready, it calls `start_translation(requestId)` directly.
-  Start revalidates the display, consumes the reservation, then publishes
+  Start checks that the request still owns the reservation before opening the reader.
+  It revalidates the display, consumes the reservation, then publishes
   `overlay-session-started` with the session ID and actual languages before capture.
-  The island calls `cancel_translation_preparation(requestId)` directly. If Cancel
+  The island calls `cancel_translation_preparation(requestId)` directly. Cancel
+  interrupts only the matching wait for the reader or graphics device. If Cancel
   takes the reservation first, Rust folds the overlay and publishes
   `translation-preparation-cancelled` for Home. Core can finish warming.
   A lost reservation rejects Start with `{code: "PREPARATION_CANCELLED"}`.

@@ -563,7 +563,8 @@ Select the subtitle area to start again.** If recognition fails three times in a
 **Unreleased — translation island.** Starting from Home or a global shortcut brings the
 capture frame and island onto the selected screen while the model loads. After three
 seconds, **Loading the translation model…** shows elapsed time. Choose **Cancel** to
-dismiss the pending start while the engine finishes warming. Reloading Home during
+dismiss the pending start while the engine finishes warming. **Unreleased.** Cancel
+also works while the subtitle reader opens. Reloading Home during
 preparation also dismisses the pending start. If startup fails, the
 island offers **Exit and repair** for recognition or translation failures. Other interruptions offer **Exit to Home**.
 If the island cannot fit outside the subtitle areas, it moves inside, starting
