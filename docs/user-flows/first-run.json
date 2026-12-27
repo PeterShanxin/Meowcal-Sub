@@ -734,6 +734,20 @@
       "code": ["src/ui/home-state.ts"]
     },
     {
+      "id": "engine-folder",
+      "stage": "home",
+      "title": {
+        "en": "Engine folder not found",
+        "zh": "找不到引擎文件夹"
+      },
+      "note": {
+        "en": "Reconnect the drive, choose the moved folder or open Setup to download again.",
+        "zh": "重新连接硬盘，选择移动后的文件夹，或打开设置向导重新下载。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src-tauri/src/engine_folder.rs"]
+    },
+    {
       "id": "needs-repair",
       "stage": "home",
       "title": {
@@ -741,8 +755,8 @@
         "zh": "引擎需要修复"
       },
       "note": {
-        "en": "Engine files are missing at a later start.",
-        "zh": "之后再打开时，引擎文件不见了。"
+        "en": "Some files in the engine folder are damaged.",
+        "zh": "引擎文件夹中的部分文件已损坏。"
       },
       "shot": "app",
       "code": ["src/ui/home-state.ts"]
@@ -1711,11 +1725,38 @@
     },
     {
       "from": "home",
+      "to": "engine-folder",
+      "kind": "problem",
+      "when": {
+        "en": "The saved folder is missing",
+        "zh": "找不到保存的文件夹"
+      }
+    },
+    {
+      "from": "engine-folder",
+      "to": "home",
+      "kind": "link",
+      "when": {
+        "en": "Reconnects the drive or chooses a verified folder",
+        "zh": "重新连接硬盘或选择通过检查的文件夹"
+      }
+    },
+    {
+      "from": "engine-folder",
+      "to": "welcome",
+      "kind": "link",
+      "when": {
+        "en": "Clicks Download again",
+        "zh": "点击「重新下载」"
+      }
+    },
+    {
+      "from": "home",
       "to": "needs-repair",
       "kind": "problem",
       "when": {
-        "en": "Engine files are gone at a later start",
-        "zh": "再次打开时引擎文件不见了"
+        "en": "Some engine files are damaged",
+        "zh": "部分引擎文件已损坏"
       }
     },
     {

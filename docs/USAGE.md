@@ -545,6 +545,7 @@ No extra download is required.
 | **Set up private translation**       | The engine is not installed.                                             | Choose **Set up translation**.                                    |
 | **Warming up translation**           | The engine is loading or checking its model.                             | Wait; you can start when it is ready.                             |
 | **Waiting for the engine**           | The engine is finishing another operation, such as an install or repair. | Wait, then try again.                                             |
+| **Engine folder not found** (unreleased) | The drive is disconnected or you moved the folder. | Reconnect the drive or select **Choose folder** on Home. Select the folder you moved. The app checks the files before saving the new location. **Download again** opens Setup. If only the model passed the check, Setup reuses it. |
 | **Translation needs a repair**       | The engine check failed. Your settings are kept.                         | Choose **Check & Repair**. Keep the support code if repair fails. |
 | **Install the recognition language** | Windows OCR needs the recognition language.                              | Choose **Install recognition language**.                          |
 | **Confirm in the selector…**         | The selector is open.                                                    | Confirm or cancel in the selector.                                |

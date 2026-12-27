@@ -324,6 +324,12 @@ export const screens = {
     return app.picture();
   },
   "reader-missing": homeScreen({ settings: { sourceLanguage: "ru" } }),
+  "engine-folder": homeScreen({
+    answers: {
+      get_engine_status: () => ({ phase: "folderMissing" }),
+      refresh_engine_status: () => ({ phase: "folderMissing" }),
+    },
+  }),
   "needs-repair": homeScreen({
     answers: {
       feedback_preview: () => PENDING,
