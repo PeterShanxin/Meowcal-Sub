@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fixture } from "./test-fixture.mjs";
@@ -250,6 +250,39 @@ test("usage export needs its own bearer credential and a month path", async (t) 
     }),
   );
   assert.equal(archive.status, 404);
+});
+
+test("the dashboard credential only exports and is revoked on its own", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  await send(f, summary());
+  const token = randomBytes(32).toString("hex");
+  const digest = createHash("sha256").update(token).digest("hex");
+  assert.equal((await exportMonth(f, "2026-12", token)).status, 404, "not configured");
+  f.env.USAGE_DASHBOARD_TOKEN_SHA256 = digest;
+  assert.equal((await exportMonth(f, "2026-12", token)).status, 200);
+  assert.equal((await exportV2(f, token)).status, 200);
+  assert.equal((await exportMonth(f, "2026-12")).status, 200, "existing credential");
+  const noScheme = new Request("https://feedback.test/v2/usage/export/2026-12", {
+    headers: { Authorization: token },
+  });
+  assert.equal((await f.doFetch(noScheme)).status, 404, "no Bearer scheme");
+  for (const wrong of [null, digest, token.slice(1), token + "0", randomBytes(32).toString("hex")])
+    assert.equal((await exportMonth(f, "2026-12", wrong)).status, 404, String(wrong));
+  const headers = { Authorization: "Bearer " + token };
+  for (const [path, method] of [
+    ["/v2/usage/export/2026-12", "POST"],
+    ["/v1/issues/1/archive", "GET"],
+  ]) {
+    const request = new Request("https://feedback.test" + path, { method, headers });
+    assert.equal((await f.doFetch(request)).status, 404, path);
+  }
+  const short = "dashboard";
+  f.env.USAGE_DASHBOARD_TOKEN_SHA256 = createHash("sha256").update(short).digest("hex");
+  assert.equal((await exportMonth(f, "2026-12", short)).status, 404, "weak credential");
+  delete f.env.USAGE_DASHBOARD_TOKEN_SHA256;
+  assert.equal((await exportMonth(f, "2026-12", token)).status, 404, "revoked");
+  assert.equal((await exportMonth(f, "2026-12")).status, 200, "existing credential remains");
 });
 
 const v2 = () =>

@@ -32,6 +32,19 @@ export async function hasBearer(request, token) {
   return crypto.subtle.timingSafeEqual(actual, expected);
 }
 
+const DASHBOARD_BEARER = /^Bearer ([0-9a-f]{64})$/;
+
+// The dashboard keeps its credential. The Worker holds only the SHA-256 digest
+// of the 64 hex characters, so granting access never moves the credential.
+async function hasDigestedBearer(request, digest) {
+  const [, token] = DASHBOARD_BEARER.exec(request.headers.get("Authorization")) ?? [];
+  if (!token || digest?.length !== 64) return false;
+  const encode = (text) => new TextEncoder().encode(text);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", encode(token)));
+  const actual = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return crypto.subtle.timingSafeEqual(encode(actual), encode(digest));
+}
+
 // Handles the usage routes in the stateless Worker; null means "not a usage route".
 export async function routeUsage(request, env, pathname) {
   const counters = () => env.USAGE.get(env.USAGE.idFromName("counters"));
@@ -45,9 +58,10 @@ export async function routeUsage(request, env, pathname) {
     return counters().fetch(request);
   }
   if (MONTH.test(pathname) && request.method === "GET") {
-    return (await hasBearer(request, env.USAGE_EXPORT_TOKEN))
-      ? counters().fetch(request)
-      : reply(404);
+    const allowed =
+      (await hasBearer(request, env.USAGE_EXPORT_TOKEN)) ||
+      (await hasDigestedBearer(request, env.USAGE_DASHBOARD_TOKEN_SHA256));
+    return allowed ? counters().fetch(request) : reply(404);
   }
   return null;
 }
