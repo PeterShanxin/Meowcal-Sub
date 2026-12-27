@@ -7,6 +7,7 @@ async function fixture(
   reportFailure: boolean | Error = true,
   afterRefresh = "ready",
   areas: StartAreas = "last",
+  focusFirst = false,
 ) {
   const listeners = new Map<string, (event: { payload: unknown }) => void>();
   let finish!: (success: boolean) => void;
@@ -44,13 +45,50 @@ async function fixture(
   const controller = new AppController(() => {});
   await controller.initialize();
   bridge.isBrowserMode.mockReturnValue(false);
+  const refresh = focusFirst ? controller.refresh() : undefined;
   const started = controller.start(areas);
-  await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("refresh_engine_status"));
+  if (focusFirst) await vi.waitFor(() => expect(listeners.has("engine-ready-progress")).toBe(true));
+  else await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("refresh_engine_status"));
   const requestId = invoke.mock.calls.find(([name]) => name === "prepare_translation")?.[1]
     ?.requestId;
-  return { controller, invoke, emit, started, finish, requestId, listeners };
+  return { controller, invoke, emit, started, finish, requestId, listeners, refresh };
 }
 afterEach(() => vi.unstubAllGlobals());
+
+it("stops immediately while Start waits for Home's focus check", async () => {
+  const { controller, invoke, started, finish, refresh } = await fixture(
+    undefined,
+    true,
+    "ready",
+    "last",
+    true,
+  );
+  try {
+    await controller.stop();
+    expect(controller.current()).toMatchObject({ busy: "idle", running: false });
+    finish(true);
+    await Promise.all([refresh, started]);
+    expect(invoke.mock.calls.filter(([name]) => name === "refresh_engine_status")).toHaveLength(1);
+    expect(invoke.mock.calls.map(([name]) => name)).not.toContain("start_translation");
+  } finally {
+    finish(true);
+    controller.dispose();
+  }
+});
+
+it("focus during initial status preserves Start", async () => {
+  const { controller, invoke, started, finish } = await fixture();
+  try {
+    const refresh = controller.refresh();
+    finish(true);
+    await Promise.all([started, refresh]);
+    const calls = (command: string) => invoke.mock.calls.filter(([name]) => name === command);
+    expect(calls("start_translation")).toHaveLength(1);
+    expect(calls("refresh_engine_status")).toHaveLength(1);
+  } finally {
+    controller.dispose();
+  }
+});
 
 it.each(["stop", "cancel", "exit", "dispose"])(
   "does not load a model from a late status reply after %s",
@@ -105,8 +143,10 @@ it("keeps the next Start subscribed when the cancelled refresh finishes", async 
     await started;
     expect.soft(invoke).not.toHaveBeenCalledWith("make_engine_ready");
     expect.soft(listeners.has("engine-ready-progress")).toBe(true);
+    const refresh = controller.refresh();
     resume();
-    await next;
+    await Promise.all([next, refresh]);
+    expect(calls("refresh_engine_status")).toHaveLength(2);
     expect(calls("start_translation")).toHaveLength(1);
     expect(calls("start_translation")[0][1]?.requestId).not.toBe(requestId);
     expect(controller.current().running).toBe(true);

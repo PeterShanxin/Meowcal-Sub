@@ -62,6 +62,18 @@ it.each(["ready", "busy", "notInstalled", "error", "damaged", "unknown", "prepar
   },
 );
 
+it("keeps Start when Home regains focus during a restart after idle release", async () => {
+  const { controller, invoke, finish } = setup("ready");
+  await controller.read("get_engine_status", {});
+  invoke.mockResolvedValueOnce({ phase: "notRunning" });
+  const start = controller.ready();
+  await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("make_engine_ready"));
+  await controller.read("refresh_engine_status", {});
+  finish({ phase: "ready" });
+  await expect(start).resolves.toEqual({ phase: "ready" });
+  controller.dispose();
+});
+
 it("reports background failure and releases preparation for an explicit retry", async () => {
   const { controller, invoke, publish, fail } = setup();
   await controller.read("get_engine_status", {});

@@ -49,6 +49,15 @@ function setup(browser = false) {
   };
 }
 
+it("lets Start check readiness after a pending native status read finishes", async () => {
+  const { controller, release, invoke } = setup();
+  const start = controller.ready();
+  release({ phase: "ready" });
+  await expect(start).resolves.toEqual({ phase: "ready" });
+  expect(invoke).toHaveBeenLastCalledWith("refresh_engine_status");
+  controller.dispose();
+});
+
 it("uses completion of an overlapping poll to recheck now without publishing its stale status", async () => {
   const { controller, initial, refresh, invoke, publish, release } = setup();
   await Promise.all([refresh(), refresh()]);
@@ -144,6 +153,22 @@ it("waits for every overlapping native read before advancing the retry", async (
     [{ engine: { phase: "ready" } }],
   ]);
   expect(invoke).toHaveBeenCalledTimes(4);
+  controller.dispose();
+});
+
+it("waits for an in-flight retry before checking readiness for Start", async () => {
+  const { controller, initial, invoke, release } = setup();
+  release({ phase: "busy" });
+  await initial;
+  let finish!: (status: { phase: string }) => void;
+  invoke.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  await vi.advanceTimersByTimeAsync(1000);
+  const start = controller.ready();
+  const callsWhileBusy = invoke.mock.calls.length;
+  finish({ phase: "ready" });
+  await expect(start).resolves.toEqual({ phase: "ready" });
+  expect(callsWhileBusy).toBe(2);
+  expect(invoke).toHaveBeenCalledTimes(3);
   controller.dispose();
 });
 
