@@ -381,6 +381,16 @@ export default {
               "Translates the current dialogue first and prepares the remaining lines while you watch. Once the translation is complete, the strip follows it from your current position.",
           },
           {
+            term: "Go straight to the next episode",
+            detail:
+              "The start screen lists what you watched last. **Next episode** opens the next one, also across seasons. Choose the title itself to prepare the same episode with the same subtitle files. The list stays on your PC.",
+          },
+          {
+            term: "Translate into 36 languages",
+            detail:
+              "Your PC translates when there is no suitable translated file. Search either language menu by name or code.",
+          },
+          {
             term: "Fix a subtitle file",
             detail:
               "Edits SRT and WebVTT text and timing before sync, previews drift corrections, and uses the corrected copies in the prepared session.",
@@ -388,7 +398,7 @@ export default {
           {
             term: "Adjust while watching",
             detail:
-              "Adjusts subtitle timing during playback. The capture region and subtitle appearance are set in the app.",
+              "Move the pointer over the subtitles to change the timing, style, language or region, or to stop. Drag the subtitles to where you want to read them.",
           },
         ],
       },
@@ -407,7 +417,7 @@ export default {
           },
           {
             title: "Sync and watch",
-            body: "Drag a box around the player's subtitles and start the session. The studio becomes the subtitle strip with a live dock. Stop the session from the dock when you are done.",
+            body: "Drag a box around the player's subtitles and start the session. The studio becomes the subtitle strip. When you are done, move the pointer over the subtitles and choose **Stop sync**.",
           },
         ],
       },
@@ -419,10 +429,10 @@ export default {
           {
             title: "What you need",
             items: [
-              "Windows on x64 or ARM64, with Microsoft WebView2.",
-              "For Windows OCR: the language pack for the language on screen. PP-OCRv6 supports English, Chinese, Japanese, Spanish, French and German without Windows OCR language packs.",
+              "Windows 11 or Windows 10 22H2 on x64 or ARM64, with Microsoft WebView2.",
+              "For Windows OCR: the language pack for the language on screen. PP-OCRv6 needs no language pack and reads English, Chinese, Japanese, Spanish, French, German, Italian, Portuguese, Polish and more. Russian, Ukrainian, Thai and some others need a small recognizer pack from **Settings → Check & Repair**.",
               "At least one subtitle provider credential for search.",
-              "For local translation, download the model (about 1.1 GB) and runtime in Settings. A matched original and translated file can play without the model. A translated file on its own needs the model to locate the scene.",
+              "For local translation, download the model (about 1.1 GB) in Settings. A matched original and translated file can play without the model. A translated file on its own needs the model to locate the scene.",
             ],
           },
           {
@@ -445,7 +455,7 @@ export default {
             items: [
               "Text recognition (OCR)",
               "Translation inference",
-              "Configuration, subtitle files, and logs stored locally",
+              "Configuration, subtitle files, recently watched titles, and logs stored locally",
             ],
           },
           {
