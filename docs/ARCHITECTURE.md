@@ -1228,8 +1228,12 @@ no rule looks at what it says. Proof is that it was read for 20 seconds in one
 place while at least four different lines came and went beside it. A paused or
 long line never has that, because nothing changes beside it; it stays part of
 the cue when another row changes, and is read again whenever it comes back.
-`ocr/band_standing.rs` applies this to text on the row of the dialogue. Text
-much smaller than the dialogue is left out by the reader while a line shows, so
+`ocr/band_standing.rs` can also identify a sign when it moves from one edge of
+the area to the other. Its old spot must clear, its new spot must be free, and
+the tracker must see text between them on the same row, now or earlier.
+The sign keeps its identity, so the tracker can measure the dialogue's position
+without counting the sign at either end.
+Text much smaller than the dialogue is left out by the reader while a line shows, so
 it is proven by three lines and four readings alone between them. Text the size
 of the dialogue stops standing when three readings in a row lack it. Other words
 read twice in its place end it in either case. `ocr/band_cue.rs` applies it to

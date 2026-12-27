@@ -80,7 +80,7 @@ impl BandTracker {
             let (interval, width) = (self.frame_interval_ms, self.region_width);
             let tracked = &mut self.bands[band];
             let read = lines;
-            let lines = tracked.read(texts, boxes, &read, at_ms);
+            let lines = tracked.read(texts, boxes, &read, at_ms, width);
             if lines.len() < read.len() {
                 banding.dropped.push(DroppedBand {
                     centre_y: tracked.centre_y(),

@@ -118,13 +118,14 @@ impl TrackedBand {
         boxes: &[LineBox],
         lines: &[usize],
         at_ms: u64,
+        region_width: f32,
     ) -> Vec<usize> {
         let text_of = |index: usize| texts.get(index).map_or("", String::as_str);
         if at_ms.saturating_sub(self.last_read_ms) > self.max_gap_ms {
             self.standing.missed();
         }
         let sighted = lines.iter().map(|index| (text_of(*index), boxes[*index]));
-        let places = self.standing.observe(sighted, at_ms);
+        let places = self.standing.observe(sighted, at_ms, region_width);
         let kept: Vec<usize> = (lines.iter().zip(&places))
             .filter(|(_, place)| !self.standing.is_standing(**place))
             .map(|(index, _)| *index)

@@ -635,9 +635,10 @@ island shows **Translation engine is recovering…** until the engine recovers o
   with **×**, or narrow it.
 - **Unreleased · watermark beside the subtitles.** A watermark, sign or speaker
   name that stays put for about 20 seconds while at least four different lines
-  come and go beside it is left out from then on. Until then it is translated with
-  them, so that no line is lost. A line that names a channel is translated like
-  any other.
+  come and go beside it is left out from then on. If a logo switches sides
+  beside the subtitles, Meowcal Sub can leave it out as soon as it moves.
+  Until then it can appear in the translation. A line that names a channel is
+  translated like any other.
 
 ## When something does not look right
 

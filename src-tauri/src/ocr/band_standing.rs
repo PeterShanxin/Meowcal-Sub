@@ -72,6 +72,7 @@ impl Standing {
         &mut self,
         lines: impl Iterator<Item = (&'a str, LineBox)>,
         at_ms: u64,
+        region_width: f32,
     ) -> Vec<u64> {
         self.places
             .retain(|place| at_ms.saturating_sub(place.there_ms) <= WINDOW_MS);
@@ -86,6 +87,7 @@ impl Standing {
             .iter()
             .filter(|line| self.previous.iter().any(|before| line.repeats(before)))
             .collect();
+        self.follow_signs(&lines, region_width);
         for place in &mut self.places {
             place.weigh(&confirmed);
             if lines.iter().any(|line| place.line.hidden_by(line)) {
@@ -139,6 +141,27 @@ impl Standing {
         self.places
             .iter()
             .any(|place| place.id == id && (place.standing || place.small))
+    }
+
+    /// Only follow a sign into a vacant spot. Two labels that flicker in
+    /// alternation still have separate places. Keep the moving sign's id so
+    /// its old and new readings stay out of the same position history.
+    fn follow_signs(&mut self, lines: &[Line], region_width: f32) {
+        for line in lines {
+            if self
+                .places
+                .iter()
+                .any(|p| overlap(&p.line.area, &line.area))
+            {
+                continue;
+            }
+            for place in &mut self.places {
+                if place.crossed_to(line, lines, region_width) {
+                    place.line.area = line.area;
+                    place.standing = true;
+                }
+            }
+        }
     }
 
     fn sight(&mut self, line: &Line, alone: bool, confirmed: bool, at_ms: u64) -> u64 {
@@ -219,6 +242,39 @@ impl Standing {
 }
 
 impl Place {
+    fn crossed_to(&self, line: &Line, lines: &[Line], region_width: f32) -> bool {
+        let old = &self.line.area;
+        let new = &line.area;
+        if self.small
+            || self.misses != 0
+            || (self.sightings == 0 && self.outlasted == 0)
+            || (old.width - new.width).abs() > old.height.max(new.height)
+            || line.hidden_by(&self.line)
+            || self.line.hidden_by(line)
+            || lines.iter().any(|line| overlap(old, &line.area))
+        {
+            return false;
+        }
+        // A split sentence can change word order. Require opposite edges
+        // (within the sign's own width) and dialogue between them, now or before.
+        let (left, right) = if old.x < new.x {
+            (old, new)
+        } else {
+            (new, old)
+        };
+        if left.x > left.width || region_width - right.x - right.width > right.width {
+            return false;
+        }
+        let between = |other: &Line| {
+            left.x + left.width <= other.area.x && other.area.x + other.area.width <= right.x
+        };
+        // Similar names in alternating credits are not enough. Allow a misread
+        // once the sign has outlasted a change of dialogue.
+        self.beside.iter().chain(lines).any(between)
+            && (self.line.text == line.text
+                || ((self.standing || self.outlasted > 0) && alike(&self.line.text, &line.text)))
+    }
+
     /// Take in the lines confirmed in this reading.
     fn weigh(&mut self, confirmed: &[&Line]) {
         if self.standing {
