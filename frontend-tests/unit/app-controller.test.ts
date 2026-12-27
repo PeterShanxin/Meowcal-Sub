@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppController } from "../../src/ui/app-controller";
-import { locateEngineFolder } from "../../src/ui/engine-status-controller";
+import { locateEngineFolder, repairEngineFolder } from "../../src/ui/engine-status-controller";
 import { deriveHomePresentation } from "../../src/ui/home-state";
 import type { TauriBridgeApi, UiSnapshot } from "../../src/ui/contracts";
 
@@ -74,6 +74,63 @@ describe("AppController settings persistence", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("shows Home immediately while a slow drive is still being checked", async () => {
+    vi.useFakeTimers();
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_settings") return { translation: { localEngine: { model: "hy-mt" } } };
+      if (command === "get_engine_status") return { phase: "busy", searching: true };
+      if (command === "refresh_engine_status") return { phase: "ready" };
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"], undefined, false);
+    await controller.initialize();
+    expect(invoke).toHaveBeenCalledWith("show_main_after_setup");
+    expect(invoke).not.toHaveBeenCalledWith("open_engine_wizard");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(controller.current().engine?.phase).toBe("ready");
+    controller.dispose();
+  });
+
+  it.each([
+    ["cancelled", "ENGINE_REPAIR_CANCELLED", null],
+    ["failed", "ENGINE_CREATE_MODEL_DIR", "Couldn’t save files."],
+    ["offline", "ENGINE_DOWNLOAD_REQUEST", "Check your connection."],
+    ["found while searching", "ENGINE_FOLDER_CHANGED", null],
+  ])("handles a repair that was %s without opening Setup", async (_, code, error) => {
+    const missing = { phase: "folderMissing", repairBytes: 1133080512 };
+    let finish!: () => void;
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_engine_status") return missing;
+      if (command === "refresh_engine_status")
+        return code === "ENGINE_FOLDER_CHANGED" ? { phase: "ready" } : missing;
+      if (command === "repair_engine_folder")
+        return new Promise((_, reject) => {
+          finish = () => reject(code);
+        });
+      if (command === "cancel_engine_repair") finish();
+    });
+    const { controller, listeners } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    const run = repairEngineFolder(controller);
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    listeners.get("engine-repair-progress")!({ payload: "Model: 50%" });
+    const percent = controller.current().engine?.repairPercent;
+    if (code === "ENGINE_REPAIR_CANCELLED") await repairEngineFolder(controller);
+    else finish();
+    await run;
+    expect(controller.current().busy).toBe("idle");
+    expect(controller.current().engine?.phase).toBe(
+      code === "ENGINE_FOLDER_CHANGED" ? "ready" : "folderMissing",
+    );
+    expect(controller.current().error).toEqual(error ? expect.stringContaining(error) : null);
+    expect(invoke).toHaveBeenCalledWith("repair_engine_folder", {
+      expectedBytes: missing.repairBytes,
+    });
+    expect(invoke).not.toHaveBeenCalledWith("open_engine_wizard");
+    expect(percent).toBeGreaterThan(0);
+    expect(percent).toBeLessThan(100);
+    controller.dispose();
   });
 
   it("waits for a disconnected drive on Home without opening Setup or changing settings", async () => {

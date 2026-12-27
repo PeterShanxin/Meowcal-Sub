@@ -3,6 +3,9 @@ import type { AppController } from "./app-controller";
 import { t } from "../i18n";
 import { errorMessage } from "./error-copy";
 import { failureCause, setupFailureCode } from "./setup-failure";
+import { coreStep } from "./setup-lines";
+import { advance, notStarted } from "./setup-overall";
+import { engineItems } from "./setup-plan";
 import { appProgramFailure } from "./store-repair";
 import { refreshLanguageCatalog } from "./settings-feedback";
 
@@ -58,8 +61,14 @@ export async function repairEngineFolder(controller: AppController): Promise<voi
   let stop: (() => void) | undefined;
   let failure: string | null = null;
   try {
+    const items = engineItems(engine.repairDownloads ?? null);
+    let overall = notStarted;
     stop = await window.TauriBridge.event.listen("engine-repair-progress", ({ payload }) => {
-      if (typeof payload === "number") progress(payload);
+      const step = coreStep(String(payload));
+      if (step) {
+        overall = advance(overall, items, step);
+        progress(overall.percent);
+      }
     });
     await window.TauriBridge.invoke("repair_engine_folder", { expectedBytes: engine.repairBytes });
   } catch (error) {
@@ -145,7 +154,8 @@ export class EngineStatusController {
   }
 
   private accept(engine: EngineStatus): void {
-    if (engine?.phase !== "busy") this.missing = engine?.phase === "folderMissing";
+    if (engine.searching) this.missing = true;
+    else if (engine?.phase !== "busy") this.missing = engine?.phase === "folderMissing";
     if (this.current?.phase !== "busy") this.attempts = 0;
     this.current = engine;
     this.publish({ engine });
@@ -191,6 +201,7 @@ export class EngineStatusController {
     } catch (error) {
       if (!this.disposed && revision === this.revision) {
         const failure = programStatus(error);
+        if (!failure && this.current?.searching) return;
         if (!failure && this.missing) {
           this.accept({ ...this.current, phase: "folderMissing" });
           return;

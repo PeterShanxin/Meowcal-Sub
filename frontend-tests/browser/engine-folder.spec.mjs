@@ -46,7 +46,7 @@ for (const theme of ["midnight", "porcelain"]) {
           ) {
             window.calls.push([name, args]);
             if (name === "repair_engine_folder") {
-              await window.TauriBridge.event.emit("engine-repair-progress", 42);
+              await window.TauriBridge.event.emit("engine-repair-progress", "Model: 48%");
               return new Promise((resolve) => {
                 window.finishRepair = resolve;
               });

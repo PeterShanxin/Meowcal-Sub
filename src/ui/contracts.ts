@@ -176,6 +176,8 @@ export type PreferenceKey =
 
 export interface EngineStatus {
   phase?: string;
+  searching?: boolean;
+  repairDownloads?: import("./setup-plan").CoreDownloads;
   missingDrive?: string;
   repairBytes?: number;
   repairPercent?: number;
