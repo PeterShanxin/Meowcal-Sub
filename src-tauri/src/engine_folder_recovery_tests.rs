@@ -56,3 +56,68 @@ fn explicit_install_keeps_the_app_cache_even_without_a_complete_copy() {
     let (_, sources) = crate::engine_recovery::install_roots(&saved, &cache);
     assert_eq!(sources, vec![old, cache]);
 }
+
+#[tokio::test]
+async fn a_new_rejected_choice_forgets_the_previous_model() {
+    let temp = temp();
+    let old = temp.join("old");
+    let (_, _, saved) = fixture(&old);
+    let moved = temp.join("moved");
+    fs::rename(&old, &moved).unwrap();
+    let state = AppState::default();
+    *lock_or_recover(&state.setup_model_source) = Some(moved);
+    assert!(locate(
+        &state,
+        saved,
+        temp.join("unrelated"),
+        "development",
+        |_| panic!()
+    )
+    .await
+    .is_err());
+    assert!(lock_or_recover(&state.setup_model_source).is_none());
+}
+
+#[tokio::test]
+async fn chosen_older_partition_wins_over_current_and_is_found_from_base() {
+    let temp = temp();
+    let base = temp.join("moved");
+    let (manifest, paths, saved) = fixture(&base);
+    let older = paths
+        .root
+        .parent()
+        .unwrap()
+        .with_file_name("0.3.8")
+        .join(std::env::consts::ARCH);
+    fs::create_dir_all(older.parent().unwrap()).unwrap();
+    fs::rename(&paths.root, &older).unwrap();
+    fs::create_dir_all(&paths.model_dir).unwrap();
+    for chosen in [&older, &base] {
+        let choices = candidates(&saved, chosen, "development", &manifest).unwrap();
+        let found = verified_candidate(choices, &manifest, &AppState::default())
+            .await
+            .unwrap();
+        assert_eq!(found.paths.root, older);
+    }
+}
+
+#[tokio::test]
+async fn an_incomplete_current_partition_does_not_mask_a_compatible_copy() {
+    let temp = temp();
+    let base = temp.join("moved");
+    let (manifest, paths, saved) = fixture(&base);
+    let older = paths
+        .root
+        .parent()
+        .unwrap()
+        .with_file_name("0.3.7")
+        .join(std::env::consts::ARCH);
+    fs::create_dir_all(older.parent().unwrap()).unwrap();
+    fs::rename(&paths.root, &older).unwrap();
+    fs::create_dir_all(&paths.model_dir).unwrap();
+    let choices = candidates(&saved, &base, "development", &manifest).unwrap();
+    let found = verified_candidate(choices, &manifest, &AppState::default())
+        .await
+        .unwrap();
+    assert_eq!(found.paths.root, older);
+}

@@ -16,6 +16,18 @@ fn disconnected(
     crate::engine_recovery::startup_roots(saved, (None, sources), &current, manifest)
 }
 
+fn candidate(
+    saved: &LocalEngineConfig,
+    chosen: &Path,
+    profile: &str,
+    manifest: &EngineManifest,
+) -> Result<Candidate, String> {
+    candidates(saved, chosen, profile, manifest)?
+        .into_iter()
+        .next()
+        .ok_or("no candidate".into())
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires a moved development installation in a disposable MEOWCAL_CORE_TEST_STORAGE"]
 async fn locate_real_moved_engine() {

@@ -33,79 +33,92 @@ struct Candidate {
     paths: HyMtInstallPaths,
 }
 
-fn candidate(
+fn candidates(
     saved: &LocalEngineConfig,
     chosen: &Path,
     profile: &str,
     manifest: &EngineManifest,
-) -> Result<Candidate, String> {
+) -> Result<Vec<Candidate>, String> {
+    use meowcal_core::storage_partitions::CLIENTS;
     storage::validate_absolute(chosen).map_err(|_| "ENGINE_FOLDER_UNKNOWN")?;
     if !chosen.try_exists().map_err(|_| "ENGINE_FOLDER_ACCESS")? {
         return Err("ENGINE_FOLDER_UNKNOWN".into());
     }
     let old = saved.managed_cache_root().ok_or("ENGINE_FOLDER_UNKNOWN")?;
-    let current = storage::resolve_root("sub1", profile, Some(&old))?;
     let runtime = manifest
         .runtime_for_current_arch()
         .map_err(|e| e.to_string())?;
-    let mut layouts = vec![current
-        .strip_prefix(&old)
-        .map_err(|_| "ENGINE_FOLDER_UNKNOWN")?
-        .to_owned()];
-    if let Some(record) = &saved.managed_runtime {
-        if let Some(root) = Path::new(&record.model_path).ancestors().find(|root| {
-            crate::engine_config::core_storage_base(root) == Some(&old)
-                && root.ends_with(std::env::consts::ARCH)
-                && root
-                    .parent()
-                    .and_then(Path::parent)
-                    .is_some_and(|p| p.ends_with(profile))
-        }) {
-            let suffix = root
-                .strip_prefix(&old)
-                .map_err(|_| "ENGINE_FOLDER_UNKNOWN")?;
-            if suffix != layouts[0] && (suffix.starts_with("sub1") || suffix.starts_with(profile)) {
-                layouts.push(suffix.to_owned());
-            }
-        }
-    }
-    layouts.push(PathBuf::from("meowcal-sub"));
     let mut bases = vec![chosen.to_owned()];
     if let Some(name) = old.file_name() {
         bases.push(chosen.join(name));
     }
-    // Accept a child only when its relative name matches the known layout.
-    for suffix in &layouts {
-        let paths = HyMtInstallPaths::from_cache_root(suffix, manifest, runtime);
-        for base in chosen
-            .ancestors()
-            .skip(1)
-            .take(paths.model_dir.components().count())
+    // A known child can be the client, profile, version, architecture, or
+    // one of the two asset directories. Never enumerate the user's folder.
+    for parent in chosen.ancestors().skip(1).take(6) {
+        let Ok(relative) = chosen.strip_prefix(parent) else {
+            continue;
+        };
+        if relative.starts_with("meowcal-sub")
+            || relative.starts_with(profile)
+            || CLIENTS.iter().any(|client| relative.starts_with(client))
         {
-            let relative = chosen
-                .strip_prefix(base)
-                .map_err(|_| "ENGINE_FOLDER_UNKNOWN")?;
-            if paths.model_dir.starts_with(relative) || paths.runtime_dir.starts_with(relative) {
-                bases.push(base.to_owned());
-            }
+            bases.push(parent.to_owned());
         }
     }
+    let mut found = Vec::new();
     for base in bases {
-        for suffix in &layouts {
-            let root = base.join(suffix);
-            if !root.try_exists().map_err(|_| "ENGINE_FOLDER_ACCESS")? {
-                continue;
-            }
-            let paths = HyMtInstallPaths::from_cache_root(root, manifest, runtime);
+        let current = storage::resolve_root("sub1", profile, Some(&base))?;
+        let layouts: Vec<_> = super::partitions(&current)
+            .chain([base.join("meowcal-sub")])
+            .filter(|root| {
+                crate::engine_config::core_storage_base(root).is_none_or(|actual| actual == base)
+            })
+            .map(|root| HyMtInstallPaths::from_cache_root(root, manifest, runtime))
+            .collect();
+        if chosen.starts_with(&base)
+            && !layouts.iter().any(|paths| {
+                paths.model_dir.starts_with(chosen) || paths.runtime_dir.starts_with(chosen)
+            })
+        {
+            continue;
+        }
+        for paths in layouts {
             if paths.model_dir.is_dir()
                 || paths.runtime_dir.is_dir()
                 || paths.runtime_archive.is_file()
             {
-                return Ok(Candidate { base, paths });
+                found.push(Candidate {
+                    base: base.clone(),
+                    paths,
+                });
             }
         }
     }
-    Err("ENGINE_FOLDER_UNKNOWN".into())
+    found.sort_by_key(|candidate| {
+        let paths = &candidate.paths;
+        !paths.model_dir.starts_with(chosen) && !paths.runtime_dir.starts_with(chosen)
+    });
+    Ok(found)
+}
+
+async fn verified_candidate(
+    choices: Vec<Candidate>,
+    manifest: &EngineManifest,
+    state: &AppState,
+) -> Result<Candidate, String> {
+    let mut failure = None;
+    for candidate in choices {
+        match verify(&candidate, manifest, state).await {
+            Ok(()) => return Ok(candidate),
+            Err(error) => {
+                failure.get_or_insert(error);
+            }
+        }
+    }
+    if lock_or_recover(&state.setup_model_source).is_some() {
+        return Err("ENGINE_FOLDER_RUNTIME".into());
+    }
+    Err(failure.unwrap_or_else(|| "ENGINE_FOLDER_UNKNOWN".into()))
 }
 
 async fn verify(
@@ -146,32 +159,26 @@ async fn locate(
     profile: &'static str,
     persist: impl FnOnce(&AppConfig) -> Result<(), String> + Send + 'static,
 ) -> Result<(), String> {
+    *lock_or_recover(&state.setup_model_source) = None;
     let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
-    let (candidate, manifest, mut saved) = tokio::task::spawn_blocking(move || {
+    let (choices, manifest, mut saved) = tokio::task::spawn_blocking(move || {
         if !folder_missing(&saved) {
             return Err("ENGINE_FOLDER_CHANGED".to_string());
         }
-        candidate(&saved, &chosen, profile, &manifest).map(|found| (found, manifest, saved))
+        candidates(&saved, &chosen, profile, &manifest).map(|found| (found, manifest, saved))
     })
     .await
     .map_err(|e| e.to_string())??;
-    verify(&candidate, &manifest, state).await?;
-
-    let previous = tokio::task::spawn_blocking(move || {
-        // Core finds and locks its own versioned partitions. Only the old
-        // app layout needs an explicit import source.
-        let legacy = candidate
-            .paths
-            .root
-            .ends_with("meowcal-sub")
-            .then_some(candidate.paths.root)
-            .into_iter()
-            .collect();
-        core_client::select_storage_root(Some(candidate.base), legacy)
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    let result = async {
+    let candidate = verified_candidate(choices, &manifest, state).await?;
+    *lock_or_recover(&state.setup_model_source) = None;
+    let legacy = candidate
+        .paths
+        .root
+        .ends_with("meowcal-sub")
+        .then_some(candidate.paths.root)
+        .into_iter()
+        .collect();
+    super::with_storage((Some(candidate.base), legacy), async {
         let status = core_client::ready(core_client::READY_TIMEOUT, None).await?;
         if !status.ready {
             return Err("ENGINE_NOT_READY".to_string());
@@ -187,18 +194,9 @@ async fn locate(
             )
         })
         .map_err(|_| "ENGINE_FOLDER_SAVE".to_string())?;
-        *lock_or_recover(&state.setup_model_source) = None;
         Ok(())
-    }
-    .await;
-    if result.is_err() {
-        tokio::task::spawn_blocking(move || {
-            core_client::select_storage_root(previous.0, previous.1)
-        })
-        .await
-        .map_err(|e| e.to_string())??;
-    }
-    result
+    })
+    .await
 }
 
 #[cfg(test)]
