@@ -10,8 +10,8 @@ use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
 };
-use tauri::{AppHandle, Manager};
-use tokio::sync::Mutex as AsyncMutex;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tokio::sync::{oneshot, Mutex as AsyncMutex};
 
 #[derive(serde::Serialize)]
 pub struct Status {
@@ -61,6 +61,7 @@ struct View {
 pub(crate) struct Recovery {
     pub(super) worker: Arc<AsyncMutex<()>>,
     view: Mutex<Option<View>>,
+    cancel: Mutex<Option<oneshot::Sender<()>>>,
     pub(super) chosen_archive: Mutex<Option<PathBuf>>,
 }
 
@@ -270,4 +271,97 @@ async fn review(found: &Found) -> Result<View, String> {
         sources: found.clone(),
         drives: None,
     })
+}
+
+#[tauri::command]
+pub fn cancel_engine_repair(state: State<'_, AppState>) {
+    if let Some(cancel) = lock_or_recover(&state.recovery.cancel).take() {
+        let _ = cancel.send(());
+    }
+}
+
+#[tauri::command]
+pub async fn repair_engine_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    expected_bytes: u64,
+) -> Result<(), String> {
+    let recovery = &state.recovery;
+    let (send, mut cancel) = oneshot::channel();
+    {
+        let mut slot = lock_or_recover(&recovery.cancel);
+        if slot.is_some() {
+            return Err("CORE_INSTALL_BUSY".into());
+        }
+        *slot = Some(send);
+    }
+    let _clear = scopeguard::guard((), |_| {
+        lock_or_recover(&recovery.cancel).take();
+    });
+    let _worker = tokio::select! {
+        _ = &mut cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
+        lock = recovery.worker.lock() => lock,
+    };
+    if lock_or_recover(&recovery.view)
+        .as_ref()
+        .and_then(|v| v.repair_bytes)
+        != Some(expected_bytes)
+    {
+        return Err("ENGINE_FOLDER_CHANGED".into());
+    }
+    let _maintenance = state
+        .session_lifecycle
+        .try_lock_for_maintenance(|| state.is_translation_running())?;
+    let _save = state.settings_save.lock().await;
+    let saved = state.loaded_config().await?.translation.local_engine;
+    let mask = search::connected();
+    let found = tokio::select! {
+        _ = &mut cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
+        result = probe(&app, &state, &saved, mask, false) => result?,
+    };
+    if found.base.is_some() {
+        let result = folder::adopt(&state, saved, found.roots(), move |cfg| {
+            config_save::save_config(&app, cfg)
+        })
+        .await;
+        recovery.finish_choice(result.is_ok());
+        return result;
+    }
+    let view = review(&found).await?;
+    if view.repair_bytes != Some(expected_bytes) {
+        *lock_or_recover(&recovery.view) = Some(view);
+        return Err("ENGINE_FOLDER_CHANGED".into());
+    }
+    let progress_app = app.clone();
+    let progress = Arc::new(move |line: String| {
+        let _ = progress_app.emit_to("main", "engine-repair-progress", line);
+    });
+    let result = install(&state, saved, found, progress, cancel, |cfg| {
+        config_save::save_config(&app, cfg)
+    })
+    .await;
+    recovery.finish_choice(result.is_ok());
+    result
+}
+
+async fn install(
+    state: &AppState,
+    saved: LocalEngineConfig,
+    found: Found,
+    progress: core_client::Progress,
+    mut cancel: oneshot::Receiver<()>,
+    persist: impl FnOnce(&crate::config::AppConfig) -> Result<(), String>,
+) -> Result<(), String> {
+    super::with_storage(found.roots(), async {
+        let status = tokio::select! {
+            biased;
+            _ = &mut cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
+            result = core_client::install(progress) => result?,
+        };
+        if !status.installed {
+            return Err("ENGINE_INSTALL_INCOMPLETE".into());
+        }
+        folder::save_status(state, saved, status, persist)
+    })
+    .await
 }
