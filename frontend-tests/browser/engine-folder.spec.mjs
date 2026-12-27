@@ -10,14 +10,14 @@ for (const theme of ["midnight", "porcelain"]) {
       settings.translation.localEngine.model = "hy-mt";
       settings.uiLanguage = uiLanguage;
       settings.appearance = { theme, reduceMotion: true };
-      await page.setViewportSize({ width: 680, height: 500 });
+      await page.setViewportSize({ width: 546, height: 422 });
       await page.route("**/api/settings", (route) => route.fulfill({ json: settings }));
       await page.route("**/api/subtitle-languages", (route) =>
         route.fulfill({ json: subtitleCatalog }),
       );
       await page.route("**/api/ocr/languages", (route) => route.fulfill({ json: ["en-US"] }));
       await page.route("**/api/engine/{status,refresh}", (route) =>
-        route.fulfill({ json: { phase: "folderMissing" } }),
+        route.fulfill({ json: { phase: "folderMissing", repairBytes: 1133080512 } }),
       );
       await page.goto("/");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -25,9 +25,11 @@ for (const theme of ["midnight", "porcelain"]) {
         page.getByRole("heading", { name: zh ? "找不到引擎文件夹" : "Engine folder not found" }),
       ).toBeVisible();
       const choose = page.getByRole("button", { name: zh ? "选择文件夹" : "Choose folder" });
-      const download = page.getByRole("button", { name: zh ? "重新下载" : "Download again" });
+      const repair = page.getByRole("button", {
+        name: zh ? "修复（1.13 GB）" : "Repair (1.13 GB)",
+      });
       await expect(choose).toBeInViewport();
-      await expect(download).toBeInViewport();
+      await expect(repair).toBeInViewport();
       await page.evaluate(() => {
         window.calls = [];
         const invoke = window.TauriBridge.invoke.bind(window.TauriBridge);
@@ -38,9 +40,18 @@ for (const theme of ["midnight", "porcelain"]) {
               "locate_engine_folder",
               "open_engine_wizard",
               "wizard_install_engine",
+              "repair_engine_folder",
+              "cancel_engine_repair",
             ].includes(name)
           ) {
             window.calls.push([name, args]);
+            if (name === "repair_engine_folder") {
+              await window.TauriBridge.event.emit("engine-repair-progress", 42);
+              return new Promise((resolve) => {
+                window.finishRepair = resolve;
+              });
+            }
+            if (name === "cancel_engine_repair") window.finishRepair();
             if (name === "plugin:dialog|open") return "E:\\cache";
             if (name === "locate_engine_folder") throw "ENGINE_FOLDER_MODEL";
             return;
@@ -56,9 +67,11 @@ for (const theme of ["midnight", "porcelain"]) {
       )
         await page.keyboard.press("Tab");
       await expect(choose).toBeFocused();
-      await page.keyboard.press("Tab");
-      await expect(download).toBeFocused();
+      await expect(choose).toHaveCSS("outline-style", "solid");
+      await expect(choose).toHaveCSS("text-decoration-line", "underline");
       await page.keyboard.press("Shift+Tab");
+      await expect(repair).toBeFocused();
+      await page.keyboard.press("Tab");
       await page.keyboard.press("Enter");
       await expect(page.locator(".toast")).toContainText(
         zh ? "模型缺失或损坏" : "model is missing or damaged",
@@ -77,10 +90,15 @@ for (const theme of ["midnight", "porcelain"]) {
         ],
         ["locate_engine_folder", { folder: "E:\\cache" }],
       ]);
-      await download.press("Enter");
-      await expect
-        .poll(() => page.evaluate(() => window.calls.at(-1)[0]))
-        .toBe("open_engine_wizard");
+      await repair.press("Enter");
+      await expect(page.getByRole("progressbar")).toHaveAttribute("value", "42");
+      await expect(page.getByText("42%")).toBeInViewport();
+      await page.getByRole("button", { name: zh ? "取消" : "Cancel", exact: true }).click();
+      await expect(repair).toBeEnabled();
+      expect(await page.evaluate(() => window.calls.slice(2).map(([name]) => name))).toEqual([
+        "repair_engine_folder",
+        "cancel_engine_repair",
+      ]);
       await page.evaluate(() => {
         const invoke = window.TauriBridge.invoke;
         window.TauriBridge.invoke = async (name, args) => {
@@ -91,7 +109,7 @@ for (const theme of ["midnight", "porcelain"]) {
       });
       await choose.press("Enter");
       await expect(choose).toHaveCount(0);
-      await expect(download).toHaveCount(0);
+      await expect(repair).toHaveCount(0);
       await expect(page.locator(".home-action")).toBeEnabled();
     });
   }

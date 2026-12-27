@@ -6,6 +6,7 @@ import { resolveLanguage, sameLanguage } from "./languages";
 import { describeInstall, forSettings, packLabel } from "./recognition";
 import { pendingSettingsRecovery } from "./settings-recovery-state";
 import { engineNeedsWindows } from "./store-repair";
+import { formatBytes } from "./setup-plan";
 import { packageManaged } from "./setup-failure";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
@@ -114,16 +115,26 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
   }
 
   if (phase === "folderMissing") {
-    const checking = snapshot.busy === "saving" && !snapshot.notice;
+    const { missingDrive, repairBytes, repairPercent } = snapshot.engine!;
+    const repairing = repairPercent != null;
+    const checking = repairBytes == null || (snapshot.busy === "saving" && !snapshot.notice);
     return {
-      state: "attention",
+      state: repairing ? "checking" : "attention",
       statusLabel: t("Setup needed"),
-      title: t("Engine folder not found"),
-      description: t("Reconnect the drive or choose the folder you moved."),
-      action: "locate",
-      actionLabel: checking ? t("Checking files…") : t("Choose folder"),
-      actionIcon: checking ? "spinner" : "arrow-right",
-      actionDisabled: snapshot.busy !== "idle",
+      title: repairing
+        ? t("Repairing the engine")
+        : missingDrive
+          ? t("Connect drive {drive}:", { drive: missingDrive })
+          : t("Engine folder not found"),
+      description: "",
+      action: "repairFolder",
+      actionLabel: repairing
+        ? t("Cancel")
+        : checking
+          ? t("Checking files…")
+          : t("Repair ({size})", { size: formatBytes(repairBytes) }),
+      actionIcon: checking ? "spinner" : "download",
+      actionDisabled: !repairing && (checking || snapshot.busy !== "idle"),
       supportLine: "",
       supportTone: "warning",
     };

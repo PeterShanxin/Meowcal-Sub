@@ -16,15 +16,29 @@ vi.stubGlobal("window", {
   },
 });
 
+it.each([
+  [{ missingDrive: "D" }, "Connect drive D:", "Repair (1.13 GB)"],
+  [{ repairBytes: 12000000 }, "Engine folder not found", "Repair (12.0 MB)"],
+  [{ repairPercent: 42 }, "Repairing the engine", "Cancel"],
+] as const)("shows the Home recovery action for %o", (fields, title, actionLabel) => {
+  const engine = { phase: "folderMissing", repairBytes: 1133080512, ...fields };
+  expect(deriveHomePresentation(snapshot({ engine }))).toMatchObject({
+    title,
+    actionLabel,
+    description: "",
+    actionDisabled: false,
+  });
+});
+
 it("keeps the folder label while a reader downloads", () => {
   const home = deriveHomePresentation(
     snapshot({
-      engine: { phase: "folderMissing" },
+      engine: { phase: "folderMissing", repairBytes: 0 },
       busy: "saving",
       notice: "Downloading subtitle reader…",
     }),
   );
-  expect(home.actionLabel).toBe("Choose folder");
+  expect(home.actionLabel).toBe("Repair (0 MB)");
   expect(home.actionDisabled).toBe(true);
 });
 

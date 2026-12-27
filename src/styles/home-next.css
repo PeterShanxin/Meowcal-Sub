@@ -10,6 +10,27 @@
   text-align: left;
 }
 
+.home-content:has(.home-recovery) .home-description-slot {
+  min-height: 16px;
+}
+
+.home-recovery {
+  align-items: center;
+  gap: 18px;
+  min-height: 48px;
+}
+
+.home-recovery .link-button {
+  min-height: 32px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.home-recovery .repair-meter-row {
+  flex: 1;
+  --bg-3: color-mix(in srgb, var(--text-1) 18%, var(--bg));
+}
+
 .home-content {
   display: flex;
   flex-direction: column;

@@ -2,7 +2,7 @@ import type { EngineStatus, UiSnapshot } from "./contracts";
 import type { AppController } from "./app-controller";
 import { t } from "../i18n";
 import { errorMessage } from "./error-copy";
-import { setupFailureCode } from "./setup-failure";
+import { failureCause, setupFailureCode } from "./setup-failure";
 import { appProgramFailure } from "./store-repair";
 import { refreshLanguageCatalog } from "./settings-feedback";
 
@@ -31,12 +31,45 @@ export async function locateEngineFolder(controller: AppController): Promise<voi
       ENGINE_FOLDER_ACCESS: "Choose a folder you can read and write to.",
       ENGINE_FOLDER_UNKNOWN: "This folder has no engine for this PC.",
       ENGINE_FOLDER_MODEL: "The model is missing or damaged. Choose another folder.",
-      ENGINE_FOLDER_RUNTIME: "The engine is incomplete or damaged. Setup can reuse the model.",
+      ENGINE_FOLDER_RUNTIME: "The engine is incomplete or damaged. Repair can reuse the model.",
       ENGINE_FOLDER_SAVE: "Couldn’t save the new folder. Try again.",
     };
     if (reason !== "ENGINE_FOLDER_CHANGED")
       failure = failures[reason] ?? "Couldn’t open the engine. Try again.";
   } finally {
+    controller.engines.setLocating(false);
+    await controller.refresh();
+    controller.publish({ busy: "idle", error: failure });
+  }
+}
+
+export async function repairEngineFolder(controller: AppController): Promise<void> {
+  const { engine, busy } = controller.current();
+  if (engine?.repairPercent != null) {
+    await window.TauriBridge.invoke("cancel_engine_repair");
+    return;
+  }
+  if (busy !== "idle" || engine?.repairBytes == null) return;
+  controller.engines.setLocating(true);
+  const progress = (repairPercent: number) =>
+    controller.publish({ engine: { ...engine, repairPercent } });
+  controller.publish({ busy: "saving", error: null, notice: null });
+  progress(0);
+  let stop: (() => void) | undefined;
+  let failure: string | null = null;
+  try {
+    stop = await window.TauriBridge.event.listen("engine-repair-progress", ({ payload }) => {
+      if (typeof payload === "number") progress(payload);
+    });
+    await window.TauriBridge.invoke("repair_engine_folder", { expectedBytes: engine.repairBytes });
+  } catch (error) {
+    const reason = errorMessage(error);
+    if (reason !== "ENGINE_FOLDER_CHANGED" && reason !== "ENGINE_REPAIR_CANCELLED")
+      failure =
+        failureCause(setupFailureCode(reason), reason) ?? "Couldn’t finish this action. Try again.";
+  } finally {
+    stop?.();
+    controller.publish({ engine });
     controller.engines.setLocating(false);
     await controller.refresh();
     controller.publish({ busy: "idle", error: failure });

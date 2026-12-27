@@ -85,7 +85,7 @@ describe("AppController settings persistence", () => {
     });
     const { controller } = createController(invoke as TauriBridgeApi["invoke"], undefined, false);
     await controller.initialize();
-    expect(deriveHomePresentation(controller.current()).action).toBe("locate");
+    expect(deriveHomePresentation(controller.current()).action).toBe("repairFolder");
     expect(invoke).toHaveBeenCalledWith("show_main_after_setup");
     await vi.advanceTimersByTimeAsync(5000);
     expect(controller.current().engine?.phase).toBe("notRunning");

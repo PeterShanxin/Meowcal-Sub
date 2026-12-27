@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { LitElement, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
-import { locateEngineFolder } from "./engine-status-controller";
+import { locateEngineFolder, repairEngineFolder } from "./engine-status-controller";
 import { engineNeedsWindows } from "./store-repair";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
@@ -140,8 +140,8 @@ export class MeowcalApp extends LitElement {
         break;
       case "setup":
         return this.controller.openSetup();
-      case "locate":
-        return locateEngineFolder(this.controller);
+      case "repairFolder":
+        return repairEngineFolder(this.controller);
       case "installOcr":
         return this.controller.installOcr();
       case "selectRegion":
@@ -192,7 +192,7 @@ export class MeowcalApp extends LitElement {
       onSwap: () => void this.controller.setLanguage("swap"),
       onLanguage: (side, value) => void pickLanguage(this, this.controller, side, value),
       onPrimary: () => void this.runPrimary(presentation),
-      onDownload: () => void this.controller.openSetup(),
+      onLocate: () => void locateEngineFolder(this.controller),
       onInstallReader: () => void this.controller.installOcr(true),
       onDismissReader: () => {
         localStorage.setItem(dismissalKey(snapshot.settings.sourceLanguage), "1");
