@@ -161,3 +161,36 @@ async fn an_incomplete_current_partition_does_not_mask_a_compatible_copy() {
         .unwrap();
     assert_eq!(found.paths.root, older);
 }
+
+#[test]
+fn a_working_registration_uses_ordinary_startup_even_with_only_one_file() {
+    use crate::engine_recovery::missing_root;
+    let dir = temp();
+    let base = dir.join("saved");
+    let (_, paths, saved) = fixture(&base);
+    assert_eq!(missing_root(&saved), None);
+    fs::remove_file(paths.executable).unwrap();
+    assert_eq!(missing_root(&saved), None);
+    fs::remove_file(paths.model).unwrap();
+    assert_eq!(missing_root(&saved), Some(base));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_junction_is_valid_for_a_saved_or_explicit_folder() {
+    let dir = temp();
+    let target = dir.join("target");
+    let link = dir.join("junction");
+    fs::create_dir_all(&target).unwrap();
+    assert!(crate::windowless_command::std_command("cmd.exe")
+        .args(["/D", "/C", "mklink", "/J"])
+        .arg(&link)
+        .arg(&target)
+        .status()
+        .unwrap()
+        .success());
+    let _remove = scopeguard::guard(&link, |path| fs::remove_dir(path).unwrap());
+    let (manifest, _, saved) = fixture(&link);
+    assert!(candidate(&saved, &link, "development", &manifest).is_ok());
+    assert_eq!(crate::engine_recovery::missing_root(&saved), None);
+}

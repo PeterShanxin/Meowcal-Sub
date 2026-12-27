@@ -130,26 +130,12 @@ async fn discover(
     saved: &LocalEngineConfig,
     manifest: &EngineManifest,
     mask: u32,
-    initial: bool,
 ) -> Result<Found, String> {
     let old = saved.managed_cache_root().ok_or("ENGINE_FOLDER_CHANGED")?;
     let app = app.clone();
-    let saved = saved.clone();
-    let (places, old) = tokio::task::spawn_blocking(move || {
-        if initial && search::local(&old) && !super::folder_missing(&saved) {
-            return Ok::<_, String>((None, old));
-        }
-        Ok((Some(locations(&app, old.clone(), mask)?), old))
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    let Some(places) = places else {
-        // A reachable registration still uses the ordinary status path, without rehashing the model.
-        return Ok(Found {
-            base: Some(old),
-            ..Found::default()
-        });
-    };
+    let places = tokio::task::spawn_blocking(move || locations(&app, old, mask))
+        .await
+        .map_err(|e| e.to_string())??;
     places.scan(manifest).await
 }
 
@@ -158,11 +144,10 @@ async fn probe(
     state: &AppState,
     saved: &LocalEngineConfig,
     mask: u32,
-    initial: bool,
 ) -> Result<Found, String> {
     let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
     let scan = async {
-        let mut found = discover(app, saved, &manifest, mask, initial).await?;
+        let mut found = discover(app, saved, &manifest, mask).await?;
         include_choice(&mut found, state, &manifest).await;
         Ok(found)
     };
@@ -198,10 +183,7 @@ async fn check(app: &AppHandle, state: &AppState) -> Result<(), String> {
     if view.drives == Some(mask) {
         let copy = saved.clone();
         let back = tokio::task::spawn_blocking(move || {
-            !view.sources.still_present()
-                || copy
-                    .managed_cache_root()
-                    .is_some_and(|root| search::local(&root) && !super::folder_missing(&copy))
+            !view.sources.still_present() || !super::folder_missing(&copy)
         });
         if !matches!(
             tokio::time::timeout(search::LIMIT, back).await,
@@ -210,7 +192,7 @@ async fn check(app: &AppHandle, state: &AppState) -> Result<(), String> {
             return Ok(());
         }
     }
-    let mut found = probe(app, state, &saved, mask, view.searching).await?;
+    let mut found = probe(app, state, &saved, mask).await?;
     if let Some(base) = found.base.take() {
         let _maintenance = state
             .session_lifecycle
@@ -221,16 +203,7 @@ async fn check(app: &AppHandle, state: &AppState) -> Result<(), String> {
             recovery.finish_choice(true);
             return Ok(());
         }
-        let result = if found.model.is_none() {
-            let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?;
-            tokio::task::block_in_place(|| {
-                core_client::select_storage_root(Some(base.clone()), vec![base, cache])?;
-                if let Some(status) = super::installed_status() {
-                    super::persist_core_status(app, &mut lock_or_recover(&state.config), status)?;
-                }
-                Ok::<(), String>(())
-            })
-        } else {
+        let result = {
             let app = app.clone();
             folder::adopt(state, current, (Some(base), found.roots().1), move |cfg| {
                 config_save::save_config(&app, cfg)
@@ -317,7 +290,7 @@ pub async fn repair_engine_folder(
     let mask = search::connected();
     let found = tokio::select! {
         _ = &mut cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
-        result = probe(&app, &state, &saved, mask, false) => result?,
+        result = probe(&app, &state, &saved, mask) => result?,
     };
     if found.base.is_some() {
         let result = folder::adopt(&state, saved, found.roots(), move |cfg| {

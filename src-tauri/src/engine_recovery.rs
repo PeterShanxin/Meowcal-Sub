@@ -72,22 +72,24 @@ pub fn startup_config(app: &tauri::AppHandle) -> Result<crate::config::AppConfig
     Ok(config)
 }
 
+fn missing_root(engine: &LocalEngineConfig) -> Option<PathBuf> {
+    engine
+        .managed_cache_root()
+        .filter(|_| folder_missing(engine))
+}
+
 fn configure_core(
     app: &tauri::AppHandle,
     config: &mut crate::config::AppConfig,
 ) -> Result<(), String> {
     use tauri::Manager;
-    if config
-        .translation
-        .local_engine
-        .managed_cache_root()
-        .is_some()
-    {
-        // OCR and Home can start on the local default while the saved volume is checked.
+    if let Some(root) = missing_root(&config.translation.local_engine) {
+        crate::core_client::configure_storage(Some(root.clone()), vec![root])?;
+        crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only)?;
         app.state::<crate::app_state::AppState>()
             .recovery
             .begin(app);
-        return crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only);
+        return Ok(());
     }
     let (storage_root, legacy_roots) = storage_roots(app, config)?;
     crate::core_client::configure_storage(storage_root, legacy_roots)?;

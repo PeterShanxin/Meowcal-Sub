@@ -44,9 +44,6 @@ fn candidates(
 ) -> Result<Vec<Candidate>, String> {
     use meowcal_core::storage_partitions::CLIENTS;
     storage::validate_absolute(chosen).map_err(|_| "ENGINE_FOLDER_UNKNOWN")?;
-    if !super::search::local(chosen) {
-        return Err("ENGINE_FOLDER_ACCESS".into());
-    }
     if !chosen.try_exists().map_err(|_| "ENGINE_FOLDER_ACCESS")? {
         return Err("ENGINE_FOLDER_UNKNOWN".into());
     }
@@ -215,10 +212,7 @@ async fn locate(
     *lock_or_recover(&state.recovery.chosen_archive) = None;
     let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
     let (choices, manifest, saved) = tokio::task::spawn_blocking(move || {
-        if saved
-            .managed_cache_root()
-            .is_none_or(|root| super::search::local(&root) && !folder_missing(&saved))
-        {
+        if !folder_missing(&saved) {
             return Err("ENGINE_FOLDER_CHANGED".to_string());
         }
         candidates(&saved, &chosen, profile, &manifest).map(|found| (found, manifest, saved))
