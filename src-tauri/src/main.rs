@@ -134,8 +134,8 @@ fn main() {
             // Local translation engine commands
             commands::get_engine_status,
             meowcal_sub::engine_recovery::folder::locate_engine_folder,
-            meowcal_sub::engine_recovery::home::repair_engine_folder,
-            meowcal_sub::engine_recovery::home::cancel_engine_repair,
+            meowcal_sub::engine_recovery::home::repair::repair_engine_folder,
+            meowcal_sub::engine_recovery::home::repair::cancel_engine_repair,
             commands::list_engine_models,
             commands::refresh_engine_status,
             commands::prepare_engine,

@@ -108,6 +108,29 @@ describe("AppController settings persistence", () => {
     controller.dispose();
   });
 
+  it("forwards a cancellation that arrives while the native command is starting", async () => {
+    let registered = false;
+    let cancelled = false;
+    let finish!: () => void;
+    const invoke = vi.fn(async (command: string) => {
+      if (command.endsWith("engine_status")) return { phase: "folderMissing", repairBytes: 123 };
+      if (command === "repair_engine_folder")
+        return new Promise<void>((resolve) => (finish = resolve));
+      if (command === "cancel_engine_repair" && registered) cancelled = true;
+    });
+    const { controller, listeners } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    const run = repairEngineFolder(controller);
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    await repairEngineFolder(controller);
+    registered = true;
+    listeners.get("engine-repair-progress")!({ payload: "registered" });
+    finish();
+    await run;
+    expect(cancelled).toBe(true);
+    controller.dispose();
+  });
+
   it("keeps polling while discovery hands off to a long offline engine start", async () => {
     vi.useFakeTimers();
     let polls = 0;

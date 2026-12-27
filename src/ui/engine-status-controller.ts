@@ -66,6 +66,10 @@ export async function repairEngineFolder(controller: AppController): Promise<voi
     const items = engineItems(engine.repairDownloads ?? null);
     let overall = notStarted;
     stop = await window.TauriBridge.event.listen("engine-repair-progress", ({ payload }) => {
+      if (payload === "registered" && controller.engines.repairCancelled) {
+        void window.TauriBridge.invoke("cancel_engine_repair");
+        return;
+      }
       const step = coreStep(String(payload));
       if (step) {
         overall = advance(overall, items, step);

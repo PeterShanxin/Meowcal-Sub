@@ -61,6 +61,7 @@ struct View {
 pub(crate) struct Recovery {
     pub(super) worker: Arc<AsyncMutex<()>>,
     view: Mutex<Option<View>>,
+    pending: Mutex<Option<Pending>>,
     cancel: Mutex<Option<oneshot::Sender<()>>>,
     pub(super) chosen_archive: Mutex<Option<PathBuf>>,
 }
@@ -74,11 +75,18 @@ impl Recovery {
         self.poll(app);
     }
 
-    pub(crate) fn finish_choice(&self, success: bool) {
-        if success {
-            *lock_or_recover(&self.view) = None;
-            *lock_or_recover(&self.chosen_archive) = None;
-        } else if let Some(view) = lock_or_recover(&self.view).as_mut() {
+    pub(crate) fn active(&self) -> bool {
+        lock_or_recover(&self.view).is_some()
+    }
+
+    pub(super) fn complete(&self) {
+        *lock_or_recover(&self.view) = None;
+        *lock_or_recover(&self.pending) = None;
+        *lock_or_recover(&self.chosen_archive) = None;
+    }
+
+    pub(super) fn retry(&self) {
+        if let Some(view) = lock_or_recover(&self.view).as_mut() {
             view.drives = None;
         }
     }
@@ -90,11 +98,9 @@ impl Recovery {
             tauri::async_runtime::spawn(async move {
                 let _worker = guard;
                 let state = app.state::<AppState>();
-                if let Err(error) = check(&app, &state).await {
+                let (_send, mut cancel) = oneshot::channel();
+                if let Err(error) = check(&app, &state, &mut cancel, false).await {
                     tracing::warn!(%error, "Checking engine storage");
-                    if error.starts_with("CORE_") {
-                        state.recovery.finish_choice(true);
-                    }
                 }
             });
         }
@@ -125,105 +131,170 @@ fn locations(app: &AppHandle, old: PathBuf, mask: u32) -> Result<Places, String>
     })
 }
 
-async fn discover(
-    app: &AppHandle,
-    saved: &LocalEngineConfig,
-    manifest: &EngineManifest,
-    mask: u32,
-) -> Result<Found, String> {
-    let old = saved.managed_cache_root().ok_or("ENGINE_FOLDER_CHANGED")?;
-    let app = app.clone();
-    let places = tokio::task::spawn_blocking(move || locations(&app, old, mask))
-        .await
-        .map_err(|e| e.to_string())??;
-    places.scan(manifest).await
+// The future retains the directory position and verified files across time slices.
+// Never start another hash just because a blocking read took longer than one slice.
+type Scan = std::pin::Pin<Box<dyn std::future::Future<Output = Result<Found, String>> + Send>>;
+struct Pending {
+    scan: Scan,
+    partial: Arc<Mutex<Found>>,
+    delay: std::time::Duration,
+    resume: tokio::time::Instant,
 }
 
-async fn probe(
-    app: &AppHandle,
-    state: &AppState,
-    saved: &LocalEngineConfig,
-    mask: u32,
-) -> Result<Found, String> {
-    let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
-    let scan = async {
-        let mut found = discover(app, saved, &manifest, mask).await?;
-        include_choice(&mut found, state, &manifest).await;
-        Ok(found)
-    };
-    tokio::time::timeout(search::LIMIT, scan)
-        .await
-        .unwrap_or_else(|_| {
-            let drive = saved.managed_cache_root().and_then(|p| search::letter(&p));
-            Ok(Found {
-                missing_drive: drive.filter(|c| mask & (1 << (*c as u8 - b'A')) == 0),
-                ..Found::default()
-            })
-        })
-}
+impl Pending {
+    fn new(app: AppHandle, old: PathBuf, mask: u32) -> Self {
+        let drive = search::letter(&old);
+        let partial = Arc::new(Mutex::new(Found {
+            missing_drive: drive.filter(|c| mask & (1 << (*c as u8 - b'A')) == 0),
+            ..Found::default()
+        }));
+        let snapshot = partial.clone();
+        let scan = Box::pin(async move {
+            let places = tokio::task::spawn_blocking(move || locations(&app, old, mask))
+                .await
+                .map_err(|e| e.to_string())??;
+            let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
+            places
+                .scan_with(&manifest, |found| {
+                    *lock_or_recover(&snapshot) = found.clone()
+                })
+                .await
+        });
+        Self {
+            scan,
+            partial,
+            delay: std::time::Duration::from_secs(5),
+            resume: tokio::time::Instant::now(),
+        }
+    }
 
-pub(super) async fn include_choice(found: &mut Found, state: &AppState, manifest: &EngineManifest) {
-    if found.base.is_none() {
-        if let Some(model) = folder::setup_model(state, manifest).await {
-            found.model = Some(model);
+    async fn advance(&mut self) -> Result<Result<Found, String>, tokio::time::error::Elapsed> {
+        let result = tokio::time::timeout(search::LIMIT, &mut self.scan).await;
+        if result.is_err() {
+            self.resume = tokio::time::Instant::now() + self.delay;
+            self.delay = (self.delay * 2).min(std::time::Duration::from_secs(60));
         }
-        if let Some(root) = folder::chosen_archive(state, manifest).await {
-            found.archive = Some(root);
-        }
+        result
     }
 }
 
-async fn check(app: &AppHandle, state: &AppState) -> Result<(), String> {
+pub(super) async fn include_choice(found: &mut Found, state: &AppState, manifest: &EngineManifest) {
+    if let Some(model) = folder::setup_model(state, manifest).await {
+        found.model = Some(model);
+    }
+    if let Some(root) = folder::chosen_archive(state, manifest).await {
+        found.archive = Some(root);
+    }
+}
+
+fn tried_saved_folder(found: &Found, old: &std::path::Path) -> bool {
+    found
+        .complete
+        .iter()
+        .any(|(base, _)| base.as_deref() == Some(old))
+}
+
+async fn check(
+    app: &AppHandle,
+    state: &AppState,
+    cancel: &mut oneshot::Receiver<()>,
+    refresh: bool,
+) -> Result<(), String> {
     let recovery = &state.recovery;
     let mask = search::connected();
     let saved = state.loaded_config().await?.translation.local_engine;
     let Some(view) = lock_or_recover(&recovery.view).clone() else {
         return Ok(());
     };
-    if view.drives == Some(mask) {
+    let mut pending = lock_or_recover(&recovery.pending).take();
+    let old = saved.managed_cache_root().ok_or("ENGINE_FOLDER_CHANGED")?;
+    if view.drives != Some(mask) {
+        pending = None;
+    } else if let Some(work) = pending.as_ref() {
+        if !refresh && work.resume > tokio::time::Instant::now() {
+            *lock_or_recover(&recovery.pending) = pending;
+            return Ok(());
+        }
+    } else if !refresh {
         let copy = saved.clone();
-        let back = tokio::task::spawn_blocking(move || {
-            !view.sources.still_present() || !super::folder_missing(&copy)
-        });
-        if !matches!(
-            tokio::time::timeout(search::LIMIT, back).await,
-            Ok(Ok(true))
-        ) {
+        let root = old.clone();
+        let sources = view.sources.clone();
+        let changed = tokio::task::spawn_blocking(move || {
+            !sources.still_present()
+                || (!super::folder_missing(&copy) && !tried_saved_folder(&sources, &root))
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+        if !changed {
             return Ok(());
         }
     }
-    let mut found = probe(app, state, &saved, mask).await?;
-    if let Some(base) = found.base.take() {
+    let mut work = pending.unwrap_or_else(|| Pending::new(app.clone(), old, mask));
+    let result = tokio::select! {
+        biased;
+        _ = &mut *cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
+        result = work.advance() => result,
+    };
+    let mut found = match result {
+        Ok(result) => result?,
+        Err(_) => {
+            let partial = lock_or_recover(&work.partial).clone();
+            *lock_or_recover(&recovery.pending) = Some(work);
+            partial
+        }
+    };
+    if !found.complete.is_empty() {
         let _maintenance = state
             .session_lifecycle
             .try_lock_for_maintenance(|| state.is_translation_running())?;
-        let _save = state.settings_save.lock().await;
-        let current = state.loaded_config().await?.translation.local_engine;
-        if current.managed_runtime != saved.managed_runtime {
-            recovery.finish_choice(true);
+        if !recovery.active() {
             return Ok(());
         }
-        let result = {
+        for roots in &found.complete {
+            if view.drives == Some(mask) && view.sources.complete.contains(roots) {
+                continue;
+            }
             let app = app.clone();
-            folder::adopt(state, current, (Some(base), found.roots().1), move |cfg| {
-                config_save::save_config(&app, cfg)
-            })
+            match folder::adopt(
+                state,
+                saved.clone(),
+                roots.clone(),
+                &mut *cancel,
+                move |cfg| config_save::save_config(&app, cfg),
+            )
             .await
-        };
-        if result.is_ok() {
-            recovery.finish_choice(true);
-            return Ok(());
+            {
+                Ok(()) => return Ok(()),
+                Err(error)
+                    if matches!(
+                        error.as_str(),
+                        "ENGINE_FOLDER_SAVE" | "ENGINE_FOLDER_CHANGED" | "ENGINE_REPAIR_CANCELLED"
+                    ) =>
+                {
+                    return Err(error)
+                }
+                Err(error) => tracing::warn!(%error, "Could not open a recovered engine"),
+            }
         }
-        tracing::warn!(?result, "Could not open the recovered engine");
     }
-    let mut view = review(&found).await?;
-    view.drives = Some(mask);
-    *lock_or_recover(&recovery.view) = Some(view);
+    let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
+    include_choice(&mut found, state, &manifest).await;
+    let mut next = review(&found).await?;
+    next.drives = Some(mask);
+    if let Some(view) = lock_or_recover(&recovery.view).as_mut() {
+        *view = next;
+    }
     Ok(())
 }
 
 async fn review(found: &Found) -> Result<View, String> {
-    let mut downloads = core_client::setup_downloads()
+    if found.destination.is_none() {
+        return Ok(View {
+            missing_drive: found.missing_drive,
+            ..View::default()
+        });
+    }
+    let mut downloads = core_client::setup_downloads_at(found.destination.clone())
         .await?
         .ok_or("CORE_INSTALL_PATHS_MISSING")?;
     if found.model.is_some() {
@@ -231,6 +302,11 @@ async fn review(found: &Found) -> Result<View, String> {
     }
     if found.archive.is_some() {
         downloads["runtimeBytes"] = 0.into();
+    }
+    if downloads["modelBytes"] == 0
+        && (downloads["runtimeBytes"] == 0 || downloads["runtimeBundled"] == true)
+    {
+        downloads["accelerationBytes"] = Value::Null;
     }
     let bytes = ["modelBytes", "runtimeBytes", "accelerationBytes"]
         .iter()
@@ -246,95 +322,9 @@ async fn review(found: &Found) -> Result<View, String> {
     })
 }
 
-#[tauri::command]
-pub fn cancel_engine_repair(state: State<'_, AppState>) {
-    if let Some(cancel) = lock_or_recover(&state.recovery.cancel).take() {
-        let _ = cancel.send(());
-    }
-}
+#[path = "engine_repair.rs"]
+pub mod repair;
 
-#[tauri::command]
-pub async fn repair_engine_folder(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    expected_bytes: u64,
-) -> Result<(), String> {
-    let recovery = &state.recovery;
-    let (send, mut cancel) = oneshot::channel();
-    {
-        let mut slot = lock_or_recover(&recovery.cancel);
-        if slot.is_some() {
-            return Err("CORE_INSTALL_BUSY".into());
-        }
-        *slot = Some(send);
-    }
-    let _clear = scopeguard::guard((), |_| {
-        lock_or_recover(&recovery.cancel).take();
-    });
-    let _worker = tokio::select! {
-        _ = &mut cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
-        lock = recovery.worker.lock() => lock,
-    };
-    if lock_or_recover(&recovery.view)
-        .as_ref()
-        .and_then(|v| v.repair_bytes)
-        != Some(expected_bytes)
-    {
-        return Err("ENGINE_FOLDER_CHANGED".into());
-    }
-    let _maintenance = state
-        .session_lifecycle
-        .try_lock_for_maintenance(|| state.is_translation_running())?;
-    let _save = state.settings_save.lock().await;
-    let saved = state.loaded_config().await?.translation.local_engine;
-    let mask = search::connected();
-    let found = tokio::select! {
-        _ = &mut cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
-        result = probe(&app, &state, &saved, mask) => result?,
-    };
-    if found.base.is_some() {
-        let result = folder::adopt(&state, saved, found.roots(), move |cfg| {
-            config_save::save_config(&app, cfg)
-        })
-        .await;
-        recovery.finish_choice(result.is_ok());
-        return result;
-    }
-    let view = review(&found).await?;
-    if view.repair_bytes != Some(expected_bytes) {
-        *lock_or_recover(&recovery.view) = Some(view);
-        return Err("ENGINE_FOLDER_CHANGED".into());
-    }
-    let progress_app = app.clone();
-    let progress = Arc::new(move |line: String| {
-        let _ = progress_app.emit_to("main", "engine-repair-progress", line);
-    });
-    let result = install(&state, saved, found, progress, cancel, |cfg| {
-        config_save::save_config(&app, cfg)
-    })
-    .await;
-    recovery.finish_choice(result.is_ok());
-    result
-}
-
-async fn install(
-    state: &AppState,
-    saved: LocalEngineConfig,
-    found: Found,
-    progress: core_client::Progress,
-    mut cancel: oneshot::Receiver<()>,
-    persist: impl FnOnce(&crate::config::AppConfig) -> Result<(), String>,
-) -> Result<(), String> {
-    super::with_storage(found.roots(), async {
-        let status = tokio::select! {
-            biased;
-            _ = &mut cancel => return Err("ENGINE_REPAIR_CANCELLED".into()),
-            result = core_client::install(progress) => result?,
-        };
-        if !status.installed {
-            return Err("ENGINE_INSTALL_INCOMPLETE".into());
-        }
-        folder::save_status(state, saved, status, persist)
-    })
-    .await
-}
+#[cfg(test)]
+#[path = "engine_home_tests.rs"]
+mod tests;
