@@ -27,7 +27,7 @@ struct Observation {
     right: f32,
     cue: u64,
     elapsed_ms: u64,
-    /// The place, left and right of each line.
+    /// The place, left and right of each line still used to locate dialogue.
     parts: Vec<(u64, f32, f32)>,
 }
 
@@ -118,19 +118,27 @@ impl TrackedBand {
         boxes: &[LineBox],
         lines: &[usize],
         at_ms: u64,
-        region_width: f32,
     ) -> Vec<usize> {
         let text_of = |index: usize| texts.get(index).map_or("", String::as_str);
         if at_ms.saturating_sub(self.last_read_ms) > self.max_gap_ms {
             self.standing.missed();
         }
         let sighted = lines.iter().map(|index| (text_of(*index), boxes[*index]));
-        let places = self.standing.observe(sighted, at_ms, region_width);
+        let places = self.standing.observe(sighted, at_ms);
         let kept: Vec<usize> = (lines.iter().zip(&places))
             .filter(|(_, place)| !self.standing.is_standing(**place))
             .map(|(index, _)| *index)
             .collect();
+        // Remove a sign from past readings too. Forgetting its place later
+        // must not put it back into the position history.
+        let apart = self.standing.apart_ids();
+        if !apart.is_empty() {
+            for reading in &mut self.window {
+                reading.parts.retain(|part| !apart.contains(&part.0));
+            }
+        }
         let parts = (lines.iter().zip(&places))
+            .filter(|(_, place)| !apart.contains(place))
             .map(|(index, place)| {
                 (
                     *place,
@@ -203,15 +211,15 @@ impl TrackedBand {
         let whole: Vec<Span> = (observations.iter())
             .map(|o| (o.at_ms, o.left, o.right))
             .collect();
-        // The row holds its place if all of its text does, or if the dialogue
-        // does once the smaller or standing text beside it is left out.
+        // Use whichever holds steadier, the whole row or the dialogue alone.
         let dialogue: Vec<Span> = (observations.iter())
             .filter_map(|o| {
-                let spans = (o.parts.iter()).filter(|part| !self.standing.is_apart(part.0));
-                spans.fold(None, |span: Option<Span>, (_, left, right)| {
-                    let (_, l, r) = span.unwrap_or((o.at_ms, *left, *right));
-                    Some((o.at_ms, l.min(*left), r.max(*right)))
-                })
+                o.parts
+                    .iter()
+                    .fold(None, |span: Option<Span>, (_, left, right)| {
+                        let (_, l, r) = span.unwrap_or((o.at_ms, *left, *right));
+                        Some((o.at_ms, l.min(*left), r.max(*right)))
+                    })
             })
             .collect();
         let mut centre_scatter = wander(&whole);

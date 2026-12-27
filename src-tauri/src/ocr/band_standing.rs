@@ -10,8 +10,8 @@
 //! none was ever read in its place. A line of dialogue fails that, because the
 //! next one is drawn over the same spot.
 
-use super::band_cue::{normalize, LINES_OUTLASTED, STANDING_MS};
-use super::band_window::WINDOW_MS;
+use super::band_cue::{normalize, one_misread, LINES_OUTLASTED, STANDING_MS};
+use super::band_window::{SCATTER_WINDOW_MS, WINDOW_MS};
 use super::recognition_mode::MIN_SUBTITLE_LINE_HEIGHT;
 use super::LineBox;
 
@@ -19,8 +19,7 @@ use super::LineBox;
 /// is steady when the reading before it agrees, or when the text is alone on the
 /// row. Glyphs that flicker beside the dialogue are neither.
 const MIN_SIGHTINGS: usize = 4;
-/// Text the size of the dialogue has left once this many readings in a row lack
-/// it. Fewer can be the reader missing it.
+/// Break a run of unproven text after this many missed readings.
 const LEFT_AFTER_MISSES: usize = 3;
 /// Fewest different lines that text smaller than the dialogue has to outlast.
 const LINES_OUTLASTED_SMALL: usize = 3;
@@ -56,10 +55,22 @@ struct Place {
     standing: bool,
 }
 
+/// A label and the first line confirmed beside it. This position evidence
+/// survives a fade, but never contributes to the time a word stood still.
+#[derive(Debug)]
+struct Side {
+    id: u64,
+    label: Line,
+    beside: Option<Line>,
+    last_ms: u64,
+    apart: bool,
+}
+
 /// Where the text on one row has been.
 #[derive(Debug, Default)]
 pub(super) struct Standing {
     places: Vec<Place>,
+    sides: Vec<Side>,
     previous: Vec<Line>,
     /// What the row last showed for two readings in a row.
     last_confirmed: Vec<Line>,
@@ -72,10 +83,16 @@ impl Standing {
         &mut self,
         lines: impl Iterator<Item = (&'a str, LineBox)>,
         at_ms: u64,
-        region_width: f32,
     ) -> Vec<u64> {
-        self.places
-            .retain(|place| at_ms.saturating_sub(place.there_ms) <= WINDOW_MS);
+        // Remember a proven sign across a fade for as long as its old
+        // position can affect the recent row. Blanks do not renew the proof.
+        self.places.retain(|place| {
+            if place.standing && !place.small {
+                at_ms.saturating_sub(place.last_ms) <= SCATTER_WINDOW_MS
+            } else {
+                at_ms.saturating_sub(place.there_ms) <= WINDOW_MS
+            }
+        });
         let lines: Vec<Line> = lines
             .map(|(text, area)| Line {
                 text: normalize(text),
@@ -87,8 +104,10 @@ impl Standing {
             .iter()
             .filter(|line| self.previous.iter().any(|before| line.repeats(before)))
             .collect();
-        self.follow_signs(&lines, region_width);
         for place in &mut self.places {
+            if place.standing && !place.small {
+                place.follow(&lines);
+            }
             place.weigh(&confirmed);
             if lines.iter().any(|line| place.line.hidden_by(line)) {
                 place.there_ms = at_ms;
@@ -111,6 +130,7 @@ impl Standing {
             })
             .collect();
         self.settle(at_ms);
+        self.note_positions(&confirmed, at_ms);
         self.previous = lines;
         ids
     }
@@ -127,7 +147,7 @@ impl Standing {
     /// Small text is hard to read over a picture, so it is kept through misses.
     fn forget_departed(&mut self) {
         self.places
-            .retain(|place| place.small || place.misses < LEFT_AFTER_MISSES);
+            .retain(|place| place.small || place.standing || place.misses < LEFT_AFTER_MISSES);
     }
 
     pub(super) fn is_standing(&self, id: u64) -> bool {
@@ -136,32 +156,59 @@ impl Standing {
             .any(|place| place.id == id && place.standing)
     }
 
-    /// Whether where this text was says nothing about where the dialogue is.
-    pub(super) fn is_apart(&self, id: u64) -> bool {
-        self.places
-            .iter()
-            .any(|place| place.id == id && (place.standing || place.small))
-    }
-
-    /// Only follow a sign into a vacant spot. Two labels that flicker in
-    /// alternation still have separate places. Keep the moving sign's id so
-    /// its old and new readings stay out of the same position history.
-    fn follow_signs(&mut self, lines: &[Line], region_width: f32) {
-        for line in lines {
-            if self
-                .places
-                .iter()
-                .any(|p| overlap(&p.line.area, &line.area))
+    /// Different dialogue in the same spot can locate the row even before
+    /// the label beside it earns standing proof. A changing score cannot.
+    fn note_positions(&mut self, confirmed: &[&Line], at_ms: u64) {
+        self.sides.retain(|side| {
+            at_ms.saturating_sub(side.last_ms) <= SCATTER_WINDOW_MS
+                && !confirmed.iter().any(|line| line.replaces(&side.label))
+        });
+        for place in &self.places {
+            if place.last_ms != at_ms
+                || place.sightings < MIN_SIGHTINGS
+                || place.small
+                || place.standing
             {
                 continue;
             }
-            for place in &mut self.places {
-                if place.crossed_to(line, lines, region_width) {
-                    place.line.area = line.area;
-                    place.standing = true;
+            let mut apart = false;
+            for side in &mut self.sides {
+                if !overlap(&side.label.area, &place.line.area)
+                    && side.label.same_label(&place.line)
+                    && (place.outlasted > 0
+                        || side.beside.as_ref().is_some_and(|before| {
+                            place.beside.iter().any(|line| line.replaces(before))
+                        }))
+                {
+                    side.apart = true;
+                    apart = true;
                 }
             }
+            if let Some(side) = self.sides.iter_mut().find(|s| s.id == place.id) {
+                side.last_ms = at_ms;
+                side.apart |= apart;
+                if side.beside.is_none() {
+                    side.beside = place.beside.first().cloned();
+                }
+                continue;
+            }
+            self.sides.push(Side {
+                id: place.id,
+                label: place.line.clone(),
+                beside: place.beside.first().cloned(),
+                last_ms: at_ms,
+                apart,
+            });
         }
+    }
+
+    pub(super) fn apart_ids(&self) -> Vec<u64> {
+        self.places
+            .iter()
+            .filter(|p| p.standing || p.small)
+            .map(|p| p.id)
+            .chain(self.sides.iter().filter(|s| s.apart).map(|s| s.id))
+            .collect()
     }
 
     fn sight(&mut self, line: &Line, alone: bool, confirmed: bool, at_ms: u64) -> u64 {
@@ -242,37 +289,24 @@ impl Standing {
 }
 
 impl Place {
-    fn crossed_to(&self, line: &Line, lines: &[Line], region_width: f32) -> bool {
-        let old = &self.line.area;
-        let new = &line.area;
-        if self.small
-            || self.misses != 0
-            || (self.sightings == 0 && self.outlasted == 0)
-            || (old.width - new.width).abs() > old.height.max(new.height)
-            || line.hidden_by(&self.line)
-            || self.line.hidden_by(line)
-            || lines.iter().any(|line| overlap(old, &line.area))
+    /// Only a proven sign can change places. Keep a second copy and any
+    /// mention of the sign in the dialogue itself.
+    fn follow(&mut self, lines: &[Line]) {
+        if lines
+            .iter()
+            .any(|line| overlap(&line.area, &self.line.area))
         {
-            return false;
+            return;
         }
-        // A split sentence can change word order. Require opposite edges
-        // (within the sign's own width) and dialogue between them, now or before.
-        let (left, right) = if old.x < new.x {
-            (old, new)
-        } else {
-            (new, old)
-        };
-        if left.x > left.width || region_width - right.x - right.width > right.width {
-            return false;
+        if let Some(line) = lines.iter().find(|line| {
+            self.line.same_label(line)
+                && !self
+                    .beside
+                    .iter()
+                    .any(|other| overlap(&other.area, &line.area))
+        }) {
+            self.line.area = line.area;
         }
-        let between = |other: &Line| {
-            left.x + left.width <= other.area.x && other.area.x + other.area.width <= right.x
-        };
-        // Similar names in alternating credits are not enough. Allow a misread
-        // once the sign has outlasted a change of dialogue.
-        self.beside.iter().chain(lines).any(between)
-            && (self.line.text == line.text
-                || ((self.standing || self.outlasted > 0) && alike(&self.line.text, &line.text)))
     }
 
     /// Take in the lines confirmed in this reading.
@@ -298,6 +332,13 @@ impl Place {
 }
 
 impl Line {
+    fn same_label(&self, other: &Line) -> bool {
+        let size = |a: f32, b: f32| a.min(b) >= MIN_SUBTITLE_LINE_HEIGHT * a.max(b);
+        size(self.area.height, other.area.height)
+            && size(self.area.width, other.area.width)
+            && (self.text == other.text || one_misread(&self.text, &other.text))
+    }
+
     fn repeats(&self, other: &Line) -> bool {
         self.text == other.text && same_place(&self.area, &other.area)
     }

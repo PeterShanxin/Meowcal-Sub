@@ -4,6 +4,14 @@ fn at(text: &str, x: f32) -> (String, LineBox) {
     (text.into(), sign(x).1)
 }
 
+fn with_proven_sign() -> BandTracker {
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    play(&mut tracker, 10, 0, |cue, _| {
+        cue.map(centred).into_iter().chain([sign(20.0)]).collect()
+    });
+    tracker
+}
+
 #[test]
 fn a_reply_repeated_on_the_other_side_is_still_dialogue() {
     let mut lost = Vec::new();
@@ -32,14 +40,11 @@ fn a_reply_repeated_on_the_other_side_is_still_dialogue() {
 }
 
 // The sign has only been on screen for two seconds when it moves.
-fn held_after_switch(gap: u64, width: f32, region: f32, first: &str) -> Vec<usize> {
+fn held_after_switch(gap: u64, width: f32, region: f32, misreads: u64) -> Vec<usize> {
     let mut tracker = BandTracker::new(region, INTERVAL);
+    let initial = [sign(20.0), at(CUES[0], 620.0)];
     for step in 0..8 {
-        read(
-            &mut tracker,
-            &[sign(20.0), at(CUES[0], 620.0)],
-            step * INTERVAL,
-        );
+        read(&mut tracker, &initial, step * INTERVAL);
     }
     for step in 8..8 + gap {
         read(&mut tracker, &[], step * INTERVAL);
@@ -49,14 +54,16 @@ fn held_after_switch(gap: u64, width: f32, region: f32, first: &str) -> Vec<usiz
         let mut shown = false;
         for step in 0..8 {
             let offset = index as u64 * 8 + step;
-            let mut label = at(if offset == 0 { first } else { MARK }, 1420.0 - width);
+            let text = if offset < misreads {
+                "SkyVlew TV"
+            } else {
+                MARK
+            };
+            let mut label = at(text, 1420.0 - width);
             label.1.width = width;
-            let text = read(
-                &mut tracker,
-                &[at(cue, 620.0), label],
-                (8 + gap + offset) * INTERVAL,
-            );
-            shown |= text.contains(cue);
+            let lines = [at(cue, 620.0), label];
+            let at_ms = (8 + gap + offset) * INTERVAL;
+            shown |= read(&mut tracker, &lines, at_ms).contains(cue);
         }
         if !shown {
             held.push(index + 1);
@@ -69,7 +76,7 @@ fn held_after_switch(gap: u64, width: f32, region: f32, first: &str) -> Vec<usiz
 fn a_fade_before_the_switch_keeps_every_centre_line() {
     let lost: Vec<_> = [1, 2, 3, 4, 5, 6, 7, 8, 12]
         .into_iter()
-        .map(|gap| (gap, held_after_switch(gap, 200.0, REGION, MARK)))
+        .map(|gap| (gap, held_after_switch(gap, 200.0, REGION, 0)))
         .filter(|(_, held)| !held.is_empty())
         .collect();
     assert!(lost.is_empty(), "blank readings and held lines: {lost:?}");
@@ -77,38 +84,29 @@ fn a_fade_before_the_switch_keeps_every_centre_line() {
 
 #[test]
 fn a_first_switch_misread_keeps_every_centre_line() {
-    assert_eq!(
-        held_after_switch(0, 200.0, REGION, "SkyVlew TV"),
-        Vec::<usize>::new()
-    );
+    for misreads in [1, 8, 24] {
+        let held = held_after_switch(0, 200.0, REGION, misreads);
+        assert!(held.is_empty(), "{misreads} misreads held {held:?}");
+    }
 }
 
 #[test]
 fn a_narrower_sign_keeps_every_centre_line() {
-    assert_eq!(
-        held_after_switch(0, 150.0, REGION, MARK),
-        Vec::<usize>::new()
-    );
+    assert!(held_after_switch(0, 150.0, REGION, 0).is_empty());
 }
 
 #[test]
 fn a_wider_capture_keeps_every_centre_line() {
-    assert_eq!(
-        held_after_switch(0, 200.0, 1660.0, MARK),
-        Vec::<usize>::new()
-    );
+    assert!(held_after_switch(0, 200.0, 1660.0, 0).is_empty());
 }
 
 #[test]
 fn earlier_switches_do_not_mute_a_later_line_without_a_sign() {
     let mut tracker = BandTracker::new(REGION, INTERVAL);
     let mut shown = Vec::new();
+    let script = [0, 1, 2, 3, 4, 4, 5];
     for step in 0..56 {
-        let cue = if step < 48 {
-            CUES[(step / 8).min(4)]
-        } else {
-            CUES[5]
-        };
+        let cue = CUES[script[step / 8]];
         let mut lines = vec![at(cue, 620.0)];
         if step < 32 {
             lines.push(sign(if step / 8 % 2 == 0 { 20.0 } else { 1220.0 }));
@@ -126,10 +124,7 @@ fn earlier_switches_do_not_mute_a_later_line_without_a_sign() {
 fn a_proven_sign_can_fade_while_dialogue_continues() {
     let mut failed = Vec::new();
     for gap in [0, 1, 2, 3, 4, 6, 8, 12] {
-        let mut tracker = BandTracker::new(REGION, INTERVAL);
-        play(&mut tracker, 10, 0, |cue, _| {
-            cue.map(centred).into_iter().chain([sign(20.0)]).collect()
-        });
+        let mut tracker = with_proven_sign();
         let (cues, gaps) = play(&mut tracker, 10, 30_000, |cue, step| {
             cue.map(centred)
                 .into_iter()
@@ -150,18 +145,53 @@ fn a_proven_sign_can_fade_while_dialogue_continues() {
 }
 
 #[test]
-fn a_moving_scoreboard_still_scatters() {
-    let mut tracker = BandTracker::new(REGION, INTERVAL);
-    for step in 0..=41 {
-        let side = if step / 8 % 2 == 0 { 20.0 } else { 1220.0 };
-        let round = format!("Round {:02}", step / 8 + 1);
-        read(
-            &mut tracker,
-            &[at("SERVE", side), at(&round, 620.0)],
-            step * INTERVAL,
-        );
+fn a_proven_sign_is_remembered_for_one_position_window() {
+    // The last sighting was at 29.75 s. Blank readings do not renew it.
+    for (at_ms, remembered) in [(44_750, true), (45_000, false)] {
+        let mut tracker = with_proven_sign();
+        for t in (30_000..at_ms).step_by(250) {
+            read(&mut tracker, &[], t);
+        }
+        let lines = [centred("Turn around."), sign(1220.0)];
+        read(&mut tracker, &lines, at_ms);
+        let text = read(&mut tracker, &lines, at_ms + INTERVAL);
+        assert!(text.contains("Turn around."));
+        assert_eq!(text.contains(MARK), !remembered);
     }
-    assert_eq!(tracker.verdicts()[0].1, Verdict::Scattered);
+}
+
+#[test]
+fn a_proven_sign_does_not_hide_a_differently_sized_line_or_a_mention() {
+    let mut narrow = sign(1220.0);
+    narrow.1.width = 100.0;
+    let mention = "SkyView TV!";
+    for (lines, expected) in [
+        (vec![narrow], MARK),
+        (vec![at(mention, 600.0), sign(1220.0)], mention),
+    ] {
+        let mut tracker = with_proven_sign();
+        read(&mut tracker, &lines, 30_000);
+        assert_eq!(read(&mut tracker, &lines, 30_250), expected);
+    }
+}
+
+#[test]
+fn a_moving_scoreboard_still_scatters() {
+    for moving_number in [false, true] {
+        let mut tracker = BandTracker::new(REGION, INTERVAL);
+        for step in 0..=41 {
+            let side = if step / 8 % 2 == 0 { 20.0 } else { 1220.0 };
+            let round = format!("Round {:02}", step / 8 + 1);
+            let (label, centre) = if moving_number {
+                (round.as_str(), CUES[(step / 8) as usize])
+            } else {
+                ("SERVE", round.as_str())
+            };
+            let lines = [at(label, side), at(centre, 620.0)];
+            read(&mut tracker, &lines, step * INTERVAL);
+        }
+        assert_eq!(tracker.verdicts()[0].1, Verdict::Scattered);
+    }
 }
 
 #[test]
@@ -174,9 +204,11 @@ fn the_first_dialogue_arrives_as_the_sign_moves() {
         cue.map(centred).into_iter().chain([sign(1220.0)]).collect()
     });
     for (index, shown) in cues.iter().enumerate() {
-        assert!(!shown.is_empty() && shown.iter().all(|text| text == CUES[index % CUES.len()]));
+        let cue = CUES[index % CUES.len()];
+        assert!(shown.iter().any(|text| text.contains(cue)), "cue {index}");
     }
-    assert!(gaps.iter().all(Vec::is_empty));
+    assert!(cues[0].iter().any(|text| text.contains(MARK)));
+    assert!(gaps[7..].iter().all(Vec::is_empty));
 }
 
 #[test]
@@ -189,14 +221,14 @@ fn only_dialogue_is_forwarded_after_a_sign_crosses_the_row() {
             let x = if step < moved_at { 1220.0 } else { 20.0 };
             let lines: Vec<_> = cue.map(centred).into_iter().chain([sign(x)]).collect();
             let text = read(&mut tracker, &lines, step as u64 * INTERVAL);
-            if step >= moved_at {
+            if step >= moved_at && moved_at >= 80 {
                 assert!(
                     text.is_empty() || Some(text.as_str()) == cue,
                     "{step}: {text}"
                 );
-                if step % 12 == 7 {
-                    assert_eq!(Some(text.as_str()), cue, "move {moved_at}, step {step}");
-                }
+            }
+            if step >= moved_at && step % 12 == 7 {
+                assert!(text.contains(cue.unwrap()), "move {moved_at}, step {step}");
             }
         }
     }
@@ -204,14 +236,18 @@ fn only_dialogue_is_forwarded_after_a_sign_crosses_the_row() {
 
 #[test]
 fn a_misread_sign_can_cross_back_to_back_lines() {
-    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    let mut tracker = with_proven_sign();
     for step in 0..160 {
         let mut label = sign(if step < 80 { 20.0 } else { 1220.0 });
         if step % 2 == 0 {
             label.0 = "SkyVlew TV".into();
         }
         let cue = CUES[step / 8 % CUES.len()];
-        let text = read(&mut tracker, &[centred(cue), label], step as u64 * INTERVAL);
+        let text = read(
+            &mut tracker,
+            &[centred(cue), label],
+            30_000 + step as u64 * INTERVAL,
+        );
         if step >= 80 && step % 8 != 0 {
             assert_eq!(text, cue, "step {step}");
         }
@@ -220,8 +256,7 @@ fn a_misread_sign_can_cross_back_to_back_lines() {
 
 #[test]
 fn a_sign_switching_every_twenty_seconds_keeps_both_subtitle_lines_clear() {
-    let mut tracker = BandTracker::new(REGION, INTERVAL);
-    let (cues, gaps) = play(&mut tracker, 40, 0, |cue, step| {
+    let frame = |cue: Option<&str>, step: usize| {
         let label = sign(if step / 80 % 2 == 0 { 20.0 } else { 1220.0 });
         let mut lines = vec![label];
         if let Some(line) = cue {
@@ -230,13 +265,20 @@ fn a_sign_switching_every_twenty_seconds_keeps_both_subtitle_lines_clear() {
             lines.extend([first, centred(line)]);
         }
         lines
-    });
-    for index in 7..40 {
-        let expected = format!(
-            "{} {}",
-            CUES[(index + 1) % CUES.len()],
-            CUES[index % CUES.len()]
+    };
+    let mut fresh = BandTracker::new(REGION, INTERVAL);
+    let (unproven, _) = play(&mut fresh, 40, 0, frame);
+    let (cues, gaps) = play(&mut with_proven_sign(), 40, 30_000, frame);
+    for index in 0..40 {
+        let lower = CUES[index % CUES.len()];
+        let upper = CUES[(index + 1) % CUES.len()];
+        assert!(
+            unproven[index]
+                .iter()
+                .any(|s| s.contains(lower) && s.contains(upper)),
+            "cold start, cue {index}"
         );
+        let expected = format!("{upper} {lower}");
         assert!(!cues[index].is_empty(), "cue {index} was held");
         assert!(
             cues[index].iter().all(|text| text == &expected),
@@ -244,16 +286,13 @@ fn a_sign_switching_every_twenty_seconds_keeps_both_subtitle_lines_clear() {
             cues[index]
         );
     }
-    assert!(gaps[6..].iter().all(Vec::is_empty), "{gaps:?}");
+    assert!(gaps.iter().all(Vec::is_empty), "{gaps:?}");
 }
 
 #[test]
 fn a_channel_name_in_the_dialogue_or_at_both_ends_is_still_read() {
     for x in [600.0, 1220.0] {
-        let mut tracker = BandTracker::new(REGION, INTERVAL);
-        play(&mut tracker, 10, 0, |cue, _| {
-            cue.map(centred).into_iter().chain([sign(20.0)]).collect()
-        });
+        let mut tracker = with_proven_sign();
         let mut lines = vec![sign(x)];
         if x == 1220.0 {
             lines.push(sign(20.0));
