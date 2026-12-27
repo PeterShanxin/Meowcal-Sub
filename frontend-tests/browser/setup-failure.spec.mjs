@@ -92,6 +92,29 @@ async function startInstall(page, locale = "en") {
   await page.getByRole("button", { name: install, exact: true }).click();
 }
 
+test("Setup returns to review if the included model disappeared", async ({ page }) => {
+  await openDownloads(page, {});
+  await page.evaluate(() => {
+    document.querySelector("meowcal-setup").downloads = { modelBytes: 0, runtimeBundled: true };
+    const bridge = window.TauriBridge;
+    const invoke = bridge.invoke.bind(bridge);
+    bridge.isBrowserMode = () => false;
+    bridge.invoke = async (method, args) => {
+      if (method === "wizard_install_engine") {
+        window.reviewed = args;
+        throw "ENGINE_MODEL_SOURCE_CHANGED";
+      }
+      if (method === "wizard_downloads") return { modelBytes: 1133080512, runtimeBundled: true };
+      return invoke(method, args);
+    };
+  });
+  await expect(page.locator(".wizard-lead")).toContainText("0 MB");
+  await startInstall(page);
+  await expect(page.locator(".wizard-lead")).toContainText("1.13 GB");
+  await expect(page.getByRole("checkbox", { name: /I agree/ })).not.toBeChecked();
+  expect(await page.evaluate(() => window.reviewed)).toEqual({ modelIncluded: true });
+});
+
 /** `downloads` is what Core reports for this PC; browser mode has none. */
 async function failSetup(
   page,

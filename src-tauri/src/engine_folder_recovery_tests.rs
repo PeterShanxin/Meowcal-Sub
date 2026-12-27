@@ -58,6 +58,45 @@ fn explicit_install_keeps_the_app_cache_even_without_a_complete_copy() {
 }
 
 #[tokio::test]
+async fn setup_does_not_count_a_model_that_disappeared_after_review() {
+    let temp = temp();
+    let base = temp.join("cache");
+    let (manifest, paths, saved) = fixture(&base);
+    let state = AppState::default();
+    fs::remove_file(&paths.executable).unwrap();
+    let found = candidate(&saved, &base, "development", &manifest).unwrap();
+    assert_eq!(
+        verify(&found, &manifest, &state).await.unwrap_err(),
+        "ENGINE_FOLDER_RUNTIME"
+    );
+    assert_eq!(setup_model(&state, &manifest).await, Some(paths.root));
+    fs::remove_file(&paths.model).unwrap();
+    assert!(
+        setup_model(&state, &manifest).await.is_none(),
+        "Setup still offers the vanished model"
+    );
+}
+
+#[tokio::test]
+async fn setup_rejects_an_equal_size_replacement_before_install() {
+    let temp = temp();
+    let base = temp.join("cache");
+    let (manifest, paths, saved) = fixture(&base);
+    let state = AppState::default();
+    fs::remove_file(&paths.executable).unwrap();
+    let found = candidate(&saved, &base, "development", &manifest).unwrap();
+    assert_eq!(
+        verify(&found, &manifest, &state).await.unwrap_err(),
+        "ENGINE_FOLDER_RUNTIME"
+    );
+    fs::write(&paths.model, b"other").unwrap();
+    assert!(
+        setup_model(&state, &manifest).await.is_none(),
+        "Setup still offers corrupted bytes"
+    );
+}
+
+#[tokio::test]
 async fn a_new_rejected_choice_forgets_the_previous_model() {
     let temp = temp();
     let old = temp.join("old");

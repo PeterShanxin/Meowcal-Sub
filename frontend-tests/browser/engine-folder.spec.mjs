@@ -119,4 +119,10 @@ test("reopening Setup counts a model checked since the last visit", async ({ pag
   await next.click();
   await next.click();
   await expect(page.locator(".wizard-lead")).toContainText("0 MB");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.evaluate(() => {
+    window.TauriBridge.invoke = async () => ({ modelBytes: 1_133_080_512, runtimeBundled: true });
+  });
+  await next.click();
+  await expect(page.locator(".wizard-lead")).toContainText("1.13 GB");
 });

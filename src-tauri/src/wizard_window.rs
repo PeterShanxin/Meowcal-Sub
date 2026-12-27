@@ -22,7 +22,11 @@ pub async fn wizard_downloads(app: AppHandle) -> Option<serde_json::Value> {
     let state = app.state::<crate::app_state::AppState>();
     match crate::core_client::setup_downloads().await {
         Ok(Some(mut downloads)) => {
-            if crate::sync_utils::lock_or_recover(&state.setup_model_source).is_some() {
+            let manifest = crate::engine_manifest::EngineManifest::shipped().ok()?;
+            if crate::engine_recovery::folder::setup_model(&state, &manifest)
+                .await
+                .is_some()
+            {
                 downloads["modelBytes"] = 0.into();
             }
             Some(downloads)

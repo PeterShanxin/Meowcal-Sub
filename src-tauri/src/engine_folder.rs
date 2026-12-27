@@ -121,6 +121,27 @@ async fn verified_candidate(
     Err(failure.unwrap_or_else(|| "ENGINE_FOLDER_UNKNOWN".into()))
 }
 
+pub(crate) async fn setup_model(state: &AppState, manifest: &EngineManifest) -> Option<PathBuf> {
+    let root = lock_or_recover(&state.setup_model_source).clone()?;
+    let paths = HyMtInstallPaths::from_cache_root(
+        &root,
+        manifest,
+        manifest.runtime_for_current_arch().ok()?,
+    );
+    let model = &manifest.model.artifact;
+    if file_matches(&paths.model, model.size_bytes, &model.sha256)
+        .await
+        .unwrap_or(false)
+    {
+        return Some(root);
+    }
+    let mut source = lock_or_recover(&state.setup_model_source);
+    if source.as_ref() == Some(&root) {
+        *source = None;
+    }
+    None
+}
+
 async fn verify(
     candidate: &Candidate,
     manifest: &EngineManifest,
