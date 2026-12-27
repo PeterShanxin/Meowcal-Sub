@@ -107,7 +107,12 @@ function errorTable(cells, visibleRows) {
 }
 
 /** Builds every dashboard view; the result is the only usage data the page may carry. */
-export function buildUsageViews({ rows: allRows, summaries }) {
+export function buildUsageViews({
+  rows: allRows,
+  summaries,
+  dailyInstallations = [],
+  monthlyInstallations = [],
+}) {
   const cells = usageCells(allRows);
   const rows = cells.filter(
     (cell) => cell.latency.slice(0, LATENCY_LABELS.length).reduce((a, b) => a + b, 0) >= MIN_CELL,
@@ -115,6 +120,31 @@ export function buildUsageViews({ rows: allRows, summaries }) {
   const days = allRows.map((row) => row.day).sort();
   return {
     period: days.length ? { from: days[0], to: days.at(-1) } : null,
+    activeDaily: dailyInstallations.map(({ day, activeInstallations }) => ({
+      day,
+      activeInstallations,
+    })),
+    activeMonthly: monthlyInstallations.map(({ month, activeInstallations }) => ({
+      month,
+      activeInstallations,
+    })),
+    deviceErrors: monthlyInstallations.flatMap(
+      ({ month, activeInstallations: measured, affectedInstallations }) =>
+        ERROR_CODES.flatMap((code) => {
+          const affected = affectedInstallations[code];
+          return affected >= MIN_CELL && (affected === measured || measured - affected >= MIN_CELL)
+            ? [{ month, code, affected, measured }]
+            : [];
+        }),
+    ),
+    ...(summaries.some((entry) => entry.coverage)
+      ? {
+          archivedSchema3Days: summaries
+            .filter((entry) => entry.coverage === "schema3-only")
+            .map((entry) => entry.day)
+            .sort(),
+        }
+      : {}),
     acceptedSummaries: summaries.reduce((sum, day) => sum + day.summaries, 0),
     profileMix: countTable(rows, ["profile"]),
     choices: countTable(rows, ["routing", "profile"]),

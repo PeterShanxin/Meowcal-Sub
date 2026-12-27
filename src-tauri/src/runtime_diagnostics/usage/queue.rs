@@ -3,15 +3,19 @@
 //! copied session fields or paths survive a record's deletion. Sessions
 //! completed while logging was Off join a summary from memory and leave
 //! nothing here (`unsaved.rs`).
+mod disk;
+
 use super::super::{record::Channel, store, Record};
+use super::installation::{rotate, Installation};
 use super::summary::Batch;
 use super::unsaved::Unsaved;
 use crate::sync_utils::lock_or_recover;
+use disk::read_limited;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -31,6 +35,8 @@ struct Pending {
     /// file, so a restart cannot rebuild the summary and drops it.
     digest: String,
     attempted: bool,
+    #[serde(default)]
+    installation: Option<Installation>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -38,6 +44,13 @@ struct Pending {
 pub(super) struct Ledger {
     // None means neither Setup nor Home has asked yet.
     pub choice: Option<bool>,
+    // Legacy consent covers v2 only. A new choice explicitly covers v3.
+    #[serde(default)]
+    pub installation_consent: bool,
+    #[serde(default)]
+    pub installation_notice_seen: bool,
+    #[serde(default)]
+    installation: Option<Installation>,
     last_attempt: Option<Duration>,
     pending: Option<Pending>,
     enabled_since: Option<SystemTime>,
@@ -64,8 +77,17 @@ impl Ledger {
     pub fn choose(&mut self, enabled: bool) {
         self.choice = Some(enabled);
         if enabled {
+            if !self.installation_consent {
+                self.pending = None;
+                self.eligible.clear();
+                self.enabled_since = Some(SystemTime::now());
+            }
+            self.installation_consent = true;
+            self.installation_notice_seen = true;
             self.enabled_since.get_or_insert_with(SystemTime::now);
         } else {
+            self.installation_consent = false;
+            self.installation = None;
             self.enabled_since = None;
             self.pending = None;
             self.eligible.clear();
@@ -92,6 +114,11 @@ impl Ledger {
         now: Duration,
     ) -> Option<Batch> {
         self.eligible.retain(|_, until| *until > now);
+        // New summaries use the current month's code. A retry retains its
+        // original code and bytes; a late acceptance counts sessions only.
+        if self.installation_consent {
+            rotate(&mut self.installation, now);
+        }
         let extra = unsaved.records();
         if let Some(saved) = &self.pending {
             let (own, expected) = unsaved
@@ -103,7 +130,9 @@ impl Ledger {
                 .filter(|key| self.eligible.contains_key(*key))
                 .filter_map(|key| records.get_key_value(key))
                 .chain(own.iter().filter_map(|key| extra.get_key_value(key)));
-            if let Some(batch) = Batch::build(saved.id, candidates) {
+            if let Some(batch) =
+                Batch::build_with_installation(saved.id, candidates, saved.installation.as_ref())
+            {
                 if batch.keys.iter().eq(saved.keys.iter().chain(own))
                     && digest(&batch.body) == expected
                 {
@@ -123,7 +152,8 @@ impl Ledger {
             .iter()
             .filter(|(key, _)| self.eligible.contains_key(*key))
             .chain(&extra);
-        let batch = Batch::build(Uuid::new_v4(), candidates)?;
+        let batch =
+            Batch::build_with_installation(Uuid::new_v4(), candidates, self.installation.as_ref())?;
         let mixed = unsaved.hold(&batch);
         self.pending = Some(Pending {
             id: batch.id,
@@ -139,6 +169,7 @@ impl Ledger {
                 digest(&batch.body)
             },
             attempted: false,
+            installation: self.installation.clone(),
         });
         Some(batch)
     }
@@ -243,8 +274,9 @@ impl Files {
 
     pub fn choose(&self, enabled: bool) -> io::Result<()> {
         self.update(|ledger| {
+            let scope_changed = enabled && !ledger.installation_consent;
             ledger.choose(enabled);
-            if !enabled {
+            if !enabled || scope_changed {
                 *lock_or_recover(&self.unsaved) = Unsaved::default();
             }
             Ok(())
@@ -364,13 +396,4 @@ impl Files {
         }
         Ok(records)
     }
-}
-
-fn read_limited(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    File::open(path)?.take(limit + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > limit {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
-    Ok(bytes)
 }

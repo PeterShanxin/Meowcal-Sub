@@ -52,7 +52,7 @@ flowchart TB
     new_preparing["The first start loads the engine again"]
     new_translation["Translating as before"]
     new_about["The new version number"]
-    usage_question["A one-time question"]
+    usage_question["A one-time notice"]
     npu_offer["Snapdragon: the accelerator again"]
     speed_test["A new speed test"]
     tour_after_update["The tour of a new feature"]
@@ -138,14 +138,14 @@ flowchart TB
   update_installer -.->|"The new version does not open"| app_not_back
   app_not_back -->|"Opens the app from Start"| new_home
   new_home -->|"Opens Settings, then About"| new_about
-  new_home -->|"The old version was older than 0.16.1"| usage_question
+  new_home -->|"Usage notice not yet shown"| usage_question
   new_home -->|"Starts on a Snapdragon PC without the accelerator"| npu_offer
   npu_offer -->|"Clicks Download and translate"| speed_test
   npu_offer -->|"Clicks Skip and translate"| new_preparing
   new_home -->|"Starts, and the engine has changed"| speed_test
   speed_test -->|"The test ends"| new_preparing
   new_home -.->|"The engine is missing or damaged"| needs_repair
-  usage_question -->|"Clicks Agree or No thanks"| new_home
+  usage_question -->|"Clicks Got it"| new_home
   new_about -->|"Clicks Home"| new_home
   new_translation -->|"Ends the translation and has not seen the tour"| tour_after_update
   tour_after_update -->|"Closes the tour"| new_home
@@ -212,7 +212,7 @@ flowchart TB
 | `new-preparing` | The first start loads the engine again | 第一次开始要重新加载引擎 | app | The update stopped the engine, so the first translation waits for the model. |
 | `new-translation` | Translating as before | 照常翻译 | app | The new version runs, with the areas and settings of the old one. |
 | `new-about` | The new version number | 新的版本号 | app | This is where the user can see that the update worked. The notes of the installed version are no longer in the app. |
-| `usage-question` | A one-time question | 只问一次的问题 | app | Only for users from a version before 0.16.1, who have never been asked. Ignoring it means no. The Store version does not ask. |
+| `usage-question` | A one-time notice | 一次性通知 | app | Default-on notice for previously unchosen profiles and existing enabled participants. Prior off choices stay off; gated builds do not show a notice. |
 | `npu-offer` | Snapdragon: the accelerator again | 骁龙电脑：再问一次加速 | app | Asked once more for each new engine version, only if the accelerator is not installed. |
 | `speed-test` | A new speed test | 重新测速 | app | Only when the new version changed the engine or the test itself. Otherwise the old result stays. |
 | `tour-after-update` | The tour of a new feature | 新功能介绍 | app | Opens on Home after the first translation, for users who have not seen it. The other pages are in the flow First run. |
