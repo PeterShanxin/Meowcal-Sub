@@ -131,7 +131,12 @@ test("reopening Setup counts a model checked since the last visit", async ({ pag
   await page.evaluate(() => {
     const bridge = window.TauriBridge;
     bridge.isBrowserMode = () => false;
-    bridge.invoke = async () => ({ modelBytes: 0, runtimeBundled: true });
+    const invoke = bridge.invoke.bind(bridge);
+    window.modelBytes = 0;
+    bridge.invoke = async (name, args) =>
+      name === "wizard_downloads"
+        ? { modelBytes: window.modelBytes, runtimeBundled: true }
+        : invoke(name, args);
     return bridge.event.emit("wizard-reset", false);
   });
   await next.click();
@@ -139,7 +144,7 @@ test("reopening Setup counts a model checked since the last visit", async ({ pag
   await expect(page.locator(".wizard-lead")).toContainText("0 MB");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.evaluate(() => {
-    window.TauriBridge.invoke = async () => ({ modelBytes: 1_133_080_512, runtimeBundled: true });
+    window.modelBytes = 1_133_080_512;
   });
   await next.click();
   await expect(page.locator(".wizard-lead")).toContainText("1.13 GB");
