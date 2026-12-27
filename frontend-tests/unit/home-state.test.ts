@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import type { UiSnapshot } from "../../src/ui/contracts";
+import type { EngineStatus, UiSnapshot } from "../../src/ui/contracts";
 import { homeGreeting } from "../../src/ui/home-greeting";
 import {
   deriveHomePresentation,
   describeFallback,
   firstSessionText,
   isSessionLocked,
+  recoveringEngine,
 } from "../../src/ui/home-state";
 
 vi.stubGlobal("window", {
@@ -387,4 +388,16 @@ describe("start action", () => {
       actionIcon: "area",
     });
   });
+});
+
+it("locks Core settings while recovering the engine, not during a normal start", () => {
+  const locked = (engine: EngineStatus, busy: UiSnapshot["busy"] = "idle") =>
+    recoveringEngine({ engine, busy } as UiSnapshot);
+  expect(locked({ phase: "preparing" })).toBe(false);
+  expect(locked({ phase: "busy" })).toBe(false);
+  expect(locked({ phase: "ready" }, "saving")).toBe(false);
+  expect(locked({ phase: "busy", searching: true })).toBe(true);
+  expect(locked({ phase: "folderMissing", repairPercent: 0 })).toBe(true);
+  expect(locked({ phase: "folderMissing" }, "saving")).toBe(true);
+  expect(locked({ phase: "folderMissing" })).toBe(false);
 });

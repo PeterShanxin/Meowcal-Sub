@@ -6,7 +6,7 @@ import { morphWidth } from "./motion";
 import type { UiSnapshot } from "./contracts";
 import { icon } from "./icons";
 import {
-  coreBusy,
+  recoveringEngine,
   backendUnavailablePhase,
   operationReason,
   settingsReadReason,
@@ -76,7 +76,8 @@ function testLabel({ busy, notice, noticeParameters }: UiSnapshot): TemplateResu
 export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): TemplateResult {
   const engine = engineRow(snapshot);
   const windows = engineNeedsWindows(snapshot);
-  const preparing = coreBusy(snapshot);
+  const recovering = recoveringEngine(snapshot);
+  const preparing = recovering || ["preparing", "busy"].includes(snapshot.engine?.phase ?? "");
   const repairDisabled = snapshot.running || snapshot.busy !== "idle" || preparing;
   const testing =
     snapshot.notice === "Running a private sample translation…" && snapshot.busy === "saving";
@@ -120,7 +121,7 @@ export function renderEngine(snapshot: UiSnapshot, actions: SettingsActions): Te
       <fieldset
         class="settings-controls"
         aria-describedby=${snapshot.settingsRead !== "ready" ? "settings-lock" : nothing}
-        ?disabled=${snapshot.settingsRead !== "ready" || preparing}
+        ?disabled=${snapshot.settingsRead !== "ready" || recovering}
       >
         ${renderAutomaticSettings(snapshot, actions.onAutomatic)}
         ${cpuCompatibilityRow(snapshot.settings.translation.localEngine.cpuOnly, actions.onCpuOnly)}

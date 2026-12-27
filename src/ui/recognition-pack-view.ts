@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { LocaleController } from "../i18n/lit-controller";
 import { getLocale, t } from "../i18n";
 import type { UiSnapshot } from "./contracts";
-import { coreBusy, operationReason } from "./home-state";
+import { recoveringEngine, operationReason } from "./home-state";
 import { visibleSupportCode } from "./error-copy";
 import {
   applyPackEvent,
@@ -217,7 +217,7 @@ export class RecognitionPacks extends LitElement {
   protected render() {
     const active = [...this.activity.values()].find((a) => a.kind !== "failed");
     const disabled =
-      coreBusy(this.snapshot) ||
+      recoveringEngine(this.snapshot) ||
       Boolean(active) ||
       this.snapshot.running ||
       this.snapshot.busy !== "idle";

@@ -37,10 +37,10 @@ export function firstSessionText(findSubtitles: boolean): string {
     : t("Open your video, then draw a box around its subtitles.");
 }
 
-export function coreBusy({ engine, busy }: UiSnapshot): boolean {
+/** Finding or repairing the engine. Core must not be restarted or written to meanwhile. */
+export function recoveringEngine({ engine, busy }: UiSnapshot): boolean {
   return (
     Boolean(engine?.searching) ||
-    preparingPhases.has(engine?.phase ?? "") ||
     (engine?.phase === "folderMissing" && (busy === "saving" || engine.repairPercent != null))
   );
 }
