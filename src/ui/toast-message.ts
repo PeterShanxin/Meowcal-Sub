@@ -8,7 +8,9 @@ import { currentBackend } from "./automatic-settings-view";
 export function toastMessage(snapshot: UiSnapshot): MessagePresentation | null {
   const { error, settingsSave, automaticFailure, notice, noticeParameters } = snapshot;
   if (error)
-    return snapshot.startFailure?.message === error ? startFailure(error) : describeError(error);
+    return snapshot.startFailure?.message === error
+      ? startFailure(error, snapshot.storeManaged)
+      : describeError(error);
   if (settingsSave.kind === "error")
     return { text: unsavedMessage(settingsSave.names, settingsSave.inUse), action: null };
   if (automaticFailure && snapshot.busy === "idle") {

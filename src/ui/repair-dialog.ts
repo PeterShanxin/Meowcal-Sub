@@ -162,7 +162,11 @@ export class RepairDialog extends LitElement {
 
   /** The next step after a failure that this check could not repair. */
   private nextStep(needsDownload: boolean): RepairStep | null {
-    const context = { downloading: this.downloadAttempted, needsDownload };
+    const context = {
+      downloading: this.downloadAttempted,
+      needsDownload,
+      store: this.snapshot.storeManaged,
+    };
     if (this.stopped) return repairStep([{ detail: this.stopped }], context);
     const { translation, recognition, acceleration, recognitionPacks = [] } = this.report ?? {};
     const failures = [

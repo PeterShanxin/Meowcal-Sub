@@ -40,6 +40,7 @@ describe("initial state", () => {
     window.TauriBridge.appVersion = vi.fn().mockRejectedValue(new Error("version unavailable"));
     expect(await controller.initialState()).toEqual({
       update: { kind: "store" },
+      storeManaged: true,
       appVersion: null,
     });
   });
@@ -59,6 +60,7 @@ describe("initial state", () => {
     window.TauriBridge.appVersion = async () => "0.8.6";
     expect(await controller.initialState()).toEqual({
       update: { kind: "store" },
+      storeManaged: true,
       appVersion: "0.8.6",
     });
     invoke.mockResolvedValue(true);
@@ -101,6 +103,7 @@ describe("initial state", () => {
     window.TauriBridge.appIdentifier = async () => "com.meowcal.sub.store.dev";
     expect(await controller.initialState()).toEqual({
       update: { kind: "store" },
+      storeManaged: true,
       appVersion: null,
     });
   });

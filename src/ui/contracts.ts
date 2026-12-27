@@ -184,6 +184,11 @@ export interface EngineStatus {
   [key: string]: unknown;
 }
 
+export type InitialUpdate = Pick<
+  UiSnapshot,
+  "update" | "appVersion" | "installedFromMsi" | "storeManaged"
+>;
+
 export interface UiSnapshot {
   settingsRead: "loading" | "ready" | "error";
   settingsSave: import("./settings-writer").SettingsSaveState;
@@ -221,6 +226,7 @@ export interface UiSnapshot {
   };
   developerMode: boolean;
   update: UpdateStatus;
+  storeManaged?: boolean;
   /** `null` until the app reports its own version, and always so in browser mode. */
   appVersion: string | null;
   /** True when this copy came from the MSI package, whose first update asks Windows twice. */

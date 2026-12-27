@@ -8,7 +8,7 @@ const labels: Record<AppFilesLink, string> = {
 };
 
 /** The installer keeps the settings and the model that are already on this PC. */
-async function open(link: AppFilesLink): Promise<void> {
+export async function openAppFiles(link: AppFilesLink): Promise<void> {
   if (link === "windowsSettings") return window.TauriBridge.invoke("open_store_repair");
   const url = `https://meowcal.shanxin.dev/${getLocale() === "zh-CN" ? "zh-CN/" : ""}#download`;
   return window.TauriBridge.invoke("plugin:opener|open_url", { url });
@@ -22,7 +22,7 @@ export function appFilesButton(
   return html`<button
     class="primary-button compact"
     type="button"
-    @click=${() => void open(link).catch(failed)}
+    @click=${() => void openAppFiles(link).catch(failed)}
   >
     ${t(labels[link])}
   </button>`;

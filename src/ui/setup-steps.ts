@@ -198,6 +198,7 @@ function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult
 
 function install(view: SetupView, actions: SetupActions): TemplateResult {
   const failed = Boolean(view.error) && !view.working;
+  const link = appFilesLink(view.supportCode, view.error);
   const readerFailed = view.listed.some(
     ({ reader, id }) => reader && view.rows[id]?.state === "failed",
   );
@@ -205,7 +206,7 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
     ${heading(
       failed ? t("Setup couldn’t finish") : t("Installing"),
       failed
-        ? unsupportedPc(view.supportCode)
+        ? unsupportedPc(view.supportCode) || link
           ? undefined
           : t("Finished items stay installed. Try again to continue where it stopped.")
         : t("You can keep using this PC while Setup works."),
@@ -226,7 +227,7 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
               <div class="error-actions">
                 ${
                   // A failed reader's row carries Retry and Skip; the engine is already installed.
-                  appFilesButton(appFilesLink(view.supportCode), actions.linkFailed) ??
+                  appFilesButton(link, actions.linkFailed) ??
                   (readerFailed
                     ? nothing
                     : html`<button
@@ -342,9 +343,10 @@ function answerFirst(view: SetupView, label: string, action: () => void): Templa
 }
 
 function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
-  if (view.step === "welcome") {
+  const link = appFilesLink(view.supportCode, view.error);
+  if (view.step === "welcome" || (view.step === "ready" && link)) {
     return (
-      appFilesButton(appFilesLink(view.supportCode), actions.linkFailed) ??
+      appFilesButton(link, actions.linkFailed) ??
       html`<button
         class="primary-button compact"
         type="button"

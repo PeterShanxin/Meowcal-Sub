@@ -2,6 +2,7 @@ import { t, messages, getLocale } from "../i18n";
 export type MessageAction =
   | "selectRegion"
   | "repair"
+  | "windowsSettings"
   | "reinstallReader"
   | "chooseLanguage"
   | "retryStart"

@@ -1,4 +1,13 @@
 import type { EngineStatus, UiSnapshot } from "./contracts";
+import { errorMessage } from "./error-copy";
+import { setupFailureCode } from "./setup-failure";
+import { appProgramFailure } from "./store-repair";
+
+function programStatus(error: unknown): EngineStatus | undefined {
+  const message = errorMessage(error);
+  if (appProgramFailure(message))
+    return { phase: "error", supportCode: setupFailureCode(message), message };
+}
 
 const RECHECK_INTERVAL_MS = 1000;
 const MAX_RECHECKS = 120;
@@ -33,6 +42,7 @@ export class EngineStatusController {
       result = await window.TauriBridge.invoke<EngineStatus>(command);
     } catch (error) {
       console.warn(`[Meowcal] ${command} unavailable`, error);
+      result = programStatus(error);
     } finally {
       this.readers--;
     }
@@ -86,8 +96,9 @@ export class EngineStatusController {
       if (!this.disposed && revision === this.revision) this.accept(engine);
     } catch (error) {
       if (!this.disposed && revision === this.revision) {
-        this.accept({ ...this.current, phase: "error" });
-        this.publish({ error: error instanceof Error ? error.message : String(error) });
+        const failure = programStatus(error);
+        this.accept(failure ?? { ...this.current, phase: "error" });
+        if (!failure) this.publish({ error: errorMessage(error) });
       }
     } finally {
       this.checking = false;

@@ -1,5 +1,6 @@
-import type { UiSnapshot, UpdatesApi } from "./contracts";
+import type { InitialUpdate, UiSnapshot, UpdatesApi } from "./contracts";
 import { UpdateMemory } from "./update-memory";
+import { isStore } from "./store-repair";
 import { recordCheck, updateLookup } from "./update-lookup";
 import {
   checkedStatus,
@@ -67,14 +68,13 @@ export class UpdateController {
   }
 
   /** What the Settings screen should show before the user asks for anything. */
-  async initialState(): Promise<Pick<UiSnapshot, "update" | "appVersion" | "installedFromMsi">> {
+  async initialState(): Promise<InitialUpdate> {
     const identifier = await window.TauriBridge.appIdentifier?.().catch(() => null);
-    this.storeManaged =
-      identifier === "com.meowcal.sub.store" || identifier === "com.meowcal.sub.store.dev";
+    this.storeManaged = isStore(identifier);
     this.portable = identifier === "com.meowcal.sub.portable";
     if (this.storeManaged || this.portable) {
       const appVersion = (await window.TauriBridge.appVersion?.().catch(() => null)) ?? null;
-      return { update: this.restore(appVersion), appVersion };
+      return { update: this.restore(appVersion), appVersion, storeManaged: this.storeManaged };
     }
     const updates = window.TauriBridge.updates;
     if (!updates) return { update: { kind: "unsupported" }, appVersion: null };

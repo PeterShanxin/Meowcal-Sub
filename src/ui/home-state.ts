@@ -5,6 +5,8 @@ import { homeGreeting } from "./home-greeting";
 import { resolveLanguage, sameLanguage } from "./languages";
 import { describeInstall, forSettings, packLabel } from "./recognition";
 import { pendingSettingsRecovery } from "./settings-recovery-state";
+import { engineNeedsWindows } from "./store-repair";
+import { packageManaged } from "./setup-failure";
 
 const repairPhases = new Set(["error", "noModels", "nomodels", "damaged", "invalid"]);
 const missingPhases = new Set(["notInstalled", "notinstalled"]);
@@ -146,13 +148,16 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
 
   if (repairPhases.has(phase) || !readyPhases.has(phase)) {
     const supportCode = snapshot.engine?.supportCode;
+    const windows = engineNeedsWindows(snapshot);
     return {
       state: "attention",
       statusLabel: t("Needs repair"),
       title: t("Translation needs a repair"),
-      description: t("Your settings are safe. Repair checks and restores the engine."),
+      description: windows
+        ? t(packageManaged)
+        : t("Your settings are safe. Repair checks and restores the engine."),
       action: "repair",
-      actionLabel: t("Check & Repair"),
+      actionLabel: windows ? t("Open Windows Settings") : t("Check & Repair"),
       actionIcon: "wrench",
       actionDisabled: false,
       supportLine: supportCode ? t("Support code") : "",

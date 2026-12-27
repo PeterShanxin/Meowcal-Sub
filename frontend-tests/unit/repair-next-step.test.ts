@@ -5,6 +5,7 @@ import { repairStep } from "../../src/ui/repair-next-step";
 const closed =
   "ENGINE_START_FAILED: the translation engine closed before it was ready (exit code: 0xc0000005)";
 const failed = (...details: string[]) => details.map((detail) => ({ detail }));
+const missingLibrary = "CORE_STDOUT_EOF: Core exited (exit code: 0xc0000135)";
 const restart = "请重启电脑后再次检查。如仍未修复，请报告问题。";
 
 describe("what to do after a repair that failed", () => {
@@ -90,12 +91,25 @@ describe("what to do after a repair that failed", () => {
     ],
     [
       "a library beside Core is missing",
-      ["CORE_STDOUT_EOF: Core exited (exit code: 0xc0000135)"],
+      [missingLibrary],
       "妙影的文件缺失或已被修改，请重新安装应用。",
       "never",
     ],
   ])("%s", (_name, details, text, retry) => {
     expect(repairStep(failed(...details))).toMatchObject({ text, retry });
+  });
+
+  it("Store missing library opens Windows Settings", () => {
+    expect(repairStep(failed(missingLibrary), { store: true }).open).toBe("windowsSettings");
+    expect(repairStep(failed(missingLibrary)).open).toBe("download");
+  });
+
+  it.each([true, false])("keeps ordinary Core exits retryable (store: %s)", (store) => {
+    const step = repairStep(failed("CORE_STDOUT_EOF: Core exited (exit code: 0xc0000005)"), {
+      store,
+    });
+    expect(step.retry).toBe("check");
+    expect(step.open).toBeUndefined();
   });
 
   it("leads to the place that can repair what the app may not change", () => {
@@ -107,7 +121,7 @@ describe("what to do after a repair that failed", () => {
     });
     expect(repairStep(failed("CORE_PROGRAM_PACKAGED: missing"))).toEqual({
       code: "CORE_PROGRAM_PACKAGED",
-      text: "应用文件由 Windows 管理，请在 Windows 设置中修复。",
+      text: "请在 Windows 设置中修复 Meowcal Sub · 妙影。",
       retry: "never",
       open: "windowsSettings",
     });
