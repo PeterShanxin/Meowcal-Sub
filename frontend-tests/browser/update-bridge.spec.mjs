@@ -12,6 +12,29 @@ const releaseNotes = readFileSync(
   "utf8",
 );
 
+test("About explains why an update must wait when repair is busy", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "About", exact: true }).click();
+  await page.evaluate(async () => {
+    const bridge = window.TauriBridge;
+    bridge.updates = { check: async () => ({ version: "9.1.0", close: async () => {} }) };
+    const invoke = bridge.invoke;
+    bridge.invoke = async (name, args) => {
+      if (name === "prepare_for_update") throw "CORE_INSTALL_BUSY";
+      if (["finish_update", "record_update_check"].includes(name)) return;
+      return invoke(name, args);
+    };
+    await document.querySelector("meowcal-app").controller.updates.check("manual");
+  });
+  await page.getByRole("button", { name: "Download and install" }).click();
+  await expect(page.getByRole("button", { name: "Retry installation" })).toBeEnabled();
+  await page.screenshot({ path: test.info().outputPath("screen.png"), animations: "disabled" });
+  await expect(
+    page.getByText("Wait for engine maintenance to finish, then try again."),
+  ).toBeVisible();
+});
+
 test("Settings shows three formatted highlights and a version-specific full notes link", async ({
   page,
 }, testInfo) => {

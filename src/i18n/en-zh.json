@@ -381,6 +381,7 @@
   "Preparing update…": "正在准备更新…",
   "The download will start automatically.": "准备完成后会自动开始下载。",
   "Restarting…": "正在重启…",
+  "Wait for engine maintenance to finish, then try again.": "请等引擎维护完成后再试。",
   "Update preparation failed": "更新准备失败",
   "Meowcal Sub couldn’t prepare for the update. Try installing again.": "准备更新时出错，请重试安装。",
   "Retry installation": "重试安装",

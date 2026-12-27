@@ -162,6 +162,7 @@ fn main() {
             commands::wizard_test_translation,
             // In-app update
             meowcal_sub::update_handoff::prepare_for_update,
+            meowcal_sub::update_handoff::finish_update,
             meowcal_sub::update_diagnostics::record_update_check,
             meowcal_sub::settings_service::record_automatic_update_check,
             meowcal_sub::store_updates::check_store_update,

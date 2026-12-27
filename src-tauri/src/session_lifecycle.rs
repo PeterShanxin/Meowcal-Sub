@@ -16,6 +16,7 @@ struct CaptureTask {
 /// Serializes session transitions and engine maintenance.
 pub struct SessionLifecycle {
     pub control: tokio::sync::Mutex<Preparation>,
+    pub(crate) update: crate::update_handoff::UpdateGate,
     maintenance: tokio::sync::Mutex<()>,
     task: Mutex<Option<CaptureTask>>,
     stops: watch::Sender<u64>,
@@ -25,6 +26,7 @@ impl Default for SessionLifecycle {
     fn default() -> Self {
         Self {
             control: Default::default(),
+            update: Default::default(),
             maintenance: Default::default(),
             task: Default::default(),
             stops: watch::channel(0).0,
@@ -33,6 +35,21 @@ impl Default for SessionLifecycle {
 }
 
 impl SessionLifecycle {
+    // Lock order: maintenance, session control, then the update attempt.
+    // With control held, preparation may probe maintenance but must never wait for it.
+    pub(crate) fn reserve_update(&self, id: Option<&str>) -> Result<MutexGuard<'_, ()>, String> {
+        let reservation = self
+            .maintenance
+            .try_lock()
+            .map_err(|_| "CORE_INSTALL_BUSY")?;
+        if let Some(id) = id {
+            self.update.begin(id)?;
+        } else {
+            self.update.allow_start()?;
+        }
+        Ok(reservation)
+    }
+
     pub(crate) fn try_lock_for_maintenance(
         &self,
         running: impl FnOnce() -> bool,
@@ -42,6 +59,9 @@ impl SessionLifecycle {
             .try_lock()
             .map_err(|_| "TRANSLATION_ACTIVE")?;
         let guard = self.control.try_lock().map_err(|_| "TRANSLATION_ACTIVE")?;
+        self.update
+            .allow_start()
+            .map_err(|_| "UPDATE_IN_PROGRESS")?;
         if !matches!(*guard, Preparation::Idle | Preparation::Failed { .. }) || running() {
             return Err("TRANSLATION_ACTIVE");
         }
@@ -54,6 +74,9 @@ impl SessionLifecycle {
     ) -> Result<MutexGuard<'_, ()>, &'static str> {
         let reservation = self.maintenance.lock().await;
         let guard = self.control.lock().await;
+        self.update
+            .allow_start()
+            .map_err(|_| "UPDATE_IN_PROGRESS")?;
         if !matches!(*guard, Preparation::Idle | Preparation::Failed { .. }) || running() {
             return Err("TRANSLATION_ACTIVE");
         }

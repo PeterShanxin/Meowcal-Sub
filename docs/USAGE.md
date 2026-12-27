@@ -680,7 +680,8 @@ island shows **Translation engine is recovering…** until the engine recovers o
 network is not ready yet, it tries again shortly.
 About remembers an available update across restarts. **Download and install**
 checks again before downloading a remembered update. Turning automatic checks
-off keeps the update visible.
+off keeps the update visible. If the engine is being repaired or updated,
+wait for it to finish, then select **Retry installation**.
 
 In the unreleased version, a download that the network cuts off keeps the part
 it already has. Choose **Continue download** to go on from there. The part is
