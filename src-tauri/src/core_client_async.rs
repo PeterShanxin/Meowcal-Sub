@@ -12,7 +12,14 @@ pub(super) fn spawn_initialized(
     method: &str,
     cancelled: Option<&Arc<AtomicBool>>,
 ) -> Result<Transport, String> {
-    super::spawn_with(launch_config()?, kill_slot, deadline, method, cancelled)
+    let config = launch_config()?;
+    let process = super::spawn_with(config.clone(), kill_slot, deadline, method, cancelled)?;
+    // Storage may have changed before this launch registered its kill handle.
+    if config != launch_config()? {
+        super::clear_kill(kill_slot);
+        return Err("CORE_REQUEST_CANCELLED".into());
+    }
+    Ok(process)
 }
 
 fn launch_config() -> Result<super::LaunchConfig, String> {

@@ -72,6 +72,7 @@ async fn restore_core(app: &AppHandle, progress: core_client::Progress) -> Resul
 /// Setup needs a Core that runs before it can offer languages or install anything.
 #[tauri::command]
 pub async fn wizard_restore_core(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let _owner = state.recovery.worker.lock().await;
     let _maintenance = state
         .session_lifecycle
         .try_lock_for_maintenance(|| state.is_translation_running())
@@ -90,6 +91,7 @@ pub async fn check_repair(
     state: State<'_, AppState>,
     allow_download: bool,
 ) -> Result<Value, String> {
+    let _owner = state.recovery.worker.lock().await;
     let _maintenance = state
         .session_lifecycle
         .try_lock_for_maintenance(|| state.is_translation_running())?;

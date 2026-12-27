@@ -322,6 +322,7 @@ pub async fn wizard_install_engine(
 ) -> Result<(), String> {
     let manifest =
         crate::engine_manifest::EngineManifest::shipped().map_err(|error| error.to_string())?;
+    let _owner = state.recovery.worker.lock().await;
     let _maintenance = state
         .session_lifecycle
         .try_lock_for_maintenance(|| state.is_translation_running())?;

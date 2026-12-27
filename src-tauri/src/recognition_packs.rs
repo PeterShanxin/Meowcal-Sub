@@ -129,6 +129,7 @@ pub async fn install_recognition_pack(
     id: String,
 ) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
+    let _owner = state.recovery.worker.lock().await;
     install_pack(&app, &id).await
 }
 
@@ -140,6 +141,7 @@ pub async fn install_source_pack(
     language: String,
 ) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
+    let _owner = state.recovery.worker.lock().await;
     install_pack(&app, &language_catalog::preferred_pack(&language).await?).await
 }
 
@@ -151,6 +153,7 @@ pub fn cancel_recognition_pack() -> bool {
 #[tauri::command]
 pub async fn remove_recognition_pack(state: State<'_, AppState>, id: String) -> Result<(), String> {
     state.startup_gate.wait_until_ready().await?;
+    let _owner = state.recovery.worker.lock().await;
     remove(
         || {
             state

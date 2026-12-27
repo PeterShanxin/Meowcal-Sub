@@ -47,7 +47,7 @@ pub(crate) const CORE_SOURCE_CANDIDATE: bool = cfg!(meowcal_core_source_candidat
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 pub const READY_TIMEOUT: Duration = Duration::from_secs(120);
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct LaunchConfig {
     executable: PathBuf,
     profile: &'static str,
