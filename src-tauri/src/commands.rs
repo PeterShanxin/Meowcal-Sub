@@ -326,32 +326,28 @@ pub async fn wizard_install_engine(
         .try_lock_for_maintenance(|| state.is_translation_running())?;
     let engine = state.loaded_config().await?.translation.local_engine;
     let model_source = lock_or_recover(&state.setup_model_source).clone();
-
-    match hy_mt_installer::install(&app, engine, model_source).await {
-        Ok(paths) => {
-            let runtime = paths.managed_config(&manifest);
-            {
-                let mut config = lock_or_recover(&state.config);
-                config.translation.enable_local_engine = true;
-                config.translation.allow_mock_fallback = false;
-                config.translation.local_engine.model = Some(manifest.model.id.clone());
-                config.translation.local_engine.endpoint_url =
-                    Some(hy_mt_runtime::endpoint_url(&runtime));
-                config.translation.local_engine.managed_runtime = Some(runtime);
-                // Kept independently of the runtime record so a future config
-                // problem cannot hide this install from setup (#65).
-                config.translation.local_engine.engine_cache_root =
-                    crate::engine_recovery::cache_root_of(&paths);
-                save_config(&app, &config)?;
-                *lock_or_recover(&state.setup_model_source) = None;
-            }
-            Ok(())
-        }
-        Err(error) => {
-            warn!("Local Translation Engine install failed: {}", error);
-            Err(error)
-        }
-    }
+    hy_mt_installer::install(&app, engine, model_source, |paths| {
+        let runtime = paths.managed_config(&manifest);
+        tokio::task::block_in_place(|| {
+            crate::config_save::update_live(
+                &state.config,
+                |config| {
+                    config.translation.enable_local_engine = true;
+                    config.translation.allow_mock_fallback = false;
+                    let engine = &mut config.translation.local_engine;
+                    engine.model = Some(manifest.model.id.clone());
+                    engine.endpoint_url = Some(hy_mt_runtime::endpoint_url(&runtime));
+                    engine.managed_runtime = Some(runtime);
+                    engine.engine_cache_root = crate::engine_recovery::cache_root_of(&paths);
+                },
+                |config| save_config(&app, config),
+            )
+        })?;
+        *lock_or_recover(&state.setup_model_source) = None;
+        Ok(())
+    })
+    .await
+    .inspect_err(|error| warn!("Local Translation Engine install failed: {error}"))
 }
 
 #[tauri::command]

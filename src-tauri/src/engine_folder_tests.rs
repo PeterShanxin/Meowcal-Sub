@@ -2,6 +2,20 @@ use super::*;
 use std::fs;
 use std::io::Write;
 
+#[path = "engine_folder_recovery_tests.rs"]
+mod recovery;
+
+fn disconnected(
+    saved: &LocalEngineConfig,
+    temp: &Path,
+    manifest: &EngineManifest,
+) -> crate::engine_recovery::StorageRoots {
+    let (_, sources) = crate::engine_recovery::install_roots(saved, &temp.join("cache"));
+    let current = storage::resolve_root("sub1", "development", Some(&temp.join("core"))).unwrap();
+    // A missing volume leaves Core's default base as the available destination.
+    crate::engine_recovery::startup_roots(saved, (None, sources), &current, manifest)
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires a moved development installation in a disposable MEOWCAL_CORE_TEST_STORAGE"]
 async fn locate_real_moved_engine() {
@@ -29,7 +43,7 @@ async fn locate_real_moved_engine() {
     apply_status(&mut saved, status).unwrap();
     assert!(folder_missing(&saved));
     assert_eq!(
-        super::super::startup_roots(&saved, &temp.join("default")),
+        disconnected(&saved, &temp, &EngineManifest::shipped().unwrap()),
         (Some(old.clone()), vec![old.clone()])
     );
     lock_or_recover(&state.config).translation.local_engine = saved.clone();
@@ -130,7 +144,7 @@ async fn moved_base_parent_and_known_children_resolve_without_searching() {
     fs::rename(&old, &new).unwrap();
     assert!(folder_missing(&saved));
     assert_eq!(
-        super::super::startup_roots(&saved, &temp.join("default")),
+        disconnected(&saved, &temp, &manifest),
         (Some(old.clone()), vec![old.clone()])
     );
     let mut lost = saved.clone();
@@ -160,7 +174,7 @@ async fn moved_base_parent_and_known_children_resolve_without_searching() {
     fs::rename(&new, &old).unwrap();
     assert!(!folder_missing(&saved));
     assert_eq!(
-        super::super::startup_roots(&saved, &temp.join("default")).0,
+        super::super::install_roots(&saved, &temp.join("default")).0,
         Some(old.clone())
     );
     let other = if cfg!(target_arch = "x86_64") {

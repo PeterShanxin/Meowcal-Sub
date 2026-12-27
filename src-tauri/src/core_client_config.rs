@@ -335,6 +335,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn failed_install_restores_the_previous_base_and_sources() {
+        use super::super::{tests::hold_readiness, LaunchConfig, CONFIG};
+        use std::sync::Arc;
+        let _guard = hold_readiness();
+        let old = std::env::temp_dir().join(format!("unplugged-{}", uuid::Uuid::new_v4()));
+        let sources = vec![old.clone()];
+        let slot = CONFIG.get_or_init(|| Mutex::new(None));
+        let previous = slot.lock().unwrap().replace(LaunchConfig {
+            executable: old.join("missing.exe"),
+            profile: "development",
+            storage_root: Some(old.clone()),
+            default_storage_root: None,
+            child_path: None,
+            legacy_roots: sources.clone(),
+            force_cpu: true,
+        });
+        let _restore = scopeguard::guard(previous, |config| *slot.lock().unwrap() = config);
+        let result = tokio_test::block_on(crate::hy_mt_installer::install_at(
+            (None, vec![old.join("cache")]),
+            Arc::new(|_| {}),
+            |_| panic!("unexpected save"),
+        ));
+        assert!(result.is_err());
+        let current = slot.lock().unwrap().clone().unwrap();
+        assert_eq!(current.storage_root, Some(old));
+        assert_eq!(current.legacy_roots, sources);
+    }
+
+    #[test]
     fn clearing_custom_storage_restores_the_channel_default() {
         let mut config = super::super::LaunchConfig {
             executable: PathBuf::from("core.exe"),

@@ -115,31 +115,93 @@ fn storage_roots(
         .path()
         .app_cache_dir()
         .map_err(|error| format!("ENGINE_CACHE_PATH: {error}"))?;
-    Ok(startup_roots(
-        &config.translation.local_engine,
-        &default_root,
-    ))
+    let engine = &config.translation.local_engine;
+    let roots = install_roots(engine, &default_root);
+    if !folder_missing(engine) {
+        return Ok(roots);
+    }
+    let channel = crate::app_profile::store_core_storage_base()?;
+    let current = meowcal_core::storage::resolve_root(
+        "sub1",
+        crate::core_client::profile(app),
+        roots.0.as_deref().or(channel.as_deref()),
+    )?;
+    let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
+    Ok(startup_roots(engine, roots, &current, &manifest))
 }
 
-pub(crate) fn startup_roots(
-    engine: &LocalEngineConfig,
-    default_root: &Path,
-) -> (Option<PathBuf>, Vec<PathBuf>) {
+pub(crate) type StorageRoots = (Option<PathBuf>, Vec<PathBuf>);
+
+pub(crate) fn install_roots(engine: &LocalEngineConfig, default_root: &Path) -> StorageRoots {
     let mut legacy_roots = candidate_roots(engine.engine_cache_root.as_deref(), default_root);
     if let Some(root) = engine.managed_cache_root() {
         if !legacy_roots.contains(&root) {
             legacy_roots.insert(0, root);
         }
     }
-    // Keep Core on the saved drive so a reconnect works on the next status
-    // request. Only an explicit install may choose another drive.
-    let selected = engine
-        .managed_cache_root()
-        .or_else(|| install_cache_root(engine).map(PathBuf::from));
-    if folder_missing(engine) && selected.as_deref() != Some(default_root) {
-        legacy_roots.retain(|path| Some(path) == selected.as_ref());
-    }
+    let selected = install_cache_root(engine).map(PathBuf::from);
     (selected.filter(|root| root != default_root), legacy_roots)
+}
+
+fn partitions(current: &Path) -> impl Iterator<Item = PathBuf> {
+    let siblings = meowcal_core::storage_partitions::sibling_partitions(current);
+    std::iter::once(current.to_owned())
+        .chain(siblings.own)
+        .chain(siblings.shared)
+}
+
+// Core status checks sizes only. Before replacing an unreachable registration,
+// verify both inputs that Core can import offline, even from different sources.
+fn startup_roots(
+    engine: &LocalEngineConfig,
+    roots: StorageRoots,
+    current: &Path,
+    manifest: &EngineManifest,
+) -> StorageRoots {
+    use meowcal_core::engine_artifact_io::file_matches_blocking;
+    let Some(saved) = engine.managed_cache_root() else {
+        return roots;
+    };
+    if let Ok(runtime) = manifest.runtime_for_current_arch() {
+        let legacy = roots
+            .1
+            .iter()
+            .flat_map(|base| [base.clone(), base.join("meowcal-sub")]);
+        let paths: Vec<_> = partitions(current)
+            .chain(legacy)
+            .map(|root| HyMtInstallPaths::from_cache_root(root, manifest, runtime))
+            .collect();
+        let archive = &runtime.archive;
+        let model = &manifest.model.artifact;
+        if paths
+            .iter()
+            .any(|p| file_matches_blocking(&p.runtime_archive, archive.size_bytes, &archive.sha256))
+            && paths
+                .iter()
+                .any(|p| file_matches_blocking(&p.model, model.size_bytes, &model.sha256))
+        {
+            return roots;
+        }
+    }
+    (Some(saved.clone()), vec![saved])
+}
+
+/// A failed install or adoption must leave Core watching the original drive.
+pub(crate) async fn with_storage(
+    roots: StorageRoots,
+    operation: impl std::future::Future<Output = Result<(), String>>,
+) -> Result<(), String> {
+    async fn select((base, sources): StorageRoots) -> Result<StorageRoots, String> {
+        tokio::task::spawn_blocking(move || crate::core_client::select_storage_root(base, sources))
+            .await
+            .map_err(|error| error.to_string())?
+    }
+    let previous = select(roots).await?;
+    let result = operation.await;
+    if result.is_err() {
+        select(previous).await?;
+    }
+    result
 }
 
 fn installed_status() -> Option<crate::core_client::CoreStatus> {
