@@ -223,7 +223,12 @@ pub async fn prepare_translation(
     prepare(
         &state.session_lifecycle.control,
         &request_id,
-        state.running_unless_lost(),
+        async {
+            if state.session_lifecycle.maintaining() {
+                return Err("CORE_INSTALL_BUSY".into());
+            }
+            state.running_unless_lost().await
+        },
         state.startup_gate.wait_until_ready(),
         async {
             state.session_lifecycle.wait_stopped().await?;

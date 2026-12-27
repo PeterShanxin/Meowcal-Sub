@@ -16,6 +16,7 @@ struct CaptureTask {
 /// Serializes session transitions and engine maintenance.
 pub struct SessionLifecycle {
     pub control: tokio::sync::Mutex<Preparation>,
+    maintenance: tokio::sync::Mutex<()>,
     task: Mutex<Option<CaptureTask>>,
     stops: watch::Sender<u64>,
 }
@@ -24,6 +25,7 @@ impl Default for SessionLifecycle {
     fn default() -> Self {
         Self {
             control: Default::default(),
+            maintenance: Default::default(),
             task: Default::default(),
             stops: watch::channel(0).0,
         }
@@ -34,12 +36,21 @@ impl SessionLifecycle {
     pub(crate) fn try_lock_for_maintenance(
         &self,
         running: impl FnOnce() -> bool,
-    ) -> Result<MutexGuard<'_, Preparation>, &'static str> {
+    ) -> Result<MutexGuard<'_, ()>, &'static str> {
+        let reservation = self
+            .maintenance
+            .try_lock()
+            .map_err(|_| "TRANSLATION_ACTIVE")?;
         let guard = self.control.try_lock().map_err(|_| "TRANSLATION_ACTIVE")?;
         if !matches!(*guard, Preparation::Idle | Preparation::Failed { .. }) || running() {
             return Err("TRANSLATION_ACTIVE");
         }
-        Ok(guard)
+        Ok(reservation)
+    }
+
+    // Called with control held, immediately before reserving a prepared start.
+    pub(crate) fn maintaining(&self) -> bool {
+        self.maintenance.try_lock().is_err()
     }
 
     pub async fn lock_for_start(
@@ -50,6 +61,7 @@ impl SessionLifecycle {
         if request_id.is_none() {
             gate.wait_until_ready().await?;
         }
+        let _reservation = self.maintenance.lock().await;
         Ok(self.control.lock().await)
     }
 
@@ -136,6 +148,25 @@ mod tests {
         atomic::{AtomicBool, Ordering},
         Arc,
     };
+
+    #[tokio::test]
+    async fn maintenance_leaves_home_reads_and_language_edits_available() {
+        let state = crate::app_state::AppState::default();
+        let _guard = state
+            .session_lifecycle
+            .try_lock_for_maintenance(|| false)
+            .unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), state.settled_running())
+                .await
+                .is_ok()
+        );
+        assert!(state.session_lifecycle.control.try_lock().is_ok());
+        assert!(state
+            .session_lifecycle
+            .try_lock_for_maintenance(|| false)
+            .is_err());
+    }
 
     #[tokio::test]
     async fn start_waits_for_maintenance_to_release_the_transition() {
