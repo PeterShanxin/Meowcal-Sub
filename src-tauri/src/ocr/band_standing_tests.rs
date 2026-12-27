@@ -199,6 +199,32 @@ fn a_line_changed_after_a_pause_is_translated_beside_a_flickering_watermark() {
     );
 }
 
+// A sign as large as the dialogue moves from one end of the row to the other.
+#[test]
+fn a_sign_that_changes_sides_does_not_mute_the_dialogue() {
+    let sign = |x: f32| {
+        (
+            MARK.to_owned(),
+            LineBox {
+                x,
+                y: 100.0,
+                width: 200.0,
+                height: 46.0,
+            },
+        )
+    };
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    let beside = |x: f32| {
+        move |cue: Option<&str>, _: usize| -> Vec<(String, LineBox)> {
+            cue.map(centred).into_iter().chain([sign(x)]).collect()
+        }
+    };
+    play(&mut tracker, 10, 0, beside(20.0));
+    let (cues, _) = play(&mut tracker, 10, 30_000, beside(1220.0));
+    let held: Vec<usize> = (0..10).filter(|index| cues[*index].is_empty()).collect();
+    assert!(held.is_empty(), "cues held after the move: {held:?}");
+}
+
 // Each sign holds still while it is up, but the next one is elsewhere. A sign
 // that is gone has outlasted nothing, so its readings still count as jumps.
 #[test]
