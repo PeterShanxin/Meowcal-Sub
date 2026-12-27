@@ -15,6 +15,7 @@ import { FeedbackPosting } from "./feedback-posting";
 import { renderConfirm, renderPaneSwitch, renderPreview, renderReceipt } from "./feedback-review";
 import "./feedback-history";
 import type { FeedbackHistory } from "./feedback-history";
+
 @customElement("meowcal-feedback")
 export class FeedbackDialog extends LitElement {
   @property({ attribute: false }) logLevel = "basic";
@@ -28,6 +29,7 @@ export class FeedbackDialog extends LitElement {
   private outcomes: FeedbackForm[] = [];
   private pending = 0;
   private fileQueue = Promise.resolve();
+
   constructor() {
     super();
     new LocaleController(this);
@@ -67,6 +69,7 @@ export class FeedbackDialog extends LitElement {
   private get issueUrl() {
     return feedbackIssueUrl(this.posting.receipt?.issueNumber ?? 0);
   }
+
   async open(code: string | null, preview: PreviewResult) {
     const form = this.newForm(code);
     this.loading = true;
@@ -243,16 +246,12 @@ export class FeedbackDialog extends LitElement {
     }
   }
   private keydown(e: KeyboardEvent) {
-    if (e.key === "Enter" && e.repeat && (e.ctrlKey || e.target instanceof HTMLButtonElement)) {
-      e.preventDefault();
-      return;
-    }
-    if (e.key === "Enter" && e.ctrlKey) {
-      e.preventDefault();
-      if (this.posting.confirming) void this.post();
-      else void this.review();
-    }
+    const heldButton = e.repeat && e.target instanceof HTMLButtonElement;
+    if (e.key !== "Enter" || !(e.ctrlKey || heldButton)) return;
+    e.preventDefault();
+    if (!e.repeat) void (this.posting.confirming ? this.post() : this.review());
   }
+
   protected render() {
     const d = this.draft,
       p = this.form.preview,
