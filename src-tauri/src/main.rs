@@ -133,6 +133,7 @@ fn main() {
             commands::translate_once,
             // Local translation engine commands
             commands::get_engine_status,
+            meowcal_sub::engine_recovery::folder::locate_engine_folder,
             commands::list_engine_models,
             commands::refresh_engine_status,
             commands::prepare_engine,

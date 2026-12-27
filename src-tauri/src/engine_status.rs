@@ -101,6 +101,12 @@ async fn managed_status(
             }
         }
     };
+    if !status.installed && config.managed_runtime.is_some() {
+        let config = config.clone();
+        return tokio::task::spawn_blocking(move || managed_snapshot(&config, status))
+            .await
+            .map_err(|error| format!("CORE_TASK_FAILED: {error}"));
+    }
     Ok(managed_snapshot(config, status))
 }
 
@@ -140,6 +146,8 @@ fn managed_snapshot(
         LocalEnginePhase::Ready
     } else if status.installed {
         LocalEnginePhase::NotRunning
+    } else if crate::engine_recovery::folder_missing(config) {
+        LocalEnginePhase::FolderMissing
     } else {
         LocalEnginePhase::NotInstalled
     };
@@ -153,6 +161,7 @@ fn managed_snapshot(
         match phase {
             LocalEnginePhase::Ready => "Local Translation Engine is ready.".to_string(),
             LocalEnginePhase::NotInstalled => "Translation runtime is missing.".to_string(),
+            LocalEnginePhase::FolderMissing => "Engine folder not found.".to_string(),
             LocalEnginePhase::NotRunning => {
                 "Translation engine is installed but stopped.".to_string()
             }

@@ -32,6 +32,35 @@ fn core_status(installed: bool, ready: bool) -> CoreStatus {
 }
 
 #[test]
+fn moved_engine_folder_is_distinct_from_a_first_install() {
+    let temp = std::env::temp_dir().join(format!("engine-move-{}", uuid::Uuid::new_v4()));
+    let old = temp.join("foundry-cache");
+    let manifest = crate::engine_manifest::EngineManifest::shipped().unwrap();
+    let paths = crate::hy_mt_runtime::HyMtInstallPaths::from_cache_root(
+        meowcal_core::storage::resolve_root("sub1", "production", Some(&old)).unwrap(),
+        &manifest,
+        manifest.runtime_for_current_arch().unwrap(),
+    );
+    for file in [&paths.executable, &paths.model, &paths.runtime_archive] {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, b"fixture").unwrap();
+    }
+    let config = LocalEngineConfig {
+        model: Some(manifest.model.id.clone()),
+        managed_runtime: Some(paths.managed_config(&manifest)),
+        engine_cache_root: Some(old.to_string_lossy().into_owned()),
+        ..LocalEngineConfig::default()
+    };
+    std::fs::rename(&old, temp.join("moved")).unwrap();
+    let missing = managed_snapshot(&config, core_status(false, false));
+    std::fs::remove_dir_all(temp).unwrap();
+    assert_eq!(
+        serde_json::to_value(missing.phase).unwrap(),
+        "folderMissing"
+    );
+}
+
+#[test]
 fn managed_snapshot_uses_core_as_the_status_authority() {
     let config = managed_config();
     let stopped = managed_snapshot(&config, core_status(true, false));

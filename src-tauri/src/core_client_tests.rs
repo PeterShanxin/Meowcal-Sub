@@ -303,7 +303,7 @@ async fn real_core_active_completion_cancel_preserves_warm_process() {
     assert!(owned_pid().is_none());
 }
 
-fn completion_request(model: &str) -> Value {
+pub(crate) fn completion_request(model: &str) -> Value {
     json!({
         "model": model,
         "messages": [{

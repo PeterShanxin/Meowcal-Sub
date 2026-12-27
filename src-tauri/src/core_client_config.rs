@@ -36,7 +36,7 @@ pub fn program_path<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, St
     resolve_executable(profile(app), &resource_dir(app)?)
 }
 
-fn profile<R: Runtime>(app: &tauri::AppHandle<R>) -> &'static str {
+pub(crate) fn profile<R: Runtime>(app: &tauri::AppHandle<R>) -> &'static str {
     if app.config().identifier.ends_with(".dev") {
         "development"
     } else {
@@ -164,21 +164,11 @@ fn process_started() -> bool {
         })
 }
 
-pub fn select_storage_root(storage_root: Option<PathBuf>) -> Result<(), String> {
-    validate_paths(storage_root.as_ref(), &[])?;
-    let unchanged = super::CONFIG
-        .get()
-        .and_then(|config| config.lock().ok())
-        .and_then(|config| {
-            config.as_ref().map(|config| {
-                config.storage_root == config.resolve_storage_root(storage_root.clone())
-            })
-        })
-        .unwrap_or(false);
-    if unchanged {
-        return Ok(());
-    }
-    super::restart_owned();
+pub fn select_storage_root(
+    storage_root: Option<PathBuf>,
+    legacy_roots: Vec<PathBuf>,
+) -> Result<(Option<PathBuf>, Vec<PathBuf>), String> {
+    validate_paths(storage_root.as_ref(), &legacy_roots)?;
     let mut guard = super::CONFIG
         .get_or_init(|| Mutex::new(None))
         .lock()
@@ -186,8 +176,15 @@ pub fn select_storage_root(storage_root: Option<PathBuf>) -> Result<(), String> 
     let config = guard
         .as_mut()
         .ok_or_else(|| "CORE_NOT_REGISTERED".to_string())?;
-    config.storage_root = config.resolve_storage_root(storage_root);
-    Ok(())
+    let previous = (config.storage_root.clone(), config.legacy_roots.clone());
+    let selected = config.resolve_storage_root(storage_root);
+    if config.storage_root != selected || config.legacy_roots != legacy_roots {
+        config.storage_root = selected;
+        config.legacy_roots = legacy_roots;
+        drop(guard);
+        super::restart_owned();
+    }
+    Ok(previous)
 }
 
 /// Core latches CPU for the life of its process, so a changed choice stops the

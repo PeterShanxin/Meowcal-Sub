@@ -321,13 +321,13 @@ pub async fn wizard_install_engine(
 ) -> Result<(), String> {
     let manifest =
         crate::engine_manifest::EngineManifest::shipped().map_err(|error| error.to_string())?;
-    // Falls back to the independently recorded root, so a lost registration no
-    // longer sends setup to a different directory and a re-download (#65).
-    let cache_dir = crate::engine_recovery::install_cache_root(
-        &state.loaded_config().await?.translation.local_engine,
-    );
+    let _maintenance = state
+        .session_lifecycle
+        .try_lock_for_maintenance(|| state.is_translation_running())?;
+    let engine = state.loaded_config().await?.translation.local_engine;
+    let model_source = lock_or_recover(&state.setup_model_source).clone();
 
-    match hy_mt_installer::install(&app, cache_dir).await {
+    match hy_mt_installer::install(&app, engine, model_source).await {
         Ok(paths) => {
             let runtime = paths.managed_config(&manifest);
             {
@@ -343,6 +343,7 @@ pub async fn wizard_install_engine(
                 config.translation.local_engine.engine_cache_root =
                     crate::engine_recovery::cache_root_of(&paths);
                 save_config(&app, &config)?;
+                *lock_or_recover(&state.setup_model_source) = None;
             }
             Ok(())
         }

@@ -40,15 +40,15 @@ impl LocalEngineConfig {
 }
 
 fn cache_root(path: &Path) -> Option<PathBuf> {
-    if let Some(root) = path.ancestors().find(|ancestor| {
-        ancestor
-            .file_name()
-            .is_some_and(|name| name == "meowcal-sub")
-    }) {
-        return root.parent().map(Path::to_path_buf);
-    }
     path.ancestors()
-        .find_map(|architecture| core_storage_base(architecture).map(Path::to_path_buf))
+        .find_map(|root| {
+            if root.ends_with("meowcal-sub") {
+                root.parent()
+            } else {
+                core_storage_base(root)
+            }
+        })
+        .map(Path::to_path_buf)
 }
 
 pub(crate) fn core_storage_base(root: &Path) -> Option<&Path> {

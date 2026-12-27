@@ -3,6 +3,17 @@ use crate::engine_manifest::EngineManifest;
 use crate::hy_mt_runtime::HyMtInstallPaths;
 use std::path::{Path, PathBuf};
 
+#[path = "engine_folder.rs"]
+pub mod folder;
+
+pub(crate) fn folder_missing(config: &LocalEngineConfig) -> bool {
+    config.managed_runtime.as_ref().is_some_and(|runtime| {
+        config.managed_cache_root().is_some()
+            && !Path::new(&runtime.executable_path).is_file()
+            && !Path::new(&runtime.model_path).is_file()
+    })
+}
+
 pub fn candidate_roots(recorded: Option<&str>, default_root: &Path) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(recorded) = recorded.map(str::trim).filter(|root| !root.is_empty()) {
@@ -104,17 +115,31 @@ fn storage_roots(
         .path()
         .app_cache_dir()
         .map_err(|error| format!("ENGINE_CACHE_PATH: {error}"))?;
-    let mut legacy_roots = candidate_roots(
-        config.translation.local_engine.engine_cache_root.as_deref(),
+    Ok(startup_roots(
+        &config.translation.local_engine,
         &default_root,
-    );
-    if let Some(root) = config.translation.local_engine.managed_cache_root() {
+    ))
+}
+
+pub(crate) fn startup_roots(
+    engine: &LocalEngineConfig,
+    default_root: &Path,
+) -> (Option<PathBuf>, Vec<PathBuf>) {
+    let mut legacy_roots = candidate_roots(engine.engine_cache_root.as_deref(), default_root);
+    if let Some(root) = engine.managed_cache_root() {
         if !legacy_roots.contains(&root) {
             legacy_roots.insert(0, root);
         }
     }
-    let selected = install_cache_root(&config.translation.local_engine).map(PathBuf::from);
-    Ok((selected.filter(|root| root != &default_root), legacy_roots))
+    // Keep Core on the saved drive so a reconnect works on the next status
+    // request. Only an explicit install may choose another drive.
+    let selected = engine
+        .managed_cache_root()
+        .or_else(|| install_cache_root(engine).map(PathBuf::from));
+    if folder_missing(engine) && selected.as_deref() != Some(default_root) {
+        legacy_roots.retain(|path| Some(path) == selected.as_ref());
+    }
+    (selected.filter(|root| root != default_root), legacy_roots)
 }
 
 fn installed_status() -> Option<crate::core_client::CoreStatus> {
@@ -129,10 +154,20 @@ fn persist_core_status(
     config: &mut crate::config::AppConfig,
     status: crate::core_client::CoreStatus,
 ) -> Result<(), String> {
+    if apply_status(&mut config.translation.local_engine, status)? {
+        // Core reports the same record at the next start, so this one can go on.
+        crate::config_save::save_or_warn(app, config, "the engine record");
+    }
+    Ok(())
+}
+
+fn apply_status(
+    engine: &mut LocalEngineConfig,
+    status: crate::core_client::CoreStatus,
+) -> Result<bool, String> {
     let runtime = status
         .managed_config
         .ok_or_else(|| "CORE_MANAGED_CONFIG_MISSING".to_string())?;
-    let engine = &mut config.translation.local_engine;
     let root = crate::engine_config::core_storage_base(&status.storage_root)
         .map(|path| path.to_string_lossy().to_string());
     let changed = engine.managed_runtime.as_ref() != Some(&runtime)
@@ -142,11 +177,7 @@ fn persist_core_status(
     engine.model = Some(status.model);
     engine.managed_runtime = Some(runtime);
     engine.engine_cache_root = root;
-    if changed {
-        // Core reports the same record at the next start, so this one can go on.
-        crate::config_save::save_or_warn(app, config, "the engine record");
-    }
-    Ok(())
+    Ok(changed)
 }
 
 pub fn backfill_cache_root(config: &mut LocalEngineConfig) -> bool {

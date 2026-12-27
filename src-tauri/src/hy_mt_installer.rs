@@ -6,20 +6,25 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 /// artifact verification belong to Core; this module only forwards progress.
 pub async fn install<R: Runtime>(
     app: &AppHandle<R>,
-    cache_dir: Option<String>,
+    engine: crate::config::LocalEngineConfig,
+    model_source: Option<std::path::PathBuf>,
 ) -> Result<HyMtInstallPaths, String> {
-    if let Some(path) = cache_dir
-        .as_deref()
-        .map(str::trim)
-        .filter(|path| !path.is_empty())
-    {
-        let selected = std::path::PathBuf::from(path);
-        let default = app
-            .path()
-            .app_cache_dir()
-            .map_err(|error| format!("ENGINE_CACHE_PATH: {error}"))?;
-        crate::core_client::select_storage_root((selected != default).then_some(selected))?;
-    }
+    let default = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| format!("ENGINE_CACHE_PATH: {error}"))?;
+    tokio::task::spawn_blocking(move || {
+        let selected = crate::engine_recovery::install_cache_root(&engine)
+            .map(std::path::PathBuf::from)
+            .filter(|root| root != &default);
+        let (_, mut sources) = crate::engine_recovery::startup_roots(&engine, &default);
+        if let Some(source) = model_source {
+            sources.insert(0, source);
+        }
+        crate::core_client::select_storage_root(selected, sources)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
     let progress_app = app.clone();
     let progress = Arc::new(move |line: String| emit_progress(&progress_app, line));
     let status = crate::core_client::install(progress).await?;

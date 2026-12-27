@@ -24,6 +24,7 @@ pub use recovery::{recover_inference, recover_transport, recovering, recovery_fa
 use async_call::call_async;
 pub use async_call::{automatic_profile, check_repair, setup_downloads};
 pub(crate) use async_call::{complete_with_deadline, read_language_catalog, CUE_TIMEOUT};
+pub(crate) use config::profile;
 pub use config::{
     configure_storage, is_registered, program_path, register, register_configured,
     register_headless, select_cpu_only, select_storage_root, validate_reviewed_resource,
