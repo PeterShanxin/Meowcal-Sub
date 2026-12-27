@@ -400,6 +400,11 @@ export default {
             detail:
               "Move the pointer over the subtitles to change the timing, style, language or region, or to stop. Drag the subtitles to where you want to read them.",
           },
+          {
+            term: "Fix problems in one place",
+            detail:
+              "**Settings → Check & Repair** checks translation, recognition and subtitle matching. It uses files already on your PC before it offers a download.",
+          },
         ],
       },
       {
