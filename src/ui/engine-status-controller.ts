@@ -154,7 +154,7 @@ export class EngineStatusController {
   }
 
   private accept(engine: EngineStatus): void {
-    if (engine.searching) this.missing = true;
+    if (engine?.searching) this.missing = true;
     else if (engine?.phase !== "busy") this.missing = engine?.phase === "folderMissing";
     if (this.current?.phase !== "busy") this.attempts = 0;
     this.current = engine;
@@ -169,7 +169,7 @@ export class EngineStatusController {
       this.locating ||
       this.timer !== null ||
       this.checking ||
-      this.attempts >= MAX_RECHECKS
+      (this.attempts >= MAX_RECHECKS && !this.current?.searching)
     )
       return;
     this.timer = window.setTimeout(

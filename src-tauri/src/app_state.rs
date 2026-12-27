@@ -19,6 +19,7 @@ pub struct AppState {
     pub config: Mutex<AppConfig>,
     /// Keep settings persistence and native publication in the same order across webviews.
     pub settings_save: tokio::sync::Mutex<()>,
+    pub(crate) recovery: crate::engine_recovery::home::Recovery,
     /// A checked model from an incomplete folder, for an explicit Setup retry only.
     pub setup_model_source: Mutex<Option<std::path::PathBuf>>,
     /// Whether translation is currently active
@@ -60,6 +61,7 @@ impl Default for AppState {
             startup_gate: StartupGate::default(),
             config: Mutex::new(AppConfig::default()),
             settings_save: tokio::sync::Mutex::new(()),
+            recovery: Default::default(),
             setup_model_source: Mutex::new(None),
             is_running: Mutex::new(false),
             session_lifecycle: crate::session_lifecycle::SessionLifecycle::default(),

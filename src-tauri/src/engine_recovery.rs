@@ -5,6 +5,10 @@ use std::path::{Path, PathBuf};
 
 #[path = "engine_folder.rs"]
 pub mod folder;
+#[path = "engine_home.rs"]
+pub mod home;
+#[path = "engine_search.rs"]
+mod search;
 
 pub(crate) fn folder_missing(config: &LocalEngineConfig) -> bool {
     config.managed_runtime.as_ref().is_some_and(|runtime| {
@@ -72,6 +76,19 @@ fn configure_core(
     app: &tauri::AppHandle,
     config: &mut crate::config::AppConfig,
 ) -> Result<(), String> {
+    use tauri::Manager;
+    if config
+        .translation
+        .local_engine
+        .managed_cache_root()
+        .is_some()
+    {
+        // OCR and Home can start on the local default while the saved volume is checked.
+        app.state::<crate::app_state::AppState>()
+            .recovery
+            .begin(app);
+        return crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only);
+    }
     let (storage_root, legacy_roots) = storage_roots(app, config)?;
     crate::core_client::configure_storage(storage_root, legacy_roots)?;
     crate::core_client::select_cpu_only(config.translation.local_engine.cpu_only)?;
@@ -115,19 +132,10 @@ fn storage_roots(
         .path()
         .app_cache_dir()
         .map_err(|error| format!("ENGINE_CACHE_PATH: {error}"))?;
-    let engine = &config.translation.local_engine;
-    let roots = install_roots(engine, &default_root);
-    if !folder_missing(engine) {
-        return Ok(roots);
-    }
-    let channel = crate::app_profile::store_core_storage_base()?;
-    let current = meowcal_core::storage::resolve_root(
-        "sub1",
-        crate::core_client::profile(app),
-        roots.0.as_deref().or(channel.as_deref()),
-    )?;
-    let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
-    Ok(startup_roots(engine, roots, &current, &manifest))
+    Ok(install_roots(
+        &config.translation.local_engine,
+        &default_root,
+    ))
 }
 
 pub(crate) type StorageRoots = (Option<PathBuf>, Vec<PathBuf>);
@@ -148,42 +156,6 @@ fn partitions(current: &Path) -> impl Iterator<Item = PathBuf> {
     std::iter::once(current.to_owned())
         .chain(siblings.own)
         .chain(siblings.shared)
-}
-
-// Core status checks sizes only. Before replacing an unreachable registration,
-// verify both inputs that Core can import offline, even from different sources.
-fn startup_roots(
-    engine: &LocalEngineConfig,
-    roots: StorageRoots,
-    current: &Path,
-    manifest: &EngineManifest,
-) -> StorageRoots {
-    use meowcal_core::engine_artifact_io::file_matches_blocking;
-    let Some(saved) = engine.managed_cache_root() else {
-        return roots;
-    };
-    if let Ok(runtime) = manifest.runtime_for_current_arch() {
-        let legacy = roots
-            .1
-            .iter()
-            .flat_map(|base| [base.clone(), base.join("meowcal-sub")]);
-        let paths: Vec<_> = partitions(current)
-            .chain(legacy)
-            .map(|root| HyMtInstallPaths::from_cache_root(root, manifest, runtime))
-            .collect();
-        let archive = &runtime.archive;
-        let model = &manifest.model.artifact;
-        if paths
-            .iter()
-            .any(|p| file_matches_blocking(&p.runtime_archive, archive.size_bytes, &archive.sha256))
-            && paths
-                .iter()
-                .any(|p| file_matches_blocking(&p.model, model.size_bytes, &model.sha256))
-        {
-            return roots;
-        }
-    }
-    (Some(saved.clone()), vec![saved])
 }
 
 /// A failed install or adoption must leave Core watching the original drive.

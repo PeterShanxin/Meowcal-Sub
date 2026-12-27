@@ -13,19 +13,22 @@ pub async fn locate_engine_folder(
     state: tauri::State<'_, AppState>,
     folder: PathBuf,
 ) -> Result<(), String> {
+    let _search = state.recovery.worker.lock().await;
     let _maintenance = state
         .session_lifecycle
         .try_lock_for_maintenance(|| state.is_translation_running())?;
     let _save = state.settings_save.lock().await;
     let config = state.loaded_config().await?;
-    locate(
+    let result = locate(
         &state,
         config.translation.local_engine,
         folder,
         core_client::profile(&app),
         move |next| config_save::save_config(&app, next),
     )
-    .await
+    .await;
+    state.recovery.finish_choice(result.is_ok());
+    result
 }
 
 struct Candidate {
@@ -41,6 +44,9 @@ fn candidates(
 ) -> Result<Vec<Candidate>, String> {
     use meowcal_core::storage_partitions::CLIENTS;
     storage::validate_absolute(chosen).map_err(|_| "ENGINE_FOLDER_UNKNOWN")?;
+    if !super::search::local(chosen) {
+        return Err("ENGINE_FOLDER_ACCESS".into());
+    }
     if !chosen.try_exists().map_err(|_| "ENGINE_FOLDER_ACCESS")? {
         return Err("ENGINE_FOLDER_UNKNOWN".into());
     }
@@ -142,23 +148,36 @@ pub(crate) async fn setup_model(state: &AppState, manifest: &EngineManifest) -> 
     None
 }
 
+pub(super) async fn chosen_archive(state: &AppState, manifest: &EngineManifest) -> Option<PathBuf> {
+    let root = lock_or_recover(&state.recovery.chosen_archive).clone()?;
+    let runtime = manifest.runtime_for_current_arch().ok()?;
+    let paths = HyMtInstallPaths::from_cache_root(&root, manifest, runtime);
+    let archive = &runtime.archive;
+    file_matches(&paths.runtime_archive, archive.size_bytes, &archive.sha256)
+        .await
+        .ok()?
+        .then_some(root)
+}
+
 async fn verify(
     candidate: &Candidate,
     manifest: &EngineManifest,
     state: &AppState,
 ) -> Result<(), String> {
     let paths = &candidate.paths;
-    let probe = paths.root.join(format!(".write-{}", uuid::Uuid::new_v4()));
-    let file = tokio::fs::File::create_new(&probe)
-        .await
-        .map_err(|_| "ENGINE_FOLDER_ACCESS")?;
-    drop(file);
-    tokio::fs::remove_file(probe)
-        .await
-        .map_err(|_| "ENGINE_FOLDER_ACCESS")?;
+    writable(paths).await?;
     let _lease = storage::Lease::acquire(&paths.root, false, Duration::ZERO)
         .await
         .map_err(|_| "ENGINE_FOLDER_ACCESS")?;
+    if let Ok(runtime) = manifest.runtime_for_current_arch() {
+        let archive = &runtime.archive;
+        if file_matches(&paths.runtime_archive, archive.size_bytes, &archive.sha256)
+            .await
+            .unwrap_or(false)
+        {
+            *lock_or_recover(&state.recovery.chosen_archive) = Some(paths.root.clone());
+        }
+    }
     let model = &manifest.model.artifact;
     if !file_matches(&paths.model, model.size_bytes, &model.sha256)
         .await
@@ -173,6 +192,18 @@ async fn verify(
     Ok(())
 }
 
+pub(super) async fn writable(paths: &HyMtInstallPaths) -> Result<(), String> {
+    let probe = paths.root.join(format!(".write-{}", uuid::Uuid::new_v4()));
+    let file = tokio::fs::File::create_new(&probe)
+        .await
+        .map_err(|_| "ENGINE_FOLDER_ACCESS")?;
+    drop(file);
+    tokio::fs::remove_file(probe)
+        .await
+        .map_err(|_| "ENGINE_FOLDER_ACCESS")?;
+    Ok(())
+}
+
 async fn locate(
     state: &AppState,
     saved: LocalEngineConfig,
@@ -181,9 +212,13 @@ async fn locate(
     persist: impl FnOnce(&AppConfig) -> Result<(), String> + Send + 'static,
 ) -> Result<(), String> {
     *lock_or_recover(&state.setup_model_source) = None;
+    *lock_or_recover(&state.recovery.chosen_archive) = None;
     let manifest = EngineManifest::shipped().map_err(|e| e.to_string())?;
-    let (choices, manifest, mut saved) = tokio::task::spawn_blocking(move || {
-        if !folder_missing(&saved) {
+    let (choices, manifest, saved) = tokio::task::spawn_blocking(move || {
+        if saved
+            .managed_cache_root()
+            .is_none_or(|root| super::search::local(&root) && !folder_missing(&saved))
+        {
             return Err("ENGINE_FOLDER_CHANGED".to_string());
         }
         candidates(&saved, &chosen, profile, &manifest).map(|found| (found, manifest, saved))
@@ -199,25 +234,42 @@ async fn locate(
         .then_some(candidate.paths.root)
         .into_iter()
         .collect();
-    super::with_storage((Some(candidate.base), legacy), async {
+    adopt(state, saved, (Some(candidate.base), legacy), persist).await
+}
+
+pub(super) async fn adopt(
+    state: &AppState,
+    saved: LocalEngineConfig,
+    roots: super::StorageRoots,
+    persist: impl FnOnce(&AppConfig) -> Result<(), String> + Send + 'static,
+) -> Result<(), String> {
+    super::with_storage(roots, async {
         let status = core_client::ready(core_client::READY_TIMEOUT, None).await?;
         if !status.ready {
             return Err("ENGINE_NOT_READY".to_string());
         }
-        apply_status(&mut saved, status)?;
-        tokio::task::block_in_place(|| {
-            config_save::update_live(
-                &state.config,
-                |config| {
-                    config.translation.local_engine = saved;
-                },
-                persist,
-            )
-        })
-        .map_err(|_| "ENGINE_FOLDER_SAVE".to_string())?;
-        Ok(())
+        save_status(state, saved, status, persist)
     })
     .await
+}
+
+pub(super) fn save_status(
+    state: &AppState,
+    mut saved: LocalEngineConfig,
+    status: core_client::CoreStatus,
+    persist: impl FnOnce(&AppConfig) -> Result<(), String>,
+) -> Result<(), String> {
+    apply_status(&mut saved, status)?;
+    tokio::task::block_in_place(|| {
+        config_save::update_live(
+            &state.config,
+            |config| config.translation.local_engine = saved,
+            persist,
+        )
+    })
+    .map_err(|_| "ENGINE_FOLDER_SAVE".to_string())?;
+    *lock_or_recover(&state.setup_model_source) = None;
+    Ok(())
 }
 
 #[cfg(test)]

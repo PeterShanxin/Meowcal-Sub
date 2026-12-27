@@ -40,12 +40,6 @@ pub async fn get_status_tauri(config: LocalEngineConfig) -> Result<EngineStatusS
     managed_status(&config, false, None).await
 }
 
-pub async fn refresh_status_tauri(
-    config: LocalEngineConfig,
-) -> Result<EngineStatusSnapshot, String> {
-    managed_status(&config, false, None).await
-}
-
 pub async fn prepare_tauri(config: LocalEngineConfig) -> Result<EngineStatusSnapshot, String> {
     managed_status(&config, true, None).await
 }
@@ -110,7 +104,7 @@ async fn managed_status(
     Ok(managed_snapshot(config, status))
 }
 
-fn busy_snapshot(
+pub(crate) fn busy_snapshot(
     config: &LocalEngineConfig,
     cached: Option<crate::core_client::CoreStatus>,
 ) -> EngineStatusSnapshot {

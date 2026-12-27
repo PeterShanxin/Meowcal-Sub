@@ -1,7 +1,7 @@
 use super::*;
 
-#[test]
-fn startup_reuses_verified_legacy_cache_before_prompting() {
+#[tokio::test]
+async fn startup_reuses_verified_legacy_cache_before_prompting() {
     let temp = temp();
     let old = temp.join("old");
     let cache = temp.join("cache");
@@ -9,15 +9,15 @@ fn startup_reuses_verified_legacy_cache_before_prompting() {
     fs::create_dir(&cache).unwrap();
     fs::rename(&paths.root, cache.join("meowcal-sub")).unwrap();
     fs::remove_dir_all(&old).unwrap();
-    let (_, sources) = disconnected(&saved, &temp, &manifest);
+    let (_, sources) = disconnected(&saved, &temp, &manifest).await;
     assert!(
-        sources.contains(&cache),
+        sources.contains(&cache.join("meowcal-sub")),
         "the complete app cache was excluded"
     );
 }
 
-#[test]
-fn startup_reuses_verified_default_core_and_its_siblings() {
+#[tokio::test]
+async fn startup_reuses_verified_default_core_and_its_siblings() {
     let temp = temp();
     let old = temp.join("old");
     let base = temp.join("core");
@@ -30,9 +30,10 @@ fn startup_reuses_verified_default_core_and_its_siblings() {
             fs::create_dir_all(target.parent().unwrap()).unwrap();
             fs::rename(&root, &target).unwrap();
         }
-        let (selected, _) = disconnected(&saved, &temp, &manifest);
+        let (selected, _) = disconnected(&saved, &temp, &manifest).await;
         assert_eq!(
-            selected, None,
+            selected,
+            Some(base.clone()),
             "Core should use its default base for {client}"
         );
         if client == "sub2" {
@@ -41,7 +42,7 @@ fn startup_reuses_verified_default_core_and_its_siblings() {
                 b"other",
             )
             .unwrap();
-            assert_eq!(disconnected(&saved, &temp, &manifest).0, Some(old.clone()));
+            assert_eq!(disconnected(&saved, &temp, &manifest).await.0, None);
         }
     }
 }

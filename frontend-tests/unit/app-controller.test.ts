@@ -76,6 +76,21 @@ describe("AppController settings persistence", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps polling while discovery hands off to a long offline engine start", async () => {
+    vi.useFakeTimers();
+    let polls = 0;
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_engine_status") return { phase: "busy", searching: true };
+      if (command === "refresh_engine_status")
+        return ++polls > 120 ? { phase: "ready" } : { phase: "busy", searching: true };
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    await vi.advanceTimersByTimeAsync(121_000);
+    expect(controller.current().engine?.phase).toBe("ready");
+    controller.dispose();
+  });
+
   it("shows Home immediately while a slow drive is still being checked", async () => {
     vi.useFakeTimers();
     const invoke = vi.fn(async (command: string) => {

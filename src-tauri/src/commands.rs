@@ -57,7 +57,9 @@ pub struct LocalEngineStatus {
     pub probe: Option<crate::llm::LocalEngineProbeSnapshot>,
 }
 
-fn local_engine_status_from_snapshot(snapshot: EngineStatusSnapshot) -> LocalEngineStatus {
+pub(crate) fn local_engine_status_from_snapshot(
+    snapshot: EngineStatusSnapshot,
+) -> LocalEngineStatus {
     LocalEngineStatus {
         cli_available: snapshot.cli_available,
         service_running: snapshot.service_running,
@@ -74,11 +76,11 @@ fn local_engine_status_from_snapshot(snapshot: EngineStatusSnapshot) -> LocalEng
 
 /// Get the status of the local translation engine (fast, no probe)
 #[tauri::command]
-pub async fn get_engine_status(state: State<'_, AppState>) -> Result<LocalEngineStatus, String> {
-    let config = state.loaded_config().await?.translation.local_engine;
-    engine_status::get_status_tauri(config)
-        .await
-        .map(local_engine_status_from_snapshot)
+pub async fn get_engine_status(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<crate::engine_recovery::home::Status, String> {
+    crate::engine_recovery::home::status(&app, &state).await
 }
 
 /// List available models from the local translation engine
@@ -97,12 +99,10 @@ pub async fn list_engine_models(state: State<'_, AppState>) -> Result<Vec<String
 /// Refresh local engine status (re-detect service + fast probe)
 #[tauri::command]
 pub async fn refresh_engine_status(
+    app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<LocalEngineStatus, String> {
-    let config = state.loaded_config().await?.translation.local_engine;
-    engine_status::refresh_status_tauri(config)
-        .await
-        .map(local_engine_status_from_snapshot)
+) -> Result<crate::engine_recovery::home::Status, String> {
+    get_engine_status(app, state).await
 }
 
 /// Prepare the local engine (attempt to start service + slow warmup probe)
@@ -348,6 +348,7 @@ pub async fn wizard_install_engine(
             )
         })?;
         *lock_or_recover(&state.setup_model_source) = None;
+        state.recovery.finish_choice(true);
         Ok(())
     })
     .await
