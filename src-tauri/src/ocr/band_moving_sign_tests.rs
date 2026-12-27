@@ -1,5 +1,169 @@
 use super::*;
 
+fn at(text: &str, x: f32) -> (String, LineBox) {
+    (text.into(), sign(x).1)
+}
+
+#[test]
+fn a_reply_repeated_on_the_other_side_is_still_dialogue() {
+    let mut lost = Vec::new();
+    for (from, to) in [(20.0, 1360.0), (1360.0, 20.0)] {
+        for with_line in [false, true] {
+            let mut tracker = BandTracker::new(REGION, INTERVAL);
+            let mut heard = false;
+            for step in 0..16 {
+                let mut reply = at("No", if step < 8 { from } else { to });
+                reply.1.width = 60.0;
+                let mut lines = vec![reply];
+                if step < 8 {
+                    lines.push(at("Are you sure?", 620.0));
+                } else if with_line {
+                    lines.push(at("Stay here.", 620.0));
+                }
+                let text = read(&mut tracker, &lines, step * INTERVAL);
+                heard |= step >= 8 && text.contains("No");
+            }
+            if !heard {
+                lost.push((to, with_line));
+            }
+        }
+    }
+    assert!(lost.is_empty(), "lost replies (x, with line): {lost:?}");
+}
+
+// The sign has only been on screen for two seconds when it moves.
+fn held_after_switch(gap: u64, width: f32, region: f32, first: &str) -> Vec<usize> {
+    let mut tracker = BandTracker::new(region, INTERVAL);
+    for step in 0..8 {
+        read(
+            &mut tracker,
+            &[sign(20.0), at(CUES[0], 620.0)],
+            step * INTERVAL,
+        );
+    }
+    for step in 8..8 + gap {
+        read(&mut tracker, &[], step * INTERVAL);
+    }
+    let mut held = Vec::new();
+    for (index, &cue) in CUES[1..4].iter().enumerate() {
+        let mut shown = false;
+        for step in 0..8 {
+            let offset = index as u64 * 8 + step;
+            let mut label = at(if offset == 0 { first } else { MARK }, 1420.0 - width);
+            label.1.width = width;
+            let text = read(
+                &mut tracker,
+                &[at(cue, 620.0), label],
+                (8 + gap + offset) * INTERVAL,
+            );
+            shown |= text.contains(cue);
+        }
+        if !shown {
+            held.push(index + 1);
+        }
+    }
+    held
+}
+
+#[test]
+fn a_fade_before_the_switch_keeps_every_centre_line() {
+    let lost: Vec<_> = [1, 2, 3, 4, 5, 6, 7, 8, 12]
+        .into_iter()
+        .map(|gap| (gap, held_after_switch(gap, 200.0, REGION, MARK)))
+        .filter(|(_, held)| !held.is_empty())
+        .collect();
+    assert!(lost.is_empty(), "blank readings and held lines: {lost:?}");
+}
+
+#[test]
+fn a_first_switch_misread_keeps_every_centre_line() {
+    assert_eq!(
+        held_after_switch(0, 200.0, REGION, "SkyVlew TV"),
+        Vec::<usize>::new()
+    );
+}
+
+#[test]
+fn a_narrower_sign_keeps_every_centre_line() {
+    assert_eq!(
+        held_after_switch(0, 150.0, REGION, MARK),
+        Vec::<usize>::new()
+    );
+}
+
+#[test]
+fn a_wider_capture_keeps_every_centre_line() {
+    assert_eq!(
+        held_after_switch(0, 200.0, 1660.0, MARK),
+        Vec::<usize>::new()
+    );
+}
+
+#[test]
+fn earlier_switches_do_not_mute_a_later_line_without_a_sign() {
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    let mut shown = Vec::new();
+    for step in 0..56 {
+        let cue = if step < 48 {
+            CUES[(step / 8).min(4)]
+        } else {
+            CUES[5]
+        };
+        let mut lines = vec![at(cue, 620.0)];
+        if step < 32 {
+            lines.push(sign(if step / 8 % 2 == 0 { 20.0 } else { 1220.0 }));
+        }
+        let text = read(&mut tracker, &lines, step as u64 * INTERVAL);
+        if step >= 48 && text == cue {
+            shown.push(step);
+        }
+    }
+    // The first reading confirms on the next sample.
+    assert_eq!(shown, (49..56).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_proven_sign_can_fade_while_dialogue_continues() {
+    let mut failed = Vec::new();
+    for gap in [0, 1, 2, 3, 4, 6, 8, 12] {
+        let mut tracker = BandTracker::new(REGION, INTERVAL);
+        play(&mut tracker, 10, 0, |cue, _| {
+            cue.map(centred).into_iter().chain([sign(20.0)]).collect()
+        });
+        let (cues, gaps) = play(&mut tracker, 10, 30_000, |cue, step| {
+            cue.map(centred)
+                .into_iter()
+                .chain((step >= gap).then(|| sign(1220.0)))
+                .collect()
+        });
+        let held: Vec<_> = (0..10).filter(|&i| cues[i].is_empty()).collect();
+        let clean = cues
+            .iter()
+            .enumerate()
+            .all(|(i, shown)| shown.iter().all(|s| s == CUES[i % CUES.len()]))
+            && gaps.iter().all(Vec::is_empty);
+        if !held.is_empty() || !clean {
+            failed.push((gap, held, clean));
+        }
+    }
+    assert!(failed.is_empty(), "gap, held, clean: {failed:?}");
+}
+
+#[test]
+fn a_moving_scoreboard_still_scatters() {
+    let mut tracker = BandTracker::new(REGION, INTERVAL);
+    for step in 0..=41 {
+        let side = if step / 8 % 2 == 0 { 20.0 } else { 1220.0 };
+        let round = format!("Round {:02}", step / 8 + 1);
+        read(
+            &mut tracker,
+            &[at("SERVE", side), at(&round, 620.0)],
+            step * INTERVAL,
+        );
+    }
+    assert_eq!(tracker.verdicts()[0].1, Verdict::Scattered);
+}
+
 #[test]
 fn the_first_dialogue_arrives_as_the_sign_moves() {
     let mut tracker = BandTracker::new(REGION, INTERVAL);
