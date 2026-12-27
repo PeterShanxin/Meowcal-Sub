@@ -114,7 +114,7 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
   }
 
   if (phase === "folderMissing") {
-    const checking = snapshot.busy === "saving";
+    const checking = snapshot.busy === "saving" && !snapshot.notice;
     return {
       state: "attention",
       statusLabel: t("Setup needed"),

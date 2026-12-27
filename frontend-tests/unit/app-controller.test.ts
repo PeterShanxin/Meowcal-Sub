@@ -94,18 +94,98 @@ describe("AppController settings persistence", () => {
     controller.dispose();
   });
 
-  it("cancels the picker and explains rejected files without starting a download", async () => {
-    const invoke = vi
-      .fn()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce("E:\\cache")
-      .mockRejectedValueOnce("ENGINE_FOLDER_RUNTIME");
-    const { controller } = createController(invoke);
+  it("ignores an outstanding poll and focus reads until adoption rolls back", async () => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    let fail!: (error: string) => void;
+    let adopting = false;
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_engine_status") return { phase: "folderMissing" };
+      if (command === "plugin:dialog|open") return "E:\\cache";
+      if (command === "locate_engine_folder") {
+        adopting = true;
+        return new Promise((_, reject) => (fail = reject));
+      }
+      if (command === "refresh_engine_status") {
+        if (!release)
+          return new Promise((resolve) => (release = () => resolve({ phase: "ready" })));
+        return { phase: adopting ? "ready" : "folderMissing" };
+      }
+    });
+    const { controller, snapshots } = createController(
+      invoke as TauriBridgeApi["invoke"],
+      undefined,
+      false,
+    );
+    await controller.initialize();
+    await vi.advanceTimersByTimeAsync(5000);
+    const adoption = locateEngineFolder(controller);
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    await controller.refresh();
+    adopting = false;
+    fail("ENGINE_FOLDER_SAVE");
+    await adoption;
+    expect(snapshots.some((s) => s.engine?.phase === "ready")).toBe(false);
+    expect(controller.current().engine?.phase).toBe("folderMissing");
+    expect(controller.current().error).toContain("save the new folder");
+    controller.dispose();
+  });
+
+  it("retries a transient missing-folder poll failure", async () => {
+    vi.useFakeTimers();
+    let polls = 0;
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_engine_status") return { phase: "folderMissing" };
+      if (command === "refresh_engine_status") {
+        if (!polls++) throw "CORE_STDOUT_EOF";
+        return { phase: "ready" };
+      }
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"], undefined, false);
+    await controller.initialize();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(controller.current().engine?.phase).toBe("folderMissing");
+    expect(controller.current().error).toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(controller.current().engine?.phase).toBe("ready");
+    controller.dispose();
+  });
+
+  it("reloads the subtitle reader catalog when the engine comes back", async () => {
+    vi.useFakeTimers();
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_engine_status") return { phase: "folderMissing" };
+      if (command === "refresh_engine_status") return { phase: "notRunning" };
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"], undefined, false);
+    await controller.initialize();
+    invoke.mockClear();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(invoke).toHaveBeenCalledWith("get_subtitle_languages");
+    controller.dispose();
+  });
+
+  it("refreshes after picker cancellation or rejection without starting a download", async () => {
+    let pick = false;
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "plugin:dialog|open") return pick ? "E:\\cache" : null;
+      if (command === "locate_engine_folder") throw "ENGINE_FOLDER_RUNTIME";
+      if (command === "refresh_engine_status") return { phase: "folderMissing" };
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
     await locateEngineFolder(controller);
-    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith("refresh_engine_status");
+    expect(invoke).not.toHaveBeenCalledWith("locate_engine_folder", expect.anything());
     expect(controller.current().busy).toBe("idle");
+    pick = true;
     await locateEngineFolder(controller);
-    expect(invoke).toHaveBeenLastCalledWith("locate_engine_folder", { folder: "E:\\cache" });
+    expect(invoke).toHaveBeenCalledWith("locate_engine_folder", { folder: "E:\\cache" });
+    expect(
+      invoke.mock.calls.filter(([command]) => command === "refresh_engine_status"),
+    ).toHaveLength(2);
+    expect(invoke).not.toHaveBeenCalledWith("wizard_install_engine");
     expect(controller.current().error).toContain("reuse the model");
     controller.dispose();
   });

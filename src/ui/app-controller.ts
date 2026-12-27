@@ -51,7 +51,7 @@ export class AppController {
   private initialSetup = new InitialSetup(this.listeners);
   private disposed = false;
   private snapshot = initialSnapshot();
-  private engines = new EngineStatusController((patch) => this.publish(patch));
+  readonly engines = new EngineStatusController((patch) => this.publish(patch), this);
   private preparation = new TranslationPreparation(this, this.engines);
   private sessionStatus = new SessionStatusController(
     this.listeners,

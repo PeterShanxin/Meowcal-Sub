@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { errorMessage } from "./error-copy";
 import { setupFailureCode } from "./setup-failure";
 import { appProgramFailure } from "./store-repair";
+import { refreshLanguageCatalog } from "./settings-feedback";
 
 function programStatus(error: unknown): EngineStatus | undefined {
   const message = errorMessage(error);
@@ -15,14 +16,15 @@ const RECHECK_INTERVAL_MS = 1000;
 const MAX_RECHECKS = 120;
 
 export async function locateEngineFolder(controller: AppController): Promise<void> {
+  controller.engines.setLocating(true);
   controller.publish({ busy: "saving", error: null, notice: null });
+  let failure: string | null = null;
   try {
     const folder = await window.TauriBridge.invoke<string | null>("plugin:dialog|open", {
       options: { directory: true, multiple: false, title: t("Choose folder") },
     });
     if (!folder) return;
     await window.TauriBridge.invoke("locate_engine_folder", { folder });
-    await controller.refresh();
   } catch (error) {
     const reason = errorMessage(error);
     const failures: Record<string, string> = {
@@ -32,10 +34,12 @@ export async function locateEngineFolder(controller: AppController): Promise<voi
       ENGINE_FOLDER_RUNTIME: "The engine is incomplete or damaged. Setup can reuse the model.",
       ENGINE_FOLDER_SAVE: "Couldn’t save the new folder. Try again.",
     };
-    if (reason === "ENGINE_FOLDER_CHANGED") await controller.refresh();
-    else controller.publish({ error: failures[reason] ?? "Couldn’t open the engine. Try again." });
+    if (reason !== "ENGINE_FOLDER_CHANGED")
+      failure = failures[reason] ?? "Couldn’t open the engine. Try again.";
   } finally {
-    controller.publish({ busy: "idle" });
+    controller.engines.setLocating(false);
+    await controller.refresh();
+    controller.publish({ busy: "idle", error: failure });
   }
 }
 
@@ -49,10 +53,22 @@ export class EngineStatusController {
   private timer: number | null = null;
   private checking = false;
   private attempts = 0;
+  private locating = false;
+  private missing = false;
 
-  constructor(private readonly publish: (patch: Partial<UiSnapshot>) => void) {}
+  constructor(
+    private readonly publish: (patch: Partial<UiSnapshot>) => void,
+    private readonly owner?: AppController,
+  ) {}
+
+  setLocating(active: boolean): void {
+    this.locating = active;
+    ++this.revision;
+    this.cancelTimer();
+  }
 
   async read(command: string, fallback: EngineStatus): Promise<EngineStatus> {
+    if (this.locating) return this.current ?? fallback;
     // Focus returns as the selector closes. Keep Start available while our warmup owns Core.
     if (
       this.preparation &&
@@ -96,6 +112,7 @@ export class EngineStatusController {
   }
 
   private accept(engine: EngineStatus): void {
+    if (engine?.phase !== "busy") this.missing = engine?.phase === "folderMissing";
     if (this.current?.phase !== "busy") this.attempts = 0;
     this.current = engine;
     this.publish({ engine });
@@ -104,7 +121,13 @@ export class EngineStatusController {
   }
 
   private scheduleRecheck(): void {
-    if (this.disposed || this.timer !== null || this.checking || this.attempts >= MAX_RECHECKS)
+    if (
+      this.disposed ||
+      this.locating ||
+      this.timer !== null ||
+      this.checking ||
+      this.attempts >= MAX_RECHECKS
+    )
       return;
     this.timer = window.setTimeout(
       () => {
@@ -123,10 +146,22 @@ export class EngineStatusController {
     let engine: EngineStatus | undefined;
     try {
       engine = await window.TauriBridge.invoke<EngineStatus>("refresh_engine_status");
-      if (!this.disposed && revision === this.revision) this.accept(engine);
+      if (!this.disposed && revision === this.revision) {
+        if (
+          this.owner &&
+          this.missing &&
+          ["ready", "notRunning", "notrunning"].includes(engine.phase ?? "")
+        )
+          void refreshLanguageCatalog(this.owner, true);
+        this.accept(engine);
+      }
     } catch (error) {
       if (!this.disposed && revision === this.revision) {
         const failure = programStatus(error);
+        if (!failure && this.missing) {
+          this.accept({ ...this.current, phase: "folderMissing" });
+          return;
+        }
         this.accept(failure ?? { ...this.current, phase: "error" });
         if (!failure) this.publish({ error: errorMessage(error) });
       }
@@ -175,7 +210,7 @@ export class EngineStatusController {
   async ready(active: () => boolean = () => true): Promise<EngineStatus> {
     let revision = this.revision;
     const check = () => {
-      if (this.disposed || revision !== this.revision || !active())
+      if (this.disposed || this.locating || revision !== this.revision || !active())
         throw new Error("Engine status changed. Try again.");
     };
     // Home still owns the result of a shared warmup if this Start is cancelled.

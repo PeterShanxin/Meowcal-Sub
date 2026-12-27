@@ -60,6 +60,7 @@ it("leaves out the finding tour that the user already opened from Home", () => {
 it.each([
   { running: true },
   { busy: "starting" },
+  { engine: { phase: "busy" } },
   { screen: "settings" },
   { settingsRead: "loading" },
   { error: "Translation stopped unexpectedly. Select the subtitle area to start again." },

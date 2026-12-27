@@ -16,6 +16,18 @@ vi.stubGlobal("window", {
   },
 });
 
+it("keeps the folder label while a reader downloads", () => {
+  const home = deriveHomePresentation(
+    snapshot({
+      engine: { phase: "folderMissing" },
+      busy: "saving",
+      notice: "Downloading subtitle reader…",
+    }),
+  );
+  expect(home.actionLabel).toBe("Choose folder");
+  expect(home.actionDisabled).toBe(true);
+});
+
 it("shows busy work without offering repair or claiming another model load", () => {
   const home = deriveHomePresentation(snapshot({ engine: { phase: "busy" } }));
   expect(home).toMatchObject({
