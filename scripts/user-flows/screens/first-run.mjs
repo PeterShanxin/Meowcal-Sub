@@ -111,9 +111,9 @@ const installed = (c, answers = {}) => ({
 });
 
 async function atReady(c) {
-  const app = await installing(c, { answers: installed(c) });
+  const app = await installing(c, { answers: installed(c, { usage_preview: () => null }) });
   await app.sees("Setup is done");
-  await app.page.locator(".usage-panel").waitFor();
+  await app.page.locator(".usage-setup-notice, .usage-panel").waitFor();
   return app;
 }
 
@@ -222,8 +222,15 @@ export const screens = {
   ready: async (c) => (await atReady(c)).picture(),
   "stats-on": async (c) => {
     const app = await atReady(c);
-    await app.page.locator("#usage-switch").click();
-    await app.page.locator("#usage-switch:checked:enabled").waitFor();
+    if (await app.page.locator(".usage-setup-notice").count()) {
+      await app.press("Usage details");
+      await app.page.locator(".usage-dialog[open]").waitFor();
+    } else {
+      // Historical app checkouts still expose a setup opt-in switch.
+      const toggle = app.page.locator("#usage-switch");
+      if (!(await toggle.isChecked())) await toggle.check();
+      await toggle.waitFor();
+    }
     return app.picture();
   },
   "waiting-data": setupScreen([

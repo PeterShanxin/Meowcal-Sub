@@ -499,12 +499,12 @@
       "id": "stats-on",
       "stage": "install",
       "title": {
-        "en": "Statistics sharing on",
-        "zh": "同意分享统计"
+        "en": "Statistics details",
+        "zh": "统计详情"
       },
       "note": {
-        "en": "The app asks once. The Store version does not ask yet.",
-        "zh": "只会问这一次。商店版暂时不会问。"
+        "en": "The setup notice opens the details of the statistics, including what is excluded, counted and retained. Close the dialog to continue.",
+        "zh": "从安装完成页打开统计详情，查看不分享的内容、统计范围与保留时间。关闭详情后继续。"
       },
       "shot": "app",
       "code": ["src/ui/usage-statistics.ts"]
@@ -1435,8 +1435,8 @@
       "to": "stats-on",
       "kind": "option",
       "when": {
-        "en": "Clicks Share",
-        "zh": "点「分享」"
+        "en": "Clicks Usage details",
+        "zh": "点「统计详情」"
       }
     },
     {
@@ -1585,11 +1585,11 @@
     },
     {
       "from": "stats-on",
-      "to": "home",
+      "to": "ready",
       "kind": "link",
       "when": {
-        "en": "Clicks Open app",
-        "zh": "点「打开应用」"
+        "en": "Closes the details",
+        "zh": "关闭详情"
       }
     },
     {
