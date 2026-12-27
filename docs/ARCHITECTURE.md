@@ -177,19 +177,32 @@ application installation available for rollback. `core/src/storage_reclaim.rs`
 removes a client's stale versions and links identical models. Neither
 application's update changes the other's pin.
 
-For a saved engine, Home reads a snapshot while `engine_home.rs` checks storage
-in the background. If the folder is missing, `engine_search.rs` checks its
-parent and immediate neighbours, the default Core and app caches, and the
-same path or folder name on other fixed local drives. Discovery has a
-25-second limit. It skips network drives and junctions. Core supplies the
-compatible partitions and verifies sizes, SHA-256 hashes and the runtime tree.
+If the saved executable or model exists, startup selects the usual Core
+storage and legacy import roots and reads status before OCR preconnection.
+Only when both files are missing does Core watch the saved root alone.
+Home opens while `engine_search.rs` checks the old parent and its direct
+children, the default Core and app caches, and the same path or folder
+name on other fixed local drives. Guessed paths exclude network drives
+and junctions. The saved folder and **Choose folder** remain explicit choices.
 
-Automatic recovery and **Choose folder** use the same offline Core startup
-and save the new location only after it succeeds. Home checks for a returning
-drive every five seconds and reloads the language catalog on recovery.
-**Repair** rechecks the approved download size before starting Core's
-installer. Verified model and archive sources reduce the download. Home
-shows progress and can cancel. Failure restores the previous storage selection.
+Discovery reads files without creating probes. It checks sizes, SHA-256
+hashes and the runtime tree, and keeps verified results in order. After
+25 seconds it pauses and resumes after a delay that grows from five seconds
+to one minute. A blocking disk read already in progress may finish meanwhile.
+Core discovers partitions of the destination itself. Imports from other
+Core bases hold a shared lease. If offline startup fails at one location,
+the worker tries the next. Home checks for a returning drive every five seconds.
+
+**Repair** uses the saved location when writable, otherwise the channel
+default. Home rechecks the quote before installing. Zero-byte repairs use
+Core's offline check. For mixed downloads the app stops Core on the first
+progress message for an unapproved component and refreshes the quote.
+Core does not wait for permission after sending that message.
+
+Maintenance reserves translation start while Home reads and settings edits
+remain available. Recovery, Setup and Settings repair save the four engine
+fields against the latest settings and clear recovery together. Failure or
+cancellation restores the previous Core storage selection.
 
 Core's optional PP-OCRv5 recognizers use the same partition boundary. The
 version carries forward previously installed, still-pinned packs before reclaim,
