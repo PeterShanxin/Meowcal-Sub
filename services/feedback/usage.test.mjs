@@ -458,7 +458,9 @@ test("v3 counts each installation and affected installation once per period, wit
   await f.sweep();
   const archived = await get("2026-12");
   assert.deepEqual(archived.installations, recent.installations);
-  assert.deepEqual(archived.days[0], recent.days[0]);
+  assert.equal(recent.days[0].coverage, "all-reporting-schemas");
+  assert.equal(archived.days[0].coverage, "schema3-only");
+  assert.deepEqual(archived.days[0], { ...recent.days[0], coverage: "schema3-only" });
   assert.equal(archived.days[1].summaries, 1);
   assert.deepEqual(archived.days[1].installations, recent.days[1].installations);
   assert.equal(

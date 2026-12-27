@@ -137,6 +137,14 @@ export function buildUsageViews({
             : [];
         }),
     ),
+    ...(summaries.some((entry) => entry.coverage)
+      ? {
+          archivedSchema3Days: summaries
+            .filter((entry) => entry.coverage === "schema3-only")
+            .map((entry) => entry.day)
+            .sort(),
+        }
+      : {}),
     acceptedSummaries: summaries.reduce((sum, day) => sum + day.summaries, 0),
     profileMix: countTable(rows, ["profile"]),
     choices: countTable(rows, ["routing", "profile"]),

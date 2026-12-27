@@ -103,7 +103,17 @@ export function parseUsageExport(text) {
     if (!DAY.test(entry?.day) || !isCount(entry.summaries) || !Array.isArray(entry.sessions)) {
       throw new Error("The usage export has a malformed day.");
     }
-    summaries.push({ day: entry.day, summaries: entry.summaries });
+    if (
+      body.schema === 3 &&
+      entry.coverage !== undefined &&
+      !["schema3-only", "all-reporting-schemas"].includes(entry.coverage)
+    )
+      throw new Error("Invalid usage coverage.");
+    summaries.push({
+      day: entry.day,
+      summaries: entry.summaries,
+      ...(body.schema === 3 && entry.coverage ? { coverage: entry.coverage } : {}),
+    });
     if (body.schema === 3) {
       if (!entry.day.startsWith(body.month + "-"))
         throw new Error("Invalid usage export day scope.");

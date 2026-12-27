@@ -162,7 +162,8 @@ fn status(files: &Files, available: bool, prompt: bool) -> io::Result<UsageStatu
     files.update(|ledger| {
         // Both surfaces claim the same one-time notice. A recorded off choice is never changed.
         let legacy = ledger.choice == Some(true) && !ledger.installation_consent;
-        let ask = prompt && (ledger.choice.is_none() || (legacy && !ledger.installation_notice_seen));
+        let ask =
+            prompt && (ledger.choice.is_none() || (legacy && !ledger.installation_notice_seen));
         Ok(UsageStatus {
             available,
             enabled: ledger.choice == Some(true),
@@ -238,9 +239,7 @@ enum Outcome {
 }
 
 fn request(client: &Client, mut endpoint: Url, body: String) -> reqwest::Result<reqwest::Request> {
-    if serde_json::from_str::<serde_json::Value>(&body)
-        .is_ok_and(|value| value["schema"] == 3)
-    {
+    if serde_json::from_str::<serde_json::Value>(&body).is_ok_and(|value| value["schema"] == 3) {
         endpoint.set_path("/v3/usage");
     }
     client

@@ -3,8 +3,8 @@
 use super::super::record::{
     Architecture, Backend, ChoiceOrigin, FallbackReason, ReaderKind, RecognitionProfile, Record,
 };
-use meowcal_core::language_catalog::{LanguageCatalog, Reader};
 use super::installation::Installation;
+use meowcal_core::language_catalog::{LanguageCatalog, Reader};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use uuid::Uuid;

@@ -460,8 +460,20 @@ test("v3 reports distinct installation counts per period and suppresses tiny err
       month: "2030-01",
       installations: counts(32, 6),
       days: [
-        { day: "2030-01-01", summaries: 4, sessions: [], installations: counts(12, 1) },
-        { day: "2030-01-02", summaries: 9, sessions: [], installations: counts(18, 6) },
+        {
+          day: "2030-01-01",
+          summaries: 4,
+          sessions: [],
+          installations: counts(12, 1),
+          coverage: "schema3-only",
+        },
+        {
+          day: "2030-01-02",
+          summaries: 9,
+          sessions: [],
+          installations: counts(18, 6),
+          coverage: "all-reporting-schemas",
+        },
       ],
     }),
   );
@@ -471,6 +483,11 @@ test("v3 reports distinct installation counts per period and suppresses tiny err
     [12, 18],
   );
   assert.deepEqual(views.activeMonthly, [{ month: "2030-01", activeInstallations: 32 }]);
+  assert.deepEqual(views.archivedSchema3Days, ["2030-01-01"]);
+  const html = renderDashboard({ usage: views, generatedAt: "test" });
+  assert.ok(html.includes("Do not compare those totals directly"));
+  assert.ok(html.includes("current month may be incomplete"));
+  assert.ok(!html.includes("opted-in"));
   assert.deepEqual(views.deviceErrors, [
     { month: "2030-01", code: "OCR_FAILED", affected: 6, measured: 32 },
   ]);

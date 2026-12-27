@@ -235,7 +235,12 @@ export class UsageCounters {
       days: days.map(({ day, summaries }) => ({
         day,
         summaries,
-        ...(schema === 3 ? { installations: exportDeviceCounters(this.sql, day) } : {}),
+        ...(schema === 3
+          ? {
+              installations: exportDeviceCounters(this.sql, day),
+              coverage: day < cutoff ? "schema3-only" : "all-reporting-schemas",
+            }
+          : {}),
         sessions: this.sql
           .exec(
             `SELECT * FROM usage_counters${day < cutoff ? "_archive" : ""}

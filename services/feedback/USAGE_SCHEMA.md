@@ -115,5 +115,5 @@ or legacy summaries the installation cohort is unmeasured, not zero.
 at month and day level, containing `activeInstallations` and
 `affectedInstallations` (six integer counters), or null when unmeasured.
 It never includes identifiers. Period-scoped membership hashes and error bits
-are pruned when their day or month ends; the installation totals and new schema 3 session aggregates are kept long term. Schema 1/2 submissions retain their original 13-month window. Exports older than that window include only schema 3 aggregates, not the expired legacy contribution. Do not add daily active counts to estimate monthly reach, or
+are pruned when their day or month ends; the installation totals and new schema 3 session aggregates are kept long term. Schema 1/2 submissions retain their original 13-month window. Exports older than that window include only schema 3 aggregates, not the expired legacy contribution. Each v3 day has a `coverage` value (`all-reporting-schemas` for recent days, `schema3-only` for archived days). This is metadata only; older schema exports retain their original shape. Do not add daily active counts to estimate monthly reach, or
 combine them with legacy, Microsoft Store or GitHub user counts.
