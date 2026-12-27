@@ -13,7 +13,7 @@ node scripts/adoption-dashboard/index.mjs --out "$env:LOCALAPPDATA\meowcal-sub\a
 
 | Option                  | Source                                                                                              |
 | ----------------------- | --------------------------------------------------------------------------------------------------- |
-| `--usage-month YYYY-MM` | Gets `/v2/usage/export/{month}`, falling back to v1 on 404. Repeatable.                         |
+| `--usage-month YYYY-MM` | Gets `/v3/usage/export/{month}`, falling back to v2 and then v1 on 404. Repeatable.                         |
 | `--usage-file <file>`   | A saved export. Repeatable; months are merged.                                                      |
 | `--github`              | Download counts per asset for `vX.Y.Z` releases, through `gh api` (uses your `gh` login).           |
 | `--partner-csv <file>`  | An optional Partner Center export ([#341](https://github.com/PeterShanxin/Meowcal-Sub/issues/341)). |

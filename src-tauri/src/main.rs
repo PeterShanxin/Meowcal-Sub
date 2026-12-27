@@ -82,6 +82,7 @@ fn main() {
             meowcal_sub::feedback_send::feedback_send,
             meowcal_sub::feedback_send::feedback_resume,
             meowcal_sub::runtime_diagnostics::usage::usage_status,
+            meowcal_sub::runtime_diagnostics::usage::usage_notice_shown,
             meowcal_sub::runtime_diagnostics::usage::usage_choose,
             meowcal_sub::runtime_diagnostics::usage::usage_preview,
             meowcal_sub::feedback::attachment::feedback_pick_attachment,

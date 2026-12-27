@@ -1,8 +1,9 @@
-//! The receiver owns schema 2 in services/feedback/usage-schema.mjs.
+//! The receiver owns schemas 2 and 3 in services/feedback/usage-schema.mjs.
 //! Only fields defined here can cross the network.
 use super::super::record::{
     Architecture, Backend, ChoiceOrigin, FallbackReason, ReaderKind, RecognitionProfile, Record,
 };
+use super::installation::Installation;
 use meowcal_core::language_catalog::{LanguageCatalog, Reader};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -55,9 +56,11 @@ struct Row {
 }
 
 #[derive(Serialize)]
-struct Summary {
+struct Summary<'a> {
     schema: u8,
     summary: Uuid,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    installation: Option<&'a Installation>,
     sessions: Vec<Row>,
 }
 
@@ -124,9 +127,18 @@ pub(super) struct Batch {
 }
 
 impl Batch {
+    #[cfg(test)]
     pub fn build<'a>(
         id: Uuid,
         records: impl Iterator<Item = (&'a String, &'a Record)>,
+    ) -> Option<Self> {
+        Self::build_with_installation(id, records, None)
+    }
+
+    pub fn build_with_installation<'a>(
+        id: Uuid,
+        records: impl Iterator<Item = (&'a String, &'a Record)>,
+        installation: Option<&Installation>,
     ) -> Option<Self> {
         if id.get_version() != Some(uuid::Version::Random)
             || id.get_variant() != uuid::Variant::RFC4122
@@ -134,8 +146,9 @@ impl Batch {
             return None;
         }
         let mut summary = Summary {
-            schema: 2,
+            schema: if installation.is_some() { 3 } else { 2 },
             summary: id,
+            installation,
             sessions: Vec::new(),
         };
         let mut keys = Vec::new();

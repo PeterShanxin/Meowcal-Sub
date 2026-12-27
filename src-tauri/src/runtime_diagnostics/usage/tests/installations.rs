@@ -1,0 +1,85 @@
+//! Consent migration and installation-counting regressions.
+use super::*;
+
+#[test]
+fn legacy_enabled_scope_changes_only_at_notice_and_never_backfills() {
+    let files = sandbox();
+    let now = SystemTime::now();
+    let legacy = serde_json::json!({
+        "choice": true, "enabledSince": now, "lastAttempt": null,
+        "pending": null, "eligible": {}
+    });
+    fs::write(
+        files.state.join("usage-v2.json"),
+        serde_json::to_vec(&legacy).unwrap(),
+    )
+    .unwrap();
+    let before = status(&files, true, false).unwrap();
+    assert!(before.enabled && !before.ask && !before.installation_consent);
+    save(&files, 1);
+    let first: Value =
+        serde_json::from_str(&files.preview(SystemTime::now()).unwrap().unwrap()).unwrap();
+    assert_eq!(first["schema"], 2);
+    assert!(first.get("installation").is_none());
+    let notice = status(&files, true, true).unwrap();
+    assert!(notice.enabled && notice.ask && !notice.installation_consent);
+    assert!(notice_shown(&files).unwrap());
+    assert!(!status(&files, true, true).unwrap().ask);
+    assert!(files.preview(SystemTime::now()).unwrap().is_none());
+    save(&files, 2);
+    let second: Value =
+        serde_json::from_str(&files.preview(SystemTime::now()).unwrap().unwrap()).unwrap();
+    assert_eq!(second["schema"], 3);
+    assert!(second["installation"]["id"].is_string());
+    assert_ne!(second["summary"], first["summary"]);
+}
+
+#[test]
+fn device_code_repeats_in_preview_and_opt_out_removes_it() {
+    let files = sandbox();
+    let (cancel, _) = watch::channel(());
+    choose(&files, &cancel, true).unwrap();
+    save(&files, 1);
+    let now = SystemTime::now();
+    let first = files.preview(now).unwrap().unwrap();
+    assert_eq!(first, files.preview(now).unwrap().unwrap());
+    let json: Value = serde_json::from_str(&first).unwrap();
+    let token = json["installation"]["id"].clone();
+    choose(&files, &cancel, false).unwrap();
+    let ledger: Value =
+        serde_json::from_slice(&fs::read(files.state.join("usage-v2.json")).unwrap()).unwrap();
+    assert!(ledger["installation"].is_null());
+    assert!(files.preview(now).unwrap().is_none());
+    assert!(!serde_json::to_string(&ledger)
+        .unwrap()
+        .contains(token.as_str().unwrap()));
+}
+
+#[test]
+fn explicit_or_legacy_opt_out_never_becomes_default_on() {
+    let files = sandbox();
+    let legacy = serde_json::json!({
+        "choice": false, "enabledSince": null, "lastAttempt": null,
+        "pending": null, "eligible": {}
+    });
+    fs::write(
+        files.state.join("usage-v2.json"),
+        serde_json::to_vec(&legacy).unwrap(),
+    )
+    .unwrap();
+    let state = status(&files, true, true).unwrap();
+    assert!(!state.enabled && !state.ask && !state.installation_consent);
+    assert!(!notice_shown(&files).unwrap());
+    save(&files, 1);
+    assert!(files.preview(SystemTime::now()).unwrap().is_none());
+}
+
+#[test]
+fn dismissal_race_cannot_reenable_a_concurrent_off_choice() {
+    let files = sandbox();
+    assert!(status(&files, true, true).unwrap().ask);
+    assert!(!status(&files, true, false).unwrap().enabled);
+    choose(&files, &watch::channel(()).0, false).unwrap();
+    assert!(!notice_shown(&files).unwrap());
+    assert!(!status(&files, true, true).unwrap().ask);
+}

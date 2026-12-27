@@ -2,7 +2,7 @@
 // the app mirrors this file, and a new field needs a named product decision
 // and a new SCHEMA_VERSION. USAGE_SCHEMA.md describes the same shape.
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const ERROR_CODES = [
   "CAPTURE_FAILED",
   "DISPLAY_CHANGED",
@@ -78,6 +78,8 @@ export const DIMENSIONS = [
 const ROW_KEYS = [...DIMENSIONS, "latency"].sort();
 const NEW_KEYS = [...ROW_KEYS, "errorCounts"].sort();
 const TOP_KEYS = ["schema", "sessions", "summary"].sort();
+const DEVICE_KEYS = [...TOP_KEYS, "installation"].sort();
+const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 
 const exactKeys = (value, keys) => {
   const actual = Object.keys(value).sort();
@@ -106,7 +108,7 @@ function parseRow(row, schema) {
   const total = latency.reduce((sum, n) => sum + n, 0);
   if (!total) return null;
   const parsed = { ...Object.fromEntries(DIMENSIONS.map((k) => [k, row[k]])), latency };
-  if (schema === 2) {
+  if (schema >= 2) {
     const { errorCounts } = row;
     if (
       !LANGUAGES.has(row.source) ||
@@ -138,8 +140,8 @@ export function parseUsage(text) {
   }
   if (
     !plain(body) ||
-    !exactKeys(body, TOP_KEYS) ||
-    ![1, SCHEMA_VERSION].includes(body.schema) ||
+    !exactKeys(body, body.schema === 3 ? DEVICE_KEYS : TOP_KEYS) ||
+    ![1, 2, SCHEMA_VERSION].includes(body.schema) ||
     typeof body.summary !== "string" ||
     !UUID.test(body.summary) ||
     !Array.isArray(body.sessions) ||
@@ -147,10 +149,25 @@ export function parseUsage(text) {
     body.sessions.length > MAX_ROWS
   )
     return null;
+  if (
+    body.schema === 3 &&
+    (!plain(body.installation) ||
+      !exactKeys(body.installation, ["id", "month"]) ||
+      typeof body.installation.id !== "string" ||
+      !UUID.test(body.installation.id) ||
+      typeof body.installation.month !== "string" ||
+      !MONTH.test(body.installation.month))
+  )
+    return null;
   const rows = body.sessions.map((row) => parseRow(row, body.schema));
   if (rows.includes(null)) return null;
   const sessions = rows.reduce((sum, row) => sum + row.latency.reduce((a, n) => a + n, 0), 0);
   return sessions > MAX_SUMMARY_SESSIONS
     ? null
-    : { schema: body.schema, summary: body.summary, rows };
+    : {
+        schema: body.schema,
+        summary: body.summary,
+        rows,
+        ...(body.schema === 3 ? { installation: body.installation } : {}),
+      };
 }

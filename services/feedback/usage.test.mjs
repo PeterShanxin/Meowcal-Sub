@@ -392,3 +392,91 @@ test("v2 rejects free text, uncatalogued values, malformed counts and side chann
   assert.equal((await sendV2(f, summary())).status, 400);
   assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM usage_seen").get().n, 0);
 });
+
+test("v3 counts each installation and affected installation once per period, without exporting identifiers", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  const a = randomUUID(),
+    b = randomUUID();
+  const v3 = (id, failed = 0, month = "2026-12") => ({
+    schema: 3,
+    summary: randomUUID(),
+    installation: { month, id },
+    sessions: [
+      row({
+        errorCounts: {
+          CAPTURE_FAILED: 0,
+          DISPLAY_CHANGED: 0,
+          OCR_FAILED: failed,
+          OVERLAY_SEND_FAILED: 0,
+          TRANSLATION_FAILED: 0,
+          TRANSLATION_TIMEOUT: 0,
+        },
+      }),
+    ],
+  });
+  const first = v3(a, 1);
+  for (const body of [first, first, v3(a, 2), v3(b), v3(a, 1, "2026-11")])
+    assert.equal((await send(f, body, { version: 3 })).status, 200);
+  at(f, DAY0 + DAY);
+  await send(f, v3(a, 1), { version: 3 });
+  await send(f, summary());
+  const get = async (month, version = 3) =>
+    (
+      await f.doFetch(
+        new Request("https://feedback.test/v" + version + "/usage/export/" + month, {
+          headers: { Authorization: "Bearer " + f.env.USAGE_EXPORT_TOKEN },
+        }),
+      )
+    ).json();
+  let data = await get("2026-12");
+  assert.equal(data.installations.activeInstallations, 2);
+  assert.equal(data.installations.affectedInstallations.OCR_FAILED, 1);
+  assert.deepEqual(
+    data.days.map((d) => d.installations.activeInstallations),
+    [2, 1],
+  );
+  assert.equal(data.days[0].summaries, 4); // duplicate summary excluded; old-month token still counts sessions
+  assert.equal((await get("2026-12", 2)).installations, undefined);
+  assert.ok(!JSON.stringify(data).includes(a) && !JSON.stringify(data).includes(b));
+  assert.ok(!JSON.stringify(f.db.prepare("SELECT * FROM usage_device_seen").all()).includes(a));
+  assert.equal((await send(f, v3("hardware-fingerprint"), { version: 3 })).status, 400);
+  at(f, Date.UTC(2027, 0, 1, 12));
+  await send(f, v3(randomUUID(), 0, "2027-01"), { version: 3 });
+  data = await get("2026-12");
+  assert.equal(data.installations.activeInstallations, 2);
+  assert.equal(
+    f.db.prepare("SELECT COUNT(*) n FROM usage_device_seen WHERE period LIKE '2026-%'").get().n,
+    0,
+  );
+  assert.equal((await get("2027-01")).installations.activeInstallations, 1);
+  // The old 13-month disclosure remains true for v1/v2 reports.
+  // Archived v3 totals survive without summary IDs or membership digests.
+  const recent = await get("2026-12");
+  assert.equal(recent.days[1].summaries, 2);
+  at(f, Date.UTC(2028, 2, 1, 12));
+  await f.sweep();
+  const archived = await get("2026-12");
+  assert.deepEqual(archived.installations, recent.installations);
+  assert.equal(recent.days[0].coverage, "all-reporting-schemas");
+  assert.equal(archived.days[0].coverage, "schema3-only");
+  assert.deepEqual(archived.days[0], { ...recent.days[0], coverage: "schema3-only" });
+  assert.equal(archived.days[1].summaries, 1);
+  assert.deepEqual(archived.days[1].installations, recent.days[1].installations);
+  assert.equal(
+    archived.days[1].sessions[0].latency.reduce((a, b) => a + b, 0),
+    3,
+  );
+  assert.equal(archived.days[1].sessions[0].measuredSessions, 3);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM usage_seen").get().n, 0);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM usage_device_seen").get().n, 0);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM usage_days").get().n, 0);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM usage_days_archive").get().n, 3);
+});
+
+test("schema 3 shared desktop fixture validates exactly", async (t) => {
+  const f = fixture(t);
+  at(f, DAY0);
+  const raw = readFileSync(new URL("./usage-example.v3.json", import.meta.url), "utf8");
+  assert.equal((await send(f, null, { raw, version: 3 })).status, 200);
+});

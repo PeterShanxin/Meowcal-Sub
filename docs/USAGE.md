@@ -714,6 +714,8 @@ Sharing is off by default. From v0.16.1, the installer and portable versions
 offer it; the Microsoft Store version does not share statistics yet. Where
 available, Setup asks once on the last step. If you already have Meowcal Sub,
 you can dismiss the one-time Home card with **No thanks**. Skipping the question keeps sharing off.
+
+In the proposed upcoming release, usage statistics are enabled by default after a short notice in Setup or Home, subject to privacy review before release. Existing off choices stay off. Home uses **Got it** to dismiss the notice. The switch remains in Settings → Privacy.
 Use **Settings → Privacy → Help improve Meowcal Sub?** to change your choice.
 A disabled switch means this build cannot send statistics.
 
@@ -721,7 +723,7 @@ Choose **Usage details** on Home, in Setup or in Privacy to preview the data
 without changing your choice. The faces appear only on the initial invitation
 and stay still when Reduce motion is on.
 
-The preview explains each field and shows your next summary when one is waiting.
+The preview explains each field and shows your next summary when one is waiting. In the upcoming release, the decorative invitation is removed and details remain in Setup and Privacy.
 Sharing helps us decide which languages and readers to improve. At most once
 every 24 hours, the app sends counts of completed translation sessions started
 after you opted in. We exclude internal tests and sessions that started before
@@ -750,10 +752,12 @@ The summary has a format version and a random number
 to prevent a retry from being counted twice. It has no installation identifier,
 personal information, subtitles, translations, screenshots or log files.
 
+The proposed device-counting scope adds a randomly generated installation code that changes each UTC month after the default-on notice has been displayed; no earlier sessions are included. This counts each reporting installation once per day/month and per error type; the service keeps only aggregate totals after the corresponding period. No hardware or account identifier is included. Existing off choices and older session-only reports remain unchanged.
+
 Turning sharing off cancels pending sends. It leaves local records available
 for feedback until they expire after seven days. The service discards the
 request body, saves no IP address, keeps the retry number for eight days and
-keeps daily counts for 13 months. Turning sharing off cannot recall counts
+keeps daily counts from older versions for 13 months. New schema 3 aggregate counts are kept long term; temporary installation counting records are deleted after the day or month ends. Turning sharing off cannot recall counts
 the service already received.
 
 ## Logs and diagnostics
