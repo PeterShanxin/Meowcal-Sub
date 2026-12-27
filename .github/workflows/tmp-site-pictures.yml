@@ -1,0 +1,29 @@
+name: tmp site pictures
+on:
+  push:
+    branches: [tmp/site-sub2-0.5.0-pictures]
+    paths-ignore: ['evidence/out/**']
+permissions:
+  contents: write
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@v7
+        with: {node-version: '24'}
+      - run: |
+          npm ci --ignore-scripts
+          sudo apt-get install -y fonts-noto-cjk >/dev/null
+          npm exec -- playwright install --with-deps chromium
+          mkdir -p evidence/out
+          node scripts/site/build.mjs --out _site && cp -r _site /tmp/after
+          git checkout origin/main -- site scripts/site && git checkout HEAD -- evidence
+          node scripts/site/build.mjs --out _site && cp -r _site /tmp/before
+          git checkout HEAD -- site scripts/site
+          node evidence/site.mjs /tmp/before before
+          node evidence/site.mjs /tmp/after after
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f evidence/out; git commit -qm "temp: site pictures"; git push -q origin HEAD:tmp/site-sub2-0.5.0-pictures
