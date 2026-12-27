@@ -196,6 +196,8 @@ attempted or was definitively rejected. Uncertain creation requires the same
 lookup and daily retry. Issue edits and search indexing delays can prevent a
 match. Use the delivery recovery procedure above for manual reconciliation.
 
+Before testing or bundling the Worker, run `npm ci --ignore-scripts` at the repository root. The Worker uses the same Markdown parser as the app preview.
+
 Run `node --test services/feedback/worker.test.mjs` from the repository root for the intake, usage, privacy, authorization, concurrency and retry tests. With Wrangler 4.165.0, `wrangler deploy --dry-run` from this directory verifies the bundle and binding declarations locally.
 
 On Linux, run `npm ci --ignore-scripts` followed by `npm test` in this directory to also exercise the Worker in workerd. The test uses real local R2 and Durable Object bindings and substitutes a local response for GitHub. It checks v1 and v3 delivery, public downloads, authenticated archive retrieval, retention, the largest permitted v3 upload and usage counting with its export.
