@@ -123,6 +123,7 @@ async function installing(c, { answers, ...options } = {}) {
       ...options,
       answers: {
         prepare_for_update: () => null,
+        finish_update: () => null,
         download_update: () => PENDING,
         install_update: () => PENDING,
         ...answers,
