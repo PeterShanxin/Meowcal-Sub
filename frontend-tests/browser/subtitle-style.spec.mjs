@@ -219,6 +219,58 @@ test("the island offers the same colors and saves the one picked", async ({ page
   ]);
 });
 
+test("a language swap clears the old subtitle from the live region", async ({ page }) => {
+  await openOverlay(page);
+  await page.evaluate(() => window.overlayTest.line(1, 800, "cpu", 1, "等一下。"));
+  const live = page.locator("#subtitle-announcer");
+  await expect(live).toHaveText("等一下。");
+  await page.locator("#island-pair").click();
+  await page.locator("#island-picker .language-swap").click();
+  await expect(page.locator(".subtitle-text")).toBeHidden();
+  await expect(live).toHaveText("");
+});
+
+test("only a successful swap or interruption clears both announcements", async ({ page }) => {
+  await openOverlay(page, [
+    { x: 100, y: 180, width: 350, height: 100 },
+    { x: 100, y: 300, width: 350, height: 100 },
+  ]);
+  const live = page.locator("#subtitle-announcer p");
+  await page.evaluate(() => {
+    const overlay = window.overlayTest;
+    overlay.line(1, 800, "cpu", 1, "First");
+    overlay.line(2, 800, "cpu", 2, "Second");
+    window.nativeLanguageChange = async () => {
+      throw new Error("OCR_UNAVAILABLE");
+    };
+  });
+  await page.locator("#island-pair").click();
+  const swap = page.locator("#island-picker .language-swap");
+  await swap.click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(live).toHaveText(["First", "Second"]);
+  await page.evaluate(() => delete window.nativeLanguageChange);
+  await swap.click();
+  await expect(live).toHaveCount(0);
+  await page.evaluate(() => {
+    const overlay = window.overlayTest;
+    overlay.emit("translation-update", {
+      sessionId: overlay.sessionId - 1,
+      areaId: 2,
+      displayState: "translated",
+      translated: "Old",
+      timestamp: Date.now(),
+    });
+    overlay.line(3, 800, "cpu", 1, "First");
+  });
+  await expect(live).toHaveText(["First"]);
+  await page.evaluate(() => {
+    const overlay = window.overlayTest;
+    overlay.emit("translation-interrupted", { sessionId: overlay.sessionId });
+  });
+  await expect(live).toHaveCount(0);
+});
+
 test("a screen reader hears each new subtitle once", async ({ page }) => {
   await openOverlay(page);
   await page.evaluate(() => {
