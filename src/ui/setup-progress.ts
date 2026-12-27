@@ -1,17 +1,17 @@
 import { t } from "../i18n";
 import type { UiSnapshot } from "./contracts";
 
-/** Plain words for Core's Automatic calibration messages, or undefined for any other. */
-export function automaticStep(message: string): string | undefined {
+/** Keep the trial numbers separate so a language change can redraw the current step. */
+export function automaticStep(message: string) {
   if (message === "Checking Automatic translation performance...")
-    return t("Checking translation performance…");
-  if (message === "Automatic: starting") return t("Starting the translation engine…");
+    return { notice: "Checking translation performance…" };
+  if (message === "Automatic: starting") return { notice: "Starting the translation engine…" };
   const trial = /^Automatic trial: (\d+)\/(\d+)$/.exec(message);
   if (trial)
-    return t("Testing translation performance · option {part} of {total}", {
-      part: trial[1],
-      total: trial[2],
-    });
+    return {
+      notice: "Testing translation performance · option {part} of {total}",
+      noticeParameters: { part: trial[1], total: trial[2] },
+    };
 }
 
 export function withEstimate(progress: string, seconds: number): string {
@@ -50,11 +50,9 @@ export function packTransfer(line: string): PackTransfer | null {
   return null;
 }
 
-export function noticeText({
-  notice,
-  noticeParameters,
-}: Pick<UiSnapshot, "notice" | "noticeParameters">): string {
-  if (!notice) return "";
+export function noticeText(value?: Pick<UiSnapshot, "notice" | "noticeParameters">): string {
+  if (!value?.notice) return "";
+  const { notice, noticeParameters } = value;
   return withEstimate(t(notice, noticeParameters), Number(noticeParameters?.etaSeconds));
 }
 
@@ -72,14 +70,12 @@ export function automaticNotice(line: string) {
       },
     };
   }
-  if (line === "Checking Automatic translation performance...")
-    return { notice: "Checking translation performance…" };
   if (line.startsWith("Downloading the optional Snapdragon"))
     return { notice: "Downloading acceleration…" };
   if (line === "Acceleration download waiting for data.")
     return { notice: "Waiting for download data…" };
   if (line === "Acceleration download reconnecting.") return { notice: "Reconnecting…" };
-  return null;
+  return automaticStep(line);
 }
 
 export function setupProgress(line: string): string | null {

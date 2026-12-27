@@ -88,7 +88,8 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
       statusLabel: t("Starting"),
       title: t("Starting translation"),
       description:
-        snapshot.startStep ?? t("The first start takes a little longer while the engine warms up."),
+        noticeText(snapshot.startStep) ||
+        t("The first start takes a little longer while the engine warms up."),
       action: "none",
       actionLabel: t("Starting…"),
       actionIcon: "spinner",
@@ -259,7 +260,7 @@ export function operationReason(snapshot: UiSnapshot): string {
       return t("Loading settings…");
     case "starting":
     case "warming":
-      return snapshot.startStep || t("Starting translation");
+      return noticeText(snapshot.startStep) || t("Starting translation");
     case "stopping":
       return t("Stopping…");
     case "selecting":
