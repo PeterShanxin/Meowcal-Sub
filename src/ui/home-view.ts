@@ -47,6 +47,7 @@ interface HomeActions {
   onLanguage(side: LanguageSide, value: string): void;
   onSwap(): void;
   onPrimary(): void;
+  onDownload(): void;
   onStartSaved(): void;
   onChooseFinding(event: Event): void;
   onReport(): void;
@@ -244,6 +245,20 @@ export function renderHome(
               : nothing
           }
         </div>
+        ${
+          presentation.action === "locate"
+            ? html`<p class="home-mode">
+                <button
+                  type="button"
+                  class="link-button"
+                  ?disabled=${presentation.actionDisabled || locked}
+                  @click=${actions.onDownload}
+                >
+                  ${t("Download again")}
+                </button>
+              </p>`
+            : nothing
+        }
         ${
           starting
             ? html`<p class="home-mode">

@@ -245,7 +245,7 @@ export type PlateInitialPosition = "below" | "above" | "cover";
 export type StartAreas = "find" | "last" | "drawn";
 
 export type PrimaryAction =
-  "setup" | "installOcr" | "repair" | "selectRegion" | "start" | "stop" | "none";
+  "setup" | "locate" | "installOcr" | "repair" | "selectRegion" | "start" | "stop" | "none";
 
 export interface HomePresentation {
   state: "checking" | "notReady" | "ready" | "running" | "attention";

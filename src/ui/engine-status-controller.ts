@@ -1,4 +1,6 @@
 import type { EngineStatus, UiSnapshot } from "./contracts";
+import type { AppController } from "./app-controller";
+import { t } from "../i18n";
 import { errorMessage } from "./error-copy";
 import { setupFailureCode } from "./setup-failure";
 import { appProgramFailure } from "./store-repair";
@@ -11,6 +13,31 @@ function programStatus(error: unknown): EngineStatus | undefined {
 
 const RECHECK_INTERVAL_MS = 1000;
 const MAX_RECHECKS = 120;
+
+export async function locateEngineFolder(controller: AppController): Promise<void> {
+  controller.publish({ busy: "saving", error: null, notice: null });
+  try {
+    const folder = await window.TauriBridge.invoke<string | null>("plugin:dialog|open", {
+      options: { directory: true, multiple: false, title: t("Choose folder") },
+    });
+    if (!folder) return;
+    await window.TauriBridge.invoke("locate_engine_folder", { folder });
+    await controller.refresh();
+  } catch (error) {
+    const reason = errorMessage(error);
+    const failures: Record<string, string> = {
+      ENGINE_FOLDER_ACCESS: "Choose a folder you can read and write to.",
+      ENGINE_FOLDER_UNKNOWN: "This folder has no engine for this PC.",
+      ENGINE_FOLDER_MODEL: "The model is missing or damaged. Choose another folder.",
+      ENGINE_FOLDER_RUNTIME: "The engine is incomplete or damaged. Setup can reuse the model.",
+      ENGINE_FOLDER_SAVE: "Couldn’t save the new folder. Try again.",
+    };
+    if (reason === "ENGINE_FOLDER_CHANGED") await controller.refresh();
+    else controller.publish({ error: failures[reason] ?? "Couldn’t open the engine. Try again." });
+  } finally {
+    controller.publish({ busy: "idle" });
+  }
+}
 
 export class EngineStatusController {
   private revision = 0;
@@ -72,17 +99,20 @@ export class EngineStatusController {
     if (this.current?.phase !== "busy") this.attempts = 0;
     this.current = engine;
     this.publish({ engine });
-    if (engine?.phase === "busy") this.scheduleRecheck();
+    if (engine?.phase === "busy" || engine?.phase === "folderMissing") this.scheduleRecheck();
     else this.cancelTimer();
   }
 
   private scheduleRecheck(): void {
     if (this.disposed || this.timer !== null || this.checking || this.attempts >= MAX_RECHECKS)
       return;
-    this.timer = window.setTimeout(() => {
-      this.timer = null;
-      void this.recheck();
-    }, RECHECK_INTERVAL_MS);
+    this.timer = window.setTimeout(
+      () => {
+        this.timer = null;
+        void this.recheck();
+      },
+      this.current?.phase === "folderMissing" ? 5000 : RECHECK_INTERVAL_MS,
+    );
   }
 
   private async recheck(): Promise<void> {
@@ -102,7 +132,8 @@ export class EngineStatusController {
       }
     } finally {
       this.checking = false;
-      if (this.current?.phase === "busy") this.scheduleRecheck();
+      if (this.current?.phase === "busy" || this.current?.phase === "folderMissing")
+        this.scheduleRecheck();
       this.finishPoll(revision, engine);
     }
   }

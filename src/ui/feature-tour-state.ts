@@ -31,6 +31,7 @@ export function dueTour(snapshot: UiSnapshot): TourName | null {
   const idle =
     snapshot.screen === "home" &&
     snapshot.settingsRead === "ready" &&
+    snapshot.engine?.phase !== "folderMissing" &&
     !snapshot.running &&
     !snapshot.error &&
     !pendingSettingsRecovery(snapshot) &&

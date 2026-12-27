@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppController } from "../../src/ui/app-controller";
+import { locateEngineFolder } from "../../src/ui/engine-status-controller";
 import { deriveHomePresentation } from "../../src/ui/home-state";
 import type { TauriBridgeApi, UiSnapshot } from "../../src/ui/contracts";
 
@@ -73,6 +74,40 @@ describe("AppController settings persistence", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("waits for a disconnected drive on Home without opening Setup or changing settings", async () => {
+    vi.useFakeTimers();
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_settings") return { translation: { localEngine: { model: "hy-mt" } } };
+      if (command === "get_engine_status") return { phase: "folderMissing" };
+      if (command === "refresh_engine_status") return { phase: "notRunning" };
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"], undefined, false);
+    await controller.initialize();
+    expect(deriveHomePresentation(controller.current()).action).toBe("locate");
+    expect(invoke).toHaveBeenCalledWith("show_main_after_setup");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(controller.current().engine?.phase).toBe("notRunning");
+    expect(invoke.mock.calls.map(([name]) => name)).not.toContain("open_engine_wizard");
+    expect(invoke.mock.calls.map(([name]) => name)).not.toContain("save_settings");
+    controller.dispose();
+  });
+
+  it("cancels the picker and explains rejected files without starting a download", async () => {
+    const invoke = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce("E:\\cache")
+      .mockRejectedValueOnce("ENGINE_FOLDER_RUNTIME");
+    const { controller } = createController(invoke);
+    await locateEngineFolder(controller);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(controller.current().busy).toBe("idle");
+    await locateEngineFolder(controller);
+    expect(invoke).toHaveBeenLastCalledWith("locate_engine_folder", { folder: "E:\\cache" });
+    expect(controller.current().error).toContain("reuse the model");
+    controller.dispose();
   });
 
   it("reads OCR packs during subscription but keeps a live language change ahead of settings", async () => {

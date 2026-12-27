@@ -15,7 +15,7 @@ export class InitialSetup {
     const installed =
       Boolean(configuredModel) &&
       ["ready", "notRunning", "notrunning"].includes(engine?.phase ?? "");
-    if (localStorage.getItem(COMPLETED_KEY) === "true") {
+    if (engine?.phase === "folderMissing" || localStorage.getItem(COMPLETED_KEY) === "true") {
       await window.TauriBridge.invoke("show_main_after_setup");
       return null;
     }

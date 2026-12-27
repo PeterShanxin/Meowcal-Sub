@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import { LitElement, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
+import { locateEngineFolder } from "./engine-status-controller";
 import { engineNeedsWindows } from "./store-repair";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
@@ -138,20 +139,18 @@ export class MeowcalApp extends LitElement {
         this.openRepair();
         break;
       case "setup":
-        await this.controller.openSetup();
-        break;
+        return this.controller.openSetup();
+      case "locate":
+        return locateEngineFolder(this.controller);
       case "installOcr":
-        await this.controller.installOcr();
-        break;
+        return this.controller.installOcr();
       case "selectRegion":
-        await this.controller.selectRegion();
-        break;
+        return this.controller.selectRegion();
       case "start":
         await this.controller.start(this.snapshot.settings.findSubtitles ? "find" : "drawn");
         break;
       case "stop":
-        await this.controller.stop();
-        break;
+        return this.controller.stop();
     }
   }
 
@@ -193,6 +192,7 @@ export class MeowcalApp extends LitElement {
       onSwap: () => void this.controller.setLanguage("swap"),
       onLanguage: (side, value) => void pickLanguage(this, this.controller, side, value),
       onPrimary: () => void this.runPrimary(presentation),
+      onDownload: () => void this.controller.openSetup(),
       onInstallReader: () => void this.controller.installOcr(true),
       onDismissReader: () => {
         localStorage.setItem(dismissalKey(snapshot.settings.sourceLanguage), "1");

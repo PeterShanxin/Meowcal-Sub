@@ -304,6 +304,7 @@ export class MeowcalSetup extends LitElement implements SetupView {
   }
 
   private reset(existing = false): void {
+    if (!this.loading) void loadDownloads().then((value) => (this.downloads = value));
     this.modelTermsAccepted = false;
     this.existingEngine = existing;
     this.step = stepsFor(existing)[0];

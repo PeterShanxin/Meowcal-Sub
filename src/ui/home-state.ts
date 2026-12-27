@@ -113,6 +113,22 @@ export function deriveHomePresentation(snapshot: UiSnapshot): HomePresentation {
     };
   }
 
+  if (phase === "folderMissing") {
+    const checking = snapshot.busy === "saving";
+    return {
+      state: "attention",
+      statusLabel: t("Setup needed"),
+      title: t("Engine folder not found"),
+      description: t("Reconnect the drive or choose the folder you moved."),
+      action: "locate",
+      actionLabel: checking ? t("Checking files…") : t("Choose folder"),
+      actionIcon: checking ? "spinner" : "arrow-right",
+      actionDisabled: snapshot.busy !== "idle",
+      supportLine: "",
+      supportTone: "warning",
+    };
+  }
+
   if (missingPhases.has(phase) && !snapshot.settings.translation.localEngine.model) {
     return {
       state: "notReady",
