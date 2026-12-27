@@ -40,3 +40,19 @@ test("product pages show the requirements and privacy notes when expanded", asyn
   }
   assert.deepEqual(hidden, []);
 });
+
+test("the Chinese product links do not overlap on a 320px phone", async (t) => {
+  const page = await sitePage(t);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("https://site.test/sub1/zh-CN/");
+  const overlap = await page.locator(".site-header").evaluate((header) => {
+    // The brand can shrink while its text continues outside the link box.
+    const text = document.createRange();
+    text.selectNodeContents(header.querySelector(".brand"));
+    const brand = text.getBoundingClientRect();
+    const sibling = header.querySelector("nav a").getBoundingClientRect();
+    if (brand.bottom <= sibling.top || sibling.bottom <= brand.top) return 0;
+    return Math.max(0, brand.right - sibling.left);
+  });
+  assert.equal(overlap, 0);
+});
