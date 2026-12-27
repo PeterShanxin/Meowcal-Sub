@@ -177,7 +177,7 @@ pub(super) fn build(
         let selected = if req.material_ids.is_empty() {
             vec![]
         } else {
-            crate::feedback::selected_files(&req.snapshot_id, &req.material_ids)?
+            crate::feedback::selected_files(req.request_id, &req.snapshot_id, &req.material_ids)?
         };
         seal(recipient, selected, &req.private_files, private)?
     } else {

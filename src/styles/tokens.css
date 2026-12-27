@@ -1,7 +1,7 @@
 /* Design tokens (#72). Every window links this file, so it holds custom
    properties and the theme fade only; each page owns its own base rules.
    Colours come in themes selected by `data-theme`: the main window sets it on
-   <html>, the overlay on the translation island only, so the capture frame and
+   <html>, the overlay on the island and notice, so the capture frame and
    subtitle plates keep their own colours over any video. */
 :root {
   font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;

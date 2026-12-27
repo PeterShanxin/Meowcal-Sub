@@ -10,7 +10,7 @@
 //! none was ever read in its place. A line of dialogue fails that, because the
 //! next one is drawn over the same spot.
 
-use super::band_cue::{normalize, STATIC_MS};
+use super::band_cue::{normalize, LINES_OUTLASTED, STANDING_MS};
 use super::band_window::WINDOW_MS;
 use super::recognition_mode::MIN_SUBTITLE_LINE_HEIGHT;
 use super::LineBox;
@@ -22,6 +22,8 @@ const MIN_SIGHTINGS: usize = 4;
 /// Text the size of the dialogue has left once this many readings in a row lack
 /// it. Fewer can be the reader missing it.
 const LEFT_AFTER_MISSES: usize = 3;
+/// Fewest different lines that text smaller than the dialogue has to outlast.
+const LINES_OUTLASTED_SMALL: usize = 3;
 
 /// One recognised line: its normalised words and where they were.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,8 +51,8 @@ struct Place {
     /// Different lines confirmed beside this one, from the one just before it
     /// was first read.
     beside: Vec<Line>,
-    /// One spot beside this text has held two different lines.
-    outlasted: bool,
+    /// How many of them came in the spot of a different one.
+    outlasted: usize,
     standing: bool,
 }
 
@@ -132,6 +134,13 @@ impl Standing {
             .any(|place| place.id == id && place.standing)
     }
 
+    /// Whether where this text was says nothing about where the dialogue is.
+    pub(super) fn is_apart(&self, id: u64) -> bool {
+        self.places
+            .iter()
+            .any(|place| place.id == id && (place.standing || place.small))
+    }
+
     fn sight(&mut self, line: &Line, alone: bool, confirmed: bool, at_ms: u64) -> u64 {
         // One differing reading of standing text is a misread of it. Repeated,
         // it may be a line that changed, so it is judged as new text.
@@ -173,7 +182,7 @@ impl Standing {
             alone: usize::from(alone),
             small: !beside.is_empty(),
             beside,
-            outlasted: false,
+            outlasted: 0,
             standing: false,
         });
         self.next_id
@@ -184,15 +193,16 @@ impl Standing {
         for index in 0..self.places.len() {
             let place = &self.places[index];
             // Text the size of the dialogue could be dialogue, so it has to
-            // outlast an unchanging cue as well.
-            let long_enough =
-                (place.small && place.alone >= MIN_SIGHTINGS) || place.read_ms >= STATIC_MS;
+            // stand longer and outlast more of it.
+            let proven = (place.small
+                && place.alone >= MIN_SIGHTINGS
+                && place.outlasted + 1 >= LINES_OUTLASTED_SMALL)
+                || (place.read_ms >= STANDING_MS && place.outlasted + 1 >= LINES_OUTLASTED);
             // Read again now, after those lines went: it did outlast them.
             if place.last_ms != at_ms
                 || place.standing
-                || !place.outlasted
                 || place.sightings < MIN_SIGHTINGS
-                || !long_enough
+                || !proven
             {
                 continue;
             }
@@ -211,7 +221,7 @@ impl Standing {
 impl Place {
     /// Take in the lines confirmed in this reading.
     fn weigh(&mut self, confirmed: &[&Line]) {
-        if self.standing || self.outlasted {
+        if self.standing {
             return;
         }
         for line in confirmed {
@@ -223,8 +233,8 @@ impl Place {
                 .beside
                 .iter()
                 .any(|other| overlap(&other.area, &line.area) && !alike(&other.text, &line.text));
-            self.outlasted |= turned_over;
-            if !self.beside.iter().any(|other| other.repeats(line)) {
+            if !self.beside.iter().any(|other| other.varies(line)) {
+                self.outlasted += usize::from(turned_over);
                 self.beside.push((*line).clone());
             }
         }
@@ -267,7 +277,7 @@ fn same_place(a: &LineBox, b: &LineBox) -> bool {
 }
 
 /// Whether at least half of the longer reading survives in the other.
-fn alike(a: &str, b: &str) -> bool {
+pub(super) fn alike(a: &str, b: &str) -> bool {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     // Shared characters in order (longest common subsequence).
     let mut row = vec![0usize; b.len() + 1];

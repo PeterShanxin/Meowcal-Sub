@@ -158,5 +158,6 @@ async fn a_whole_file_that_fails_its_check_is_not_fetched_twice() {
 
     assert_eq!(result, Err(TransferError::Unverified));
     assert_eq!(requests.lock().unwrap().len(), 1);
-    assert_eq!(started(events.last()).1, HALF as u64);
+    assert_eq!(started(events.last()), (None, 0));
+    assert!(partial.bytes.is_empty());
 }

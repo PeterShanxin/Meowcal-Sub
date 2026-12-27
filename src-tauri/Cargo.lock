@@ -3164,7 +3164,7 @@ dependencies = [
 
 [[package]]
 name = "meowcal-core"
-version = "0.3.8"
+version = "0.3.9"
 dependencies = [
  "fs2",
  "reqwest",
@@ -3182,7 +3182,7 @@ dependencies = [
 
 [[package]]
 name = "meowcal-sub"
-version = "0.18.2"
+version = "0.19.0"
 dependencies = [
  "age",
  "async-trait",

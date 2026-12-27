@@ -19,6 +19,24 @@ use crate::commands::stop_translation;
 use tauri::{AppHandle, State};
 use tracing::info;
 
+/// What the updater plugin runs right before it starts the installer. The
+/// process ends as soon as the installer starts.
+///
+/// The plugin's default hides every window, drops the tray icon and gives up the
+/// single-instance lock. When Windows then refuses to start the installer, the app
+/// still runs with nothing left to say so. Only the tray icon must go this early,
+/// because Windows keeps showing the icon of a process that ended, and
+/// `installer_refused` can bring it back.
+pub fn before_exit(app: &AppHandle) -> impl Fn() + Send + Sync + 'static {
+    let app = app.clone();
+    move || crate::tray::set_visible(&app, false)
+}
+
+/// The installer did not start, so this app stays.
+pub fn installer_refused(app: &AppHandle) {
+    crate::tray::set_visible(app, true);
+}
+
 /// Bring the app to a state an installer can overwrite.
 ///
 /// Called from the front end immediately before `downloadAndInstall`.

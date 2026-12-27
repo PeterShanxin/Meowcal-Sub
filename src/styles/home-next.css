@@ -157,6 +157,13 @@
   }
 }
 
+/* A zoomed minimum window has room for the action, not for how to begin. */
+@media (max-height: 340px) {
+  .home-description {
+    display: none;
+  }
+}
+
 /* The minimum 560x430 window leaves about 546x422 for the page after its resize borders. */
 @media (max-width: 559px) and (max-height: 440px) {
   .home-screen {

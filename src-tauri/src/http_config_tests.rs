@@ -1,7 +1,7 @@
 use crate::app_profile::AppProfile;
 use crate::config::{AppConfig, CaptureRegion, WindowPreferences};
 use crate::config_save::{remember_provenance, session_provenance, write_atomic, Provenance};
-use crate::config_store::{backup_path, load_durable, read_from, LoadOutcome};
+use crate::config_store::{backup_path, load_durable, quarantine_path, read_from, LoadOutcome};
 use crate::engine_config::ManagedLocalRuntimeConfig;
 use crate::http_config::*;
 use std::fs;
@@ -57,13 +57,19 @@ fn a_config_the_dev_server_cannot_parse_is_recovered_rather_than_reset() {
     write_atomic(&path, &registered()).unwrap();
     load_durable(&path); // establishes the backup
     fs::write(&path, "{\"targetLanguage\": ").unwrap(); // interrupted write
+    let saved_at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_790_000_000);
+    let backup = fs::File::options().write(true).open(backup_path(&path));
+    backup.unwrap().set_modified(saved_at).unwrap();
 
     let loaded = load_standalone_config(&path);
     // Read and restored before asserting: a failure here would otherwise leave
     // the process-global at `Fallback` for whatever test ran next.
     let recorded = session_provenance();
+    let notice = crate::config_store::notice::current().expect("Home says what happened");
     remember_provenance(Provenance::Authoritative);
 
+    assert_eq!(notice.backup_saved_at_ms, Some(1_790_000_000_000));
+    assert_eq!(notice.damaged_file, Some(quarantine_path(&path)));
     assert_eq!(
         recorded,
         Provenance::Fallback,

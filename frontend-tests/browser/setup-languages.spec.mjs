@@ -42,6 +42,10 @@ for (const { locale, target: expected } of [
       await expect(target).toHaveText(expected);
       await expect(source).toContainText("Choose a language");
       await expect(next).toBeDisabled();
+      await next.click({ force: true });
+      await expect(source).toBeFocused();
+      await expect(source).toHaveCSS("outline-style", "solid");
+      await expect(page.getByRole("heading", { name: "Choose your languages" })).toBeVisible();
       const swap = page.getByRole("button", { name: "Swap languages" });
       await expect(swap).toHaveAttribute("aria-disabled", "true");
       await expect(swap).toHaveAttribute(

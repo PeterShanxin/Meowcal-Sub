@@ -47,6 +47,23 @@ const MONITOR = {
   scaleFactor: 1,
 };
 
+export const defaultShortcuts = {
+  enabled: true,
+  selectArea: "Ctrl+Alt+R",
+  startSaved: "Ctrl+Alt+T",
+};
+
+export function shortcutStatus(config, { selectError = null, savedError = null } = {}) {
+  return {
+    config,
+    selectActive: config.enabled && !selectError,
+    savedActive: config.enabled && !savedError,
+    selectError,
+    savedError,
+    error: null,
+  };
+}
+
 // What a PC answers on a first run. A screen overrides only what it is about.
 function defaultAnswers(frontend, locale, settings) {
   return {
@@ -75,15 +92,11 @@ function defaultAnswers(frontend, locale, settings) {
       lastAreas: false,
       captureBorder: false,
     }),
-    get_translation_shortcuts: () => ({
-      config: { enabled: true, selectArea: "Ctrl+Alt+R", startSaved: "Ctrl+Alt+T" },
-      active: true,
-      error: null,
-    }),
+    get_translation_shortcuts: () => shortcutStatus(defaultShortcuts),
     is_translation_running: () => false,
     installed_from_msi: () => false,
-    // The updater plugin's own command. Null means that this version is the latest.
-    "plugin:updater|check": () => null,
+    // Null means that this version is the latest.
+    check_update: () => null,
     record_update_check: () => null,
     record_automatic_update_check: () => null,
     show_main_after_setup: () => null,
@@ -100,6 +113,7 @@ function defaultAnswers(frontend, locale, settings) {
     set_overlay_surfaces: () => null,
     set_overlay_click_through: () => null,
     feedback_overlay_received: () => null,
+    feedback_release: () => null,
   };
 }
 
@@ -146,13 +160,7 @@ function installNativeSide({ version, identifier, storage }) {
       getIdentifier: async () => identifier,
       getVersion: async () => version,
     },
-    updater: {
-      Update,
-      check: async (options) => {
-        const metadata = await invoke("plugin:updater|check", options);
-        return metadata && new Update(metadata);
-      },
-    },
+    updater: { Update },
     event: {
       listen: async (name, callback) => {
         listeners.set(name, [...(listeners.get(name) ?? []), callback]);

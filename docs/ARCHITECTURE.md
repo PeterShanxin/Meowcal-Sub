@@ -20,14 +20,15 @@ the subtitle: it has stood unchanged for six seconds, as a watermark does, or it
 has no words in the source language's script. Lines the two reads share are kept
 once.
 
-In subtitle mode the app keeps up to two built-in PP-OCRv6 readings.
-Their pixels share a 2 MiB budget. Reuse requires identical dimensions and
-BGRA bytes, the same live reader and thread count, and less than one second
-since the request began. A hit does not extend the deadline. Changing the
-area, retrying capture, OCR failure and stopping clear both readings. Each
-observation still goes through subtitle tracking and translation policy.
-Recognition packs, Windows OCR, **Translate any text**, verbose logging
-and reader evaluation always use the normal recognition path.
+In subtitle mode the app keeps up to two built-in PP-OCRv6 readings per area.
+Two readings share a 2 MiB pixel budget; a larger picture, up to 8 MiB, is kept
+alone. Reuse requires identical dimensions and BGRA bytes, the same live reader
+and thread count, and less than one second since the request began. A hit does
+not extend the deadline. Changing the area, retrying capture, OCR failure and
+stopping clear both readings. Each observation still goes through subtitle
+tracking and translation policy. Recognition packs, Windows OCR, **Translate
+any text**, verbose logging and reader evaluation always use the normal
+recognition path.
 
 ## Runtime shape
 
@@ -71,16 +72,24 @@ that warmup and checks the current execution policy again.
 On native startup the main window remains hidden until the frontend confirms
 completed setup. When Core reports an engine already registered by the app,
 setup offers a completion screen instead of another download. Initial setup
-completion is recorded when the user opens the app; cancelling it exits the app. The
-wizard displays recognized Core progress events without treating the install's
-interleaved download and verification operations as a linear checklist.
+completion is recorded when the user opens the app; cancelling it exits the app.
+`src/ui/setup-lines.ts` reads the progress lines that Core sends. Each one updates
+the item it is about and one bar for the whole install (`src/ui/setup-overall.ts`).
+Downloads fill the bar by size, and the checks, the speed test, and the sample
+translation each have a fixed share. A measured download sets the bar exactly,
+so a file that starts again moves it back. Every other step only moves it forward.
+The line above the bar names the current step, or says that a download has stalled.
+The bar stays below 100% until the completion page opens.
 The wizard keeps the latest 200 output lines for copying setup diagnostics.
 When setup stops, the wizard shows the reason code that starts the Core or app
 error, and text from `src/ui/setup-failure.ts`. The rest of the error appears
 only in the copied diagnostics. A failed engine check marks the translation
 engine, and the downloaded model stays done. If that check finds damaged engine
 files, **Try again** installs them again. When Core cannot run from the app's
-own files, setup says to reinstall the app and shows the code.
+own files, direct installations offer **Repair**. If Windows reports a missing
+Core library (`0xc0000135`), Setup offers **Download Meowcal Sub** instead.
+Store installations offer **Open Windows Settings** as soon as the program
+failure is known.
 Setup groups missing readers from the source catalog by pack ID. It initially
 selects only the pack needed by the chosen subtitle language. Explicit choices
 override this default. Install freezes the list and downloads one pack at a
@@ -90,7 +99,9 @@ finished downloads.
 While the stored pair is still the one from `AppConfig::default()`, first-time
 setup shows an empty subtitle language and the Windows display language as the
 translation (`preferDisplayLanguage`). Setup saves the pair when the install
-starts, so an empty language never reaches the saved settings.
+starts, so an empty language never reaches the saved settings. While a step
+misses an answer, its main button stays focusable with `aria-disabled`, names what
+is missing, and moves the focus there when pressed.
 
 Area selection returns both the saved region and the user's start intent. A
 save-only confirmation persists the region without starting a session; exiting
@@ -130,6 +141,13 @@ its capture and preprocessing pipeline, including Sub 1's frame budgets and
 line geometry and Sub 2's corroborated white-text pass. Core does not select a
 subtitle band, match a subtitle file, or decide which text belongs on screen.
 
+On x64, `CaptureOcr` gives each embedded CPU subtitle area a fresh ID when
+its recent readings reset. With the [Core](../core/README.md) capability
+`ocrSubtitleArea`, unchanged strokes can reuse detection boxes for up to
+three reads within one second. Core checks for new text across the whole
+area and recognizes the current picture. Pixel-identical pictures still use
+the app's existing one-second reading cache.
+
 The [experimental DirectX detector](../core/README.md#experimental-directx-subtitle-detection)
 requires `translation.ocr.gpuDetection` (default `false`, including upgrades).
 Sub 1 snapshots it at capture start. It does not change the translation
@@ -168,7 +186,8 @@ other packs be installed or removed while OCR is running.
 Settings and Home share one pack operation. The app reports progress on
 `recognition-pack` and releases the dedicated Core process after completion
 or cancellation. Check & Repair checks the active reader after Core checks
-the packs and preserves both findings. A download requires explicit consent.
+the packs and preserves both findings. A pack or model download requires explicit
+consent.
 After a failure, `repair-next-step.ts` turns the first known cause into the
 user's next step; it shares the texts of Setup's failures.
 [Pack storage and API](../core/README.md#recognition-pack-storage-and-repair)
@@ -220,14 +239,15 @@ execution and API-namespace discovery remain in `llm/transport_http.rs`
    engine in Core's OCR process, starts the translation workers, then repeats:
    capture, OCR, and for each area its lane (band filter, eligibility gate,
    `Translator::observe`). When the set allows finding, the scan runs on its own
-   schedule and adds areas; a found area starts hidden and is shown only after its
-   text has changed.
+   schedule. A found area appears with its first line.
 3. **Translation.** One inference worker takes the oldest queued cue that has
    no result. The worker never runs two cues at once.
 4. **Presentation.** A display loop checks the FIFO head every 25 ms and emits
    a line or a clear when the reading rules below allow it.
 5. **Stop.** Stop, an area edit that moves an area's pixels, or display loss invalidates the session or
    translation generation; see `session_lifecycle.rs` and `display_session.rs`.
+   After a display loss, a new selection or start waits for the lost session to end
+   (`AppState::running_unless_lost`), and a selection takes the notice away.
 
 On confirm or cancel, `entries/selector.ts` waits for the bars' exit animations
 to finish or cancel, with a one-second limit for stalled animations. Reduced
@@ -267,9 +287,11 @@ resolve its failure. Deterministic output rejection does not retry the same cue.
 | Whole-screen scan (`capture_scan.rs`)                                                     | Every 700 ms during an uninterrupted search without an area, 1.5 s after 30 s; finding off or any area ends that search; with areas, one of five bands at a time, a pass over the screen taking 2 s for the first 20 s of the session, then 5 s Once no further area can be found and every found area is at least 60 s old and showed a new line in the last 20 s, a pass takes 12 s; with no room and only the user's areas, no scan runs (`capture_lane/settle.rs::watch`).          | Runs only while the set's `autoFind` is on. A scan reads a downscaled monitor frame (1024–1600 px wide; 1024 px once an area exists) beside the session, and only the parts of a band that changed (`capture_scan_bands.rs`). Time an area waits behind a band is kept out of the pacer.                                                                                                                                                                                             |
 | Found area reads no line (`WRONG_GUESS_AFTER`)                                            | 20 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area as a wrong guess; the spot is found again only once text is seen changing there.                                                                                                                                                                                                                                                                                                                                                                           |
 | Found area's first line still stands, no new line and no blank moment (`UNCHANGED_AFTER`) | 15 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area as a title, menu or watermark and remembers the lines it read with the spot (up to `GLIMPSES` = 8 spots); the spot is found again when it reads something new. A first line followed by a pause is kept.                                                                                                                                                                                                                                                   |
-| Found area goes quiet (`FOUND_QUIET_AFTER`)                                               | 60 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The lane removes the area unless the user pinned or merged its plate; it can be found again when subtitles return.                                                                                                                                                                                                                                                                                                                                                                   |
+| Found area goes quiet (`FOUND_QUIET_AFTER`)                                               | 60 s without a new line for a single line that cleared. After two distinct lines, 60 s without readable text or 10 min without a new line, whichever comes first; also 60 s with the same text while the film plays.                                                                                                                                                                                                                                                                    | The lane removes the area unless the user pinned or merged its plate. The 10 min limit bounds how long a static credits card or desktop can hold an area after playback ends. A new line there can bring it back.                                                                                                                                                                                                                                                                    |
 | Found area silent while the limit is reached and a subtitle is seen changing elsewhere    | 6 s (`UNPROVEN_GIVES_WAY_AFTER`) if it has shown at most one line, else 15 s (`GIVES_WAY_AFTER`)                                                                                                                                                                                                                                                                                                                                                                                        | The area gives its place to the newly found one.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Drawn area reads no text at all                                                           | 90 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own.                                                                                                                                                                                                                                                                                                                                                                                        |
+| Drawn area reads no text at all                                                           | 90 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | One `capture-area-suggestion` of kind quiet-area, once; the area is never removed on its own. The only area is left alone while finding is off.                                                                                                                                                                                                                                                                                                                                      |
+| The user's only area reads nothing new, finding off (`LOST_AFTER`)                        | 60 s, then a pass over the screen every 5 s for 60 s of play, 12 s after that; none while the film is paused                                                                                                                                                                                                                                                                                                                                                                            | Three different lines at another place make one `capture-area-suggestion` of kind moved-area. The area moves only when the user accepts.                                                                                                                                                                                                                                                                                                                                             |
+| Film playing or paused (`capture_motion.rs`)                                              | A look every 1 to 2 s; playing after 4 of the last 6 looks changed, paused after 3 that did not                                                                                                                                                                                                                                                                                                                                                                                         | Decides whether to search for moved subtitles. Time does not pass for a found area while the film is paused, apart from the 10 min limit.                                                                                                                                                                                                                                                                                                                                            |
 | Removed spot                                                                              | 60 s, times the number of removals, up to 300 s                                                                                                                                                                                                                                                                                                                                                                                                                                         | The scan does not re-add the spot. A second removal within 300 s emits a repeated-delete suggestion.                                                                                                                                                                                                                                                                                                                                                                                 |
 | Display probe                                                                             | every 250 ms                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A changed or lost capture screen stops the session and hides the overlay.                                                                                                                                                                                                                                                                                                                                                                                                            |
 
@@ -400,7 +422,11 @@ Unlinked private archives retain their 30-day deadline.
 See [ADR-0010](adr/0010-markdown-feedback.md) and the
 [receiver contract](../services/feedback/README.md#public-reports-unreleased).
 
-The unreleased Markdown composer sends a length-prefixed JSON header and binary file bytes to the main-window Rust command. The native file picker returns only the chosen basename and bounded contents. Public images are decoded and re-encoded locally. Rust validates names, media signatures, sizes, counts and references, then sends public metadata and file bytes followed by an optional age-encrypted ZIP to `POST /v3/reports`. The public encrypted-item count includes each selected diagnostic and each private attachment once. Archive filenames stay inside the ciphertext. An unchanged retry preserves the request ID, raw metadata and ordered public bytes. A changed draft (409) or expired upload (410) gets a fresh request ID on the next attempt. Connections have an 8-second timeout. The total upload deadline allows 40 seconds plus one second for each 64 KiB of payload, rounded up (about 10 minutes for a maximum-size report).
+The unreleased Markdown composer sends a length-prefixed JSON header and binary file bytes to the main-window Rust command. The native file picker returns only the chosen basename and bounded contents. Public images are decoded and re-encoded locally. Rust validates names, media signatures, sizes, counts and references, then sends public metadata and file bytes followed by an optional age-encrypted ZIP to `POST /v3/reports`. The public encrypted-item count includes each selected diagnostic and each private attachment once. Archive filenames stay inside the ciphertext. The request ID belongs to the content: the composer freezes the reviewed content and keeps one ID per distinct content of a form, so an unchanged retry sends the same ID, raw metadata and ordered public bytes. A changed draft (409) or expired upload (410) gets a fresh request ID on the next attempt. Connections have an 8-second timeout. The total upload deadline allows 40 seconds plus one second for each 64 KiB of payload, rounded up (about 10 minutes for a maximum-size report).
+
+Rust makes one delivery attempt per call and returns a code with the receiver's `Retry-After` seconds. `FEEDBACK_OFFLINE` means that no connection was made. `FEEDBACK_PENDING` means that the receiver may have the report: a timeout, a lost or unreadable reply, a 202, 408 or 5xx. `ui/feedback-delivery.ts` owns the retries. It makes up to eight attempts over about 18 minutes, waits longer if the receiver asks, and stops when a wait would exceed 10 minutes. A 429 is retried only with a `Retry-After`. After one uncertain attempt, only a receipt or a refusal of that report (410 or 413) settles the outcome; every other result stays unconfirmed. `ui/feedback-posting.ts` owns the states between confirmation and receipt.
+
+The main webview holds a report only in memory. Closing the form clears its content unless a confirmed report is on its way. That report goes on without its form (`ui/feedback-dialog.ts`), also while the main window is hidden in the tray, and Rust holds its diagnostics snapshot (`feedback/snapshots.rs`) until the webview drops the report. The app then shows the receipt or the failure as a message; **View** opens that form again with the same request ID. Quitting the app ends the attempts and drops the report. The receiver can still create an issue from an upload that had already arrived.
 
 The composer and receiver use [the same Markdown contract](../services/feedback/markdown-contract.mjs) to assemble the complete issue. The composer uses the receiver origin and 32-character placeholder file IDs. Both count Unicode code points after expanding the public links, attachment list and footer. The receiver checks the final body with its assigned IDs before writing any files. The limit is 65,536 code points.
 
@@ -453,11 +479,28 @@ and exports them behind its own credential. See the
 [schema](../services/feedback/USAGE_SCHEMA.md) and
 [operations guide](../services/feedback/README.md#usage-statistics-unreleased).
 
+A start that could not read `config.json` uses the backup, or defaults without
+one. `config_store/notice.rs` keeps what happened for that run, and
+`get_display_context` hands it to Home as `settingsRecovery`. A normal start and
+a first run report `null`. `canRestart` is false in the Store and portable
+builds: they leave the process plugin out, but Tauri still injects its page
+script, so the page cannot tell. While a settings file exists that could not be read
+and nothing stands in for it, the session saves nothing (`Provenance::Undecided`).
+A session on the backup of a file it could not open saves nothing either once that
+file can be read again. In both cases a failed save on Home offers to reopen the app
+instead of **Retry save**, and can be dismissed.
+
 The browser backend reads `%APPDATA%\<log identifier>\config.json` through
 `http_config.rs`. `src-tauri/src/bin/subtitle-eval.rs` reads
 `%APPDATA%\com.meowcal.sub\config.json` unless `--config` is given.
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#build-modes-and-user-data) maps each
 development and packaging command to the data it uses.
+
+A renamed setting keeps reading its old name through a serde alias. A choice that
+this version does not know, such as one from a newer version, falls back to that
+setting's default (`config/known_value.rs`). `config_history_tests.rs` loads the
+[settings files of earlier releases](../src-tauri/tests/fixtures/settings/README.md)
+and fails when a setting is lost or a new one has no example there.
 
 ### One running copy and the tray
 
@@ -560,7 +603,7 @@ identifiers and storage locations remain independent of the display name.
 | Engine runtime               | `core/src/` (manifest/install/process/recovery), `core_client` and `engine_status` (app adapters), `llm/local_engine.rs` (compatibility façade)                                                                                                | Curated engine service owns manifest, install, process, health, repair, rollback; adapters stay thin                                                                                                             |
 | Compatibility downloads      | `legacy_translate_locally.rs`                                                                                                                                                                                                                  | Kept outside normal-mode adapters; legacy/developer compatibility only                                                                                                                                           |
 | Overlay and selector windows | `overlay/`, `selector_window.rs`, `area_selection.rs`                                                                                                                                                                                          | Tauri owns the native windows; the frontend bridge carries selection and subtitle events.                                                                                                                        |
-| In-app update                | `update_handoff.rs`, `update_download.rs`, `update_window_state.rs`, `ui/update-controller.ts`                                                                                                                                                 | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                                             |
+| In-app update                | `update_check.rs`, `update_handoff.rs`, `update_download.rs`, `update_window_state.rs`, `ui/update-controller.ts`                                                                                                                              | Handoff owns what must stop before the installer runs; the manifest is generated, never hand-written                                                                                                             |
 | Main/setup UI                | Lit components and TypeScript controllers                                                                                                                                                                                                      | One reactive snapshot drives Home/setup/settings presentation; bridge adapters stay thin                                                                                                                         |
 | Overlay/selector geometry    | `region-geometry.js` (capture-region move/resize, shared), `overlay-geometry.js` (frame DPI tokens, subtitle and toolbar placement), `selector-geometry.js` (selection rectangle, dim segments, persisted payload)                             | One owner per rule, pure and testable without a WebView; no window owns a private copy                                                                                                                           |
 | Overlay presentation state   | `overlay-appearance.js` (font/colour/toggle defaults, hydrate and patch), `overlay-timers.js` (named-slot owner for the click-through poll, frame fade, and hide cleanup)                                                                      | One rule per concern; a timer scoped to overlay state is cancelled by the state change, not by the page ending                                                                                                   |
@@ -569,6 +612,8 @@ identifiers and storage locations remain independent of the display name.
 | Overlay/selector UI          | `overlay.js`, `selector.js`, `capture-frames.ts`, `subtitle-plate*.ts`, `plate-placement.ts`, `area-layout.ts`, `island-suggestions.ts`                                                                                                        | DOM and interaction state on top of the geometry and state owners. Commands and events use `TauriBridge`. The adapters use native window and webview APIs for DPI, cursor position, focus, and background color. |
 
 Home and Settings run the same native repair dialog. The session control lock excludes capture startup while a check is running. The app initializes the recognizer selected for the current source language in the OCR process. The translation process checks repairable assets through Core's `checkRepair` method. The initial request uses local files. Downloads require a separate action on the reported findings. Setup continues to own first-install model consent.
+
+The app's own copy of Core is the exception, because no check can run without it. Before it asks Core anything, `core_program.rs` compares `resources/core` with the hashes compiled into the app. If a file is missing or different, it downloads the Core archive named in `config/meowcal-core.lock.json` with the limits of an app update, from GitHub and then from `dl.shanxin.dev/meowcal-sub/core/v<Core version>/`. It accepts only the archive with the pinned SHA-256. The files are unpacked into `resources/core/.repair` and renamed into place, which also works while an old Core still runs; the next start removes what was left there. The app then registers Core with the saved storage choice, so no restart is needed. The download starts only after 256 MiB could be reserved in that folder. A folder that this account cannot change is reported as `CORE_PROGRAM_READ_ONLY`, and the dialog and Setup open the download page. Its `.exe` installer removes an MSI installation first, whatever the version. The same MSI cannot repair itself: Tauri’s template sets `ARPNOREPAIR`, so its maintenance window offers only removal. In a Store package only Windows may change the files, so the app offers Windows Settings for `CORE_PROGRAM_PACKAGED` and other failures of the bundled program. Windows can open either the app’s page or the installed apps list. A try that failed keeps what it downloaded until the app closes. If the new file is gone again at the final check, `CORE_PROGRAM_REMOVED` names security software.
 
 ## Shared contracts
 
@@ -616,14 +661,16 @@ Shared contracts have one owner before parallel decomposition begins:
   submit settings but cannot invent defaults, migrations, or readiness rules.
   Live read-modify-write saves hold the `AppState.config` lock through the
   durable write and publication, on blocking workers. The settings form, the
-  selected area and the last session's areas use `config_save::apply_live`: they
-  stay in effect for this run when the file cannot be written. `save_settings`
+  selected area, the last session's areas and a language change on the island use
+  `config_save::apply_live`: they stay in effect for this run when the file
+  cannot be written. `save_settings`
   then reports `SETTINGS_NOT_SAVED`, Home names the edits that are not in the
   file, and a start goes on. Other saves use `config_save::update_live`, which
   publishes only what was written. Every save writes the whole config, so Home
-  drops its reminder when the overlay reports `overlay-edit-saved` or a new
-  language pair. Capture state is published before releasing the lock so a
-  settings save reads the committed selection.
+  drops its reminder when the overlay reports `overlay-edit-saved` or a saved
+  language pair. After a pair that was not saved, Home saves the settings again, so
+  a second failure names the languages too. Capture state is published before
+  releasing the lock so a settings save reads the committed selection.
 - Commands and events: Rust payload types are canonical.
   `tauri-bridge.js` is the single frontend transport adapter; `update-sources.js`
   adds its `updates` surface in the main window. A command or event
@@ -685,7 +732,11 @@ Shared contracts have one owner before parallel decomposition begins:
   [x64](evidence/2026-12-18-nuc-core.md) measurements.
 - First setup may provision the optional component on eligible Qualcomm devices.
   Returning users can accept it or skip at Start. Manual download and
-  recalibration live in Settings. Both consumers use the same GGUF, and
+  recalibration live in Settings. After either action, `AutomaticProfile` refreshes
+  engine status and rereads the profile on failure. It times one sample only
+  after a successful manual action with no active session. Start skips this
+  sample and keeps optional component failures separate from Start errors.
+  Both consumers use the same GGUF, and
   Sub 2 keeps its own BGE process and matching pipeline. The prior NPU path has
   [hardware qualification and native subtitle measurements](evidence/2026-12-05-snapdragon-automatic.md).
 - Inference correctness: Core's `inference_health` owns bounded response receipts
@@ -721,12 +772,30 @@ Shared contracts have one owner before parallel decomposition begins:
   still transitions to `error` on preparation failure.
 - Product version: `src-tauri/tauri.conf.json` is the product version record.
   `package.json` and `src-tauri/Cargo.toml` are synchronized mirrors.
-- Update checks: `ui/update-controller.ts` owns an 18-second metadata deadline
+- Update checks: After setup, Home checks eligibility after two seconds and on
+  each native `update-check-tick` from `main.rs` (once a minute, including in
+  the tray). The first tick after sleep uses wall time. A check that a
+  source answered, also a manual one, starts the next 24-hour wait. An automatic
+  check that no source answered is tried again after 30 seconds, then 5, 15 and
+  60 minutes, and every hour after that until one answers. After sleep the waits
+  start over.
+  Turning checks off cancels the automatic request and discards late results.
+  Checks never replace a live offer, an installation or a failed install.
+  A later check that succeeds replaces a failed one.
+  `ui/update-memory.ts` keeps only the offered version in WebView local storage
+  per channel. The Store reports only availability, so its marker expires when
+  the running version changes. About restores a newer offer without a native
+  handle. Install joins or starts a live check before handoff.
+  `ui/update-controller.ts` owns an 18-second metadata deadline
   and gives each source 8 seconds. The GitHub feed is checked first. When that
   check or the installer download fails, `update_mirror.rs` checks the mirror
   manifest at `dl.shanxin.dev` (written by `mirror-release.yml`), and the bridge
   installs from it only when it offers the same version after a failed download.
   Both feeds carry the same signatures, verified against the same public key.
+  `update_check.rs` runs both checks instead of the updater plugin's own command,
+  because the plugin closes the windows and gives up the single-instance lock
+  before Windows accepts the installer. `update_handoff.rs` hides only the tray
+  icon there and shows it again when the installer does not start.
   `update_download.rs` downloads the package instead of the updater plugin,
   which would apply the check's timeout to the whole transfer, and resumes an
   interrupted transfer, also at the other source and at the next try;
@@ -734,7 +803,12 @@ Shared contracts have one owner before parallel decomposition begins:
   kept. After a failed download, the controller keeps the update and shows
   **Continue download**; a next try starts at the mirror once the mirror has offered
   the update. If nothing arrived, or a source refuses the file, the action is a
-  new check instead.
+  new check instead. A rejected signature discards the package and any saved
+  part. If the other source also fails, verification takes precedence over a
+  connection error. Settings offers a fresh check. Preparation and installer
+  startup retries reuse the release metadata and download verified bytes anew.
+  Home marks translation stopped as soon as preparation succeeds. Restart and
+  page opening retries repeat only that step.
   Manual checks join an existing automatic check's remaining deadline. Late
   results cannot replace a retry, and unused update resources are closed.
   Download and installation do not use the metadata deadline.
@@ -781,20 +855,37 @@ Shared contracts have one owner before parallel decomposition begins:
   `fail_translation_preparation(requestId, message)` publishes
   `overlay-preparation-failed` only while that request still owns the slot.
   Rust hides the native overlay immediately if the renderer is stale or failure
-  delivery fails. A crop with no room for a recovery button folds the overlay via
-  `dismiss_preparation_failure(requestId)`. Home retains the original error.
+  delivery fails. If no outside position fits, the island moves inside the area,
+  preferring the upper right and avoiding visible plates. Only the automatic scan
+  filters overlay surfaces. An area's own reader can see the island when the
+  overlay is included in screen capture. Home retains the failed start separately
+  from capture errors.
+  `ui/repair-next-step.ts` gives both windows the same localized message and action.
+  After exit, the island uses `check-repair-requested` for repair or sends
+  `start-recovery-requested` with the request ID for Home to run the matching
+  action. Acting on or dismissing the failure on Home folds the overlay through
+  `dismiss_preparation_failure(requestId)`. A successful start, successful repair
+  or dismissal clears the failure.
   After the overlay WebView reloads, `overlay-ready` requests an `overlay-restored` replay
   of the current region and face under the same lock, including the session ID
-  and languages for a running capture. A page that already received live visibility
+  and languages for a running capture. For a current session the snapshot also
+  includes an active or failed engine recovery, never `ready`. The island applies
+  it after restoring the session and buffered lines, with the usual one-second
+  delay for active recovery. A page that already received live visibility
   ignores the redundant replay. Otherwise it paints the latest accepted early
   update after restoring the face. Capture status and interruption arrive independently.
+- During a session, `engine-recovery` sends the overlay the session ID and
+  `engine_recovering`, `ready`, or `engine_recovery_failed` independently of cues.
+  The island waits one second before showing recovery. Success clears the
+  notice and failure replaces it with the stopped state. Subtitle expiry is unchanged.
 - Running language changes: the compact and waiting faces open the island picker. It keeps
   the latest desired pair while one IPC change is pending. Under
   `SessionLifecycle.control`, `change_translation_languages` checks the caller's
   session ID and opens the exact recognizer before stopping capture. After the
   old task exits, it persists both languages under the config lock and announces
   `session-languages-changed` before starting a fresh capture loop on the same
-  monitor. The replacement uses the settings captured at Start, changing only
+  monitor. If the file cannot be written, the event says `saved: false` and the
+  translation goes on. The replacement uses the settings captured at Start, changing only
   its language pair. The picker only chooses languages; readers are installed in Settings.
   Update handoff and display queries wait for the lifecycle transition to finish.
   The new ID, translator, queue and context retire earlier lines. Core
@@ -840,8 +931,15 @@ Shared contracts have one owner before parallel decomposition begins:
   session-scoped probe detects identity/bounds/DPI changes independently of OCR
   and inference; capture also checks the target and native overlay bounds before
   and after each frame. A moved overlay stops capture instead of reading another screen.
-  Display loss invalidates in-flight work, stops capture and hides the overlay,
-  then requires a new selection. Reconnection does not restart translation.
+  Display loss invalidates in-flight work, stops capture, hides the overlay and
+  emits `display-invalidated`. Home localizes the reason. The overlay hides all
+  session content and calls `set_display_notice` for the stopped session only.
+  It retries placement up to 12 times at 250 ms intervals on the pointer screen
+  or the first available screen. The notice closes after 10 seconds or on dismissal.
+  **Select area** waits for the native window to hide and the desktop to repaint
+  before sending `display-reselect` to Home. The selector then takes its snapshot
+  on the screen that showed the notice.
+  Reconnection does not restart translation.
   Saved areas require matching screen identity, bounds, DPI and current Home
   monitor; legacy areas restore only on a single-display desktop.
   An app-owned one-second topology watch updates Home after idle hotplug and
@@ -857,7 +955,7 @@ Shared contracts have one owner before parallel decomposition begins:
   translated from its first line; `AreaSet::snapshot()` returns every area and
   is what the capture loop, the windows and the saved `last_areas` read. The overlay calls
   `get_capture_areas`, and sends every change through `edit_capture_areas`
-  (`add`, `adjust`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
+  (`add`, `adjust`, `redraw`, `remove`, `merge`, `split`, `pin`, `unpin`, `ignoreSpot`,
   `autoFind`), which only the overlay window may call; the command returns the
   new snapshot and emits `capture-areas-changed` to every window. At most 6
   areas exist, finding stops once `auto_area_limit` areas exist, drawn ones
@@ -884,11 +982,9 @@ Shared contracts have one owner before parallel decomposition begins:
   characters of another script from a found area. The scout passes each
   candidate's text, a `lively` flag (its text was seen replaced) and a
   `settled` flag to `AreaSet::offer_found(region, text, lively, now)`; a
-  found area is shown and translated at once: `AreaSet` keeps the line each
-  area was found by, and its lane hands that line to the cue queue on its
-  first two reads, so a line that leaves the screen before the area has read
-  it twice for itself is still translated; the lane's own reads of that line
-  are the same cue. A centred line low on the screen is proposed whatever its
+  found area appears at once. Its lane sends the scan line to the queue once
+  as a confirmed cue, followed by every reading from the area.
+  A centred line low on the screen is proposed whatever its
   length or height, as long as it has words. In a found area
   `capture_lane/axis.rs` drops lines that stand to one side of the lines on
   the area's centre line, such as credits beside the dialogue. Subtitles are told from titles,
@@ -907,8 +1003,35 @@ Shared contracts have one owner before parallel decomposition begins:
   areas are removed without a prompt. Only a drawn area gets
   `capture-area-suggestion` `quietArea`; `repeatedDelete` follows the user's
   removals. The overlay window gets both, and the island shows them
-  through `island-suggestions.ts`, never a dialog. Accepting `repeatedDelete`
-  sends `ignoreSpot`.
+  through `island-suggestions.ts`, never a dialog. Each suggestion carries the
+  session ID so a reused area ID cannot revive an old question. Accepting `repeatedDelete`
+  sends `ignoreSpot`, and so does refusing `movedArea`.
+  With several areas and finding off, `quietArea` also offers **Redraw**.
+- Subtitles that moved: with automatic finding off, the user's only area is
+  never asked about. `capture_finder.rs` holds what a session does with a frame
+  of the whole monitor. When the area has read nothing new for `LOST_AFTER`
+  (`capture_lane/settle.rs::lost`), `capture_motion.rs` compares the brightness
+  of a 64 × 36 grid once a second or two, leaving out the areas and Meowcal's
+  own windows, and tells a film that plays from one that is paused. The pointer,
+  a clock and a player's controls change too little to count, and a cut or a
+  covered screen says nothing. Only while the film plays does the ordinary scan
+  run for `capture_seek.rs`. It offers a place outside the area, when
+  `LINES` different lines were read there, one was seen replacing another and
+  they are set as subtitles are (`ocr/scout_area.rs`): around one middle and on
+  one row, unlike a list of titles or credits that roll by:
+  `capture-area-suggestion` `movedArea`, with the place and whether the area
+  ever read a line. The area keeps its frame in view with the island beside it;
+  `#area-proposal` marks the corners of the new place and holds the button that
+  accepts it. It stays until the user answers, the area reads a subtitle again,
+  the area is edited or finding is turned on. **×** sends `ignoreSpot`, so that
+  place is not offered again in the session. A place that got no answer is offered
+  up to `OFFERS` times (three) until the area moves. `suggest_new_place` (default on, Settings →
+  Translation → Finding subtitles → Moved subtitle alerts) turns the looks, the
+  scan and the offer off; the session reads it on every tick and takes an open
+  offer back with `moved-area-withdrawn`.
+  `redraw` takes the area there, keeps its ID and releases its pin. The next
+  line uses `plateInitialPosition`.
+  A shared plate stays with the other areas.
 - Area configuration: `find_subtitles` (default off, Settings → Translation →
   Finding subtitles, Beta) selects the start intent; `autoAreaLimit`
   (`auto_area_limit`, default 2) stops finding once that many areas exist, drawn
@@ -1059,14 +1182,25 @@ Shared contracts have one owner before parallel decomposition begins:
   Native close requests invoke the same guarded exit action, preserving the
   overlay renderer for the next session.
 - Global translation shortcuts: the Home HWND owns both registrations and
-  releases them on destruction. A failed edit restores the last registered
-  pair where possible; saving other settings cannot overwrite the pair.
+  releases them on destruction. Startup and enable register each key independently.
+  Home checks the registration ID and chord and advertises only active keys.
+  Edits and restores reserve new keys before saving and release the old keys
+  only after a successful write. Other settings cannot overwrite the pair.
   New configurations default to Ctrl+Alt+R and Ctrl+Alt+T. Saved bindings
   and the enable switch are preserved.
   Shortcut events reuse the same Home selection and readiness controller but
   resolve and validate the display under the pointer, not the Home window.
   While a session runs, the saved-area shortcut invokes Home's stop action and
-  is ignored while stopping; the select shortcut does nothing.
+  is ignored while stopping. While the overlay shows a preparation or a live
+  session, the hotkey handler activates the overlay for Select and sends it
+  `translation-shortcut-invoked` with `focus`. Home gets `select` instead when the
+  overlay is hidden, also during the cleanup after a lost display, and when it shows a
+  failed start, an ended session or the display notice. Both windows receive either
+  payload and ignore the other's. The island takes focus first, then the plates.
+  Esc outside a panel or leaving the session emits `overlay-return-focus`.
+  `overlay/keyboard.rs` restores the previous window only while the overlay
+  remains foreground and the window still belongs to the same process and thread.
+  Deactivation clears the saved window.
 - Subtitle evaluation: `subtitle_eval.rs` and
   `evals/subtitle-eval-v1.json` own the deterministic validator contract and
   opt-in live engine gate. Reports exclude source and translated text while
@@ -1085,20 +1219,25 @@ Shared contracts have one owner before parallel decomposition begins:
 `ocr/band_cue.rs` confirms text changes against a fixed content anchor.
 Band stability uses monotonic capture times, so uneven OCR completion cannot
 expire an otherwise consecutive pair of source images.
-Spatial scatter rejects wandering scene text; unchanging bands retain static
-watermark history. Scatter is judged over the last 15 seconds of a band, and
+Spatial scatter rejects wandering scene text. Scatter is judged over the last 15 seconds of a band, and
 over at least its last eight readings, while turnover keeps the 90-second
 window. Stray scene text read on the dialogue row stops muting it soon after
 the strays disappear, and scene text seen only now and then still scatters.
-`ocr/band_standing.rs` keeps a watermark or sign beside the dialogue out of the
-row's text. Such text stands when one spot beside it has held two different
-confirmed lines while it stayed. Text much smaller than the dialogue is left out
-by the reader while a line shows, so it need only be read alone between lines.
-Text the size of the dialogue has to be read for six seconds, and stops standing
-when three readings in a row lack it. Other words read twice in its place end it
-in either case. The row then holds its place if all of its text does or if the
+Text that stays is dialogue until it is proven to be a watermark or sign, and
+no rule looks at what it says. Proof is that it was read for 20 seconds in one
+place while at least four different lines came and went beside it. A paused or
+long line never has that, because nothing changes beside it; it stays part of
+the cue when another row changes, and is read again whenever it comes back.
+`ocr/band_standing.rs` applies this to text on the row of the dialogue. Text
+much smaller than the dialogue is left out by the reader while a line shows, so
+it is proven by three lines and four readings alone between them. Text the size
+of the dialogue stops standing when three readings in a row lack it. Other words
+read twice in its place end it in either case. `ocr/band_cue.rs` applies it to
+text on a row of its own. The row then holds its place if all of its text does or if the
 dialogue alone does, so standing text can no longer mute a line and never makes
 the scatter rule stricter.
+Standing text is also left out of a reading that is only compared with the
+active cue, so a line paused beside a sign keeps its translation.
 Confirmed dialogue is not rejected for changing rapidly or for changing a
 number. Two identical changed
 readings also release a static anchor after a pause; a single changed reading
@@ -1126,12 +1265,13 @@ per subtitle from stable OCR through translation and display.
   (`No, more`) still make another line. A reading whose only new words are
   garbled ones that resemble the words they stand for, with at least 75% of the
   whole line in common, replaces the active cue only after such readings have
-  gone on for one second. Any other difference, including a shorter
-  reading, is a new line. The confirmation of a new cue still needs two equal
-  keys.
-- **Enqueue.** A new key becomes a cue only after two readings with that key,
-  the second captured later and at most two seconds after the first, both
-  eligible. The cue is enqueued with its first reading's capture time and text
+  gone on for one second. After the initial handover, any other difference,
+  including a shorter reading, is a new line.
+- **Enqueue.** The first scan line needs no second reading. At handover only,
+  one digit in place of a letter inside an otherwise identical English word
+  (such as `wou1d` for `would`) counts as the same line. Other new keys need
+  two matching readings at most two seconds apart. The second must be eligible.
+  The cue is enqueued with its first reading's capture time and text
   of the confirming reading. A single changed reading cannot replace the
   active cue.
 - **Pause deduplication.** Readings that match the active cue only refresh it.

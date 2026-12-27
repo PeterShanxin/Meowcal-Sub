@@ -92,6 +92,10 @@ the page opens. On a slow connection the page comes first and the theme fades in
   same in each: change them once and copy them.
 - The theme takes no clicks, stands still for reduced motion, and removes itself
   if any part of it fails.
+- After two minutes without anybody, the snow stops, the kitten falls asleep, and
+  the theme draws nothing more. Any movement, touch, scroll or key wakes it, and
+  so does the turn of the year. Add `&nap=10` to wait only 10 seconds.
+  [`idle.js`](assets/holiday/idle.js) tells when nobody is there.
 
 ## Build and preview
 

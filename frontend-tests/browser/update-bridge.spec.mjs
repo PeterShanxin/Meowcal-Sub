@@ -220,9 +220,15 @@ async function installUpdaterStub(page, { github, mirror, mirrorVersion = "0.9.1
                 ? null
                 : { rid: 7, version: mirrorVersion, body: "Fixes" };
             }
+            if (command === "check_update") {
+              record({ command, args });
+              if (github === "fails") throw "error sending request for url";
+              return github === "current" ? null : { rid: 3, version: "0.9.1", body: "Fixes" };
+            }
             const source = sources[args.rid];
             if (command === "download_update") {
               record({ command, source, channel: args.onEvent instanceof Channel });
+              if (behaviour[source] === "unverified") throw "UPDATE_UNVERIFIED";
               if (behaviour[source] === "downloadFails") {
                 throw new Error(`Could not download the update from ${source}.`);
               }
@@ -233,15 +239,9 @@ async function installUpdaterStub(page, { github, mirror, mirrorVersion = "0.9.1
             return undefined;
           },
         },
-        updater: {
-          Update,
-          async check(options) {
-            record({ command: "check", args: options });
-            if (github === "fails") throw new Error("error sending request for url");
-            if (github === "current") return null;
-            return new Update({ rid: 3, version: "0.9.1", body: "Fixes" });
-          },
-        },
+        // The plugin's own check finds updates that hide the app before Windows
+        // has accepted the installer, so the bridge must not use it.
+        updater: { Update },
       };
     },
     { github, mirror, mirrorVersion },
@@ -261,14 +261,14 @@ async function checkAndInstall(page) {
         await update.close();
       }
     } catch (error) {
-      outcome.error = error.message;
+      outcome.error = error.message ?? error;
     }
     outcome.calls = window.updateCalls;
     return outcome;
   });
 }
 
-const githubCheck = { command: "check", args: { timeout: 8_000 } };
+const githubCheck = { command: "check_update", args: { timeoutMs: 8_000 } };
 const mirrorCheck = { command: "check_mirror_update", args: { timeoutMs: 8_000 } };
 const downloadFrom = (source) => ({ command: "download_update", source, channel: true });
 
@@ -359,6 +359,64 @@ test("when both downloads fail, the next try starts at the mirror and then asks 
     downloadFrom("github"),
     { command: "close", source: "mirror" },
     { command: "close", source: "github" },
+  ]);
+});
+
+test("retrying a failed restart from Settings does not run the installer again", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "About", exact: true }).click();
+  await page.evaluate(async () => {
+    const bridge = window.TauriBridge;
+    const controller = document.querySelector("meowcal-app").controller;
+    window.updateCalls = [];
+    bridge.invoke = async () => null;
+    bridge.updates = {
+      check: async () => ({
+        version: "1.2.3",
+        notes: null,
+        close: async () => {},
+        install: async () => {
+          window.updateCalls.push("install");
+        },
+      }),
+      restart: async () => {
+        window.updateCalls.push("restart");
+        throw new Error("private");
+      },
+    };
+    await controller.updates.check();
+  });
+  await page.getByRole("button", { name: "Download and install" }).click();
+  const retry = page.getByRole("button", { name: "Retry restart" });
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => page.evaluate(() => window.updateCalls))
+    .toEqual(["install", "restart", "restart"]);
+  await expect(retry).toBeEnabled();
+});
+
+test("a failed fallback cannot turn a rejected signature into a connection error", async ({
+  page,
+}) => {
+  await installUpdaterStub(page, { github: "unverified", mirror: "downloadFails" });
+  const result = await page.evaluate(async () => {
+    const update = await window.TauriBridge.updates.check({ timeout: 8000 });
+    const error = await update.install(() => {}).catch((error) => error);
+    await update.close();
+    return { error, calls: window.updateCalls };
+  });
+  expect(result.error).toBe("UPDATE_UNVERIFIED");
+  expect(result.calls.map((call) => call.command)).toEqual([
+    "check_update",
+    "download_update",
+    "check_mirror_update",
+    "download_update",
+    "close",
+    "close",
   ]);
 });
 

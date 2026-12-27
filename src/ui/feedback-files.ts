@@ -1,31 +1,10 @@
 import { t } from "../i18n";
 
 const mib = 1024 * 1024;
-export const feedbackErrors: Record<string, string> = {
-  FEEDBACK_BODY_LENGTH: "Use at most 10,000 characters in the body.",
-  FEEDBACK_NOT_CONFIGURED: "Feedback delivery is unavailable in this build.",
-  FEEDBACK_RATE_LIMITED: "Too many reports were sent recently. Please try again later.",
-  FEEDBACK_OFFLINE: "The service did not confirm delivery. Check your connection and send again.",
-  FEEDBACK_BODY_TOO_LONG:
-    "The GitHub issue would exceed 65,536 characters. Shorten the body or remove public files.",
-  FEEDBACK_PAYLOAD_TOO_LARGE: "The feedback upload is too large. Remove a file and send again.",
-  FEEDBACK_DRAFT_CHANGED: "This draft changed. Choose Post to send it again.",
-  FEEDBACK_DRAFT_EXPIRED:
-    "The uploaded files for this draft expired. Choose Post to send it again.",
-  FEEDBACK_PENDING: "The service did not confirm delivery. Check your connection and send again.",
-  FEEDBACK_FILE_NAME: "Use a filename of up to 120 characters without path or control characters.",
-  FEEDBACK_FILE_TYPE: "Could not prepare this image for public posting.",
-  FEEDBACK_FILE_READ: "Could not read the attachment.",
-  FEEDBACK_PUBLIC_COUNT: "Choose up to 8 public files, including inline screenshots.",
-  FEEDBACK_PUBLIC_FILE_SIZE: "Each public file must be nonempty and at most 10 MiB.",
-  FEEDBACK_PUBLIC_TOTAL: "Public files must total at most 20 MiB.",
-  FEEDBACK_PRIVATE_COUNT: "Choose up to 64 encrypted items.",
-  FEEDBACK_TOO_LARGE: "The encrypted archive exceeds 16 MiB. Remove an item.",
-  FEEDBACK_REFERENCE: "A Markdown attachment reference is missing or private.",
-};
-
 export interface DraftFile {
   id: number;
+  /** SHA-256 of the original, so that the same file added again is the same content. */
+  digest: string;
   original: File;
   publicFile?: File;
   url?: string;
@@ -37,6 +16,21 @@ export function fileSize(size: number) {
   if (size < 1024) return `${size} B`;
   if (size < mib) return `${+(size / 1024).toFixed(1)} KiB`;
   return `${+(size / mib).toFixed(1)} MiB`;
+}
+
+/** Keep the content as it was added, even if the file on disk changes later. */
+export async function freeze(file: File) {
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await file.arrayBuffer();
+  } catch {
+    throw Error("FEEDBACK_FILE_READ");
+  }
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return {
+    original: new File([bytes], file.name, { type: file.type }),
+    digest: Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join(""),
+  };
 }
 
 export async function pickAttachment(): Promise<File | undefined> {
@@ -116,7 +110,8 @@ export function limits(files: DraftFile[], referenced: Set<number>, diagnostics:
   return { publicFiles, privateFiles };
 }
 
-export async function sendDraft(
+/** The bytes for `feedback_send`. Every try of one report sends the same bytes. */
+export async function packReport(
   request: Record<string, unknown>,
   description: string,
   publicFiles: DraftFile[],
@@ -139,11 +134,7 @@ export async function sendDraft(
   );
   const length = new ArrayBuffer(4);
   new DataView(length).setUint32(0, header.length);
-  const buffer = await new Blob([length, header, ...publicBytes, ...privateBytes]).arrayBuffer();
-  return window.TauriBridge.invoke<{ issueNumber: number; savedToHistory: boolean }>(
-    "feedback_send",
-    buffer,
-  );
+  return new Blob([length, header, ...publicBytes, ...privateBytes]).arrayBuffer();
 }
 
 export function screenshotAlt(n: number) {

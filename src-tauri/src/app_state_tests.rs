@@ -62,6 +62,29 @@ fn setting_a_region_invalidates_work_already_in_flight() {
     );
 }
 
+/// Home shows a session that lost its display as stopped at once, so the user can
+/// ask for a new area while the capture loop is still cleaning up.
+#[tokio::test]
+async fn a_session_that_lost_its_display_does_not_block_the_next_one() {
+    let state = std::sync::Arc::new(AppState::default());
+    let session = state.pipeline_clock.begin_session();
+    let (stop, mut stopped) = watch::channel(false);
+    *lock_or_recover(&state.stop_signal) = Some(stop);
+    *lock_or_recover(&state.is_running) = true;
+    assert_eq!(state.running_unless_lost().await, Ok(true));
+
+    let ending = state.clone();
+    state.session_lifecycle.monitor(tokio::spawn(async move {
+        stopped.changed().await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        *lock_or_recover(&ending.is_running) = false;
+    }));
+    assert!(state.lose_capture_display(session));
+    assert!(state.is_translation_running(), "the loop is still ending");
+
+    assert_eq!(state.running_unless_lost().await, Ok(false));
+}
+
 #[test]
 fn a_region_with_no_area_is_refused() {
     for (width, height) in [(0, 100), (100, 0), (-1, 100), (100, -1)] {

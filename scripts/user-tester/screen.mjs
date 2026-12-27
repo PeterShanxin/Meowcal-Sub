@@ -91,7 +91,10 @@ export function readScreen() {
       nth: counts.get(same),
       at,
       box: rect(element.getBoundingClientRect()),
-      disabled: element.disabled === true || element.getAttribute("aria-disabled") === "true",
+      disabled: element.disabled === true,
+      // It says that it is not available, and a press can still say why.
+      unavailable: element.getAttribute("aria-disabled") === "true" || undefined,
+      description: byIds(element.getAttribute("aria-describedby") ?? "") || undefined,
       checked: element.checked ?? (element.getAttribute("aria-checked") === "true" || undefined),
       expanded: element.getAttribute("aria-expanded") ?? undefined,
       value: /text field|combobox/.test(role) ? element.value : undefined,

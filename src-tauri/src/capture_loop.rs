@@ -5,8 +5,9 @@ use crate::app_state::AppState;
 use crate::capture;
 use crate::capture_area_commands::{publish, remember};
 use crate::capture_areas::AreasSnapshot;
-use crate::capture_lane::{follow_areas, watch, Lane, Reading, Tick};
-use crate::capture_scan::{crop, union, Scan, Shown};
+use crate::capture_finder::Finder;
+use crate::capture_lane::{follow_areas, Lane, Reading, Tick};
+use crate::capture_scan::{crop, union, Shown};
 use crate::capture_target::CaptureSelection;
 use crate::config::AppConfig;
 use crate::event_payloads::TranslationPayload;
@@ -118,7 +119,7 @@ pub(crate) fn launch(
             turn: Arc::default(),
             shown: Shown::default(),
         };
-        let mut scan = Scan::new(&selection.monitor, &source_language, Instant::now());
+        let mut finder = Finder::new(&selection.monitor, &source_language, Instant::now());
         let mut reader = crate::capture_read::Reader::new(
             app.clone(),
             ocr,
@@ -160,10 +161,10 @@ pub(crate) fn launch(
                 }
             }
 
-            let scan_failure = scan.collect(&app, &translators.shown);
+            let scan_failure = finder.collect(&app, &translators.shown);
             // A scan read still under way holds this tick's reads up. That wait
             // is not the areas' own work and must not slow their pace.
-            let held_up = scan.reading();
+            let held_up = finder.scan.reading();
             let (snapshot, bound) = {
                 let state = app.state::<AppState>();
                 let bound = state
@@ -198,8 +199,7 @@ pub(crate) fn launch(
                 remember(&app, &selection, &snapshot).await;
             }
 
-            let watching = watch(&lanes, snapshot.full, frame_started);
-            let scanning = scan.due(frame_started, watching, snapshot.auto_find);
+            let looks = finder.plan(&app, &lanes, &snapshot, frame_started);
             let token = pipeline_clock.next_capture(session_id);
             let region_generation = pipeline_clock.translation_generation();
             // With areas open, their own reads meet the same failure and
@@ -210,7 +210,7 @@ pub(crate) fn launch(
                     _ => activity.recognition_failed(token),
                 }
             }
-            let target = if scanning {
+            let target = if looks.whole {
                 Some(whole)
             } else {
                 union(lanes.iter().map(|lane| lane.physical))
@@ -354,10 +354,10 @@ pub(crate) fn launch(
             activity.observe(token, saw_text);
 
             let now = Instant::now();
-            crate::capture_lane::settle(&app, &mut lanes, now);
-
-            if scanning {
-                scan.start(
+            finder.look(&app, looks.whole.then_some(&frame), &lanes, now);
+            crate::capture_lane::settle(&app, &mut lanes, &finder.motion, now);
+            if looks.scan {
+                finder.scan.start(
                     &frame,
                     &reader.session().client,
                     recognition_mode,

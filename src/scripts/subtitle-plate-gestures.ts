@@ -1,7 +1,7 @@
 // Pointer and keyboard handling for one subtitle plate: drag to move it, drop
 // it on another plate to merge, and the reset, split and merge buttons.
 import type { CaptureRegion } from "../ui/contracts";
-import { dropTarget, nearestPlate, type Area } from "./area-layout";
+import { dropTarget, keepPins, nearestPlate, type Area, type AreasSnapshot } from "./area-layout";
 import type { Settled } from "./plate-placement";
 import type { Options } from "./subtitle-plate";
 import { KEY_STEPS, type PlateView } from "./subtitle-plate-view";
@@ -25,6 +25,23 @@ export type Plate = PlateView & {
   keyTimer: number;
   target: number | null;
 };
+export function preparePlateSnapshot(
+  next: AreasSnapshot,
+  current: AreasSnapshot,
+  plates: Map<number, Plate>,
+  text: Map<number, string>,
+  redrawn?: number,
+) {
+  // A confirmed redraw starts a new line and placement, even for overlapping boxes.
+  if (redrawn !== undefined) {
+    text.delete(redrawn);
+    const area = next.areas.find((area) => area.id === redrawn);
+    const plate = area && plates.get(area.plate);
+    if (plate) plate.settled = undefined;
+  }
+  return keepPins(next, current, (id) => !!plates.get(id)?.keyTimer);
+}
+
 export interface PlateGestures {
   options: Options;
   active(): boolean;

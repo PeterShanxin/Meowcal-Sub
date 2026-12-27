@@ -17,7 +17,7 @@
     windows_subsystem = "windows"
 )]
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tracing::info;
 
 // Import our custom modules
@@ -76,6 +76,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             meowcal_sub::feedback::feedback_preview,
             meowcal_sub::feedback::feedback_overlay_received,
+            meowcal_sub::feedback::snapshots::feedback_release,
             meowcal_sub::feedback_send::feedback_send,
             meowcal_sub::runtime_diagnostics::usage::usage_status,
             meowcal_sub::runtime_diagnostics::usage::usage_choose,
@@ -85,6 +86,7 @@ fn main() {
             meowcal_sub::feedback::history::feedback_history_remove,
             meowcal_sub::automatic_profile::automatic_profile,
             meowcal_sub::check_repair::check_repair,
+            meowcal_sub::check_repair::wizard_restore_core,
             meowcal_sub::name_cloud::commands::name_cloud_presets,
             meowcal_sub::name_cloud::commands::name_cloud_key_status,
             meowcal_sub::name_cloud::commands::name_cloud_key_save,
@@ -137,6 +139,7 @@ fn main() {
             commands::make_engine_ready,
             // Overlay commands
             meowcal_sub::overlay::commands::exit_translation,
+            meowcal_sub::overlay::display_notice::set_display_notice,
             meowcal_sub::overlay::commands::set_overlay_click_through,
             meowcal_sub::overlay::settings::get_subtitle_plate,
             meowcal_sub::capture_area_commands::get_capture_areas,
@@ -160,8 +163,10 @@ fn main() {
             meowcal_sub::settings_service::record_automatic_update_check,
             meowcal_sub::store_updates::check_store_update,
             meowcal_sub::store_updates::open_store_listing,
+            meowcal_sub::store_updates::open_store_repair,
             meowcal_sub::portable_updates::check_portable_update,
             meowcal_sub::portable_updates::open_portable_update,
+            meowcal_sub::update_check::check_update,
             meowcal_sub::update_mirror::check_mirror_update,
             meowcal_sub::update_download::download_update,
             meowcal_sub::update_download::install_update,
@@ -215,6 +220,16 @@ fn main() {
             app.state::<AppState>().startup_gate.mark_ready();
             meowcal_sub::runtime_diagnostics::usage::start(app.handle());
 
+            // Home stays loaded in the tray, where WebView timers can be throttled.
+            // Sleep between ticks so a resume never replays missed intervals.
+            let updates = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                    let _ = updates.emit_to("main", "update-check-tick", ());
+                }
+            });
+
             // Overlay liveness listeners: the frontend announces readiness and
             // heartbeats; the timestamps drive bounded recovery in
             // `overlay::liveness`.
@@ -240,7 +255,6 @@ fn main() {
                         | tauri::WindowEvent::ScaleFactorChanged { .. }
                 )
             {
-                use tauri::Emitter;
                 let _ = window.emit("display-context-changed", ());
             }
             match event {

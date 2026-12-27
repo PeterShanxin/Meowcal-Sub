@@ -109,7 +109,7 @@ Consumers verify version, API, required capabilities, IDs, and reply shape.
 | `ocrPackRemove` | `id` | Removes the pack from this partition. Returns an empty result object. |
 | `ocrLanguages`     | `{}`                                                                                                  | Installed Windows OCR language tags                                                        |
 | `ocrInitialize`    | Optional `engine`, `language`, `maxThreads` and `recognizer` | Resolved OCR language; null for PP-OCRv6 |
-| `ocrRecognizeBgra` | `width`, `height`, `stride`, `timeoutMs`; optional `engine`, `language`, `maxThreads`, `recognizer`; raw BGRA body | Raw text, lines, line boxes, frame width |
+| `ocrRecognizeBgra` | `width`, `height`, `stride`, `timeoutMs`; optional `engine`, `language`, `maxThreads`, `recognizer`, `subtitleArea`; raw BGRA body | Raw text, lines, line boxes, frame width |
 | `shutdown`         | `{}`                                                                                                  | Acknowledgement, then process exit                                                         |
 
 During `checkRepair`, progress messages identify the operation in execution: `Repair: runtime`, `model`, `restore`, `acceleration`, `restoreAcceleration`, `start`, `sample` or `restart` (each with the `Repair: ` prefix). `Repair: model N%` measures bytes read for the model checksum. `Automatic trial: N/T` identifies the active trial among the available candidates. `Automatic: starting` marks the switch to the chosen or fallback worker. Existing download percentage and ETA frames remain available. Only the response supplies final component findings.
@@ -181,6 +181,15 @@ Base64 transport. A PP-OCRv6 frame header looks like this:
 ```json
 {"id":7,"api":1,"method":"ocrRecognizeBgra","payloadBytes":3686400,"params":{"engine":"ppOcrV6","maxThreads":2,"width":1280,"height":720,"stride":5120,"timeoutMs":3000}}
 ```
+
+When `hello` advertises `ocrSubtitleArea`, a client can send `subtitleArea`
+(an unsigned 64-bit integer) on x64 embedded CPU subtitle reads. Use a fresh
+ID for each area, session, language or reader change and after moving an area.
+Omit it for scans. Core keeps up to six recent detections in memory and
+clears them on reader initialization. A change in dimensions forces detection.
+For one or two confident white lines, Core checks the entire strip for changes
+and can reuse boxes and detection scores for up to three more reads within
+one second. Recognition and its scores always come from the current frame.
 
 Core validates `ocrRecognizeBgra` parameters before it reads the body. Because
 an invalid header leaves the body boundary unknown, Core does not reply with

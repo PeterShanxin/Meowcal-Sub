@@ -6,7 +6,7 @@ use crate::capture_target::{CaptureMonitor, CaptureSelection, StartAreas, Target
 use crate::display_session;
 use crate::pipeline_session::PipelineClock;
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::future::Future;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -130,21 +130,6 @@ impl Preparation {
         }
     }
 
-    fn face(&self) -> Option<(&'static str, Value)> {
-        match self {
-            Self::Warming { id, since, .. } => Some((
-                "overlay-preparing",
-                json!({"requestId": id, "elapsedMs": since.elapsed().as_millis() as u64}),
-            )),
-            Self::Failed { id, message, .. } => Some((
-                "overlay-preparation-failed",
-                json!({"requestId": id, "message": message}),
-            )),
-            Self::Running(session) => Some(("overlay-session-started", json!(session.info()))),
-            _ => None,
-        }
-    }
-
     pub(crate) fn publish_failure(
         &mut self,
         overlay: &impl PreparationOverlay,
@@ -238,7 +223,7 @@ pub async fn prepare_translation(
     prepare(
         &state.session_lifecycle.control,
         &request_id,
-        || state.is_translation_running(),
+        state.running_unless_lost(),
         state.startup_gate.wait_until_ready(),
         async {
             state.session_lifecycle.wait_stopped().await?;
@@ -256,14 +241,14 @@ pub async fn prepare_translation(
 async fn prepare(
     control: &Mutex<Preparation>,
     request_id: &str,
-    running: impl FnOnce() -> bool,
+    running: impl Future<Output = Result<bool, String>>,
     gate: impl Future<Output = Result<(), String>>,
     open: impl Future<Output = Result<(CaptureSelection, DeviceWarmup), String>>,
     hide: impl FnOnce(),
 ) -> Result<(), StartError> {
     {
         let mut pending = control.lock().await;
-        if running() {
+        if running.await? {
             return Err("Translation is already running".to_owned().into());
         }
         pending.reserve(request_id);
@@ -357,7 +342,7 @@ pub(crate) async fn for_capture(
             app,
         );
     }
-    if state.is_translation_running() {
+    if state.running_unless_lost().await? {
         return Err("Translation is already running".to_owned().into());
     }
     state.session_lifecycle.wait_stopped().await?;
@@ -369,26 +354,8 @@ pub(crate) async fn for_capture(
     Ok(selected)
 }
 
-/// Replay the areas and face under the start/stop lock. Capture status and interruption can arrive independently.
-pub(crate) async fn restore(app: AppHandle) {
-    let state = app.state::<AppState>();
-    let pending = state.session_lifecycle.control.lock().await;
-    let Some((event, payload)) = pending.face() else {
-        return;
-    };
-    if !super::is_overlay_visible(&app) {
-        return;
-    }
-    let interrupted = matches!(&*pending, Preparation::Running(session) if !state.pipeline_clock.is_session_current(session.session_id));
-    let areas = crate::sync_utils::lock_or_recover(&state.areas).snapshot();
-    let snapshot = json!({
-        "event": event, "payload": payload,
-        "areas": areas, "interrupted": interrupted,
-    });
-    if let Err(error) = app.emit_to("overlay", "overlay-restored", snapshot) {
-        warn!(%error, "Could not restore overlay state");
-    }
-}
+mod replay;
+pub(crate) use replay::restore;
 
 #[cfg(test)]
 #[path = "preparation_tests.rs"]

@@ -132,6 +132,13 @@ export async function installFromHome(
   const session = owner.current();
   const source =
     (session.running && session.readerSession?.sourceLanguage) || session.settings.sourceLanguage;
+  const repaired =
+    session.startFailure?.source === source &&
+    (pack ? ["packMissing", "packCorrupt"] : ["windowsLanguageMissing"]).includes(
+      session.startFailure.message,
+    )
+      ? { startFailure: undefined }
+      : {};
   owner.publish({
     busy: "saving",
     error: null,
@@ -141,7 +148,7 @@ export async function installFromHome(
   try {
     if (pack) {
       await installSourcePack(source);
-      owner.publish({ busy: "idle", notice: "OCR check complete" });
+      owner.publish({ busy: "idle", notice: "OCR check complete", ...repaired });
       return;
     }
     const { languages, failure } = await installRecognitionLanguage(source);
@@ -150,6 +157,7 @@ export async function installFromHome(
       busy: "idle",
       ocrLanguages: languages,
       recognitionInstall: failure,
+      ...(!failure && repaired),
       notice: failure ? null : "{language} recognition installed.",
       noticeParameters: { language: languageLabel(source) },
     });

@@ -57,3 +57,29 @@
   flex: none;
   margin-top: 3px;
 }
+
+.model-terms-short h2 {
+  margin: 12px 0 6px;
+  color: var(--text-1);
+  font-size: var(--type-caption);
+  font-weight: 600;
+}
+
+.model-terms-short dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.model-terms-short dt {
+  color: var(--text-1);
+}
+
+.model-terms-short dd {
+  margin: 0;
+}
+
+.model-terms pre strong {
+  color: var(--text-1);
+}

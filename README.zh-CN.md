@@ -44,16 +44,16 @@
 - **GitHub 安装版：更新最先到。** 想第一时间用新版，选下方对应的 x64 或 ARM64 安装包。
 - **便携版：解压即用。** 不用安装，下载下面对应的 ZIP 就能运行。
 
-**公开测试版 · v0.18.2** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.18.2)。
+**公开测试版 · v0.19.0** — [更新说明与全部安装文件](https://github.com/PeterShanxin/Meowcal-Sub/releases/tag/v0.19.0)。
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.2/Meowcal.Sub_0.18.2_x64-setup.exe)** |
-| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.2/Meowcal.Sub_0.18.2_arm64-setup.exe)** |
+| Intel / AMD Windows 电脑 | **[下载 x64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.19.0/Meowcal.Sub_0.19.0_x64-setup.exe)** |
+| 骁龙或其他 Windows on ARM 电脑 | **[下载 ARM64（.exe）](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.19.0/Meowcal.Sub_0.19.0_arm64-setup.exe)** |
 
-便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.2/Meowcal.Sub_0.18.2_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.18.2/Meowcal.Sub_0.18.2_arm64-portable.zip).
+便携 ZIP（解压即用）：[x64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.19.0/Meowcal.Sub_0.19.0_x64-portable.zip) · [ARM64](https://github.com/PeterShanxin/Meowcal-Sub/releases/download/v0.19.0/Meowcal.Sub_0.19.0_arm64-portable.zip).
 
-国内镜像：安装包 [x64](https://dl.shanxin.dev/meowcal-sub/v0.18.2/Meowcal.Sub_0.18.2_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.18.2/Meowcal.Sub_0.18.2_arm64-setup.exe)，便携版 [x64](https://dl.shanxin.dev/meowcal-sub/v0.18.2/Meowcal.Sub_0.18.2_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.18.2/Meowcal.Sub_0.18.2_arm64-portable.zip)，[`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.18.2/SHA256SUMS.txt)。和 GitHub 上是同一批签名文件，GitHub 打不开或很慢时用它。
+国内镜像：安装包 [x64](https://dl.shanxin.dev/meowcal-sub/v0.19.0/Meowcal.Sub_0.19.0_x64-setup.exe) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.19.0/Meowcal.Sub_0.19.0_arm64-setup.exe)，便携版 [x64](https://dl.shanxin.dev/meowcal-sub/v0.19.0/Meowcal.Sub_0.19.0_x64-portable.zip) · [ARM64](https://dl.shanxin.dev/meowcal-sub/v0.19.0/Meowcal.Sub_0.19.0_arm64-portable.zip)，[`SHA256SUMS.txt`](https://dl.shanxin.dev/meowcal-sub/v0.19.0/SHA256SUMS.txt)。和 GitHub 上是同一批签名文件，GitHub 打不开或很慢时用它。
 
 MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 更新版本请看[最新应用发布页](https://github.com/PeterShanxin/Meowcal-Sub/releases/latest)。
@@ -116,7 +116,7 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 
 新版 Core 接入后，Automatic 会在符合条件的本地后端上各翻译两条短字幕。受支持的骁龙电脑首次开始翻译时可选择下载加速组件。设置中可以查看测量结果或重新校准。
 
-**自动模式会测试这台电脑可用的翻译硬件。** Windows x64 可以使用兼容的 Vulkan 显卡；受支持的骁龙电脑也可以使用可选的 NPU 组件。想用 CPU，可以在「设置 → 翻译 → 配置 → 兼容」切换。
+**自动模式会测试这台电脑可用的翻译硬件。** Windows x64 可以使用兼容的 Vulkan 显卡；受支持的骁龙电脑也可以使用可选的 NPU 组件。想用 CPU，可以在「设置 → 翻译 → 运行方案 → 兼容」切换。
 [兼容性说明 →](docs/USAGE.zh-CN.md#不同架构的-gpu-支持有何区别)
 
 **尚未发布 · 36 种译文语言。** 译文可选简体中文、繁体中文、日语、韩语、英语、西班牙语、法语、德语、阿拉伯语、孟加拉语、缅甸语、粤语、捷克语、荷兰语、菲律宾语、古吉拉特语、希伯来语、印地语、印度尼西亚语、意大利语、高棉语、马来语、马拉地语、波斯语、波兰语、葡萄牙语、俄语、泰米尔语、泰卢固语、泰语、藏语、土耳其语、乌克兰语、乌尔都语、维吾尔语或越南语。翻译质量因语言组合而异。哈萨克语和蒙古语可以选作原字幕。由于 HY-MT 还不能稳定地用西里尔字母输出这两种语言，暂不提供相应的译文选项。
@@ -135,7 +135,7 @@ MSI 安装包和 `SHA256SUMS.txt` 校验文件也在该发布页。
 
 **使用统计默认关闭。** 从 v0.16.1 起，安装版和便携版会在你主动同意后发送摘要，微软商店版暂不分享。在「设置 → 隐私」中点「统计详情」，可以查看统计项目并预览待发送的摘要。这些计数能帮助我们决定先改进哪些语言和识别器、先修复哪些问题。
 
-- **哪些会话计入统计。** 只统计最近一次开启分享后新开始并已完成的翻译会话。在 v0.18.2 及更早版本中，关闭日志后的会话不计入。下一版本起也会计入，但只留在内存里：应用不保存会话记录，关闭应用后，还没发送的计数就会丢弃。应用启动时会删除超过七天的会话记录。
+- **哪些会话计入统计。** 只统计最近一次开启分享后新开始并已完成的翻译会话。在 v0.18.2 及更早版本中，关闭日志后的会话不计入。从 v0.19.0 起也会计入，但只留在内存里：应用不保存会话记录，关闭应用后，还没发送的计数就会丢弃。应用启动时会删除超过七天的会话记录。
 - **发送什么。** 每 24 小时最多发送一次。摘要按应用版本、处理器架构、语言组合、识别方案及其选择方式、实际使用的识别器、翻译硬件、首次切换识别器的原因和耗时区间汇总次数。另有[六类问题](docs/USAGE.zh-CN.md#使用统计)，每类在一次会话中最多计一次。摘要不含字幕原文、译文、截图、日志、个人信息、设备或安装标识。
 - **服务端保留什么。** 每份摘要都带有格式版本和随机编号。服务端用 IP 地址限制请求频率，不保存 IP 地址，统计后会丢弃摘要正文。为避免重试时重复计数，随机编号保留八天。每日汇总数据保留 13 个月。
 - **如何停止分享。** 在「设置 → 隐私」中关闭分享，就能取消待发送的摘要。本机记录在过期前仍可用于反馈。服务端已收到的计数无法撤回。再次开启分享也不会补发以前的记录。

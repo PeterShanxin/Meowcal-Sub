@@ -74,16 +74,17 @@ impl OwnWindows {
         }
     }
 
+    /// Whether one of the windows is placed over a point, in front or not.
+    pub(crate) fn covers(&self, x: f32, y: f32) -> bool {
+        self.windows
+            .iter()
+            .any(|(_, place)| crate::capture_scan::holds(place, x, y))
+    }
+
     /// Whether the screen shows one of the windows, or the taskbar, at a
     /// point given in the monitor's logical pixels. A window behind a video
     /// shows the video, and so does the taskbar behind a full-screen one.
     pub(crate) fn shows(&self, x: f32, y: f32) -> bool {
-        let inside = |place: &crate::config::CaptureRegion| {
-            x >= place.x as f32
-                && x <= (place.x + place.width) as f32
-                && y >= place.y as f32
-                && y <= (place.y + place.height) as f32
-        };
         let point = (
             self.origin.0 + (f64::from(x) * self.scale).round() as i32,
             self.origin.1 + (f64::from(y) * self.scale).round() as i32,
@@ -94,7 +95,7 @@ impl OwnWindows {
         if top.is_some_and(is_taskbar) {
             return true;
         }
-        if !self.windows.iter().any(|(_, place)| inside(place)) {
+        if !self.covers(x, y) {
             return false;
         }
         match top {

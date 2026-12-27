@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { subtitleCatalog } from "../subtitle-catalog";
 import { defaultSettings } from "../../src/ui/settings-defaults";
 
 test("settings edits wait for the saved profile and recover from a failed read", async ({
@@ -30,13 +31,23 @@ test("settings edits wait for the saved profile and recover from a failed read",
   await page.route("**/api/engine/{status,refresh}", (route) =>
     route.fulfill({ json: { phase: "ready" } }),
   );
+  await page.route("**/api/subtitle-languages", (route) =>
+    route.fulfill({ json: subtitleCatalog }),
+  );
   await page.goto("/");
   const source = page.getByRole("button", { name: /^Original subtitles/ });
   await expect(source).toBeDisabled();
+  await expect.soft(source).toHaveAccessibleDescription("Loading settings…");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect
+    .soft(page.getByRole("combobox", { name: "App language" }))
+    .toHaveAccessibleDescription("Loading settings…");
   await page.getByRole("button", { name: "Translation", exact: true }).click();
   const edit = page.getByRole("switch", { name: /^Translate any text/ });
   await expect(edit).toBeDisabled();
+  await expect
+    .soft(page.locator(".settings-pane > fieldset"))
+    .toHaveAccessibleDescription("Loading settings…");
   release();
   await expect(page.getByRole("alert")).toContainText("Couldn’t load settings");
   await page.getByRole("button", { name: "Subtitle style", exact: true }).click();

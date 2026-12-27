@@ -174,9 +174,9 @@ export default {
               "Translation inference",
               "The floating overlay",
               {
-                summary: "Session records (unreleased)",
+                summary: "Session records",
                 details: [
-                  "The app deletes records older than seven days at startup. Only completed sessions started after your latest opt-in count toward usage statistics. In v0.18.2 and earlier, sessions with logging off do not count. In the next release they count from memory only: the app saves no session record and discards unsent counts when you close it.",
+                  "The app deletes records older than seven days at startup. Only completed sessions started after your latest opt-in count toward usage statistics. In v0.18.2 and earlier, sessions with logging off do not count. From v0.19.0 they count from memory only: the app saves no session record and discards unsent counts when you close it.",
                 ],
               },
             ],

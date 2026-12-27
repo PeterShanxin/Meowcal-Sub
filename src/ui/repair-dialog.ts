@@ -2,6 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { t } from "../i18n";
 import { requestAutomaticProfile, type AutomaticStatus } from "./automatic-profile";
+import { appFilesButton } from "./app-files";
 import type { UiSnapshot } from "./contracts";
 import {
   initialRepairProgress,
@@ -120,7 +121,12 @@ export class RepairDialog extends LitElement {
           ?.filter((pack) => ["needsDownload", "failed"].includes(pack.state))
           .map((pack) => pack.id),
       );
-      this.dispatchEvent(new CustomEvent("repair-complete", { detail: damaged }));
+      const success =
+        !damaged.size &&
+        [report.translation, report.recognition].every((row) =>
+          ["healthy", "restored"].includes(row.state),
+        );
+      this.dispatchEvent(new CustomEvent("repair-complete", { detail: { damaged, success } }));
     } catch (error) {
       const detail = errorMessage(error);
       if (detail === "TRANSLATION_ACTIVE")
@@ -156,7 +162,11 @@ export class RepairDialog extends LitElement {
 
   /** The next step after a failure that this check could not repair. */
   private nextStep(needsDownload: boolean): RepairStep | null {
-    const context = { downloading: this.downloadAttempted, needsDownload };
+    const context = {
+      downloading: this.downloadAttempted,
+      needsDownload,
+      store: this.snapshot.storeManaged,
+    };
     if (this.stopped) return repairStep([{ detail: this.stopped }], context);
     const { translation, recognition, acceleration, recognitionPacks = [] } = this.report ?? {};
     const failures = [
@@ -292,6 +302,10 @@ export class RepairDialog extends LitElement {
                   ${t("Set up translation")}
                 </button>`
               : nothing
+          }
+          ${
+            appFilesButton(step?.open, () => (this.error = t("Could not open the link."))) ??
+            nothing
           }
           ${needsDownload || retryDownload ? html`<button type="button" class="primary-button compact" ?disabled=${this.working} @click=${() => this.check(true)}>${t(retryDownload ? "Retry download" : "Download needed files")}</button>` : nothing}
           ${report?.recognition.state === "needsLanguage" ? html`<button type="button" class="secondary-button" ?disabled=${this.working} @click=${this.installLanguage}>${t("Install recognition language")}</button>` : nothing}

@@ -60,6 +60,7 @@ pub(super) async fn make_ready_legacy_http(config: LocalEngineConfig) -> EngineS
     if !cli_available || !service_running || models.is_empty() {
         let phase = backend.phase();
         return EngineStatusSnapshot {
+            acceleration: None,
             cli_available,
             service_running,
             service_url,
@@ -127,6 +128,7 @@ pub(super) async fn make_ready_legacy_http(config: LocalEngineConfig) -> EngineS
     }
 
     EngineStatusSnapshot {
+        acceleration: None,
         cli_available,
         service_running,
         service_url,

@@ -2,14 +2,16 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { t } from "../i18n";
 import { LocaleController } from "../i18n/lit-controller";
-import { feedbackIssueUrl, type FeedbackPreview, type PreviewResult } from "./feedback-model";
+import { feedbackIssueUrl, type PreviewResult } from "./feedback-model";
 import { icon } from "./icons";
 import { showModalFrom } from "./motion";
-import { FeedbackDraft } from "./feedback-draft";
+import { FeedbackForm, renderOutcome } from "./feedback-form";
 import { removeImageReference } from "./feedback-references";
-import { renderEditor } from "./feedback-editor";
+import { invalidField, renderEditor, reportInvalid } from "./feedback-editor";
 import { renderAttachments } from "./feedback-attachments";
-import { feedbackErrors, isFeedbackImage, pickAttachment } from "./feedback-files";
+import { feedbackError } from "./feedback-errors";
+import { isFeedbackImage, pickAttachment } from "./feedback-files";
+import { FeedbackPosting } from "./feedback-posting";
 import { renderConfirm, renderPaneSwitch, renderPreview, renderReceipt } from "./feedback-review";
 import "./feedback-history";
 import type { FeedbackHistory } from "./feedback-history";
@@ -17,17 +19,14 @@ import type { FeedbackHistory } from "./feedback-history";
 @customElement("meowcal-feedback")
 export class FeedbackDialog extends LitElement {
   @property({ attribute: false }) logLevel = "basic";
-  @state() private draft = new FeedbackDraft(null);
-  @state() private preview: FeedbackPreview | null = null;
+  @state() private form = this.newForm(null);
   @state() private loading = false;
   @state() private busy = false;
-  @state() private sending = false;
-  @state() private issue = 0;
-  @state() private savedToHistory = false;
   @state() private copied = false;
   @state() private message = "";
   @state() private pane = "write";
-  @state() private confirming = false;
+  /** Closed forms whose reports have ended, until the reporter has seen how. */
+  private outcomes: FeedbackForm[] = [];
   private pending = 0;
   private fileQueue = Promise.resolve();
 
@@ -38,6 +37,29 @@ export class FeedbackDialog extends LitElement {
   protected createRenderRoot() {
     return this;
   }
+  protected willUpdate() {
+    // Closing returns the focus, which removing an open dialog does not.
+    if (!this.posting.confirming) this.confirmDialog?.close();
+  }
+  private newForm(code: string | null): FeedbackForm {
+    const form = new FeedbackForm(
+      code,
+      new FeedbackPosting(this, (target) => {
+        // A closed form must not take the focus.
+        if (form !== this.form || form.away) return;
+        const buttons = this.confirmDialog?.querySelectorAll<HTMLElement>("footer button") ?? [];
+        if (target === "receipt") this.querySelector<HTMLElement>(".feedback-receipt")?.focus();
+        else [...buttons].at(target === "leave" ? 0 : -1)?.focus();
+      }),
+    );
+    return form;
+  }
+  private get draft() {
+    return this.form.draft;
+  }
+  private get posting() {
+    return this.form.posting;
+  }
   private get dialog() {
     return this.querySelector<HTMLDialogElement>(".feedback-dialog")!;
   }
@@ -45,64 +67,108 @@ export class FeedbackDialog extends LitElement {
     return this.querySelector<HTMLDialogElement>(".feedback-confirm");
   }
   private get issueUrl() {
-    return feedbackIssueUrl(this.issue);
+    return feedbackIssueUrl(this.posting.receipt?.issueNumber ?? 0);
   }
 
   async open(code: string | null, preview: PreviewResult) {
+    const form = this.newForm(code);
+    this.loading = true;
+    if (!(await this.show(form))) return;
+    const result = await preview;
+    if (form !== this.form) return;
+    form.preview = result;
+    // The record is kept until the reporter clears it.
+    form.draft.selected = new Set(
+      result?.materials.filter((item) => item.kind === "runtime").map((item) => item.id),
+    );
+    this.loading = false;
+  }
+  private async show(form: FeedbackForm) {
     const origin = document.activeElement;
-    this.draft.dispose();
-    const draft = (this.draft = new FeedbackDraft(code));
+    if (form !== this.form) this.release();
+    this.form = form;
     this.message = "";
     this.pane = "write";
-    this.issue = 0;
-    this.savedToHistory = false;
-    this.copied = false;
-    this.sending = this.busy = this.confirming = false;
+    this.copied = this.busy = false;
     this.pending = 0;
     this.fileQueue = Promise.resolve();
-    this.preview = null;
-    this.loading = true;
     await this.updateComplete;
-    if (draft !== this.draft) return;
+    if (form !== this.form) return false;
     if (!this.dialog.open) showModalFrom(this.dialog, origin);
-    const result = await preview;
-    if (draft === this.draft) {
-      this.preview = result;
-      // The record is kept until the reporter clears it.
-      draft.selected = new Set(
-        result?.materials.filter((item) => item.kind === "runtime").map((item) => item.id),
-      );
-      this.loading = false;
+    return true;
+  }
+  /** How a report ended after its form was closed. The app shows it with its other messages. */
+  renderOutcome() {
+    const [form] = this.outcomes;
+    if (!form) return nothing;
+    const settle = (type: string) => {
+      this.outcomes.shift();
+      this.dispatchEvent(new Event(type));
+    };
+    const view = () => {
+      settle("feedback-resumed");
+      void this.resume(form);
+    };
+    const dismiss = () => {
+      settle("feedback-outcome");
+      form.draft.dispose();
+    };
+    return renderOutcome(form, view, dismiss);
+  }
+  /** Open the form as it was, with its receipt or the reason why it was not posted. */
+  private async resume(form: FeedbackForm) {
+    this.loading = false;
+    if ((await this.show(form)) && this.posting.confirming)
+      showModalFrom(this.confirmDialog!, null);
+  }
+  private async post() {
+    const { form } = this;
+    await form.posting.post();
+    if (!form.away) return;
+    form.away = false;
+    this.outcomes.push(form);
+    this.dispatchEvent(new Event("feedback-outcome"));
+  }
+  /** Leave the confirmation. A report on its way goes on in the background without the form. */
+  private leaveConfirm() {
+    if (!this.dialog.open) return;
+    if (!this.posting.sending) {
+      this.posting.cancel();
+      return;
     }
+    this.form.away = true;
+    this.confirmDialog?.close();
+    this.dialog.close();
   }
   /** The draft stays rendered until the close transition ends so the fading panel keeps its layout. */
   private async clearAfterClose() {
-    const draft = this.draft;
-    const dialog = this.dialog;
+    const { form, dialog } = this;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished));
-    if (draft === this.draft && !dialog.open) this.clear();
+    if (form === this.form && !dialog.open) this.clear();
   }
   private clear() {
     this.querySelector<FeedbackHistory>("meowcal-feedback-history")?.dismiss();
-    this.draft.dispose();
-    this.draft = new FeedbackDraft(null);
-    this.preview = null;
-    this.confirming = false;
+    this.release();
+    this.form = this.newForm(null);
     this.dispatchEvent(new Event("feedback-closed"));
   }
+  /** Content that is not on its way is gone once its form closes. */
+  private release() {
+    if (!this.form.away && !this.outcomes.includes(this.form)) this.form.draft.dispose();
+  }
   private edited() {
-    this.draft.requestId = crypto.randomUUID();
     this.message = "";
     this.requestUpdate();
   }
   private error(e: unknown) {
-    this.message =
-      feedbackErrors[e instanceof Error ? e.message : String(e)] ??
-      "Feedback could not be sent. Your draft is still here.";
+    this.message = feedbackError(e);
+  }
+  private get locked() {
+    return !!this.posting.receipt || this.posting.sending;
   }
   private changeFiles(action: () => Promise<void>) {
-    if (this.issue || this.confirming || this.sending) return Promise.resolve();
+    if (this.locked || this.posting.confirming) return Promise.resolve();
     const draft = this.draft;
     this.pending++;
     this.busy = true;
@@ -141,74 +207,28 @@ export class FeedbackDialog extends LitElement {
     if (body && draft === this.draft) input.focus();
   }
   private async review() {
-    if (!this.preview || this.busy || this.issue || this.confirming) return;
+    const { preview } = this.form;
+    if (!preview || this.busy || this.locked || this.posting.confirming) return;
     const d = this.draft;
-    const invalid = !d.type
-      ? "select"
-      : !d.title.trim() || [...d.title.trim()].length > 120 || /\p{Cc}/u.test(d.title)
-        ? 'input[name="issue-title"]'
-        : !d.body.trim() || [...d.body.trim()].length > 10000
-          ? "textarea"
-          : "";
+    const invalid = invalidField(d);
     if (invalid) {
       this.pane = "write";
       await this.updateComplete;
-      const field = this.querySelector<HTMLInputElement>(invalid)!;
-      field.setCustomValidity(
-        invalid === "textarea"
-          ? t(
-              d.body.trim()
-                ? "Use at most 10,000 characters in the body."
-                : "Describe what happened before sending.",
-            )
-          : invalid === "select"
-            ? t("Choose a type")
-            : t("Enter a title of 1–120 characters without control characters."),
-      );
-      field.reportValidity();
+      reportInvalid(this, invalid);
       return;
     }
     try {
-      d.check(this.preview);
+      this.posting.review({
+        report: () => d.report(preview),
+        refuse: (attempt) => d.refuse(attempt),
+      });
     } catch (e) {
       this.error(e);
       return;
     }
     this.message = "";
-    this.confirming = true;
     await this.updateComplete;
     if (this.confirmDialog) showModalFrom(this.confirmDialog, this.querySelector(".feedback-send"));
-  }
-  private cancel() {
-    if (this.sending) return;
-    this.confirmDialog?.close();
-    this.confirming = false;
-    this.message = "";
-  }
-  private async post() {
-    if (!this.preview || !this.confirming || this.sending || this.issue) return;
-    const d = this.draft;
-    this.sending = true;
-    this.message = "";
-    try {
-      const { issueNumber, savedToHistory } = await d.send(this.preview);
-      if (d !== this.draft) return;
-      if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) throw Error("FEEDBACK_PENDING");
-      this.issue = issueNumber;
-      this.savedToHistory = savedToHistory;
-      this.confirmDialog?.close();
-      this.confirming = false;
-      await this.updateComplete;
-      this.querySelector<HTMLElement>(".feedback-receipt")?.focus();
-    } catch (e) {
-      if (d !== this.draft) return;
-      const code = e instanceof Error ? e.message : String(e);
-      if (code === "FEEDBACK_DRAFT_CHANGED" || code === "FEEDBACK_DRAFT_EXPIRED")
-        d.requestId = crypto.randomUUID();
-      this.error(code);
-    } finally {
-      if (d === this.draft) this.sending = false;
-    }
   }
   private async openUrl(url: string) {
     try {
@@ -228,15 +248,16 @@ export class FeedbackDialog extends LitElement {
   private keydown(e: KeyboardEvent) {
     if (e.key === "Enter" && e.ctrlKey) {
       e.preventDefault();
-      if (this.confirming) void this.post();
+      if (this.posting.confirming) void this.post();
       else void this.review();
     }
   }
 
   protected render() {
     const d = this.draft,
-      p = this.preview,
-      locked = !!this.issue || this.sending || this.busy;
+      p = this.form.preview,
+      { receipt, confirming } = this.posting,
+      locked = this.locked || this.busy;
     return html`<dialog
       class="feedback-dialog"
       aria-labelledby="feedback-heading"
@@ -253,9 +274,6 @@ export class FeedbackDialog extends LitElement {
         }
       }}
       @keydown=${this.keydown}
-      @cancel=${(e: Event) => {
-        if (this.sending) e.preventDefault();
-      }}
     >
       <header class="feedback-header">
         <span class="feedback-header-icon">${icon("feedback")}</span>
@@ -265,17 +283,15 @@ export class FeedbackDialog extends LitElement {
           type="button"
           class="toast-dismiss"
           aria-label=${t("Close")}
-          ?disabled=${this.sending}
           @click=${() => this.dialog.close()}
         >
           ${icon("close")}
         </button>
       </header>
       ${
-        this.issue
+        receipt
           ? renderReceipt(
-              this.issue,
-              this.savedToHistory,
+              receipt,
               this.copied,
               () => void this.openUrl(this.issueUrl),
               () => void this.copy(),
@@ -300,7 +316,7 @@ export class FeedbackDialog extends LitElement {
             p
               ? renderAttachments({
                   busy: this.busy,
-                  posted: !!this.issue,
+                  posted: !!receipt,
                   files: d.files,
                   preview: p,
                   type: d.type,
@@ -344,7 +360,7 @@ export class FeedbackDialog extends LitElement {
         )}
       </div>
       <footer class="feedback-footer">
-        ${this.message && !this.confirming ? html`<p role="alert" class="feedback-error-text">${t(this.message)}</p>` : nothing}
+        ${this.message ? html`<p role="alert" class="feedback-error-text">${t(this.message)}</p>` : nothing}
         <div class="feedback-footer-row">
           <label class="feedback-basic"
             ><input
@@ -368,16 +384,15 @@ export class FeedbackDialog extends LitElement {
         </div>
       </footer>
       ${
-        this.confirming
-          ? renderConfirm(
-              d.publicCounts.images,
-              d.publicCounts.files,
-              d.encrypted,
-              this.message,
-              this.sending,
-              () => this.cancel(),
-              () => void this.post(),
-            )
+        confirming
+          ? renderConfirm({
+              ...d.publicCounts,
+              encrypted: d.encrypted,
+              state: this.posting.state,
+              message: this.posting.message,
+              leave: () => this.leaveConfirm(),
+              post: () => void this.post(),
+            })
           : nothing
       }
     </dialog>`;

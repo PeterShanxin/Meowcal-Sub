@@ -69,6 +69,8 @@ impl BandTracker {
         }
 
         let mut banding = Banding::default();
+        let mut staying: Vec<(usize, BandGroup)> = Vec::new();
+        let mut confirmed: Vec<(usize, String)> = Vec::new();
         for (id, tracked) in self.bands.iter_mut().enumerate() {
             if !per_band.iter().any(|(band, _)| *band == id) {
                 tracked.missing();
@@ -77,14 +79,16 @@ impl BandTracker {
         for (band, lines) in per_band {
             let (interval, width) = (self.frame_interval_ms, self.region_width);
             let tracked = &mut self.bands[band];
-            let read = lines.len();
-            let lines = tracked.read(texts, boxes, &lines, at_ms);
-            if lines.len() < read {
+            let read = lines;
+            let lines = tracked.read(texts, boxes, &read, at_ms);
+            if lines.len() < read.len() {
                 banding.dropped.push(DroppedBand {
                     centre_y: tracked.centre_y(),
-                    lines: read - lines.len(),
+                    lines: read.len() - lines.len(),
                     verdict: Verdict::Static,
                 });
+                let standing = read.into_iter().filter(|index| !lines.contains(index));
+                banding.standing.extend(standing);
             }
             if lines.is_empty() {
                 banding.decisions.push(BandDecision {
@@ -115,7 +119,20 @@ impl BandTracker {
                     || tracked.cue.changed,
             });
             let tracked = &self.bands[band];
-            if verdict.is_included() {
+            if tracked.cue.changed {
+                confirmed.push((band, tracked.cue.text().to_owned()));
+            }
+            let standing = verdict == Verdict::Static && tracked.cue.is_standing();
+            if standing {
+                banding.standing.extend(&lines);
+            }
+            if verdict == Verdict::Static && !standing {
+                let group = BandGroup {
+                    centre_y: tracked.centre_y(),
+                    lines,
+                };
+                staying.push((band, group));
+            } else if verdict.is_included() {
                 banding.included.push(BandGroup {
                     centre_y: tracked.centre_y(),
                     lines,
@@ -129,6 +146,32 @@ impl BandTracker {
             }
         }
 
+        for (from, line) in &confirmed {
+            for (band, tracked) in self.bands.iter_mut().enumerate() {
+                if band != *from {
+                    tracked.cue.outlast(line);
+                }
+            }
+        }
+        // A line that stays long is still dialogue. Once another row changes
+        // beside it, what the area says is both. Until then it is on its plate
+        // already, and reading it again would add nothing.
+        let joined = !banding.included.is_empty()
+            || (staying.iter()).any(|(band, _)| self.bands[*band].cue.joined);
+        for (band, group) in staying {
+            if joined {
+                self.bands[band].cue.joined = true;
+                banding.included.push(group);
+            } else {
+                banding.dropped.push(DroppedBand {
+                    centre_y: group.centre_y,
+                    lines: group.lines.len(),
+                    verdict: Verdict::Static,
+                });
+                banding.staying.push(group);
+            }
+        }
+
         if !ungrouped.is_empty() {
             banding.included.push(BandGroup {
                 centre_y: f32::NAN,
@@ -137,6 +180,9 @@ impl BandTracker {
         }
         banding
             .included
+            .sort_by(|a, b| a.centre_y.total_cmp(&b.centre_y));
+        banding
+            .staying
             .sort_by(|a, b| a.centre_y.total_cmp(&b.centre_y));
         banding
     }

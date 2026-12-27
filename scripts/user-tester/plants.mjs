@@ -19,22 +19,28 @@ export const plants = {
     ],
   },
   "silent-download": {
-    problem: "The download row says Preparing and never shows progress.",
+    problem: "The install says Preparing and its bar never moves.",
     edits: [
       [
+        "src/ui/setup-steps.ts",
+        "overallProgress(view.overall)",
+        'overallProgress({ phase: "runtime", percent: 0 })',
+      ],
+      [
         "src/ui/setup-plan.ts",
-        '  return (item.line && lineText(item.line)) || t("Preparing…");',
-        '  return t("Preparing…");',
+        "if (item.transfer) return transferText",
+        "if (item.transfer && !item.state) return transferText",
       ],
     ],
   },
   "dead-install": {
     problem: "Install looks ready but does nothing until the terms are accepted.",
     edits: [
+      ["src/ui/setup-steps.ts", "const missing = missingAnswer(view);", 'const missing = "";'],
       [
-        "src/ui/setup-steps.ts",
-        "?disabled=${!view.settings || !view.modelTermsAccepted}",
-        "?disabled=${!view.settings}",
+        "src/ui/meowcal-setup.ts",
+        '!this.askFor(".model-consent input")',
+        "this.modelTermsAccepted",
       ],
     ],
   },

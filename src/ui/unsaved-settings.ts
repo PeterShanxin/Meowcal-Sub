@@ -23,6 +23,7 @@ const settingNames: ReadonlyArray<[string, (settings: AppSettings) => unknown]> 
   ["Text recognition", (s) => ({ ...s.translation.ocr, gpuDetection: null })],
   ["Find subtitles automatically", (s) => s.findSubtitles],
   ["Stop finding at this many areas", (s) => s.autoAreaLimit],
+  ["Moved subtitle alerts", (s) => s.suggestNewPlace],
   ["Theme", (s) => s.appearance.theme],
   ["Reduce motion", (s) => s.appearance.reduceMotion],
   ["Automatically check for updates", (s) => s.autoCheckUpdates],

@@ -203,10 +203,10 @@ impl TrackedBand {
             .map(|o| (o.at_ms, o.left, o.right))
             .collect();
         // The row holds its place if all of its text does, or if the dialogue
-        // does once the text standing beside it is left out.
+        // does once the smaller or standing text beside it is left out.
         let dialogue: Vec<Span> = (observations.iter())
             .filter_map(|o| {
-                let spans = (o.parts.iter()).filter(|part| !self.standing.is_standing(part.0));
+                let spans = (o.parts.iter()).filter(|part| !self.standing.is_apart(part.0));
                 spans.fold(None, |span: Option<Span>, (_, left, right)| {
                     let (_, l, r) = span.unwrap_or((o.at_ms, *left, *right));
                     Some((o.at_ms, l.min(*left), r.max(*right)))

@@ -17,6 +17,8 @@ const SNOW = {
 
 // One tile of grain per colour and resolution, shared by every bank on the page.
 const tiles = new Map();
+/** Has the grain drawn afresh, after the browser has wiped its canvases. */
+export const refreshGrain = () => tiles.clear();
 function grain(pen, colour, ratio) {
   const key = colour + ratio;
   if (!tiles.has(key)) {

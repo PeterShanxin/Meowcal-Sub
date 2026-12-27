@@ -10,38 +10,26 @@ export function anchorTop(surface, size) {
     maxWidth: `${left + size.width}px`,
     maxHeight: `${20 + size.height}px`,
   });
-  return true;
 }
 
-// Places the island beside a subtitle area, clear of the subtitle plates and
-// of the other areas: an island drawn over an area would be read as its subtitle.
-export function anchor(surface, region, size) {
-  const viewport = { width: innerWidth, height: innerHeight };
-  const place = (bounds) => window.OverlayGeometry.resolveToolbarPlacement(bounds, viewport, size);
-  let position = place(region);
-  let bounds = region;
-  for (const taken of document.querySelectorAll(".subtitle-container.visible, .capture-frame")) {
-    if (!position) break;
-    const rect = taken.getBoundingClientRect();
-    if (
-      position.left < rect.right &&
-      position.left + size.width > rect.left &&
-      position.top < rect.bottom &&
-      position.top + size.height > rect.top
-    ) {
-      const x = Math.min(rect.x, bounds.x),
-        y = Math.min(rect.y, bounds.y);
-      bounds = {
-        x,
-        y,
-        width: Math.max(rect.right, bounds.x + bounds.width) - x,
-        height: Math.max(rect.bottom, bounds.y + bounds.height) - y,
-      };
-      position = place(bounds) ?? position;
-    }
+export function anchor(surface, region, size, areas, panel) {
+  // The frame can still be animating from its previous area.
+  const frames = Array.from(document.querySelectorAll(".capture-frame"), (frame) =>
+    areas.region(Number(frame.dataset.area)),
+  ).filter(Boolean);
+  const plates = Array.from(document.querySelectorAll(".subtitle-container.visible"));
+  const { left, top, maxHeight } = window.OverlayGeometry.resolveIslandPlacement(
+    region,
+    { width: innerWidth, height: innerHeight },
+    size,
+    frames,
+    plates.map((plate) => plate.getBoundingClientRect()),
+    plates.map((plate) => plate.querySelector(".plate-card").getBoundingClientRect()),
+  );
+  if (maxHeight && panel) {
+    panel.style.maxHeight = `${maxHeight}px`;
+    size.height = panel.offsetHeight;
   }
-  if (!position) return false;
-  const { left, top } = position;
   // Grow away from the capture on side and below-frame fallbacks, including spring overshoot.
   const growRight = left >= region.x + region.width;
   const growDown = top >= region.y + region.height;
@@ -53,5 +41,4 @@ export function anchor(surface, region, size) {
     maxWidth: `${growRight ? innerWidth - left : left + size.width}px`,
     maxHeight: `${growDown ? innerHeight - top : top + size.height}px`,
   });
-  return true;
 }

@@ -59,15 +59,30 @@
 .setup-sample {
   display: grid;
   gap: 2px;
+  margin: 0;
   padding: 10px 14px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
 
-.setup-sample small {
+/* What to do next is the news of the last step. */
+.finish-mark ~ .wizard-lead {
+  color: var(--text-1);
+}
+
+.setup-sample figcaption {
   color: var(--text-3);
   font-size: var(--type-label);
+}
+
+.setup-sample p {
+  color: var(--text-2);
+}
+
+.setup-sample strong {
+  color: var(--text-1);
+  font-weight: 600;
 }
 
 .finish-mark {
@@ -173,20 +188,25 @@
   flex: 1;
 }
 
+/* An item keeps its height when it has nothing to say for a while. */
+.setup-item:where([data-state]) {
+  min-height: 56px;
+}
+
 .setup-item:where(:not([data-state])) {
   min-height: 36px;
   padding-block: 6px;
 }
 
-.setup-built-in summary {
+.setup-more summary {
   cursor: pointer;
 }
 
-.setup-built-in details[open] .setup-item-mark {
+.setup-more details[open] .setup-item-mark {
   transform: rotate(90deg);
 }
 
-.setup-built-in p {
+.setup-more p {
   padding: 0 12px 10px 38px;
   word-break: keep-all;
   color: var(--text-2);
@@ -284,54 +304,6 @@
   gap: 4px;
 }
 
-.setup-progress {
-  width: 100%;
-  height: 4px;
-  margin-top: 4px;
-  appearance: none;
-  overflow: hidden;
-  background: var(--step-dot);
-  border: 0;
-  border-radius: 2px;
-}
-
-.setup-progress::-webkit-progress-bar {
-  background: var(--step-dot);
-}
-
-.setup-progress::-webkit-progress-value {
-  background: var(--accent);
-  border-radius: 2px;
-  transition: width var(--motion-fast) ease;
-}
-
-.setup-progress:indeterminate {
-  background: linear-gradient(90deg, transparent 10%, var(--accent) 50%, transparent 90%) no-repeat
-    var(--step-dot);
-  background-size: 40% 100%;
-  animation: setup-scan 1.4s ease-in-out infinite alternate;
-}
-
-.setup-progress:indeterminate::-webkit-progress-bar {
-  background: transparent;
-}
-
-@keyframes setup-scan {
-  from {
-    background-position: 0% 0;
-  }
-  to {
-    background-position: 100% 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .setup-progress:indeterminate {
-    animation: none;
-    background-position: 50% 0;
-  }
-}
-
 .setup-languages meowcal-language-pair {
   width: 100%;
 }
@@ -342,16 +314,24 @@
 }
 
 @media (max-width: 670px) {
-  .wizard-content:has(.setup-built-in) {
+  .wizard-content:has(.setup-more) {
     padding-inline: 16px;
   }
 }
 
-/* At the minimum window height, every item and the model terms consent stay above the fold. */
+/* At the minimum window height, an item puts its name and detail on one line, so
+   that every item and the model terms consent stay above the fold. */
 @media (max-height: 470px) {
   .setup-item {
-    min-height: 0;
+    min-height: 34px;
     padding-block: 5px;
+  }
+
+  .setup-item .setup-item-text {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 12px;
+    align-items: baseline;
   }
 
   .setup-readers li {

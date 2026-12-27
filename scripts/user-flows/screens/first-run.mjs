@@ -112,7 +112,7 @@ const installed = (c, answers = {}) => ({
 
 async function atReady(c) {
   const app = await installing(c, { answers: installed(c) });
-  await app.sees("Ready to watch");
+  await app.sees("Setup is done");
   await app.page.locator(".usage-panel").waitFor();
   return app;
 }

@@ -23,7 +23,12 @@ Compare the previous **public app release tag** against the exact candidate, not
   `scripts/store-release-assets.mjs` builds the Store text from the Highlights
   bullets and then the Fixes bullets, in order, stopping at the first bullet
   that would pass 1500 characters; put the most important first. The Store text
-  is plain, so the tooling drops each highlight's leading icon and every `**`.
+  is plain. Before counting characters, the tooling removes each highlight's
+  leading icon, all `**` markers and trailing issue and pull request links.
+- Chinese Store listings take their text from `docs/releases/v<version>.zh-CN.md`,
+  with the same number of entries as the English text. Its sections are
+  `## ✨ 亮点` and `## 修复与改进`, and each lists the same changes in the same
+  order as the English file. Store sync stops if the counts differ.
 - Store sync requires the published release body to equal the file at the tagged
   commit. Finish the notes before `release.yml` runs. Post-publication editorial
   corrections follow the process below.

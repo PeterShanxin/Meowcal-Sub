@@ -158,10 +158,14 @@ export const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(1);
 /** "5.2 of 11.9 MB · About 12 sec left" while the size and percentage are known. */
 export function transferText(size: number, transfer: PackTransfer) {
   if (transfer.percent === undefined) return t("Starting download…");
-  const text = t("{done} of {total} MB", {
-    done: megabytes((size * transfer.percent) / 100),
-    total: megabytes(size),
-  });
+  const text = transfer.file
+    ? t("File {part} of {total}: {percent}%", { ...transfer.file })
+    : size
+      ? t("{done} of {total} MB", {
+          done: megabytes(transfer.bytes ?? (size * transfer.percent) / 100),
+          total: megabytes(size),
+        })
+      : `${transfer.percent}%`;
   return withEstimate(text, transfer.etaSeconds ?? 0);
 }
 

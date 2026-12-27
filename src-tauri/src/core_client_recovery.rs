@@ -1,8 +1,17 @@
 use super::{call, CoreStatus, TRANSLATION};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
+use tokio::sync::watch;
+
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum RecoveryStatus {
+    EngineRecovering,
+    Ready,
+    EngineRecoveryFailed,
+}
 
 /// How long a translation session waits before restarting a failed engine,
 /// by consecutive failure; the last wait repeats. A machine too busy for the
@@ -27,6 +36,7 @@ struct Flight {
 }
 
 struct RecoveryState {
+    status: watch::Sender<RecoveryStatus>,
     active: Mutex<Option<Flight>>,
     stopped: AtomicBool,
     failed: AtomicBool,
@@ -34,8 +44,9 @@ struct RecoveryState {
     cpu_locked: AtomicBool,
 }
 impl RecoveryState {
-    const fn new() -> Self {
+    fn new() -> Self {
         Self {
+            status: watch::channel(RecoveryStatus::Ready).0,
             active: Mutex::new(None),
             stopped: AtomicBool::new(false),
             failed: AtomicBool::new(false),
@@ -56,6 +67,7 @@ impl RecoveryState {
             cancelled: cancelled.clone(),
             inference,
         });
+        self.status.send_replace(RecoveryStatus::EngineRecovering);
         Some(cancelled)
     }
     fn cancel(&self) {
@@ -101,11 +113,21 @@ impl RecoveryState {
                 .is_some_and(|flight| Arc::ptr_eq(&flight.cancelled, cancelled))
             {
                 *active = None;
+                self.status
+                    .send_replace(if self.failed.load(Ordering::SeqCst) {
+                        RecoveryStatus::EngineRecoveryFailed
+                    } else {
+                        RecoveryStatus::Ready
+                    });
             }
         }
     }
 }
-static STATE: RecoveryState = RecoveryState::new();
+static STATE: LazyLock<RecoveryState> = LazyLock::new(RecoveryState::new);
+
+pub(crate) fn subscribe() -> watch::Receiver<RecoveryStatus> {
+    STATE.status.subscribe()
+}
 
 pub(super) fn stopped() -> bool {
     STATE.stopped.load(Ordering::SeqCst)
@@ -124,6 +146,11 @@ pub fn recovery_failed() -> bool {
 }
 pub(super) fn clear_failure() {
     STATE.record(true, Instant::now());
+    if let Ok(active) = STATE.active.lock() {
+        if active.is_none() {
+            STATE.status.send_replace(RecoveryStatus::Ready);
+        }
+    }
     STATE.stopped.store(false, Ordering::SeqCst);
 }
 pub(super) fn cancel() {
@@ -183,6 +210,40 @@ fn start(method: &'static str, params: Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn overlay_receives_recovery_changes_without_a_cue() {
+        let state = RecoveryState::new();
+        let (stop, stopped) = watch::channel(false);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let task = tokio::spawn(crate::pipeline_status::report_recovery(
+            7,
+            state.status.subscribe(),
+            stopped,
+            move |notice| tx.send(json!(notice)).unwrap(),
+        ));
+        for (ready, outcome) in [(false, "engine_recovery_failed"), (true, "ready")] {
+            let flight = state.begin(false).unwrap();
+            assert_eq!(
+                tokio::time::timeout(Duration::from_secs(2), rx.recv())
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                json!({"sessionId":7,"state":"engine_recovering"})
+            );
+            state.record(ready, Instant::now());
+            state.finish(&flight);
+            assert_eq!(
+                tokio::time::timeout(Duration::from_secs(2), rx.recv())
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                json!({"sessionId":7,"state":outcome})
+            );
+        }
+        stop.send_replace(true);
+        task.await.unwrap();
+    }
+
     #[test]
     fn overlapping_failures_admit_one_recovery_and_cancel_keeps_cpu_policy() {
         let state = Arc::new(RecoveryState::new());

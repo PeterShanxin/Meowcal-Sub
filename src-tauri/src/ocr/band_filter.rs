@@ -22,6 +22,7 @@ pub struct BandFilter {
     started: Instant,
     held_lines: usize,
     confirming: bool,
+    still_there: Option<String>,
 }
 
 impl BandFilter {
@@ -32,6 +33,7 @@ impl BandFilter {
             started: Instant::now(),
             held_lines: 0,
             confirming: false,
+            still_there: None,
         }
     }
 
@@ -49,6 +51,12 @@ impl BandFilter {
 
     pub(crate) fn needs_confirmation(&self) -> bool {
         self.confirming
+    }
+
+    /// The dialogue the last frame still showed, when none of it was new. It is
+    /// in the order it was translated in, without watermarks and signs.
+    pub(crate) fn still_there(&self) -> Option<&str> {
+        self.still_there.as_deref()
     }
 
     /// Why the last frame produced nothing, in the capture loop's own words.
@@ -98,6 +106,7 @@ impl BandFilter {
     ) -> OcrResult {
         self.held_lines = 0;
         self.confirming = false;
+        self.still_there = None;
         if !eligibility.requires_subtitle_shape() {
             self.tracker = None;
             return result;
@@ -130,6 +139,21 @@ impl BandFilter {
             );
         }
 
+        let rest: Vec<usize> = if !banding.staying.is_empty() {
+            (banding.staying.iter())
+                .flat_map(|group| group.lines.iter().copied())
+                .collect()
+        } else if !banding.standing.is_empty() {
+            (0..result.lines.len())
+                .filter(|index| !banding.standing.contains(index))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if !rest.is_empty() {
+            let rest = rest.iter().map(|index| result.lines[*index].clone());
+            self.still_there = Some(OcrResult::new(rest.collect()).text.trim().to_string());
+        }
         self.held_lines = banding.dropped.iter().map(|band| band.lines).sum();
         for band in &banding.dropped {
             if banding.included.is_empty() && band.verdict == super::band_verdict::Verdict::Glimpsed

@@ -411,8 +411,22 @@ async function posting(c, answers, prepare) {
   return app;
 }
 
+/** Seconds that are too many to wait for, so the first answer is the last one. */
+const NO_RETRY = 86_400;
+
 const postFails = (code, prepare) => async (c) =>
   alertShown(await posting(c, { feedback_send: fail(code) }, prepare), ".feedback-confirm");
+
+/** The report is answered after its form closed. */
+const inBackground = (answer) => async (c) => {
+  let closed;
+  const form = new Promise((resolve) => (closed = resolve));
+  const app = await posting(c, { feedback_send: () => form.then(answer) });
+  await app.press("Post in background");
+  closed();
+  await app.page.locator(".toast").waitFor();
+  return app.picture();
+};
 
 async function attachPublic(app) {
   await attach(app, NOTES);
@@ -476,6 +490,8 @@ export const screens = {
   "line-missing": async (c) => {
     const app = await watching(c);
     await lineMissing(app, c, "not_ready");
+    await app.emit("engine-recovery", { sessionId: SESSION.sessionId, state: "engine_recovering" });
+    await islandShows(app, "recovering");
     return onFilm(c, app, NEXT_LINE);
   },
   "engine-stopped": async (c) => onFilm(c, await engineStopped(c), NEXT_LINE),
@@ -621,19 +637,18 @@ export const screens = {
       ),
     ),
   "repair-no-core": async (c) => {
-    const missing = { state: "failed", detail: "CORE_NOT_REGISTERED" };
-    return openDetails(
-      await repair(
-        c,
-        {
-          translation: missing,
-          acceleration: { state: "unchecked" },
-          recognition: missing,
-          recognitionPacks: [],
-        },
-        { answers: NO_CORE },
-      ),
-    );
+    const app = await repair(c, () => PENDING, { answers: NO_CORE });
+    await app.listens("repair-progress");
+    await app.emit("repair-progress", "Repair: program 62%");
+    await app.sees("62%");
+    return app.picture();
+  },
+  "repair-protected": async (c) => {
+    const app = await repair(c, fail("CORE_PROGRAM_READ_ONLY: Access is denied. (os error 5)"), {
+      answers: NO_CORE,
+    });
+    await app.sees("Download Meowcal Sub");
+    return app.picture();
   },
 
   // Trying again
@@ -713,7 +728,10 @@ export const screens = {
   "home-after": async (c) => {
     const app = await startFails(c, `CORE_ENGINE_START_FAILED: ${ENGINE_CLOSED}`);
     await app.emit("translation-exited", { returnHome: true });
-    await app.page.locator(".toast.notice").waitFor();
+    await app.page
+      .locator(".toast.error")
+      .getByRole("button", { name: app.say("Check & Repair") })
+      .waitFor();
     return app.picture();
   },
   "settings-about": async (c) => {
@@ -900,12 +918,14 @@ export const screens = {
     await app.sees("Posting…");
     return app.picture();
   },
-  "send-unconfirmed": postFails("FEEDBACK_OFFLINE"),
+  "send-unconfirmed": postFails({ code: "FEEDBACK_PENDING", retryAfter: NO_RETRY }),
   "send-limited": postFails("FEEDBACK_RATE_LIMITED"),
   "send-expired": postFails("FEEDBACK_DRAFT_EXPIRED", attachPublic),
+  "background-failed": inBackground(fail({ code: "FEEDBACK_OFFLINE", retryAfter: NO_RETRY })),
 
   // After sending
   sent: async (c) => (await sent(c)).picture(),
+  "background-sent": inBackground(() => ({ issueNumber: ISSUE, savedToHistory: true })),
   "history-saved": async (c) =>
     historyList(
       await sent(c, {

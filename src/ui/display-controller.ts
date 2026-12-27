@@ -5,6 +5,7 @@ type DisplayContext = {
   region: CaptureRegion | null;
   lastAreas?: boolean;
   captureBorder?: boolean;
+  settingsRecovery?: UiSnapshot["settingsRecovery"];
 };
 
 export class DisplayController {
@@ -25,6 +26,7 @@ export class DisplayController {
             region: context.region,
             lastAreas: context.lastAreas === true,
             captureBorder: context.captureBorder === true,
+            settingsRecovery: context.settingsRecovery ?? null,
           }
         : {};
     } catch (error) {

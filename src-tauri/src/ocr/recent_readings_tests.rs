@@ -27,6 +27,29 @@ fn directx_needs_a_saved_opt_in_and_a_matching_current_layout() {
 
 const WORKER: (u32, u8) = (31, 2);
 
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn detection_identity_follows_the_area_session_language_and_reader() {
+    let mut first = CaptureOcr::new(&TranslationConfig::default());
+    let mut second = CaptureOcr::new(&TranslationConfig::default());
+    let now = Instant::now();
+    insert(&mut first, &strip(1), now, "one");
+    insert(&mut second, &strip(1), now, "two");
+    let id = first.mode.subtitle_area.unwrap();
+    assert_ne!(Some(id), second.mode.subtitle_area);
+    insert(&mut first, &strip(2), now, "one");
+    assert_eq!(first.mode.subtitle_area, Some(id));
+    assert_eq!(first.mode.reading("ja").subtitle_area, None);
+    first.reset();
+    insert(&mut first, &strip(1), now, "moved");
+    let moved = first.mode.subtitle_area.unwrap();
+    assert_ne!(moved, id);
+    first.lookup(Some((32, 2)), &strip(1), now);
+    assert_ne!(first.mode.subtitle_area, Some(moved));
+    first.lookup(None, &strip(1), now);
+    assert_eq!(first.mode.subtitle_area, None);
+}
+
 fn strip(value: u8) -> CaptureResult {
     CaptureResult::new(vec![value; 8], 2, 1)
 }
@@ -97,4 +120,30 @@ fn evict_oldest_first_and_share_the_two_mib_pixel_budget() {
         assert!(reader.lookup(Some(WORKER), &frame(0), now).is_none());
         assert!(reader.lookup(Some(WORKER), &frame(2), now).is_some());
     }
+}
+
+#[test]
+fn large_subtitles_on_a_paused_film_are_not_read_again_within_a_second() {
+    // A found area around large subtitles on a 2560 x 1440 screen.
+    let (width, height) = (2406, 288);
+    let mut frame = CaptureResult::new(vec![0; 4 * 2406 * 288], width, height);
+    assert!(frame.data.len() > PIXEL_BUDGET);
+    assert!(is_kept(&frame));
+    let mut reader = CaptureOcr::new(&TranslationConfig::default());
+    let now = Instant::now();
+    let at = |ms| now + Duration::from_millis(ms);
+    insert(&mut reader, &frame, now, "subtitle");
+    for ms in [250, 500, 750] {
+        let reading = reader.lookup(Some(WORKER), &frame, at(ms));
+        assert_eq!(reading.unwrap().text, "subtitle");
+    }
+    assert!(reader.lookup(Some(WORKER), &frame, at(1000)).is_none());
+    insert(&mut reader, &frame, at(1000), "subtitle");
+    *frame.data.last_mut().unwrap() = 1;
+    insert(&mut reader, &frame, at(1250), "next");
+    assert_eq!(reader.recent.len(), 1);
+
+    // A whole screen is no subtitle area, and is not kept.
+    let screen = CaptureResult::new(vec![0; 4 * 2560 * 1440], 2560, 1440);
+    assert!(!is_kept(&screen));
 }

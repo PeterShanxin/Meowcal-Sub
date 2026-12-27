@@ -1,5 +1,12 @@
 import { t, messages, getLocale } from "../i18n";
-export type MessageAction = "selectRegion" | "repair" | "reinstallReader";
+export type MessageAction =
+  | "selectRegion"
+  | "repair"
+  | "windowsSettings"
+  | "reinstallReader"
+  | "chooseLanguage"
+  | "retryStart"
+  | "installLanguage";
 
 export interface MessagePresentation {
   text: string;
@@ -157,6 +164,8 @@ export function downloadFailure(message: string): string | undefined {
 }
 
 export function describeError(error: unknown): MessagePresentation {
+  if (error === messages["selector.displayChanged"].en)
+    return { text: t("selector.displayChanged"), action: null };
   const code =
     typeof error === "object" &&
     error &&

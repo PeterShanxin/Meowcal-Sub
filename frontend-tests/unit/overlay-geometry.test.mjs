@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 const {
   frameScaleTokens,
+  resolveIslandPlacement,
   resolveSubtitlePlacement,
   resolveToolbarPlacement,
   subtitleHeightEstimate,
@@ -127,6 +128,57 @@ describe("overlay toolbar placement", () => {
     "keeps controls accessible and clear of small-frame handles for %j",
     (region, expected, screen) => {
       expect(resolveToolbarPlacement(region, screen ?? viewport, size)).toEqual(expected);
+      if (expected) {
+        expect(resolveIslandPlacement(region, screen ?? viewport, size, [], [])).toEqual(expected);
+      }
     },
   );
+});
+
+describe.each([1, 1.25, 1.5, 2])("island on a 1024 × 768 screen at %sx", (scale) => {
+  const width = Math.floor(1024 / scale);
+  const height = Math.floor(768 / scale);
+  const full = { x: 0, y: 0, width, height };
+  const half = { ...full, height: height / 2 };
+  const size = { width: 293, height: 46 };
+  const corner = { left: width - 329, top: 14 };
+  it("keeps a tall panel clear of a pinned plate", () => {
+    const panel = { ...size, height: height - 16 };
+    const plate = { ...full, y: 120, height: height - 120 };
+    expect(resolveIslandPlacement(full, full, panel, [], [plate])).toEqual({
+      left: corner.left,
+      top: 8,
+      maxHeight: 112,
+    });
+  });
+  it.each([
+    ["whole screen", full, [], [], corner],
+    [
+      "bottom strip",
+      { ...full, y: height - 100, height: 100 },
+      [],
+      [],
+      { left: width - 315, top: height - 156 },
+    ],
+    ["full height", { ...full, width: 120 }, [], [], { left: 134, top: 14 }],
+    ["two halves", { ...half, y: height / 2 }, [half], [], { ...corner, top: height / 2 + 14 }],
+    ["pinned translation", full, [], [{ ...full, height: 80 }], { ...corner, top: height - 60 }],
+    [
+      "constrained height",
+      full,
+      [],
+      [{ ...full, y: 51, height: height - 51 }],
+      { ...corner, top: 0 },
+    ],
+    ["tight outside gap", { ...full, y: 46, height: height - 46 }, [], [], { ...corner, top: 0 }],
+    [
+      "plate above the area",
+      { ...full, y: height - 100, height: 100 },
+      [],
+      [{ ...full, y: height - 175, height: 65 }],
+      { left: width - 315, top: height - 231 },
+    ],
+  ])("%s", (_name, area, frames, plates, expected) => {
+    expect(resolveIslandPlacement(area, full, size, frames, plates)).toEqual(expected);
+  });
 });

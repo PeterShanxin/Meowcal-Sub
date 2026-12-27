@@ -3,12 +3,12 @@
 //!
 //! The updater plugin downloads in one request and applies the check's
 //! timeout to the whole transfer, which an installer of over 100 MB cannot
-//! meet on an ordinary connection. These commands take the `Update` that the
-//! plugin's `check` or `check_mirror_update` put in the resource table, fetch
+//! meet on an ordinary connection. These commands take the `Update` that
+//! `check_update` or `check_mirror_update` put in the resource table, fetch
 //! its package with [`transfer::fetch_verified`], and verify the release
 //! signature before anything runs. The frontend owns which source to try next.
 
-mod transfer;
+pub(crate) mod transfer;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -29,6 +29,7 @@ const DOWNLOAD_FAILED: &str = "Could not download the update. Check your connect
 /// `update-controller.ts` matches this text: another try at the same address
 /// cannot work, so it offers a new check.
 const DOWNLOAD_REFUSED: &str = "This update can no longer be downloaded. Check for updates again.";
+const UNVERIFIED: &str = "UPDATE_UNVERIFIED";
 const INSTALL_FAILED: &str = "Could not start the update installer. Try again.";
 
 /// What a failed download left, with the release signature of the package it
@@ -65,11 +66,16 @@ pub fn installed_from_msi() -> bool {
         && tauri::utils::platform::bundle_type() == Some(tauri::utils::config::BundleType::Msi)
 }
 
-fn client(update: &Update) -> reqwest::Result<reqwest::Client> {
-    let mut builder = reqwest::Client::builder()
+/// The limits of every large download the app makes itself.
+pub(crate) fn client_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
-        .read_timeout(READ_TIMEOUT);
+        .read_timeout(READ_TIMEOUT)
+}
+
+fn client(update: &Update) -> reqwest::Result<reqwest::Client> {
+    let mut builder = client_builder();
     if update.no_proxy {
         builder = builder.no_proxy();
     } else if let Some(proxy) = &update.proxy {
@@ -111,8 +117,6 @@ pub async fn download_update(
         .to_owned();
     tracing::info!(%host, version = %update.version, "Downloading the update");
     let mut partial = take_partial(&update.signature);
-    // A package that fails verification is treated like a failed download, so
-    // the frontend can still try the other source.
     let result = transfer::fetch_verified(
         &client,
         &update.download_url,
@@ -133,6 +137,9 @@ pub async fn download_update(
     .await;
     let bytes = result.map_err(|error| {
         tracing::warn!(%host, ?error, "The update download failed");
+        if error == transfer::TransferError::Unverified {
+            return UNVERIFIED.to_owned();
+        }
         *lock_or_recover(&KEPT) = Some((update.signature.clone(), partial));
         match error {
             transfer::TransferError::Refused(_) => DOWNLOAD_REFUSED.to_owned(),
@@ -144,7 +151,8 @@ pub async fn download_update(
 
 /// Run the installer for update `rid` with the package `download_update`
 /// returned. On Windows the installer requires the app to exit, so a success
-/// never returns.
+/// never returns. After a failure the app goes on as it was, and the update can
+/// be tried again.
 #[tauri::command]
 pub async fn install_update(
     webview: Webview,
@@ -167,6 +175,7 @@ pub async fn install_update(
     crate::update_window_state::record(webview.app_handle());
     update.install(&package.0).map_err(|error| {
         tracing::warn!(%error, "The update installer did not start");
+        crate::update_handoff::installer_refused(webview.app_handle());
         INSTALL_FAILED.to_owned()
     })
 }

@@ -40,6 +40,11 @@ const EYES_WIDE = [
   [6, "ffkkffffffkkff"],
 ];
 
+const YAWN = [
+  [7, "ffffffnnffffff"],
+  [8, ".fffffkkfffff."],
+];
+
 const SPRITES = {
   plum: `
 .........t....
@@ -81,6 +86,15 @@ wwffwwwwwwfff.
 .ffffwwwwwffff
 .fwwwfwwfwwwff
 ..www....www..`,
+  lie: `
+.fffffffffffff..
+ffffffffffffffff
+ffwwllllllllllff`,
+  z: `
+llll
+..l.
+.l..
+llll`,
   hat: `
 ...hhhhh...
 ...hhhhh...
@@ -166,25 +180,49 @@ function brush(pen, { tone, site, time }) {
   return { pixel, sprite };
 }
 
-function kitten({ pixel, sprite }, left, top, { time, eyes, startled, pose = "sit", tail = 1 }) {
+// How far the head has come down as the kitten falls asleep, in rows.
+const NOD = [0, 0, 1, 2, 3, 5];
+
+function kitten(
+  { pixel, sprite },
+  left,
+  top,
+  { time, eyes, startled, pose = "sit", tail = 1, sleep = 0, hold },
+) {
   const live = time !== Infinity;
   const blink = live && time % 4.3 > 4.1;
   const swing = live && Math.sin(time * 2.2) > 0;
   const side = tail > 0 ? 13 : 0;
-  for (const [step, y] of [
-    [0, 15],
-    [1, 15],
-    [2, 14],
-    [2, 13],
-    [swing ? 2 : 1, 12],
-  ]) {
-    pixel(left + side + step * tail, top + y, "f");
+  const step = NOD[Math.min(5, Math.floor(sleep * 7))];
+  const lies = step === 5;
+  // Its chin comes to rest on what it holds.
+  const down = lies && hold ? 4 : step;
+  if (lies) sprite(SPRITES.lie, left - (tail > 0 ? 0 : 2), top + 14);
+  else {
+    for (const [out, y] of [
+      [0, 15],
+      [1, 15],
+      [2, 14],
+      [2, 13],
+      [swing ? 2 : 1, 12],
+    ]) {
+      pixel(left + side + out * tail, top + y, "f");
+    }
+    sprite(SPRITES[down ? "sit" : pose], left, top + 9);
   }
-  sprite(SPRITES[pose], left, top + 9);
-  sprite(HEAD, left, top);
-  const mood = startled || eyes === "wide" ? EYES_WIDE : blink || eyes === "shut" ? EYES_SHUT : [];
-  for (const [y, row] of mood)
-    Array.from(row).forEach((letter, x) => pixel(left + x, top + y, letter));
+  if (down) sprite(rows(SPRITES.sit)[0], left, top + 9 + down);
+  hold?.();
+  sprite(HEAD, left, top + down);
+  const shut = blink || eyes === "shut" || sleep > 0.05;
+  const mood = startled || (eyes === "wide" && !sleep) ? EYES_WIDE : shut ? EYES_SHUT : [];
+  const mouth = !startled && sleep > 0.05 && sleep < 0.28 ? YAWN : [];
+  for (const [y, row] of [...mood, ...mouth])
+    Array.from(row).forEach((letter, x) => pixel(left + x, top + down + y, letter));
+}
+
+/** What rises from a sleeper: two letters, the second when it is fast asleep. */
+function snore({ sprite }, sleep, ...spots) {
+  spots.forEach(([x, y], index) => sleep > 0.8 + index * 0.15 && sprite(SPRITES.z, x, y));
 }
 
 function tree({ pixel }, left, top, time) {
@@ -227,7 +265,7 @@ function tree({ pixel }, left, top, time) {
 }
 
 /** The kitten builds a snowman beside the tree, then sits back to look at it. */
-function christmas(brushes, { time, startled, small }) {
+function christmas(brushes, { time, startled, small, sleep }) {
   const floor = SIZES.christmas.rows;
   if (!small) tree(brushes, 0, floor - 24, time);
   const { sprite } = brushes;
@@ -238,13 +276,15 @@ function christmas(brushes, { time, startled, small }) {
   if (time > 8) sprite(SPRITES.scarf, x, floor - 10);
   if (time > 9.5) sprite(SPRITES.hat, x, floor - 18);
   const working = time < 10.5;
-  const hop = working && Math.floor(time * 3) % 2 ? 1 : 0;
+  const hop = working && !sleep && Math.floor(time * 3) % 2 ? 1 : 0;
   kitten(brushes, x + 11, floor - KITTEN.rows - hop, {
     time,
     startled,
     pose: working ? "body" : "sit",
     eyes: working ? "wide" : "flat",
+    sleep,
   });
+  snore(brushes, sleep, [x + 20, floor - 17], [x + 23, floor - 22]);
 }
 
 const DIGITS = {
@@ -260,8 +300,8 @@ const DIGITS = {
   9: "XXXX X..X X..X XXXX ...X ...X XXXX",
 };
 
-/** The year, typed with its own digits. The kitten naps on it until midnight. */
-function newYear(brushes, { time, date, startled, small }) {
+/** The year, typed with its own digits. The kitten dozes on it until midnight. */
+function newYear(brushes, { time, date, startled, small, sleep }) {
   const scale = small ? 1 : 2;
   const floor = SIZES.newyear.rows - (small ? 7 : 0);
   const { pixel } = brushes;
@@ -280,13 +320,17 @@ function newYear(brushes, { time, date, startled, small }) {
       }),
     );
   });
-  const hop = !waiting && time !== Infinity && time % 3 < 0.6 && Math.floor(time * 5) % 2 ? 1 : 0;
+  const jumps = !waiting && !sleep && time !== Infinity;
+  const hop = jumps && time % 3 < 0.6 && Math.floor(time * 5) % 2 ? 1 : 0;
   kitten(brushes, small ? 7 : 13, floor - 7 * scale + 1 - KITTEN.rows - hop, {
     time,
     startled,
     eyes: waiting ? "shut" : "wide",
     pose: waiting ? "sit" : "body",
+    sleep,
   });
+  if (small) snore(brushes, sleep, [23, 5], [24, 0]);
+  else snore(brushes, sleep, [30, 6], [34, 1]);
 }
 
 const GREETINGS = {
@@ -357,7 +401,7 @@ function lantern({ pixel }, pen, left, top, letter, sway) {
 }
 
 /** Plum blossom, a lantern with the sign of the year, and the kitten with a red packet. */
-function lunar(brushes, { time, date, pen, startled, small }) {
+function lunar(brushes, { time, date, pen, startled, small, sleep }) {
   const floor = SIZES.lunar.rows;
   const { pixel, sprite } = brushes;
   // Days before Lunar New Year already belong to the year it opens.
@@ -369,10 +413,20 @@ function lunar(brushes, { time, date, pen, startled, small }) {
   for (let x = 35; x <= 41; x += 1) pixel(x, floor - 27, "b");
   pixel(35, floor - 26, "y", "|");
   lantern(brushes, pen, 30, floor - 25, sign, sway);
-  kitten(brushes, 15, floor - KITTEN.rows, { time, startled, eyes: "flat", tail: small ? 1 : -1 });
-  for (let y = 0; y < 5; y += 1)
-    for (let x = 0; x < 6; x += 1)
-      pixel(19 + x, floor - 6 + y, x === 2 || x === 3 ? (y === 2 ? "y" : "r") : "r");
+  kitten(brushes, 15, floor - KITTEN.rows, {
+    time,
+    startled,
+    eyes: "flat",
+    tail: small ? 1 : -1,
+    sleep,
+    // The red packet stays under its chin.
+    hold() {
+      for (let y = 0; y < 5; y += 1)
+        for (let x = 0; x < 6; x += 1)
+          pixel(19 + x, floor - 6 + y, x === 2 || x === 3 ? (y === 2 ? "y" : "r") : "r");
+    },
+  });
+  snore(brushes, sleep, [22, floor - 17], [25, floor - 22]);
 }
 
 export function draw(pen, scene) {

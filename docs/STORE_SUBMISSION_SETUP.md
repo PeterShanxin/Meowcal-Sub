@@ -97,18 +97,19 @@ stop for deliberate recovery rather than retrying blindly.
 
 Open **Actions → Prepare Store Submission Draft → Run workflow** on `main`.
 Provide the tag of an already published canonical release and its **exact**
-40-character tag commit. For v0.8.7, the pair is `v0.8.7` and
-`c19afcd4eb1d8f7f579b608601e1f219dc3af4fa`. Leave `stage_draft` off
+40-character tag commit. For v0.19.0, the pair is `v0.19.0` and
+`a6695d8c8a88c2cf32d3ee0b2beb8d19c2f183d7`. Leave `stage_draft` off
 for a read-only verification run. A staging run requires setting it to true,
 the enabled environment and its reviewer approval and four configured secrets.
 Neither mode accepts package URLs or package identity from inputs.
 
 Verification binds the tag, commit, complete published asset set and SHA256
 checksums, application version, and release notes. The
-Store listing receives complete fix/improvement bullets that fit its 1,500
-character release-notes field, followed by a link to the full GitHub notes.
-The exact tagged release document is the source; a malformed or overlong
-summary fails before draft creation. Verification also
+Store listing receives complete highlight and fix bullets that fit its 1,500
+character release-notes field, followed by a link to the full notes. Chinese
+listings receive the same entries from the tagged Chinese document; every other
+listing receives the English text. The exact tagged release documents are the
+source; a malformed or overlong summary fails before draft creation. Verification also
 examines both MSIX manifests and PE architectures, checks the independent Store
 version and compares all three package icons with the tag's source. It copies
 the exact 300 × 300 listing icon from that commit. After checking the target

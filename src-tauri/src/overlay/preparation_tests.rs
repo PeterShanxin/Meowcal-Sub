@@ -56,7 +56,7 @@ impl Overlay {
         prepare(
             &lifecycle.control,
             id,
-            || false,
+            ready(Ok(false)),
             gate,
             async {
                 self.events.borrow_mut().push(format!("show {id}"));
@@ -211,7 +211,7 @@ async fn start_then_cancel_keeps_the_announced_session() {
     let mut pending = lifecycle.control.lock().await;
     assert!(!pending.cancel("B", overlay.fold()).await.unwrap());
     assert_eq!(
-        pending.face().unwrap(),
+        pending.face(None).unwrap(),
         (
             "overlay-session-started",
             json!({"sessionId":id,"requestId":"B","sourceLanguage":"ja-JP","targetLanguage":"zh-CN","ocrEngine":"ppOcrV6",
@@ -247,10 +247,10 @@ async fn changed_selection_publishes_the_error_and_hides_if_undeliverable() {
         let mut expected = vec!["show A".into(), format!("failure A: {message}")];
         if reject_events {
             expected.push("hide".into());
-            assert!(pending.face().is_none());
+            assert!(pending.face(None).is_none());
         } else {
             assert_eq!(
-                pending.face().unwrap(),
+                pending.face(None).unwrap(),
                 (
                     "overlay-preparation-failed",
                     json!({"requestId":"A","message":message})
@@ -280,7 +280,7 @@ async fn failed_start_announcement_invalidates_the_clock_and_hides_native_overla
         *overlay.events.borrow(),
         [format!("start {id}"), "hide".into()]
     );
-    assert!(pending.face().is_none());
+    assert!(pending.face(None).is_none());
 }
 
 #[tokio::test]
@@ -290,7 +290,7 @@ async fn failure_to_announce_preparing_hides_the_shown_overlay() {
     let result = prepare(
         &control,
         "A",
-        || false,
+        ready(Ok(false)),
         ready(Ok(())),
         async {
             overlay.events.borrow_mut().push("show A".into());
@@ -333,14 +333,14 @@ async fn home_reload_folds_only_an_unfinished_preparation() {
     let mut pending = lifecycle.control.lock().await;
     pending.publish_failure(&overlay, "C", "model error");
     pending.home_reloaded(overlay.fold()).await;
-    assert_eq!(pending.face().unwrap().0, "overlay-preparation-failed");
+    assert_eq!(pending.face(None).unwrap().0, "overlay-preparation-failed");
     let clock = PipelineClock::default();
     let id = clock.begin_session();
     pending
         .started(&overlay, &clock, session(id, None))
         .unwrap();
     pending.home_reloaded(overlay.fold()).await;
-    assert_eq!(pending.face().unwrap().0, "overlay-session-started");
+    assert_eq!(pending.face(None).unwrap().0, "overlay-session-started");
     assert_eq!(
         *overlay.events.borrow(),
         [
@@ -363,4 +363,25 @@ async fn a_direct_start_releases_control_to_stop_while_settings_load() {
         gate.mark_ready();
     });
     assert!(start.is_ok());
+}
+
+#[test]
+fn reload_replays_engine_failure_without_a_new_cue() {
+    use crate::core_client::RecoveryStatus;
+    let running = Preparation::Running(session(9, None));
+    for (state, expected) in [
+        (RecoveryStatus::EngineRecovering, "engine_recovering"),
+        (
+            RecoveryStatus::EngineRecoveryFailed,
+            "engine_recovery_failed",
+        ),
+    ] {
+        let (event, payload) = running.face(Some(state)).unwrap();
+        assert_eq!(event, "overlay-session-started");
+        assert_eq!(payload["sessionId"], 9);
+        assert_eq!(payload["recovery"], expected);
+    }
+    for state in [None, Some(RecoveryStatus::Ready)] {
+        assert!(running.face(state).unwrap().1.get("recovery").is_none());
+    }
 }

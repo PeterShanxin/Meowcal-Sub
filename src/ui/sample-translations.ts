@@ -102,13 +102,13 @@ export function pickSampleTranslation(
 }
 
 type WizardTestResult = { translatedText?: string; latencyMs?: number };
-async function testSample(settings: AppSettings) {
+export async function testSample(settings: AppSettings) {
   const result = await window.TauriBridge.invoke<WizardTestResult>("wizard_test_translation", {
     ...pickSampleTranslation(settings.sourceLanguage, settings.targetLanguage),
     targetLanguage: settings.targetLanguage,
   });
   if (!result.translatedText) throw new Error("The sample translation did not return text.");
-  return result.latencyMs ? ` · ${result.latencyMs} ms` : "";
+  return result.latencyMs;
 }
 
 export async function runSampleTest(
@@ -118,7 +118,8 @@ export async function runSampleTest(
   owner.publish({ busy: "saving", notice: "Running a private sample translation…", error: null });
   try {
     await ready();
-    const latency = await testSample(owner.current().settings);
+    const ms = await testSample(owner.current().settings);
+    const latency = ms ? ` · ${ms} ms` : "";
     owner.publish({
       busy: "idle",
       notice: "Sample passed{latency}",

@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setUiLanguage } from "../../src/i18n/index";
 import {
+  appFilesLink,
   loadFailure,
   needsEngineInstall,
+  needsProgram,
   needsReinstall,
   setupFailureCode,
   setupFailureText,
@@ -87,22 +89,41 @@ describe("setup failures", () => {
       code: "ENGINE_SAMPLE_TRANSLATION_FAILED",
       text: "The first translation test failed. Try again, or copy the details for help.",
     });
-    expect(shown("CORE_NOT_REGISTERED", "ENGINE_NOT_READY").text).toContain(
-      "Reinstall Meowcal Sub",
-    );
+    expect(shown("CORE_NOT_REGISTERED", "ENGINE_NOT_READY").text).toContain("missing or damaged");
     expect(shown("CORE_STDOUT_EOF: Core exited", "ENGINE_NOT_READY").text).toContain("stopped");
+  });
+
+  it.each([
+    ["CORE_NOT_REGISTERED", true],
+    ["CORE_EXECUTABLE_MISSING: meowcal-core.exe", true],
+    ["CORE_RELEASE_RESOURCE_MISMATCH: reviewed Core resource digest does not match metadata", true],
+    ["CORE_START_FAILED: The system cannot find the file specified. (os error 2)", true],
+    ["CORE_START_FAILED: Access is denied. (os error 5)", false],
+    // Another copy of the same Core would answer the same.
+    ["CORE_VERSION_MISMATCH: Core version does not match the consumer pin", false],
+    ["CORE_ASSETS_UNVERIFIED: damaged", false],
+  ])("offers to replace the app's own Core only when that can help: %s", (message, replaceable) => {
+    expect(needsProgram(message)).toBe(replaceable);
+  });
+
+  it("leads out of the app only when the app cannot change its own files", () => {
+    expect(appFilesLink("CORE_PROGRAM_READ_ONLY")).toBe("download");
+    expect(appFilesLink("CORE_VERSION_MISMATCH")).toBe("download");
+    expect(appFilesLink("CORE_PROGRAM_PACKAGED")).toBe("windowsSettings");
+    expect(appFilesLink("CORE_NOT_REGISTERED")).toBeUndefined();
+    expect(appFilesLink("CORE_PROGRAM_REMOVED")).toBeUndefined();
   });
 
   it("says to reinstall when the settings cannot load because the app's files are damaged", () => {
     const mismatch = "CORE_VERSION_MISMATCH: Core version does not match the consumer pin";
     expect(needsReinstall(mismatch)).toBe(true);
-    expect(loadFailure(mismatch)).toEqual({
+    expect(loadFailure(mismatch, false)).toEqual({
       error: mismatch,
       supportCode: "CORE_VERSION_MISMATCH",
     });
     for (const message of ["HTTP 503: Service Unavailable", "CORE_REQUEST_TIMEOUT: languages"]) {
       expect(needsReinstall(message)).toBe(false);
-      expect(loadFailure(message)).toEqual({
+      expect(loadFailure(message, false)).toEqual({
         error: "Couldn’t load settings. Check the app connection and try again.",
         supportCode: "",
       });

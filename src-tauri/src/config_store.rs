@@ -29,6 +29,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::Manager;
 
+pub mod notice;
+
 /// Get the config.json path in the app data directory.
 pub fn get_config_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     #[cfg(feature = "ocr-reader-eval")]
@@ -67,13 +69,17 @@ pub fn load_config(app: &tauri::AppHandle) -> AppConfig {
 /// A door that resets the user's config is not less serious for being a dev one,
 /// and the fix is to have one loader rather than two - see issue #71.
 pub fn load_and_report(path: &Path) -> AppConfig {
+    // Read first: recovering replaces files.
+    let backup_saved_at_ms = notice::saved_at_ms(&backup_path(path));
     let (config, recovery) = load_durable(path);
+    notice::remember(&recovery, path, backup_saved_at_ms);
     // Every save this session is gated on this. A config reconstructed from a
     // backup is usable but is not evidence of the user's settings, so it must
     // never refresh the backup or overwrite a config that becomes readable
     // again - see `config_save::Provenance`.
     crate::config_save::remember_provenance(match recovery {
         Recovery::None | Recovery::FirstRun => crate::config_save::Provenance::Authoritative,
+        Recovery::DefaultsUntilReadable(_) => crate::config_save::Provenance::Undecided,
         _ => crate::config_save::Provenance::Fallback,
     });
     // Each message states only what actually happened. Claiming the corrupt file
@@ -98,6 +104,10 @@ pub fn load_and_report(path: &Path) -> AppConfig {
             "config.json {reason}; using the last known-good copy for this session \
              and leaving the file untouched in case it becomes readable again"
         ),
+        Recovery::DefaultsUntilReadable(reason) => tracing::error!(
+            "config.json {reason} and no backup was usable; using defaults for this session \
+             and leaving the file untouched in case it becomes readable again"
+        ),
         Recovery::Defaulted {
             reason,
             quarantined,
@@ -105,7 +115,7 @@ pub fn load_and_report(path: &Path) -> AppConfig {
             let kept = if quarantined {
                 "The unusable file is kept as config.corrupt.json"
             } else {
-                "The unusable file could not be set aside and is still config.json"
+                "Nothing was set aside"
             };
             tracing::error!(
                 "config.json {reason} and no backup was usable; starting with defaults. {kept}"
@@ -274,6 +284,9 @@ pub enum Recovery {
     /// session only. Nothing on disk was moved or overwritten - the file may be
     /// perfectly good and merely locked.
     UsingBackupUntilReadable(String),
+    /// The config or its backup could not be read, and nothing could stand in.
+    /// That file may hold the real settings, so this session saves nothing.
+    DefaultsUntilReadable(String),
     /// Nothing usable was found anywhere. Defaults, regrettably.
     Defaulted { reason: String, quarantined: bool },
 }
@@ -312,10 +325,21 @@ pub fn load_durable(path: &Path) -> (AppConfig, Recovery) {
                         },
                     )
                 }
-                _ => {
+                LoadOutcome::Missing => {
                     let mut new = AppConfig::default();
                     new.translation.ocr.choice = crate::ocr::ReaderChoice::Default;
                     (new, Recovery::FirstRun)
+                }
+                unusable => {
+                    let (reason, quarantined) = ("was missing".to_string(), false);
+                    let recovery = match unusable {
+                        LoadOutcome::Unreadable(_) => Recovery::DefaultsUntilReadable(reason),
+                        _ => Recovery::Defaulted {
+                            reason,
+                            quarantined,
+                        },
+                    };
+                    (AppConfig::default(), recovery)
                 }
             },
         };
@@ -353,13 +377,15 @@ pub fn load_durable(path: &Path) -> (AppConfig, Recovery) {
         );
     }
 
-    // Nothing to fall back on - but a backup that is merely locked is not
-    // "nothing", it is an answer we do not have yet. Quarantining the config
-    // against it would throw away the corrupt file's evidence and let a later
-    // save replace a backup that may hold the real settings.
-    let backup_undecided = matches!(backup, LoadOutcome::Unreadable(_));
-    let quarantined =
-        readable && !backup_undecided && fs::rename(path, quarantine_path(path)).is_ok();
+    // A backup that is merely locked is an answer we do not have yet. Defaults
+    // saved now would read as clean settings next time and replace that backup.
+    if !readable || matches!(backup, LoadOutcome::Unreadable(_)) {
+        return (
+            AppConfig::default(),
+            Recovery::DefaultsUntilReadable(reason),
+        );
+    }
+    let quarantined = fs::rename(path, quarantine_path(path)).is_ok();
     (
         AppConfig::default(),
         Recovery::Defaulted {

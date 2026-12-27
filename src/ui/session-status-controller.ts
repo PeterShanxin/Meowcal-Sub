@@ -22,23 +22,24 @@ export class SessionStatusController {
   ) {}
 
   /** Subscribe before Home reads settings so a change during initialization wins. */
-  async listenPair(onCommit: () => void) {
+  async listenPair(onCommit: (saved: boolean) => void) {
     let latest: LanguagePair | undefined;
     let session = 0;
     const unlisten = await window.TauriBridge.event.listen(
       "session-languages-changed",
       ({ payload }) => {
-        const { sessionId, sourceLanguage, targetLanguage, recognition } = payload as ReaderEvent;
+        const { sessionId, sourceLanguage, targetLanguage, recognition, saved } =
+          payload as ReaderEvent & { saved?: boolean };
         if (sessionId <= Math.max(session, this.retiredSession, this.readerGeneration - 1)) return;
         this.readerGeneration = sessionId;
         session = sessionId;
         latest = { sourceLanguage, targetLanguage };
-        onCommit();
         this.retiredSession = Math.max(this.retiredSession, sessionId - 1);
         this.publish({
           settings: { ...this.current().settings, ...latest },
           readerSession: recognition && { ...recognition, sourceLanguage },
         });
+        onCommit(saved !== false);
       },
     );
     return { unlisten, latest: () => latest };
@@ -61,8 +62,10 @@ export class SessionStatusController {
     )
       return;
     this.readerGeneration = session.sessionId;
+    this.retiredSession = Math.max(this.retiredSession, session.sessionId - 1);
     this.publish({
       running: true,
+      startFailure: undefined,
       readerSession: { ...session.recognition, sourceLanguage: session.sourceLanguage },
     });
   }
@@ -91,7 +94,10 @@ export class SessionStatusController {
         } | null;
         if (status?.sessionId !== undefined && status.sessionId <= this.retiredSession) return;
         if (status?.isError) {
-          this.captureError = status.message ?? "Screen capture failed";
+          this.captureError =
+            status.faultCode === "DISPLAY_CHANGED"
+              ? "selector.displayChanged"
+              : (status.message ?? "Screen capture failed");
           const faultCode = [
             "CAPTURE_FAILED",
             "OCR_FAILED",
@@ -146,7 +152,7 @@ export class SessionStatusController {
           error,
           captureWarning: null,
           readerSession: undefined,
-          notice: error ? null : "Translation stopped",
+          notice: error || snapshot.startFailure ? null : "Translation stopped",
         });
       }),
     ]);
@@ -178,6 +184,7 @@ export class SessionStatusController {
     ) {
       return;
     }
+    this.retiredSession = Math.max(this.retiredSession, next.sessionId - 1);
     this.latest = { sessionId: next.sessionId, captureId: next.captureId };
     if (this.captureError !== null) {
       if (snapshot.error === this.captureError) this.publish({ error: null });

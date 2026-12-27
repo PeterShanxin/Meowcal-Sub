@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  besidePlace,
   EMPTY_AREAS,
   MIN_AREA,
   bigEnough,
@@ -182,5 +183,26 @@ describe("keepPins", () => {
 
   it("takes the snapshot as it is when nothing is waiting to be saved", () => {
     expect(keepPins(scanned, moved, () => false)).toBe(scanned);
+  });
+});
+
+describe("the button for a new place", () => {
+  const view = { width: 1280, height: 720 };
+  const size = { width: 100, height: 32 };
+  const used = { x: 300, y: 500, width: 600, height: 60 };
+  it("goes above the place, or below it near the top edge", () => {
+    const place = { x: 200, y: 200, width: 400, height: 50 };
+    expect(besidePlace(place, size, used, view)).toEqual({ x: 350, y: 160 });
+    expect(besidePlace({ ...place, y: 10 }, size, used, view)).toEqual({ x: 350, y: 68 });
+  });
+  it("keeps clear of the area in use and of the island beside it", () => {
+    const below = { x: 300, y: 570, width: 600, height: 50 };
+    expect(besidePlace(below, size, used, view)).toEqual({ x: 550, y: 628 });
+    const above = { x: 300, y: 440, width: 600, height: 50 };
+    expect(besidePlace(above, size, used, view)).toEqual({ x: 550, y: 400 });
+  });
+  it("stays on the screen when nothing beside the place is free", () => {
+    const everywhere = { x: 0, y: 0, ...view };
+    expect(besidePlace(everywhere, size, used, view)).toEqual({ x: 590, y: 344 });
   });
 });

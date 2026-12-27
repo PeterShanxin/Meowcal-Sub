@@ -1,5 +1,7 @@
+import { appFilesButton } from "./app-files";
 import { describeError } from "./error-copy";
-import { setupFailureText, unsupportedPc } from "./setup-failure";
+import { firstSessionText } from "./home-state";
+import { appFilesLink, setupFailureText, unsupportedPc } from "./setup-failure";
 import { t } from "../i18n";
 import { html, nothing, type TemplateResult } from "lit";
 import type { AppSettings } from "./contracts";
@@ -15,13 +17,13 @@ import {
   type SetupItem,
   type SetupStep,
 } from "./setup-plan";
-import { downloadList, installRow } from "./setup-items-view";
+import { downloadList, installRow, overallProgress } from "./setup-items-view";
+import type { Overall } from "./setup-overall";
 import "./language-pair-picker";
 import "./usage-statistics";
 
 export interface SampleResult {
   translatedText?: string;
-  latencyMs?: number;
 }
 
 export type CopyState = "idle" | "copied" | "failed";
@@ -31,6 +33,10 @@ export interface SetupView {
   steps: readonly SetupStep[];
   settings: AppSettings | null;
   loading: boolean;
+  /** What a long load is doing, or empty. */
+  loadingLabel: string;
+  /** The app's own Core is missing or damaged, so another try repairs it first. */
+  coreMissing: boolean;
   working: boolean;
   error: string | null;
   supportCode: string;
@@ -40,15 +46,20 @@ export interface SetupView {
   copyState: CopyState;
   modelTermsAccepted: boolean;
   existingEngine: boolean;
-  items: readonly SetupItem[];
+  /** The downloads that the user reviews, or what the install works through. */
+  listed: readonly SetupItem[];
   readersOpen: boolean;
   rows: Readonly<Record<string, ItemProgress>>;
+  overall: Overall;
+  /** The user pressed the main button before the step was answered. */
+  asked: boolean;
 }
 
 export interface SetupActions {
   retryLoad(): void;
   install(): void;
   retry(): void;
+  linkFailed(): void;
   skipReader(id: ItemId): void;
   copyDetails(): void;
   next(): void;
@@ -136,7 +147,7 @@ function chooseLanguages(view: SetupView, actions: SetupActions): TemplateResult
         "Meowcal Sub reads subtitles in the first language and translates them into the second. You can change them later on Home.",
       ),
     )}
-    <div class="wizard-body setup-languages">
+    <div class="wizard-body setup-languages" ?data-asked=${view.asked}>
       <meowcal-language-pair
         .sources=${sourceLanguages}
         .targets=${languages}
@@ -154,8 +165,8 @@ function chooseLanguages(view: SetupView, actions: SetupActions): TemplateResult
 
 function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult {
   if (!view.settings) return loadingSettings();
-  const total = formatBytes(totalBytes(view.items));
-  const approximate = view.items.some((item) => item.approximate);
+  const total = formatBytes(totalBytes(view.listed));
+  const approximate = view.listed.some((item) => item.approximate);
   return html`<section class="wizard-content">
     ${heading(
       t("Review the downloads"),
@@ -167,7 +178,7 @@ function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult
       <ul class="setup-items" aria-label=${t("Downloads")}>
         ${downloadList(view, actions)}
       </ul>
-      <label class="model-consent">
+      <label class="model-consent" ?data-asked=${view.asked}>
         <input
           type="checkbox"
           .checked=${view.modelTermsAccepted}
@@ -176,7 +187,10 @@ function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult
         />
         <span>${t("I agree to the model license and usage terms.")}</span>
       </label>
-      <div class="model-disclosure">${renderProvider()} ${renderModelLicense()}</div>
+      <div class="model-disclosure">
+        <p>${t("The AI translation model comes from Tencent, so its terms come first.")}</p>
+        ${renderProvider()} ${renderModelLicense()}
+      </div>
       ${errorNote(view)}
     </div>
   </section>`;
@@ -184,21 +198,23 @@ function reviewDownloads(view: SetupView, actions: SetupActions): TemplateResult
 
 function install(view: SetupView, actions: SetupActions): TemplateResult {
   const failed = Boolean(view.error) && !view.working;
-  const readerFailed = view.items.some(
+  const link = appFilesLink(view.supportCode, view.error);
+  const readerFailed = view.listed.some(
     ({ reader, id }) => reader && view.rows[id]?.state === "failed",
   );
   return html`<section class="wizard-content">
     ${heading(
       failed ? t("Setup couldn’t finish") : t("Installing"),
       failed
-        ? unsupportedPc(view.supportCode)
+        ? unsupportedPc(view.supportCode) || link
           ? undefined
           : t("Finished items stay installed. Try again to continue where it stopped.")
         : t("You can keep using this PC while Setup works."),
     )}
     <div class="wizard-body">
-      <ul class="setup-items" aria-label=${t("Install progress")}>
-        ${view.items.map((item) =>
+      ${failed ? nothing : overallProgress(view.overall)}
+      <ul class="setup-items" aria-label=${t("Setup items")}>
+        ${view.listed.map((item) =>
           installRow(item, view.rows[item.id] ?? { state: "waiting" }, view, actions),
         )}
       </ul>
@@ -210,16 +226,18 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
               <span class="support-message-text">${setupErrorText(view)}</span>
               <div class="error-actions">
                 ${
-                  // The reader's row carries Retry and Skip; the engine is already installed.
-                  readerFailed
+                  // A failed reader's row carries Retry and Skip; the engine is already installed.
+                  appFilesButton(link, actions.linkFailed) ??
+                  (readerFailed
                     ? nothing
                     : html`<button
                         class="primary-button compact"
                         type="button"
                         @click=${actions.retry}
                       >
-                        ${icon("redo")}${t("Try again")}
-                      </button>`
+                        ${icon(view.coreMissing ? "wrench" : "redo")}
+                        ${t(view.coreMissing ? "Repair" : "Try again")}
+                      </button>`)
                 }
                 <button class="secondary-button" type="button" @click=${actions.copyDetails}>
                   ${icon(view.copyState === "copied" ? "check" : "copy")}${t(copyLabels[view.copyState])}
@@ -233,27 +251,23 @@ function install(view: SetupView, actions: SetupActions): TemplateResult {
 }
 
 function finish(view: SetupView): TemplateResult {
-  const latency = view.sample?.latencyMs;
   return html`<section class="wizard-content">
     ${icon("check-circle", "finish-mark")}
     ${
       view.existingEngine
         ? heading(t("Existing setup detected"))
-        : heading(
-            t("Ready to watch"),
-            latency
-              ? t("A sample translation ran on this PC in {latency} ms.", { latency })
-              : t("A sample translation ran on this PC."),
-          )
+        : heading(t("Setup is done"), firstSessionText(view.settings?.findSubtitles === true))
     }
     <div class="wizard-body">
       ${
         view.existingEngine
           ? nothing
           : html`
-              <div class="setup-sample">
-                <small>${view.sampleSource}</small><span>${view.sample?.translatedText}</span>
-              </div>
+              <figure class="setup-sample">
+                <figcaption>${t("Test translation")}</figcaption>
+                <p>${view.sampleSource}</p>
+                <p><strong>${view.sample?.translatedText}</strong></p>
+              </figure>
               <meowcal-usage surface="setup"></meowcal-usage>
             `
       }
@@ -295,42 +309,61 @@ function quietAction(view: SetupView, actions: SetupActions): TemplateResult {
   </button>`;
 }
 
+/** What the step still needs from the user before its main button works, or "". */
+export function missingAnswer({
+  step,
+  settings,
+  modelTermsAccepted,
+}: Pick<SetupView, "step" | "settings" | "modelTermsAccepted">): string {
+  if (step === "languages" && settings && !settings.sourceLanguage)
+    return t("Choose the original subtitle language first.");
+  if (step === "downloads" && !modelTermsAccepted) return t("Agree to the terms first.");
+  return "";
+}
+
+/**
+ * The main button of a step that asks something. Until the answer is there, the
+ * button says what is missing. It can still be pressed: that leads to the answer.
+ */
+function answerFirst(view: SetupView, label: string, action: () => void): TemplateResult {
+  const missing = missingAnswer(view);
+  return html`<div class="wizard-action">
+    ${missing ? html`<span id="setup-missing">${missing}</span>` : nothing}
+    <button
+      class="primary-button compact"
+      type="button"
+      ?disabled=${!view.settings}
+      aria-disabled=${missing ? "true" : nothing}
+      aria-describedby=${missing ? "setup-missing" : nothing}
+      @click=${action}
+    >
+      ${label} ${icon("arrow-right")}
+    </button>
+  </div>`;
+}
+
 function primaryAction(view: SetupView, actions: SetupActions): TemplateResult {
-  if (view.step === "welcome") {
-    return html`<button
-      class="primary-button compact"
-      type="button"
-      ?disabled=${view.loading}
-      @click=${view.settings ? actions.next : actions.retryLoad}
-    >
-      ${view.loading ? t("Checking this PC…") : view.settings ? t("Continue") : t("Try again")}
-      ${icon(view.loading ? "spinner" : view.settings ? "arrow-right" : "redo", view.loading ? "spin" : "")}
-    </button>`;
+  const link = appFilesLink(view.supportCode, view.error);
+  if (view.step === "welcome" || (view.step === "ready" && link)) {
+    return (
+      appFilesButton(link, actions.linkFailed) ??
+      html`<button
+        class="primary-button compact"
+        type="button"
+        ?disabled=${view.loading}
+        @click=${view.settings ? actions.next : actions.retryLoad}
+      >
+        ${view.loading ? view.loadingLabel || t("Checking this PC…") : view.settings ? t("Continue") : t(view.coreMissing ? "Repair" : "Try again")}
+        ${icon(view.loading ? "spinner" : view.settings ? "arrow-right" : view.coreMissing ? "wrench" : "redo", view.loading ? "spin" : "")}
+      </button>`
+    );
   }
-  if (view.step === "languages") {
-    return html`<button
-      class="primary-button compact"
-      type="button"
-      ?disabled=${!view.settings?.sourceLanguage}
-      @click=${actions.next}
-    >
-      ${t("Continue")} ${icon("arrow-right")}
-    </button>`;
-  }
-  if (view.step === "downloads") {
-    return html`<button
-      class="primary-button compact"
-      type="button"
-      @click=${actions.install}
-      ?disabled=${!view.settings || !view.modelTermsAccepted}
-    >
-      ${t("Install")} ${icon("arrow-right")}
-    </button>`;
-  }
+  if (view.step === "languages") return answerFirst(view, t("Continue"), actions.next);
+  if (view.step === "downloads") return answerFirst(view, t("Install"), actions.install);
   if (view.step === "install") {
     return view.working
       ? html`<button class="primary-button compact" type="button" disabled>
-          ${icon("spinner", "spin")}${t("Setting up…")}
+          ${icon("spinner", "spin")}${view.loadingLabel || t("Setting up…")}
         </button>`
       : html`<span></span>`;
   }

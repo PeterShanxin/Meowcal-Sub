@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+pub const SUBTITLE_AREA: &str = "ocrSubtitleArea";
 pub const API_VERSION: u32 = 1;
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const MAX_FRAME_BYTES: usize = 256 * 1024;
@@ -66,6 +67,7 @@ pub fn capabilities() -> Vec<&'static str> {
         ])
         .chain(cfg!(feature = "ppocr").then_some(crate::ocr::PP_OCR_CAPABILITY))
         .chain(cfg!(feature = "ppocr").then_some("ocrRecognizerPacks"))
+        .chain(cfg!(all(feature = "ppocr", target_arch = "x86_64")).then_some(SUBTITLE_AREA))
         .collect()
 }
 

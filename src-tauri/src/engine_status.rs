@@ -22,6 +22,7 @@ use engine_status_make_ready::make_ready_legacy_http;
 pub struct EngineStatusSnapshot {
     pub cli_available: bool,
     pub service_running: bool,
+    pub acceleration: Option<String>,
     pub service_url: Option<String>,
     pub models: Vec<String>,
     pub configured_model: Option<String>,
@@ -107,12 +108,15 @@ fn busy_snapshot(
     config: &LocalEngineConfig,
     cached: Option<crate::core_client::CoreStatus>,
 ) -> EngineStatusSnapshot {
-    if let Some(status) = cached.filter(|status| status.ready) {
+    if let Some(mut status) = cached.filter(|status| status.ready) {
+        // Cached readiness cannot confirm the processor after a restart.
+        status.acceleration = None;
         return managed_snapshot(config, status);
     }
     EngineStatusSnapshot {
         cli_available: config.managed_runtime.is_some(),
         service_running: false,
+        acceleration: None,
         service_url: None,
         models: Vec::new(),
         configured_model: config.model.clone(),
@@ -159,6 +163,11 @@ fn managed_snapshot(
     EngineStatusSnapshot {
         cli_available: status.installed,
         service_running: status.ready,
+        acceleration: if status.ready {
+            status.acceleration
+        } else {
+            None
+        },
         service_url: None,
         models: status
             .installed

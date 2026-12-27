@@ -34,6 +34,7 @@ export function initialRepairProgress(): RepairProgress {
 }
 
 const stages = {
+  program: ["files", "Downloading engine…"],
   runtime: ["files", "Checking the translation runtime…"],
   model: ["files", "Verifying the translation model…"],
   restore: ["files", "Restoring translation files…"],

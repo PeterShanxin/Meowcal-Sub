@@ -23,6 +23,7 @@ pub(super) fn legacy_status_no_probe(config: LocalEngineConfig) -> EngineStatusS
     let phase = backend.phase();
 
     EngineStatusSnapshot {
+        acceleration: None,
         cli_available,
         service_running,
         service_url,
@@ -61,6 +62,7 @@ pub(super) async fn legacy_refresh(config: LocalEngineConfig) -> EngineStatusSna
     let phase = probe_phase_fast(&backend, service_running, &models).await;
 
     EngineStatusSnapshot {
+        acceleration: None,
         cli_available,
         service_running,
         service_url,
@@ -121,6 +123,7 @@ pub(super) async fn legacy_prepare(config: LocalEngineConfig) -> EngineStatusSna
     };
 
     EngineStatusSnapshot {
+        acceleration: None,
         cli_available,
         service_running,
         service_url,

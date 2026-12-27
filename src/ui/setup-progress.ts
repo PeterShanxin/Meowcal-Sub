@@ -28,6 +28,10 @@ export function withEstimate(progress: string, seconds: number): string {
 export interface PackTransfer {
   percent?: number;
   etaSeconds?: number;
+  /** The exact amount, when Core reports it. */
+  bytes?: number;
+  /** Which file of several `percent` covers. Their sizes differ, so there is no amount. */
+  file?: { part: number; total: number; percent: number };
   note?: "waiting" | "reconnecting" | "backup";
 }
 

@@ -35,6 +35,9 @@ without the private material.
 
 ## Recorded evidence
 
+[Settings kept across upgrades](2026-12-24-settings-upgrades.md) loads the
+settings files that 20 releases since 0.6.0 wrote, in both directions.
+
 [ARM64 detector experiment](2026-12-23-arm64-detector.md) compares RTen and
 a single cached NPU input size with concurrent GPU translation. It includes
 paired frame timings and an offline replay of the routing decisions.

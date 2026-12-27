@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { shortcutFromKey } from "../../src/ui/shortcut-settings";
+import { setUiLanguage } from "../../src/i18n";
+import { shortcutError, shortcutFromKey } from "../../src/ui/shortcut-settings";
 
 const digit = {
   code: "Digit1",
@@ -31,4 +32,18 @@ it("rejects system, bare, repeated and reserved commands", () => {
   expect(shortcutFromKey({ ...digit, code: "F12" })).toBeNull();
   expect(shortcutFromKey({ ...digit, code: "F4" })).toBeNull();
   expect(shortcutFromKey({ ...digit, code: "Tab" })).toBeNull();
+});
+
+it("explains allowed keys and names the attempted shortcut in both languages", () => {
+  const config = { enabled: true, selectArea: "Alt+1", startSaved: "Ctrl+Alt+T" };
+  try {
+    setUiLanguage("en");
+    expect(shortcutError("INVALID_SHORTCUT", config)).toContain("a top-row digit or F1–F11");
+    expect(shortcutError("SAVED_SHORTCUT_IN_USE", config)).toBe("Ctrl+Alt+T is already in use.");
+    setUiLanguage("zh-CN");
+    expect(shortcutError("INVALID_SHORTCUT", config)).toContain("主键盘区数字键");
+    expect(shortcutError("SELECT_SHORTCUT_IN_USE", config)).toBe("Alt+1 已被占用。");
+  } finally {
+    setUiLanguage("system");
+  }
 });

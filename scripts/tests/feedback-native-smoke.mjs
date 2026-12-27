@@ -17,6 +17,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium, expect } from "@playwright/test";
 import { preview } from "vite";
 import { verifyOneWindow } from "./one-window-native-smoke.mjs";
+import { verifyUpdateInstaller } from "./update-installer-native-smoke.mjs";
 import { installUpdaterFixture, verifyNativeUpdateNotes } from "./updater-native-smoke.mjs";
 
 // Tauri uses Windows known folders for app data. A process-local APPDATA override
@@ -126,6 +127,22 @@ async function describeWebView(page) {
   }
 }
 
+/** Answer sends inside the page, so that nothing leaves the runner. */
+async function replyInPage(page, reply) {
+  await page.evaluate((reply) => {
+    const bridge = globalThis.TauriBridge;
+    globalThis.__feedbackSmokeInvoke ??= bridge.invoke;
+    const native = globalThis.__feedbackSmokeInvoke;
+    bridge.invoke = reply
+      ? async (command, args) => {
+          if (command !== "feedback_send") return native(command, args);
+          if (reply.code) throw reply;
+          return reply;
+        }
+      : native;
+  }, reply);
+}
+
 async function verifyGpuDetectionSetting(page, configFile, screenshot) {
   const advanced = page.getByText("高级", { exact: true });
   await advanced.click();
@@ -193,7 +210,7 @@ async function captureViews(page, configFile) {
   await expect(page.getByRole("heading", { name: "设置", exact: true })).toBeVisible();
   await screenshot("02-settings.png");
   await entry.click();
-  const dialog = page.getByRole("dialog", { name: "反馈" });
+  const dialog = page.getByRole("dialog", { name: "反馈", exact: true });
   await dialog.getByLabel("反馈类型").selectOption("suggestion");
   await dialog.getByLabel("问题标题").fill("调整字幕停留时间");
   await dialog.getByRole("textbox", { name: "正文" }).fill("希望可以调整字幕的停留时间。");
@@ -206,7 +223,24 @@ async function captureViews(page, configFile) {
   await dialog.getByRole("button", { name: "发布到 GitHub" }).click();
   const confirm = page.getByRole("dialog", { name: "发布这条反馈？" });
   await expect(confirm.getByRole("button", { name: "发布", exact: true })).toBeEnabled();
-  await confirm.getByRole("button", { name: "取消" }).click();
+  await replyInPage(page, { code: "FEEDBACK_PENDING" });
+  await confirm.getByRole("button", { name: "发布", exact: true }).click();
+  await expect(confirm.getByRole("status")).toHaveText("正在确认反馈是否已发布…");
+  await screenshot("06-checking.png");
+  // The post goes on without its form, and only Post started it.
+  await confirm.getByRole("button", { name: "后台发布", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await entry.click();
+  await expect(dialog.getByLabel("问题标题")).toHaveValue("");
+  await replyInPage(page, { issueNumber: 482, savedToHistory: true });
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  const posted = page.locator(".toast").filter({ hasText: "已发布为工单 #482" });
+  await expect(posted).toBeVisible({ timeout: 90000 });
+  await screenshot("07-background-posted.png");
+  await posted.getByRole("button", { name: "查看", exact: true }).click();
+  await expect(dialog.getByText("已发布为工单 #482")).toBeVisible();
+  await screenshot("08-receipt.png");
+  await replyInPage(page, null);
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
 
   await page
@@ -274,7 +308,8 @@ async function main() {
   const local = join(profile, "Local");
   const userData = join(profile, "WebView");
   const logs = join(profile, "Logs");
-  for (const dir of [roaming, local, userData, logs]) await mkdir(dir);
+  const temp = join(profile, "Temp");
+  for (const dir of [roaming, local, userData, logs, temp]) await mkdir(dir);
   const configFolders = [join(process.env.APPDATA, identifier), join(roaming, identifier)];
   // The app treats a config with none of its own keys as not its own and resets
   // it, and a reset session refuses later saves. minimizeToTray is its default.
@@ -284,11 +319,14 @@ async function main() {
     await mkdir(dir);
     await writeFile(join(dir, "config.json"), JSON.stringify(seed), { flag: "wx" });
   }
-  const port = Number(process.env.MEOWCAL_FEEDBACK_SMOKE_PORT);
-  assert.ok(
-    Number.isInteger(port) && port >= 1 && port <= 65535,
-    "Missing debugger port from the frontend build step",
-  );
+  const [port, updatePort] = ["FEEDBACK", "UPDATE"].map((name) => {
+    const value = Number(process.env[`MEOWCAL_${name}_SMOKE_PORT`]);
+    assert.ok(
+      Number.isInteger(value) && value >= 1 && value <= 65535,
+      `Missing ${name} port from the frontend build step`,
+    );
+    return value;
+  });
   // Load the same build verified by the frontend gate. A one-document bootstrap
   // lets us seed the disposable webview profile and attach error listeners
   // before executing the actual app bundle. All screenshot pages are unmodified.
@@ -324,6 +362,8 @@ async function main() {
           ...process.env,
           APPDATA: roaming,
           LOCALAPPDATA: local,
+          TEMP: temp,
+          TMP: temp,
           MEOWCAL_LOG_DIR: logs,
           MEOWCAL_CORE_EXECUTABLE: resolve("src-tauri/resources/core/meowcal-core.exe"),
           WEBVIEW2_USER_DATA_FOLDER: userData,
@@ -413,6 +453,15 @@ async function main() {
         2,
       ) + "\n",
     );
+    // Last, because it ends the app.
+    await verifyUpdateInstaller(page, {
+      app,
+      start,
+      output,
+      port: updatePort,
+      temp,
+      version: updaterNotes.announcedVersion,
+    });
   } catch (error) {
     // Upload only the disposable process and named startup milestones; a full
     // session log or process command line can contain private information.

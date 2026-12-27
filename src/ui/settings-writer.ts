@@ -104,10 +104,15 @@ export class SettingsWriter {
     return this.enqueue(this.settings);
   }
 
-  discardPairEdit = (): void => {
+  /** The island put another pair into use. If it was not saved, this writer takes over. */
+  pairChanged(saved: boolean, home: Pick<UiSnapshot, "settings" | "settingsRead">): void {
     this.editedPair = undefined;
-    this.savedElsewhere();
-  };
+    if (saved) return this.savedElsewhere();
+    // Home has only placeholders until it has read the settings.
+    if (home.settingsRead !== "ready") return;
+    this.noteNames(["Languages"]);
+    void this.save(home.settings).catch(() => {});
+  }
 
   saveLanguage(language: UiLanguage): Promise<void> {
     this.language = { value: language, saved: false };

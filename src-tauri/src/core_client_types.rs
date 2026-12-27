@@ -16,6 +16,7 @@ pub(super) struct OcrLanguagesResult {
 impl HelloResult {
     pub(super) fn configure(&self, process: &mut super::Transport) {
         let supports = |name: &str| self.capabilities.iter().any(|c| c == name);
+        process.subtitle_areas = supports(meowcal_core::protocol::SUBTITLE_AREA);
         process.directx_detector = supports(meowcal_core::protocol::DIRECTX_DETECTOR);
         process.automatic_profile = supports("automaticProfile");
         process.install_activity = supports(meowcal_core::protocol::INSTALL_ACTIVITY_CAPABILITY);
@@ -65,6 +66,8 @@ pub enum StatusPoll {
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OcrRecognizeParams {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subtitle_area: Option<u64>,
     pub engine: meowcal_core::ocr::Engine,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recognizer: Option<String>,

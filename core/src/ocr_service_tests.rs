@@ -8,6 +8,8 @@ fn frame(width: u32, stride: u32) -> Frame {
         max_threads: None,
         #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
         directx_layout: false,
+        #[cfg(all(feature = "ppocr", target_arch = "x86_64"))]
+        subtitle_area: None,
         width,
         height: 1,
         stride,

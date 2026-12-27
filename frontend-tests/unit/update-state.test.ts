@@ -94,6 +94,8 @@ describe("update presentation", () => {
   it("disables the button through every step that must not be interrupted", () => {
     const busy = [
       { kind: "checking" } as const,
+      { kind: "preparing" } as const,
+      { kind: "restarting" } as const,
       { kind: "downloading", version: "0.6.7", percent: 12 } as const,
       { kind: "installing", version: "0.6.7" } as const,
     ];
@@ -107,13 +109,14 @@ describe("update presentation", () => {
 
   it("keeps a failed check retryable and shows why it failed", () => {
     const presentation = deriveUpdatePresentation(
-      { kind: "error", message: "network unreachable" },
+      { kind: "error", step: "check", errorKind: "network" },
       "0.6.6",
     );
 
     expect(presentation.action).toBe("check");
     expect(presentation.actionDisabled).toBe(false);
-    expect(presentation.detail).toContain("network unreachable");
+    expect(presentation.headline).toBe("Update check failed");
+    expect(presentation.detail).toContain("update service");
   });
 
   it("surfaces release notes only when there is a version to decide about", () => {

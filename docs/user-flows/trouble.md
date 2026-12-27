@@ -37,7 +37,8 @@ flowchart TB
     repair_problem["A problem remains"]
     repair_details["Technical details opened"]
     repair_busy["Another copy uses the engine"]
-    repair_no_core["The app’s own engine file is gone"]
+    repair_no_core["Downloading the app’s own engine file"]
+    repair_protected["The app’s folder is protected"]
   end
   subgraph start_stage["Trying again"]
     home_again["Home looks normal"]
@@ -53,7 +54,7 @@ flowchart TB
     start_reader["The reader cannot start"]
     start_pack["The downloaded reader is damaged"]
     home_start_error["The same error on Home"]
-    home_after["Back on Home, the error is gone"]
+    home_after["Home keeps the start failure"]
     settings_about["Send feedback in Settings"]
   end
   subgraph feedback_stage["Write feedback"]
@@ -67,7 +68,6 @@ flowchart TB
     feedback_screenshot["A picture in the text"]
     feedback_invalid["Something is missing"]
     draft_lost["Closed before sending"]
-    draft_recovery["The draft comes back (coming in #656)"]
     feedback_materials["What the app adds"]
     materials_verbose["With Verbose logs"]
     settings_logs["Log level"]
@@ -80,12 +80,14 @@ flowchart TB
     feedback_confirm["One last check"]
     feedback_posting["Posting"]
     send_unconfirmed["No confirmation"]
-    retry_coming["Automatic retry (coming in #644)"]
+    background_post["Posting in the background"]
+    background_failed["Not posted in the background"]
     send_limited["The service says no"]
     send_expired["An earlier upload is too old"]
   end
   subgraph after_stage["After sending"]
     sent["Feedback sent"]
+    background_sent["Posted in the background"]
     issue_page["The issue on GitHub"]
     history_saved["Listed in My feedback"]
     history_not_saved["Sent, but not listed"]
@@ -97,7 +99,7 @@ flowchart TB
   repair_running ==>|"The engine still does not start"| repair_problem
   repair_problem ==>|"Clicks Close"| home_again
   home_again ==>|"Selects the subtitles and starts again"| start_failed
-  start_failed ==>|"Clicks Exit to Home"| home_after
+  start_failed ==>|"Closes Check & Repair without fixing the problem"| home_after
   home_after ==>|"Clicks Feedback in the title bar"| feedback_open
   feedback_open ==>|"Chooses a type and writes"| feedback_written
   feedback_written ==>|"Opens Suggested diagnostics"| feedback_materials
@@ -152,7 +154,10 @@ flowchart TB
   repair_problem -.->|"Core’s file is gone"| repair_no_core
   repair_problem -->|"Clicks Try again"| repair_running
   repair_busy -->|"Closes the other copy, clicks Try again"| repair_running
-  repair_no_core -->|"Clicks Close"| home_no_core
+  repair_no_core -->|"The file is back and the other checks pass"| repair_fixed
+  repair_no_core -->|"Neither source answers"| repair_download_failed
+  repair_no_core -.->|"This account cannot change the app’s folder"| repair_protected
+  repair_protected -->|"Clicks Close"| home_no_core
   home_again -->|"Opens Settings, Engine"| settings_engine
   settings_engine -->|"Clicks Check & Repair"| repair_running
   home_again -.->|"Engine files are gone at the next start"| home_needs_repair
@@ -173,8 +178,8 @@ flowchart TB
   start_failed -.->|"The reader fails instead"| start_reader
   start_reader -.->|"Its download is damaged"| start_pack
   start_failed -->|"Goes to the app window instead"| home_start_error
-  start_damaged -->|"Clicks Exit and repair"| repair_running
-  start_reader -->|"Clicks Exit to Home"| home_after
+  start_damaged -->|"Clicks Check & Repair"| repair_running
+  start_reader -->|"Clicks Check & Repair"| repair_running
   start_pack -->|"Clicks Download reader again"| home_again
   start_pack -->|"Clicks Report error"| feedback_error
   home_start_error -->|"Clicks Report error"| feedback_error
@@ -190,9 +195,8 @@ flowchart TB
   feedback_written -->|"Marks words, clicks a format button"| feedback_format
   feedback_written -->|"Pastes or drops a picture"| feedback_screenshot
   feedback_written -->|"Clicks × or presses Esc"| draft_lost
-  draft_lost -->|"Opens Feedback again"| draft_recovery
   feedback_written -.->|"Posts with an empty field"| feedback_invalid
-  draft_lost -->|"Opens Feedback again today"| feedback_open
+  draft_lost -->|"Opens Feedback again"| feedback_open
   feedback_invalid -->|"Fills it in"| feedback_written
   feedback_materials -->|"Verbose logging was on"| materials_verbose
   feedback_materials -->|"Closes the form to change the log level"| settings_logs
@@ -209,14 +213,18 @@ flowchart TB
   file_too_many -->|"Leaves it encrypted and posts"| feedback_confirm
   file_bad_image -->|"Leaves it encrypted and posts"| feedback_confirm
   feedback_confirm -->|"Clicks Cancel or presses Esc"| feedback_written
-  feedback_posting -.->|"No clear answer arrives"| send_unconfirmed
+  feedback_posting -.->|"No clear answer to the last try"| send_unconfirmed
   feedback_posting -.->|"The service refuses the report"| send_limited
   feedback_posting -.->|"The server deleted an earlier upload"| send_expired
-  send_unconfirmed -->|"After #644"| retry_coming
-  send_unconfirmed -->|"Clicks Post again"| feedback_posting
-  send_unconfirmed -->|"Clicks Cancel"| feedback_written
-  send_limited -->|"Waits, then clicks Post"| feedback_posting
-  send_expired -->|"Clicks Post"| feedback_posting
+  feedback_posting -->|"Clicks Post in background or presses Esc"| background_post
+  background_post -.->|"The last try failed"| background_failed
+  background_post -->|"The service answers with a number"| background_sent
+  background_failed -->|"Clicks View, then Try again"| feedback_posting
+  background_sent -->|"Clicks View"| sent
+  send_unconfirmed -->|"Clicks Try again"| feedback_posting
+  send_unconfirmed -->|"Clicks Back"| feedback_written
+  send_limited -->|"Waits, then clicks Try again"| feedback_posting
+  send_expired -->|"Clicks Try again"| feedback_posting
   sent -->|"Clicks Open"| issue_page
   sent -->|"Clicks My feedback"| history_saved
   sent -.->|"The list cannot be written"| history_not_saved
@@ -233,8 +241,8 @@ flowchart TB
 | Node | Screen | Screen in Chinese | Picture | What the user sees |
 | --- | --- | --- | --- | --- |
 | `watching` | Translated subtitles | 译文正常 | app | Everything works. The controls fade after a few seconds. |
-| `line-missing` | A line is not translated | 有一句没翻出来 | app | The engine closed, and the app starts it again in the background. Nothing on the screen says so. A line that takes too long, and a translation that the app rejects, look the same. |
-| `engine-stopped` | The engine does not come back | 引擎没能恢复 | app | The app tries again after 30, 60 and 120 seconds, then every 5 minutes, while there are subtitles. The message goes away with the next translated line. Home still says “Subtitles are live” and has no Report error. |
+| `line-missing` | A line is not translated | 有一句没翻出来 | app | After one second of recovery, the island shows “Translation engine is recovering…” until the engine is ready or recovery fails. |
+| `engine-stopped` | The engine does not come back | 引擎没能恢复 | app | The app tries again after 30, 60 and 120 seconds, then every 5 minutes, while there are subtitles. The notice clears when the engine is ready or a translation arrives. Home still says “Subtitles are live” and has no Report error. |
 | `exit-failed` | Leaving does not work | 退不出去 | app | The screen capture has not stopped yet. The button stays, and the user can press it again. |
 | `nothing-read` | The subtitle is not read | 字幕读不出来 | app | Also shown after the start, until the first line is translated. The message is the same for a box in the wrong place, a protected video that comes out black, and a wrong original language. |
 | `fix-language` | Changing the languages on the spot | 当场换语言 | app | A click on the language pair opens the picker. The change applies at once and is kept for the next time. |
@@ -244,7 +252,7 @@ flowchart TB
 | `capture-toast` | The same failure on Home | 首页上的同一个错误 | app | Home has the support code and Report error. The island has neither. The technical text is always in English. |
 | `reader-fallback` | Reading with Windows OCR | 改用 Windows OCR | app | The downloaded reader is damaged or missing, so the app uses the next one. Translation goes on. Only Home says so. |
 | `reader-stopped` | The reader stops answering | 识别器没有反应 | app | Shown after three failed reads in a row, when no other reader is left. The words are the same as for a failed capture, only the button is different. Home says that text recognition is not responding, and has Stop and repair. |
-| `display-changed` | The screen setup changed | 显示器变了 | app | A screen was unplugged, or its size or scaling changed. The overlay closes at once, and the box is gone. The app window does not come to the front, and the reason is always in English. |
+| `display-changed` | The screen setup changed | 显示器变了 | app | A screen was unplugged, or its size or scaling changed. Translation stops. A message over the video offers Select area for 10 seconds. Home stays where it was and gives the reason in the app’s language. |
 | `session-ended` | Translation stopped by itself | 翻译自己停了 | app | The translation task ended with an error of its own. The island says that translation is interrupted, and offers Exit to Home. |
 | `repair-running` | The check runs | 正在检查 | app | Opens by itself and starts at once. It checks the files, the acceleration, a test translation and the reader. Close hides the window, and the check goes on. |
 | `repair-fine` | Everything is fine | 一切正常 | app | Hardware acceleration is optional. Without it, the check still counts as complete. |
@@ -258,21 +266,22 @@ flowchart TB
 | `repair-problem` | A problem remains | 问题还在 | app | The files are fine, but the engine still does not start. The line above the list says what to do: restart the PC and check again. Report this problem opens the feedback form with the diagnostics, and nothing is sent before the user sends it. |
 | `repair-details` | Technical details opened | 展开技术详情 | app | The exact error, in English. There is no copy button here. |
 | `repair-busy` | Another copy uses the engine | 另一个妙影占用了引擎 | app | The installed and the portable version can be open together, and they share the engine. While the other one uses it, the files cannot be replaced. The check waits 10 seconds, then says to close the other app. |
-| `repair-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | For example, an antivirus removed it. A check cannot bring it back, so the window says to install the app again and has no Try again. |
+| `repair-no-core` | Downloading the app’s own engine file | 正在下载应用自带的内核 | app | An antivirus removed it, or an update left the old one. The check downloads it again without another question, because nothing works without it. Then it goes on with the other checks. |
+| `repair-protected` | The app’s folder is protected | 安装目录改不了 | app | For example, the MSI package installed the app for all users. The window opens the download page. The installer keeps the settings and the model. |
 | `home-again` | Home looks normal | 首页看起来正常 | app | Home checks only that the engine’s files are there. It does not say that the last check failed. |
 | `settings-engine` | Check & Repair in Settings | 设置里的「检查与修复」 | app | The same check can be started here at any time when nothing is being translated. |
 | `home-needs-repair` | Engine files are missing | 引擎文件不见了 | app | The model or the engine was deleted. Settings are kept. Report error is under the main button. |
-| `home-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | The page is the same, but the two language fields show codes such as ja-JP and cannot be opened. No text says that the app must be installed again. |
+| `home-no-core` | The app’s own engine file is gone | 应用自带的内核不见了 | app | The page is the same, but the two language fields show codes such as ja-JP and cannot be opened. Check & Repair brings the file back. |
 | `settings-unreadable` | Settings cannot be read | 读不到设置 | app | The app did not get its settings within 5 seconds. Until they are read, translation cannot start. The two languages shown are the defaults, not the user’s own. |
-| `settings-restored` | A damaged settings file is replaced | 设置文件坏了，自动换回备份 | none | The app puts back its last good copy and keeps the damaged file beside it. If there is no good copy, the settings return to their defaults. The app says nothing in either case. |
+| `settings-restored` | A damaged settings file is replaced | 设置文件坏了，自动换回备份 | none | The app puts back its last good copy and keeps the damaged file beside it. If there is no good copy, the settings return to their defaults. Home says once what happened and offers to show the damaged file. |
 | `settings-unsaved` | A change is not saved | 改动没保存 | app | The message names the change. The new value is in use now, and translation starts with it, but it can be gone after the app closes. If the settings file was locked when the app started, only opening the app again helps. |
 | `setup-failed` | Setup stops, details copied | 重新设置失败，已复制详情 | app | Setup is the only place with Copy details. The copy holds the code and the exact error, ready to paste into feedback. |
-| `start-failed` | Translation cannot start | 还是开始不了 | app | The island shows the engine’s own error in English. The same happens when the engine is not ready within 90 seconds. The only button leads to Home, not to the repair. |
-| `start-damaged` | The engine’s files are damaged | 引擎文件损坏 | app | For this cause the island has a plain sentence, and its button opens the repair. |
-| `start-reader` | The reader cannot start | 识别器启动不了 | app | No reader for this language could be opened. The button leads to Home, not to the repair. |
-| `start-pack` | The downloaded reader is damaged | 下载的识别器坏了 | app | For languages with only one reader, such as Russian. The download button is only in this message, and Exit to Home on the island removes it. |
-| `home-start-error` | The same error on Home | 首页上的同一个错误 | app | Home shows it behind the video, with Report error. It stays only while the island’s button is not used. If a large box leaves no room for the island, this is the only message. |
-| `home-after` | Back on Home, the error is gone | 回到首页，错误不见了 | app | Leaving clears the error, its code and Report error. Feedback is the speech bubble at the top right. |
+| `start-failed` | Translation cannot start | 翻译启动失败 | app | The island explains that the engine failed to start or took too long. Check & Repair opens the check on Home. |
+| `start-damaged` | The engine’s files are damaged | 引擎文件损坏 | app | The island identifies missing or damaged engine files and offers Check & Repair. |
+| `start-reader` | The reader cannot start | 识别器启动失败 | app | The reader could not start. Check & Repair checks text recognition on Home. |
+| `start-pack` | The downloaded reader is damaged | 下载的识别器损坏 | app | Download reader again is available on the island and on Home. It replaces the damaged reader. |
+| `home-start-error` | The same error on Home | 首页上的同一个错误 | app | Home offers the same action and a way to report the error, even when the island does not fit on screen. |
+| `home-after` | Home keeps the start failure | 首页保留启动失败提示 | app | Home keeps the message and action until a start or repair succeeds or you dismiss the message. |
 | `settings-about` | Send feedback in Settings | 设置里的「发送反馈」 | app | At the bottom of About. The Help page has guides only, and the island and the tray have no feedback. |
 | `feedback-open` | The feedback form | 反馈窗口 | app | The left side is for writing. The right side shows what the public will see on GitHub. There is no private report. |
 | `feedback-error` | Opened with Report error | 从「报告错误」打开 | app | The type is already chosen, and the records belong to the moment of the error. The user still writes the title and the text. |
@@ -284,7 +293,6 @@ flowchart TB
 | `feedback-screenshot` | A picture in the text | 正文里放截图 | app | A pasted picture is public. The app shrinks it to 1440 pixels and removes hidden data such as the place and time. |
 | `feedback-invalid` | Something is missing | 有一项没填 | app | The cursor goes to the empty field, and a small bubble names the problem. It checks the type, then the title, then the text. The text can have 10,000 characters. |
 | `draft-lost` | Closed before sending | 没发就关了窗口 | none | The × and Esc close the form without a question. The text and the files are gone. |
-| `draft-recovery` | The draft comes back (coming in #656) | 草稿会恢复（#656 将加入） | none | Today the form always opens empty. With #656 the title, the text and the files come back, also after a restart, but the chosen diagnostics do not. An unsent draft stays for 7 days after the last change, or until the user clicks Discard draft. |
 | `feedback-materials` | What the app adds | 应用附上的资料 | app | Only Runtime diagnostics is ticked in advance: versions, reader, speed and error counts. The user can read every item here. All of them are encrypted, and only maintainers can open them. |
 | `materials-verbose` | With Verbose logs | 开了详细日志时 | app | The captured picture, the recognized text and the translation can be added too. None of them is ticked in advance. |
 | `settings-logs` | Log level | 日志级别 | app | The user must turn on Verbose and make the problem happen again. The page does not show where the logs folder is. |
@@ -295,12 +303,14 @@ flowchart TB
 | `file-too-many` | Too many public files | 公开文件太多 | app | Eight at most, with the pictures in the text. The ninth stays encrypted. |
 | `file-bad-image` | The picture cannot be public | 图片不能公开 | app | The app cannot open this picture file. It stays attached and encrypted. Files that are not pictures can be public whatever their type. |
 | `feedback-confirm` | One last check | 发布前确认 | app | It repeats what becomes public, and how many items are encrypted. Ctrl+Enter also posts. |
-| `feedback-posting` | Posting | 正在发布 | app | The app encrypts the items and uploads everything. Until there is an answer, Cancel and × do not work. Without an answer it gives up after about 40 seconds, or later when the files are large. |
-| `send-unconfirmed` | No confirmation | 没收到回执 | app | The text is the same without a network, with a server fault, and when only the answer was lost. Posting the same report again does not make a second issue. After any change in the form, it can. |
-| `retry-coming` | Automatic retry (coming in #644) | 自动重试（#644 将加入） | none | Today the app tries once, and the user presses Post again. With #644 it tries up to four times by itself and has a Stop button. It also says that trying again will not post twice. |
-| `send-limited` | The service says no | 服务器拒收 | app | More than six tries in a minute from one network, or more than 120 new reports from everyone that day. If the service finds the report itself invalid, the text says only that it could not be sent. |
-| `send-expired` | An earlier upload is too old | 之前上传的已过期 | app | Only when a try failed and the form stayed open for a long time: more than a day with public files, 30 days without them. Post works again right away. |
+| `feedback-posting` | Posting | 正在发布 | app | The app encrypts the items and uploads everything. If the connection fails, it tries again by itself for about 18 minutes. Post in background closes the form at once. |
+| `send-unconfirmed` | No confirmation | 没收到回执 | app | The last try had no clear answer, so the report may be on GitHub already. Try again sends the same report and does not make a second issue. After any change in the form, it can. |
+| `background-post` | Posting in the background | 在后台发布 | none | The form closes, and the report goes on, also while the window is in the tray. Nothing is saved on the PC: quitting the app ends the tries and clears the report. |
+| `background-failed` | Not posted in the background | 后台没能发布 | app | View opens the form as it was, with the reason and Try again. Dismissing the message clears the report. |
+| `send-limited` | The service says no | 服务器拒收 | app | More than six tries in a minute from one network, or more than 120 new reports from everyone that day. If the service finds the report itself invalid, the text says only that it could not be posted. |
+| `send-expired` | An earlier upload is too old | 之前上传的已过期 | app | Only when a try failed and the form stayed open for a long time: more than a day with public files, 30 days without them. Try again works right away. |
 | `sent` | Feedback sent | 反馈发出去了 | app | The number is the public issue on GitHub. The user follows the answer there. The form keeps what was sent, but nothing can be changed. |
+| `background-sent` | Posted in the background | 后台发布成功 | app | The message stays until the user closes it. View shows the link to the issue. |
 | `issue-page` | The issue on GitHub | GitHub 上的工单 | none | Opens in the browser. Anyone can read the title, the text and the public files. Encrypted items are only a count. The service deletes all files 30 days after the issue is closed. The app does not tell the user about answers. |
 | `history-saved` | Listed in My feedback | 已记入我的反馈 | app | The list keeps the number, the title, the type and the date. It does not keep the text, and it does not show whether the issue is solved. |
 | `history-not-saved` | Sent, but not listed | 发出去了，但没记下来 | app | The report is on GitHub. Only the list on this PC could not be written, so the user must keep the link. |

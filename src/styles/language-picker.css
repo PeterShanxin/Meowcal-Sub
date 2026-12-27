@@ -45,8 +45,9 @@ meowcal-language-picker {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+/* An empty slot. A bright frame here would look like focus, or like a choice. */
 .language-unset {
-  border-color: var(--text-1);
+  border-style: dashed;
 }
 .language-unset .language-name {
   color: var(--text-2);
@@ -71,6 +72,17 @@ meowcal-language-picker {
   border: 0;
   border-radius: 50%;
   background: transparent;
+}
+.session-panel .language-swap {
+  anchor-name: --swap;
+}
+.session-panel .swap-hint {
+  position-anchor: --swap;
+  bottom: calc(anchor(top) + 6px);
+  left: anchor(center);
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(340px, 85vw);
 }
 .language-trigger:enabled:hover,
 .language-trigger[aria-expanded="true"],

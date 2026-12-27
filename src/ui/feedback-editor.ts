@@ -44,6 +44,26 @@ function applyFormat(input: HTMLTextAreaElement, tool: (typeof tools)[number]) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+export function invalidField(v: { type: string; title: string; body: string }) {
+  const [title, body] = [v.title.trim(), v.body.trim()];
+  if (!v.type) return { field: "select", message: "Choose a type" };
+  if (!title || [...title].length > 120 || /\p{Cc}/u.test(v.title))
+    return {
+      field: 'input[name="issue-title"]',
+      message: "Enter a title of 1–120 characters without control characters.",
+    };
+  if (!body) return { field: "textarea", message: "Describe what happened before sending." };
+  if ([...body].length > 10000)
+    return { field: "textarea", message: "Use at most 10,000 characters in the body." };
+  return null;
+}
+
+export function reportInvalid(form: HTMLElement, invalid: { field: string; message: string }) {
+  const field = form.querySelector<HTMLInputElement>(invalid.field)!;
+  field.setCustomValidity(t(invalid.message));
+  field.reportValidity();
+}
+
 export function renderEditor(
   v: { type: FeedbackType | ""; title: string; body: string },
   edited: () => void,

@@ -141,6 +141,19 @@ impl AppState {
         Ok(stopped)
     }
 
+    /// Whether a session runs, once one that lost its display has ended. Home shows
+    /// that session as stopped while its loop is still cleaning up, so a new
+    /// selection or start waits for it. Caller holds the session transition lock.
+    pub(crate) async fn running_unless_lost(&self) -> Result<bool, String> {
+        let ending = lock_or_recover(&self.stop_signal)
+            .as_ref()
+            .is_some_and(|stop| *stop.borrow());
+        if ending {
+            self.session_lifecycle.wait_stopped().await?;
+        }
+        Ok(self.is_translation_running())
+    }
+
     /// Query from outside a transition, after the old task or its replacement settles.
     pub(crate) async fn settled_running(&self) -> bool {
         let _control = self.session_lifecycle.control.lock().await;

@@ -61,7 +61,7 @@
       { left, top: Math.round(region.y + region.height + 14) },
     ];
     // Clamping the separating edge can put the controls back into the GDI
-    // capture. If no outside position fits, Home still provides Stop.
+    // capture. Leave the inside fallback to the caller that knows about plates.
     return (
       candidates.find(
         (position) =>
@@ -77,7 +77,80 @@
     );
   }
 
+  function resolveIslandPlacement(region, viewport, size, frames, plates, cards = plates) {
+    const { width, height } = size;
+    const right = (r) => r.x + r.width;
+    const bottom = (r) => r.y + r.height;
+    const overlaps = ({ left, top }, r) =>
+      left < right(r) && left + width > r.x && top < bottom(r) && top + height > r.y;
+    const obstacles = [region, ...frames, ...plates];
+    const clear = (point, rects) => !rects.some((r) => overlaps(point, r));
+
+    // Preserve the original anchor, including its detour around a nearby plate.
+    let bounds = region;
+    let position = resolveToolbarPlacement(bounds, viewport, size);
+    for (const rect of obstacles) {
+      if (!position) break;
+      if (!overlaps(position, rect)) continue;
+      const x = Math.min(bounds.x, rect.x),
+        y = Math.min(bounds.y, rect.y);
+      bounds = {
+        x,
+        y,
+        width: Math.max(right(bounds), right(rect)) - x,
+        height: Math.max(bottom(bounds), bottom(rect)) - y,
+      };
+      position = resolveToolbarPlacement(bounds, viewport, size);
+    }
+    if (position && clear(position, obstacles)) return position;
+
+    // A free rectangle can slide until it meets a screen or obstacle edge.
+    // Check those gaps before allowing the island inside a capture area.
+    const maxLeft = viewport.width - width;
+    const maxTop = viewport.height - height;
+    // Leave the frame's remove button clear when it moves inside the top edge.
+    const corner = {
+      left: Math.max(8, Math.min(Math.round(right(region)) - width - 36, maxLeft - 8)),
+      top: Math.max(8, Math.min(Math.round(region.y) + 14, maxTop - 8)),
+    };
+    function gap(rects) {
+      const xs = [corner.left, region.x + 14, maxLeft, 0];
+      const ys = [corner.top, bottom(region) - height - 14, 0, maxTop];
+      for (const r of rects) {
+        xs.push(Math.ceil(right(r)), Math.floor(r.x - width));
+        ys.push(Math.ceil(bottom(r)), Math.floor(r.y - height));
+      }
+      for (const top of ys) {
+        if (top < 0 || top > maxTop) continue;
+        for (const left of xs) {
+          if (left >= 0 && left <= maxLeft && clear({ left, top }, rects)) return { left, top };
+        }
+      }
+      return null;
+    }
+    const outside = gap(obstacles);
+    if (outside) return outside;
+    const inside = gap(plates) ?? gap(cards);
+    if (inside) return inside;
+
+    // A tall panel can scroll in the largest remaining vertical gap.
+    let available = 0;
+    let top = 0;
+    for (const y of [8, ...cards.map((plate) => Math.ceil(bottom(plate)))]) {
+      let end = viewport.height - 8;
+      for (const plate of cards) {
+        if (bottom(plate) > y) end = Math.min(end, Math.floor(plate.y));
+      }
+      if (end - y > available) {
+        available = end - y;
+        top = y;
+      }
+    }
+    return available >= 42 ? { left: corner.left, top, maxHeight: available } : corner;
+  }
+
   const api = {
+    resolveIslandPlacement,
     frameScaleTokens,
     resolveSubtitlePlacement,
     resolveToolbarPlacement,

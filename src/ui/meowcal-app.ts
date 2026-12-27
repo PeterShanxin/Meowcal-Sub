@@ -1,18 +1,21 @@
 import { LocaleController } from "../i18n/lit-controller";
 import { t } from "../i18n";
 import { LitElement, html, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, query, state } from "lit/decorators.js";
 import { AppController } from "./app-controller";
+import { engineNeedsWindows } from "./store-repair";
 import { renderAppearance } from "./appearance-view";
 import type { AppScreen, HomePresentation, IconName, UiSnapshot } from "./contracts";
-import { describeError, type MessageAction, type MessagePresentation } from "./error-copy";
+import { openWindowsSettings, runMessageAction } from "./message-action";
+import { describeError, errorMessage } from "./error-copy";
 import { deriveHomePresentation } from "./home-state";
 import { pickLanguage, renderHome, renderToastMessage } from "./home-view";
 import { icon } from "./icons";
 import { dismissalKey } from "./recognition";
-import { unsavedMessage } from "./unsaved-settings";
+import { toastMessage } from "./toast-message";
 import { FIND_SETTING_SELECTOR } from "./find-subtitles-settings";
 import { settingsActions } from "./settings-actions";
+import { reopenAction } from "./settings-recovery-state";
 import { renderAccelerationOffer } from "./acceleration-offer";
 import "./feature-tour";
 import type { FeatureTour } from "./feature-tour";
@@ -45,6 +48,7 @@ export class MeowcalApp extends LitElement {
   @state() private snapshot!: UiSnapshot;
   @state() private settingsSection: SettingsSection = "general";
   @state() private retryingSettings = false;
+  @query("meowcal-feedback") private feedback!: FeedbackDialog | null;
   private editingFeedback = false;
   private fault: {
     code: string;
@@ -66,6 +70,7 @@ export class MeowcalApp extends LitElement {
     },
     undefined,
     () => this.openRepair(),
+    () => void runMessageAction(this, this.controller, () => this.openRepair()),
   );
   private focusRefresh = () => void this.controller.refresh();
 
@@ -151,24 +156,13 @@ export class MeowcalApp extends LitElement {
   }
 
   private openRepair(): void {
+    if (engineNeedsWindows(this.snapshot)) return void openWindowsSettings(this.controller);
     void this.querySelector<RepairDialog>("meowcal-repair")?.open();
   }
 
   private async stopAndRepair() {
     if (this.snapshot.running) await this.controller.stop();
     if (!this.snapshot.running) this.openRepair();
-  }
-
-  private async reinstallReader(): Promise<void> {
-    if (this.snapshot.running) await this.controller.stop();
-    if (!this.snapshot.running) await this.controller.installOcr(true);
-  }
-
-  private runMessageAction(action: MessageAction): void {
-    this.controller.dismissMessage();
-    if (action === "selectRegion") void this.controller.selectRegion();
-    else if (action === "reinstallReader") void this.reinstallReader();
-    else void this.stopAndRepair();
   }
 
   private renderScreen() {
@@ -205,6 +199,7 @@ export class MeowcalApp extends LitElement {
         this.requestUpdate();
       },
       onHintAcknowledged: () => this.requestUpdate(),
+      onError: (error) => this.controller.publish({ error }),
       onStartSaved: () => void this.controller.start("last"),
       onChooseFinding: (event) => this.chooseFinding(event),
       onReport: () => this.showFeedback(true),
@@ -239,10 +234,7 @@ export class MeowcalApp extends LitElement {
     this.editingFeedback = true;
     const fault = reportError && !repairCode ? this.fault : null;
     const code = reportError ? (repairCode ?? fault?.code ?? "APP_ERROR") : null;
-    void this.querySelector<FeedbackDialog>("meowcal-feedback")?.open(
-      code,
-      fault?.preview ?? requestPreview(code, fault?.token),
-    );
+    void this.feedback?.open(code, fault?.preview ?? requestPreview(code, fault?.token));
   }
 
   private feedbackClosed(): void {
@@ -266,8 +258,13 @@ export class MeowcalApp extends LitElement {
     }
   }
 
+  private async keepSettings(reopen: ReturnType<typeof reopenAction>): Promise<void> {
+    if (!reopen) return this.controller.saveSettings();
+    await reopen.run().catch((error) => this.controller.publish({ error: errorMessage(error) }));
+  }
+
   private renderMessage() {
-    const { error, notice, settingsRead, settingsSave } = this.snapshot;
+    const { error, settingsRead, settingsSave } = this.snapshot;
     if (!error && settingsRead === "error") {
       return html`<div class="toast error" role="alert">
         ${icon("alert")}
@@ -285,33 +282,28 @@ export class MeowcalApp extends LitElement {
       </div>`;
     }
     const unsaved = !error && settingsSave.kind === "error";
-    if (!error && !notice && !unsaved) return nothing;
-    const message: MessagePresentation = error
-      ? describeError(error)
-      : {
-          text: unsaved
-            ? unsavedMessage(settingsSave.names, settingsSave.inUse)
-            : t(notice ?? "", this.snapshot.noticeParameters),
-          action: null,
-        };
+    // Every save of such a run fails, so another try would too.
+    const reopen = unsaved ? reopenAction(this.snapshot.settingsRecovery) : null;
+    const message = toastMessage(this.snapshot);
+    if (!message) return this.feedback?.renderOutcome() ?? nothing;
     // A notice published while work is still running describes that work.
     const working = !error && this.snapshot.busy !== "idle";
-    const failed = Boolean(error || unsaved);
+    const failed = Boolean(error || unsaved || message.action);
     const tone = !failed ? "notice" : unsaved && settingsSave.inUse ? "warning" : "error";
     const glyph = failed ? icon("alert") : working ? icon("spinner", "spin") : icon("check-circle");
     return html`
       <div class="toast ${tone}" role=${failed ? "alert" : "status"}>
         ${glyph} ${renderToastMessage(message.text, this.snapshot)}
-        ${failed ? html`<button type="button" class="link-button feedback-error" @click=${() => this.showFeedback(true)}>${t("Report error")}</button>` : nothing}
+        ${error || unsaved ? html`<button type="button" class="link-button feedback-error" @click=${() => this.showFeedback(true)}>${t("Report error")}</button>` : nothing}
         ${
           unsaved
             ? html`<button
                 type="button"
                 class="secondary-button"
                 title=${settingsSave.kind === "error" ? describeError(settingsSave.message).text : nothing}
-                @click=${() => void this.controller.saveSettings()}
+                @click=${() => void this.keepSettings(reopen)}
               >
-                ${t("Retry save")}
+                ${reopen?.label ?? t("Retry save")}
               </button>`
             : nothing
         }
@@ -320,19 +312,19 @@ export class MeowcalApp extends LitElement {
             ? html`<button
                 type="button"
                 class="link-button"
-                @click=${() => this.runMessageAction(message.action!.kind)}
+                @click=${() => void runMessageAction(this, this.controller, () => this.openRepair(), message.action!.kind)}
               >
                 ${message.action.kind === "repair" && this.snapshot.running ? t("Stop and repair") : t(message.action.label)}
               </button>`
             : nothing
         }
         ${
-          !unsaved
+          !unsaved || reopen
             ? html`<button
                 type="button"
                 class="toast-dismiss"
                 aria-label=${t("Dismiss")}
-                @click=${() => this.controller.dismissMessage()}
+                @click=${() => (reopen ? this.controller.publish({ settingsSave: { kind: "idle" } }) : this.controller.dismissMessage())}
               >
                 ${icon("close")}
               </button>`
@@ -371,9 +363,13 @@ export class MeowcalApp extends LitElement {
         .snapshot=${this.snapshot}
         .installRecognitionLanguage=${() => this.controller.installRecognitionLanguage()}
         .refreshAutomatic=${() => this.controller.automatic.refresh()}
-        @repair-complete=${(event: CustomEvent<Set<string>>) => {
+        @repair-complete=${(event: CustomEvent<{ damaged: Set<string>; success: boolean }>) => {
           this.focusRefresh();
-          this.controller.publish({ damagedPacks: event.detail });
+          this.controller.publish({
+            damagedPacks: event.detail.damaged,
+            automaticFailure: undefined,
+            ...(event.detail.success && { startFailure: undefined }),
+          });
         }}
         @setup-needed=${() => void this.controller.openSetup()}
         @report-problem=${(event: CustomEvent<string>) => this.showFeedback(true, event.detail)}
@@ -385,6 +381,11 @@ export class MeowcalApp extends LitElement {
       ></meowcal-feature-tour>
       <meowcal-feedback
         .logLevel=${this.snapshot.settings.logging.level}
+        @feedback-outcome=${() => this.requestUpdate()}
+        @feedback-resumed=${() => {
+          this.editingFeedback = true;
+          this.requestUpdate();
+        }}
         @feedback-closed=${this.feedbackClosed}
       ></meowcal-feedback>
       <meowcal-tray-notice></meowcal-tray-notice>

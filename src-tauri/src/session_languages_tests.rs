@@ -54,8 +54,41 @@ async fn picks_bind_to_the_running_generation_and_wait_for_its_cleanup() {
     assert!(running(&pending, &state, first).is_err());
 }
 
+#[tokio::test]
+async fn reload_after_an_interrupted_language_change_replays_the_session() {
+    use crate::capture_target::{CaptureMonitor, CaptureSelection};
+    use crate::config::CaptureRegion;
+
+    let state = AppState::default();
+    let monitor = CaptureMonitor {
+        device_id: "screen".into(),
+        bounds: CaptureRegion::new(0, 0, 800, 600),
+        scale_factor: 1.0,
+    };
+    state.begin_areas(CaptureSelection::whole(monitor).unwrap(), &[], &[], false);
+    let id = state.pipeline_clock.begin_session();
+    let mut pending = state.session_lifecycle.control.lock().await;
+    *pending = Preparation::Running(ActiveSession::new(
+        id,
+        None,
+        AppConfig::default(),
+        crate::ocr::ReaderStatus::fixture(),
+    ));
+
+    state.stop_capture().await.unwrap();
+    drop(pending);
+
+    let pending = state.session_lifecycle.control.lock().await;
+    let snapshot = pending
+        .replay(&state, crate::core_client::RecoveryStatus::Ready)
+        .unwrap();
+    assert_eq!(snapshot["event"], "overlay-session-started");
+    assert_eq!(snapshot["payload"]["sessionId"], id);
+    assert_eq!(snapshot["interrupted"], true);
+}
+
 #[test]
-fn pair_save_preserves_model_and_publishes_only_after_disk_accepts_both_languages() {
+fn a_pair_that_cannot_be_written_stays_in_use_and_the_next_save_writes_it() {
     use crate::config_save::{save_to, Provenance};
     let folder = std::env::temp_dir().join(format!("meowcal-pair-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir(&folder).unwrap();
@@ -81,12 +114,15 @@ fn pair_save_preserves_model_and_publishes_only_after_disk_accepts_both_language
         })
     };
     assert!(save(Err("disk full".into())).is_err());
-    assert_eq!(
-        lock_or_recover(&live).source_language,
-        initial.source_language
-    );
+    assert!(!path.exists());
+    {
+        let live = lock_or_recover(&live);
+        assert_eq!(
+            (&*live.source_language, &*live.target_language),
+            ("fr-FR", "de-DE")
+        );
+    }
     save(Ok(())).unwrap();
-    assert_eq!(lock_or_recover(&live).target_language, "de-DE");
     let (reloaded, _) = crate::config_store::load_durable(&path);
     assert_eq!(
         (
@@ -134,6 +170,26 @@ fn later_home_settings_stay_on_disk_and_out_of_the_replacement_capture() {
     .unwrap();
     assert_eq!(payload["ocrEngine"], "windows");
     assert!(payload.get("translation").is_none());
+}
+
+#[test]
+fn home_learns_whether_the_new_pair_is_in_the_file() {
+    let session = ActiveSession::new(
+        4,
+        None,
+        AppConfig::default(),
+        crate::ocr::ReaderStatus::fixture(),
+    )
+    .info();
+    for saved in [true, false] {
+        let mut expected = serde_json::to_value(&session).unwrap();
+        expected["saved"] = saved.into();
+        let sent = LanguagesChanged {
+            session: &session,
+            saved,
+        };
+        assert_eq!(serde_json::to_value(sent).unwrap(), expected);
+    }
 }
 
 #[test]

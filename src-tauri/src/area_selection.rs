@@ -136,10 +136,12 @@ pub async fn request_area_selection(
     state.startup_gate.wait_until_ready().await?;
     let receiver = {
         let _control = state.area_selection.control.lock().await;
-        let _transition = state.session_lifecycle.control.lock().await;
-        if state.is_translation_running() {
+        let mut transition = state.session_lifecycle.control.lock().await;
+        if state.running_unless_lost().await? {
             return Err("Stop translation before selecting another area.".into());
         }
+        // The notice about a lost display would cover the selector.
+        crate::overlay::display_notice::retire(&app, &state, &mut transition).await;
         let monitor = match shortcut_monitor {
             Some(monitor) => {
                 crate::display_monitor::require_present(&app, &monitor)?;

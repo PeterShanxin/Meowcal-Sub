@@ -5,10 +5,11 @@
 // backend's snapshot. This module draws the plates and turns drags, buttons
 // and keys into edits of that snapshot.
 import type { CaptureMonitor, CaptureRegion } from "../ui/contracts";
-import { homeArea, keepPins, plateGroups, sameRect, withPin } from "./area-layout";
+import { homeArea, plateGroups, sameRect, withPin } from "./area-layout";
 import type { AreasSnapshot, InitialPosition } from "./area-layout";
 import { placePlate } from "./plate-placement";
 import {
+  preparePlateSnapshot,
   wirePlate,
   type Plate,
   type PlateEdit,
@@ -295,8 +296,8 @@ export function setupSubtitlePlates(options: Options) {
       for (const plate of plates.values()) plate.settled = undefined;
       render();
     },
-    sync(next: AreasSnapshot) {
-      snapshot = keepPins(next, snapshot, (id) => !!plates.get(id)?.keyTimer);
+    sync(next: AreasSnapshot, redrawn?: number) {
+      snapshot = preparePlateSnapshot(next, snapshot, plates, text, redrawn);
       const groups = plateGroups(next.areas);
       for (const plate of [...plates.values()]) if (!groups.has(plate.id)) drop(plate);
       for (const id of [...text.keys()])

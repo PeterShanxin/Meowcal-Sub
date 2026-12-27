@@ -3,7 +3,7 @@
 //! the user asks for it.
 
 use crate::capture_areas::{AreasSnapshot, PlatePin};
-use crate::capture_target::CaptureMonitor;
+use crate::capture_target::{CaptureMonitor, CaptureSelection};
 use crate::config::{AppConfig, CaptureRegion};
 use serde::{Deserialize, Serialize};
 
@@ -64,6 +64,20 @@ impl SavedAreas {
             monitor,
             areas: vec![SavedArea { region, plate: 1 }],
             pins,
+        })
+    }
+
+    /// What a start can bring back. Settings from before 0.9.1 hold an area but
+    /// not its monitor. `CaptureState::restore` finds that monitor at startup, so
+    /// the restored selection supplies it.
+    pub fn available(config: &AppConfig, selected: Option<CaptureSelection>) -> Option<Self> {
+        Self::of_settings(config).or_else(|| {
+            let CaptureSelection { region, monitor } = selected?;
+            Some(Self {
+                monitor,
+                areas: vec![SavedArea { region, plate: 1 }],
+                pins: Vec::new(),
+            })
         })
     }
 
@@ -148,5 +162,26 @@ mod tests {
                 y: 34
             }]
         );
+    }
+
+    #[test]
+    fn settings_from_before_monitors_offer_the_area_startup_restored() {
+        let region = CaptureRegion::new(200, 800, 900, 100);
+        let config = AppConfig {
+            last_capture_region: Some(region),
+            last_capture_scale_factor: Some(1.0),
+            ..AppConfig::default()
+        };
+        let mut capture = crate::capture_target::CaptureState::default();
+        capture.restore(Some(region), None, Some(1.0), &[monitor()]);
+        let saved = SavedAreas::available(&config, capture.selected.clone()).unwrap();
+        assert_eq!(saved.monitor, monitor());
+        assert_eq!(saved.restored(), vec![(region, 1)]);
+
+        // Two screens give no evidence of which one the area was on.
+        let mut other = monitor();
+        other.device_id = "display-2".into();
+        capture.restore(Some(region), None, Some(1.0), &[monitor(), other]);
+        assert_eq!(SavedAreas::available(&config, capture.selected), None);
     }
 }

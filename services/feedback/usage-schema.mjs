@@ -23,6 +23,7 @@ const READERS = new Set([
   "ppocr-v6",
   "windows-ocr",
   "unknown",
+  "pack-korean",
   "pack-eslav",
   "pack-cyrillic",
   "pack-th",

@@ -1,10 +1,13 @@
-use crate::ocr::{frame_bytes, Engine, NativeOcr, OcrError, PpOcr, PP_OCR_MAX_THREADS};
+mod validation;
+
+use crate::ocr::{frame_bytes, Engine, NativeOcr, OcrError, PpOcr};
 use crate::protocol::Error;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use validation::validate_options;
 
 #[derive(Default)]
 pub struct OcrService {
@@ -17,6 +20,8 @@ pub struct OcrService {
 struct Worker {
     windows: Option<CachedWindowsOcr>,
     pp_ocr: Option<PpOcr>,
+    #[cfg(all(feature = "ppocr", target_arch = "x86_64"))]
+    areas: crate::ocr::SubtitleAreas,
     #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
     directx: Option<crate::ocr::Detector>,
 }
@@ -28,6 +33,8 @@ struct CachedWindowsOcr {
 
 impl Worker {
     fn reset_detector(&mut self) {
+        #[cfg(all(feature = "ppocr", target_arch = "x86_64"))]
+        self.areas.clear();
         #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
         if let Some(detector) = &mut self.directx {
             detector.reset();
@@ -82,6 +89,10 @@ impl Worker {
         bytes: &[u8],
         root: Option<&std::path::Path>,
     ) -> Result<crate::ocr::NativeResult, Error> {
+        #[cfg(all(feature = "ppocr", target_arch = "x86_64"))]
+        if frame.recognizer.is_some() {
+            self.areas.clear();
+        }
         self.pp_ocr(frame.max_threads, root, frame.recognizer.as_deref())?;
         let reader = self.pp_ocr.as_ref().ok_or_else(unusable_error)?;
         #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
@@ -92,6 +103,13 @@ impl Worker {
                     .map_err(map_error);
             }
             detector.reset();
+        }
+        #[cfg(all(feature = "ppocr", target_arch = "x86_64"))]
+        if let (Some(area), None) = (frame.subtitle_area, &frame.recognizer) {
+            return self
+                .areas
+                .read(reader, area, bytes, frame.width, frame.height)
+                .map_err(map_error);
         }
         reader
             .recognize_bgra(bytes, frame.width, frame.height)
@@ -126,6 +144,8 @@ struct Frame {
     #[cfg(all(feature = "ppocr", windows, target_pointer_width = "64"))]
     #[serde(default)]
     directx_layout: bool,
+    #[cfg(all(feature = "ppocr", target_arch = "x86_64"))]
+    subtitle_area: Option<u64>,
     width: u32,
     height: u32,
     stride: u32,
@@ -140,41 +160,6 @@ struct Initialize {
     language: Option<String>,
     recognizer: Option<String>,
     max_threads: Option<u8>,
-}
-
-fn validate_options(
-    engine: Engine,
-    language: Option<&str>,
-    max_threads: Option<u8>,
-    recognizer: Option<&str>,
-) -> Result<(), Error> {
-    if recognizer.is_some() && engine != Engine::PpOcrV6 {
-        return Err(Error::new(
-            "INVALID_PARAMS",
-            "recognizer applies only to PP-OCRv6",
-        ));
-    }
-    if language.is_some_and(|tag| tag.is_empty() || tag.len() > 128) {
-        return Err(Error::new("INVALID_PARAMS", "Invalid language tag"));
-    }
-    if engine == Engine::PpOcrV6 && language.is_some() {
-        return Err(Error::new("INVALID_PARAMS", "PP-OCRv6 takes no language"));
-    }
-    if let Some(threads) = max_threads {
-        if engine != Engine::PpOcrV6 {
-            return Err(Error::new(
-                "INVALID_PARAMS",
-                "maxThreads applies only to PP-OCRv6",
-            ));
-        }
-        if !(1..=PP_OCR_MAX_THREADS).contains(&usize::from(threads)) {
-            return Err(Error::new(
-                "INVALID_PARAMS",
-                "maxThreads must be within 1..=4",
-            ));
-        }
-    }
-    Ok(())
 }
 
 impl Frame {

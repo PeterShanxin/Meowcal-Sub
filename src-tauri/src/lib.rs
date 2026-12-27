@@ -33,12 +33,15 @@ pub mod ui_language;
 pub mod capture;
 pub mod capture_area_commands;
 pub mod capture_areas;
+mod capture_finder;
 mod capture_lane;
 mod capture_loop;
+mod capture_motion;
 mod capture_read;
 pub mod capture_region;
 pub mod capture_scan;
 mod capture_scan_bands;
+mod capture_seek;
 mod capture_shown;
 pub mod capture_target;
 pub mod display_monitor;
@@ -110,6 +113,8 @@ pub mod check_repair;
 /// Writing config.json without overwriting something better
 pub mod config_save;
 pub mod core_client;
+/// Replacing a Core that is missing or damaged
+pub mod core_program;
 pub mod engine_config;
 pub mod engine_manifest;
 
@@ -140,6 +145,7 @@ pub mod system_info;
 
 pub mod portable_updates;
 pub mod store_updates;
+pub mod update_check;
 pub mod update_diagnostics;
 /// Resumable download of an in-app update package
 pub mod update_download;

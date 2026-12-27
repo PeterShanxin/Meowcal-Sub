@@ -11,12 +11,11 @@
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tracing::{debug, info};
 
-#[cfg(windows)]
-use crate::capture_target::CaptureMonitor;
-use crate::capture_target::CaptureSelection;
+use crate::capture_target::{CaptureMonitor, CaptureSelection};
 use crate::config::CaptureRegion;
 
 pub mod commands;
+pub mod display_notice;
 pub mod liveness;
 pub mod preparation;
 pub mod settings;
@@ -149,6 +148,22 @@ pub async fn show_overlay(app: &AppHandle, selection: &CaptureSelection) -> Resu
     // events; recover (one reload) when the renderer looks wedged.
     liveness::recover_overlay(app).await;
 
+    show_on_monitor(app, &window, monitor)?;
+
+    crate::capture_area_commands::publish(app);
+    // Emit visibility event
+    app.emit("overlay-visibility", true)
+        .map_err(|e| format!("Failed to emit visibility event: {}", e))?;
+
+    info!("✅ Overlay shown (click-through managed by frontend)");
+    Ok(())
+}
+
+fn show_on_monitor(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    monitor: &CaptureMonitor,
+) -> Result<(), String> {
     if let Err(e) = window.set_decorations(false) {
         info!("⚠️ Failed to enforce overlay decorations: {}", e);
     }
@@ -159,7 +174,7 @@ pub async fn show_overlay(app: &AppHandle, selection: &CaptureSelection) -> Resu
     // Configure as chromeless popup BEFORE showing
     // This sets WS_POPUP style, covers full screen, and applies NonRudeHWND
     #[cfg(windows)]
-    configure_overlay_as_chromeless_popup(&window, monitor)?;
+    configure_overlay_as_chromeless_popup(window, monitor)?;
 
     // Show the window
     window
@@ -169,18 +184,10 @@ pub async fn show_overlay(app: &AppHandle, selection: &CaptureSelection) -> Resu
     // Re-apply WS_POPUP style AFTER showing to ensure it persists
     // This prevents any window Chrome from appearing when the window gains focus
     #[cfg(windows)]
-    configure_overlay_as_chromeless_popup(&window, monitor)?;
+    configure_overlay_as_chromeless_popup(window, monitor)?;
     crate::display_monitor::require_present(app, monitor)?;
 
-    window_focus::allow_interaction(&window)?;
-
-    crate::capture_area_commands::publish(app);
-    // Emit visibility event
-    app.emit("overlay-visibility", true)
-        .map_err(|e| format!("Failed to emit visibility event: {}", e))?;
-
-    info!("✅ Overlay shown (click-through managed by frontend)");
-    Ok(())
+    window_focus::allow_interaction(window)
 }
 
 /// Hide the overlay window

@@ -2,9 +2,12 @@
 // kitten drawn out of characters. Everything is decoration in one aria-hidden layer that
 // takes no clicks; removing the layer restores the page.
 import { draw, sceneSize } from "./art.js";
-import { bank, litter } from "./settle.js";
+import { idle } from "./idle.js";
+import { bank, litter, refreshGrain } from "./settle.js";
 
 const DEEP = 26; // The deepest snow, where the page has room for it.
+const NAP = 120; // Seconds without anybody after which the scene goes to sleep.
+const ROUND = 15000; // How often a sleeping scene looks up.
 
 const FALLING = {
   christmas: {
@@ -100,6 +103,10 @@ function start(theme, site, now, still) {
   };
   let tone = pageTone();
   let dead = false;
+  let dozing = false; // Nobody has been here for a while, and the scene comes to rest.
+  let asleep = false; // It has, and its clock stands still.
+  let sleep = 0; // How deep the pet sleeps, from 0 to 1.
+  let woken = -1e4;
   const ratio = Math.min(2, Math.max(1, devicePixelRatio || 1));
 
   // ---------- what falls ----------
@@ -119,7 +126,7 @@ function start(theme, site, now, still) {
     const count = still ? 0 : Math.min(90, Math.round((width * height) / (kind.every * 1300)));
     flakes = Array.from(
       { length: count },
-      (_, index) => flakes[index] ?? flake(Math.random() * height),
+      (_, index) => flakes[index] ?? { ...flake(Math.random() * height), shown: 1, delay: 0 },
     );
   }
   function flake(y) {
@@ -131,6 +138,11 @@ function start(theme, site, now, still) {
       big: Math.random() < 0.3,
       tint: (Math.random() * 12) | 0,
     };
+  }
+
+  function renew(drop) {
+    Object.assign(drop, flake(-6));
+    if (dozing) drop.shown = 0;
   }
 
   // ---------- what settles ----------
@@ -222,6 +234,7 @@ function start(theme, site, now, still) {
     canvas.style.width = `${wide}px`;
     canvas.style.height = `${ledge.pile.tall}px`;
     ledge.stale = true;
+    ledge.due = 0;
   }
   // How far above an element the next text or control ends.
   function headroom({ element, box }) {
@@ -356,7 +369,7 @@ function start(theme, site, now, still) {
   let nextRocket = 0.6;
   const rockets = [];
   function fireworks(step) {
-    nextRocket -= step;
+    if (!dozing) nextRocket -= step;
     if (nextRocket < 0) {
       nextRocket = between(1.1, 2.6);
       rockets.push({
@@ -407,6 +420,10 @@ function start(theme, site, now, still) {
       (ledge) => ledge.shown && ledge.box.top > 0 && ledge.box.top < height,
     );
     for (const drop of flakes) {
+      // When the scene dozes off they go one by one, and come back the same way.
+      if ((drop.delay -= step) < 0)
+        drop.shown = Math.max(0, Math.min(1, drop.shown + (dozing ? -step : step)));
+      if (!drop.shown) continue;
       const before = drop.y;
       drop.y += drop.speed * (drop.big ? 1.25 : 1) * step;
       const x = drop.x + Math.sin(time * 0.8 + drop.phase) * kind.sway;
@@ -416,15 +433,15 @@ function start(theme, site, now, still) {
         const surface = ledge.box.top - ledge.pile.top(along);
         if (before <= surface && drop.y > surface && ledge.pile.land(along, drop.tint)) {
           ledge.stale = true;
-          Object.assign(drop, flake(-6));
+          renew(drop);
           break;
         }
       }
-      if (drop.y > height) Object.assign(drop, flake(-6));
+      if (drop.y > height) renew(drop);
       const px = Math.round(x);
       const py = Math.round(drop.y);
       const colours = kind[tone];
-      air.globalAlpha = drop.big ? 0.95 : 0.7;
+      air.globalAlpha = (drop.big ? 0.95 : 0.7) * drop.shown;
       air.fillStyle = colours[drop.tint % colours.length];
       if (snowy) {
         air.fillRect(px, py, drop.big ? 4 : 2, 2);
@@ -552,25 +569,47 @@ function start(theme, site, now, still) {
       site,
       date: now(),
       time: still ? Infinity : time - opened,
-      startled: performance.now() - swept < 1400,
+      startled: performance.now() - Math.max(swept, woken) < 1400,
+      sleep,
       lang: root.lang,
     });
   }
 
   // ---------- the clock ----------
+  // What settles is painted only when it changes, so this has it painted once more.
+  function repaint() {
+    for (const ledge of ledges) {
+      ledge.stale = true;
+      ledge.due = 0;
+    }
+  }
+  // A browser may wipe every canvas, as phones do while the page is in the background.
+  let mending = 0;
+  function mend() {
+    refreshGrain();
+    for (const kept of Object.keys(flying)) delete flying[kept];
+    repaint();
+    clearTimeout(mending);
+    // They come back one after another. A clock that runs paints them by itself.
+    mending = setTimeout(
+      safely(() => (still || asleep) && look()),
+      50,
+    );
+  }
   function look(afresh) {
     const seen = pageTone();
     if (seen !== tone) {
       tone = seen;
-      for (const ledge of ledges) ledge.stale = true;
+      repaint();
     }
     findLedges();
     ledges.forEach(place);
     choosePerch(afresh);
-    if (still) {
-      // Shovelled snow stays away here: nothing changes unless the reader does something.
+    // Without a clock that runs, this is what brings the picture up to date. Shovelled snow
+    // stays away in a still one: nothing changes there unless the reader does something.
+    if (still || asleep) {
       for (const ledge of ledges) if (ledge.shown && ledge.stale) paint(ledge);
-      show(0);
+      show(performance.now() / 1000);
     }
     arriving = false;
   }
@@ -582,20 +621,30 @@ function start(theme, site, now, still) {
   );
   watch.observe(document.body, { childList: true, subtree: true });
   let frame = 0;
+  let pause = 0;
   let busy = false; // While snow is on the move every frame counts.
   let before = 0;
   let drawn = 0;
   const tick = safely((stamp) => {
-    frame = requestAnimationFrame(tick);
-    if (!busy && stamp - before < 30) return;
+    if (!busy && stamp - before < 30) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     const step = Math.min(0.1, (stamp - before) / 1000);
     before = stamp;
     busy = powder.length > 0 || stamp - swept < 1500;
+    sleep = Math.max(0, Math.min(1, sleep + (dozing ? step / 5 : -step)));
+    let moving = busy || sleep < 1 || sparks.length > 0 || rockets.length > 0;
     for (const ledge of ledges) {
-      if (ledge.shown && ledge.pile.step(step)) ledge.stale = true;
-      if (ledge.box && ledge.box.top > -400 && ledge.box.top < height + 400) place(ledge);
+      const near = ledge.box && ledge.box.top > -400 && ledge.box.top < height + 400;
+      if (ledge.shown && ledge.pile.step(step)) moving = ledge.stale = true;
+      if (near) place(ledge);
       else if (ledge.shown) ledge.box = ledge.element.getBoundingClientRect();
-      if (ledge.shown && ledge.stale) paint(ledge);
+      // Snow that gathers by itself is too slow for the eye to need every picture of it.
+      if (near && ledge.shown && ledge.stale && (busy || stamp >= ledge.due)) {
+        ledge.due = stamp + 90;
+        paint(ledge);
+      }
     }
     fall(step, stamp / 1000);
     drift(step);
@@ -604,16 +653,84 @@ function start(theme, site, now, still) {
       drawn = stamp;
       show(stamp / 1000);
     }
+    if (dozing && turned()) here();
+    else if (dozing && !moving && !flakes.some((drop) => drop.shown)) nap();
+    else next();
   });
-  function wake() {
+  // Between two pictures the browser is left alone, and not asked for frames that stay empty.
+  function next() {
+    if (busy) frame = requestAnimationFrame(tick);
+    else pause = setTimeout(() => (frame = requestAnimationFrame(tick)), 18);
+  }
+  function halt() {
     cancelAnimationFrame(frame);
-    if (!still && !document.hidden && !dead) frame = requestAnimationFrame(tick);
+    clearTimeout(pause);
+    clearTimeout(timer);
+  }
+
+  // ---------- sleep ----------
+  let timer = 0;
+  // While somebody is there the scene follows what the page does, once a second.
+  function mind() {
+    clearTimeout(timer);
+    timer = setTimeout(
+      safely(() => {
+        look();
+        mind();
+      }),
+      1000,
+    );
+  }
+  // The turn of the year is not slept through.
+  let year = 0;
+  const turned = () => now().getFullYear() !== year;
+  function doze() {
+    year = now().getFullYear();
+    if (still) return nap();
+    dozing = true;
+    for (const drop of flakes) drop.delay = between(0, 11);
+  }
+  // Now nothing is drawn or counted any more, until somebody comes or the year changes.
+  function nap() {
+    halt();
+    asleep = true;
+    sky.style.visibility = "hidden";
+    look();
+    (function round() {
+      const midnight = new Date(now()).setHours(24, 0, 0, 50) - now();
+      timer = setTimeout(
+        safely(() => {
+          if (turned()) return here();
+          if (!document.hidden) look();
+          round();
+        }),
+        Math.min(ROUND, midnight),
+      );
+    })();
+  }
+  function stir() {
+    dozing = asleep = false;
+    if (sleep) woken = performance.now();
+    for (const drop of flakes) {
+      drop.delay = between(0, 1.5);
+      if (!drop.shown) Object.assign(drop, flake(Math.random() * height));
+    }
+    sky.style.visibility = "";
+    look();
+    run();
+  }
+  function run() {
+    halt();
+    if (document.hidden || dead || asleep) return;
+    repaint();
+    mind();
+    if (!still) frame = requestAnimationFrame(tick);
   }
 
   function end() {
     dead = true;
-    cancelAnimationFrame(frame);
-    clearInterval(timer);
+    halt();
+    clearTimeout(mending);
     watch.disconnect();
     abort.abort();
     if (perch) closeRoom(perch.element);
@@ -634,10 +751,13 @@ function start(theme, site, now, still) {
     fit();
     look(true);
   };
-  const timer = setInterval(
-    safely(() => look()),
-    1000,
-  );
+  const wanted = Number(new URLSearchParams(location.search).get("nap"));
+  const here = idle({
+    after: (wanted || (site.nap ?? NAP)) * 1000,
+    doze: safely(doze),
+    stir: safely(stir),
+    signal: abort.signal,
+  });
   on(
     window,
     "pointermove",
@@ -659,9 +779,10 @@ function start(theme, site, now, still) {
     "load",
     safely(() => look(true)),
   );
-  on(document, "visibilitychange", wake);
+  on(document, "visibilitychange", safely(run));
+  layer.addEventListener("contextrestored", safely(mend), { capture: true, signal: abort.signal });
   safely(resize)();
-  wake();
+  run();
   return end;
 }
 

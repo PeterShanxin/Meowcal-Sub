@@ -1,7 +1,9 @@
 use super::*;
 use axum::{body::Bytes, http::HeaderMap, routing::post, Json, Router};
+use reqwest::StatusCode;
 use serde_json::{json, Value};
 use std::io::{Cursor, Read};
+use std::time::Duration;
 
 #[test]
 fn destination_is_a_build_owned_https_origin() {
@@ -45,7 +47,9 @@ fn encode(draft: &Value, data: &[u8], recipient: &Recipient) -> Result<Vec<u8>, 
     payload::build(&request, data, recipient)
 }
 
-async fn serve(app: Router) -> (Url, tokio::task::JoinHandle<()>) {
+pub(super) const TIMEOUT: Duration = Duration::from_secs(10);
+
+pub(super) async fn serve(app: Router) -> (Url, tokio::task::JoinHandle<()>) {
     let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url: Url = format!("http://{}/v3/reports", socket.local_addr().unwrap())
         .parse()
@@ -112,7 +116,7 @@ async fn upload_delivers_public_bytes_and_a_separate_encrypted_zip() {
     );
     let (url, server) = serve(app).await;
     assert_eq!(
-        upload(url, id, "translation", payload)
+        upload(url, id, "translation", payload, TIMEOUT)
             .await
             .unwrap()
             .issue_number,
@@ -273,54 +277,6 @@ fn the_runtime_record_reaches_only_the_encrypted_archive_and_can_be_removed() {
     assert!(!removed.windows(7).any(|w| w == b"runtime"));
 }
 
-#[test]
-fn upload_budget_allows_a_full_report_on_a_512_kibibit_uplink() {
-    let max = (36 << 20) + 65536 + 4;
-    assert_eq!(upload_timeout(0), Duration::from_secs(40));
-    assert!(upload_timeout(max) >= Duration::from_secs((max as u64).div_ceil(64 << 10) + 40));
-}
-
-async fn upload_error(status: StatusCode, body: &'static str) -> String {
-    let app = Router::new().route("/v3/reports", post(move || async move { (status, body) }));
-    let (url, server) = serve(app).await;
-    let error = upload(url, Uuid::new_v4(), "other", vec![1])
-        .await
-        .err()
-        .unwrap();
-    server.abort();
-    error
-}
-
-#[tokio::test]
-async fn receiver_conflict_starts_a_new_draft() {
-    assert_eq!(
-        upload_error(StatusCode::CONFLICT, "{}").await,
-        "FEEDBACK_DRAFT_CHANGED"
-    );
-}
-#[tokio::test]
-async fn receiver_expiration_starts_a_new_draft() {
-    assert_eq!(
-        upload_error(StatusCode::GONE, "{}").await,
-        "FEEDBACK_DRAFT_EXPIRED"
-    );
-}
-#[tokio::test]
-async fn receiver_413_distinguishes_issue_length_from_upload_size() {
-    assert_eq!(
-        upload_error(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            r#"{"error":"FEEDBACK_BODY_TOO_LONG"}"#
-        )
-        .await,
-        "FEEDBACK_BODY_TOO_LONG"
-    );
-    assert_eq!(
-        upload_error(StatusCode::PAYLOAD_TOO_LARGE, "Payload too large").await,
-        "FEEDBACK_PAYLOAD_TOO_LARGE"
-    );
-}
-
 #[tokio::test]
 async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
     let key = age::x25519::Identity::generate().to_public();
@@ -355,15 +311,15 @@ async fn unchanged_retry_keeps_the_request_id_and_exact_public_wire_bytes() {
     let (url, server) = serve(app).await;
     let first = encode(&request, b"12abc!", &key).unwrap();
     assert_eq!(
-        upload(url.clone(), id, "translation", first)
+        upload(url.clone(), id, "translation", first, TIMEOUT)
             .await
             .err()
             .unwrap(),
-        PENDING
+        "FEEDBACK_PENDING".into()
     );
     let retry = encode(&request, b"12abc!", &key).unwrap();
     assert_eq!(
-        upload(url, id, "translation", retry)
+        upload(url, id, "translation", retry, TIMEOUT)
             .await
             .unwrap()
             .issue_number,

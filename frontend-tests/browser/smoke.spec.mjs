@@ -173,6 +173,10 @@ test("normal setup presents one private HY-MT engine without infrastructure choi
   await expect(autoCheckInput).not.toBeChecked();
   await autoCheckInput.click();
   await expect(autoCheckInput).toBeChecked();
+  // The saves run one after the other. Leaving the page before the last one keeps the switch off for later tests.
+  await page.waitForFunction(
+    () => document.querySelector("meowcal-app").snapshot.settingsSave.kind === "idle",
+  );
 
   // Settings nav indicator appears when update is available and clears when not
   await expect(
@@ -231,7 +235,7 @@ test("guided engine setup has one install action and no infrastructure choices",
   await page.getByRole("option", { name: "Japanese", exact: true }).click();
   await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByRole("heading", { name: "Review the downloads" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Downloads" })).toContainText("Translation model");
+  await expect(page.getByRole("list", { name: "Downloads" })).toContainText("AI translation model");
   const consent = page.getByRole("checkbox", { name: /I agree to the model license/ });
   await expect(consent).not.toBeChecked();
   await expect(page.getByText(/Not affiliated with/)).toBeVisible();

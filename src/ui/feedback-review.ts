@@ -1,8 +1,10 @@
 import { html, nothing } from "lit";
 import { t } from "../i18n";
+import type { Receipt } from "./feedback-delivery";
 import type { FeedbackDraft } from "./feedback-draft";
 import { renderMarkdown, publicText } from "./feedback-markdown";
 import { feedbackTypes } from "./feedback-model";
+import type { PostState } from "./feedback-posting";
 import { icon } from "./icons";
 
 const publicHeading = "Public · how it will look on GitHub";
@@ -45,22 +47,36 @@ export function renderPreview(
   </section>`;
 }
 
-export function renderConfirm(
-  images: number,
-  files: number,
-  encrypted: number,
-  message: string,
-  sending: boolean,
-  cancel: () => void,
-  post: () => void,
-) {
+interface Confirm {
+  images: number;
+  files: number;
+  encrypted: number;
+  state: PostState;
+  message: string;
+  leave(): void;
+  post(): void;
+}
+
+export function renderConfirm(v: Confirm) {
+  const { images, files, encrypted, state } = v;
+  const checking = state === "checking";
+  const sending = state === "sending" || state === "retrying" || checking;
+  const answered = ["unconfirmed", "failed", "refused"].includes(state);
+  const progress = checking
+    ? t("Checking whether your feedback was posted…")
+    : state === "retrying"
+      ? t("Not posted yet. Trying again…")
+      : state === "sending"
+        ? html`<span class="sr-only">${t("Posting…")}</span>`
+        : "";
   return html`<dialog
     class="feedback-confirm"
     aria-labelledby="feedback-confirm-title"
     @cancel=${(e: Event) => {
       e.preventDefault();
-      if (!sending) cancel();
+      v.leave();
     }}
+    @close=${v.leave}
   >
     <header class="feedback-header">
       <span class="feedback-header-icon">${icon("feedback")}</span>
@@ -77,22 +93,26 @@ export function renderConfirm(
           : nothing
       }
       ${encrypted ? html`<p class="feedback-confirm-private">${icon("lock")}${encryptedLine(encrypted)}</p>` : nothing}
-      ${message ? html`<p role="alert" class="feedback-error-text">${t(message)}</p>` : nothing}
+      <p role="status" class="feedback-confirm-status">${progress}</p>
+      ${v.message ? html`<p role="alert" class="feedback-confirm-status ${state === "unconfirmed" ? "" : "failed"}">${t(v.message)}</p>` : nothing}
     </div>
     <footer>
-      <button autofocus class="secondary-button compact" ?disabled=${sending} @click=${cancel}>
-        ${t("Cancel")}
+      <button autofocus class="secondary-button compact" @click=${v.leave}>
+        ${t(sending ? "Post in background" : answered ? "Back" : "Cancel")}
       </button>
-      <button class="primary-button compact" ?disabled=${sending} @click=${post}>
-        ${sending ? html`${icon("spinner", "spin")}${t("Posting…")}` : t("Post")}
-      </button>
+      ${
+        state === "refused"
+          ? nothing
+          : html`<button class="primary-button compact" ?disabled=${sending} @click=${v.post}>
+              ${sending ? html`${icon("spinner", "spin")}${t(checking ? "Checking…" : "Posting…")}` : t(answered ? "Try again" : "Post")}
+            </button>`
+      }
     </footer>
   </dialog>`;
 }
 
 export function renderReceipt(
-  issue: number,
-  saved: boolean,
+  { issueNumber: issue, savedToHistory: saved }: Receipt,
   copied: boolean,
   open: () => void,
   copy: () => void,

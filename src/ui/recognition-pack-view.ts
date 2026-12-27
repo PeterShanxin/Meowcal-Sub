@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { LocaleController } from "../i18n/lit-controller";
 import { getLocale, t } from "../i18n";
 import type { UiSnapshot } from "./contracts";
+import { operationReason } from "./home-state";
 import { visibleSupportCode } from "./error-copy";
 import {
   applyPackEvent,
@@ -129,7 +130,7 @@ export class RecognitionPacks extends LitElement {
     }
   }
 
-  private row(row: PackRow, busy: boolean) {
+  private row(row: PackRow, disabled: boolean) {
     const { activity, id } = row;
     const action =
       activity?.kind === "failed"
@@ -184,7 +185,8 @@ export class RecognitionPacks extends LitElement {
           : html`<button
               type="button"
               class="secondary-button"
-              ?disabled=${busy || this.snapshot.running || this.snapshot.busy !== "idle"}
+              aria-describedby=${disabled ? "pack-reason" : nothing}
+              ?disabled=${disabled}
               @click=${() => this.run(id, action)}
             >
               ${label}
@@ -208,7 +210,16 @@ export class RecognitionPacks extends LitElement {
   }
 
   protected render() {
-    const busy = [...this.activity.values()].some((a) => a.kind !== "failed");
+    const active = [...this.activity.values()].find((a) => a.kind !== "failed");
+    const disabled = Boolean(active) || this.snapshot.running || this.snapshot.busy !== "idle";
+    const reason =
+      active?.kind === "downloading"
+        ? t("Wait for the reader download to finish.")
+        : active?.kind === "removing"
+          ? t("Wait for reader removal to finish.")
+          : this.snapshot.running
+            ? t("Stop translation to change readers.")
+            : operationReason(this.snapshot);
     const rows = packRows(
       this.packs ?? [],
       this.activity,
@@ -219,7 +230,9 @@ export class RecognitionPacks extends LitElement {
     return html`<div class="list-row">
         <span
           ><strong>${t("Recognition languages")}</strong>
-          <small>${t("Built in · Chinese, Japanese and Latin scripts")}</small></span
+          <small id="pack-reason"
+            >${reason || t("Built in · Chinese, Japanese and Latin scripts")}</small
+          ></span
         >
       </div>
       ${
@@ -232,6 +245,6 @@ export class RecognitionPacks extends LitElement {
             </div>`
           : nothing
       }
-      ${rows.map((row) => this.row(row, busy))}`;
+      ${rows.map((row) => this.row(row, disabled))}`;
   }
 }

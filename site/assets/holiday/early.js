@@ -10,7 +10,7 @@
   // Lunar New Year moves between 21 January and 21 February.
   const near = day >= 1212 || day <= 103 || (day >= 114 && day <= 307);
   const slow = /[23]g/.test(navigator.connection?.effectiveType);
-  const parts = ["holiday", "scene", "settle", "art", "site"]
+  const parts = ["holiday", "scene", "idle", "settle", "art", "site"]
     .map((part) => `<link rel=modulepreload href=${at}${part}.js>`)
     .join("");
   if (near && slow) {
