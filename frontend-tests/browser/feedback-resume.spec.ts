@@ -110,6 +110,8 @@ test("My feedback lists a waiting report and can cancel it", async ({ page }, in
   await page.getByRole("button", { name: "My feedback" }).click();
   const panel = page.getByRole("region", { name: "My feedback" });
   await expect(panel).toContainText(title);
+  // The saved list has a status of its own while it loads.
+  await expect(panel.getByText("Loading My feedback…")).toHaveCount(0);
   await expect(panel.getByRole("status")).toHaveText("Posting…");
   await page.screenshot({ path: info.outputPath("my-feedback.png"), animations: "disabled" });
   await panel.getByRole("button", { name: "Cancel posting" }).click();
