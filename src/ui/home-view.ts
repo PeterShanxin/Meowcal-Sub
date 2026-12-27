@@ -121,7 +121,9 @@ export function renderHome(
 ): TemplateResult {
   const recovery = presentation.action === "repairFolder";
   const percent = recovery ? snapshot.engine?.repairPercent : null;
-  const small = recovery && (snapshot.engine?.missingDrive || percent != null);
+  const small =
+    recovery &&
+    ((snapshot.engine?.missingDrive && snapshot.engine.repairBytes != null) || percent != null);
   const selecting = snapshot.busy === "selecting";
   const busy = presentation.actionIcon === "spinner";
   const locked = snapshot.settingsRead !== "ready" || (!selecting && isSessionLocked(snapshot));
@@ -225,8 +227,12 @@ export function renderHome(
           ${
             percent != null
               ? html`<div class="repair-meter-row">
-                  <progress aria-labelledby="home-title" max="100" value=${percent}></progress>
-                  <span>${percent}%</span>
+                  <progress
+                    aria-labelledby="home-title"
+                    max="100"
+                    value=${percent === "checking" ? nothing : percent}
+                  ></progress>
+                  ${percent === "checking" ? nothing : html`<span>${percent}%</span>`}
                 </div>`
               : nothing
           }

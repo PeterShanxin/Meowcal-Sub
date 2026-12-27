@@ -180,7 +180,8 @@ export interface EngineStatus {
   repairDownloads?: import("./setup-plan").CoreDownloads;
   missingDrive?: string;
   repairBytes?: number;
-  repairPercent?: number;
+  repairPercent?: number | "checking";
+  recoveryError?: string;
   serviceRunning?: boolean;
   acceleration?: "cpu" | "gpu" | "npu";
   message?: string;

@@ -144,3 +144,56 @@ test("reopening Setup counts a model checked since the last visit", async ({ pag
   await next.click();
   await expect(page.locator(".wizard-lead")).toContainText("1.13 GB");
 });
+
+test("checking a disconnected drive leaves Choose folder available and protects Core settings", async ({
+  page,
+}) => {
+  let connected = false;
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({ json: { ...defaultSettings, uiLanguage: "en" } }),
+  );
+  await page.route("**/api/subtitle-languages", (route) =>
+    route.fulfill({ json: subtitleCatalog }),
+  );
+  await page.route("**/api/engine/{status,refresh}", (route) =>
+    route.fulfill({
+      json: connected ? { phase: "ready" } : { phase: "busy", searching: true, missingDrive: "D" },
+    }),
+  );
+  await page.goto("/");
+  await expect.soft(page.locator("#home-title")).toHaveText("Connect drive D:", { timeout: 1500 });
+  await expect
+    .soft(page.getByRole("button", { name: "Choose folder" }))
+    .toBeEnabled({ timeout: 1000 });
+  await expect.soft(page.getByText("Checking files…")).toBeVisible({ timeout: 1000 });
+  await expect(page.getByRole("button", { name: /Repair \(/ })).toHaveCount(0);
+  await page.evaluate(
+    (id) => {
+      const original = window.TauriBridge.invoke.bind(window.TauriBridge);
+      window.TauriBridge.invoke = async (method, params) =>
+        method === "get_recognition_packs"
+          ? {
+              packs: [
+                { id, tags: ["ru"], size: 1234, installed: window.installed, license: "test" },
+              ],
+            }
+          : original(method, params);
+    },
+    subtitleCatalog.find((entry) => entry.tag === "ru").readers[0].id,
+  );
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Settings").click();
+  await button("Translation").click();
+  await expect
+    .soft(page.getByRole("combobox", { name: /^Profile/ }))
+    .toBeDisabled({ timeout: 1000 });
+  await button("Engine").click();
+  const cpu = page.getByRole("switch", { name: "CPU compatibility mode" });
+  await expect.soft(cpu).toBeDisabled({ timeout: 1000 });
+  await expect.soft(button("Check & Repair")).toBeDisabled({ timeout: 1000 });
+  await expect.soft(button("Install")).toBeDisabled({ timeout: 1000 });
+  await page.evaluate(() => (window.installed = true));
+  connected = true;
+  await expect(cpu).toBeEnabled();
+  await expect(button("Remove")).toBeEnabled({ timeout: 6500 });
+});

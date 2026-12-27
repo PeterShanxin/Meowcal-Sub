@@ -16,6 +16,15 @@ vi.stubGlobal("window", {
   },
 });
 
+it("offers a retry after a failed save without quoting a download", () => {
+  const engine = { phase: "folderMissing", recoveryError: "ENGINE_FOLDER_SAVE" };
+  expect(deriveHomePresentation(snapshot({ engine }))).toMatchObject({
+    title: "Couldn’t save the folder",
+    actionLabel: "Try again",
+    actionDisabled: false,
+  });
+});
+
 it.each([
   [{ missingDrive: "D" }, "Connect drive D:", "Repair (1.13 GB)"],
   [{ repairBytes: 12000000 }, "Engine folder not found", "Repair (12.0 MB)"],

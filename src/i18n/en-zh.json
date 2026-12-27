@@ -98,6 +98,8 @@
   "Engine folder not found": "找不到引擎文件夹",
   "Connect drive {drive}:": "请接上 {drive} 盘",
   "Choose folder": "选择文件夹",
+  "Couldn’t save the folder": "无法保存文件夹位置",
+  "Couldn’t check the files": "无法检查引擎文件",
   "Checking files…": "正在检查文件…",
   "Repair ({size})": "修复（{size}）",
   "Repairing the engine": "正在修复引擎",

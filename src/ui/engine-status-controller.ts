@@ -3,7 +3,7 @@ import type { AppController } from "./app-controller";
 import { t } from "../i18n";
 import { errorMessage } from "./error-copy";
 import { failureCause, setupFailureCode } from "./setup-failure";
-import { coreStep } from "./setup-lines";
+import { coreStep, repairStep } from "./setup-lines";
 import { advance, notStarted } from "./setup-overall";
 import { engineItems } from "./setup-plan";
 import { appProgramFailure } from "./store-repair";
@@ -18,71 +18,82 @@ function programStatus(error: unknown): EngineStatus | undefined {
 const RECHECK_INTERVAL_MS = 1000;
 const MAX_RECHECKS = 120;
 
-export async function locateEngineFolder(controller: AppController): Promise<void> {
-  controller.engines.setLocating(true);
-  controller.publish({ busy: "saving", error: null, notice: null });
-  let failure: string | null = null;
-  try {
-    const folder = await window.TauriBridge.invoke<string | null>("plugin:dialog|open", {
-      options: { directory: true, multiple: false, title: t("Choose folder") },
-    });
-    if (!folder) return;
-    await window.TauriBridge.invoke("locate_engine_folder", { folder });
-  } catch (error) {
-    const reason = errorMessage(error);
-    const failures: Record<string, string> = {
-      ENGINE_FOLDER_ACCESS: "Choose a folder you can read and write to.",
-      ENGINE_FOLDER_UNKNOWN: "This folder has no engine for this PC.",
-      ENGINE_FOLDER_MODEL: "The model is missing or damaged. Choose another folder.",
-      ENGINE_FOLDER_RUNTIME: "The engine is incomplete or damaged. Repair can reuse the model.",
-      ENGINE_FOLDER_SAVE: "Couldn’t save the new folder. Try again.",
-    };
-    if (reason !== "ENGINE_FOLDER_CHANGED")
-      failure = failures[reason] ?? "Couldn’t open the engine. Try again.";
-  } finally {
-    controller.engines.setLocating(false);
-    await controller.refresh();
-    controller.publish({ busy: "idle", error: failure });
-  }
+const folderErrors: Record<string, string> = {
+  ENGINE_FOLDER_ACCESS: "Choose a folder you can read and write to.",
+  ENGINE_FOLDER_UNKNOWN: "This folder has no engine for this PC.",
+  ENGINE_FOLDER_MODEL: "The model is missing or damaged. Choose another folder.",
+  ENGINE_FOLDER_RUNTIME: "The engine is incomplete or damaged. Repair can reuse the model.",
+  ENGINE_FOLDER_SAVE: "Couldn’t save the new folder. Try again.",
+};
+
+export function locateEngineFolder(controller: AppController): Promise<void> {
+  return folderAction(controller, "choose");
 }
 
 export async function repairEngineFolder(controller: AppController): Promise<void> {
-  const { engine, busy } = controller.current();
-  if (engine?.repairPercent != null) {
+  if (controller.current().engine?.repairPercent != null) {
     controller.engines.repairCancelled = true;
     await window.TauriBridge.invoke("cancel_engine_repair");
     return;
   }
-  if (busy !== "idle" || engine?.repairBytes == null) return;
-  controller.engines.repairCancelled = false;
+  await folderAction(controller, "repair");
+}
+
+async function folderAction(controller: AppController, action: "choose" | "repair") {
+  const { engine, busy } = controller.current();
+  if (
+    action === "repair" &&
+    (busy !== "idle" || (engine?.repairBytes == null && !engine?.recoveryError))
+  )
+    return;
   controller.engines.setLocating(true);
-  const progress = (repairPercent: number) =>
-    controller.publish({ engine: { ...engine, repairPercent } });
   controller.publish({ busy: "saving", error: null, notice: null });
-  progress(0);
   let stop: (() => void) | undefined;
   let failure: string | null = null;
   try {
+    if (action === "choose") {
+      const folder = await window.TauriBridge.invoke<string | null>("plugin:dialog|open", {
+        options: { directory: true, multiple: false, title: t("Choose folder") },
+      });
+      if (folder) await window.TauriBridge.invoke("locate_engine_folder", { folder });
+      return;
+    }
+    if (!engine) return;
+    if (engine.recoveryError) {
+      await window.TauriBridge.invoke("repair_engine_folder", { expectedBytes: null });
+      return;
+    }
+    controller.engines.repairCancelled = false;
+    const progress = (repairPercent: number | "checking") =>
+      controller.publish({ engine: { ...engine, repairPercent } });
+    progress(0);
     const items = engineItems(engine.repairDownloads ?? null);
     let overall = notStarted;
     stop = await window.TauriBridge.event.listen("engine-repair-progress", ({ payload }) => {
-      if (payload === "registered" && controller.engines.repairCancelled) {
+      const line = String(payload);
+      if (line === "registered" && controller.engines.repairCancelled) {
         void window.TauriBridge.invoke("cancel_engine_repair");
-        return;
-      }
-      const step = coreStep(String(payload));
-      if (step) {
+      } else if (line.startsWith("Repair:")) {
+        progress(repairStep(line)?.percent ?? "checking");
+      } else {
+        const step = coreStep(line);
+        if (!step) return;
         overall = advance(overall, items, step);
         progress(overall.percent);
       }
     });
-    if (controller.engines.repairCancelled) return;
-    await window.TauriBridge.invoke("repair_engine_folder", { expectedBytes: engine.repairBytes });
+    if (!controller.engines.repairCancelled)
+      await window.TauriBridge.invoke("repair_engine_folder", {
+        expectedBytes: engine.repairBytes,
+      });
   } catch (error) {
     const reason = errorMessage(error);
     if (reason !== "ENGINE_FOLDER_CHANGED" && reason !== "ENGINE_REPAIR_CANCELLED")
       failure =
-        failureCause(setupFailureCode(reason), reason) ?? "Couldn’t finish this action. Try again.";
+        action === "choose"
+          ? (folderErrors[reason] ?? "Couldn’t open the engine. Try again.")
+          : (failureCause(setupFailureCode(reason), reason) ??
+            "Couldn’t finish this action. Try again.");
   } finally {
     stop?.();
     controller.publish({ engine });
@@ -162,6 +173,18 @@ export class EngineStatusController {
   }
 
   private accept(engine: EngineStatus): void {
+    if (
+      this.owner &&
+      this.missing &&
+      ["ready", "notRunning", "notrunning"].includes(engine.phase ?? "")
+    ) {
+      void refreshLanguageCatalog(this.owner, true);
+      void window.TauriBridge.invoke<string[]>("get_ocr_languages")
+        .then((tags) => {
+          if (!this.disposed && tags) this.publish({ ocrLanguages: new Set(tags) });
+        })
+        .catch((error) => console.warn("Could not refresh OCR languages", error));
+    }
     if (engine?.searching) this.missing = true;
     else if (engine?.phase !== "busy") this.missing = engine?.phase === "folderMissing";
     if (this.current?.phase !== "busy") this.attempts = 0;
@@ -174,6 +197,7 @@ export class EngineStatusController {
   private scheduleRecheck(): void {
     if (
       this.disposed ||
+      this.current?.recoveryError ||
       this.locating ||
       this.timer !== null ||
       this.checking ||
@@ -198,12 +222,6 @@ export class EngineStatusController {
     try {
       engine = await window.TauriBridge.invoke<EngineStatus>("refresh_engine_status");
       if (!this.disposed && revision === this.revision) {
-        if (
-          this.owner &&
-          this.missing &&
-          ["ready", "notRunning", "notrunning"].includes(engine.phase ?? "")
-        )
-          void refreshLanguageCatalog(this.owner, true);
         this.accept(engine);
       }
     } catch (error) {

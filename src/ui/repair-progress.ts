@@ -2,6 +2,7 @@ import { html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { t } from "../i18n";
 import { icon } from "./icons";
+import { repairStep } from "./setup-lines";
 import { automaticStep, setupProgress } from "./setup-progress";
 import "../styles/repair.css";
 
@@ -55,16 +56,16 @@ export function updateRepairProgress(previous: RepairProgress, message: string):
     }
     return { ...previous, groups, percent: undefined, label: t("Checking text recognition…") };
   }
-  const stage = /^Repair: (\w+)(?: (\d{1,3})%)?$/.exec(message);
-  if (stage && Object.hasOwn(stages, stage[1])) {
-    const [current, label] = stages[stage[1] as keyof typeof stages];
+  const stage = repairStep(message);
+  if (stage && Object.hasOwn(stages, stage.name)) {
+    const [current, label] = stages[stage.name as keyof typeof stages];
     if (current !== previous.current) groups[previous.current] = "Checked";
     groups[current] = "Checking";
     return {
       current,
       groups,
       label: t(label),
-      percent: stage[2] ? Math.min(100, Number(stage[2])) : undefined,
+      percent: stage.percent,
     };
   }
   const step = automaticStep(message);

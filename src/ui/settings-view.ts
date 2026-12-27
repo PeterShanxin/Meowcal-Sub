@@ -11,7 +11,7 @@ import type { AppearancePreferences } from "./theme";
 import { renderThemeSettings } from "./theme-settings-view";
 import { renderAbout } from "./about-view";
 import { renderHelp } from "./help-view";
-import { settingsReadReason } from "./home-state";
+import { coreBusy, settingsReadReason } from "./home-state";
 import { renderEngine } from "./engine-settings-view";
 import "./usage-statistics";
 import "./name-cloud";
@@ -117,6 +117,7 @@ function renderProfile(snapshot: UiSnapshot, actions: SettingsActions): Template
       >
       <select
         class="select compact"
+        ?disabled=${coreBusy(snapshot)}
         @change=${(event: Event) =>
           actions.onProfile((event.target as HTMLSelectElement).value as Profile)}
       >

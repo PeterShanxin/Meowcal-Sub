@@ -76,6 +76,41 @@ describe("AppController settings persistence", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reloads Windows and subtitle languages after automatic recovery", async () => {
+    vi.useFakeTimers();
+    const invoke = vi.fn(async (name: string) => {
+      if (name === "get_engine_status") return { phase: "folderMissing" };
+      if (name === "refresh_engine_status") return { phase: "ready" };
+      if (name === "get_ocr_languages") return ["ja-JP"];
+    });
+    const { controller } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    invoke.mockClear();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(invoke).toHaveBeenCalledWith("get_ocr_languages");
+    expect(invoke).toHaveBeenCalledWith("get_subtitle_languages");
+    controller.dispose();
+  });
+
+  it("shows model verification during offline repair", async () => {
+    let finish!: () => void;
+    const invoke = vi.fn(async (name: string) => {
+      if (name.endsWith("engine_status")) return { phase: "folderMissing", repairBytes: 0 };
+      if (name === "repair_engine_folder")
+        return new Promise<void>((resolve) => (finish = resolve));
+    });
+    const { controller, listeners } = createController(invoke as TauriBridgeApi["invoke"]);
+    await controller.initialize();
+    const run = repairEngineFolder(controller);
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    listeners.get("engine-repair-progress")!({ payload: "Repair: model 80%" });
+    const percent = controller.current().engine?.repairPercent;
+    finish();
+    await run;
+    controller.dispose();
+    expect(percent).toBe(80);
+  });
+
   it("keeps checking for a drive after a long unsuccessful search", async () => {
     vi.useFakeTimers();
     let polls = 0;
