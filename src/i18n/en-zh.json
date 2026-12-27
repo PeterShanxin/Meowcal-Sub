@@ -100,6 +100,7 @@
   "Choose folder": "选择文件夹",
   "Checking files…": "正在检查文件…",
   "Download again": "重新下载",
+  "Stop translation before installing the engine.": "请先停止翻译，再安装引擎。",
   "Choose a folder you can read and write to.": "请选择有读写权限的文件夹。",
   "This folder has no engine for this PC.": "此文件夹中没有适用于这台电脑的引擎。",
   "The model is missing or damaged. Choose another folder.": "模型缺失或损坏，请选择其他文件夹。",

@@ -26,6 +26,7 @@ export const programRemoved =
 
 /** Codes whose cause and next step need nothing else from the message. */
 const reasons: ReadonlyArray<[RegExp, string]> = [
+  [/^TRANSLATION_ACTIVE$/, "Stop translation before installing the engine."],
   [/^ENGINE_FILE_IN_USE$/, fileInUse],
   [
     /^(?:CORE_STORAGE_CREATE|CORE_LOCK_OPEN|CORE_IMPORT_(?:DIR|COPY|REPLACE|PROMOTE)|ENGINE_PREFLIGHT_PATH|ENGINE_CREATE_.+|ENGINE_PARTIAL_(?:OPEN|RESET)|ENGINE_DOWNLOAD_(?:WRITE|FLUSH|FINALIZE)|ENGINE_REPLACE_TARGET|ENGINE_RUNTIME_BUNDLE_WRITE|ENGINE_PROMOTE_.+|ENGINE_REMOVE_STALE_.+|ENGINE_ROLLBACK_RESTORE|ENGINE_STATE_(?:DIR|WRITE|BACKUP|FINALIZE))$/,
@@ -71,6 +72,7 @@ export function unsupportedPc(code: string): boolean {
  * `stage` is the code of the step that was running.
  */
 export function setupFailureCode(message: string, stage = ""): string {
+  if (message === "TRANSLATION_ACTIVE") return message;
   // The earlier source can explain a failure that the last one only reports.
   if (/^(?:CORE_)?ENGINE_DOWNLOAD_/.test(message)) {
     const causes = failedDownload(message)?.causes;

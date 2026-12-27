@@ -3,6 +3,13 @@ export const setupFailures: ReadonlyArray<
   [name: string, error: string, code: string, en: string, zh: string]
 > = [
   [
+    "translation running",
+    "TRANSLATION_ACTIVE",
+    "TRANSLATION_ACTIVE",
+    "Stop translation before installing the engine.",
+    "请先停止翻译，再安装引擎。",
+  ],
+  [
     "network, one source",
     "CORE_ENGINE_DOWNLOAD_REQUEST: ENGINE_DOWNLOAD_REQUEST: Model from www.modelscope.cn: error sending request",
     "ENGINE_DOWNLOAD_REQUEST",
