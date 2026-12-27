@@ -124,10 +124,14 @@ before a production draft or publish its ZIPs in place of production assets.
   Object Read & Write) all exist. Run it by hand with a version to backfill or
   retry. After each release, update the mirror links in both READMEs with the
   GitHub links.
+- `mirror-sub2-model.yml` copies the subtitle matching model that Meowcal Sub 2
+  pins to `meowcal-sub-2/engine/` in the same bucket, with the same settings.
+  Run it by hand from `main`, and only after Sub 2 pins another model: put the
+  new address and SHA-256 in the workflow first. It writes that one file.
 
 ## Privileged workflow boundaries
 
-- Packaging, release, preflight, the R2 mirror job, and the legacy-bridge job
+- Packaging, release, preflight, the R2 mirror jobs, and the legacy-bridge job
   that holds `RELEASE_MIRROR_TOKEN` run only when `github.actor` is `PeterShanxin` or
   `ianmeowmeow`. That includes `workflow_dispatch` and `workflow_call`. Host
   trust is those two logins, not write access in general. Forks, Dependabot,
