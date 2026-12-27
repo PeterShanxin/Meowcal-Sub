@@ -1,8 +1,8 @@
 //! Bounded, local-only discovery. A scan has no authority to change Core or settings.
-use super::{folder, partitions, EngineManifest, HyMtInstallPaths, StorageRoots};
+use super::{partitions, EngineManifest, HyMtInstallPaths, StorageRoots};
 use meowcal_core::{engine_artifact_io::file_matches, storage};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub(super) const LIMIT: Duration = Duration::from_secs(25);
 
@@ -17,7 +17,8 @@ pub(super) struct Places {
 
 #[derive(Clone, Default)]
 pub(super) struct Found {
-    pub base: Option<PathBuf>,
+    pub complete: Vec<StorageRoots>,
+    pub destination: Option<PathBuf>,
     pub model: Option<PathBuf>,
     pub archive: Option<PathBuf>,
     pub missing_drive: Option<char>,
@@ -36,10 +37,8 @@ impl Found {
             return false;
         };
         let sized = |path: PathBuf, bytes| {
-            local(&path)
-                && path
-                    .metadata()
-                    .is_ok_and(|file| file.is_file() && file.len() == bytes)
+            path.metadata()
+                .is_ok_and(|file| file.is_file() && file.len() == bytes)
         };
         let paths = |root: &PathBuf| HyMtInstallPaths::from_cache_root(root, &manifest, runtime);
         self.model
@@ -52,13 +51,20 @@ impl Found {
     }
 
     pub fn roots(&self) -> StorageRoots {
+        self.imports(self.destination.clone())
+    }
+
+    fn imports(&self, base: Option<PathBuf>) -> StorageRoots {
         let mut sources = Vec::new();
         for root in self.model.iter().chain(&self.archive) {
-            if !sources.contains(root) {
+            if !sources.contains(root)
+                && !crate::engine_config::core_storage_base(root)
+                    .is_some_and(|owner| Some(owner) == base.as_deref())
+            {
                 sources.push(root.clone());
             }
         }
-        (self.base.clone(), sources)
+        (base, sources)
     }
 }
 
@@ -125,17 +131,50 @@ pub(super) fn fixed_drives(_: u32) -> Vec<PathBuf> {
     vec![PathBuf::from("/")]
 }
 
-pub(super) fn local(path: &Path) -> bool {
+// Opening an existing directory with create permission does not write a probe.
+fn writable(root: &Path) -> bool {
+    let Some(parent) = root
+        .ancestors()
+        .find(|path| !matches!(path.try_exists(), Ok(false)))
+    else {
+        return false;
+    };
     #[cfg(windows)]
     {
-        let Some(drive) = letter(path) else {
-            return false;
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Storage::FileSystem::{
+            FILE_ADD_FILE, FILE_ADD_SUBDIRECTORY, FILE_FLAG_BACKUP_SEMANTICS,
         };
-        if fixed_drives(connected() & (1 << (drive as u8 - b'A'))).is_empty() {
-            return false;
-        }
+        std::fs::OpenOptions::new()
+            .access_mode(FILE_ADD_FILE.0 | FILE_ADD_SUBDIRECTORY.0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+            .open(parent)
+            .is_ok()
+            && parent.is_dir()
     }
-    plain(path)
+    #[cfg(not(windows))]
+    parent
+        .metadata()
+        .is_ok_and(|m| m.is_dir() && !m.permissions().readonly())
+}
+
+// Core's Lease::acquire creates the lock file. Discovery may only open an existing one.
+fn read_lock(root: &Path) -> std::io::Result<Option<std::fs::File>> {
+    match std::fs::File::open(root.join("assets.lock")) {
+        Ok(file) => {
+            file.try_lock_shared()?;
+            Ok(Some(file))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+pub(super) async fn source_lock(root: PathBuf) -> Option<std::fs::File> {
+    tokio::task::spawn_blocking(move || read_lock(&root).ok().flatten())
+        .await
+        .ok()
+        .flatten()
 }
 
 // Check from the volume down so even the next metadata call cannot follow a junction.
@@ -169,23 +208,19 @@ pub(super) fn plain(path: &Path) -> bool {
 }
 
 impl Places {
-    pub fn connected(&self) -> bool {
-        self.fixed.contains(&self.volume)
+    fn connected(&self) -> bool {
+        self.volume.is_dir()
     }
 
-    fn bases(&self, deadline: Instant) -> Vec<PathBuf> {
-        let mut bases = Vec::new();
-        if self.connected() {
-            bases.push(self.old.clone());
+    pub(super) fn bases(&self) -> Vec<PathBuf> {
+        let mut bases = vec![self.old.clone()];
+        if self.fixed.contains(&self.volume) {
             if let Some(parent) = self.old.parent().filter(|p| plain(p)) {
                 bases.push(parent.to_owned());
                 // Only the immediate neighbours of the old folder. No recursive walk.
                 if let Ok(entries) = std::fs::read_dir(parent) {
                     let mut neighbours = Vec::new();
                     for entry in entries.flatten() {
-                        if Instant::now() >= deadline {
-                            break;
-                        }
                         if entry.file_type().is_ok_and(|kind| kind.is_dir())
                             && entry.path() != self.old
                         {
@@ -198,13 +233,13 @@ impl Places {
             }
         }
         bases.extend([self.default.clone(), self.cache.clone()]);
-        if let (Ok(relative), Some(name)) =
-            (self.old.strip_prefix(&self.volume), self.old.file_name())
-        {
+        if let Ok(relative) = self.old.strip_prefix(&self.volume) {
             for drive in &self.fixed {
                 if drive != &self.volume {
                     bases.push(drive.join(relative));
-                    bases.push(drive.join(name));
+                    if let Some(name) = self.old.file_name() {
+                        bases.push(drive.join(name));
+                    }
                 }
             }
         }
@@ -212,17 +247,21 @@ impl Places {
     }
 
     fn layouts(&self, base: &Path) -> Vec<PathBuf> {
-        if !self.fixed.iter().any(|root| base.starts_with(root)) || !plain(base) || !base.is_dir() {
+        let saved = base == self.old;
+        if (!saved && (!self.fixed.iter().any(|root| base.starts_with(root)) || !plain(base)))
+            || !base.is_dir()
+        {
             return vec![];
         }
         let Ok(current) = storage::resolve_root("sub1", self.profile, Some(base)) else {
             return vec![];
         };
         let mut roots = vec![];
-        if meowcal_core::storage_partitions::CLIENTS
-            .iter()
-            .all(|client| plain(&base.join(client).join(self.profile)))
-            && plain(&base.join(self.profile))
+        if saved
+            || meowcal_core::storage_partitions::CLIENTS
+                .iter()
+                .all(|client| plain(&base.join(client).join(self.profile)))
+                && plain(&base.join(self.profile))
         {
             roots.extend(partitions(&current));
         }
@@ -233,21 +272,41 @@ impl Places {
         roots
     }
 
+    #[cfg(test)]
     pub async fn scan(self, manifest: &EngineManifest) -> Result<Found, String> {
+        self.scan_with(manifest, |_| {}).await
+    }
+
+    pub async fn scan_with(
+        self,
+        manifest: &EngineManifest,
+        report: impl Fn(&Found),
+    ) -> Result<Found, String> {
         let runtime = manifest
             .runtime_for_current_arch()
             .map_err(|e| e.to_string())?;
-        let mut found = Found {
-            missing_drive: (!self.connected()).then(|| letter(&self.old)).flatten(),
-            ..Found::default()
-        };
-        let deadline = Instant::now() + LIMIT;
-        let (places, bases) = tokio::task::spawn_blocking(move || {
-            let bases = self.bases(deadline);
-            (self, bases)
+        let (places, bases, mut found) = tokio::task::spawn_blocking(move || {
+            let connected = self.connected();
+            let destination = if connected
+                && self.old != self.cache
+                && storage::resolve_root("sub1", self.profile, Some(&self.old))
+                    .is_ok_and(|root| writable(&root))
+            {
+                self.old.clone()
+            } else {
+                self.default.clone()
+            };
+            let found = Found {
+                missing_drive: (!connected).then(|| letter(&self.old)).flatten(),
+                destination: Some(destination),
+                ..Found::default()
+            };
+            let bases = self.bases();
+            (self, bases, found)
         })
         .await
         .map_err(|e| e.to_string())?;
+        report(&found);
         let mut seen = std::collections::HashSet::new();
         let mut defaults = Found::default();
         let places = std::sync::Arc::new(places);
@@ -264,12 +323,20 @@ impl Places {
             .map_err(|e| e.to_string())?;
             for root in roots {
                 let paths = HyMtInstallPaths::from_cache_root(root, manifest, runtime);
-                let Some(paths) = tokio::task::spawn_blocking(move || {
-                    (plain(&paths.model)
-                        && plain(&paths.runtime_archive)
-                        && plain(&paths.executable)
-                        && (paths.model.is_file() || paths.runtime_archive.is_file()))
-                    .then_some(paths)
+                let saved = base == places.old;
+                let Some((paths, _lock)) = tokio::task::spawn_blocking(move || {
+                    if (saved
+                        || (plain(&paths.model)
+                            && plain(&paths.runtime_archive)
+                            && plain(&paths.executable)
+                            && plain(&paths.root.join("assets.lock"))))
+                        && (paths.model.is_file() || paths.runtime_archive.is_file())
+                    {
+                        let lock = read_lock(&paths.root).ok()?;
+                        Some((paths, lock))
+                    } else {
+                        None
+                    }
                 })
                 .await
                 .map_err(|e| e.to_string())?
@@ -286,20 +353,21 @@ impl Places {
                         .await
                         .unwrap_or(false);
                 let default = base == places.default || base == places.cache;
-                if valid_model
+                if !default
+                    && valid_model
                     && valid_archive
                     && storage::verify_runtime(&paths, manifest).await.is_ok()
-                    && folder::writable(&paths).await.is_ok()
                 {
-                    let target = if default {
-                        places.default.clone()
-                    } else {
-                        base
-                    };
-                    found.base = Some(target);
-                    found.model = Some(paths.root.clone());
-                    found.archive = Some(paths.root);
-                    return Ok(found);
+                    let legacy = paths
+                        .root
+                        .ends_with("meowcal-sub")
+                        .then(|| paths.root.clone())
+                        .into_iter()
+                        .collect();
+                    let target = (Some(base.clone()), legacy);
+                    if !found.complete.contains(&target) {
+                        found.complete.push(target);
+                    }
                 }
                 if valid_model {
                     found.model.get_or_insert(paths.root.clone());
@@ -315,9 +383,14 @@ impl Places {
                         defaults.archive = Some(paths.root);
                     }
                     if defaults.model.is_some() && defaults.archive.is_some() {
-                        defaults.base = Some(places.default.clone());
-                        return Ok(defaults);
+                        let target = defaults.imports(Some(places.default.clone()));
+                        if !found.complete.contains(&target) {
+                            found.complete.push(target);
+                        }
                     }
+                }
+                if valid_model || valid_archive {
+                    report(&found);
                 }
             }
         }

@@ -31,24 +31,31 @@ impl Scene {
         root
     }
 
-    async fn selection(&self) -> (Option<PathBuf>, Vec<PathBuf>) {
+    fn places(&self) -> crate::engine_recovery::search::Places {
         let (volume, fixed) = self.drives();
-        let places = crate::engine_recovery::search::Places {
+        crate::engine_recovery::search::Places {
             old: self.old.clone(),
             volume,
             fixed,
             default: self.dir.join("default"),
             cache: self.dir.join("app"),
             profile: "development",
-        };
-        let found = places.scan(&self.manifest).await.unwrap();
-        if !self.old.starts_with(&self.dir) && found.base.is_none() {
+        }
+    }
+
+    async fn selection(&self) -> (Option<PathBuf>, Vec<PathBuf>) {
+        let found = self.places().scan(&self.manifest).await.unwrap();
+        if !self.old.starts_with(&self.dir) && found.complete.is_empty() {
             assert_eq!(
                 found.missing_drive,
                 crate::engine_recovery::search::letter(&self.old)
             );
         }
-        found.roots()
+        found
+            .complete
+            .first()
+            .cloned()
+            .unwrap_or_else(|| (None, found.roots().1))
     }
 
     fn drives(&self) -> (PathBuf, Vec<PathBuf>) {
@@ -280,4 +287,94 @@ async fn a_chosen_partial_folder_also_reduces_the_runtime_download() {
     let mut changed = Found::default();
     include_choice(&mut changed, &state, &manifest).await;
     assert!(changed.archive.is_none());
+}
+
+#[tokio::test]
+async fn keeps_a_second_verified_destination_if_the_first_cannot_start() {
+    let dir = temp();
+    let scene = Scene::new(&dir);
+    scene.moved("first/box/a");
+    fixture(&dir.join("first/box/b"));
+    let found = scene.places().scan(&scene.manifest).await.unwrap();
+    let bases: Vec<_> = found.complete.into_iter().filter_map(|r| r.0).collect();
+    assert_eq!(bases, [dir.join("first/box/a"), dir.join("first/box/b")]);
+}
+
+#[tokio::test]
+async fn no_write_probe_or_lock_creation_in_discovered_partitions() {
+    let dir = temp();
+    let scene = Scene::new(&dir);
+    let root = scene.moved("second/cache");
+    let before = root.metadata().unwrap().modified().unwrap();
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    assert!(scene.selection().await.0.is_some());
+    assert_eq!(before, root.metadata().unwrap().modified().unwrap());
+    assert!(!root.join("assets.lock").exists());
+}
+
+#[tokio::test]
+async fn an_exclusively_locked_sibling_is_not_an_unlocked_legacy_source() {
+    let dir = temp();
+    let scene = Scene::new(&dir);
+    let base = dir.join("second/cache");
+    let root = scene.moved("second/cache");
+    let other = storage::resolve_root("sub2", "development", Some(&base)).unwrap();
+    fs::create_dir_all(other.parent().unwrap()).unwrap();
+    fs::rename(root, &other).unwrap();
+    let exclusive = storage::Lease::acquire(&other, true, Duration::ZERO)
+        .await
+        .unwrap();
+    assert_eq!(scene.selection().await, (None, vec![]));
+    drop(exclusive);
+    assert_eq!(scene.selection().await, (Some(base), vec![]));
+}
+
+#[cfg(windows)]
+#[test]
+fn drive_root_has_a_relative_path_even_without_a_folder_name() {
+    let dir = temp();
+    let scene = Scene::new(&dir);
+    let mut places = scene.places();
+    places.old = PathBuf::from(r"Z:\");
+    places.volume = places.old.clone();
+    places.fixed = vec![dir.join("second")];
+    assert!(places.bases().contains(&dir.join("second")));
+}
+
+#[tokio::test]
+async fn repair_uses_the_saved_writable_destination_without_a_complete_copy() {
+    let dir = temp();
+    let scene = Scene::new(&dir);
+    fs::remove_dir_all(&scene.old).unwrap();
+    let found = scene.places().scan(&scene.manifest).await.unwrap();
+    assert_eq!(found.roots().0, Some(scene.old));
+}
+
+#[tokio::test]
+async fn remembered_sources_are_skipped_while_another_client_is_writing() {
+    let dir = temp();
+    let scene = Scene::new(&dir);
+    let state = AppState::default();
+    let root = &scene.paths.root;
+    *lock_or_recover(&state.setup_model_source) = Some(root.clone());
+    *lock_or_recover(&state.recovery.chosen_archive) = Some(root.clone());
+    let _exclusive = storage::Lease::acquire(root, true, Duration::ZERO)
+        .await
+        .unwrap();
+    assert_eq!(setup_model(&state, &scene.manifest).await, None);
+    assert_eq!(chosen_archive(&state, &scene.manifest).await, None);
+}
+
+#[tokio::test]
+async fn repair_falls_back_if_the_current_partition_cannot_be_created() {
+    let dir = temp();
+    let scene = Scene::new(&dir);
+    fs::remove_dir_all(&scene.paths.root).unwrap();
+    fs::write(&scene.paths.root, b"blocked").unwrap();
+    let places = scene.places();
+    let default = places.default.clone();
+    assert_eq!(
+        places.scan(&scene.manifest).await.unwrap().roots().0,
+        Some(default)
+    );
 }

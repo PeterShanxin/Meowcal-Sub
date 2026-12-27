@@ -22,7 +22,14 @@ async fn disconnected(
         cache: temp.join("cache"),
         profile: "development",
     };
-    places.scan(manifest).await.unwrap().roots()
+    places
+        .scan(manifest)
+        .await
+        .unwrap()
+        .complete
+        .into_iter()
+        .next()
+        .unwrap_or_default()
 }
 
 fn candidate(
