@@ -734,6 +734,28 @@
       "code": ["src/ui/home-state.ts"]
     },
     {
+      "id": "engine-drive",
+      "stage": "home",
+      "title": { "en": "Connect drive D:", "zh": "请接上 D 盘" },
+      "note": {
+        "en": "Reconnect the drive. Home checks it automatically, even under a different letter.",
+        "zh": "接上硬盘后，妙影会自动检查，即使盘符变了也能找到引擎。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-state.ts", "src-tauri/src/engine_search.rs"]
+    },
+    {
+      "id": "engine-repairing",
+      "stage": "home",
+      "title": { "en": "Repairing the engine", "zh": "正在修复引擎" },
+      "note": {
+        "en": "Follow progress on Home or cancel the repair.",
+        "zh": "在首页查看进度或取消修复。"
+      },
+      "shot": "app",
+      "code": ["src/ui/home-view.ts", "src-tauri/src/engine_home.rs"]
+    },
+    {
       "id": "engine-folder",
       "stage": "home",
       "title": {
@@ -741,8 +763,8 @@
         "zh": "找不到引擎文件夹"
       },
       "note": {
-        "en": "Reconnect the drive, choose the moved folder or open Setup to download again.",
-        "zh": "重新连接硬盘，选择移动后的文件夹，或打开设置向导重新下载。"
+        "en": "Review the download size and select Repair, or choose the moved folder.",
+        "zh": "查看下载大小后点击「修复」，或选择移动后的文件夹。"
       },
       "shot": "app",
       "code": ["src/ui/home-state.ts", "src-tauri/src/engine_folder.rs"]
@@ -1725,6 +1747,30 @@
     },
     {
       "from": "home",
+      "to": "engine-drive",
+      "kind": "problem",
+      "when": { "en": "The drive is disconnected", "zh": "硬盘已断开" }
+    },
+    {
+      "from": "engine-drive",
+      "to": "home",
+      "kind": "link",
+      "when": { "en": "The drive returns", "zh": "重新接上硬盘" }
+    },
+    {
+      "from": "engine-drive",
+      "to": "engine-repairing",
+      "kind": "link",
+      "when": { "en": "Selects Repair", "zh": "点击「修复」" }
+    },
+    {
+      "from": "engine-repairing",
+      "to": "home",
+      "kind": "link",
+      "when": { "en": "Repair finishes", "zh": "修复完成" }
+    },
+    {
+      "from": "home",
       "to": "engine-folder",
       "kind": "problem",
       "when": {
@@ -1743,11 +1789,11 @@
     },
     {
       "from": "engine-folder",
-      "to": "welcome",
-      "kind": "link",
+      "to": "engine-repairing",
+      "kind": "option",
       "when": {
-        "en": "Clicks Download again",
-        "zh": "点击「重新下载」"
+        "en": "Selects Repair",
+        "zh": "点击「修复」"
       }
     },
     {

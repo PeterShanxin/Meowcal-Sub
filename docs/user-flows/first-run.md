@@ -64,6 +64,8 @@ flowchart TB
     home_find["Home with automatic finding on"]
     reader_offer["The new language needs a pack"]
     reader_missing["Home without the pack"]
+    engine_drive["Connect drive D:"]
+    engine_repairing["Repairing the engine"]
     engine_folder["Engine folder not found"]
     needs_repair["The engine needs a repair"]
   end
@@ -164,9 +166,13 @@ flowchart TB
   reader_offer -->|"Clicks Not now"| reader_missing
   reader_offer -->|"Installs the pack"| home
   reader_missing -->|"Installs the pack"| home
+  home -.->|"The drive is disconnected"| engine_drive
+  engine_drive -->|"The drive returns"| home
+  engine_drive -->|"Selects Repair"| engine_repairing
+  engine_repairing -->|"Repair finishes"| home
   home -.->|"The saved folder is missing"| engine_folder
   engine_folder -->|"Reconnects the drive or chooses a verified folder"| home
-  engine_folder -->|"Clicks Download again"| welcome
+  engine_folder -->|"Selects Repair"| engine_repairing
   home -.->|"Some engine files are damaged"| needs_repair
   select ==>|"Drags across one line of subtitles"| selected
   selected ==>|"Clicks Confirm and start"| preparing
@@ -253,7 +259,9 @@ flowchart TB
 | `home-find` | Home with automatic finding on | 首页，已打开自动找字幕 | app | The main button becomes Start translation. |
 | `reader-offer` | The new language needs a pack | 换的语言需要字幕包 | app | Asked only when the user changes the original language on Home. |
 | `reader-missing` | Home without the pack | 没装字幕包的首页 | app | Languages with no other reader cannot start. |
-| `engine-folder` | Engine folder not found | 找不到引擎文件夹 | app | Reconnect the drive, choose the moved folder or open Setup to download again. |
+| `engine-drive` | Connect drive D: | 请接上 D 盘 | app | Reconnect the drive. Home checks it automatically, even under a different letter. |
+| `engine-repairing` | Repairing the engine | 正在修复引擎 | app | Follow progress on Home or cancel the repair. |
+| `engine-folder` | Engine folder not found | 找不到引擎文件夹 | app | Review the download size and select Repair, or choose the moved folder. |
 | `needs-repair` | The engine needs a repair | 引擎需要修复 | app | Some files in the engine folder are damaged. |
 | `select` | Draw a box around the subtitles | 框住字幕 | app | The screen dims over a still picture of the video. |
 | `selected` | The box is ready | 框好了 | app | The box can still be moved or resized. |
